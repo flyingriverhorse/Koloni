@@ -125,7 +125,9 @@ PY_PROGRAM = re.compile(
 ADDRESS = re.compile(r"""\b(?:https?|wss?)://[^\s'"`<>()\[\]{}\\,;]{1,300}""")
 HOST = re.compile(r"[\w.-]+")
 # Where code is sent to read, not what it calls: these hosts (and their subdomains), and a
-# GitHub repository's own pages, are only counted.
+# GitHub repository's own pages, are only counted. Never a host anyone may put a page on
+# (`github.io`) nor a short link that leads anywhere (`goo.gl`, `goo.gle`): a call home there is an
+# address the package can reach, shown (`crbug.com` leads only to Chromium's own tracker).
 DOCS = (
     "stackoverflow.com",
     "w3.org",
@@ -141,13 +143,10 @@ DOCS = (
     "developer.chrome.com",
     "web.dev",
     "nodejs.org",
-    "github.io",
     "pptr.dev",
     "chromium.org",
     "googlesource.com",
     "crbug.com",
-    "goo.gl",
-    "goo.gle",
     "opensource.org",
     "spdx.org",
     "apache.org",

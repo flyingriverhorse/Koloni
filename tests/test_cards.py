@@ -95,6 +95,22 @@ def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
     assert not unnamed, sorted(unnamed)
 
 
+def test_kolonis_own_reasons_are_a_kind_of_their_own_never_another_reason():
+    """F605: the shared-git and built-path reasons and a CLI's own ask said "Another reason" - each
+    is its own kind now, by the reason itself (never its opening words), with its own title."""
+    from app.shell import commands
+
+    for said, kind in (
+        (commands.reaches_shared_git("git stash pop", "koloni/x"), "shared_git"),
+        (commands.reaches_shared_git('echo x > "$(git rev-parse --git-dir)/x"'), "built"),
+        (cards.CLI_ASKED, "cli"),
+    ):
+        assert cards.family(said) == kind and cards.REASONS[kind] != cards.REASONS["other"]
+        assert len(kind) <= 16  # (`Command.asked_reason` is a String(16))
+    # (by the reason itself: a sentence that only starts as one of them is not it)
+    assert cards.family(commands.SHARED_GIT[:40]) == "other"
+
+
 @pytest.mark.parametrize(
     ("line", "reason"),
     [
@@ -215,7 +231,7 @@ def test_a_clis_card_says_why_too(tmp_path):
         ("t1", "make build", shell, "shell"),
         ("t2", "cat .env", {}, "secret"),
         ("t3", "python x.py", {"always": True}, "rule"),
-        ("t4", "python y.py", {"always": True, "why": cards.CLI_ASKED}, "other"),
+        ("t4", "python y.py", {"always": True, "why": cards.CLI_ASKED}, "cli"),
     ):
         _ran, command_id = asyncio.run(runner.ask_for("r", "c", "a", call, line, cwd=".", **given))
         with factory() as session:

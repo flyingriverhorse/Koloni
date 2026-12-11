@@ -140,7 +140,10 @@ every job:
   where the task asks for a push or a pull request, ask for it with the git tool: KOLONİ pushes
   the branch itself where KOLONİ's judge finds your own words asked for it. A CLI's instructions say the same. Only the files git tracks are in the
   worktree; what git ignores (`.env`, data, build output) is read in the project.
-- **Its git:** `git status`, `diff`, `log`, `add` and `commit` on its own branch run without a card. Its
+- **Its git:** `git status`, `diff` (its whitespace check `git diff --check` too), `log`, `add` and
+  `commit` on its own branch run without a card - a commit with the name and e-mail it is made with
+  given on the line, `git -c user.name=… -c user.email=… commit`, too (those two keys alone, a plain
+  name and address; any other `-c` is asked). Its
   own `git push` in a shell is refused ("not with git push: where the task asks for a push or a pull
   request, the Orchestrator asks for it with its git tool …") - no card, nothing parked. What reaches
   the rest of your repository (switching branches, reset, stash, fetch, config) is parked for you as
@@ -268,8 +271,16 @@ its jobs started, with a link back to their report.
   for you (see [Questions and approvals](#questions-and-approvals)): it does not run, and the job goes
   on without it. At every level these are parked too: a command that deletes, overwrites or sends
   something off the machine (but at Full auto a plain delete or throw-away inside the job's own copy goes to the
-  judge first - below); one that hands a command to a shell or another program; and one that
-  installs into the project's shared dependency folders.
+  judge first - below); one that hands a command to a shell or another program - a pipe into
+  anything but a filter (`| Select-Object -Last 20`, `| grep x`, `| sort`); and one that
+  installs into the project's shared dependency folders. A `|` or `;` inside quotes is text, not a
+  pipe (`git log --format="%an | %cn"`, a PowerShell `@'…'@` here-string's lines) - but where a line
+  has an escaped quote, a comment, a heredoc or a `$( … )` it is read as if quotes did not count, and
+  so is every line of agy's (its shell is not measured; to `cmd`, `'` is no quote). So a line whose
+  only pipe is quoted - `python -c 'a | b'`, `docker exec c sh -c 'a | b'`, `find . -exec sh -c '…'`,
+  `git -c 'alias.x=!a | b' x` - is no longer parked for that pipe: like the same lines without a pipe,
+  it goes to Full auto's judge (or its card below Full auto), and a delete or a send beside such a
+  quoted pipe is one the judge may take, as any plain one.
 - **Ordinary file changes** in the job's copy never ask: they are kept for your Take in. Files that
   steer agents, secret files and places outside the project wait for you as in a watched turn, and the
   job with them.
@@ -462,6 +473,15 @@ as recorded), or the question; why, in KOLONİ's words (the
 card's reason, the judge's sentence, the Orchestrator's reason in quotes); and a warning where it reads
 like orders to a model. It is in [Ready for you](../use/ready.md)'s waiting list (first, the push first
 of all), on the summary and on the report.
+
+A card's reason is one of: Deletes or overwrites · Sends off this machine · Installs packages · Runs a
+command through a shell · A secret file · A file that steers later turns · Stops programs by name · Out
+of its working copy · The web, with web tools off · Starts a server · No rule covers it · Full auto's
+judge found it risky · A test command the Orchestrator named · Shared git: your own repository (in a
+job's own branch worktree, git beyond its own work there - your stash, branches, history, settings,
+remotes) · A place built when it runs (a write to a path made by `$(...)`, a variable or `git
+rev-parse`, which may be that shared git) · The CLI asked to leave its sandbox (its own words are on
+the card) · Another reason.
 
 - **Run** or **Reject** a command; a question takes one of its options, or a line and **Answer**.
 - **Stop this task**, on the task's line: what waits of it is closed, the task is stopped, and nothing

@@ -293,7 +293,6 @@ def test_addresses_code_may_call_come_before_documentation_which_is_only_counted
         "https://stackoverflow.com/q/1",
         "http://www.w3.org/2000/svg",
         "https://www.apache.org/licenses/LICENSE-2.0",
-        "https://o.github.io/r/docs",
         "https://pptr.dev/api",
         "https://crbug.com/1",
     ]
@@ -301,12 +300,16 @@ def test_addresses_code_may_call_come_before_documentation_which_is_only_counted
         "https://play.googleapis.com/log?format=json_proto",
         "https://github.com/o/r/releases/download/v1/x.tgz",
     ]
+    # (T1: anyone's pages and short links that lead anywhere are addresses it can reach, shown)
+    reached = ["https://o.github.io/r/docs", "https://goo.gl/x", "https://goo.gle/y"]
     many = [f"https://h{n}.example.invalid/" for n in range(45)]
     local = "http://127.0.0.1:9222/json"  # seen last, shown first
-    text = " ".join(f"f('{a}');" for a in [*docs[:5], calls[0], *docs[5:], calls[1], *many, local])
+    text = " ".join(
+        f"f('{a}');" for a in [*docs[:5], calls[0], *docs[5:], calls[1], *reached, *many, local]
+    )
     shown = package_look.scan({"x.js": text.encode()})["addresses"]
-    assert shown[:3] == [local, *calls]
-    assert shown[-2:] == ["and 8 more", "9 documentation links"]
+    assert shown[:6] == [local, *calls, *reached]
+    assert shown[-2:] == ["and 11 more", "8 documentation links"]
     assert package_look.scan({"x.js": b"f('https://pptr.dev/')"})["addresses"] == [
         "1 documentation link"
     ]

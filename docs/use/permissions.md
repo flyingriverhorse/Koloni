@@ -139,6 +139,12 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   card saying "Climbs out of .koloni/tmp…".
 - A delete is a card at Ask and Auto-edit as any delete is; at Full auto a plain delete inside `tmp/`
   runs with no card - inside `worktrees/` or `copies/` it is a card.
+- A search told to pass `.koloni` by - `rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `find -not
+  -path './.koloni/*'` - does not name it; any other mention of `.koloni`, a lister's or a filter's
+  exclusion included (`Get-ChildItem -Exclude .koloni`, `Where-Object { … -notmatch '\.koloni' }`), is
+  the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
+  `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
+  see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
   writes a team's folder only, and each file says who wrote it); agents read and write it with their
   `read_shared` and `write_shared` tools.
@@ -519,6 +525,19 @@ It is not asked about:
   it runs) and
   `npm run <script>` - but not where an agent wrote what it runs (the program, or the project's
   `package.json`);
+- one of `node`, `npm`, `python`, `python3`, `pip`, `git`, `cargo` and `rustc` asked only its version
+  or its help - `node --version`, `git --help`, `python -V`: its bare name and only `--version` or
+  `--help` (`-V` for Python, cargo and rustc, `-v` for node and npm;
+  never `-h`, which is a hibernation to Windows' `shutdown`), nothing else on the line - where the
+  program is found on your PATH outside the project and the folder the line runs in, and outside
+  Windows' own folder (whose tools take an unknown word for a target), with no PATH folder in the
+  project and none relative. `./tool --version` runs the folder's own file, which an agent may have
+  written: it is judged. Where such a name on PATH is a launcher - rustup's `cargo`, pyenv's or
+  asdf's `python`, volta's `node` - what runs is the program the launcher picks, from the project's
+  own files too (`rust-toolchain.toml`, `.python-version`), with no judge. Any other program is
+  judged (`rails --version` runs the project's `bin/rails`), as is a line with a space only
+  PowerShell splits at (U+00A0 and the like), and a line whose folder is not
+  known;
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
   and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`

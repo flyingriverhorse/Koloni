@@ -653,7 +653,7 @@ def test_a_reason_codex_gives_never_chooses_the_family_its_card_is_counted_in(
     project_dir,  # noqa: F811
 ):
     # (Review of the card measurement: words that start "Deletes" made it a delete card - the
-    # family a rule is suggested from. KOLONİ's gate gave none: "another reason".)
+    # family a rule is suggested from. KOLONİ's gate gave none: the CLI asked - T1, its own kind.)
     from app.db.models import Command
 
     client, provider, _ = native_app(
@@ -662,7 +662,7 @@ def test_a_reason_codex_gives_never_chooses_the_family_its_card_is_counted_in(
     cid, run_id = start(client, project_dir, provider)
     (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
     with client.app.state.session_factory() as session:
-        assert session.get_one(Command, asked["id"]).asked_reason == "other"
+        assert session.get_one(Command, asked["id"]).asked_reason == "cli"
     client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
 

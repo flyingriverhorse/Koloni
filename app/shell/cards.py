@@ -12,7 +12,9 @@ from collections.abc import Iterable
 
 from app.db.models import ToolCall
 from app.shell.commands import (
+    BUILT_TARGET,
     SEARCHES_FOLDER,
+    SHARED_GIT,
     _past_the_rule,
     _words,
     elsewhere,
@@ -55,6 +57,9 @@ REASONS = {
     "rule": "No rule covers it",
     "judge": "Full auto's judge found it risky",
     USE_IT: "A test command the Orchestrator named",
+    "shared_git": "Shared git: your own repository",
+    "built": "A place built when it runs",
+    "cli": "The CLI asked to leave its sandbox",
     "other": "Another reason",
 }
 # A reason's sentence (`harms`, `copy_reason`, `installs`, `runs_another`, `web_off_reason`, the
@@ -83,6 +88,9 @@ _FAMILY = [(name, re.compile(pattern)) for name, pattern in _FAMILIES]
 # KOLONİ's gate gave none: the CLI's words are on the card, never read for its family (a reason
 # that started "Deletes" once made any command a delete card).
 CLI_ASKED = "The CLI asked for it in words of its own"
+# KOLONİ's own reasons whose kind is the reason itself, never its first words (F605: these three
+# were "Another reason").
+_KINDS = {SHARED_GIT: "shared_git", BUILT_TARGET: "built", CLI_ASKED: "cli"}
 
 # What deletes files by their names, and the switches it may have in a suggested rule - none that
 # takes a value (`-ErrorAction x`, `-Exclude src`: a value read as a target names what was not
@@ -122,8 +130,11 @@ MOST_TARGETS = 3
 
 
 def family(sentence: str) -> str:
-    """A reason's sentence as a `REASONS` key; "other" for one none of them starts so."""
-    return next((name for name, start in _FAMILY if start.match(sentence)), "other")
+    """A reason's sentence as a `REASONS` key: one of KOLONİ's own reasons by itself (`_KINDS`),
+    else by how it starts; "other" for one none of them starts so."""
+    return _KINDS.get(sentence) or next(
+        (name for name, start in _FAMILY if start.match(sentence)), "other"
+    )
 
 
 def card_reason(

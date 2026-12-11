@@ -59,7 +59,9 @@ lists as malware is not started. If osv.dev cannot be reached, the server starts
 **What does it do?** looks inside an `npx` or `uvx` package before you run it: it downloads the
 package, checks it, and reads it as text without running it. It lists what the package may reach
 (files, programs, the network, a port, the system), the addresses and variables it names, and what runs
-when it is installed. Its dependencies are not read. "This is where to look, not a verdict."
+when it is installed. Links to well-known documentation sites are only counted ("9 documentation
+links"); a page anyone can put up (`*.github.io`) and a short link that can lead anywhere (`goo.gl`)
+are listed as addresses it can reach. Its dependencies are not read. "This is where to look, not a verdict."
 
 ## Trust
 

@@ -1,0 +1,120 @@
+"""A search told to pass `.koloni` by (rg's `-g '!x'`, grep's `--exclude(-dir)`, find's `-not -path`)
+names no place it opens - as in 0.1.12; no other exclusion is read (T1's door for listers came out:
+the owner judges it). What the search exclusion took for a value it was not is the card again
+(T1 review): a redirect in it, a word given as `-e`'s value, a part cut at a join the shell does not
+see."""
+
+import pytest
+
+from app.shell.commands import harm_class, names_koloni, names_standing
+
+PASSED_BY = [
+    "rg -g '!.koloni' foo",
+    "rg --glob=!.koloni -l foo",
+    "grep -r --exclude-dir=.koloni foo .",
+    "grep -rn --exclude-dir=.git --exclude-dir=.koloni TODO .",
+    "find . -not -path './.koloni/*' -type f",
+    "find . ! -path '*/.koloni/*' -name '*.py'",
+    "git ls-files -- ':!.koloni'",
+    "rg -g '!.koloni' 'a|b' src",  # (a pipe in quotes the readings follow)
+]
+STILL_THE_CARD = [
+    # (0.1.12's verdict: a lister's or a filter's own exclusion is not read)
+    "Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch "
+    r"'[\\/](\.git|\.koloni)[\\/]' } | Select-Object -ExpandProperty FullName",
+    "Get-ChildItem -Exclude .koloni",
+    "tree -I .koloni",
+    "ls --ignore=.koloni",
+    "ls -R | grep -v .koloni",
+    # (older than T1, found in its review)
+    "grep -r foo . --exclude=x>.koloni/rules.md",
+    "grep -r foo . --exclude=x<.koloni/rules.md",
+    "grep -r foo . --exclude-dir=x>.koloni/rules.md",
+    "rg foo -g !x>.koloni/rules.md",
+    "find . -not -path x>.koloni/rules.md",
+    "grep -v -e --exclude .koloni/rules.md",
+    "grep -e --exclude .koloni/rules.md",
+    "cat a\\;grep --exclude .koloni/rules.md",
+    "cat a\\;grep -v .koloni/rules.md",
+    "cp a\\;grep -v .koloni/rules.md",
+    'cp x "a\\b | rg" --exclude .koloni/rules.md',
+    "find . -not -ipath .koloni -exec cat {} \\;",
+]
+STANDING = [
+    ("grep -r foo . --exclude=x>.git/hooks/pre-commit", ".git"),
+    ("cp a\\;grep -v .git/hooks/pre-commit", ".git"),
+    ("cp a\\;grep -v .claude/settings.json", ".claude"),
+    ("cp a\\;grep -v .github/workflows/ci.yml", ".github"),
+    ("cp 'a;grep' -v .github/x.yml; echo ${X}", ".github"),
+]
+
+
+@pytest.mark.parametrize("line", PASSED_BY)
+def test_a_search_told_to_pass_koloni_by_does_not_name_it(line):
+    assert not names_koloni(line), line
+
+
+@pytest.mark.parametrize("line", STILL_THE_CARD)
+def test_koloni_named_otherwise_is_the_card(line):
+    assert names_koloni(line) and harm_class(line) == "always", line
+
+
+@pytest.mark.parametrize(("line", "name"), STANDING)
+def test_a_file_that_steers_named_past_a_join_the_shell_does_not_see_is_asked(line, name):
+    assert names_standing(line) == name and harm_class(line) == "always", line
+
+
+def test_a_read_past_a_plain_join_still_reads():
+    """A Windows path's backslash is no escaped join: `type .\\AGENTS.md; dir` reads, as before."""
+    assert names_standing("type .\\AGENTS.md; dir") == ""
+
+
+# T1 verification: `unseen_join` asked ordinary Windows lines - a path's backslash outside single
+# quotes made the line one the readings do not follow. Read again with such a backslash neutral.
+ORDINARY_WINDOWS = [
+    'rg "foo" .\\.github; dir',
+    "Get-Content '.\\CLAUDE.md'; dir",
+    "type .\\AGENTS.md; dir",
+    'Get-Content ".\\AGENTS.md" | Select-Object -First 5',
+    'type ".\\docs\\AGENTS.md"; dir',
+    "type .\\AGENTS.md | Select-Object -First 5",
+    'grep -rn "foo" --exclude-dir=.koloni "C:\\p\\src"; git status --short "C:\\p"',
+    "grep -rn foo --exclude-dir=.koloni C:\\src | head",
+    'grep -rn "foo" --exclude-dir=.koloni C:\\src 2>&1',
+    'grep -rn "foo bar" --exclude-dir=.koloni "C:\\my src\\app" | head',
+    'grep -rn "foo" --exclude-dir=.koloni \\\\server\\share\\src | sort',  # (a UNC path)
+    "rg -g '!.koloni' foo C:\\src | head",
+    'rg -g "!.koloni" foo .\\src 2>&1 | Select-Object -First 20',
+    "find . -not -path './.koloni/*' -name '*.py' C:\\src | head",
+    'find . -not -path "./.koloni/*" -type f .\\app 2>&1',
+    'rg --glob "!.koloni" -n TODO "C:\\Users\\me\\proj" | sort',
+    'grep -rn "x" --exclude-dir=.koloni ..\\other | head',
+    'Select-String -Pattern "x" -Path .\\AGENTS.md | Select-Object -First 5',
+    'dir ".\\.git\\hooks"; git status',
+    'rg -n "TODO" --glob "!.koloni" "D:\\work\\proj\\src" | head -n 20',
+]
+ASKED_ON_PURPOSE = [
+    # (a backslash right before a closing quote: sh reads `\"` as a quote kept, PowerShell not -
+    # where the line's joins stand differs, so its exclusions are not read)
+    'grep -rn foo --exclude-dir=.koloni "C:\\my src\\" | head',
+    'grep -rn "foo" --exclude-dir=.koloni --exclude-dir=.git "C:\\my src\\" 2>&1',
+    "find . -not -path './.koloni/*' -name '*.py' \"C:\\my src\\\" | sort",
+    # (the hostile lines: still asked)
+    "cat a`;grep --exclude .koloni\\rules.md",
+    "cat a^&grep --exclude .koloni\\rules.md",
+    'cat "a\\" ; grep" --exclude .koloni/rules.md',
+    "cat 'a;grep' --exclude .koloni/rules.md; echo ${X}",
+    'cat "a\\b ; grep" --exclude .koloni/rules.md',
+    "grep -f --exclude-dir .koloni/x",
+    "grep -e x -e --exclude .koloni/rules.md",
+]
+
+
+@pytest.mark.parametrize("line", ORDINARY_WINDOWS)
+def test_an_ordinary_windows_line_is_not_asked_for_its_path(line):
+    assert not names_koloni(line) and names_standing(line) == "" and harm_class(line) == "", line
+
+
+@pytest.mark.parametrize("line", ASKED_ON_PURPOSE)
+def test_a_join_the_shell_may_not_see_still_asks(line):
+    assert harm_class(line) == "always", line

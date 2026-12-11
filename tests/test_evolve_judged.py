@@ -51,7 +51,7 @@ ONE_ROUND = (
 )
 TWICE = (
     "The scores are the Judge's - a small model's reading of the diffs against the request, not "
-    "a test: the lower of its two readings."
+    "a test: two readings, both shown where they differ; the lower is the score."
 )
 ONCE = (
     "The scores are the Judge's - a small model's reading of the diffs against the request, not "
@@ -622,8 +622,12 @@ def test_auto_edit_one_request_a_round_the_card_says_the_scores_are_the_judge_s(
     assert card["options"][0] == "Coder 2" and len(judge.briefs) == 1
     answer(client, card, "Coder 2")
     card = asked(until(client, cid, lambda s: asked(s) and "Coder 4" in asked(s)["question"], 120))
-    # The work kept read again in the round's one request, beside them: its score of this request.
-    said = "Best so far: 75 by the Judge, Coder 2's work - it stays unless the one picked scores"
+    # The work kept read again in the round's one request, beside them: its score kept, this
+    # request's reading said as one (T1, F605).
+    said = (
+        "Best so far: 70 by the Judge, Coder 2's work - read again beside this round: 75; it stays "
+        "unless the one picked scores higher in that reading."
+    )
     assert "Coder 4 (Local): 90 by the Judge" in card["question"] and said in card["question"], card
     assert len(blocks(judge.briefs[1])) == 3
     answer(client, card, "Coder 4")
@@ -658,9 +662,8 @@ def test_full_auto_one_alone_is_scored_and_its_pick_is_still_a_card(make, wait_r
     client = make({**lead(1), **coders(START, "y" * 10)}, judge)  # (Coder changed nothing)
     cid, run_id = go(client, project_dir, drawn=rounds(most=1))
     card = card_of(client, cid, 120)
-    assert "Coder 2 (Local): 70 by the Judge" in card["question"] and TWICE in card["question"], (
-        card
-    )
+    assert "Coder 2 (Local): 70 · 72 by the Judge" in card["question"], card  # (both readings)
+    assert TWICE in card["question"], card
     assert "Coder is out: it changed nothing" in card["question"]
     assert card["options"] == ["Coder 2", "Stop"] and len(blocks(judge.briefs[0])) == 1
     assert judge.briefs[0].startswith("KOLONİ asks you to score 1 candidate.")

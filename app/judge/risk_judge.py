@@ -11,6 +11,7 @@ The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 import json
 import os
 import re
+import shutil
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -244,6 +245,24 @@ _OUT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)|^[\\/~]|^[A-Za-z]:")
 # are not: no list of the files that decide what they run is whole, and they fetch and run plugins.)
 _VENV_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|python\.exe")
 _VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts", "bin")]
+# A program asked only its version or its help (F605: `node --version` waited for a judge with no
+# room): one bare word and one of these, nothing else (`asks_only`). `-V` and `-v` only for the
+# programs that read them so - `-V` is a version to Python, cargo and rustc, `-v` to node and npm;
+# to others a verbose run (`python -v`), and PowerShell takes `-v` for `-Verbose`. Never `-h`:
+# Windows' `shutdown -h` hibernates the machine.
+_ASKED_ONLY: dict[str, frozenset[str] | None] = {
+    "--version": None,
+    "--help": None,
+    "-V": frozenset({"python", "python3", "cargo", "rustc"}),
+    "-v": frozenset({"node", "npm"}),
+}
+# ...and only of these programs, the ones seen asked so live: any other may run the project's own
+# files when asked its version (`rails` runs `bin/rails`, `mvn` reads `.mvn/jvm.config`, a shim
+# reads the project's version file) - judged as any line.
+_PROBED = frozenset({"node", "npm", "python", "python3", "pip", "git", "cargo", "rustc"})
+# The system's own folders: Windows' tools take an unknown word for a target (`logoff --help`: a
+# session), and these hold the ones that stop the machine.
+_SYSTEM_FOLDERS = ("/sbin", "/usr/sbin", "/usr/local/sbin")
 
 
 def prompt(
@@ -347,6 +366,8 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
         program, rest = "pytest", rest[2:]
     if program == "npm" and npm_run and rest[:1] in (["run"], ["run-script"]):
         return len(rest) == 2 and not rest[1].startswith("-")
+    if not pytest and len(rest) == 1 and rest[0] in _ASKED_ONLY:
+        return asks_only(words[0], rest[0], here)
     if program not in _ORDINARY:
         return False
     verbs, options = _ORDINARY[program]
@@ -358,6 +379,58 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
         else not _OUT.search(word)
         for word in rest[verbs is not None :]
     ) and (not by_path or own_python(words[0], here))
+
+
+def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
+    """Whether `word asked` (`node --version`) only asks a program its version or its help: the
+    word a bare name (no path, no drive) of `_PROBED`, `asked` one of `_ASKED_ONLY` that program
+    reads so, and the program found on PATH (`on_path`) - never
+    one under the folder it runs in or the project (an agent's `./tool --version` runs its file).
+    `here` None (where it runs not known): not. Blocking: a look at the disk."""
+    name = word.strip("'\"")
+    program = _program(name)
+    allowed = _ASKED_ONLY.get(asked)
+    return (
+        here is not None
+        and bool(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name, re.ASCII))
+        and program in _PROBED
+        and (allowed is None or program in allowed)
+        and on_path(name, here)
+    )
+
+
+def on_path(name: str, here: tuple[Path, Path]) -> bool:
+    """Whether a bare program name is found on this machine's PATH, as KOLONİ gives it a command
+    (`command_env`), outside the folder the line runs in and the project (`here`) and the system's
+    own folders (`%SystemRoot%`, `_SYSTEM_FOLDERS`). Every entry of PATH must be a full path: a
+    relative one - and off Windows an empty one - is the folder the line runs in (Windows' empty
+    entries are none). The file found must be in an entry itself, never Python's own folder
+    (`shutil.which` on Windows looks there first). Blocking: a look at the disk.
+    shortcut: a PATH entry inside a working copy outside the project (none is made so) is not
+    looked for; a launcher on PATH that picks its program from the project's files (rustup's
+    `rust-toolchain.toml`, asdf's `.tool-versions`) runs what such a file names unjudged, as
+    `ordinary`'s test runners load their settings - look at those files if one is seen so."""
+    entries = os.environ.get("PATH", "").split(os.pathsep)
+    if any(not os.path.isabs(one) for one in entries if one or os.name != "nt"):
+        return False
+    listed = {os.path.normcase(os.path.realpath(one)) for one in entries if one}
+    # (no entry in the project either: PowerShell runs a `node.ps1` there before `node.exe` later)
+    if any(_under(one, place) for one in listed for place in here):
+        return False
+    found = shutil.which(name, path=os.pathsep.join(one for one in entries if one))
+    if found is None:
+        return False
+    real = os.path.normcase(os.path.realpath(found))
+    folder = os.path.normcase(os.path.realpath(os.path.dirname(found)))
+    system = [os.environ.get("SYSTEMROOT") or "", *([] if os.name == "nt" else _SYSTEM_FOLDERS)]
+    kept = [*here, *(one for one in system if one)]
+    return folder in listed and not any(_under(real, place) for place in kept)
+
+
+def _under(path: str, folder: str | Path) -> bool:
+    """Whether a real, case-folded path is `folder` or in it (its real path too)."""
+    top = os.path.normcase(os.path.realpath(folder))
+    return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
 
 
 def own_python(word: str, here: tuple[Path, Path] | None) -> bool:
