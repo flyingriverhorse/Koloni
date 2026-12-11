@@ -164,15 +164,16 @@ CAPPED = "Still on hold after {most} fix rounds: you decide (Fix it)"
 # a limit).
 HELD_STOPPED = "Still on hold after round {n}: {why} - you decide (Fix it)"
 FINDING = "{mark}: {what}"
-# A verdict line, its stars taken off first (`verdict_of`): "Verdict: MERGE", "## Verdict - HOLD",
-# "1. Verdict — merge." - and nothing more on it. (possessive: no run of spaces tried every way)
-VERDICT = re.compile(
-    r"[#\s-]*+(?:\d{1,3}[.)])?\s*+verdict\s*+[:—–-]\s*+(merge|hold)\.?\s*+", re.IGNORECASE
-)
-# No verdict line and no blocking finding: a hold the user decides - nothing named to fix.
-NO_VERDICT = (
-    "Review gave no verdict line ({role}, {sign}): not counted as a pass - you decide (Fix it)"
-)
+# A line that begins as a verdict line, its stars taken off first (`verdict_of`): "Verdict:",
+# "## Verdict -", "1. Verdict —". (possessive: no run of spaces tried every way)
+VERDICT_START = re.compile(r"[#\s-]*+(?:\d{1,3}[.)])?\s*+verdict\s*+[:—–-]", re.IGNORECASE)
+# ...and a verdict line: "Verdict: MERGE", "## Verdict - HOLD", "1. Verdict — merge.", no more.
+VERDICT = re.compile(VERDICT_START.pattern + r"\s*+(merge|hold)\.?\s*+", re.IGNORECASE)
+# No verdict line and no blocking finding: a hold the user decides - nothing named to fix, so no
+# Fix it of its own (`fixOf` needs a blocking finding): the user tells the Orchestrator.
+DECIDE = "not counted as a pass - you decide: read its report and tell the Orchestrator what to do"
+NO_VERDICT = "Review gave no verdict line ({role}, {sign}): " + DECIDE
+NO_LINE = "no verdict line"  # (what a look's record says its report said - `_pass_looked`)
 # A row that says a hold stands and the user decides: no other says it again.
 STANDS = ("Still on hold", NO_VERDICT.partition(" (")[0])
 # A change a user sees: a screen's file, or a command's option added.
@@ -220,8 +221,10 @@ def verdict_of(report: str) -> str | None:
     quote (`>`) nor a diff line (`+`, or `-` with no space after) - which, its stars (`*`) taken off
     and its leading `#`, `-`, a list number and spaces too, is `Verdict` + `:`, `-`, `–` or `—` +
     MERGE or HOLD + at most a full stop, in any letter case (`VERDICT`). Nothing else is one:
-    "Verdict: MERGE once fixed", "MERGE, with nits", "Karar: MERGE", "`Verdict: MERGE`" read as
-    none. Any HOLD wins. None: no verdict line."""
+    "Karar: MERGE", "`Verdict: MERGE`" are none. One of its own lines that begins as a verdict
+    line but is not one ("Verdict: MERGE once fixed", "Verdict: MERGE or HOLD") makes the whole
+    report's verdict unclear: None, whatever other lines it has. Else any HOLD wins. None: no
+    verdict line."""
     found, fenced = set(), False
     for line in report.splitlines():
         bare = line.lstrip()
@@ -232,9 +235,12 @@ def verdict_of(report: str) -> str | None:
             and not line.startswith(("    ", "\t"))
             and not bare.startswith((">", "+"))
             and not (bare.startswith("-") and not bare.startswith("- "))
-            and (said := VERDICT.fullmatch(line.replace("*", "")))
         ):
-            found.add(said[1].upper())
+            plain = line.replace("*", "")
+            if said := VERDICT.fullmatch(plain):
+                found.add(said[1].upper())
+            elif VERDICT_START.match(plain):
+                return None  # (an unclear verdict line: no verdict - the user decides)
     return "HOLD" if "HOLD" in found else "MERGE" if found else None
 
 
@@ -736,12 +742,11 @@ class ReviewMixin:
         # (Blocking findings with no verdict line: a hold, as written.)
         verdict = verdict or ("HOLD" if _blocking(found) else None)
         # (A MERGE with a blocking finding holds the work - `_review_said`: on record as the hold
-        # it is, its own word beside it)
+        # it is, its own word beside it; so does a report with no verdict line, said so)
         held = verdict == "MERGE" and _blocking(found)
         if inside is None:
-            self._pass_looked(
-                ctx, agent, role, "HOLD" if held else verdict, "MERGE" if held else None
-            )
+            said = "MERGE" if held else None if verdict else NO_LINE
+            self._pass_looked(ctx, agent, role, "HOLD" if held or not verdict else verdict, said)
         return Look(
             role, sign, verdict, _held_in_words(report, found) if verdict == "HOLD" else found, None
         )
@@ -769,8 +774,8 @@ class ReviewMixin:
         said: str | None = None,
     ) -> None:
         """A look of this pass, on its record (`proof.new_pass`): its agent, role and the verdict
-        KOLONİ acted on (None: it said none, or did not look) - and, where that is not the word
-        its report said (a MERGE with a blocking finding is a hold), that word."""
+        KOLONİ acted on (None: it did not look) - and, where that is not the word its report said
+        (a MERGE with a blocking finding is a hold; so is no verdict line, `NO_LINE`), that."""
         held = self._proofs.get(ctx.run_id)
         if agent is not None and held is not None and held.passes:
             held.passes[-1]["looks"].append(

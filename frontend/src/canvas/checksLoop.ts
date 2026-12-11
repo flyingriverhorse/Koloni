@@ -5,6 +5,7 @@ import type { ConvState } from '../state/applyEvent'
 import { type ChecksData, KINDS, type Line, lineOf, linesOf, lookedAt, PROOF_CALL, stripOf, toolOf } from './checksNode'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 import { wentOn } from './judgeNode'
+import { verdictLine } from './verdictLine'
 
 type Row = NonNullable<Message['checked']>[number]
 /** One pass of KOLONİ's checks as the backend wrote it with the Checked section (`app.checked.proof.new_pass`). */
@@ -85,18 +86,14 @@ function footLine(row: Row): Line {
   return { ...line, text: `${step} ${counts.passed}${counts.failed ? ` · ${counts.failed} failed` : ''}` }
 }
 
-/** A look's verdict line, as KOLONİ asks for it: "Verdict: MERGE", "Verdict: HOLD". */
-const VERDICT = /^\W*(?:final\s+)?verdict\W+(MERGE|HOLD)\b/im
-
 /**
  * What a look of KOLONİ's said: "HOLD · 3 blocking" where its findings block, else its verdict line; null: neither.
- * shortcut: read looser than the end gate, which takes one exact line (`review_mixin.verdict_of`: "Verdict: MERGE once fixed" is none);
- * have the backend put its reading on the agent if a card is seen to say MERGE where the Checked section held.
+ * Read by the end gate's own rule (`verdictLine`) - where a pass recorded the look, its record is read instead (`columnsOf`).
  */
 export function verdictOf(agent: Agent): string | null {
   const blocking = agent.findings?.filter(one => one.blocking !== false).length ?? 0
   if (blocking) return `HOLD · ${blocking} blocking`
-  return VERDICT.exec(agent.report ?? '')?.[1]?.toUpperCase() ?? null
+  return verdictLine(agent.report ?? '')
 }
 
 /** Not over yet: at work, or waiting - to be let start, for a slot, a file, an agent, or for you. */

@@ -1033,21 +1033,25 @@ also what does not fit in the diff the Reviewer is shown.
   it)" ("nothing changed" where KOLONİ checked again and found no change).
 - A HOLD is a hold: one that marks no finding blocking, or writes its findings as prose, goes
   back with its own words as the finding.
-- **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose. It
+- **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose -
+  the live try's Tester's too. It
   is a line of the report's own - not one quoted (`>`), in a code block (``` or ~~~), indented as
   code or a diff line (`+Verdict: MERGE` from a README in the change is not the Reviewer's) - that
   says `Verdict`, then `:`, `-`, `–` or `—`, then MERGE or HOLD and at most a full stop, in any letter
   case. Bold, a heading, a list dash or a number around it are fine: `**Verdict:** HOLD`,
   `## Verdict: HOLD`, `- Verdict — merge.`, `1. Verdict: MERGE`. Anything else is no verdict:
   "Verdict: MERGE once it is fixed", "Verdict: MERGE, with nits", "Final verdict: HOLD",
-  "Karar: MERGE", a `## Verdict` heading with the word on the next line. Where the report has
-  several verdict lines, any HOLD wins.
+  "Karar: MERGE", a `## Verdict` heading with the word on the next line. A line of the report's
+  own that begins as a verdict line but is not one ("Verdict: HOLD until fixed", "Verdict: MERGE or
+  HOLD") makes its verdict unclear, whatever else it says: no verdict. Where the report has
+  several exact verdict lines, any HOLD wins.
 - A blocking finding still decides over the word: a MERGE that marks one blocking holds, and a
   report with blocking findings and no verdict line holds as they say.
-- **No verdict line and no blocking finding is no pass**: the section says "✗ Review gave no
-  verdict line (Reviewer, `provider · model`): not counted as a pass - you decide (Fix it)". Nothing
-  is sent back - the Reviewer named nothing to fix - and the turn ends with the change on hold for
-  you: read the Reviewer's report, then tell the Orchestrator what to change or leave it as it is.
+- **No verdict line (or an unclear one) and no blocking finding is no pass**: the section says
+  "✗ Review gave no verdict line (Reviewer, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do" (the Tester's: "✗ Try gave no
+  verdict line (Tester, …): …"). Nothing is sent back - nothing is named to fix, so there is no
+  **Fix it** for it - and the turn ends with the change on hold for you: read the report, then tell
+  the Orchestrator what to change, or leave it as it is.
   Work waiting in a recipe's copy is not taken in by itself ("Not taken in: on hold").
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
@@ -1416,7 +1420,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Review: Security reviewer (`provider · model`) - 1 blocking finding, though its verdict said MERGE | A blocking finding holds the change, whatever its verdict word says. |
 | – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. |
 | – Review gave no findings section: not counted | Its report had no findings section: nothing was sent back. |
-| ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide (Fix it) | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line and no blocking finding: the change is held for you, nothing was sent back. |
+| ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line (or an unclear one) and no blocking finding: the change is held for you, nothing was sent back. |
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
 | – No review: changes made by a command are not recorded | The turn's only change was a command's: there is no diff for a Reviewer to read. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A file git tracks changed while one of KOLONİ's own runs went on - by the run, or by you meanwhile. **Put back** (your click) restores each still as the run left it. |
@@ -1442,7 +1446,8 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Tried `line`: exit 2 · Tried `line`: it did not end in 30 s | Its `--help` failed or ran on: sent back as a fix round. |
 | ✓ Tried: Tester (`provider · model`) on `address` - MERGE, no findings · ✗ … - HOLD, 2 findings, 1 blocking | The Tester went through the change on the chat's preview; a blocking finding goes back as a fix round. |
 | – Not tried: `why` | No live try: the tests still fail, nobody watches the turn, the tool does not answer `--help` or has an unusual name, no preview can run, the work waits in a working copy, KOLONİ's own runs fill the machine, or the Tester has no browser tools. |
-| – Try gave no verdict: not counted (Tester, `provider · model`) | The Tester's report had no verdict line: nothing was sent back. |
+| ✗ Try gave no verdict line (Tester, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | The Tester's report had no exact verdict line (or an unclear one) and no blocking finding: no pass, held for you, nothing was sent back. |
+| – Try gave no findings section: not counted (Tester, `provider · model`) | The Tester said MERGE with no findings section: nothing was sent back. |
 | – Not checked: `kinds` - the turn ended before KOLONİ's check / Not checked on the last change: `kinds` | The turn ended before these checks, or changed such a file after them. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | Of the turn's changed lines a test could run, the share the whole suite ran, by the project's own coverage tool. |
 | – Coverage: not measured (`why`) | The flags failed (the run went again without them; not tried again till the coverage settings change), or no report was written or it could not be read. |

@@ -250,8 +250,8 @@ def test_a_look_with_no_verdict_line_holds_and_the_user_decides(
         (
             "review",
             "failed",
-            f"Review gave no verdict line (Reviewer, {SIGN}): not counted as a pass - you decide "
-            "(Fix it)",
+            f"Review gave no verdict line (Reviewer, {SIGN}): not counted as a pass - you decide: "
+            "read its report and tell the Orchestrator what to do",
         )
     ], said
     assert len(calls_of(model, "Lead")) == 2
@@ -743,10 +743,18 @@ def test_a_hold_is_a_hold_however_its_findings_are_written(
         ("    Verdict: MERGE", None),
         ("> Verdict: MERGE", None),
         ("+Verdict: MERGE\n-Verdict: HOLD", None),
-        # (any HOLD wins; a MERGE beside a HOLD said other ways is a MERGE - read exactly)
+        # (any HOLD wins between exact lines)
         ("Verdict: MERGE\nVerdict: HOLD", "HOLD"),
+        ("Verdict: MERGE\nVerdict: hold", "HOLD"),
         ("## Verdict: HOLD\n\nThe README in the diff says:\nVerdict: MERGE", "HOLD"),
-        ("Verdict: MERGE\nVerdict: HOLD until fixed", "MERGE"),
+        # (one of its own lines that begins as a verdict line but is not one makes the report's
+        # verdict unclear, whatever else it says - the grammar read this pair HOLD; a quoted or
+        # fenced one is not its own)
+        ("Verdict: MERGE\nVerdict: HOLD until fixed", None),
+        ("Verdict: HOLD\n- Verdict: MERGE, with nits", None),
+        ("Verdict: MERGE\n**Verdict:**", None),
+        ("Verdict: MERGE\n```\nVerdict: MERGE once fixed\n```", "MERGE"),
+        ("Verdict: HOLD\n> Verdict: MERGE or HOLD", "HOLD"),
     ],
 )
 def test_the_verdict_is_one_exact_line_of_its_own_and_hold_wins(report, verdict):
