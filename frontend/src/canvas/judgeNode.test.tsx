@@ -69,12 +69,12 @@ describe('the Judge on the canvas', () => {
     expect(into(graph, 'checks:r').sort()).toEqual(['agent:c3', 'agent:c4'])
   })
 
-  test('asked in a round: a node in its frame under that round, a line from each it read - the work kept too', () => {
+  test('asked in a round: a node in its frame under that round, a line from each of its own it read - none from the work kept, which its card names (the owner’s, 11 Dec)', () => {
     const graph = deriveGraph(scene({ judge_rounds: [ROUND_1, ROUND_2] }))
     const [first, second] = ['c1', 'c3'].map(one => graph.nodes.find(n => n.id === `judge:${FRAME}:${one}`)!)
     expect(second).toMatchObject({ kind: 'judge', team: FRAME, runId: 'r' })
     expect(second.round).toBeUndefined() // (the newest round is drawn in full)
-    expect(into(graph, second.id).sort()).toEqual(['agent:c2', 'agent:c3', 'agent:c4'])
+    expect(into(graph, second.id).sort()).toEqual(['agent:c3', 'agent:c4'])
     // Round 1's folds with its round's line.
     const c1 = graph.nodes.find(n => n.id === 'agent:c1')!
     expect(first.round).toBe(c1.round)

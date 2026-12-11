@@ -644,6 +644,17 @@ function AgentChip({ id, data, selected }: AgentProps) {
  */
 export function RoundNode({ id, data }: NodeProps<Node<RoundData & Record<string, unknown>>>) {
   const toggle = useContext(ToggleGroup)
+  // (An Evolve's newest round: its line over its cards, which fold nothing - no button; the owner's, 11 Dec.)
+  if (data.newest)
+    return (
+      <div className="node-round">
+        <div className="node-round-button node-round-newest">
+          <span className="node-chip-name">{data.said}</span>
+          {data.result && <span style={{ color: data.colour }}>{data.result}</span>}
+        </div>
+        <Ends />
+      </div>
+    )
   return (
     <div className="node-round">
       <Handle type="target" position={Position.Left} isConnectable={false} />

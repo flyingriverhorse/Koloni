@@ -582,6 +582,26 @@ function nextStep(all, tools = [], model = '') {
         .slice(messages.findLastIndex(m => m.tool_calls?.length))
         .some(m => m.role === 'tool' && /again/.test(String(m.content)))
     if (!again) return say('Evolved.')
+    // (The owner's pictures of 11 Dec - `k-evolve-canvas`: the first Coder of a round the longer, so the left one is
+    // picked; round 3's both shorter than round 2's pick, so the work kept goes on.)
+    const owner = messages.some(m => m.role === 'user' && /ev2 owner/.test(String(m.content)))
+    const longs = [
+      [25, 20],
+      [35, 30],
+      [33, 31],
+      [45, 40],
+    ][Math.min(rounds, 3)]
+    // (`ev2 owner one`: stopped after its first round.)
+    const one = messages.some(m => m.role === 'user' && /ev2 owner one/.test(String(m.content)))
+    if (owner && (rounds > 3 || (one && rounds > 0))) return say('Evolved.')
+    if (owner)
+      return toolCalls(
+        longs.map((long, i) => [
+          `cev2-${rounds}${i}`,
+          'spawn_agent',
+          { role: 'Coder', task: `Write ev2.py at ${long}, ev2` },
+        ]),
+      )
     return toolCalls(
       // (Each round longer, its second Coder the longest of it: round 2 beats round 1, its Coder 4 picked.)
       [0, 5].map(more => [

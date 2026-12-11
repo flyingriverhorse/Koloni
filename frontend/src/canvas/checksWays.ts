@@ -1,4 +1,4 @@
-import type { GraphEdge, GraphNode, GroupData } from './deriveGraph'
+import type { GraphEdge, GraphNode, GroupData, RoundData } from './deriveGraph'
 import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, route, same, stacked, wallsOf } from './layout'
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -8,6 +8,14 @@ type Way = { source: string; target: string; points: Point[] }
 /** The foot a frame writes its done line in, once its recipe is finished (`wallsOf`). */
 export const footOf = (frame: GraphNode | undefined) =>
   (frame?.data as GroupData | undefined)?.finished ? TEAM_FOOT : 0
+
+/**
+ * The side a card hemmed in by the one beside it leaves by: its foot - or, in an Evolve's frame, its top: under it its line
+ * into the Judge runs, and under the last row the frame's done line; over it its round's line, with a row's gap and no line
+ * in it (the owner's, 11 Dec: along the bracket under the pair, or along the done line).
+ */
+const overRow = (cards: GraphNode[], box: GraphNode): Side[] =>
+  cards.some(n => n.team === box.team && (n.data as RoundData).evolve) ? ['top'] : ['foot']
 
 /** The side of `r` a point of a line is on; null: none. */
 function sideAt(r: Rect, p: Point): Side | null {
@@ -135,7 +143,7 @@ function wayIn(source: string, box: GraphNode, turn: Turn, into: Side[], free: S
   // (Its right or foot; where other lines use both - the Orchestrator's spawn line and the Scout's -, a side they leave free.)
   const open = (['right', 'foot', 'top', 'left'] as const).filter(side => !taken.has(side))
   const ahead = open.filter(side => side === 'right' || side === 'foot')
-  const sides: Side[] = hemmed ? ['foot'] : ahead.length ? ahead : open.length ? open : ['right', 'foot']
+  const sides: Side[] = hemmed ? overRow(cards, box) : ahead.length ? ahead : open.length ? open : ['right', 'foot']
   return (
     route(s, t, others, PORT, sides, into) ??
     route(s, t, others, PORT, sides, free) ??
