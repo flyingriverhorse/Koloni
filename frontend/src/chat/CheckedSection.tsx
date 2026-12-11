@@ -225,6 +225,9 @@ export function FixIt({ asked }: { asked: string }) {
   )
 }
 
+/** What Take in anyway also does, where the work was held for a drop in its tests: the server keeps the count only while it is still the one the row fell from - else the turn's Checked says it kept none. */
+const keepsSaid = (count: number) => ` - and keeps ${count} as the count of tests, unless the count changed since`
+
 /** S11 (decision 18): failing work not taken in - Take in anyway takes its kept copy in, the user's word; Fix it sends their answer to the stronger model's question. No pop-up card. */
 function NotTaken({ row, runId, count }: { row: Row; runId: string | null; count: number | null }) {
   const [said, setSaid] = useState<string | null>(null)
@@ -238,7 +241,7 @@ function NotTaken({ row, runId, count }: { row: Row; runId: string | null; count
           className="btn btn-small"
           title={
             'Takes the kept work in as it is, at your word - no Reviewer looks at it first' +
-            (row.reason === 'removed' && count !== null ? ` - and keeps ${count} as the count of tests` : '')
+            (row.reason === 'removed' && count !== null ? keepsSaid(count) : '')
           }
           onClick={() =>
             api.post(`/merges/${row.merge_id}/approve`).then(
@@ -249,6 +252,9 @@ function NotTaken({ row, runId, count }: { row: Row; runId: string | null; count
         >
           Take in anyway
         </button>
+      )}
+      {row.merge_id && row.reason === 'removed' && count !== null && (
+        <span className="muted">{keepsSaid(count).replace(/^ - a/, 'A')}</span>
       )}
       <button type="button" className="btn btn-small" onClick={() => setAnswering(true)}>
         Fix it

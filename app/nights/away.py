@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.api.usage import money, month_spend, over_budget, spend
+from app.checked import proof_before
 from app.db.away_models import Parked
 from app.db.models import (
     Agent,
@@ -1404,6 +1405,15 @@ def report(session: Session, away: AwayRun) -> dict:
                 "why": task.away_why,
                 "assessment": task.assessment,
                 "kept": [merge.id for merge in kept],
+                # (a kept copy held for a drop in tests: its Take in keeps that count too)
+                "keeps_count": next(
+                    (
+                        n
+                        for merge in kept
+                        if (n := proof_before.held_count(session, merge)) is not None
+                    ),
+                    None,
+                ),
                 "files": files,
                 "taken": taken_in(session, away, cid) if cid else [],
                 "discarded": taken_in(session, away, cid, "rejected") if cid else [],

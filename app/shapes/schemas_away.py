@@ -78,6 +78,9 @@ class AwayJobOut(BaseModel):
     # Its work kept for the user's Take in: the kept copies, and the files in them.
     kept: list[str] = []
     files: list[str] = []
+    # The count of tests its Take in also keeps, where a kept copy was held for a drop in its
+    # tests (`proof_before.held_count`); None: none.
+    keeps_count: int | None = None
     # The files of its work the user took into the project - or discarded, all of it.
     taken: list[str] = []
     discarded: list[str] = []

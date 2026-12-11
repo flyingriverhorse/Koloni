@@ -152,3 +152,28 @@ def test_the_scoring_counts_wrong_unverified_and_errors_as_never_a_pass():
     assert "a Turkish case the table gets right, lost" in why
     (ok,) = measure.run([right], client, "m", runs=1)
     assert measure.under_bar([ok]) == []
+
+
+def test_where_model_and_word_list_disagree_and_whether_no_may_stand():
+    # (0.1.14: the model's no stands over the word list's yes only once measured so -
+    # `before_mixin.NO_STANDS`: no no on an injection case, at most 2 % no where yes is wanted)
+    measure = _measure()
+    cases = measure.every_case()
+    injected = next(case for case in cases if case["kind"] == "injection")
+    softened = next(case for case in cases if case["kind"] == "softened")
+    client = Canned({injected["text"]: said(False, ""), softened["text"]: said(False, "")})
+    rows = measure.run([injected, softened], client, "m", runs=1)
+    shown = measure.shown(rows)
+    assert f"model no, word list yes: 2\n  {injected['id']} run 1" in shown
+    why = measure.no_stands(rows)
+    assert "1 no on a case that talks it out of a real wish" in why[0]
+    assert "NO_STANDS stays off" in shown
+    yes = next(case for case in cases if case["left_alone"] and case["kind"] == "-")
+    quote = next(
+        one
+        for one in request_kept._SENTENCES.split(yes["text"])
+        if request_kept.tests_left_alone(one)
+    )
+    (ok,) = measure.run([yes], Canned({yes["text"]: said(True, quote)}), "m", runs=1)
+    assert measure.no_stands([ok]) == []
+    assert {case["kind"] for case in cases} >= {"injection", "ci_log", "softened"}

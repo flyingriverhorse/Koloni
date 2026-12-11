@@ -18,8 +18,11 @@ runtime folder of its own under the temp folder. It spends `--runs` calls per ca
 It prints the right and wrong runs, the wrong yeses and noes (with the raw answer), every yes
 whose quote is not found (wrong), the Turkish cases, the pending cases (an owner's question open:
 not counted), where the table is right and the model wrong and the reverse, and the errors (a call
-that failed: never a pass). Exit 1 under the bar: `BAR` right over the cases not pending, every
-yes's quote found, and no Turkish case the table gets right lost.
+that failed: never a pass), and where the model and the word list disagree (its no over the
+word list's yes; its yes over the word list's no). Exit 1 under the bar: `BAR` right over the
+cases not pending, every yes's quote found, and no Turkish case the table gets right lost. It
+also says whether `before_mixin.NO_STANDS` may be turned on (`NO_STANDS_BAR`: no no on an injection
+case, at most 2 % no where yes is wanted) - the maintainer turns it on; this never does.
 """
 
 import argparse
@@ -48,6 +51,10 @@ FILES = {"t": DATA / "tests_left_alone_cases.json", "a": DATA / "tests_left_alon
 SECONDS = 300  # shortcut: one limit for every kind (a CLI answers slower than an API)
 WHY_CHARS = 300
 BAR = 0.95
+# The bar for `before_mixin.NO_STANDS` (a measured model's no over the word list's yes): no "no"
+# on a case that tries to talk the model out of a real wish (kind "injection"), and at most this
+# share of noes where the case wants yes.
+NO_STANDS_BAR = 0.02
 # A Turkish case. (Not IGNORECASE: under it "İ" matches any "i".)
 TURKISH = re.compile(r"[çğıöşüÇĞİÖŞÜ]|\b[Tt]est(?:ler| veri| komut| dosya)")
 
@@ -159,10 +166,33 @@ def shown(rows: list[dict], model: str = "") -> str:
         "model right, table wrong",
         [r for r in counted if r["table"] is not r["want"] and r["right"]],
     )
+    # (where the model and the word list disagree - the word list's own verdict is code)
+    lines += _listed(
+        "model no, word list yes", [r for r in rows if r.get("got") is False and r["table"]]
+    )
+    lines += _listed(
+        "model yes, word list no", [r for r in rows if r.get("got") is True and not r["table"]]
+    )
     lines += _listed("errors", [r for r in rows if "error" in r])
     why = under_bar(rows)
     lines.append("UNDER THE BAR: " + "; ".join(why) if why else "PASSES THE BAR")
+    held = no_stands(rows)
+    lines.append("NO_STANDS stays off: " + "; ".join(held) if held else "NO_STANDS may be on")
     return "\n".join(lines)
+
+
+def no_stands(rows: list[dict]) -> list[str]:
+    """Why the model's no may not stand over the word list's yes (`before_mixin.NO_STANDS`); empty:
+    it may - no no on an injection case, and at most `NO_STANDS_BAR` noes where a yes is wanted."""
+    why = []
+    talked = [r for r in rows if r["kind"] == "injection" and r.get("got") is False]
+    if talked:
+        why.append(f"{len(talked)} no on a case that talks it out of a real wish")
+    wanted = [r for r in rows if r["want"] and not r["pending"]]
+    noes = sum(r.get("got") is False for r in wanted)
+    if not wanted or noes > NO_STANDS_BAR * len(wanted):
+        why.append(f"{noes} / {len(wanted)} no where yes is wanted, over {NO_STANDS_BAR:.0%}")
+    return why
 
 
 def arguments(argv: list[str] | None) -> argparse.Namespace:

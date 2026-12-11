@@ -323,9 +323,12 @@ class StrongerMixin:
         if held.halted == LEFT_ALONE:
             # (said in its own line, never "Stopped after round 0"; a later pass sets it again)
             held.halted, held.escalated = None, True
-            if not any(one["text"] == LEFT_ALONE_SAID for one in held.rows):
+            if not any(one.get("reason") == "left_alone" for one in held.rows):
                 command = held.left_failing[0][0].command if held.left_failing else None
-                said = proof.row("rounds", "failed", LEFT_ALONE_SAID, command, reason="left_alone")
+                # (who read it: a measured judge model, and where it and the word list disagree,
+                # both - `before_mixin._who_read`; the word list alone, as before)
+                text = LEFT_ALONE_SAID + held.left_alone_said
+                said = proof.row("rounds", "failed", text, command, reason="left_alone")
                 held.rows.append(said)
             if self._works_in(ctx) is not None and (kept := self._still_kept(held)):
                 kept = LEFT_ALONE_KEPT if kept == TESTS_FAILING else kept  # (no round ran)

@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import memory
+from app import judge, memory
 from app.agent.ctx import Ctx
 from app.agent.stronger_mixin import LEFT_ALONE, steers_tests, typed_of
 from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
@@ -35,11 +35,16 @@ from app.db.models import (
     FileChange,
     Memory,
     Message,
+    Provider,
     Run,
     ToolCall,
     now,
+    project_of,
 )
+from app.db.settings_models import app_settings
 from app.shell.commands import only_reads
+from app.teams.roles import LEAD, find_role
+from app.teams.team import judge_chosen, judge_pick, would_run
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -65,6 +70,19 @@ UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 # Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
+# Whether a measured judge model's no stands over the word list's yes (a no needs no quote, so a
+# pasted block of the user's own message can ask for one): off until measured -
+# `scripts/measure_left_alone.py`, `NO_STANDS_BAR`. Off, the rounds are held where either reads a
+# yes (the word list, or the model with the user's own sentence).
+NO_STANDS = False
+# ...and where it gave no word the code takes: the word list read it, said why.
+NO_WORD = "{model} gave no word on leaving the tests alone ({why}): the word list read it"
+QUOTE_NOT_YOURS = "its quote is no sentence of yours"
+UNREAD_WORD = "its answer could not be read"
+# A measured judge model read the user's words as no ask that the tests be left alone.
+NOT_LEFT_ALONE = (
+    "Your request does not ask that the tests be left alone - read by {model}: fix rounds go on"
+)
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
 # (the user's request to remove tests is said back to the user, never taken from the answer:
 # only the user's click on the row keeps the new count - `proof_before.green_kept`)
@@ -74,6 +92,20 @@ GREEN_LEAD = (
     "your answer and leave them out: the user decides on the row."
 )
 _SEEN = re.compile(r"seen (\d+) times")
+
+
+def _who_read(said: bool | None, by: str, listed: bool) -> str:
+    """What the left-alone row adds of who read the request: the measured model where it gave a
+    word (`by`), and the word list where the two disagree; "" - the word list alone, as before."""
+    if said is None:
+        return ""
+    if said is listed:
+        return f" - read by {by}"
+    return (
+        f" - read by {by}; the word list did not"
+        if said
+        else (f" - the word list read it as yes; {by} did not")
+    )
 
 
 def _touched(test_id: str, cwd: str, touched: set[str]) -> bool:
@@ -152,8 +184,72 @@ class BeforeMixin:
             new = await self.failing_before(ctx, held, run, still) if still else []
             if new or odd:
                 kept.append((run, output))
+        await self._left_alone_read(ctx, held, kept)
         self._failing_seen(ctx, held, kept)
         return kept
+
+    async def _left_alone_read(
+        self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
+    ) -> None:
+        """Whether the user asked that the tests be left alone, asked of the judge model once a
+        turn - only where its tests fail (not a lint's or a type check's alone: where the phrase
+        table is read too), the user typed words, and the model passed this question's
+        measurement (`_left_alone_judge`); never where the end check passed (`kept` empty).
+        Its word stands only where `left_alone_of` reads it: a yes with a sentence of what the
+        user typed, or a no; anything else - not measured, no
+        room, an error, no answer in time, an unread answer, a quote not theirs - leaves it to
+        the phrase table (`request_kept.tests_left_alone`), as before."""
+        if held.left_alone is not None or all(
+            ci_commands.checks_files(run.command) for run, _output in kept
+        ):
+            return
+        held.left_alone = (None, "")  # (once a turn, whatever comes of it)
+        with self._factory() as session:
+            typed = typed_of(session, ctx.run_id)
+            asking = self._left_alone_judge(session, ctx) if typed.strip() else None
+        if asking is None:
+            return
+        who, mode, name = asking
+        asked = request_kept.left_alone_prompt(typed)
+        answer, failed = await self._judge_once(ctx, who, mode, asked)
+        said, quote = (None, "") if answer is None else request_kept.left_alone_of(answer, typed)
+        if said is not None:
+            held.left_alone = (said, name)
+            return
+        # (no word it gave - said, as the judge's other answers are on their rows)
+        why = failed or (QUOTE_NOT_YOURS if quote else UNREAD_WORD)
+        self._said_once(held, proof.row("rounds", "note", NO_WORD.format(model=name, why=why)))
+
+    def _left_alone_judge(self: "AgentRunner", session, ctx: Ctx):
+        """Whom `_left_alone_read` asks: the judge model (`judge_pick`: the user's Judge model,
+        else the Fast tier's first) - never one asked because the chosen one is down -, measured
+        for this question (`request_kept.MEASURED_LEFT_ALONE`), with room on its provider and the
+        turn under its token limit: (it as `ctx` asks it, its provider's mode, its name); None
+        else."""
+        conversation = session.get_one(Conversation, ctx.cid)
+        project = project_of(session, conversation)
+        chosen = judge_chosen(session)
+        fast = judge_pick(
+            session,
+            would_run(session, find_role(session, LEAD), conversation),
+            self.providers,
+            chosen,
+        )
+        if fast is None or project is None:
+            return None
+        provider = session.get_one(Provider, fast[0].provider_id)
+        fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
+        limit = app_settings(session).turn_token_limit
+        if (
+            fallback
+            or not judge.measured(provider, fast[1], request_kept.MEASURED_LEFT_ALONE)
+            or limit
+            and self._turn_spent(session, ctx.run_id)[0] > limit
+            or not self._has_room(session, provider, project)
+        ):
+            return None
+        who, mode = self._on(session, ctx, *fast)
+        return who, mode, f"{who.provider} · {who.model_name}"
 
     def _failing_seen(
         self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
@@ -169,8 +265,15 @@ class BeforeMixin:
         if any(not ci_commands.checks_files(run.command) for run, _output in kept):
             with self._factory() as session:
                 typed = typed_of(session, ctx.run_id)
-            if request_kept.tests_left_alone(typed):
+            said, by = held.left_alone or (None, "")
+            listed = request_kept.tests_left_alone(typed)
+            held.left_alone_said = _who_read(said, by, listed)
+            # (the model's yes with the user's sentence holds too; its no stands over the word
+            # list's yes only once that is measured: `NO_STANDS`)
+            if said if said is not None and NO_STANDS else listed or said is True:
                 held.halted = LEFT_ALONE
+            elif said is False:
+                self._said_once(held, proof.row("rounds", "note", NOT_LEFT_ALONE.format(model=by)))
 
     async def _lint_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, output: str
@@ -338,11 +441,20 @@ class BeforeMixin:
                     held, proof.row("tests", "note", NOT_OURS.format(said=one), run.command)
                 )
             if ours:
-                # (its code "removed": Fix it says fewer tests ran, not that they failed)
+                # (its code "removed": Fix it says fewer tests ran, not that they failed; the
+                # count it was measured against, by its time - the user's keep holds while it
+                # is that one: `proof_before.measured_against`)
                 held.rows += [
-                    proof.row("tests", "failed", one, run.command, reason="removed") for one in ours
+                    proof_before.measured_against(
+                        proof.row("tests", "failed", one, run.command, reason="removed"), was
+                    )
+                    for one in ours
                 ]
                 return ours
+            # (the same numbers again keep their time, and the user's word on them: a row
+            # measured against them stays true)
+            same = bool(was) and (was["ran"], was["skipped"]) == (ran, skipped)
+            kept = {k: was[k] for k in ("at", "taken_in") if k in was} if was and same else {}
             project.tests_green = {
                 **(project.tests_green or {}),
                 key: {
@@ -350,6 +462,7 @@ class BeforeMixin:
                     "skipped": skipped,
                     "at": now().isoformat(),
                     "ids": self._passed_now(session, ctx, run),
+                    **kept,
                 },
             }
             session.commit()

@@ -309,14 +309,18 @@ export function JobRow({
       {/* (One that needs the project itself waits with its copy: Take in it as it is, then do the rest there.) */}
       {(job.state === 'done' || job.state === 'waits') && job.kept.length > 0 && (
         // (Not taken - a line that clashes with the project's, say: its chat's card of the kept copy decides it.)
-        <button
-          type="button"
-          className="btn btn-small btn-primary"
-          disabled={busy}
-          onClick={() => void ask(() => store().takeIn(job.kept)).then(done => done || !chat || onOpen(chat))}
-        >
-          Take in
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn btn-small btn-primary"
+            disabled={busy}
+            title={keepsCount(job)}
+            onClick={() => void ask(() => store().takeIn(job.kept)).then(done => done || !chat || onOpen(chat))}
+          >
+            Take in
+          </button>
+          <KeepsLine said={keepsCount(job)} />
+        </>
       )}
       {(job.state === 'failed' || job.state === 'stopped') && away.status === 'ended' && job.task_id && (
         <button
@@ -424,6 +428,23 @@ function KeptOut({ away }: { away: Away }) {
   )
 }
 
+/** Where a job's kept copy was held for a drop in its tests, what its Take in also does - as the Checked section says it; undefined: nothing more. */
+export const keepsCount = (job: AwayJob): string | undefined =>
+  job.keeps_count != null ? `Takes its work in - and keeps ${job.keeps_count} as the count of tests` : undefined
+
+/** The same words beside the button, for keyboard and touch too (a title is a pointer's alone). */
+export const KeepsLine = ({ said }: { said: string | undefined }) =>
+  said ? <span className="muted away-keeps">{said}</span> : null
+
+/** ...and Take in all's, for each job it applies that to. */
+export const keepsCounts = (jobs: AwayJob[]): string | undefined => {
+  const keeps = jobs.filter(job => job.kept.length && job.keeps_count != null)
+  return keeps.length
+    ? 'Takes every done job in - and keeps ' +
+        keeps.map(job => `${job.keeps_count} as the count of tests for “${job.title}”`).join(', ')
+    : undefined
+}
+
 /**
  * The morning's report (slice 106), on the canvas as the night's own node: what was done, for you to take
  * in; what waits for your word; what could not be done; what was proposed and not started; and the places
@@ -466,11 +487,13 @@ export function AwayReport({ away, onOpen }: { away: Away; onOpen: (cid: string)
           type="button"
           className="btn btn-small btn-primary nodrag"
           disabled={busy}
+          title={keepsCounts(done)}
           onClick={() => void ask(() => useApp.getState().takeIn(kept))}
         >
           Take in all ({done.filter(job => job.kept.length).length})
         </button>
       )}
+      {kept.length > 1 && <KeepsLine said={keepsCounts(done)} />}
       {section('Done', done)}
       <WaitingForYou away={away} />
       {section('Waits for your word', of('waits'))}

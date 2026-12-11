@@ -580,8 +580,10 @@ test('0.1.14: Keep N as the count - on the drop of work in the project alone, th
     // (...whose Take in anyway says beforehand that it keeps the count too)
     expect(screen.getByRole('button', { name: 'Take in anyway' })).toHaveAttribute(
       'title',
-      'Takes the kept work in as it is, at your word - no Reviewer looks at it first - and keeps 3 as the count of tests',
+      'Takes the kept work in as it is, at your word - no Reviewer looks at it first - and keeps 3 as the count of tests, unless the count changed since',
     )
+    // (and in sight, for keyboard and touch too)
+    expect(screen.getByText('And keeps 3 as the count of tests, unless the count changed since')).toBeInTheDocument()
     // (kept: the row says so, a note - no button left)
     const kept = {
       ...drop,

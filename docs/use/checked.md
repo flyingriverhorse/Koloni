@@ -522,9 +522,16 @@ discard leave the count. Work already in the project says the drop on its latest
 3 as the count** beside **Fix it** ("These tests were meant to go"): your click makes that run's
 count the green state. Either way the row then says "Tests went from 4 to 3 (1 removed) - kept as
 the count at your word". Only a click on KOLONİ's own page does it - no agent, no answer for you,
-no night - and only while the row still says what the count is: a row a later turn's count has
-moved past is refused, "the count has changed since this row". Settings' **Forget it** drops the
-count together with the test command KOLONİ kept. Until one of these, each later turn is held to
+no night - and only while the count is still the one the row was measured against: a count
+written anew since (a later turn put the test back, or ran with other numbers) is refused, "the
+count has changed since this row"; a later green run with the same numbers keeps its time, and the
+row stays true. A Take in anyway then takes the work in and keeps no count, and the turn's Checked
+says so ("Taken in - the count of tests was not kept: …"). ☾ Away's **Take in** and **Take in all**
+say beside the button, before the click, the count they keep - only where the click will keep it;
+the chat's Take in anyway says it with "unless the count changed since". **Undo turn** of the turn
+whose drop you kept puts the count back as it was before your click - only where it reverted every
+file that keep took in, a test file among them, and no later run or click wrote the count anew;
+its answer and the row say so ("The count of tests is back to 48, as before your keep."). Settings' **Forget it** drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
 the old count. The agent is told to put back what was taken away, or to say in its answer that you
 asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
 put down to something outside the
@@ -681,6 +688,17 @@ dokunmadan". A way out beside them lets the rounds go on ("unless needed", "only
 sor" (ask before touching them) and other words about tests ("do not skip the tests", "do not change
 the test command"). A scoped one ("do not touch the tests in legacy/") holds for the whole turn: you
 are asked.
+
+Since 0.1.14, where the end check's tests fail, KOLONİ also asks your judge model - only one
+measured for this question (Claude Code's haiku) - whether your message asks that the tests be left
+alone, once a turn. For now it adds a reader beside the words above: the rounds are held where
+either reads a yes - the words above, or the model with a sentence of yours it quotes word for
+word. The line says who read it ("… - read by Claude Code · haiku"), and where the two disagree,
+both ("… - read by Claude Code · haiku; the word list did not", "… - the word list read it as yes;
+Claude Code · haiku did not"). The model's no does not undo the words' yes until that is measured
+(a pasted block in your own message could ask it for a no). Any other model, no room, an error, no
+answer in time, an answer it cannot read or a quote not yours: the words above decide, as before,
+and a note says why the model's answer did not count. A turn whose end check passes asks nothing.
 
 Each of its rounds is judged on the whole test run's own verdict, run to its end there and then -
 never one that goes on after the answer. A new test it adds is fine; a test it changed or deleted,

@@ -1,11 +1,12 @@
-"""What the fix ladder keeps of the user's request, read by code - never by a model.
+"""What the fix ladder keeps of the user's request, read by code - one question by a measured model.
 `tests_left_alone`: whether what the user typed asks that the tests not be changed (then a red
 end check starts no fix round: the user decides). `quotes_request`: whether a stronger model's
 report quotes the request (a `test-wrong` stands only then). `undone`: the files a fix round put
 back as they were before the turn - the request's own change undone (no pass, whatever the tests
 say; KOLONİ takes nothing back by itself).
 `LEFT_ALONE_ASKED` / `left_alone_of`: the same question as `tests_left_alone`, asked of a cheap
-model and read strictly - measured first (`scripts/measure_left_alone.py`), called by nothing yet.
+model and read strictly - only of one measured for it (`MEASURED_LEFT_ALONE`,
+`BeforeMixin._left_alone_read`); with no word of such a model, the phrase table reads it.
 Every text is cut to `MOST_CHARS` before a pattern reads it: a message or a report is no bound."""
 
 import bisect
@@ -191,8 +192,10 @@ Reply with one line of JSON and nothing else:
 {{"left_alone": true | false, "quote": "<the one sentence of theirs that asks it, copied \
 exactly with its end mark, or empty>"}}"""
 # The (provider kind, model) pairs that passed `scripts/measure_left_alone.py`, read with
-# `judge.measured(provider, model, MEASURED_LEFT_ALONE)`: none yet.
-MEASURED_LEFT_ALONE: frozenset[tuple[str, str]] = frozenset()
+# `judge.measured(provider, model, MEASURED_LEFT_ALONE)`. 11 Dec 2026, 83 cases x 2 runs (166
+# calls each): Claude Code haiku passed (at least 95 % right; every yes's quote found; 3 answers
+# wrong where the phrase table was right); Codex gpt-6-luna did not (145 / 164, 88 %).
+MEASURED_LEFT_ALONE: frozenset[tuple[str, str]] = frozenset({("claude_cli", "haiku")})
 
 
 def left_alone_prompt(typed: str) -> str:
