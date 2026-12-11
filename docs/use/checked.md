@@ -318,6 +318,13 @@ complete" - not complete either. Coloured output -
 read as plain: its counts still show, a run that only skipped tests is no pass, a failure it prints
 is one even where its exit is hidden.
 
+Where the Orchestrator (or a recipe's Tester) already ran the same command after the turn's last
+change and it passed, KOLONİ
+takes that run and does not run it again; since 0.1.14 its line keeps the count it read from that
+run, beside who ran it ([What each line means](#what-each-line-means)).
+
+![The Checked section: Tests passed: python check.py - 2 passed, run by the Orchestrator after the last change, and under it the folded line Not checked · 2](../images/checked-run-by.png)
+
 A turn whose changes are all documents, slides, diagrams or data runs no tests and says so.
 A change to a configuration file (`requirements.txt`, `package.json`, a CI workflow, a
 `Makefile`) counts as code: the tests run.
@@ -521,7 +528,11 @@ word kept with it (who, which card, the count before); taking some files in, **F
 discard leave the count. Work already in the project says the drop on its latest turn with **Keep
 3 as the count** beside **Fix it** ("These tests were meant to go"): your click makes that run's
 count the green state. Either way the row then says "Tests went from 4 to 3 (1 removed) - kept as
-the count at your word". Only a click on KOLONİ's own page does it - no agent, no answer for you,
+the count at your word".
+
+![The Checked section of a turn whose suite passed with fewer tests: Tests passed: python count_tests.py - 2 passed; Tests went from 3 to 2 (1 removed), failed; Stopped after round 1 - you decide (Fix it); the folded Not checked · 2; Sent back to fix: round 1; and the buttons Fix it and Keep 2 as the count](../images/checked-keep-count.png)
+
+Only a click on KOLONİ's own page does it - no agent, no answer for you,
 no night - and only while the count is still the one the row was measured against: a count
 written anew since (a later turn put the test back, or ran with other numbers) is refused, "the
 count has changed since this row"; a later green run with the same numbers keeps its time, and the
