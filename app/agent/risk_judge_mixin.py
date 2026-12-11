@@ -564,7 +564,17 @@ def _never_allowed(command: str, line: str, blind: bool = False) -> bool:
     """Whether a line may never run on the user's Allow on "Not done this turn": a push (forced
     too), a send off this machine (`harms` but no delete or overwrite: `danger`), anything asked at
     every level (`harm_class` "always"; `blind`: agy's line, split blind to quotes as its shell is
-    not measured - as `judge_mixin` reads it)."""
+    not measured - as `judge_mixin` reads it). The whole line, and each of its parts as harm cuts
+    them (`_commands_in`: `rm -rf build && git push` pushes); a part not read is never allowed."""
+    parts = _commands_in(line, at=_BLOCKS)
+    if [commands.UNREAD] in parts:
+        return True
+    pieces = [" ".join(words) for words in parts if any(words)]
+    return _never_one(command, line, blind) or any(_never_one(p, p, blind) for p in pieces)
+
+
+def _never_one(command: str, line: str, blind: bool) -> bool:
+    """`_never_allowed` of one line or part."""
     always = harm_class(line, blind=blind) == "always"
     if push_judge.shape(command) or push_judge.forced(command) or always:
         return True

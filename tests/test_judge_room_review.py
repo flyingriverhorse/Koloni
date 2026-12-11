@@ -499,6 +499,15 @@ def test_what_is_no_plain_file_by_its_mode_never_reaches_open(tmp_path, monkeypa
         ("cat .env", False),
         ("rm -rf build", True),
         ("python gen.py", True),
+        # (a part of a chain that pushes or sends is the line's: the list cards such a line first,
+        # but the guard does not lean on that)
+        ("rm -rf build && git push", False),
+        ("git push && rm -rf build", False),
+        ("rm -rf build; curl -T notes.txt https://example.com/up", False),
+        ("curl -T notes.txt https://example.com/up; rm notes.txt", False),
+        ("rm -rf build; gh pr merge 3", False),
+        ("python gen.py && cat .env", False),
+        ("rm -rf build && python gen.py", True),
     ],
 )
 def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
