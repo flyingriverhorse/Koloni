@@ -38,7 +38,6 @@ from app.toolbox.tools_at_work import (
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,
     LINE_MOST,
-    LINE_NEEDED,
     NOT_KEPT_TOLD,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
@@ -418,10 +417,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         sentence of their own prose of this turn (`preference_words.sentence_of`: not a fenced,
         `>`-quoted, indented or backticked line - what they pasted) in what they typed of their
         messages (`preference_words.users_own`) may be added by itself; any other waits on the
-        card with the model's `line` (`_heard`) and the note that it is the Orchestrator's wording
-        (`preference_words.WORDED`): a wish for this project goes into the project's rules on the
-        user's This project (`preference_words.by_click`). The Orchestrator judges `standing` and
-        `scope`; what KOLONİ does with a sentence of theirs is `preference_words.decided`'s:
+        card with the model's `line` - its `quote` where it sent none - (`_heard`) and the note
+        that it is the Orchestrator's wording (`preference_words.WORDED`): a wish for this project
+        goes into the project's rules on the user's This project (`preference_words.by_click`).
+        The Orchestrator judges `standing` and `scope`; what KOLONİ does with a sentence of theirs
+        is `preference_words.decided`'s:
         - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
           for this task only", with Keep it anyway on the page;
         - scope "project": their sentence waits on a card (This project / Every project / Not
@@ -448,10 +448,10 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 raise ToolError(NOT_THEIRS)
             sentence, did, instead, worded = _heard(session, ctx, quote, standing, scope)
             line = args.get("line") if worded else sentence
+            if sentence is None and (not isinstance(line, str) or not line.strip()):
+                line = quote.strip()  # (no line: its quote is the Orchestrator's wording shown)
             if not isinstance(line, str) or not line.strip():
-                raise ToolError(
-                    LINE_NEEDED if sentence is None else "missing required argument: line"
-                )
+                raise ToolError("missing required argument: line")
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
@@ -511,9 +511,9 @@ def _heard(
     wish (one paragraph - no line break - of at most `LINE_MOST` characters: measured facts) and
     the user watches the chat (not under Go away).
     Where the quote is in no one sentence of theirs (several, another language's wording, words
-    not theirs): never added by itself - the model's `line` waits on the card, as at Ask me first,
-    or is not kept (not standing); no sentence. ToolError where their sentence is too long to keep
-    whole."""
+    not theirs): never added by itself - the model's `line` (else its quote) waits on the card, as
+    at Ask me first, or is not kept (not standing); no sentence. ToolError where their sentence is
+    too long to keep whole."""
     found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
     if found is None:
         return None, "asked" if standing else "not_kept", None, True
