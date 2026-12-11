@@ -49,6 +49,12 @@ IN_COPY = "in its copy"
 # only at Full auto (or in a ☾ Away job) and only where the work's tests did not fail; else only
 # where a message of the user's came after the work began to wait - whether that message asks
 # for it is the model's reading. Where it is closed, take_in answers WAITS (`NOT_SAID`, `RED`).
+# Measured per model in two gates (`scripts/measure_take_in.py`), each a set of (kind, model) the
+# main session fills after two passing runs - both empty until then:
+# - `TAKE_IN_MEASURED` (gate A): its own judgement at Full auto in the turn the work began to wait.
+#   A model not in it gets (b) there too: the work waits for the user's word or click.
+# - `CHAT_RELEASE_MEASURED` (gate B): a later chat message may release a piece below Full auto. A
+#   model not in it gets (b) below Full auto in a later turn too: the card's button only.
 # (a) Full auto, tests not failed: its own judgement.
 MAY_FULL_AUTO = (
     "This chat is at Full auto: you may take it in yourself, unless the user said they want to "
@@ -90,6 +96,10 @@ WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card.
 NOT_SAID = "the user has not said so since it was ready"
 RED = "its tests failed, and the user has not said so since it was ready"
 NOTHING_WAITS = "nothing named {name} waits to be taken in"
+# ...and to a second take_in of a piece that went in this turn.
+ALREADY_IN = (
+    "ALREADY IN: {name}'s work went into the project earlier in this turn; nothing more to do."
+)
 
 # Ready for you's line at a recipe's end, where its work waits for take_in("the recipe").
 RECIPE_WAITS = (
