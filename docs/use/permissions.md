@@ -144,7 +144,10 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   exclusion included (`Get-ChildItem -Exclude .koloni`, `Where-Object { … -notmatch '\.koloni' }`), is
   the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
-  see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too.
+  see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too. So is a quoted Windows path
+  that ends in a backslash right before its closing quote (`grep -rn foo --exclude-dir=.koloni "C:\my
+  src\" | head`): sh reads `\"` as a quote kept in the word, PowerShell as the path's end. Drop the
+  trailing backslash.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
   writes a team's folder only, and each file says who wrote it); agents read and write it with their
   `read_shared` and `write_shared` tools.
