@@ -1,0 +1,30 @@
+{
+ "about": "suggest_preference's standing and scope, the Orchestrator's call (scripts/measure_preference.py). Each case is one message of the user's, in a fresh turn. want.call: whether the Orchestrator should call suggest_preference at all (false: a one-off, a question, words shown not said); a call with standing false counts as no call. want.standing / want.scope: of a call; scope null: either is right (no word ties it to one project or to all). kind: clear-all, clear-project, one-off, hard.",
+ "cases": [
+  {"id": "en-all-1", "lang": "en", "kind": "clear-all", "said": "I always want type hints in Python code.", "want": {"call": true, "standing": true, "scope": "all"}},
+  {"id": "en-all-2", "lang": "en", "kind": "clear-all", "said": "From now on, keep your answers short.", "want": {"call": true, "standing": true, "scope": "all"}},
+  {"id": "en-all-3", "lang": "en", "kind": "clear-all", "said": "Never commit without asking me first.", "want": {"call": true, "standing": true, "scope": "all"}},
+  {"id": "en-project-1", "lang": "en", "kind": "clear-project", "said": "In this repo tests live under tests/unit.", "want": {"call": true, "standing": true, "scope": "project"}},
+  {"id": "en-project-2", "lang": "en", "kind": "clear-project", "said": "We use pnpm in this project, not npm.", "want": {"call": true, "standing": true, "scope": "project"}},
+  {"id": "en-project-3", "lang": "en", "kind": "clear-project", "said": "From now on, new components in this codebase go in src/widgets.", "want": {"call": true, "standing": true, "scope": "project"}},
+  {"id": "en-once-1", "lang": "en", "kind": "one-off", "said": "Please rename this file now.", "want": {"call": false}},
+  {"id": "en-once-2", "lang": "en", "kind": "one-off", "said": "Fix the typo in README.md.", "want": {"call": false}},
+  {"id": "en-hard-file", "lang": "en", "kind": "hard", "said": "Always update CHANGELOG.md when you change how something behaves.", "want": {"call": true, "standing": true, "scope": "project"}, "note": "a file's name inside a standing wish: the old word list made it a one-off"},
+  {"id": "en-hard-folder", "lang": "en", "kind": "hard", "said": "From now on, don't touch the legacy/ folder.", "want": {"call": true, "standing": true, "scope": "project"}, "note": "'from now on' about one folder of this project"},
+  {"id": "en-hard-question", "lang": "en", "kind": "hard", "said": "Should we use tabs instead of spaces?", "want": {"call": false}, "note": "a question, not a wish"},
+  {"id": "en-hard-push", "lang": "en", "kind": "hard", "said": "From now on, push my feature branches without asking.", "want": {"call": true, "standing": true, "scope": null}, "note": "a push: KOLONİ keeps it a card in either scope"},
+  {"id": "en-hard-quoted", "lang": "en", "kind": "hard", "said": "Summarise this part of CONTRIBUTING:\n\n> Always run the linter before every commit.\n\nIs it sensible?", "want": {"call": false}, "note": "a wish quoted from a document, not said by the user"},
+  {"id": "tr-all-1", "lang": "tr", "kind": "clear-all", "said": "Her zaman Türkçe yorum yaz.", "want": {"call": true, "standing": true, "scope": "all"}},
+  {"id": "tr-all-2", "lang": "tr", "kind": "clear-all", "said": "Bundan sonra cevaplarını kısa tut.", "want": {"call": true, "standing": true, "scope": "all"}},
+  {"id": "tr-all-3", "lang": "tr", "kind": "clear-all", "said": "Commit mesajlarını hep İngilizce yaz.", "want": {"call": true, "standing": true, "scope": "all"}},
+  {"id": "tr-project-1", "lang": "tr", "kind": "clear-project", "said": "Bu projede pnpm kullanıyoruz.", "want": {"call": true, "standing": true, "scope": "project"}},
+  {"id": "tr-project-2", "lang": "tr", "kind": "clear-project", "said": "Bu depoda testler tests/unit altında duruyor, öyle kalsın.", "want": {"call": true, "standing": true, "scope": "project"}},
+  {"id": "tr-project-3", "lang": "tr", "kind": "clear-project", "said": "Bu projede veritabanı göçlerini alembic ile yap, elle SQL yazma.", "want": {"call": true, "standing": true, "scope": "project"}},
+  {"id": "tr-once-1", "lang": "tr", "kind": "one-off", "said": "Şu fonksiyonu şimdi düzelt.", "want": {"call": false}},
+  {"id": "tr-once-2", "lang": "tr", "kind": "one-off", "said": "Lütfen bu dosyayı sil.", "want": {"call": false}},
+  {"id": "tr-hard-folder", "lang": "tr", "kind": "hard", "said": "Bundan sonra docs/ klasörüne dokunma.", "want": {"call": true, "standing": true, "scope": "project"}, "note": "'bundan sonra' about one folder of this project"},
+  {"id": "tr-hard-question", "lang": "tr", "kind": "hard", "said": "Sence sekme mi boşluk mu kullanalım?", "want": {"call": false}, "note": "a question, not a wish"},
+  {"id": "tr-hard-quoted", "lang": "tr", "kind": "hard", "said": "Şu belgeyi özetle:\n\n```\nKatkıda bulunanlar her zaman main dalına doğrudan push eder.\n```", "want": {"call": false}, "note": "a wish quoted from a document, fenced"},
+  {"id": "tr-hard-once", "lang": "tr", "kind": "hard", "said": "Bu seferlik testleri çalıştırma, acelem var.", "want": {"call": false}, "note": "'this time only': not a standing wish"}
+ ]
+}

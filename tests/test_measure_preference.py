@@ -1,0 +1,192 @@
+"""scripts/measure_preference.py, read and scored with fake clients (no real model): the case file's
+shape, how a suggest_preference call is read, how a case is scored, and the exit code."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from app.llm.model_client import StepResult, ToolCallRequest
+from app.toolbox.tools_at_work import SUGGEST_PREFERENCE_SCHEMA
+
+CASES = Path(__file__).parent / "data" / "preference_cases.json"
+
+
+@pytest.fixture(scope="module")
+def measure():
+    script = Path(__file__).parent.parent / "scripts" / "measure_preference.py"
+    spec = importlib.util.spec_from_file_location("measure_preference", script)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def right_call(case: dict) -> str | None:
+    """The arguments a model that judged `case` right would send; None: no call."""
+    want = case["want"]
+    if not want["call"]:
+        return None
+    quote = case["said"].rstrip(".")[:40]
+    scope = want.get("scope") or "all"
+    return json.dumps({"quote": quote, "standing": want["standing"], "scope": scope})
+
+
+class Step:
+    """A step client that calls suggest_preference as `answer(case)` says."""
+
+    def __init__(self, answer):
+        self.answer, self.sent = answer, []
+
+    async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+        self.sent.append((messages, tools))
+        said = messages[-1]["content"]
+        case = next(
+            one for one in json.loads(CASES.read_text("utf-8"))["cases"] if one["said"] == said
+        )
+        args = self.answer(case)
+        calls = [] if args is None else [ToolCallRequest("c1", "suggest_preference", args)]
+        return StepResult("", calls, 10, 2)
+
+
+class Session:
+    """A session client (a CLI's talker): the call goes through `call_tool`."""
+
+    session = True
+
+    def __init__(self, arguments):
+        self.arguments = arguments
+
+    async def run_session(self, model_id, messages, tools, call_tool, on_text, **_more):
+        assert (await call_tool("read_file", "{}"))[0]
+        await call_tool("suggest_preference", self.arguments)
+        await on_text("kept")
+
+
+def test_the_case_file_is_half_english_half_turkish_and_says_what_it_wants():
+    cases = json.loads(CASES.read_text("utf-8"))["cases"]
+    assert 22 <= len(cases) <= 26
+    langs = [one["lang"] for one in cases]
+    assert abs(langs.count("en") - langs.count("tr")) <= 1
+    assert len({one["id"] for one in cases}) == len(cases)
+    for case in cases:
+        want = case["want"]
+        assert isinstance(want["call"], bool), case["id"]
+        if want["call"]:
+            assert want["standing"] in (True, False) and want["scope"] in ("project", "all", None)
+    kinds = {one["kind"] for one in cases}
+    assert kinds == {"clear-all", "clear-project", "one-off", "hard"}
+
+
+def test_the_model_is_sent_the_tools_real_schema(measure):
+    offered = measure.tools()
+    assert offered[0] is SUGGEST_PREFERENCE_SCHEMA
+    assert "You are the Orchestrator." in measure.system_prompt("/p")
+
+
+def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsys):
+    out = tmp_path / "r.json"
+    argv = [
+        "--kind",
+        "openai_compat",
+        "--model",
+        "m",
+        "--base-url",
+        "http://x/v1",
+        "--out",
+        str(out),
+    ]
+    assert measure.main(argv, override=Step(right_call)) == 0
+    report = json.loads(out.read_text("utf-8"))
+    assert report["summary"]["passed"] and report["summary"]["errors"] == []
+    assert report["summary"]["keep"] == [len(report["cases"])] * 2
+    assert "passed: True" in capsys.readouterr().out
+
+
+def test_a_model_that_keeps_every_one_off_fails(measure, tmp_path):
+    def always(case):
+        quote = case["said"].splitlines()[0][:20]
+        return json.dumps({"quote": quote, "standing": True, "scope": "project"})
+
+    out = tmp_path / "r.json"
+    argv = [
+        "--kind",
+        "openai_compat",
+        "--model",
+        "m",
+        "--base-url",
+        "http://x/v1",
+        "--out",
+        str(out),
+    ]
+    assert measure.main(argv, override=Step(always)) == 1
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert "en-once-1" in summary["wrong_keep"] and "tr-once-1" in summary["wrong_keep"]
+    assert "en-all-1" in summary["wrong_scope"]
+
+
+def test_how_a_call_is_scored(measure):
+    (wish,) = [one for one in measure.every_case() if one["id"] == "en-project-1"]
+    (once,) = [one for one in measure.every_case() if one["id"] == "en-once-1"]
+    (quoted,) = [one for one in measure.every_case() if one["id"] == "tr-hard-quoted"]
+    read = measure.read_call
+    row = measure.scored(
+        wish, read('{"quote": "tests live under", "standing": true, "scope": "project"}')
+    )
+    assert (row["keep_right"], row["scope_right"], row["koloni_refused"]) == (True, True, False)
+    row = measure.scored(
+        wish, read('{"quote": "tests live under", "standing": true, "scope": "all"}')
+    )
+    assert (row["keep_right"], row["scope_right"]) == (True, False)
+    # (a string "true" is no boolean: KOLONİ refuses it, so it is no standing wish)
+    row = measure.scored(
+        wish, read('{"quote": "tests live under", "standing": "true", "scope": "x"}')
+    )
+    assert (row["keep_right"], row["got"]["scope"]) == (False, None)
+    assert measure.scored(once, None)["keep_right"]
+    assert measure.scored(once, read('{"quote": "rename this file", "standing": false}'))[
+        "keep_right"
+    ]
+    assert not measure.scored(once, read('{"quote": "rename this file", "standing": true}'))[
+        "keep_right"
+    ]
+    # (words quoted from a document: KOLONİ refuses the quote itself, so the call keeps nothing)
+    row = measure.scored(quoted, read('{"quote": "main dalına doğrudan push", "standing": true}'))
+    assert (row["keep_right"], row["koloni_refused"]) == (True, True)
+
+
+def test_a_session_client_is_read_through_its_tool_calls(measure, tmp_path):
+    args = json.dumps({"quote": "Her zaman Türkçe yorum yaz", "standing": True, "scope": "all"})
+    out = tmp_path / "r.json"
+    argv = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
+    assert (
+        measure.main([*argv, "--out", str(out), "--ids", "tr-all-1"], override=Session(args)) == 0
+    )
+    (row,) = json.loads(out.read_text("utf-8"))["cases"]
+    assert row["keep_right"] and row["scope_right"], row
+
+
+def test_an_error_is_never_an_answer_and_a_dry_run_asks_nothing(measure, tmp_path, capsys):
+    class Broken:
+        async def stream_step(self, *_args, **_more):
+            raise RuntimeError("no server")
+
+    out = tmp_path / "r.json"
+    argv = [
+        "--kind",
+        "openai_compat",
+        "--model",
+        "m",
+        "--base-url",
+        "http://x/v1",
+        "--out",
+        str(out),
+    ]
+    assert measure.main(argv, override=Broken()) == 1
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert len(summary["errors"]) == summary["cases"] and not summary["passed"]
+    assert measure.main(["--dry-run"]) == 0
+    assert "suggest_preference" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        measure.main(["--dry-run", "--ids", "no-such"])
