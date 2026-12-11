@@ -84,6 +84,7 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
 # shows it.
 SCOPES = ("project", "all")
 QUOTE_MARKS = "\"'“”‘’«»„"
+QUOTING = '"“”«»„'  # (within a sentence too: the marks that quote, not an apostrophe)
 NAMES_GIT = "it names a push, a pull request or a merge, which is the user's word each time"
 SHOWN = "it is under a heading or in quotes: words they showed, not said"
 
@@ -91,12 +92,14 @@ SHOWN = "it is under a heading or in quotes: words they showed, not said"
 def adds_alone(message: str, sentence: str) -> str | None:
     """Why the user's `sentence` (of `message`) may not be added without a click; None where it may:
     it names no push, pull request or merge (`judge.MENTIONS`: those are the user's word each time),
-    and it opens with no quotation mark and is under no heading ("The bot said:")."""
+    opens with no quotation mark, quotes nothing and is under no heading ("The bot said:")."""
     said = judge._plain(sentence)
     if any(one.search(said) for one in judge.MENTIONS.values()):
         return NAMES_GIT
-    if sentence.lstrip()[:1] in QUOTE_MARKS or any(
-        head and sentence in line for line, _p, head in judge._headed(message)
+    if (
+        sentence.lstrip()[:1] in QUOTE_MARKS
+        or any(mark in sentence for mark in QUOTING)
+        or any(head and sentence in line for line, _p, head in judge._headed(message))
     ):
         return SHOWN
     return None
@@ -105,16 +108,17 @@ def adds_alone(message: str, sentence: str) -> str | None:
 def decided(
     setting: str, standing: bool, scope: str, message: str, sentence: str
 ) -> tuple[str, str | None]:
-    """What KOLONİ does with a suggestion the Orchestrator judged: ("not_kept", None) for a wish of
-    this task alone; ("asked", why or None), a card - always for this project's rules (a rule can
-    let a command run at Full auto: it is never written but on the user's click), at the user's
-    "Ask me first" `setting`, and where `adds_alone` says why not; else ("added", None)."""
-    if not standing:
-        return "not_kept", None
-    if scope == "project" or setting == "ask":
-        return "asked", None
+    """What KOLONİ does with a suggestion the Orchestrator judged, and `adds_alone`'s why (None
+    where it has none: the caller keeps words shown, not said, out of the rules by it): "not_kept"
+    for a wish of this task alone; "asked", a card - always for this project's rules (a rule can let
+    a command run at Full auto: it is never written but on the user's click), at the user's "Ask me
+    first" `setting`, and where `adds_alone` says why not; else "added"."""
     why = adds_alone(message, sentence)
-    return ("asked", why) if why else ("added", None)
+    if not standing:
+        return "not_kept", why
+    if scope == "project" or setting == "ask" or why:
+        return "asked", why
+    return "added", None
 
 
 def kept_line(text: str) -> str:
@@ -127,7 +131,8 @@ def kept_line(text: str) -> str:
 def own_sentence(record: Memory) -> bool:
     """Whether a suggestion's line is the user's own sentence, as the Orchestrator's quote was found
     in their words (`noted_by.sentence`): only such a line goes into a project's rules by a click
-    here - never the summariser's, nor a line a model worded."""
+    here - never the summariser's, a line a model worded, nor words the user showed (quoted, under
+    a heading: kept as `noted_by.shown` instead)."""
     return record.origin == "agent" and (record.noted_by or {}).get("sentence") == record.text
 
 
@@ -176,12 +181,18 @@ def save_rules(project: Project, rules: object) -> None:
     kept.change_rules(project, rules)
 
 
-def _rules_with(project: Project, line: str) -> str:
-    """The project's saved rules with `line` at their end; Refused where the folder's rules.md
-    says other (it would be copied in unread), they hold it already, or it does not fit."""
+def _same_rules(project: Project) -> None:
+    """Refused where the folder's rules.md says other than the saved rules: a write here would
+    copy it in unread, or write over it."""
     folder = kept.rules_file(project.root_path)[0]
     if folder is not None and (folder or None) != project.rules:
         raise kept.Refused(RULES_DIFFER, 409)
+
+
+def _rules_with(project: Project, line: str) -> str:
+    """The project's saved rules with `line` at their end; Refused where the folder's rules.md
+    says other (`_same_rules`), they hold it already, or it does not fit."""
+    _same_rules(project)
     if any(kept.text_key(one) == kept.text_key(line) for one in (project.rules or "").splitlines()):
         raise kept.Refused("this project's rules hold this line already", 409)
     return kept.check_rules("\n".join(filter(None, [project.rules, line]))) or ""
@@ -215,6 +226,7 @@ def _take_out(session: Session, project: Project, where: str, text: str) -> None
     so an edit of the user's meanwhile is never overwritten - or of the project's rules."""
     key = kept.text_key(text)
     if where == "project":
+        _same_rules(project)
         lines = (project.rules or "").splitlines()
         at = next((n for n, one in enumerate(lines) if kept.text_key(one) == key), None)
         if at is None:

@@ -471,7 +471,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 "provider_name": ctx.provider,
                 "model_id": ctx.model_name,
                 "quote": preference_words.kept_line(quote),
-                "sentence": preference_words.kept_line(sentence),
                 **{"standing": standing, "scope": scope, "did": did},
             }
             try:
@@ -485,6 +484,13 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 )
                 # (the Orchestrator's, not the summariser's: the Memory page names who it was)
                 record.origin, record.agent_id = "agent", ctx.agent_id
+                # Their sentence, as the line is kept where it is the line (`own_sentence`); words
+                # they showed, not said, kept apart: never a project's rule by a click.
+                own = "shown" if instead == preference_words.SHOWN else "sentence"
+                record.noted_by = {
+                    **noted_by,
+                    own: preference_words.kept_line(sentence) if worded else record.text,
+                }
                 told = _preference_told(session, ctx, record, did, said)
             except kept.Refused as refused:
                 raise ToolError(str(refused)) from None
@@ -494,7 +500,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         if line_said is not None:
             self.bus.emit(ctx.cid, ctx.run_id, "message.completed", line_said)
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
-        if instead:
+        if did == "asked" and instead and not worded:
             return SUGGESTED_INSTEAD.format(why=instead, line=quoted(said))
         answer = {"added": ADDED_TOLD, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
         return answer.format(line=quoted(said))

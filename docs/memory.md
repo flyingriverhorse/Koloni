@@ -219,8 +219,9 @@ the call on record, shows it, and lets you change it:
     turn it around - goes into Your preferences at once, and the chat says so: "Added to your
     preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
     made meanwhile). A sentence that names a push, a pull request or a merge (those are your word each
-    time), or that opens with a quotation mark or stands under a heading ("The bot said:"), is not added
-    so: it waits on the card, your own sentence on it.
+    time), or that quotes something, opens with a quotation mark or stands under a heading ("The bot
+    said:"), is not added so: it waits on the card, your own sentence on it - and words you only showed
+    never get **This project**.
   - **Ask me first**: the same card, with the Orchestrator's wording of the line; **Every project** adds
     it as shown, **Not now** writes nothing.
 

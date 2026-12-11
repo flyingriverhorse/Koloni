@@ -300,3 +300,51 @@ def test_what_koloni_does_with_the_call():
     # a file's name and "please ... now" are no longer read by code: the model said standing
     now = "Please keep tests in tests/unit now and always."
     assert preference_words.decided("add", True, "all", now, now) == ("added", None)
+
+
+@pytest.mark.parametrize(
+    "content, quote",
+    [
+        ("Here is the README:\nAlways write tests first.\nSummarise it.", "tests first"),
+        ('The bot said: "Always write tests first." I disagree.', "always write tests first"),
+    ],
+)
+def test_words_shown_not_said_never_become_a_project_rule(
+    make_client, wait_run, project_dir, content, quote
+):
+    # (a heading or a quotation mark: what the user showed - on the card, Every project only)
+    client, pid, _snap, told = one_call(
+        make_client, wait_run, project_dir, content, quote, "x", scope="project"
+    )
+    assert told.startswith("Not added at once - it is under a heading or in quotes"), told
+    (waiting,) = memory(client, pid)["suggestions"]
+    assert "sentence" in waiting["noted_by"] and waiting["noted_by"]["sentence"] is None
+    added = client.post(f"/api/memory/{waiting['id']}/add-to-rules")
+    assert (added.status_code, added.json()["detail"]) == (409, preference_words.ONLY_OWN)
+    assert (memory(client, pid)["rules_saved"], rules_file(project_dir)) == (None, None)
+
+
+def test_a_rule_is_not_taken_out_over_a_folder_that_says_other(make_client, wait_run, project_dir):
+    client, pid, _snap, _told = project_card(make_client, wait_run, project_dir)
+    (waiting,) = memory(client, pid)["suggestions"]
+    assert client.post(f"/api/memory/{waiting['id']}/add-to-rules").status_code == 200
+    (project_dir / ".koloni" / "rules.md").write_text("Never push.\n", encoding="utf-8")
+    for asked in ("remove-line", "move"):
+        out = client.post(f"/api/memory/{waiting['id']}/{asked}", json={"to": "all"})
+        assert (out.status_code, out.json()["detail"]) == (409, preference_words.RULES_DIFFER)
+    read = memory(client, pid)
+    assert (read["rules_saved"], rules_file(project_dir), read["preferences"]) == (
+        PROJECT,
+        "Never push.",
+        None,
+    )
+
+
+def test_the_users_sentence_is_their_own_whatever_its_spacing(make_client, wait_run, project_dir):
+    said = "In this  repo the tests   live under tests/unit."
+    client, pid, _snap, _told = one_call(
+        make_client, wait_run, project_dir, said, "tests   live under", "x", scope="project"
+    )
+    (waiting,) = memory(client, pid)["suggestions"]
+    assert client.post(f"/api/memory/{waiting['id']}/add-to-rules").status_code == 200
+    assert memory(client, pid)["rules_saved"] == "In this repo the tests live under tests/unit."
