@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent import candidates_plans
 from app.agent.ctx import Ctx, announce
-from app.agent.merge import _secret_forms
+from app.agent.merge import _few, _secret_forms
 from app.agent.risk_judge_mixin import NO_CARD_HERE
-from app.db.models import Agent, BacklogTask, Run, Story, now
+from app.db.models import Agent, BacklogTask, Message, Run, Story, now
 from app.nights import away_branch
 from app.teams.team import only_in_project, quoted
 from app.todo import backlog, stories
@@ -326,6 +326,59 @@ class StoryBranchMixin:
             branch=copy.branch,
             earlier=(EARLIER_TURNS_TOO if record.get("tip") else ""),
         )
+
+    def _first_line(self: "AgentRunner", ctx: Ctx, copy: copies.Copy) -> str:
+        """A branch's task line, for its commit and its merge's (`_merge_branch`, a waiting
+        branch's step): its agent's task - the Orchestrator's whole turn on a branch: what the
+        user asked of it - first line, no secret KOLONİ checks nor a mention in it, cut."""
+        from app.agent import COMMIT_LINE  # (it imports this)
+
+        task = ctx.task
+        if task is None:
+            with self._factory() as session:
+                task = session.scalar(
+                    select(Message.content)
+                    .where(Message.run_id == ctx.run_id, Message.role == "user")
+                    .order_by(Message.created_at)
+                    .limit(1)
+                )
+        first = ((task or "").strip().splitlines() or [copy.branch or ""])[0]
+        return away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
+
+    def _merge_asks(
+        self: "AgentRunner",
+        copy: copies.Copy,
+        look: dict,
+        files: dict[str, dict],
+        secret: list[str],
+        project_id: str,
+    ) -> tuple[str | None, str | None, bool, dict]:
+        """What a branch's card says beside git's look (`_merge_branch`, `_merge_waiting`): what
+        blocks its merge at any word - git did not say, a squash left half way, a secret KOLONİ
+        knows in what it would bring (`secret`) -, the card's note else - the user's uncommitted
+        work under it, the project moved off what the branch was made from, a change of how git
+        reads the tree or of what is no file (`git.branch_look`), a change over what the user had
+        not committed when it began -, whether a merge with nobody asked waits (those but the
+        first, or a file that waits for the user's word as at Take in), and the card's other
+        notes (`_branch_notes`)."""
+        from app.agent import BRANCH_OVER_YOURS, BRANCH_SECRET, BRANCH_SPECIAL  # (imports this)
+
+        blocked = (
+            look["note"]
+            or look["half"]
+            or (BRANCH_SECRET.format(files=_few(secret)) if secret else None)
+        )
+        special = look.get("special") and BRANCH_SPECIAL.format(files=_few(look["special"]))
+        yours, said_too = self._branch_notes(copy, look, project_id)
+        # (What the share changes of what the user had not committed when it began.)
+        over = look.get("over") and BRANCH_OVER_YOURS.format(files=_few(look["over"]))
+        asks = bool(
+            look["drift"]
+            or special
+            or over
+            or any(one["note"] for one in files.values() if one["state"] == "ready")
+        )
+        return blocked, yours or look["drift"] or special or over or None, asks, said_too
 
     async def _said_gone(self: "AgentRunner", ctx: Ctx, copy: copies.Copy) -> None:
         """Stop - or the app closing - while a branch's way in is under way (its card, its

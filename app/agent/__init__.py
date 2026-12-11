@@ -3461,18 +3461,7 @@ class AgentRunner(
         secret, `_pr_asks` says, or git's config moved this turn. The worktree goes after, and the
         branch where merged, sent as a pull request or turned down - unless the user kept it."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
-        task = ctx.task
-        if task is None:  # (the Orchestrator's whole turn on a branch: what the user asked of it)
-            with self._factory() as session:
-                task = session.scalar(
-                    select(Message.content)
-                    .where(Message.run_id == ctx.run_id, Message.role == "user")
-                    .order_by(Message.created_at)
-                    .limit(1)
-                )
-        first = ((task or "").strip().splitlines() or [branch])[0]
-        # (no secret KOLONİ checks, nor a mention, goes into its commit's message or title)
-        first = away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
+        first = self._first_line(ctx, copy)
         try:
             held = await self._commit_line(ctx, copy, first)
             look = await self._branch_look(copy)
@@ -3579,43 +3568,21 @@ class AgentRunner(
                         files=_few(secret)
                     )
                     return await self._branch_kept(ctx, copy, look, held_why)
-                blocked = (
-                    look["note"]
-                    or look["half"]
-                    or (BRANCH_SECRET.format(files=_few(secret)) if secret else None)
+                blocked, noted, asks_too, said_too = self._merge_asks(
+                    copy, look, files, secret, project_id
                 )
-                special = look.get("special") and BRANCH_SPECIAL.format(files=_few(look["special"]))
-                yours, said_too = self._branch_notes(copy, look, project_id)
-                # (What the share changes of what the user had not committed when it began.)
-                over = look.get("over") and BRANCH_OVER_YOURS.format(files=_few(look["over"]))
                 state = {
                     **{key: look[key] for key in ("name", "into", "conflicts", "dirty")},
-                    "note": went
-                    or failed
-                    or blocked
-                    or yours
-                    or look["drift"]
-                    or special
-                    or over
-                    or pr_asks,
+                    "note": went or failed or blocked or noted or pr_asks,
                     "resolve": bool(look["conflicts"]) and way == "merge" and ctx.depth > 0,
                     "way": "pull_request" if way == "pull_request" else None,
                     "ask_way": ask_way,
                     "pr_off": pr_off,
                     **said_too,
                 }
-                # Unasked, not where a file waits for the user's word as at Take in, nor where
-                # the project moved off what the branch was made from, nor where the branch
-                # changes how git reads the tree or holds what is no file (`git.branch_look`) -
-                # nor where the card asks which way finished work goes, nor where the work changes
-                # what the user had not committed when it began.
-                asks = merge_id is None and (
-                    ask_way
-                    or look["drift"]
-                    or special
-                    or over
-                    or any(one["note"] for one in files.values() if one["state"] == "ready")
-                )
+                # Unasked, not where the card asks which way finished work goes, nor where
+                # `_merge_asks` says a merge with nobody asked waits.
+                asks = merge_id is None and (ask_way or asks_too)
                 if decision == "approve" and way == "pull_request":
                     # Nothing of the user's tree is touched: what clashes, or is in the way, is
                     # the pull request's to show. What leaves the machine is held as ever.
