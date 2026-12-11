@@ -1880,7 +1880,9 @@ button.shared-row:hover,
   min-width: 0;
   overflow: hidden;
   margin: 0;
-  padding: 0;
+  /* (Its door's line comes in level with the steps, up to DOOR_PAD / 2 into the frame - layout.ts headOf: they start past
+     it, not under it - the owner's, 11 Dec.) */
+  padding: 0 0 0 14px;
   list-style: none;
   font-size: var(--text-meta);
 }
@@ -1896,6 +1898,11 @@ button.shared-row:hover,
   border-radius: 99px;
   background: var(--surface);
   color: var(--muted);
+}
+
+/* (Its end - "You", "Report" - short: whole; the long step before it gives way - the owner's, 11 Dec: "Y…".) */
+.team-step:last-child {
+  flex-shrink: 0;
 }
 
 .team-step-done {
