@@ -250,7 +250,6 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing,
     for app_wide in (
         {"notify_desktop": True},
         {"search_url": "ftp://x/"},
-        {"day_note_at": "09:00"},
     ):
         name = next(iter(app_wide))
         assert answer(client, url, {**docker, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)

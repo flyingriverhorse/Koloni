@@ -6115,8 +6115,6 @@ export interface components {
             check_kinds: {
                 [key: string]: boolean;
             };
-            /** Day Note At */
-            day_note_at: string | null;
             /** Discussion Budget */
             discussion_budget: number | null;
             /** Disposable Deletes */
@@ -6219,7 +6217,7 @@ export interface components {
         /**
          * AppSettingsPatch
          * @description Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-         *     budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+         *     budget, the search address; fix rounds: until it passes) and is refused
          *     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
          *     not have is refused (422).
          */
@@ -6238,8 +6236,6 @@ export interface components {
             check_kinds?: {
                 [key: string]: boolean;
             } | null;
-            /** Day Note At */
-            day_note_at?: string | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
             /** Disposable Deletes */

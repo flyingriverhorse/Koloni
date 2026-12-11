@@ -64,7 +64,6 @@ const APP = new Set([
   'search_order',
   'search_agy',
   'notify_desktop',
-  'day_note_at',
   'new_chat_mode',
   'new_chat_plan_first',
   'new_chat_provider_id',
@@ -137,8 +136,6 @@ const APP_DEFAULTS = {
   search_url: '',
   search_order: 'builtin',
   search_agy: false,
-  // (the summary's time first: with the desktop off it has nowhere to go)
-  day_note_at: null,
   notify_desktop: false,
   // (Kanıtlı bitiş: the specs written before it count the commands and cards of turns that change files; its own sets it.)
   after_change: 'nothing',

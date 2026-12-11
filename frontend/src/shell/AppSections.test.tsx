@@ -324,14 +324,10 @@ test('a field of the four sections that were This project’s, changed elsewhere
   expect(screen.getByLabelText('Otherwise search with')).toHaveValue('cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ search_url: 'http://localhost:8888' })
-  // Notifications: typed in the time; the desktop changed elsewhere.
+  // Notifications: the desktop changed elsewhere is taken.
   await choose(/^Notifications/)
-  await userEvent.type(screen.getByLabelText('Send the day’s summary at'), '18:30')
-  elsewhere({ notify_desktop: true, day_note_at: '07:00' })
+  elsewhere({ notify_desktop: true })
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeChecked()
-  expect(screen.getByLabelText('Send the day’s summary at')).toHaveValue('18:30')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ day_note_at: '18:30' })
 })
 
 test('Check by kind of work follows what is saved box by box: one ticked here stays, another changed elsewhere is taken and never sent back; ticked back, it follows again', async () => {

@@ -54,6 +54,10 @@ chat says so; the **Keep waiting** / **Stop and pick another model** card is gon
 the turn. A card of that kind still open as you upgrade is closed by the restart
 ([step limits](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
 
+**No day's summary at a set hour.** Settings › Notifications › **Send the day's summary at** is gone: no
+desktop notification of the day comes any more. Read the day on Usage › **Today** instead. A time you set
+stays in the database, unread; nothing else changes ([Usage](../money/usage.md#the-usage-page)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it

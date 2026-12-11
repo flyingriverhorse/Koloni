@@ -33,7 +33,6 @@ const day: Day = {
 function view(over: Partial<Parameters<typeof TodayView>[0]> = {}) {
   const props = {
     currentId: null,
-    noteAt: null,
     onLoad: vi.fn().mockResolvedValue(day),
     onWords: vi.fn().mockResolvedValue({ text: 'Three turns, one failed.', provider_name: 'Local', model_id: 'qwen' }),
     ...over,
@@ -52,8 +51,9 @@ test('the day is read from this midnight here: what failed and the files changed
   // No list of files, nor of chats: each chat's Workspace has its files, Ready what waits.
   expect(screen.queryByRole('table')).toBeNull()
   expect(screen.queryByText('src/a.ts')).toBeNull()
+  // (0.1.14: nothing sends it at a set time any more; the line says no such thing)
   expect(screen.getByText(/^Since midnight, counted from the record/)).toHaveTextContent(
-    'It can be sent each evening: Settings, Notifications.',
+    /^Since midnight, counted from the record: no model is asked\.$/,
   )
 })
 
@@ -128,13 +128,4 @@ test('over the month’s budget, "Say it in words" says so and asks again only o
   expect(onWords).toHaveBeenLastCalledWith(since('today'), 'c2', true)
   expect(await screen.findByRole('figure', { name: /Model text/ })).toHaveTextContent('A costly day.')
   expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).toBeNull()
-})
-
-test('where the day is sent each day, the line says at what time', async () => {
-  view({ noteAt: '18:30' })
-  const line = await screen.findByText(/^Since midnight, counted from the record/)
-  expect(line).toHaveClass('muted', 'memory-hint')
-  expect(line).toHaveTextContent(
-    /^Since midnight, counted from the record: no model is asked\. Sent as text at 18:30 each day\.$/,
-  )
 })

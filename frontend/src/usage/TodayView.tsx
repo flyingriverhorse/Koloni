@@ -8,8 +8,6 @@ import { since } from './period'
 interface Props {
   /** The open conversation: its Lead's models are the ones "Say it in words" asks. */
   currentId: string | null
-  /** "HH:MM" the day's summary is sent at; null: it is not. */
-  noteAt: string | null
   /** Reads the project's day from a moment on. Throws ApiError. */
   onLoad: (since: string) => Promise<Day>
   /** Asks a conversation's model once to say the day's numbers in words; `overBudget`: the user's word to ask over the month's budget. Throws ApiError. */
@@ -18,9 +16,6 @@ interface Props {
   onOpenTurn?: (conversationId: string, runId: string) => Promise<void>
 }
 
-/** Whether the day is sent as text each day, and when - or where that is set. */
-const sentNote = (noteAt: string | null) =>
-  noteAt ? ` Sent as text at ${noteAt} each day.` : ' It can be sent each evening: Settings, Notifications.'
 /** The conversation whose Orchestrator's model writes the day in words: the open one, or the day's latest. */
 const writtenIn = (currentId: string | null, day: Day) =>
   currentId
@@ -32,7 +27,7 @@ const writtenIn = (currentId: string | null, day: Day) =>
  * day since this midnight here - the messages that failed and the files changed (each chat's Workspace lists them) -
  * and the day said in words by a model, once, on the user's word.
  */
-export function TodayView({ currentId, noteAt, onLoad, onWords, onOpenTurn }: Props) {
+export function TodayView({ currentId, onLoad, onWords, onOpenTurn }: Props) {
   const [day, setDay] = useState<Day | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [words, setWords] = useState<DayWords | null>(null)
@@ -126,10 +121,7 @@ export function TodayView({ currentId, noteAt, onLoad, onWords, onOpenTurn }: Pr
           </ul>
         </details>
       )}
-      <p className="muted memory-hint">
-        Since midnight, counted from the record: no model is asked.
-        {sentNote(noteAt)}
-      </p>
+      <p className="muted memory-hint">Since midnight, counted from the record: no model is asked.</p>
       {asked && (
         <p>
           <button

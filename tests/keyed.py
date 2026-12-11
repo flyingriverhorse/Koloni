@@ -51,7 +51,6 @@ FROM_PROJECT = {
     "search_order",
     "search_agy",
     "notify_desktop",
-    "day_note_at",
 }
 
 

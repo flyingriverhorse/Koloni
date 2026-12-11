@@ -273,7 +273,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           { conversation_id: 'c1', title: 'Docs', turns: 1, changed_files: 0, failed: 0, files: [], failed_runs: [] },
         ],
       }
-      render(<TodayView currentId="c1" noteAt={null} onLoad={vi.fn(async () => day)} onWords={vi.fn()} />)
+      render(<TodayView currentId="c1" onLoad={vi.fn(async () => day)} onWords={vi.fn()} />)
       await screen.findByRole('button', { name: 'Say it in words' })
     },
     [

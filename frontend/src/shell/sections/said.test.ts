@@ -155,19 +155,12 @@ test('Memory and web, Notifications and the Project page', () => {
   expect(memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli' })).toBe(
     'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search.',
   )
-  expect(notifySaid({ notify_desktop: false, day_note_at: null }, true)).toBe(
-    'No desktop notification is shown. No day’s summary is sent.',
+  expect(notifySaid({ notify_desktop: false }, true)).toBe('No desktop notification is shown.')
+  expect(notifySaid({ notify_desktop: false }, false)).toBe('A desktop notification is not available on this system.')
+  expect(notifySaid({ notify_desktop: true }, false)).toBe(
+    'A desktop notification is not available on this system, though it is on here.',
   )
-  expect(notifySaid({ notify_desktop: false, day_note_at: '18:00' }, false)).toBe(
-    'A desktop notification is not available on this system. The day’s summary at 18:00 is sent only with a desktop notification on.',
-  )
-  expect(notifySaid({ notify_desktop: true, day_note_at: '18:00' }, false)).toBe(
-    'A desktop notification is not available on this system, though it is on here. The day’s summary at 18:00 is sent only with a desktop notification on.',
-  )
-  expect(notifySaid({ notify_desktop: true, day_note_at: '18:00' }, true)).toContain(
-    'The day’s summary comes at 18:00.',
-  )
-  expect(notifySaid({ notify_desktop: true, day_note_at: null }, true)).toMatch(/^A desktop notification shows when/)
+  expect(notifySaid({ notify_desktop: true }, true)).toMatch(/^A desktop notification shows when/)
   const koloni = { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} }
   expect(folderSaid(koloni)).toBe('No setting of this project is kept in this folder.')
   expect(folderSaid({ ...koloni, settings_kept: true, rules_kept: true })).toBe(

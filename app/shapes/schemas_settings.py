@@ -22,7 +22,7 @@ from app.shapes.schemas import (
 
 # The most a Longest command may be set to, in minutes: a day.
 LONGEST_MINUTES = 1440
-# What may be none - no limit, until it passes, no summary, no search address, a new chat's model
+# What may be none - no limit, until it passes, no search address, a new chat's model
 # (the Models page's first; the provider's default) - GET says null: a null in a PATCH takes it
 # away.
 NULL_CLEARS = frozenset(
@@ -31,7 +31,6 @@ NULL_CLEARS = frozenset(
         "turn_token_limit",
         "max_agents",
         "discussion_budget",
-        "day_note_at",
         "fix_rounds",
         "search_url",
         "new_chat_provider_id",
@@ -103,10 +102,8 @@ class AppSettingsOut(Out):
     search_url: str | None
     search_order: Literal["builtin", "cli"]
     search_agy: bool
-    # Notifications: an agent's shown on the user's desktop; the local time ("HH:MM") each
-    # project's day summary is sent at (None: never).
+    # Notifications: an agent's shown on the user's desktop.
     notify_desktop: bool
-    day_note_at: str | None
     # A new chat starts with: its level, Plan first, its model (null: the Models page's
     # first; a provider gone since stays, as the Judge model's) and "Orchestrator model: automatic".
     new_chat_mode: PermissionMode
@@ -118,7 +115,7 @@ class AppSettingsOut(Out):
 
 class AppSettingsPatch(BaseModel):
     """Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-    budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+    budget, the search address; fix rounds: until it passes) and is refused
     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
     not have is refused (422)."""
 
@@ -183,8 +180,6 @@ class AppSettingsPatch(BaseModel):
     search_agy: bool | None = None
     # On only where this machine shows desktop notifications (`web.has_desktop`).
     notify_desktop: bool | None = None
-    # "HH:MM" by the local clock; only with notify_desktop on (it is sent as one).
-    day_note_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     new_chat_mode: PermissionMode | None = None
     new_chat_plan_first: bool | None = None
     # A provider that is there (or the one saved); null: the Models page's first (its model too).

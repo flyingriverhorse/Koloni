@@ -60,7 +60,6 @@ export const appSettings: AppSettings = {
   search_order: 'builtin',
   search_agy: false,
   notify_desktop: false,
-  day_note_at: null,
   new_chat_mode: 'ask',
   new_chat_plan_first: false,
   new_chat_provider_id: null,

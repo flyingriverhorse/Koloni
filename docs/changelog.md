@@ -19,6 +19,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Canvas**: the loop chip ("3× same error", "3× same result", "3× same message") no longer has **Snooze 10 min**, **It's fine** or **Don't show for this agent**. It shows the count and, in its panel, whether the agent's work was stopped for it; it cannot be hidden. A chip you hid before shows again ([docs](agents/step-limits.md#when-an-agent-goes-round-in-circles)).
 - **Chat**: when the Orchestrator's model has said nothing for 5 minutes in a turn you started, no card asks you any more (**Keep waiting** / **Stop and pick another model**). KOLONİ writes one line in the chat instead - "No answer from Codex · gpt-6-astra for 5 minutes - Stop ends the turn." - and the turn goes on as soon as the model answers. To end it press **Stop**; to change the model, use the chat's model picker. Nothing waits for you on Ready for you or in the Chats list for it ([docs](agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
+- **Settings**: Settings › Notifications › **Send the day's summary at** is gone, and with it the daily desktop notification of each project's day. The same numbers are on Usage › **Today**, counted from the record, with **Say it in words** on your click. A time you had set is kept in the database and read by nothing ([docs](money/usage.md#the-usage-page)).
 
 ### Fixed
 

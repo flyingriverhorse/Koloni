@@ -36,7 +36,7 @@ its sections, always in this order:
 | **When the work is done** | What KOLONİ checks after a change, how far failing work goes back, the git commit; under **More**, the checks by kind of work and how many test runs go at once. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, the unattended limits and the steps an agent may take. |
 | **Memory and web** | Noting what the work found, and where a web search asks; under **More**, how much knowledge reads at most. |
-| **Notifications** | Desktop notifications and the day's summary. |
+| **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
 
@@ -297,7 +297,7 @@ Under **More**:
 
 ## Notifications
 
-Its sentence says whether a desktop notification shows and when the day's summary comes. Since 0.1.11 it is one
+Its sentence says whether a desktop notification shows. Since 0.1.11 it is one
 switch for every project: on, agents in every project's chats have the notify tool, and KOLONİ's own notices - a chat
 waiting for you, the budget, a sub-agent done, the Orchestrator going round in circles - come from chats with no folder
 too, titled "KOLONİ" (with the project's name where the chat has a folder).
@@ -305,7 +305,6 @@ too, titled "KOLONİ" (with the project's name where the chat has a folder).
 | Setting | What it does |
 |---|---|
 | **Show a desktop notification** | On Windows; on macOS (terminal-notifier where it is installed, else the system's own); on a Linux desktop with `notify-send`. Greyed out where none is there. Where an agent's notifications go, and what KOLONİ tells you while you are away; off, agents have no notify tool. At most 6 a minute for one chat. |
-| **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary of each project that had a turn that day - one notification a project, titled with its name: Usage's Today numbers for the project as text, counted from the record; no model is asked. A project with no turn that day gets none. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
 
 ## Voice
 

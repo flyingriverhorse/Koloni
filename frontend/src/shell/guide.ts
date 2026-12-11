@@ -13,7 +13,6 @@ export const GUIDE = {
   settingsTestRuns: 'settings/#when-the-work-is-done-more',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
-  settingsNotifications: 'settings/#notifications',
   projectCommands: 'use/project-page/#commands',
   projectTests: 'use/project-page/#tests-and-git',
   answeringForYou: 'automation/answering-for-you/#switching-it-on',

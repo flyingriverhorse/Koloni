@@ -95,9 +95,10 @@ class AppSettings(Base):
         String(8), default="builtin", server_default="builtin"
     )
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Notifications: whether `notify` shows on the user's desktop; the local time ("HH:MM") each
-    # project's day summary is sent at (`Clock.day_notes`; the day it went is the project's).
+    # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
+    # since 0.1.14 (the summary is gone; the column stays, no migration).
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     # A new chat starts with (`app.db.models.new_chat`): its permission level ("ask",
     # "auto_edit", "full_auto" - only where the user opened it from the app's own page), Plan

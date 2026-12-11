@@ -112,8 +112,8 @@ class Project(Base):
     # The user's test command for a part of the project, by the part's path in the project map
     # (`project_map`): it stands over the Orchestrator's. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The local day the project's day summary last went (once a day, at the app's time:
-    # `Clock.day_notes`). None: never.
+    # The local day the project's day summary last went: no longer read or written since 0.1.14
+    # (the summary is gone; the column stays, no migration).
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
     # The secret variables its commands are given all the same, by name, comma-separated
     # (every other one is held back). None: none.

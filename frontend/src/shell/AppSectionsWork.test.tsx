@@ -244,7 +244,8 @@ test('where the system shows no desktop notification the box is off and says so;
   const { unmount } = renderApp(vi.fn(), {}, { desktopAvailable: false })
   await choose(/^Notifications/)
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeDisabled()
-  expect(screen.getByText('A desktop notification is not available on this system.')).toBeInTheDocument()
+  // (said under the box and, since 0.1.14 with no summary sentence after it, as the part's whole line)
+  expect(screen.getAllByText('A desktop notification is not available on this system.')).toHaveLength(2)
   unmount()
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { notify_desktop: true }, { desktopAvailable: false })
@@ -378,7 +379,7 @@ test('a chosen section alone is shown, each field under its label as before', as
   const fields: [RegExp, (string | RegExp)[]][] = [
     [/^When the work is done/, ['After a change', /^Save each sub-agent’s work as a git commit/]],
     [/^Memory and web/, [/^Note what the work found, by itself/, 'Search address (SearXNG)', 'Otherwise search with']],
-    [/^Notifications/, [/^Show a desktop notification/, 'Send the day’s summary at']],
+    [/^Notifications/, [/^Show a desktop notification/]],
     [
       /^Limits and money/,
       [
@@ -489,21 +490,10 @@ test('a section saved says so beside its Save, until it is changed again', async
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 
-test('the day’s summary is sent at a time set here; emptied, it is not sent any more', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave)
+test('Notifications has no day’s summary time any more (0.1.14)', async () => {
+  renderApp(vi.fn(), { notify_desktop: true })
   await choose(/^Notifications/)
-  const at = screen.getByLabelText('Send the day’s summary at')
-  expect(at).toHaveValue('')
-  await userEvent.type(at, '18:30')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ day_note_at: '18:30' })
-  unmount()
-  renderApp(onSave, { day_note_at: '18:30' })
-  await choose(/^Notifications/)
-  await userEvent.clear(screen.getByLabelText('Send the day’s summary at'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ day_note_at: null })
+  expect(screen.queryByLabelText('Send the day’s summary at')).toBeNull()
 })
 
 // --- 22c: another project's memory --------------------------------------------------------------

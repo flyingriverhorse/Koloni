@@ -153,22 +153,13 @@ export function memorySaid(now: AppNow<'auto_notes' | 'search_url' | 'search_ord
 }
 
 /** Settings › Notifications (This project's before 0.1.11). */
-export function notifySaid(now: AppNow<'notify_desktop' | 'day_note_at'>, available: boolean) {
-  const desktop = !available
+export function notifySaid(now: AppNow<'notify_desktop'>, available: boolean) {
+  return !available
     ? `A desktop notification is not available on this system${now.notify_desktop ? ', though it is on here' : ''}.`
     : now.notify_desktop
       ? 'A desktop notification shows when an agent notifies you or something waits for you.'
       : 'No desktop notification is shown.'
-  return desktop + dayOf(now.day_note_at, available && now.notify_desktop)
 }
-
-/** The day's summary is a desktop notification: sent only where one shows (app/nights/clock.py). */
-const dayOf = (at: string | null, shows: boolean) =>
-  !at
-    ? ' No day’s summary is sent.'
-    : shows
-      ? ` The day’s summary comes at ${at}.`
-      : ` The day’s summary at ${at} is sent only with a desktop notification on.`
 
 /** The Project page (This folder before 0.1.11): what of the project the folder’s .koloni/ keeps. */
 export function folderSaid(koloni: Project['koloni'] | undefined) {
