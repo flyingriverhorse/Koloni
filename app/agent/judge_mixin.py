@@ -34,7 +34,7 @@ from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.memory import preference_words
-from app.nights import away
+from app.nights import away, away_branch
 from app.shell import cards
 from app.shell.commands import _reasons, harm_class, with_cwd
 from app.teams.roles import LEAD, find_role
@@ -106,6 +106,19 @@ def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
     )
     return [(at, content) for at, content in found]
+
+
+# Why a push Full auto's judge called fine waits on its card all the same (`_push_leave`): the
+# second key is missing - asked, and no sentence of the user's asks for it...
+PUSH_NO_SENTENCE = "KOLONİ's judge found no sentence of yours asking for this push"
+# ...not asked...
+PUSH_NOT_ASKED = "KOLONİ's judge was not asked whether your words ask for this push: {why}"
+DAY_NOT_MEASURED = "no judge model is measured for that question yet"
+DAY_TOO_LONG = "your words are longer than it reads whole"
+DAY_NOT_YOURS = "this turn is not one you started"
+DAY_NO_ROOM = "the turn is past its token limit, or its model's provider has no room"
+# ...or no answer it could read.
+PUSH_NO_ANSWER = "KOLONİ's judge did not answer whether your words ask for this push"
 
 
 # Said once in the chat when the check stands aside for the rest of a turn (`_judgement`).
@@ -202,6 +215,11 @@ class JudgeMixin:
         asked for it (`_said_so`)."""
         try:
             found = await self._judging(ctx, command, cwd, reason, asked_anyway)
+            # (a push the words name runs on no one key: it goes the door every push at Full auto
+            # goes - Full auto's judge and the day's question, `RiskJudgeMixin._push_goes` - or its
+            # card; its "refuse" stands)
+            if (found[1] or {}).get("verdict") == "run" and away_branch.pushes(command):
+                found = (reason, None)
             if found[1] is None and reason and not asked_anyway:
                 return reason, await self._said_so(ctx, command, cwd)
             return found
@@ -327,6 +345,7 @@ class JudgeMixin:
         conversation: Conversation,
         project: Project,
         night: bool = False,
+        day: bool = False,
     ) -> Callable[[], tuple[Ctx, str | None] | None] | None:
         """Whom the check of the user's words asks in `ctx`'s turn. None where no judge model
         may be asked it: none to pick (`judge_pick`: the user's Judge model, else the Fast tier's
@@ -337,7 +356,9 @@ class JudgeMixin:
         `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token
         limit (the app's), or no room on its provider. For `_judging`, and for a job's push
         (`_words_ask`, `night`: the night's own question, live too where that model passed its
-        measurement, `judge.NIGHT_MEASURED`, with `judge_words` not needed)."""
+        measurement, `judge.NIGHT_MEASURED`, with `judge_words` not needed). `day`: a watched
+        push's second key (`_push_leave`) - live only where that model passed the day question's
+        measurement (`judge.DAY_MEASURED`), whatever else is chosen."""
         chosen = judge_chosen(session)
         fast = judge_pick(
             session,
@@ -353,7 +374,9 @@ class JudgeMixin:
         fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
         measured = judge.measured(provider, fast[1]) and not fallback
         tonight = night and judge.measured(provider, fast[1], judge.NIGHT_MEASURED) and not fallback
-        if not (tonight or judge.words_on(app_settings(session), measured)):
+        # (the day's push question: a model measured for it alone - never `words_on`'s older choice)
+        today = day and judge.measured(provider, fast[1], judge.DAY_MEASURED) and not fallback
+        if not (today if day else tonight or judge.words_on(app_settings(session), measured)):
             return None
 
         def asking() -> tuple[Ctx, str | None] | None:
@@ -446,18 +469,7 @@ class JudgeMixin:
         judge is shown them (the last perhaps cut): each whose turn did not end `NO_LEAVE`
         (stopped, failed or cut off by a restart). Such a turn's words are read all the same,
         but give no leave."""
-        found = session.execute(
-            select(Message.content, Run.status)
-            .join(Run, Run.id == Message.run_id)
-            .where(
-                Message.conversation_id == cid,
-                Message.role == "user",
-                Message.agent_id.is_(None),
-                Run.by_user.is_(True),
-            )
-            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-            .limit(judge.MOST_MESSAGES)
-        ).all()
+        found = JudgeMixin._users_messages(session, cid)
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
             # (`gate`: no line added by itself - it never loosens; refusing reads every line)
@@ -470,6 +482,65 @@ class JudgeMixin:
         ended = [status for one, (_c, status) in zip(shown, found, strict=True) if one.strip()]
         kept_ones = zip(said["message"], ended, strict=False)
         return said, [one for one, status in kept_ones if status not in NO_LEAVE]
+
+    @staticmethod
+    def _users_messages(session, cid: str) -> list:
+        """The user's own messages in chat `cid` a judge reads (`_users_said`), newest first, at
+        most `judge.MOST_MESSAGES`: each (content, its turn's status)."""
+        return session.execute(
+            select(Message.content, Run.status)
+            .join(Run, Run.id == Message.run_id)
+            .where(
+                Message.conversation_id == cid,
+                Message.role == "user",
+                Message.agent_id.is_(None),
+                Run.by_user.is_(True),
+            )
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
+            .limit(judge.MOST_MESSAGES)
+        ).all()
+
+    async def _push_leave(self: "AgentRunner", ctx: Ctx) -> tuple[str, str]:
+        """A push's second key at Full auto (`RiskJudgeMixin._push_goes`): the sentence of the
+        user's own messages of this chat that asks for this push, as the day's question finds it
+        (`away_branch.day_prompt`, one request of the judge's model as the night's is asked,
+        `_judge_said`) and KOLONİ finds it theirs (`away_branch.day_says`: a whole sentence of their
+        prose, in a turn that gives leave) - ("", why) where there is none: the judge model not
+        measured for the question (`judge.DAY_MEASURED`, `_judge_model`'s `day`), the turn past its
+        token limit or no room on its provider, their words longer than it reads whole (never
+        cut: a "don't" may stand past the cut), no answer it can read, a yes on words not theirs,
+        or their words changed while it read them (`_words_still`) - and first of all a turn that is
+        not the user's own (`Run.by_user`, as `_said_so` reads it: a To-do task's, a recipe's, the
+        Scout's, a job's, one KOLONİ went on with never asks it)."""
+        with self._factory() as session:
+            if not session.get_one(Run, ctx.run_id).by_user:
+                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS)
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            asks = (
+                self._judge_model(session, ctx, conversation, project, day=True)
+                if project
+                else None
+            )
+            if project is None or asks is None:
+                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
+            texts, digest, leave = self._words_read(session, ctx, project, gate=True)
+            shown = [raw.hidden(one) for one, _ in self._users_messages(session, ctx.cid)]
+            if sum(len(one) for one in shown if one.strip()) > judge.MOST_CHARS:
+                return "", PUSH_NOT_ASKED.format(why=DAY_TOO_LONG)
+            if not leave:
+                return "", PUSH_NO_SENTENCE
+            if (picked := asks()) is None:
+                return "", PUSH_NOT_ASKED.format(why=DAY_NO_ROOM)
+        words = texts["message"]
+        said = await self._judge_said(ctx, *picked, away_branch.day_prompt("push", words))
+        if said is None:
+            return "", PUSH_NO_ANSWER
+        held = [one for one in words if one not in leave]
+        quote = away_branch.day_says(said, leave, held)
+        if quote is None or not self._words_still(ctx, digest, gate=True):
+            return "", PUSH_NO_SENTENCE
+        return quote, ""
 
     async def _judge_asks(
         self: "AgentRunner",

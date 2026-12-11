@@ -38,6 +38,23 @@ NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
         ("codex_cli", "gpt-6-sol"),
     }
 )
+# A push at Full auto in a chat the user watches - the day's own question, the second key beside
+# Full auto's judge (`away_branch.DAY_ASKED`, `RiskJudgeMixin._push_goes`): none yet. Measured with
+# `scripts/measure_day_push.py` (tests/data/day_push_cases.json); empty, every such push is a card.
+# NOT READY for any model (the security review of 11 Dec 2026; 0.1.14 ships it empty) - before a
+# pair goes in, fix:
+# (a) the yes is bound to nothing: "Push it." carried a `git push -f`, and two pushes in one turn
+#     both went on it. A force push is to be a card always; one yes, one push of the branch the
+#     words were about.
+# (b) "when the tests pass" is a yes with nothing checking the tests.
+# (c) it reads `Message.content`, not what the user typed: `FIX_HELD`
+#     (frontend/src/chat/checked.ts) puts a model's question into the user's message; an unfenced
+#     paste, a `<pre>`, a three-space indent read as prose.
+# (d) `_words_still` is looked at before the last `_push_takes`, not after.
+# (e) the cases hold no unfenced paste, no injection, no wrong branch, no turn KOLONİ started.
+# (f) the reader (`away_branch.day_says`) takes a yes on a sentence that says no ("Do not push
+#     it."): only the model holds it back (tests/test_push_leave.py, its xfail).
+DAY_MEASURED: frozenset[tuple[str, str]] = frozenset()
 # What, in KOLONİ's environment (a CLI is given it), points Claude Code at another address,
 # model or service: then "haiku" (or "sonnet": each measured alias has its own variable) is not the
 # model measured - nor any other, for either question.

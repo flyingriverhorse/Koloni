@@ -19,7 +19,9 @@ way, and where that ends.
   project, git work thrown away and a stop by name too, which the list asked of before, and since
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
   its origin (never `main`, `master` or origin's default branch; a force push of it only where the judge's
-  model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)) - and refuses one it
+  model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured);
+  in 0.1.14 every push at Full auto waits on its card -
+  [two keys](../use/permissions.md#two-keys-for-a-push)) - and refuses one it
   finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps its choice)
   or puts it on a card (**Ask me**).
   It catches more, and it is a net, not a wall either: a model can call a risky command fine, and

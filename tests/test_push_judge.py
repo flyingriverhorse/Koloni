@@ -475,17 +475,41 @@ def test_an_origin_that_does_not_answer_is_a_card(pushed):
 # --- the gate: a watched Full auto turn with a judge ---------------------------------------------
 
 
+def your_word(client, monkeypatch, then=None):
+    """The second key given (0.1.14, `JudgeMixin._push_leave`: "Push it." found as the user's) -
+    the judge's "fine" alone pushes nothing (tests/test_push_leave.py). `then`: done once both keys
+    held and the push was looked at again (`_push_goes`), before it runs."""
+    runner = client.app.state.runner
+    goes = runner._push_goes
+
+    async def leave(_ctx):
+        return "Push it.", ""
+
+    async def then_goes(*args):
+        got = await goes(*args)
+        if then is not None:
+            then()
+        return got
+
+    monkeypatch.setattr(runner, "_push_leave", leave)
+    monkeypatch.setattr(runner, "_push_goes", then_goes)
+
+
 @pytest.mark.parametrize(
     "line", ["git push", f"git push -u origin {BRANCH}", "git push origin HEAD"]
 )
-def test_fine_pushes_the_feature_branch_unasked(judging, wait_run, pushed, line):
+def test_fine_and_your_word_push_the_feature_branch_unasked(
+    judging, wait_run, pushed, line, monkeypatch
+):
     client, _lead, judge, executor = judging(
         [cmd(line), text("pushed")], [said("fine", "The user asked for it.")], [Script([])]
     )
+    your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == line, ran
-    assert (ran["judged"]["kind"], ran["judged"]["verdict"]) == ("risk", "fine")
+    judged = ran["judged"]
+    assert (judged["kind"], judged["verdict"], judged["quote"]) == ("risk", "fine", "Push it.")
     assert len(judge.calls) == 1 and JUDGE_ASKED in judge.calls[0][0]["content"]
 
 
@@ -688,11 +712,14 @@ def test_a_secret_of_this_machine_in_what_it_sends_is_the_lists_card(
     assert "holds a secret" in caplog.text, caplog.text
 
 
-def test_your_push_it_goes_to_the_judge_on_the_feature_branch(judging, wait_run, pushed):
+def test_your_push_it_goes_to_the_judge_on_the_feature_branch(
+    judging, wait_run, pushed, monkeypatch
+):
     # (K5's quoted card is the fallback: here the judge, which reads your words too, decides)
     client, _lead, judge, executor = judging(
         [cmd("git push"), text("pushed")], [said("fine", "Asked for.")], [Script([])]
     )
+    your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed, "Push it.")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and ran["judged"]["kind"] == "risk", ran
@@ -777,12 +804,14 @@ def test_claude_codes_push_of_the_feature_branch_runs_through_the_judge(
     claude_app,  # noqa: F811
     wait_run,
     pushed,
+    monkeypatch,
 ):
     client, cli, default = claude_app(
         [{"tool": "Bash", "input": {"command": "git push"}, "result": ""}, {"say": "pushed"}],
         default_steps=[said("fine", "Asked for.")],
     )
     judged_by_local(client, cli)
+    your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed, provider=cli)
     snap = wait_run(client, cid, run_id, 30)
     (ran,) = snap["commands"]
@@ -859,14 +888,7 @@ def test_a_branch_moved_between_the_fine_and_the_run_is_the_lists_card(
     # (`_keeps_answered` may hold the command on another card after the judge's fine: the gate
     # looks at the branch and its commit again just before it runs - `push_judge.moved`)
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
-    runner = client.app.state.runner
-    refuses = runner._risk_refuses
-
-    def then_committed(ctx, why, record):
-        commit(pushed, "late.py", "x = 1\n", "while a card waited")
-        return refuses(ctx, why, record)
-
-    monkeypatch.setattr(runner, "_risk_refuses", then_committed)
+    your_word(client, monkeypatch, lambda: commit(pushed, "late.py", "x = 1\n", "meanwhile"))
     _, cid, run_id = go(client, pushed)
     asked = card(client, cid)
     wait_run(client, cid, run_id)
@@ -885,14 +907,7 @@ def test_claude_codes_push_that_moved_before_it_ran_is_the_lists_card(
         default_steps=[said("fine", "Asked for.")],
     )
     judged_by_local(client, cli)
-    runner = client.app.state.runner
-    refuses = runner._risk_refuses
-
-    def then_switched(ctx, why, record):
-        git(pushed, "switch", "-q", "main")
-        return refuses(ctx, why, record)
-
-    monkeypatch.setattr(runner, "_risk_refuses", then_switched)
+    your_word(client, monkeypatch, lambda: git(pushed, "switch", "-q", "main"))
     _, cid, run_id = go(client, pushed, provider=cli)
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)

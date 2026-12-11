@@ -19,6 +19,7 @@ from sqlalchemy import or_, select
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, quoting, read_edges
+from app.shell.push_forms import unread_push
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
@@ -5836,6 +5837,8 @@ def _sends(words: list[str]) -> str:
     """What one part of a line sends off this machine (a fetch too), in a sentence; "" for none."""
     program = _program(words[0])
     said = {w.lower().lstrip("-") for w in words[1:]}
+    if unread := unread_push(words, program):  # (asked at every level: no `_SOFT` sentence)
+        return unread
     if program in _SENDING_PROGRAMS:
         return f"It reaches beyond this machine ({program}): what it sends is not seen."
     # (`git stash push` stays, as `reaches_network` has it: it pushes onto its own stash)

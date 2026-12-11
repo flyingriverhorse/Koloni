@@ -306,18 +306,28 @@ def card_says(client, cid, asked):
     return next(one["why_asked"] for one in calls if one["id"] == asked["tool_call_id"])
 
 
+def your_push_it():
+    """The day's question answered: "Push it." asks for this push (`away_branch.day_says`)."""
+    return text(json.dumps({"asks": "yes", "quote": "Push it.", "why": "Asked."}), i=30, o=10)
+
+
 def judge_asked(model):
     return [one for one in model.calls if JUDGE_ASKED in one[0]["content"]]
 
 
 @pytest.mark.parametrize("by", [("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")])
 def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
-    measured, wait_run, pushed, by
+    measured, wait_run, pushed, by, monkeypatch
 ):
+    # (and, since 0.1.14, on your sentence too: the day's question, its model measured for it)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({by}))
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")], [said("fine", "The user asked for it.")], [Script([])], *by
+        [cmd(FORCE), text("pushed")],
+        [said("fine", "The user asked for it."), your_push_it()],
+        [Script([])],
+        *by,
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, "Push it.")
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
     record = looked(client, ran["id"])
@@ -325,13 +335,18 @@ def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
     assert record["push"]["branch"] == BRANCH and len(judge_asked(judged)) == 1
 
 
-def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(measured, wait_run, pushed):
+def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
+    measured, wait_run, pushed, monkeypatch
+):
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     git(pushed, "push", "-q", "origin", BRANCH)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")], [said("fine", "The user asked for it.")], [Script([])]
+        [cmd(FORCE), text("pushed")],
+        [said("fine", "The user asked for it."), your_push_it()],
+        [Script([])],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, "Push it.")
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
     assert len(judge_asked(judged)) == 1

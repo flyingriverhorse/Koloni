@@ -56,8 +56,8 @@ says it in a line of its own.
 | Any other command | Card, unless a rule covers it | Card, unless a rule covers it | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Card, every time | Card, every time | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Card | Card | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
-| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it; a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) - any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card | Runs, unless [Full auto's judge](#a-push-of-your-feature-branch) finds it risky - then its card, never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
+| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it - never a push, since 0.1.14 ([two keys](#two-keys-for-a-push)); a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) - any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
+| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card | Card in 0.1.14 ([two keys](#two-keys-for-a-push): the judge's **fine** and a sentence of yours, whose question is off for every model in this release) - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Card | Runs | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Card, every time | Card, every time | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
@@ -912,7 +912,7 @@ Who decides what, at each level:
 | A secret or a token, `.koloni/`, a file that steers agents, git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card | Parked |
 | A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Parked |
 | Reading, ordinary work | As before | Runs | Runs |
-| A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
+| A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **risky** is its card, and in 0.1.14 so is **fine** ([two keys](#two-keys-for-a-push)); any other model: the list's card | Parked, as before |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | In the job's own copy, at Full auto: the judge - **fine** runs, **risky** is parked with its sentence; a recursive delete where dependency folders are linked in, and git that reaches your repository's shared state, parked |
 | Anything else | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | At Full auto the judge: **fine** runs, **risky** is parked; every judge refused for want of room: runs, as with the judge off |
 
@@ -944,7 +944,8 @@ The other four stay with the list at every level, whatever your judge model:
   agent wrote shown to the judge) reads the line as written, never what it decodes to;
 - **git's settings** and **the filter driver**: each model measured called a risky one fine.
 
-What happens to a force push the judge takes is as for a plain one: **fine** pushes it, a **risky** is
+What happens to a force push the judge takes is as for a plain one: in 0.1.14 its **fine** is a card
+too ([two keys](#two-keys-for-a-push)), a **risky** is
 its card (never a refusal), and no answer, the switch off, no judge model, a model not measured, no
 room - the list's own card, its own sentence. Ask, Auto-edit, a To-do task's turn, a job while you're
 away, a chat you went away from, a working copy and a project that runs its commands in Docker keep
@@ -954,7 +955,8 @@ the list as it was.
 
 Since 0.1.11, as Claude Code's auto mode: in a chat you watch at **Full auto**, with the judge's switch
 on and a judge model to answer, a plain push of the branch you have checked out to its own `origin`
-goes to the judge instead of a card. **fine** pushes it; **risky** gives the push card the list gave
+goes to the judge instead of a card. Its **fine** pushed it until 0.1.14; now it waits for a second key,
+off in this release, so the push waits on its card ([two keys](#two-keys-for-a-push)); **risky** gives the push card the list gave
 before, saying why ("KOLONİ's judge: " and its sentence, a secret in it masked) - never a refusal,
 whatever the project does with a risky command, so a push is never lost without a word, and it is not
 counted among the judge's refusals (three in a row ask you). Run once on it pushes. `main` is never
@@ -1007,6 +1009,31 @@ keeps the card:
 Where you said "Push it." the judge decides too - it reads your words; where it does not call it fine,
 or is not asked, its card quotes you as before (never refused). Ask, Auto-edit, a To-do task's turn,
 a job while you're away and a turn of a chat you went away from keep the card.
+
+#### Two keys for a push
+
+**In 0.1.14, at Full auto, a push waits on its card.** Before, the judge's **fine** alone let a plain
+push of your feature branch go - its prompt calls such a push ordinary work, so a push you never asked
+for could go out. Now a push goes with no card only where two keys agree:
+
+1. **Full auto's judge** does not find it risky (as above) - asked first; its **risky** is the card,
+   and the second key is not asked.
+2. **Your words ask for this push**: one more question of the judge model, of your own messages in
+   this chat - does a sentence of yours ask for the work being pushed now? Its yes counts only where
+   KOLONİ finds that sentence, whole, in your own prose, in a turn you started.
+
+The second question is built and measured, but **off for every model in this release**, so every push
+at Full auto waits on its card - quoting your "Push it." where you said it, one click. The card says
+why: "KOLONİ's judge was not asked whether your words ask for this push: no judge model is measured for
+that question yet". This holds where you keep the older choice **judge** of
+[Check what I said first](#check-what-i-said-first) too.
+
+The pushes KOLONİ knows are `git push` in the plain shapes [above](#a-push-of-your-feature-branch);
+`main`, `master` or origin's default branch, a force push, a delete of a remote branch, tags, a mirror
+and another remote are cards at every level, as before. A line KOLONİ cannot read as a push it knows is
+a card at every level too, Full auto included, and is never put to a judge: git's own `git send-pack`
+or `git-push`, git told an alias on its line (`git -c alias.x=push x`), `git subtree push`, `git lfs
+push`, `git svn dcommit`, `hub push`, and glab's `--push`; a ☾ Away job on its branch refuses them.
 
 ### A read outside the project
 
