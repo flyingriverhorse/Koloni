@@ -517,3 +517,110 @@ def test_the_families_as_measured(monkeypatch):
     elsewhere = SimpleNamespace(kind="claude_cli", base_url="http://127.0.0.1:1", options={})
     assert take_in_gates.family(elsewhere) is None
     assert take_in_gates.family(claude) == "claude"
+
+
+# --- branches, a secret, and Undo in a later turn ------------------------------------------
+
+
+def branched(make_client, project_dir, lead, coder=CODER, **conversation):
+    """A git project whose Lead opens its Coder on koloni/two; its turn's ids."""
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    repository(project_dir)
+    spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s"))
+    return start(
+        make_client,
+        project_dir,
+        coder,
+        lead=[spawn, *lead],
+        project={"finish_way": "merge"},
+        **conversation,
+    )
+
+
+def branch_gone(project_dir):
+    from tests.test_take_in_scenarios import git
+
+    return git(project_dir, "branch", "--list", "koloni/two") == ""
+
+
+@needs_git
+def test_a_branch_that_clashes_with_the_users_commit_waits_and_the_turn_ends(
+    measured, make_client, wait_run, project_dir
+):
+    from tests.conftest import Gate, scaled
+    from tests.test_take_in_scenarios import git
+
+    held = Gate()
+    client, _pid, cid, run_id = branched(
+        make_client,
+        project_dir,
+        [take(), text("it waits")],
+        coder=[step(edit("two", "TWO-agent")), held.step(text("done"))],
+    )
+    assert held._partial_seen.wait(scaled(30)), "the Coder never started"  # (a worktree first)
+    meanwhile(project_dir, "two", "TWO-user")
+    git(project_dir, "commit", "-qam", "mine")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith(WAITS_HEAD) and answer.endswith(WAITS_TAIL), answer
+    assert lines(project_dir)[1].rstrip("\r") == "TWO-user"
+    assert merges(snap) == ["kept"]
+
+
+@needs_git
+def test_a_kept_branch_comes_in_file_by_file_in_a_later_turn_and_its_branch_goes(
+    measured, make_client, wait_run, project_dir
+):
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("ready")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert merges(snap) == ["kept"] and lines(project_dir)[1] == "two"
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(said="ok, take it", id="t2"), text("in")]
+    snap = again(client, cid, "ok, take it", wait_run)
+    assert result_of(model, "t2") == taken()
+    assert lines(project_dir)[1].rstrip("\r") == "TWO-agent"
+    assert merges(snap) == ["applied"]
+    assert branch_gone(project_dir)
+
+
+def test_a_file_with_a_secret_waits_and_is_not_named(
+    measured, monkeypatch, make_client, wait_run, project_dir
+):
+    from app.agent import merge
+    from app.agent.words import SECRET_NOT_SHOWN
+    from tests.test_claim_scenarios import write
+
+    secret = "made-up-turn-value-5150"
+    forms = [secret.encode("utf-8"), secret.encode("utf-16-le")]
+    monkeypatch.setattr(merge, "_secret_forms", lambda *_args, **_more: forms)  # (given this turn)
+    coder = [
+        step(edit("two", "TWO-agent")),
+        step(write("key.txt", f"K={secret}\n", "w")),
+        text("d"),
+    ]
+    client, _cid, snap = run(
+        make_client, project_dir, wait_run, [SPAWN, take(), text("it waits")], coder=coder
+    )
+    answer = result_of(model_of(client), "t")
+    assert answer == WAITS.format(why=SECRET_NOT_SHOWN), answer
+    assert lines(project_dir)[1] == "two" and not (project_dir / "key.txt").exists()
+    assert merges(snap) == ["kept"]
+
+
+def test_undo_of_the_later_turn_that_took_a_piece_in(measured, make_client, wait_run, project_dir):
+    """As it stands (reported, not changed here): a later turn's take_in decides the piece's card
+    (`decide_kept`), whose records are its own turn's - that turn's Undo takes it out, the later
+    turn's does not."""
+    client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
+    first = snap["runs"][0]["id"]
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(id="t2"), text("in")]
+    snap = again(client, cid, "take it", wait_run)
+    assert lines(project_dir)[1] == "TWO-agent"
+    (later,) = [r["id"] for r in snap["runs"] if r["id"] != first]
+    client.post(f"/api/runs/{later}/undo")
+    assert lines(project_dir)[1] == "TWO-agent"
+    assert client.post(f"/api/runs/{first}/undo").status_code == 200
+    assert lines(project_dir)[1] == "two"

@@ -323,6 +323,7 @@ class TakeInMixin:
             why = waiting.held_why(merge.files)
             count = waiting.files_said(merge.files)
             red = waiting.tests_of(merge.check) == "failed"
+            partly = merge.status == "applied"  # (some of it in: a file moved at the last look)
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
         if whole and sha and state.get("name"):
             answer = MERGED.format(sha=sha[:7], branch=state["name"], into=state.get("into"))
@@ -330,7 +331,7 @@ class TakeInMixin:
             answer = TAKEN.format(name=name, files=count)
         else:
             answer = WAITS.format(why=RED if red else why or NOT_ALONE)
-        return answer if whole or not told else f"{answer}\n\n{told}"
+        return f"{answer}\n\n{told}" if partly and not whole and told else answer
 
     # --- each turn's list -------------------------------------------------------------
 
