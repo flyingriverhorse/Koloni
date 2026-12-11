@@ -485,9 +485,9 @@ class ReviewMixin:
         folder = copy.root if copy is not None else Path(ctx.folder)
         files = await asyncio.to_thread(_on_disk, folder, held.changes)
         key = work_key(seen, whole, held.unrecorded, files)
-        stands = held.passed is not None and held.passed[::2] == (key, _digest(diff))
-        if not forced and key is not None and stands:  # (the same work, shown the same part)
-            held.verdict, held.looked, held.looked_at = "MERGE", held.passed[1], seen
+        earlier = held.passed  # (the same work, shown the same part: it stands)
+        if not forced and key is not None and earlier and earlier[::2] == (key, _digest(diff)):
+            held.verdict, held.looked, held.looked_at = "MERGE", earlier[1], seen
             # (this pass's words alone: a later pass shows the look's own rows)
             held.rows += [_said_earlier(one) for one in held.looked]
             return None
