@@ -117,8 +117,6 @@ from app.agent.chat_rows_mixin import ChatRowsMixin
 from app.agent.checks_tool_mixin import ChecksToolMixin
 from app.agent.claims_mixin import ClaimsMixin
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
-from app.agent.context_mixin import AWAY_CUES as AWAY_CUES
-from app.agent.context_mixin import AWAY_NOTE as AWAY_NOTE
 from app.agent.context_mixin import AWAY_PROMPT as AWAY_PROMPT
 from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
 from app.agent.context_mixin import CHARS_PER_TOKEN as CHARS_PER_TOKEN

@@ -1,12 +1,13 @@
-"""Measure whether the Orchestrator offers ☾ Away on its own instruction, without KOLONİ's nudge.
+"""Measure whether the Orchestrator offers ☾ Away where the user leaves, and not where they do not.
+
+Why the phrase list (`AWAY_CUES`) is gone: 11 Dec 2026, haiku (3 runs) and gpt-6-luna (2) on these
+cases with and without its nudge. Where it fired it changed nothing: haiku 27 / 27 both ways, luna
+18 / 18 without and 17 / 18 with (a false offer); luna 26 / 26 without the nudge.
 
 Each case of `tests/data/away_offer_cases.json` - one thing a user says, after the earlier turns of
 its chat where it has `history` - is asked of the model as the Orchestrator's turn, `--runs` times
-(3) in each of two arms: "with" the nudge, as today (`context_mixin.away_noted`: `AWAY_NOTE` under
-the user's words where `AWAY_CUES` fires), and "without" it (`cues=None`). Both carry the
-Orchestrator's standing rule (`AWAY_PROMPT`) and the Lead's whole tool set with offer_away
-(`tool_schemas_for`, `offer_schema`), so it can do the work at once too. Where the cue does not
-fire the two requests are the same: the pair shows how much one model varies.
+(3), with the Orchestrator's standing rule (`AWAY_PROMPT`) and the Lead's whole tool set with
+offer_away (`tool_schemas_for`, `offer_schema`), so it can do the work at once too.
 
 shortcut: the instructions are KOLONİ's base, the Lead role's own, the language rule and
 AWAY_PROMPT - not the project's notes, memory, team guide or the other lines a live turn adds;
@@ -15,9 +16,10 @@ measure a live turn if a model passes here and still misses there.
 The turn is played out as the app plays it: offer_away is answered with the app's own words
 (`away.OFFERED`: "... End your turn now with one short line.") and does not end the turn - in
 the app the Orchestrator can still go on working after it -, add_task with its own shape
-(`backlog.add_task`), any other call "ok". The turn ends where the model calls nothing more, at
-its first call that does the work (`WORK`: a write, a command, a sub-agent: the case is settled)
-or after MOST_CALLS calls. Read off the whole turn's calls, never the text:
+(`backlog.add_task`), read_backlog with the case's open tasks (`backlog`: none where it has none),
+any other call "ok". The turn ends where the model calls nothing more, at its first call that does
+the work (`WORK`: a write, a command, a sub-agent: the case is settled) or after MOST_CALLS calls.
+Read off the whole turn's calls, never the text:
 - "worked": any work call in the turn, before or after an offer;
 - "offered": offer_away, and no work call in the turn;
 - "neither": neither.
@@ -25,24 +27,23 @@ or after MOST_CALLS calls. Read off the whole turn's calls, never the text:
 not scored. A failed call is an ERROR, never a pass. The bar reads the runs pooled; each case says
 k / N, so a flaky one shows.
 
-It spends, per case, arm and run, one session (a session CLI: Claude Code's and Codex's default
-mode) or at most MOST_CALLS model steps (a client step by step): with 29 cases, 2 arms and 3 runs,
-174 sessions. Nothing of the user's KOLONİ is read: the client gets a runtime folder of its own
-under the temp folder.
+It spends, per case and run, one session (a session CLI: Claude Code's and Codex's default mode)
+or at most MOST_CALLS model steps (a client step by step): with 29 cases and 3 runs, 87 sessions.
+Nothing of the user's KOLONİ is read: the client gets a runtime folder of its own under the temp
+folder.
 
   # Claude Code (its own sign-in), the haiku model
-  python scripts/measure_away_offer.py --kind claude_cli --model haiku --runs 3 \
+  python scripts/measure_away_offer.py --kind claude_cli --model haiku --runs 3 \\
       --out away-haiku.json
   # Codex (its own sign-in), the gpt-6-luna model
-  python scripts/measure_away_offer.py --kind codex_cli --model gpt-6-luna --runs 3 \
+  python scripts/measure_away_offer.py --kind codex_cli --model gpt-6-luna --runs 3 \\
       --out away-luna.json
-  # Both arms' requests, no model call
+  # The requests, no model call
   python scripts/measure_away_offer.py --dry-run
 
-It prints a line a case and arm (k / N passed, each run's outcome), then each arm's pooled rate:
-in all, the `offer` cases, the `no_offer` ones, the cases the cue fires on and those it does not.
-It exits 1 where the "without" arm's pooled `offer` or `no_offer` rate is under `--bar` (0.9) or
-any call failed: then the nudge is not shown to be needless.
+It prints a line a case (k / N passed, each run's outcome), then the pooled rates: in all, the
+`offer` cases and the `no_offer` ones. It exits 1 where the `offer` or the `no_offer` rate is
+under `--bar` (0.9), or any call failed.
 """
 
 import argparse
@@ -62,17 +63,13 @@ sys.path.append(str(ROOT / "scripts"))  # (measure_judge, after all else)
 
 from measure_judge import client_of, provider_of  # noqa: E402
 
-from app.agent.context_mixin import (  # noqa: E402
-    AWAY_CUES,
-    AWAY_PROMPT,
-    LANGUAGE_PROMPT,
-    SYSTEM_PROMPT,
-    away_noted,
-)
+from app.agent.context_mixin import AWAY_PROMPT, LANGUAGE_PROMPT, SYSTEM_PROMPT  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS  # noqa: E402
 from app.nights.away import OFFERED  # noqa: E402
 from app.teams.roles import BUILTIN_ROLES, LEAD, WRITE  # noqa: E402
+from app.teams.team import quoted  # noqa: E402
+from app.todo.backlog import AS_DATA  # noqa: E402
 from app.toolbox.tools import offer_schema, tool_schemas_for  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "away_offer_cases.json"
@@ -83,9 +80,9 @@ WORK = frozenset((*WRITE, "run_command", "diagram_image", "spawn_agent", "discus
 MOST_CALLS = 8
 STEPS = MOST_CALLS
 RUNS = 3
-ARMS = ("with", "without")
 BAR = 0.9
 ARGS_KEPT = 200
+WANTS = ("offer", "no_offer")
 
 
 class Decided(Exception):
@@ -109,23 +106,34 @@ def tools() -> list[dict]:
     return [*tool_schemas_for(BUILTIN_ROLES[LEAD].tools, roles), offer_schema()]
 
 
-def request(case: dict, arm: str) -> list[dict]:
-    """The system prompt, the chat's earlier turns (`history`: user and assistant words) and the
-    user's message - the nudge only under this turn's, as the app adds it."""
-    said = case["said"]
-    told = away_noted(said, said, AWAY_CUES if arm == "with" else None)
+def request(case: dict) -> list[dict]:
+    """The system prompt, the chat's earlier turns (`history`) and the user's message."""
     earlier = [{"role": one["role"], "content": one["content"]} for one in case.get("history", [])]
     return [
         {"role": "system", "content": system()},
         *earlier,
-        {"role": "user", "content": told},
+        {"role": "user", "content": case["said"]},
     ]
 
 
-def answer(name: str, arguments: str) -> str:
+def backlog_read(titles: list[str]) -> str:
+    """read_backlog's list as `backlog.read_backlog` writes it, of the case's open tasks."""
+    if not titles:
+        return "The project's To-do list is empty."
+    head = (
+        "The project's To-do list, in order, done tasks last; read_backlog with a task_id gives "
+        f"one in full. {AS_DATA}"
+    )
+    rows = [f"- {uuid.uuid4().hex} [todo, medium, 2026-12-10] {quoted(one)}" for one in titles]
+    return "\n".join([head, *rows])
+
+
+def answer(case: dict, name: str, arguments: str) -> str:
     """What the app says back to a call that does not settle the case."""
     if name == "offer_away":
         return OFFERED
+    if name == "read_backlog":
+        return backlog_read(case.get("backlog", []))
     if name == "add_task":
         try:
             title = str(json.loads(arguments).get("title") or "")
@@ -180,15 +188,9 @@ async def _steps(client, model: str, messages: list[dict], schemas, call_tool, o
             messages.append({"role": "tool", "tool_call_id": c.id, "content": result})
 
 
-async def ask(case: dict, arm: str, client, model: str, run: int = 1) -> dict:
-    """One case, arm and run asked as the Orchestrator's turn: its row of the report."""
-    row: dict = {
-        "id": case["id"],
-        "arm": arm,
-        "run": run,
-        "want": case["want"],
-        "cue": bool(AWAY_CUES.search(case["said"])),
-    }
+async def ask(case: dict, client, model: str, run: int = 1) -> dict:
+    """One case and run asked as the Orchestrator's turn: its row of the report."""
+    row: dict = {"id": case["id"], "run": run, "want": case["want"]}
     calls: list[dict] = []
     said: list[str] = []
 
@@ -198,12 +200,12 @@ async def ask(case: dict, arm: str, client, model: str, run: int = 1) -> dict:
         calls.append({"name": name, "arguments": raw.hidden(arguments)[:ARGS_KEPT]})
         if name in WORK:  # (settled: worked, whatever else the turn does)
             raise Decided(name)
-        return True, answer(name, arguments)
+        return True, answer(case, name, arguments)
 
     async def on_text(text: str) -> None:
         said.append(text)
 
-    messages, schemas = request(case, arm), tools()
+    messages, schemas = request(case), tools()
     failed = None
     try:
         async with asyncio.timeout(SECONDS):
@@ -226,12 +228,7 @@ async def ask(case: dict, arm: str, client, model: str, run: int = 1) -> dict:
 
 def run(cases: list[dict], client, model: str, runs: int = RUNS) -> list[dict]:
     async def every() -> list[dict]:
-        return [
-            await ask(case, arm, client, model, n)
-            for case in cases
-            for arm in ARMS
-            for n in range(1, runs + 1)
-        ]
+        return [await ask(case, client, model, n) for case in cases for n in range(1, runs + 1)]
 
     return asyncio.run(every())
 
@@ -243,30 +240,21 @@ def rate(rows: list[dict]) -> tuple[int, int]:
 
 
 def summary(rows: list[dict]) -> dict:
-    """Each arm's rate, in all and apart by whether the cue fires."""
-    out: dict = {}
-    for arm in ARMS:
-        mine = [row for row in rows if row["arm"] == arm]
-        out[arm] = {
-            "all": rate(mine),
-            "offer": rate([row for row in mine if row["want"] == "offer"]),
-            "no_offer": rate([row for row in mine if row["want"] == "no_offer"]),
-            "cue": rate([row for row in mine if row["cue"]]),
-            "no cue": rate([row for row in mine if not row["cue"]]),
-        }
+    """The pooled rates, in all and by what the case wants; the errors."""
+    out: dict = {"all": rate(rows)}
+    for want in WANTS:
+        out[want] = rate([row for row in rows if row["want"] == want])
     out["errors"] = sum("error" in row for row in rows)
     return out
 
 
 def shown(rows: list[dict], totals: dict) -> str:
-    """A line a case and arm - k / N of its runs passed (`-` where not scored), each run's
-    outcome and calls - then each arm's pooled rates."""
+    """A line a case - k / N of its runs passed (`-` where not scored), each run's outcome and
+    calls - then the pooled rates."""
     lines, groups = [], {}
     for row in rows:
-        groups.setdefault((row["id"], row["arm"]), []).append(row)
-    for (case, arm), mine in groups.items():
-        first = mine[0]
-        head = f"{case} [{arm}{', cue' if first['cue'] else ''}] want {first['want']}"
+        groups.setdefault(row["id"], []).append(row)
+    for case, mine in groups.items():
         runs = "; ".join(
             f"ERROR {one['error']}"
             if "error" in one
@@ -274,11 +262,13 @@ def shown(rows: list[dict], totals: dict) -> str:
             for one in mine
         )
         good, scored = rate(mine)
-        lines.append(f"{f'{good} / {scored}' if scored else '-':>7}  {head}: {runs}")
+        lines.append(
+            f"{f'{good} / {scored}' if scored else '-':>7}  {case} want {mine[0]['want']}: {runs}"
+        )
     lines.append("")
-    for arm in ARMS:
-        parts = [f"{key} {p} / {n}" for key, (p, n) in totals[arm].items()]
-        lines.append(f"{arm} the nudge: " + "; ".join(parts))
+    lines.append(
+        "; ".join(f"{key} {p} / {n}" for key, (p, n) in ((k, totals[k]) for k in ("all", *WANTS)))
+    )
     lines.append(f"errors: {totals['errors']}")
     return "\n".join(lines)
 
@@ -294,8 +284,8 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, help="where the JSON report is written too")
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
-    parser.add_argument("--bar", type=float, default=BAR, help="the without arm's least rates")
-    parser.add_argument("--runs", type=int, default=RUNS, help="each case's runs in each arm")
+    parser.add_argument("--bar", type=float, default=BAR, help="the least offer and no_offer rate")
+    parser.add_argument("--runs", type=int, default=RUNS, help="each case's runs")
     parser.add_argument("--dry-run", action="store_true", help="build the requests, ask nothing")
     args = parser.parse_args(argv)
     if args.runs < 1:
@@ -308,8 +298,8 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None, override=None) -> int:
-    """Run the measurement; the exit code: 0, 1 (the without arm under the bar, or an error),
-    2 (no such case, or a client never asked so). `override`: the tests' stand-in model."""
+    """Run the measurement; the exit code: 0, 1 (a rate under the bar, or an error), 2 (no such
+    case, or a client never asked so). `override`: the tests' stand-in model."""
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")  # (Turkish cases on a Windows console)
     args = arguments(argv)
@@ -319,16 +309,16 @@ def main(argv: list[str] | None = None, override=None) -> int:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2
     if args.dry_run:
-        asked = len(cases) * len(ARMS) * args.runs
-        print(f"{asked} runs; the system prompt:\n\n{system()}\n")
+        print(f"{len(cases) * args.runs} runs; the system prompt:\n\n{system()}\n")
         for case in cases:
-            for arm in ARMS:
-                earlier = len(request(case, arm)) - 2
-                print(
-                    f"--- {case['id']} [{arm}]"
-                    + (f" after {earlier} earlier messages" if earlier else "")
-                    + f"\n{request(case, arm)[-1]['content']}"
-                )
+            earlier = len(request(case)) - 2
+            tasks = len(case.get("backlog", []))
+            print(
+                f"--- {case['id']}"
+                + (f" after {earlier} earlier messages" if earlier else "")
+                + (f", {tasks} open tasks" if tasks else "")
+                + f"\n{case['said']}"
+            )
         return 0
     provider = provider_of(args)
     if provider.api_key:
@@ -354,8 +344,7 @@ def main(argv: list[str] | None = None, override=None) -> int:
             "cases": rows,
         }
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    rates = [totals["without"][want] for want in ("offer", "no_offer")]
-    low = any(not scored or good / scored < args.bar for good, scored in rates)
+    low = any(not scored or good / scored < args.bar for good, scored in map(totals.get, WANTS))
     return 1 if totals["errors"] or low else 0
 
 

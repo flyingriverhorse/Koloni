@@ -407,29 +407,8 @@ ANSWERING_PROMPT = (
     "know; you may read files, and you cannot change anything or call on anyone in this turn."
 )
 
-# Seen live: "Uyumaya gidiyorum. Bu gece şunları bitir: …" - the Orchestrator did the work at once.
-# A cue, not a reading - phrases, not words ("time.sleep" is work); IGNORECASE folds i, ı, I, İ.
-AWAY_CUES = re.compile(
-    r"\b(?:ben yokken|uyuyorum|(?:uyumaya|yatmaya) gidiyorum|yatıyorum|sabaha kadar"
-    r"|bu gece (?:şunları|bunları|şunu|bunu)|bu gece\b[^.\n]{0,40}\bbitir"
-    r"|going to (?:bed|sleep)|off to bed|while i(?:['’]?m| am) (?:away|out|gone)|overnight\b"
-    r"|tonight,? (?:please )?(?:do|finish|work))",
-    re.IGNORECASE,
-)
-AWAY_NOTE = (
-    "KOLONİ: this message may say the user is going away (to sleep, out) and lists work "
-    "for meanwhile. If it does, start none of that work and open no agent for it: put "
-    "each piece on the To-do list with add_task, then call offer_away - only their Go "
-    "away starts it."
-)
-
-
-def away_noted(content: str, said: str, cues: re.Pattern | None = AWAY_CUES) -> str:
-    """`content` with AWAY_NOTE where `cues` find going away in `said`; None: never (measured)."""
-    return f"{content}\n\n{AWAY_NOTE}" if cues and cues.search(said) else content
-
-
-# The Orchestrator's standing rule, for words in any language that AWAY_CUES cannot list.
+# The Orchestrator's standing rule, in any language. (Seen live: "Uyumaya gidiyorum. Bu gece şunları
+# bitir: …" - the work done at once. Measured 11 Dec 2026 without a phrase list's nudge: offered.)
 AWAY_PROMPT = (
     "If the user says, in any language or words, that they are going away (to sleep, "
     "out) and gives work for meanwhile, put each piece on the To-do list with add_task, "
@@ -2057,10 +2036,6 @@ class ContextMixin:
                     **({"blocks": row.blocks} if h.replays and row.blocks else {}),
                 }
             )
-        if row.role == "user" and row.run_id == ctx.run_id and "offer_away" in h.has:
-            # (Under its words, as what KOLONİ says of its files is: it stays the last.)
-            noted = away_noted(messages[-1]["content"], row.content)
-            messages[-1] = {**messages[-1], "content": noted}
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
 

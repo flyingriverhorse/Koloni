@@ -622,73 +622,22 @@ NIGHT_TR = (
 )
 
 
-@pytest.mark.parametrize(
-    "said",
-    [
-        NIGHT_TR,
-        "UYUMAYA GİDİYORUM, sabaha kadar şunu yap",
-        "Ben yokken testleri düzelt",
-        "yatıyorum, bu gece bitir şunu",
-        "I'm going to bed: fix the login",
-        "While I’m away, finish the docs",
-        "Run it overnight",
-        "Tonight, please do the docs",
-    ],
-)
-def test_a_going_away_phrase_is_a_cue(said):
-    from app.agent import AWAY_CUES
-
-    assert AWAY_CUES.search(said)
-
-
-@pytest.mark.parametrize(
-    "said",
-    [
-        "config dosyası yokken uygulama çöküyor",
-        "add time.sleep(1)",
-        "worker is going out of memory",
-        "şemaya uyumayan satırları atla",
-        "deploy tonight's build",
-        "Sleep mode bug",
-        "Make the colours uyumlu with the logo",
-        "eve gidiyorum diye bir log satırı ekle",
-    ],
-)
-def test_work_that_names_sleep_or_tonight_is_no_cue(said):
-    # (The review: bare words fired on ordinary work.)
-    from app.agent import AWAY_CUES
-
-    assert not AWAY_CUES.search(said)
-
-
-@pytest.mark.parametrize(
-    "said, noted",
-    [
-        (NIGHT_TR, True),
-        ("I'm off to bed - overnight, finish the docs.", True),
-        ("Make the colours uyumlu with the logo, and in harmony (uyum).", False),
-    ],
-)
-def test_a_message_that_may_say_the_user_goes_away_reminds_the_lead_to_offer_it(
-    make_client, wait_run, project_dir, said, noted
+def test_a_going_away_message_reaches_the_lead_as_the_user_wrote_it(
+    make_client, wait_run, project_dir
 ):
     # B-121 (live, haiku): a natural Turkish night message - the Lead did the work at once, no card.
-    # (A scripted model shows only what the Lead is told, not that it heeds it.)
-    from app.agent import AWAY_NOTE
-
+    # Its own rule (AWAY_PROMPT) and offer_away's description carry it: no note of KOLONİ's is added
+    # under the words (the phrase list that added one was measured needless, 11 Dec 2026).
     client, model = make_client([step(call("offer_away", OFFER)), text("offered")])
     client.headers.update(ORIGIN)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": said}).json()[
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": NIGHT_TR}).json()[
         "run"
     ]["id"]
     wait_run(client, cid, run_id)
-    # (under the user's own words, which stay the last message: a CLI does what the last one asks)
     last = model.calls[0][-1]
-    assert last["role"] == "user" and last["content"] == (
-        f"{said}\n\n{AWAY_NOTE}" if noted else said
-    )
+    assert last == {"role": "user", "content": NIGHT_TR}
     offered = next(
         t["function"] for t in model.tool_args[0] if t["function"]["name"] == "offer_away"
     )
@@ -710,13 +659,10 @@ def told_when_offered(model) -> list[bool]:
 def test_going_away_in_another_language_puts_the_work_on_to_do_and_offers_it(
     make_client, wait_run, project_dir
 ):
-    # The user (27 Oct): a message in German, in words no cue lists - the Lead's own rule carries it.
-    from app.agent import AWAY_CUES
-
+    # The user (27 Oct): a message in German - the Lead's own rule carries it.
     said = (
         "Ich gehe schlafen, mach heute Nacht bitte: (1) Docstrings in hello.py, (2) lösch build/."
     )
-    assert not AWAY_CUES.search(said)
     client, model = make_client(
         [step(*to_do().tool_calls, call("offer_away", {}, "o")), text("on your To-do")]
     )
