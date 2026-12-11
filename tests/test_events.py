@@ -74,15 +74,13 @@ async def test_no_plain_def_endpoint_sends_events():
 
 async def test_the_page_listens_for_every_event_the_server_sends():
     """The page hears only the names in sse.ts `EVENT_TYPES`: `view.shown` and `notes.offered`
-    were sent and never heard. (The names written in an emit or announce call, and the notes
-    offer's constant.)"""
+    (the "Add to Project notes?" card's, gone in 0.1.14) were sent and never heard. (The names
+    written in an emit or announce call.)"""
     import re
     from pathlib import Path
 
-    from app.memory import project_notes
-
     root = Path(__file__).parent.parent
-    sent = {project_notes.OFFERED}
+    sent: set[str] = set()
     for source in (root / "app").rglob("*.py"):
         sent |= set(
             re.findall(

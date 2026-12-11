@@ -192,7 +192,7 @@ KOLONİ's own words, as they appear on screen.
 : A folder your agents work in. Each project has its own settings, memory and To-do list.
 
 **Project notes**
-: The lines you keep from the **Add to Project notes?** card at the end of a turn: part of
+: Lines you keep about a project, in their box: part of
   [Memory](../memory.md#project-notes), under the project's rules, given to the Orchestrator every turn
   as notes.
 

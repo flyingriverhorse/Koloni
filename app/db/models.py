@@ -1315,9 +1315,9 @@ class ProjectKnowledge(Base):
 
 
 class NotesOffer(Base):
-    """What turns found for a project's Project notes (`app.memory.project_notes`), waiting for
-    the user's word on a card under the last watched turn that added to it - never holding a turn.
-    One waits at a time in a project: a turn nobody watches adds its items to it."""
+    """What turns found for a project's Project notes, until 0.1.14 offered on a card under a turn
+    ("Add to Project notes?"). No longer written nor read since 0.1.14: the rows stay, and a
+    chat's or project's delete still reaches them (`conversations._delete_for_good`)."""
 
     __tablename__ = "notes_offers"
     __table_args__ = (

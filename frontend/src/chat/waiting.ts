@@ -7,7 +7,6 @@ import type {
   Command,
   FileChange,
   Merge,
-  NotesOffer,
   PendingRole,
   PendingSkill,
   Question,
@@ -35,7 +34,6 @@ export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; 
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
   | { what: 'night'; item: { away: Away; job: AwayJob } }
-  | { what: 'notes'; item: NotesOffer }
 )
 
 export const KINDS: WaitingKind[] = ['question', 'decision', 'ready']
@@ -139,10 +137,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
               item: { away: a, job },
             })),
     ),
-    // K-bilgi 6: what turns found for the Project notes, until your Add or Not now - it holds no turn.
-    ...conv.notesOffers
-      .filter(o => o.status === 'waiting')
-      .map(o => ({ ...decision, key: o.id, agentId: null, what: 'notes' as const, item: o })),
     ...conv.merges
       .filter(m => m.status === 'pending' || keptToTake(m))
       .map(m => ({
@@ -199,7 +193,6 @@ const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   plan: ['plan', 'plans'],
   merge: ['Take in to finish', 'Take ins to finish'],
   night: ['away job waiting', 'away jobs waiting'],
-  notes: ['offer for Project notes', 'offers for Project notes'],
 }
 
 /** What can be answered now, in one line - "1 question · 1 command · 1 copy to take in" - as the canvas says it. */

@@ -16,7 +16,6 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, literal_column, or_, select
-from sqlalchemy.exc import IntegrityError
 
 from app import git
 from app import memory as kept
@@ -38,7 +37,7 @@ from app.agent.cards import (
     _then,
     _unasked,
 )
-from app.agent.ctx import Ctx, _NobodyToAsk, _through_stops, announce
+from app.agent.ctx import Ctx, _NobodyToAsk, _through_stops
 from app.agent.merge import _merge_file
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
 from app.agent.summary import (
@@ -102,7 +101,7 @@ from app.llm.providers import (
     per_token,
     stand_in,
 )
-from app.memory import knowledge, knows, project_notes
+from app.memory import knowledge, knows
 from app.shapes.schemas import WhoCandidates
 from app.shapes.serialize import question_out
 from app.teams import candidates_apart, handoff, recipe_run, team_requests
@@ -1907,31 +1906,6 @@ class SpawnMixin:
                 left=", ".join(f"{name} ({why})" for name, why in held["left_out"].items()),
             )
         return unmoved
-
-    def _offer_notes(self: "AgentRunner", ctx: Ctx) -> None:
-        """As a turn completes, what it fixed and changed in docs/ joins the project's waiting "Add
-        to Project notes?" offer (`project_notes.offer`), on a card under this turn (not a night's
-        job's or a plan's) - answered whenever the user likes, on the app's own
-        page: it never holds the turn, at any level (it adds to the project's knowledge: the user's
-        call, never the Orchestrator's)."""
-        made = project_id = None
-        for last in (False, True):  # (once more where another turn made the waiting one first)
-            with self._factory() as session:
-                project = self._project(session, ctx.cid)
-                if project is None:
-                    return
-                project_id = project.id
-                try:
-                    made = project_notes.offer(
-                        session, project_id, ctx.run_id, ctx.cid, project.root_path, True
-                    )
-                    session.commit()
-                    break
-                except IntegrityError:
-                    if last:
-                        raise
-        if made is not None and project_id is not None:  # (every chat of the project reads it)
-            announce(self._factory, self.bus, project_id, project_notes.OFFERED)
 
     async def _add_to_guide(
         self: "AgentRunner", ctx: Ctx, expert: Ctx, call_id: str, said: str

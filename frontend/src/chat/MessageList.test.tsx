@@ -2526,8 +2526,8 @@ test('only the newest turn is "latest": a newer comparison leaves an older turn�
 })
 
 test('an older turn that ends with its answer’s words lets its hidden foot stand over them; one that ends with a card keeps the foot under it', () => {
-  const offer = { id: 'o9', run_id: 'a', lines: ['docs/api.md was changed'], status: 'waiting', answer: null }
-  const state = (offers: unknown[]) =>
+  const warning = { id: 7, run_id: 'a', rule: 'ignore_previous', source: 'web', where: 'a web request', agent_id: 'a' }
+  const state = (warnings: unknown[]) =>
     convState({
       runs: [run('a', 'completed'), run('b', 'completed')],
       agents: [agent('a', 'completed'), agent('b', 'completed')],
@@ -2537,14 +2537,14 @@ test('an older turn that ends with its answer’s words lets its hidden foot sta
         userMessage('b', 'and'),
         assistantMessage('b1', 'b', 'Done.'),
       ],
-      notesOffers: offers as ConvState['notesOffers'],
+      warnings: warnings as ConvState['warnings'],
     })
   const { container, rerender } = render(<MessageList {...handlers} state={state([])} />)
   const older = () => container.querySelectorAll('article.turn')[0]
   expect(older()).toHaveClass('turn-words-end')
-  rerender(<MessageList {...handlers} state={state([offer])} />)
+  rerender(<MessageList {...handlers} state={state([warning])} />)
   expect(older()).not.toHaveClass('turn-words-end')
-  expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'False alarm' })).toBeInTheDocument()
 })
 
 test('0.1.10, rooms are gone: an old chat that held one still draws - its calls as plain rows, its line as KOLONİ’s', () => {

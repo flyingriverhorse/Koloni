@@ -41,7 +41,7 @@ interface Props {
   onCorrect: (id: string, changes: { text: string; about: string | null }) => Promise<void>
   onWrite: (fact: NewFact) => Promise<void>
   onSaveRules: (rules: string) => Promise<void>
-  /** 0.1.10: the Project notes, the rules' second box - what you kept at turns' ends. */
+  /** 0.1.10: the Project notes, the rules' second box - a line each, yours. */
   onSaveProjectNotes: (text: string) => Promise<void>
   /** Your own preferences (22b), one text for every project; and a suggested line into them. */
   onSavePreferences: (text: string) => Promise<void>

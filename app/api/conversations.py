@@ -59,7 +59,6 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_native import forget_session
-from app.memory import project_notes
 from app.nights import away
 from app.shapes.schemas import (
     ConversationIn,
@@ -525,7 +524,6 @@ async def snapshot(
                 .order_by(AwayRun.created_at)
             )
         ],
-        "notes_offers": project_notes.offers_of(session, conversation_id),
         "warnings": injection.listed(session, conversation_id),
         "last_event_id": last_event_id,
         "older": older,

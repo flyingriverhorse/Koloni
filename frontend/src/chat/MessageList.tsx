@@ -33,7 +33,6 @@ import type {
   Message,
   Price,
   Provider,
-  NotesOffer,
   Question,
   Role,
   Run,
@@ -61,7 +60,6 @@ import { CommandRow } from '../commands/CommandRow'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
-import { NotesOfferCard } from '../knowledge/NotesOfferCard'
 import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
 import { AwayFrom, AwayOffer, AwaySummary } from '../backlog/Away'
@@ -504,13 +502,6 @@ function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: 
   }
 }
 
-/** K-bilgi 6: a Project notes offer's card, answered through the store - whenever you like. */
-function NotesCard({ offer }: { offer: NotesOffer }) {
-  return (
-    <NotesOfferCard offer={offer} onAnswer={(lines, add) => useApp.getState().answerNotesOffer(offer.id, lines, add)} />
-  )
-}
-
 /**
  * The line over a card on Ready for you: who asks, or whom KOLONİ's own question is for. None over a merge's card (it names
  * its agent), a ready copy (KOLONİ's to ask), the plan (the turn's) or an agent's question (its card names it: 0.1.4).
@@ -640,7 +631,7 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
   }
 }
 
-type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' | 'notes' | 'night' }>
+type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' | 'night' }>
 
 /** What waits for you that no agent asked leave for: the turn's plan and its work to take in, a night's card and jobs, what was proposed. */
 function turnCard(
@@ -667,8 +658,6 @@ function turnCard(
           }
         />
       )
-    case 'notes':
-      return <NotesCard offer={row.item} />
     case 'night':
       return <NightRow job={row.item.job} onOpen={cid => void useApp.getState().openConversation(cid)} />
   }
@@ -1543,8 +1532,6 @@ export function MessageList({
         state.away.filter(card => card.status === 'planned'),
         card => <AwayOffer conv={state} offer={card} />,
       ),
-      // K-bilgi 6: what the turn (and turns nobody watched) found for the Project notes, under it.
-      ...of(state.notesOffers, offer => <NotesCard offer={offer} />),
       // Text from outside that read like orders to one of the turn's agents (93-A4): the Lead's is not named.
       ...of(state.warnings, w => (
         <InjectionWarning warning={w} agent={subAgents.has(w.agent_id ?? '') ? nameOf(w.agent_id) : undefined} />

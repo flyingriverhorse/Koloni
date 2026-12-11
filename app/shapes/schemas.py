@@ -2249,8 +2249,6 @@ class SnapshotOut(BaseModel):
     attachments: list[AttachmentOut] = []  # its messages' files, and the next one's not sent yet
     # The "While you're away" cards its Lead put here, with their nights.
     away: list["AwayOut"] = []
-    # The "Add to Project notes?" offers under its turns, decided or not.
-    notes_offers: list["NotesOfferOut"] = []
     warnings: list[WarningOut] = []
     last_event_id: int
     # Of `?turns=N` (a long chat's page): how many turns before these were not sent, and the run to
@@ -2426,27 +2424,6 @@ class Learned(BaseModel):
     # click's learning ended: neither written nor read since 0.1.14 - left out here.)
     # A repository's code (`LearnedCode`); None: not a repository.
     code: LearnedCode | None = None
-
-
-class NotesAnswerIn(BaseModel):
-    """The user's word on a Project notes offer: the lines its card showed, and those of them
-    ticked - none is Not now."""
-
-    model_config = ConfigDict(extra="forbid")
-    lines: list[Annotated[str, Field(max_length=2000)]] = Field(max_length=50)
-    add: list[Annotated[str, Field(max_length=2000)]] = Field(max_length=50)
-
-
-class NotesOfferOut(BaseModel):
-    """What turns found for the project's Project notes, on a card under the turn whose chat
-    shows it until the user's word (`NotesAnswerIn`) - which never held it."""
-
-    id: str
-    run_id: str | None
-    # A line each, as its agents said it (their words, not KOLONİ's).
-    lines: list[str]
-    status: Literal["waiting", "added", "discarded"]
-    answer: str | None
 
 
 class KnowledgeStateOut(BaseModel):

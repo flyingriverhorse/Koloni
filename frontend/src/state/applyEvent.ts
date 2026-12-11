@@ -21,7 +21,6 @@ import type {
   Run,
   Snapshot,
   ToolCall,
-  NotesOffer,
   Topic,
   WebRequest,
 } from '../api/types'
@@ -69,7 +68,6 @@ export interface ConvState {
   attachments: Attachment[]
   /** The "While you're away" cards the Lead put in this chat, with their nights (slice 106). */
   away: Away[]
-  notesOffers: NotesOffer[]
   /** Where text from outside read like orders to an agent (93-A4), oldest first. */
   warnings: InjectionWarning[]
   lastEventId: number
@@ -159,7 +157,6 @@ function keptOf(s: Snapshot) {
     merges: s.merges ?? [],
     attachments: s.attachments ?? [],
     away: s.away ?? [],
-    notesOffers: s.notes_offers ?? [],
     warnings: s.warnings ?? [],
   }
 }

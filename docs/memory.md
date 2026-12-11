@@ -62,7 +62,7 @@ them ("1 240 / 4 000 characters").
 |---|---|---|
 | **Your preferences** | You - and the Orchestrator, from your own words ([how](#who-writes-what)). One text, used in every project. | **Your words**, at the right |
 | **This project's rules** | You - also by a click on a card the Orchestrator suggests from your words ([how](#who-writes-what)). Kept in the folder's `.koloni/rules.md`, so they go into git with the project. | **Your words** |
-| **Project notes** | You, ticking lines on the **Add to Project notes?** card at the end of a turn. | **Your words**, under the rules |
+| **Project notes** | You, typing them in their box. | **Your words**, under the rules |
 | **Facts** (the core) | You, or an agent's proposal that you approved. | **Facts**, at the left |
 | **Notes** (the journal) | Agents, while they work, and KOLONİ's own note-taker if you switch it on. | **Notes**, under the facts |
 
@@ -88,16 +88,16 @@ worded (the summariser's, or one at **Ask me first**) moves only into Your prefe
 
 ### Project notes
 
-At the end of a turn, KOLONİ may ask **Add to Project notes?** It lists findings that were fixed and
-changes to the project's `docs/`, at most 8, in the words of the agent or the file. Tick the ones to keep
-and press **Add**, or **Not now**. The card never holds the turn: answer it whenever you like.
+The **Project notes** box under **This project's rules**, in **Your words**, holds what is worth
+knowing about the project, a line each (`- <line>`). Write, correct or take out a line, then press **Save
+Project notes**. The Orchestrator is given them every turn, each line in quotes, as notes: they are not
+your instructions. They are not written to `.koloni/rules.md`, and Full auto's check of your words does
+not read them. They hold at most 4 000 characters.
 
-Each line you add goes into the **Project notes** box under **This project's rules**, in **Your words**,
-as `- <line>`. The Orchestrator is given them every turn, each line in quotes, as notes written from the
-agents' work: they are not your instructions. They are not written to `.koloni/rules.md`, and Full auto's
-check of your words does not read them. Correct a line or take it out in the box, then press **Save
-Project notes**. They hold at most 4 000 characters; past that, **Add** asks you to take some lines out
-first, and the card waits.
+Until 0.1.14 a card at the end of a turn, **Add to Project notes?**, offered the findings the turn fixed
+and its changes to `docs/`. It is gone; the lines you added from it stay in the box. To keep something a
+turn found, write it in the box, or ask the Orchestrator to remember it (its **remember** tool keeps a
+note in the journal).
 
 Before 0.1.10 the Project notes were a topic of [Knowledge](knowledge.md). At the upgrade their lines
 were copied here ([Upgrade notes](reference/upgrade-notes.md#0110)).

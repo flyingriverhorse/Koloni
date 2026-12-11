@@ -71,6 +71,11 @@ approach-wrong is gone, and with it "Started over in a fresh copy" - a turn's co
 again on that model's word. Its rounds now always go on from the work as it is, in the project or in
 its copy ([A stronger model](../use/checked.md#a-stronger-model)).
 
+**No "Add to Project notes?" card at the end of a turn.** The lines you added from it stay in the
+Project notes box, and the Orchestrator is given them as before; an offer that still waited when you
+upgraded is not shown. Write what you want kept in the box yourself, or ask the Orchestrator to
+remember it ([Project notes](../memory.md#project-notes)).
+
 0.1.14 has no migration: the database is not changed.
 
 ### 0.1.13

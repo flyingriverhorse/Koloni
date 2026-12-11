@@ -32,7 +32,7 @@ def test_koloni_s_guide_is_kept_where_this_copy_has_its_docs(monkeypatch, tmp_pa
 @pytest.mark.parametrize(
     "source, why",
     [
-        ("Notes:", "notes: is written by KOLONİ, from what you accept at a turn's end"),
+        ("Notes:", "notes: is no source: Project notes are kept in Memory"),
         ("research:", "research: needs a topic to search for, in at most"),
         ("http://127.0.0.1/x", "http://127.0.0.1/x: not reachable from here"),
         ("../out.md", "../out.md: not an http(s) address or a path in the project (docs/api.md)"),
@@ -51,5 +51,5 @@ def test_a_source_of_its_own_is_kept_with_no_other():
     with pytest.raises(ValueError, match="koloni-guide: is a knowledge of its own"):
         kept("koloni-guide:", "docs")
     # (the first source that is wrong is the one said)
-    with pytest.raises(ValueError, match="notes: is written"):
+    with pytest.raises(ValueError, match="notes: is no source"):
         kept("docs", "notes:", "../out.md")

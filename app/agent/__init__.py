@@ -2026,13 +2026,6 @@ class AgentRunner(
         self, run_id: str, cid: str, t: _LeadTurn, ctx: Ctx, status: str, error: str | None
     ) -> None:
         """The end of `execute`'s turn: put on record, then what is done after it."""
-        # What the turn fixed and wrote in docs/, offered for the Project notes.
-        # (Not a job's: its work waits aside for the morning, not in the project.)
-        if status == "completed" and not t.planning and not t.job and t.root:
-            try:
-                self._offer_notes(ctx)
-            except Exception as exc:  # (it fails nothing of the turn)
-                log.warning("run %s: no Project notes offered: %r", run_id, exc)
         if status == "completed":
             self._mark_not_run(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.

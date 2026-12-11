@@ -147,8 +147,8 @@ async def set_rules(
 async def set_project_notes(
     project_id: str, body: PreferencesIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The Project notes, the rules' second box - what the user kept at turns' ends, a
-    line each, as the user corrects them (`project_notes.check`); one text, as the preferences."""
+    """The Project notes, the rules' second box - what the user keeps for the project, a
+    line each, as the user writes them (`project_notes.check`); one text, as the preferences."""
     project = _project(session, project_id)
     try:
         project.project_notes = project_notes.check(body.text)
