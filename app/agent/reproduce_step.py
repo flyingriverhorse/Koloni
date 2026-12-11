@@ -30,8 +30,9 @@ def tests_of(copy: "Copy") -> dict[str, str]:
 
 
 async def ran(runner: "AgentRunner", call_id: str) -> None:
-    """A tool call ended - before its agent's next call runs (`LoopMixin._run_tools`) or as a
-    CLI's command is recorded (`ObserveMixin._observe_command`): where it ran a test run that
+    """A tool call ended - one of KOLONİ's, before its answer goes back to its agent
+    (`AgentRunner._run_call`: KOLONİ's own loop, a CLI session's call, a native CLI's), or a CLI's
+    own command as it is recorded (`ObserveMixin._observe_command`): where it ran a test run that
     failed (`ledger.failed_runs`: one that ran tests) for an agent at a reproduce step, the copy's
     test files then (`tests_of`, in a thread) are kept on the row by the command's id
     (`state["reds"]`) - what `held` holds that run to.

@@ -5534,12 +5534,11 @@ class AgentRunner(
 
     async def _run_call(self, ctx: Ctx, call_id: str, request: ToolCallRequest) -> tuple[str, str]:
         """Run one recorded call; returns its final status and the text for the model."""
-        cid = ctx.cid
         # The project folder, or the working copy this agent changes files in. A plain chat
         # has neither, and what it may call needs neither (refused below otherwise).
         ws = self._ws(ctx) if ctx.root is not None else cast(Workspace, None)
-        self._set_call(cid, call_id, status="running", started_at=now())
-        self._set_agent(cid, ctx.agent_id, last_event_at=now())
+        self._set_call(ctx.cid, call_id, status="running", started_at=now())
+        self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
         try:
             args = self._refuse_call(ctx, call_id, request)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
@@ -5592,7 +5591,8 @@ class AgentRunner(
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.
         if hidden := self.given_spellings(ctx.run_id):
             output = raw.hide(output, hidden)
-        self._set_call(cid, call_id, status=status, result=output, ended_at=now())
+        self._set_call(ctx.cid, call_id, status=status, result=output, ended_at=now())
+        await reproduce_step.ran(self, call_id)  # (a reproduce step's red: before it is answered)
         return status, output
 
     def _copy_linked(self, ctx: Ctx, owner: str | None) -> bool:
