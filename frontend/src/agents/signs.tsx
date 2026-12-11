@@ -1,25 +1,9 @@
-import { useId, useRef, useState } from 'react'
+import { useId } from 'react'
 import type { Sign } from '../api/types'
 import { took } from '../canvas/timeline'
 import { useNow } from './useNow'
 
-/** The user's answers to signs, by agent id: kept in this browser only; the sign itself stays on the agent's record. */
-const KEY = 'koloni-signs'
 const MINUTE = 60_000
-type Answer = { until: number } | { never: true }
-
-function answers(): Record<string, Answer> {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return stored && typeof stored === 'object' ? (stored as Record<string, Answer>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function keep(agentId: string, answer: Answer) {
-  localStorage.setItem(KEY, JSON.stringify({ ...answers(), [agentId]: answer }))
-}
 
 /** The time now, read again every `ms`: for what is shown only after a while. */
 // What a click on the sign does to the node or row it sits on: nothing.
@@ -34,27 +18,15 @@ const COUNTED: Record<Sign['kind'], [string, string]> = {
 
 /**
  * What was counted of an agent's own tool calls or messages, as a chip: the count in a word, the sentence
- * under the pointer and in the panel it opens, with three answers kept in this browser. A fact, not a judgement.
+ * under the pointer and in the panel it opens. A fact, not a judgement.
  * `stopped`: KOLONİ's loop guard ended its work for it (in a turn watched or not); otherwise nothing was.
  */
-export function SignChip({ agentId, sign, stopped = false }: { agentId: string; sign: Sign; stopped?: boolean }) {
+export function SignChip({ sign, stopped = false }: { sign: Sign; stopped?: boolean }) {
   const [word, from] = COUNTED[sign.kind]
-  const now = useNow(MINUTE)
-  const [, answered] = useState(0)
   const panel = useId()
-  const chip = useRef<HTMLButtonElement>(null)
-  const answer = answers()[agentId]
-  if (answer && ('never' in answer || answer.until > now)) return null
-  const pick = (given: Answer) => {
-    keep(agentId, given)
-    // The chip goes: focus goes to the node or row it was on, not to the page.
-    chip.current?.parentElement?.closest<HTMLElement>('[tabindex]')?.focus()
-    answered(n => n + 1)
-  }
   return (
     <>
       <button
-        ref={chip}
         type="button"
         className="tag tag-warn sign-chip nodrag"
         popoverTarget={panel}
@@ -76,20 +48,8 @@ export function SignChip({ agentId, sign, stopped = false }: { agentId: string; 
         <p>{sign.text}</p>
         <p className="muted">
           Counted from {from}.{' '}
-          {stopped ? 'Its work was stopped for it: it went round in circles.' : 'Nothing was stopped for it.'} Your
-          answer is kept in this browser.
+          {stopped ? 'Its work was stopped for it: it went round in circles.' : 'Nothing was stopped for it.'}
         </p>
-        <div className="sign-answers">
-          <button type="button" className="btn btn-small" onClick={() => pick({ until: Date.now() + 10 * MINUTE })}>
-            Snooze 10 min
-          </button>
-          <button type="button" className="btn btn-small" onClick={() => pick({ until: Date.now() + 30 * MINUTE })}>
-            It’s fine
-          </button>
-          <button type="button" className="btn btn-small" onClick={() => pick({ never: true })}>
-            Don’t show for this agent
-          </button>
-        </div>
       </div>
     </>
   )

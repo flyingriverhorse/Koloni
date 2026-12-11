@@ -96,8 +96,7 @@ repeating; from the third same message, that is on the agent's record, where its
 From the third repeat the agent's box on the canvas shows a chip of what was counted - "3× same result",
 "3× same error" or "3× same message" -, with its sentence under the pointer ("it wrote the same message 3 times with
 nothing new between"). Click it for its panel: what it was counted from, and either "Its work was stopped for it: it
-went round in circles." or "Nothing was stopped for it." **Snooze 10 min** and **It's fine** hide the chip for 10
-and 30 minutes, **Don't show for this agent** for good - in this browser only.
+went round in circles." or "Nothing was stopped for it." The chip cannot be hidden: it is a fact on the agent's record.
 
 A CLI working with its own tools (**Native**) is counted where its calls are on record, but stopped
 only where it calls one of KOLONİ's tools: between those KOLONİ cannot reach it.

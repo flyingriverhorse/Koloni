@@ -700,8 +700,8 @@ const toneOf = (status: AgentData['status']): Tone =>
       : 'idle'
 
 /** An agent's state line, in its state's colour; what was counted of its calls first, so that its state is what gets cut off. */
-function StateLine({ id, data, said }: { id: string; data: AgentData; said: string }) {
-  const sign = data.sign && <SignChip agentId={id.replace(/^agent:/, '')} sign={data.sign} stopped={data.signStopped} />
+function StateLine({ data, said }: { data: AgentData; said: string }) {
+  const sign = data.sign && <SignChip sign={data.sign} stopped={data.signStopped} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
   return (
     <div className="node-line mono" title={data.asks || said}>
@@ -757,7 +757,7 @@ function AgentCard({ id, data, selected }: AgentProps) {
       <div className="node-body">
         {/* Its state's colour, as everywhere; its dot blinks while it is at work. Waiting for your answer, what it asks is
             under the pointer. */}
-        <StateLine id={id} data={data} said={said} />
+        <StateLine data={data} said={said} />
         {/* Cut short on a narrow card ("picked by KOLONİ, on the Judg…"): whole under the pointer. */}
         {counted && (
           <div className="node-meta mono" title={counted}>

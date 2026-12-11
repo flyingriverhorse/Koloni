@@ -46,6 +46,9 @@ row, "Tests went from 214 to 210 (4 removed)", sent back to be fixed: where the 
 
 0.1.14 has no migration: the database is not changed.
 
+**The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
+are gone; a chip you hid in this browser shows again ([step limits](../agents/step-limits.md)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it

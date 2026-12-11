@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { RecordRow, Sign } from '../api/types'
 import { recordLine, recordSummary, rediscoveryLine } from './record'
@@ -21,29 +21,12 @@ afterEach(() => vi.useRealTimers())
 
 const chip = () => screen.queryByRole('button', { name: '3× same error' })
 
-test('a sign is a chip with the counted sentence, and its answers are kept in this browser', () => {
-  render(<SignChip agentId="a1" sign={sign} />)
+test('a sign is a chip with the counted sentence and no way to hide it - an answer kept before 0.1.14 hides nothing', () => {
+  // (What Snooze / It's fine / Don't show for this agent kept in this browser, read by nothing now.)
+  localStorage.setItem('koloni-signs', JSON.stringify({ a1: { never: true }, a2: { until: Date.now() + 600_000 } }))
+  render(<SignChip sign={sign} />)
   expect(chip()).toHaveAttribute('title', sign.text)
-  fireEvent.click(screen.getByRole('button', { name: 'Snooze 10 min', hidden: true }))
-  expect(chip()).toBeNull()
-  // ten minutes on, it is back; "it's fine" puts it away for thirty
-  act(() => vi.advanceTimersByTime(10 * 60_000 + 1))
-  expect(chip()).not.toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'It’s fine', hidden: true }))
-  act(() => vi.advanceTimersByTime(29 * 60_000))
-  expect(chip()).toBeNull()
-  act(() => vi.advanceTimersByTime(2 * 60_000))
-  expect(chip()).not.toBeNull()
-})
-
-test('a sign not to be shown for an agent stays away for that agent only', () => {
-  const { unmount } = render(<SignChip agentId="a1" sign={sign} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Don’t show for this agent', hidden: true }))
-  act(() => vi.advanceTimersByTime(24 * 60 * 60_000))
-  expect(chip()).toBeNull()
-  unmount()
-  render(<SignChip agentId="a2" sign={sign} />)
-  expect(chip()).not.toBeNull()
+  expect(screen.queryByRole('button', { name: /Snooze|fine|Don’t show/, hidden: true })).toBeNull()
 })
 
 test('quiet is the time measured since the last event: its last step while it moves; past 5 minutes no tool or step - not "stuck", a model may be writing; slow past 20 inside a tool (R53 G6)', () => {
@@ -117,9 +100,9 @@ test("a role's record reads as one short line in the list, all its models togeth
 })
 
 test('the panel says its work was stopped only where it was', () => {
-  const { rerender } = render(<SignChip agentId="a1" sign={sign} />)
+  const { rerender } = render(<SignChip sign={sign} />)
   expect(screen.getByText(/Nothing was stopped for it\./)).toBeInTheDocument()
-  rerender(<SignChip agentId="a1" sign={sign} stopped />)
+  rerender(<SignChip sign={sign} stopped />)
   expect(screen.queryByText(/Nothing was stopped/)).toBeNull()
   // (0.1.11: a sub-agent is stopped in a turn the user watches too - the words hold in both)
   expect(screen.getByText(/Its work was stopped for it: it went round in circles\./)).toBeInTheDocument()
@@ -132,21 +115,9 @@ test('the same message again is said as such, counted from its own messages', ()
     count: 4,
     text: 'it wrote the same message 4 times with nothing new between.',
   }
-  render(<SignChip agentId="a1" sign={said} />)
+  render(<SignChip sign={said} />)
   expect(screen.getByRole('button', { name: '4× same message' })).toHaveAttribute('title', said.text)
   expect(screen.getByText(/Counted from its own messages\./)).toBeInTheDocument()
-})
-
-test('after an answer, focus goes to the row the sign was on', () => {
-  render(
-    <ul>
-      <li tabIndex={-1} data-testid="row">
-        <SignChip agentId="a1" sign={sign} />
-      </li>
-    </ul>,
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Snooze 10 min', hidden: true }))
-  expect(screen.getByTestId('row')).toHaveFocus()
 })
 
 test('the clock stops while the tab is hidden and reads the time again as it is shown', () => {

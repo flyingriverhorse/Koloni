@@ -4816,12 +4816,6 @@ button.recipe-attached {
   margin: 0 0 8px;
 }
 
-.sign-answers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 /* A CLI's own sub-agent in its agent's window: a row that opens onto what it did. */
 .own-sub {
   flex: none;
