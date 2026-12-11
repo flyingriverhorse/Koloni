@@ -50,6 +50,7 @@ import { DOT_WORDS, type Loop, type LoopCard, saysRounds } from './checksLoop'
 import { type ChecksData, toolOf } from './checksNode'
 import type { JudgeData } from './judgeNode'
 import type { LookData } from './lookNode'
+import { showsFoot } from './layout'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
 type Tone = 'idle' | 'running' | 'approval'
@@ -887,7 +888,7 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
             all at once
           </div>
         ))}
-      {(!data.open || data.finished || !atWork || data.why) && <div className="team-foot">{data.summary}</div>}
+      {showsFoot(data) && <div className="team-foot">{data.summary}</div>}
       {error && (
         <p role="alert" className="alert team-foot">
           {error}

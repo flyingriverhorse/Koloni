@@ -25,7 +25,7 @@ import { createPortal } from 'react-dom'
 import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { checksDots } from './checksLoop'
-import { checksInWays, footOf } from './checksWays'
+import { checksInWays } from './checksWays'
 import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
@@ -53,6 +53,7 @@ import {
   arcWay,
   checksOutWays,
   crossTalk,
+  footOf,
   frameLine,
   wallsOf,
   arced,

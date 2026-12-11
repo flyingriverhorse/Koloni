@@ -24,6 +24,7 @@ How to write an entry (every release looks the same):
 ### Fixed
 
 - **Chat**: when KOLONİ's check at the end takes a test run an agent already made after the last change, its Checked line keeps the count it read from that run, beside who ran it: "Tests passed: node --test - 56 passed, run by Coder after the last change". Before, the count was left out there, so the same run showed a count in one turn and none in another ([docs](docs/use/checked.md#what-each-line-means)).
+- **Canvas**: a team's frame that stopped, failed or waits now leaves room under its cards for the line it writes there, as a finished one did. In a stopped Evolve of one round the Judge's card covered "stopped: rule broken…" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 
 ## [0.1.13] - 2026-12-11
 

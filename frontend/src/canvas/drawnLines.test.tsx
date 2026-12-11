@@ -2,8 +2,8 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph } from './foldGraph'
-import { checksInWays, footOf } from './checksWays'
-import { crosses, frameLine, layoutGraph, NODE_H, NODE_W, TEAM_FOOT, wallsOf } from './layout'
+import { checksInWays } from './checksWays'
+import { crosses, footOf, frameLine, layoutGraph, NODE_H, NODE_W, TEAM_FOOT, wallsOf } from './layout'
 import {
   candidates,
   column,
