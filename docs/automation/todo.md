@@ -76,20 +76,23 @@ made after a turn. Each task added, and each change, is a row of **Decided for y
 **The task** to find it here.
 
 A task you deleted is not remembered: the Orchestrator can add the same work again. At most 10 tasks are
-added in one turn; the next is refused, and the Orchestrator is told to name the rest in its answer. One
-that looks like a task still open is added all the same, and the Orchestrator is told which task it looks
-like - it is never refused for that. One whose words read like orders to an agent is not put on the list:
-it waits as a proposal that says so on its row ("Its words look like they try to give the agent orders"),
-and the chat warns you, as for the Scout's proposals before. A change whose new title, detail or "done
-when" reads like orders is not made, and the chat warns you.
+added (or proposed, below) in one turn; the next is refused, and the Orchestrator is told to name the
+rest in its answer. One that looks like a task still open is added all the same, and the Orchestrator is
+told which task it looks like - it is never refused for that. One whose words - title, detail, "done
+when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
+that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
+you, as for the Scout's proposals before. A change whose new title, detail or "done when" reads like
+orders is not made, and the chat warns you.
 
 The Orchestrator changes a task's title, detail, what makes it done, priority, kind and status - to do,
 blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
 why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Reopen**,
 which puts it back to to do. KOLONİ does not check the evidence: a wrong done is yours to reopen. It
-cannot change the status of a task you marked done, set one doing or done? (KOLONİ sets those as a task
-is worked on), start a task, queue it, or give it to a night; a task it marks done or blocked leaves
-its chat's queue. Reading the list, it can ask for the open tasks only, one status, or one story.
+cannot change the status of a task you marked done, nor of a night's job while the night runs, set one
+doing or done? (KOLONİ sets those as a task is worked on), start a task, queue it, or give it to a night;
+a task it marks done or blocked leaves its chat's queue. A task that waits for one it marked done starts
+as for any done one: a wrong done is yours to reopen. Reading the list, it can ask for the open tasks
+only, one status, or one story.
 
 Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
 for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more

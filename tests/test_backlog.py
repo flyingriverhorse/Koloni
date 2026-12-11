@@ -203,7 +203,7 @@ def test_work_opens_no_folder_a_task_names_and_says_who_wrote_it(
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["conversation"]["also_in"] == []
     assert snap["conversation"]["title"] == "tidy"  # its title comes first, on its own line
-    assert "added by the Orchestrator;" in snap["messages"][0]["content"]
+    assert "added by an agent, not approved by you;" in snap["messages"][0]["content"]
     # the same words from the user open it (what was kept from before)
     own = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.post(

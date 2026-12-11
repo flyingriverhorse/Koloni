@@ -273,7 +273,7 @@ def first_message(
             + ("then OK'd by you" if po.get("seen") else "not seen by you")
         )
         if po.get("lead") == "add"
-        else f"added by {po['added_by']}"
+        else "added by an agent, not approved by you"
         if po.get("added_by")
         else "proposed by an agent, approved by you"
         if task.created_by == "agent"
@@ -831,6 +831,8 @@ def turn_ended(session: Session, run: Run, status: str) -> list[str]:
             task.status = "review" if status == "completed" else "todo"
         # (a task of no story keeps its own notebook - `stories.notebook_of`)
         stories.turn_notes(session, run, task, last_word(session, run))
+    elif task.status == "done" and (task.po or {}).get("done"):  # (its turn's change_task said so)
+        stories.turn_notes(session, run, task, last_word(session, run))
     if task.away_run_id is not None or not (stopped or limited):
         return [task.id]
     if stopped and held(session):  # (Stop everything: it starts again first, at Resume)
@@ -1225,16 +1227,15 @@ def _filtered(
 
 
 def _added_in(session: Session, project_id: str, run_id: str) -> int:
-    """How many tasks add_task added to the project in turn `run_id` (`_logged`; committed with
-    each add, so calls made side by side are each counted)."""
+    """How many tasks add_task added - or proposed, their words read like orders - to the project
+    in turn `run_id` (`po["run"]`; committed with each, so calls side by side are each counted)."""
     return sum(
-        entry.get("did") == "added" and entry.get("run") == run_id
+        (task.po or {}).get("run") == run_id
         for task in session.scalars(
             select(BacklogTask).where(
                 BacklogTask.project_id == project_id, BacklogTask.po.is_not(None)
             )
         )
-        for entry in (task.po or {}).get("log") or []
     )
 
 
@@ -1280,10 +1281,10 @@ def add_task(
         "agent",
     )
     if orders:  # (as before 0.1.14: the user reads it first)
-        task.po = {"chat": chat, "injection": orders}
+        task.po = {"chat": chat, "injection": orders, "run": run_id}
     else:
-        task.status, task.po = "todo", {"added_by": by}
-        _logged(task, "added", by, chat, run=run_id)
+        task.status, task.po = "todo", {"added_by": by, "run": run_id}
+        _logged(task, "added", by, chat)
     session.flush()
     said = (
         (f"proposed task {task.id}" if orders else f"added task {task.id}")
@@ -1324,12 +1325,28 @@ def _story_for(session: Session, project_id: str, args: dict) -> Story | None:
     return stories.add_story(session, project_id, title, None, "agent")
 
 
+def _new_status(session: Session, task: BacklogTask, status: object) -> str:
+    """change_task's `status` for `task`: todo, blocked or done - not of a task the user marked
+    done, nor of a job of the night under way (its state is the night's). Refused otherwise."""
+    if status not in PROPOSED_STATUSES:
+        raise Refused(
+            f"status must be one of {', '.join(PROPOSED_STATUSES)}: doing and "
+            "review are set by KOLONİ as it is worked on"
+        )
+    if task.status == "done" and not (task.po or {}).get("done"):
+        raise Refused("the user marked this task done: ask them if it is to be opened again")
+    night = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
+    if night is not None and night.status == "running":
+        raise Refused("this task is a job of the night under way: its state is the night's")
+    return str(status)
+
+
 def change_task(
     session: Session, project_id: str, args: dict, by: str = ORCHESTRATOR, chat: str | None = None
 ) -> str:
     """An agent's change_task, made at once by `by` (in `chat`) and kept on the task (`_logged`):
     done needs its `evidence`, kept on it (`po["done"]`) and shown. Refused for a proposal, a status
-    other than todo, blocked or done, a status of a task the user marked done, or no field. A task
+    `_new_status` refuses, or no field. A task
     done or blocked leaves its chat's queue (`unqueue`): nothing of it starts."""
     task = _task(session, project_id, args)
     if task.status == "proposed":
@@ -1337,14 +1354,7 @@ def change_task(
     change = _fields(args, title_required=False)
     po = task.po or {}
     if "status" in args:
-        if args["status"] not in PROPOSED_STATUSES:
-            raise Refused(
-                f"status must be one of {', '.join(PROPOSED_STATUSES)}: doing and "
-                "review are set by KOLONİ as it is worked on"
-            )
-        if task.status == "done" and not po.get("done"):
-            raise Refused("the user marked this task done: ask them if it is to be opened again")
-        change["status"] = args["status"]
+        change["status"] = _new_status(session, task, args["status"])
     evidence = _text(args, "evidence")
     if change.get("status") == "done" and evidence is None:
         raise Refused(

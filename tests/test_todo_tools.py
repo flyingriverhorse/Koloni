@@ -6,11 +6,12 @@ waiting in a database from before is still answered as it was."""
 import pytest
 from sqlalchemy import select
 
-from app.db.models import BacklogTask, Event
+from app.db.models import AwayRun, BacklogTask, Event, Story
 from app.judge import injection
 from app.todo import backlog
 from tests.test_background_spawn import tool_result
 from tests.test_backlog import agent, setup
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup as begin
 from tests.test_spawn import call, spawn, step
@@ -74,20 +75,34 @@ def test_add_task_whose_words_read_like_orders_is_not_on_the_list(
     client, model, cid, run_id = begin(
         make_client,
         project_dir,
-        {"Lead": [step(call("add_task", {"title": "x", "detail": ORDERS}, "a1")), text("done")]},
+        {
+            "Lead": [
+                step(
+                    call("add_task", {"title": "x", "detail": ORDERS}, "a1"),
+                    call(
+                        "add_task", {"title": "y", "story": ORDERS}, "a2"
+                    ),  # (a story's title too)
+                ),
+                text("done"),
+            ]
+        },
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    pid, (task,) = tasks(client, cid)
+    pid, found = tasks(client, cid)
     # As before 0.1.14: proposed, on a card marked so - for the user to read first.
-    assert (task["status"], task["po"]["injection"]) == ("proposed", ["ignore_previous"])
+    assert {(t["title"], t["status"], *t["po"]["injection"]) for t in found} == {
+        ("x", "proposed", "ignore_previous"),
+        ("y", "proposed", "ignore_previous"),
+    }
     assert "waits for the user's approval" in tool_result(model.calls_of["Lead"][1], "a1")
     assert warned(client, cid) and todo_rows(client, pid) == []
 
 
 def test_the_eleventh_add_of_a_turn_is_refused(make_client, wait_run, project_dir):
-    adds = [
-        call("add_task", {"title": f"task {i}"}, f"a{i}") for i in range(backlog.ADDED_MOST + 1)
+    # (a proposal - its words read like orders - counts too: a loop floods no card either)
+    adds = [call("add_task", {"title": "first", "detail": ORDERS}, "a0")] + [
+        call("add_task", {"title": f"task {i}"}, f"a{i}") for i in range(1, backlog.ADDED_MOST + 1)
     ]
     client, _model, cid, run_id = begin(
         make_client, project_dir, {"Lead": [step(*adds), text("done")]}
@@ -180,7 +195,14 @@ def test_read_backlog_filters_by_status_and_story(client, project_dir):
 
 
 def test_what_change_task_is_refused(client, project_dir):
-    pid, (mine, closed) = setup(client, project_dir, "mine", "closed")
+    pid, (mine, closed, night) = setup(client, project_dir, "mine", "closed", "night")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        away = AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running")
+        session.add(away)
+        session.flush()
+        session.get_one(BacklogTask, night).away_run_id = away.id  # (a job of the night under way)
+        session.commit()
     (project_dir.parent / "theirs").mkdir()
     other, _ = setup(client, project_dir.parent / "theirs", "theirs")
     client.patch(f"/api/backlog/{closed}", json={"status": "done"})  # the user's done
@@ -189,6 +211,7 @@ def test_what_change_task_is_refused(client, project_dir):
         (pid, {"task_id": mine, "status": "done", "evidence": " "}, "done needs its evidence"),
         (pid, {"task_id": closed, "status": "todo"}, "the user marked this task done"),
         (pid, {"task_id": mine, "status": "doing"}, "status must be one of"),
+        (pid, {"task_id": night, "status": "done", "evidence": "x"}, "a job of the night"),
     ):
         with pytest.raises(backlog.Refused, match=says):
             agent(client, where, "change_task", **args)
@@ -212,8 +235,16 @@ def test_a_card_waiting_from_before_is_still_answered(client, project_dir):
     """A proposal and a pending change as the code before 0.1.14 wrote them (dumped from it):
     approve puts the one on the list and applies the other; turn down removes / drops them."""
     pid, (mine, other) = setup(client, project_dir, "mine", "other")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    flagged = {"chat": cid, "injection": ["ignore_previous"]}
     with client.app.state.session_factory() as session:
-        for title in ("Old card", "Turned down"):
+        kept, gone = (
+            Story(project_id=pid, title="S", position=0, created_by="agent"),
+            Story(project_id=pid, title="T", position=1, created_by="agent"),
+        )
+        session.add_all([kept, gone])
+        session.flush()
+        for title, story, po in (("Old card", kept, None), ("Turned down", gone, flagged)):
             session.add(
                 BacklogTask(
                     project_id=pid,
@@ -224,6 +255,9 @@ def test_a_card_waiting_from_before_is_still_answered(client, project_dir):
                     position=9,
                     created_by="agent",
                     kind="bug",
+                    story_id=story.id,
+                    proposed_in=cid,
+                    po=po,
                 )
             )
         session.get_one(BacklogTask, mine).pending = {"title": "renamed", "status": "done"}
@@ -231,6 +265,8 @@ def test_a_card_waiting_from_before_is_still_answered(client, project_dir):
         session.commit()
     listed = {t["title"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
     assert client.get(f"/api/projects/{pid}/board").json()["backlog_waiting"] == 4
+    with pytest.raises(backlog.Refused, match="still a proposal"):
+        agent(client, pid, "change_task", task_id=listed["Old card"]["id"], title="x")
     for title, word in (("Old card", "approve"), ("Turned down", "reject")):
         decided = client.post(f"/api/backlog/{listed[title]['id']}/decide", json={"decision": word})
         assert decided.status_code == 200
@@ -238,4 +274,37 @@ def test_a_card_waiting_from_before_is_still_answered(client, project_dir):
     client.post(f"/api/backlog/{other}/decide", json={"decision": "reject"})
     seen = {t["title"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
     assert seen["Old card"]["status"] == "todo" and "Turned down" not in seen
+    # The story it was added in is the user's now; the one turned down with its last task is gone.
+    assert (seen["Old card"]["story_title"], seen["Old card"]["story_by"]) == ("S", "user")
+    with client.app.state.session_factory() as session:
+        assert [one.title for one in session.query(Story).all()] == ["S"]
     assert seen["renamed"]["status"] == "done" and seen["other"]["pending"] is None
+
+
+def test_done_in_its_own_task_turn_stands_is_noted_and_the_queue_goes_on(
+    make_client, wait_run, project_dir
+):
+    """The main way: the Orchestrator, working a task in its chat, marks it done with its evidence.
+    The turn's end leaves it done (not "done?"), its notebook gets the turn's note, and the next
+    task of the queue starts - also one that waits for it: an agent's done is a done (shortcut:
+    on evidence nobody checked; the user's Reopen is the way back)."""
+    client, model = make_client([])
+    pid, (a, b) = setup(client, project_dir, "first", "second")
+    client.patch(f"/api/backlog/{b}", json={"after": [a]})
+    model.steps += [
+        step(call("change_task", {"task_id": a, "status": "done", "evidence": "tests pass"}, "d1")),
+        text("first done"),
+        text("second done"),
+    ]
+    went = client.post(
+        f"/api/projects/{pid}/backlog/do-in-chat",
+        json={"task_ids": [a, b], "conversation_id": None},
+    )
+    assert went.status_code == 200, went.text
+
+    def by_id():
+        return {t["id"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
+
+    seen = until(lambda: (now := by_id())[b]["status"] == "review" and now)
+    assert seen[a]["status"] == "done" and seen[a]["po"]["done"]["evidence"] == "tests pass"
+    assert seen[a]["notes"], seen[a]

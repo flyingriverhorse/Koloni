@@ -79,7 +79,7 @@ Turn = tuple[list[set[str]], dict[str, str | None]]
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 # add_task's and change_task's words scanned for orders (`injection.scan`), and where the warning
 # says they were.
-PROPOSAL_WORDS = ("title", "detail", "criteria")
+PROPOSAL_WORDS = ("title", "detail", "criteria", "story")
 WHERE = "a task proposed for the To-do list"
 CHANGED = "a change to a task of the To-do list"
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
