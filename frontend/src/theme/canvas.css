@@ -1794,6 +1794,16 @@ button.shared-row:hover,
   white-space: nowrap;
 }
 
+/* Whose word picked it ("picked by KOLONİ, on the Judge's word"): what is left after its name, cut short first - the
+   name ("Coder 7") keeps its width. Whole in its aria-label. */
+.node-chip-button > .muted {
+  flex-shrink: 1000;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A chat team's frame (slice 84b-2), behind its agents' boxes: a soft wash of its colour, its header above them. */
 .team-frame {
   display: flex;
