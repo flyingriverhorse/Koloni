@@ -20,6 +20,7 @@ from pathlib import Path
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
 from app.llm.model_native import HOOK, PROTOCOLS
+from app.stops import to_its_end
 
 log = logging.getLogger(__name__)
 
@@ -166,7 +167,7 @@ async def handshake(client) -> dict | None:
     project's hooks) and ended after. The answer can say whose account it is: a caller keeps only
     what it needs of it (`own_models`: its models' rows). Raises TimeoutError past `SECONDS`, from
     before its start (as `own_models.codex`), or past `MAX_BYTES` (`_answer`): one started is ended
-    whatever happens, however many cancels come (`through_cancels`)."""
+    whatever happens, however many cancels come (`to_its_end`)."""
     workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
     starting: asyncio.Future | None = None
     drained: asyncio.Future | None = None
@@ -191,7 +192,7 @@ async def handshake(client) -> dict | None:
                 await stdin.drain()
             return await _answer(client.command, stdout)
     finally:
-        await through_cancels(ended(client, starting, drained, workdir))
+        await to_its_end(ended(client, starting, drained, workdir))
 
 
 async def ended(client, starting: asyncio.Future | None, reader: asyncio.Future | None, workdir):
@@ -205,21 +206,6 @@ async def ended(client, starting: asyncio.Future | None, reader: asyncio.Future 
         with contextlib.suppress(BaseException):
             await asyncio.wait({reader}, timeout=2)
     shutil.rmtree(workdir, ignore_errors=True)
-
-
-async def through_cancels(work) -> None:
-    """`work` run to its end however many cancels come meanwhile; one that came is raised after.
-    (`app.agent.ctx.to_its_end` does the same for an agent's work; `app.llm` does not import it.)"""
-    job = asyncio.ensure_future(work)
-    cancelled = False
-    while not job.done():
-        try:
-            await asyncio.shield(job)
-        except asyncio.CancelledError:
-            cancelled = True
-    if cancelled:
-        raise asyncio.CancelledError
-    job.result()
 
 
 async def _unheard(errors: asyncio.StreamReader) -> None:
