@@ -36,7 +36,7 @@ ACCOUNT = {
 }
 RUN_ASKED = "item/commandExecution/requestApproval"
 PATCH_ASKED = "item/fileChange/requestApproval"
-# Its own listing tools and what each asks an MCP server (scripts/probe_codex_own_tool.py, 11 Dec).
+# Its own listing tools and what each asks an MCP server (measured 11 Dec 2026).
 LISTINGS = {
     "list_mcp_resources": "resources/list",
     "list_mcp_resource_templates": "resources/templates/list",

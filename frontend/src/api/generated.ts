@@ -9614,8 +9614,6 @@ export interface components {
             short?: number | null;
             /** Symbols */
             symbols?: number | null;
-            /** Unknown */
-            unknown?: string[] | null;
             /**
              * Unread
              * @default 0

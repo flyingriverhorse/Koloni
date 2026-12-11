@@ -2,6 +2,7 @@
 (an expert in it, as a role with knowledge was) or as a map (where its guide is). The same
 knowledge may be given to many roles; a role's Knowledge tab reads the one it uses in full."""
 
+import json
 import time
 
 import pytest
@@ -196,7 +197,6 @@ def test_learn_and_try_it_on_the_page(make_client, project_dir):
         {
             "Lead": [
                 text("## What it offers\n- `pay(amount)` (docs/api.md)"),
-                text("It takes a payment (pages/0001.md:2)."),
                 text("Call `pay(amount)` (docs/api.md)."),
             ]
         }
@@ -538,6 +538,40 @@ def _pages(project_dir, parts: dict[str, str], listed: list[str]):
         ),
         encoding="utf-8",
     )
+
+
+@pytest.mark.parametrize("unknown", [["Refunds", "Webhooks"], []])
+def test_a_learned_json_with_what_its_guide_could_not_answer_still_loads(
+    client, project_dir, unknown
+):
+    # (0.1.14: the guide is no longer asked as its learning ends. A record its measure wrote -
+    # this one as `knowledge.measure` wrote it - is read as ever, its `unknown` left out.)
+    _pages(project_dir, {"0001.md": "The registry keeps models."}, ["0001.md"])
+    kept = project_dir / ".koloni" / "knowledge" / "pay" / "learned.json"
+    kept.write_text(
+        json.dumps(
+            {
+                "learned_at": "2026-11-01T00:00:00+00:00",
+                "model": "Fake",
+                "pages": [],
+                "guide_from": 1,
+                "parts": ["0001.md"],
+                "sources": ["docs/api.md"],
+                "cost": {"amount": 0.0103, "currency": "USD"},
+                "unknown": unknown,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    got = client.get(f"/api/knowledge/{row['id']}", params={"project_id": pid})
+    assert got.status_code == 200, got.text
+    learned = got.json()["state"]["learned"]
+    assert learned["cost"] == {"amount": 0.0103, "currency": "USD"} and "unknown" not in learned
+    listed = client.get(f"/api/projects/{pid}/knowledge").json()
+    assert "unknown" not in json.dumps(listed)
 
 
 def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, project_dir):

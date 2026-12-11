@@ -2,8 +2,7 @@
 that is the whole answer. Full auto's judge (`risk_judge.verdict`), the Orchestrator's pick on a
 card (`cards.lead_pick`) and the candidates' judge (`candidates_judge.read`) read so - what they
 are shown holds agents' words, and an object an answer only quotes (a path, a file name, a diff
-can hold a whole answer) is never its own. Or one exact line of it (`line_of`): a knowledge's
-guide says so whether its documents answered KOLONİ's question (`knowledge.answered`)."""
+can hold a whole answer) is never its own."""
 
 import json
 import re
@@ -70,22 +69,3 @@ def whole_object(answer: object) -> dict | None:
     except (ValueError, RecursionError):
         return None
     return got if isinstance(got, dict) else None
-
-
-def line_of(answer: str, exact: re.Pattern, speaks: re.Pattern) -> str | None:
-    """The one word an answer's own line says, as a Reviewer's verdict line is read
-    (`review_mixin.verdict_of`): a line outside a fenced block, its stars and the spaces around it
-    taken off, that is `exact` whole - its first group, in lower case. None where there is none,
-    two that differ, a line `speaks` begins that is not one (an unclear word is no word), or an
-    exact one inside a fence that says otherwise: a fence line in an echoed page can turn inside
-    and out, so a word the model quoted never outweighs its own."""
-    found: dict[bool, set[str]] = {False: set(), True: set()}
-    fenced = False
-    for plain in (line.replace("*", "").strip() for line in answer.splitlines()):
-        fenced ^= plain.startswith(("```", "~~~"))
-        if got := exact.fullmatch(plain):
-            found[fenced].add(got[1].casefold())
-        elif not fenced and speaks.match(plain):
-            return None
-    said = found[False]
-    return said.pop() if len(said) == 1 and found[True] <= said else None

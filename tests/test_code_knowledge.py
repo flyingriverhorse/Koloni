@@ -97,8 +97,8 @@ def test_a_scan_that_ends_as_the_page_reads_it_is_never_over_with_nothing_learne
     monkeypatch, project_dir
 ):
     """Windows CI: the page's poll read learned.json before the scan wrote it, then found the
-    scan over - `learned` None, `failed` None ("Not measured yet"). Here the scan ends right after
-    the read: the page says it is still learning, and the next look has what it learned."""
+    scan over - `learned` None, `failed` None. Here the scan ends right after the read: the page
+    says it is still learning, and the next look has what it learned."""
     from app.api import knowledge_page
     from app.memory import code_map, knowledge
 

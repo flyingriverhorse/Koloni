@@ -41,8 +41,9 @@ row, "Tests went from 214 to 210 (4 removed)", sent back to be fixed: where the 
 **Keep 210 as the count** beside Fix it - or, for work held in a copy, **Take in anyway**
 ([The last green state](../use/checked.md#the-last-green-state)).
 
-**Not known yet may list other headings** after a guide's next learning: KOLONİ now reads the guide's own
-`SOURCE:` and `KNOWN:` lines, not its phrases ([Knowledge](../knowledge.md)).
+**A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
+questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed
+there before is no longer shown; **Try it** still asks it anything ([Knowledge](../knowledge.md)).
 
 **Four of Checked's own checks are gone** (the owner's rule: a mechanism the main way of working
 does not have, and nobody misses there):

@@ -298,7 +298,7 @@ test('a learning that stopped at its page cap with pages left says to raise the 
   expect(screen.queryByText(/Cap reached/)).not.toBeInTheDocument()
 })
 
-test('an opened card is a tablist - Guide, Pages, Not known yet, Settings - moved through with the arrows; Try it is on the card', async () => {
+test('an opened card is a tablist - Guide, Pages, Settings - moved through with the arrows; Try it is on the card', async () => {
   // R168: its answer is markdown, rendered as a chat message's - never ``` and ** as they are.
   const props = page({
     onTry: vi
@@ -311,11 +311,11 @@ test('an opened card is a tablist - Guide, Pages, Not known yet, Settings - move
   await userEvent.click(screen.getByRole('button', { name: /MLflow/ }))
   expect(screen.getByRole('button', { name: /MLflow/ })).toHaveAttribute('aria-expanded', 'true')
   const tabs = within(screen.getByRole('tablist', { name: 'MLflow' })).getAllByRole('tab')
-  expect(tabs.map(one => one.textContent)).toEqual(['Guide', 'Pages · 3', 'Not known yet', 'Settings'])
+  expect(tabs.map(one => one.textContent)).toEqual(['Guide', 'Pages · 3', 'Settings'])
   expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
   tabs[0].focus()
   await userEvent.keyboard('{ArrowLeft}')
-  expect(tabs[3]).toHaveFocus()
+  expect(tabs[2]).toHaveFocus()
   expect(screen.getByRole('tabpanel', { name: 'Settings' })).toBeVisible()
   expect(screen.getByLabelText('Sources')).toHaveValue('https://mlflow.org/docs/latest/')
   expect(screen.getByLabelText('Learn with')).toHaveDisplayValue('The model of a role that uses it')
@@ -342,30 +342,6 @@ test('an open card whose first learning ends turns to its Guide', async () => {
   await userEvent.click(screen.getByRole('button', { name: /tomli/ }))
   rerender(<KnowledgePage {...props} items={[{ ...NEW, state: LEARNED }]} />)
   expect(screen.getByRole('tab', { name: 'Guide' })).toHaveAttribute('aria-selected', 'true')
-})
-
-test('Not known yet: not measured, every question answered, or what KOLONİ found no page and line for', async () => {
-  // K-bilgi 7: what a clicked learning's questions of its guide could not answer from its pages.
-  const asked = (unknown: string[] | null) => ({
-    ...MLFLOW,
-    state: { ...LEARNED, learned: { ...learnedOf(LEARNED), unknown } },
-  })
-  await open({ items: [asked(null)] })
-  await tab('Not known yet')
-  expect(screen.getByText('Not measured yet.')).toBeInTheDocument()
-  cleanup()
-  await open({ items: [asked([])] })
-  await tab('Not known yet · 0')
-  expect(screen.getByText(/answered every question/)).toBeInTheDocument()
-  cleanup()
-  await open({ items: [asked(['Model aliases', 'Tracing'])] })
-  await tab('Not known yet · 2')
-  expect(
-    screen.getByText(/found no page and line of its documents that answers these:/).nextElementSibling?.textContent,
-  ).toBe('Model aliasesTracing')
-  expect(screen.getByText('Model aliases').tagName).toBe('LI')
-  // (Its pages hold more than its guide: Learn more may cover them.)
-  expect(screen.getByText('Learn more may cover them.')).toBeInTheDocument()
 })
 
 test('with no knowledge yet the page says what one is, and points at + Add knowledge', () => {

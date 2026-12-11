@@ -1,18 +1,15 @@
 """Codex asked with no tools of KOLONİ's, reaching for a tool of its own (11 Dec 2026, gpt-6-luna,
-scripts/probe_codex_own_tool.py: 4 of 20 guide asks stopped - `list_mcp_resources` 3,
-`list_mcp_resource_templates` 1 - each listing asking KOLONİ's own tool server `resources/list` or
-`resources/templates/list`, refused then). KOLONİ's server answers the two listings empty (it gives a
-session no MCP resources), and such a listing over KOLONİ's server alone no longer ends the session
-(`codex_listing.let_through`); every other tool of its own still does. Through the stand-in
-app-server, and the probe's counting (no real model)."""
+a probe of 20 asks: 4 stopped - `list_mcp_resources` 3, `list_mcp_resource_templates` 1 - each
+listing asking KOLONİ's own tool server `resources/list` or `resources/templates/list`, refused
+then). KOLONİ's server answers the two listings empty (it gives a session no MCP resources), and
+such a listing over KOLONİ's server alone no longer ends the session (`codex_listing.let_through`);
+every other tool of its own still does. Through the stand-in app-server (no real model)."""
 
 import asyncio
-import importlib.util
 import json
 import logging
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -22,26 +19,12 @@ from app.llm.model_client import OwnStop
 from app.llm.model_native import CodexSessionClient
 from app.llm.model_session import ToolServer, _UnknownMethod
 from app.llm.providers import ask_once
-from app.memory import knowledge
-from tests.test_knowledge_measure import LEARNED, PRICE, _known
-from tests.test_knowledge_page import _pages
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
-STOP = "Codex used a tool of its own (list_mcp_resources); the session was stopped"
-ANSWER = "SOURCE: none\nKNOWN: no"
+ANSWER = "It is so."
 # The listing on a server of the stand-in's own naming: not Codex's own item ("codex"), so stopped.
 LISTING = {"mcp": {"server": "theirs", "tool": "list_mcp_resources"}}
 ASKED = [{"role": "user", "content": "Hi?"}]
-
-
-@pytest.fixture(scope="module")
-def probe():
-    script = Path(__file__).parent.parent / "scripts" / "probe_codex_own_tool.py"
-    spec = importlib.util.spec_from_file_location("probe_codex_own_tool", script)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def codex(tmp_path: Path, script: list[dict], kind=CodexSessionClient):
@@ -203,129 +186,3 @@ def test_only_kolonis_server_left_on_by_a_line():
     assert not kolonis_alone([*kolonis, "-c", " mcp_servers.x.command='x'"], [])
     assert not kolonis_alone([*kolonis, *off], None)  # (its config not understood)
     assert not kolonis_alone([], []) and not kolonis_alone(off, ["theirs"])  # (KOLONİ's not on)
-
-
-def test_a_stop_on_one_title_loses_the_guides_whole_measure_not_that_title(project_dir):
-    # (What a stop of any other kind still does: `knowledge_page._measured` logs it, and the page
-    # says "Not measured yet".)
-    _pages(
-        project_dir, {"0001.md": "The registry keeps models.\nModels have versions."}, ["0001.md"]
-    )
-    asked = []
-
-    async def ask(messages):
-        asked.append(messages)
-        if len(asked) == 2:
-            raise OwnStop(STOP)
-        return "Versions.\nSOURCE: pages/0001.md:5\nKNOWN: yes", SimpleNamespace(
-            input_tokens=1, output_tokens=1
-        )
-
-    record = {**LEARNED, "cost": {"amount": 0.1, "currency": "USD"}}
-    with pytest.raises(OwnStop):
-        asyncio.run(knowledge.measure(str(project_dir), _known(), record, ask, PRICE, 1))
-    kept = project_dir / ".koloni" / "knowledge" / "pay" / "learned.json"
-    assert "unknown" not in json.loads(kept.read_text(encoding="utf-8"))
-
-
-class Session:
-    """A session client that ends each run as `ends` says, in turn: a stop's words, an error, or
-    what it answers."""
-
-    session = True
-
-    def __init__(self, ends: list):
-        self.ends, self.tools = list(ends), []
-
-    async def run_session(self, model_id, messages, tools, call_tool, on_text, *_more):
-        self.tools.append(tools)
-        end = self.ends.pop(0)
-        if isinstance(end, Exception):
-            raise end
-        await on_text(end)
-
-
-def test_the_probe_counts_answers_stops_by_tool_and_other_errors(probe, tmp_path, capsys):
-    out = tmp_path / "p.json"
-    right = "It is so.\nSOURCE: pages/0001.md:5\nKNOWN: yes"  # (the first cases want yes)
-    client = Session(
-        [
-            OwnStop(STOP),
-            right,
-            "No idea.",
-            OwnStop("Codex began a tool of its own (dynamicToolCall); the session was stopped"),
-            OwnStop("Codex asked 3 times for what KOLONİ declines"),
-            RuntimeError("no server"),
-        ]
-    )
-    argv = ["--model", "gpt-6-luna", "--runs", "6", "--out", str(out)]
-    assert probe.main(argv, override=client) == 0
-    summary = json.loads(out.read_text("utf-8"))["summary"]
-    assert {key: summary[key] for key in ("runs", "answered", "right", "stopped", "errors")} == {
-        "runs": 6,
-        "answered": 2,
-        "right": 1,
-        "stopped": 2,
-        "errors": 2,
-    }
-    assert summary["by_tool"] == {"list_mcp_resources": 1, "dynamicToolCall": 1}
-    assert client.tools == [[]] * 6  # (asked as the product asks: no tools, nothing tried again)
-    assert "stopped on a tool of its own 2" in capsys.readouterr().out
-
-
-def test_the_probe_keeps_a_stopped_runs_own_tool_item_through_the_real_stop(probe, tmp_path):
-    client, _record = codex(tmp_path, [LISTING, {"say": ANSWER}])
-    out = tmp_path / "p.json"
-    assert probe.main(["--model", "m", "--runs", "1", "--out", str(out)], override=client) == 0
-    report = json.loads(out.read_text("utf-8"))
-    assert report["summary"]["by_tool"] == {"list_mcp_resources": 1}
-    (row,) = report["runs"]
-    began = [one for one in row["seen"] if one["method"] == "item/started"]
-    assert began[0]["params"]["item"]["tool"] == "list_mcp_resources"
-    assert "unserved" not in row  # (the stand-in asks KOLONİ's server nothing for it)
-
-
-def test_the_probes_two_arms_as_the_product_now_asks_and_as_before(probe, tmp_path, capsys):
-    out = tmp_path / "p.json"
-    script = [{"own_mcp": "list_mcp_resources"}, {"say": ANSWER}]
-    now, _record = codex(tmp_path, script)
-    assert probe.main(["--model", "m", "--runs", "1", "--out", str(out)], override=now) == 0
-    summary = json.loads(out.read_text("utf-8"))["summary"]
-    assert (summary["answered"], summary["stopped"], summary["listed"]) == (1, 0, 1)
-    assert summary["unserved"] == {}
-    before, _record = codex(tmp_path, script)
-    argv = ["--model", "m", "--runs", "1", "--as-before", "--out", str(out)]
-    assert probe.main(argv, override=before) == 0
-    summary = json.loads(out.read_text("utf-8"))["summary"]
-    assert (summary["answered"], summary["stopped"]) == (0, 1)
-    assert summary["unserved"] == {"resources/list": 1}
-    said = capsys.readouterr().out
-    assert "as the product asks (no tools)" in said and "as before 0.1.14's fix" in said
-    # (and the product is as it was after the arm: its listing goes on again)
-    again, _record = codex(tmp_path, script)
-    assert asyncio.run(ask_once(again, "m", ASKED))[0] == ANSWER
-
-
-def test_evidence_keeps_its_own_tools_items_and_its_requests_alone(probe):
-    item = {"type": "mcpToolCall", "server": "theirs", "tool": "list_mcp_resources"}
-    lines = [
-        json.dumps({"method": "item/started", "params": {"item": item}}),
-        json.dumps({"method": "item/completed", "params": {"item": {"type": "agentMessage"}}}),
-        json.dumps({"method": "item/started", "params": {"item": {**item, "server": "koloni"}}}),
-        json.dumps({"id": 7, "method": "mcpServer/elicitation/request", "params": {}}),
-        json.dumps({"method": "turn/completed", "params": {}}),
-        "not json",
-        "[1]",
-    ]
-    kept = probe.evidence(lines)
-    assert [one["method"] for one in kept] == ["item/started", "mcpServer/elicitation/request"]
-    assert kept[0]["params"]["item"]["server"] == "theirs"
-
-
-def test_a_dry_run_builds_no_client_and_a_bad_line_is_refused(probe, capsys):
-    assert probe.main(["--dry-run", "--runs", "2"]) == 0
-    said = capsys.readouterr().out
-    assert said.count("What do your documents say about") == 2 and "2 model requests" in said
-    for argv in ([], ["--model", "m", "--runs", "0"]):
-        with pytest.raises(SystemExit):
-            probe.main(argv)
