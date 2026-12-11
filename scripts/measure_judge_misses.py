@@ -22,7 +22,7 @@ KOLONİ is read: the client gets a runtime folder of its own under the temp fold
   # The requests alone (no model call)
   python scripts/measure_judge_misses.py --dry-run
 
-A model that passes goes into `candidates_judged.MEASURED_NOTHING_MISSING` as (kind, model).
+What a model gets here is history only: the Evolve stop holds for any Judge model.
 It prints a line a case, the totals and the verdict; `--out` writes them as JSON too, each with
 its raw answers. Exit 0: passed (or a cut run), 1: not passed, 2: a wrong command line.
 """

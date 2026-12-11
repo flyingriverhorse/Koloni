@@ -702,14 +702,14 @@ sor" (ask before touching them) and other words about tests ("do not skip the te
 the test command"). A scoped one ("do not touch the tests in legacy/") holds for the whole turn: you
 are asked.
 
-Since 0.1.14, where the end check's tests fail, KOLONİ also asks your judge model - only one
-measured for this question (Claude Code's haiku) - whether your message asks that the tests be left
+Since 0.1.14, where the end check's tests fail, KOLONİ also asks your judge model - whichever it
+is, measured for this question or not (a wrong reading is on the line and can be taken back) - whether your message asks that the tests be left
 alone, once a turn, and its reading decides both ways: a yes only with a sentence of yours it quotes
 word for word, which the line shows ("… - read by Claude Code · haiku: “Do not touch the tests.”"),
 and a no even where the words above would read yes ("Your request does not ask that the tests be
-left alone - read by …: fix rounds go on"; measured on 11 December 2026: each such no was right -
+left alone - read by …: fix rounds go on"; haiku's such nos on 11 December 2026 were each right -
 a prohibition you only showed in a fence or a quote, or one you softened later in the message).
-Where the two disagree the line names both. Where no measured model answers - any other model, no
+Where the two disagree the line names both. Where no model answers - no
 room, an error, no answer in time, an answer it cannot read or a quote not yours - the words above
 decide, as before, and a note says why the model's answer did not count. A turn whose end check
 passes asks nothing.

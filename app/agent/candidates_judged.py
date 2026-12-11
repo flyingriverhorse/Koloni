@@ -58,8 +58,7 @@ from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.agent.stronger_mixin import typed_of
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
-from app.db.models import Agent, Conversation, Project, Provider
-from app.judge import measured
+from app.db.models import Agent, Conversation, Project
 from app.teams import candidates, candidates_judge, evolve, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
@@ -106,20 +105,19 @@ SAME_KIND = re.compile(r"(?:related )?tests passed(?:: \d+)?|tests not run \(.+\
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
-# The (provider kind, model) pairs whose "misses": [] passed `scripts/measure_judge_misses.py` on
-# `tests/data/judge_misses_cases.json` (no "nothing missing" of work with a planted gap), read with
-# `judge.measured`. Only for those does a Judge's Evolve stop where both readings name nothing
-# missing (`nothing_missing`). 11 Dec 2026, two runs each: Codex gpt-6-luna 0 / 9 gaps called
-# nothing missing, 7 / 7 complete cases would stop; Claude Code haiku 0 / 9, but it named a miss
-# on nearly every complete case (1 / 7, then 1 / 6 with one errored): left out, the stop would
-# never come.
-MEASURED_NOTHING_MISSING: frozenset[tuple[str, str]] = frozenset({("codex_cli", "gpt-6-luna")})
+# No set of "measured" models gates the stop: whatever model is the Judge, an Evolve stops where
+# both readings name nothing missing (`nothing_missing`; 11 Dec 2026: a wrong stop is shown and the
+# user can run it on). What `scripts/measure_judge_misses.py` found on
+# `tests/data/judge_misses_cases.json` (no "nothing missing" of work with a planted gap), two runs
+# each: Codex gpt-6-luna 0 / 9 gaps called nothing missing, 7 / 7 complete cases would stop; Claude
+# Code haiku 0 / 9, but it named a miss on nearly every complete case (1 / 7, then 1 / 6 with one
+# errored).
 
 
-def nothing_missing(readings: list[Judged], partial: set[str], noted: bool, on: bool) -> list[str]:
+def nothing_missing(readings: list[Judged], partial: set[str], noted: bool) -> list[str]:
     """Who both of the Judge's readings said misses nothing (`Judged.clear`) - shown whole, nothing
-    noted like orders in what it read, its model measured for it (`on`); one reading names none."""
-    if not on or noted or len(readings) != 2:
+    noted like orders in what it read; one reading names none."""
+    if noted or len(readings) != 2:
         return []
     return sorted(who for who in readings[0].clear & readings[1].clear if who not in partial)
 
@@ -607,8 +605,6 @@ async def _verdict(
         request = typed or getattr(session.get(Agent, agents[0]), "task", None) or ""
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
-        provider = session.get_one(Provider, picked[0].provider_id)
-        on = measured(provider, picked[1], MEASURED_NOTHING_MISSING)
     model = f"{asking.provider} · {asking.model_name}"
     work, base = scoring or (None, None)
     read = {
@@ -664,7 +660,7 @@ async def _verdict(
             "scores": {who: [got.scores[who] for got in readings] for who in readings[0].scores},
             "why": dict(readings[0].why),
             "misses": {who: list(lacks) for who, lacks in readings[0].misses.items()},
-            "clear": nothing_missing(readings, set(seen.partial) | unshown, seen.noted, on),
+            "clear": nothing_missing(readings, set(seen.partial) | unshown, seen.noted),
             "noted": seen.noted,  # (its "missing" items are then not handed on: `evolve.lessons`)
             "kept": work and work[0],
         }
