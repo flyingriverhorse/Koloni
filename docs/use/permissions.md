@@ -56,7 +56,7 @@ says it in a line of its own.
 | Any other command | Card, unless a rule covers it | Card, unless a rule covers it | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Card, every time | Card, every time | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Card | Card | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
-| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it; a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) - any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
+| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it - never a push, since 0.1.14 ([two keys](#two-keys-for-a-push)); a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) - any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
 | A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card | Runs only on [two keys](#two-keys-for-a-push) (since 0.1.14): [Full auto's judge](#a-push-of-your-feature-branch) does not find it risky, **and** a sentence of yours in the chat asks for this push - else its card, never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Card | Runs | Runs |
@@ -1036,10 +1036,9 @@ ask for this push". A push on both keys is a row of
 The second question is asked only of a judge model measured for it - your Judge model, or with none
 chosen the Fast tier's first, as for the night's question. **No model is measured for it yet**: until
 one is, every push at Full auto waits on its card (quoting your "Push it." where you said it, one
-click). The force push the judge takes needs the second key too. One route stays as before: where your
-KOLONİ keeps the older choice **judge** of [Check what I said first](#check-what-i-said-first), a push
-a whole sentence of yours in this turn names - its branch, `main` too where you name it - runs on that
-check alone, as it did before 0.1.14. A push to `main`, `master` or
+click). The force push the judge takes needs the second key too. With the older choice **judge** of
+[Check what I said first](#check-what-i-said-first) kept, a push it finds named in your words now waits
+on its card too, until the model is measured. A push to `main`, `master` or
 origin's default branch, a force push in any other shape, a delete of a remote branch, tags, a mirror
 and another remote stay cards at every level, as before.
 

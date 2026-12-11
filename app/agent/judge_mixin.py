@@ -214,6 +214,11 @@ class JudgeMixin:
         asked for it (`_said_so`)."""
         try:
             found = await self._judging(ctx, command, cwd, reason, asked_anyway)
+            # (a push the words name runs on no one key: it goes the door every push at Full auto
+            # goes - Full auto's judge and the day's question, `RiskJudgeMixin._push_goes` - or its
+            # card; its "refuse" stands)
+            if (found[1] or {}).get("verdict") == "run" and away_branch.pushes(command):
+                found = (reason, None)
             if found[1] is None and reason and not asked_anyway:
                 return reason, await self._said_so(ctx, command, cwd)
             return found
@@ -369,7 +374,7 @@ class JudgeMixin:
         measured = judge.measured(provider, fast[1]) and not fallback
         tonight = night and judge.measured(provider, fast[1], judge.NIGHT_MEASURED) and not fallback
         # (the day's push question: a model measured for it alone - never `words_on`'s older choice)
-        today = judge.measured(provider, fast[1], judge.DAY_MEASURED) and not fallback
+        today = day and judge.measured(provider, fast[1], judge.DAY_MEASURED) and not fallback
         if not (today if day else tonight or judge.words_on(app_settings(session), measured)):
             return None
 

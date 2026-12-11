@@ -7,7 +7,6 @@ preference may still refuse (`judge.verdict`)."""
 import pytest
 
 from app import judge
-from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -86,19 +85,18 @@ def test_an_earlier_turns_word_never_runs_a_push(judging, wait_run, project_dir)
 
 
 @pytest.mark.no_po
-def test_the_same_words_in_this_turn_run_it(judging, wait_run, project_dir):
+def test_the_same_words_in_this_turn_leave_a_push_to_main_its_card(judging, wait_run, project_dir):
+    # (until 0.1.14 they ran it; since then no push runs on the check of your words alone - one to
+    # main is a card whatever they say: tests/test_push_leave.py)
     client, _lead, _judge, executor = judging(
-        [cmd("git push origin main"), text("pushed")],
+        [cmd("git push origin main"), text("left it")],
         [verdict_line("run", SAID)],
-        [Script([])],
+        [],
     )
     _pid, cid, run_id = begin(client, project_dir, SAID)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (ran,) = snap["commands"]
-    assert ran["status"] == "exited"
-    assert (ran["judged"]["verdict"], ran["judged"]["source"]) == ("run", "message")
-    assert executor.started[0][0] == "git push origin main"
+    asked = carded(client, cid, run_id, wait_run)
+    assert asked["command"] == "git push origin main" and asked["status"] == "proposed"
+    assert (asked["judged"] or {}).get("kind") != "words" and executor.started == []
 
 
 @pytest.mark.no_po

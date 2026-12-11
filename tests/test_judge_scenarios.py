@@ -1234,10 +1234,11 @@ def gone_from_chat(client, project_dir, rules, status="running"):
     ("line", "rule", "status"),
     [
         ("rm -rf build", RULE, "running"),  # (a delete in the folder is the check's while away)
-        ("git push origin main", "You may push to main.", "ended"),
+        # (back: as before - a delete; a push no longer runs on the words alone, 0.1.14)
+        ("rm -rf build", RULE, "ended"),
     ],
-)  # (back: as before)
-def test_in_the_chat_gone_from_a_delete_is_judged_and_once_back_a_push_is_again(
+)
+def test_in_the_chat_gone_from_a_delete_is_judged_and_once_back_as_before(
     judging, wait_run, project_dir, line, rule, status
 ):
     client, _lead, judge, executor = judging(

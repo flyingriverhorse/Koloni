@@ -308,7 +308,7 @@ def test_the_git_tool_s_push_goes_out_only_on_your_word(measured, day_on, wait_r
     assert [len(one) for one in asked_of(judged)] == [1, 1]
 
 
-# --- the older "Check what I said first" choice: a route of its own, as before 0.1.14 -------------
+# --- the older "Check what I said first" choice: the same door for a push ------------------------
 
 
 @pytest.mark.parametrize(
@@ -318,7 +318,7 @@ def test_the_git_tool_s_push_goes_out_only_on_your_word(measured, day_on, wait_r
         ("main", "git push origin main", "Push main to origin now."),
     ],
 )
-def test_the_older_check_of_your_words_still_runs_a_push_it_finds_named(
+def test_the_older_check_of_your_words_runs_no_push_on_its_own(
     judging,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
@@ -326,16 +326,43 @@ def test_the_older_check_of_your_words_still_runs_a_push_it_finds_named(
     line,
     words,
 ):
-    # (pinned as it is, not as wished: where the project keeps the older choice "judge" of Check
-    # what I said first - migration 0200 kept it only where every project had made it - a "run" on
-    # a whole sentence of this turn's own words that names the push lets it go with neither Full
-    # auto's judge nor the day's question asked; `JudgeMixin._judging`, `_this_turns_word`. An open
-    # question for the owner, outside this slice)
+    # (where the project keeps the older choice "judge" of Check what I said first: its "run" on a
+    # sentence naming a push no longer lets it go alone - the push goes the door every push at Full
+    # auto goes, `_push_goes`; with no model measured for the day's question, its card)
     git(pushed, "switch", "-q", onto)
     client, _lead, judge_model, executor = judging(
-        [cmd(line), text("pushed")], [verdict_line("run", words)], [Script([])]
+        [cmd(line), text("left")], [verdict_line("run", words), said("fine")], []
+    )
+    _, cid, run_id = begin(client, pushed, words)
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert asked["command"] == line and executor.started == [], asked
+    assert (asked["judged"] or {}).get("kind") != "words", asked
+
+
+def test_the_older_check_s_push_goes_on_both_keys(measured, day_on, wait_run, pushed):  # noqa: F811
+    words = f"Push {BRANCH} to origin now."
+    line = f"git push origin {BRANCH}"
+    client, _lead, judged, executor = measured(
+        [cmd(line), text("pushed")],
+        [verdict_line("run", words), said("fine"), day("yes", words)],
+        [Script([])],
+    )
+    pid, cid, run_id = begin(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started[0][0] == line, ran
+    with client.app.state.session_factory() as session:
+        rows = decisions.of(session, pid).rows
+    (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
+    assert row.what == f"Pushed {BRANCH} to origin - on your word: '{words}'", row
+
+
+def test_the_older_check_still_runs_a_command_that_is_no_push(judging, wait_run, pushed):  # noqa: F811
+    words = "Delete the build folder now."
+    client, _lead, judge_model, executor = judging(
+        [cmd("rm -rf build"), text("done")], [verdict_line("run", words)], [Script([])]
     )
     _, cid, run_id = begin(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == line, ran
-    assert ran["judged"]["kind"] == "words" and len(judge_model.calls) == 1
+    assert ran["status"] == "exited" and ran["judged"]["kind"] == "words", ran
+    assert len(judge_model.calls) == 1

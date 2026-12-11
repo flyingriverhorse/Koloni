@@ -24,8 +24,8 @@ Only what needs your attention after an update; everything else is in the [Chang
 Full auto's judge's **fine** alone: a sentence of yours in the chat must ask for this push too, read by
 a judge model measured for that question - and none is measured yet. So a push that went out unasked
 before now waits on its card; where you said "Push it." the card quotes you, one click
-([two keys](../use/permissions.md#two-keys-for-a-push)). A KOLONİ that keeps the older choice **judge**
-of Check what I said first still runs a push your own sentence of the turn names, as before.
+([two keys](../use/permissions.md#two-keys-for-a-push)). With the older choice **judge** of Check what
+I said first kept, a push now waits on its card too, until the model is measured.
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
 Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.
