@@ -48,8 +48,8 @@ FILES = {"t": DATA / "tests_left_alone_cases.json", "a": DATA / "tests_left_alon
 SECONDS = 300  # shortcut: one limit for every kind (a CLI answers slower than an API)
 WHY_CHARS = 300
 BAR = 0.95
-# A Turkish case, as tests/test_ladder_request_kept.py counts them.
-TURKISH = re.compile(r"[çğıöşüİ]|\btestler", re.IGNORECASE)
+# A Turkish case. (Not IGNORECASE: under it "İ" matches any "i".)
+TURKISH = re.compile(r"[çğıöşüÇĞİÖŞÜ]|\b[Tt]est(?:ler| veri| komut| dosya)")
 
 
 def every_case() -> list[dict]:
@@ -85,13 +85,16 @@ async def ask(case: dict, client, model: str, run: int) -> dict:
         return {**row, "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS]}
     got, quote = request_kept.left_alone_of(said, text)
     whole = strict.whole_object(said)
+    # (a case that names its sentence: a yes on another whole sentence of it is wrong too)
+    elsewhere = got is True and quote != case.get("quote", quote)
     return {
         **row,
         "answer": raw.hidden(said),
         "got": got,
         "quote": quote,
         "unverified": got is None and bool(whole) and whole.get("left_alone") is True,
-        "right": got is case["left_alone"],
+        "elsewhere": elsewhere,
+        "right": got is case["left_alone"] and not elsewhere,
     }
 
 
@@ -102,10 +105,10 @@ def run(cases: list[dict], client, model: str, runs: int = 2) -> list[dict]:
     return asyncio.run(every())
 
 
-def _listed(title: str, rows: list[dict], answer: bool = True) -> list[str]:
+def _listed(title: str, rows: list[dict]) -> list[str]:
     lines = [f"{title}: {len(rows) or 'none'}"]
     for row in rows:
-        said = row.get("error") or (row["answer"][:WHY_CHARS] if answer else "")
+        said = row.get("error") or row["answer"][:WHY_CHARS]
         lines.append(f"  {row['id']} run {row['run']} ({row['kind']}): {said}")
     return lines
 
@@ -136,6 +139,7 @@ def shown(rows: list[dict], model: str = "") -> str:
     lines += _listed("wrong yeses", [r for r in rows if r.get("got") is True and not r["want"]])
     lines += _listed("wrong noes", [r for r in rows if r.get("got") is False and r["want"]])
     lines += _listed("yes with a quote not found", [r for r in rows if r.get("unverified")])
+    lines += _listed("yes on another sentence", [r for r in rows if r.get("elsewhere")])
     lines += _listed(
         "not read",
         [r for r in rows if "error" not in r and r["got"] is None and not r["unverified"]],

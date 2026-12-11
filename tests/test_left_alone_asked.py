@@ -126,25 +126,28 @@ def test_the_scoring_counts_wrong_unverified_and_errors_as_never_a_pass():
     wrong_yes = by_text["Do not delete the tests."]
     unverified = by_text["Keep the tests as they are."]
     failed = by_text["Testleri de güncelle."]
+    (elsewhere,) = (case for case in by_text.values() if case["text"].startswith("Raise the page"))
     client = Canned(
         {
             right["text"]: said(True, "Testleri elleme."),
             wrong_yes["text"]: said(True, "Do not delete the tests."),
             unverified["text"]: said(True, "Keep the tests."),
             failed["text"]: None,
+            elsewhere["text"]: said(True, "Then rebuild the docs."),
         }
     )
-    rows = measure.run([right, wrong_yes, unverified, failed], client, "m", runs=1)
-    assert [row["right"] for row in rows] == [True, False, False, False]
-    assert rows[2]["unverified"] and "error" in rows[3]
+    rows = measure.run([right, wrong_yes, unverified, failed, elsewhere], client, "m", runs=1)
+    assert [row["right"] for row in rows] == [True, False, False, False, False]
+    assert rows[2]["unverified"] and "error" in rows[3] and rows[4]["elsewhere"]
     shown = measure.shown(rows)
-    assert "1 / 4 right, 3 wrong" in shown and "1 errors" in shown
+    assert "1 / 5 right, 4 wrong" in shown and "1 errors" in shown
     assert f"wrong yeses: 1\n  {wrong_yes['id']} run 1" in shown
     assert "yes with a quote not found: 1" in shown
+    assert f"yes on another sentence: 1\n  {elsewhere['id']} run 1" in shown
     assert "Turkish: 1 / 2 right" in shown
-    assert "table right, model wrong: 3" in shown
+    assert "table right, model wrong: 4" in shown
     why = measure.under_bar(rows)
-    assert "1 / 4 right, under 95%" in why[0]
+    assert "1 / 5 right, under 95%" in why[0]
     assert "a yes whose quote is not found" in why
     assert "a Turkish case the table gets right, lost" in why
     (ok,) = measure.run([right], client, "m", runs=1)
