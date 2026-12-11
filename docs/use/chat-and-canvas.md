@@ -9,7 +9,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 [![A turn's life: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded, and the Scout's follow-up tasks after the answer](../diagrams/turn.svg)](../diagrams/turn.svg)
 
-*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram still shows the Scout's follow-up tasks after the answer, which are gone since 0.1.14: the Orchestrator proposes what is left with [add_task](../automation/todo.md#follow-up-tasks).)*
+*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram still shows the Scout's follow-up tasks after the answer, which are gone since 0.1.14: the Orchestrator adds what is left with [add_task](../automation/todo.md#follow-up-tasks).)*
 
 ## The chat
 

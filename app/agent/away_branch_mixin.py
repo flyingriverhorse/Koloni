@@ -606,14 +606,15 @@ class AwayBranchMixin:
         never ask for one); and those of the words a yes may rest on. None where the chat is no
         job of a night that runs.
         Their words: the task's title and detail where they wrote it themselves (`created_by`
-        "user": an agent's task is no word of theirs), and what they said in the turn they went
-        away on (`AwayRun.run_id`, where the app's own page started it, and only where it still
-        ran as the night began, or had ended at most `away_branch.WORDS_STILL_SAID` before: an
-        older turn's "push it" was said of other work). Each is its own item, newest first, as
-        the night's question says of them (a word sent later takes one back). That turn's words
-        are read however it ended, but give no leave where it was stopped or failed (`NO_LEAVE`);
-        the task, their own writing, always does. First of all, their word for tonight
-        (`AwayRun.word`, written at Go away from the app's own page): newest, and always leave."""
+        "user": an agent's task is no word of theirs, nor one an agent's change_task reworded), and
+        what they said in the turn they went away on (`AwayRun.run_id`, where the app's own page
+        started it, and only where it still ran as the night began, or had ended at most
+        `away_branch.WORDS_STILL_SAID` before: an older turn's "push it" was said of other work).
+        Each is its own item, newest first, as the night's question says of them (a word sent later
+        takes one back). That turn's words are read however it ended, but give no leave where it was
+        stopped or failed (`NO_LEAVE`); the task, their own writing, always does. First of all,
+        their word for tonight (`AwayRun.word`, written at Go away from the app's own page): newest,
+        and always leave."""
         task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
         if task is None or night is None or night.started_at is None:
             return None
@@ -634,7 +635,8 @@ class AwayBranchMixin:
         # shortcut: the task stands among the turn's words by when it was made - an edit since
         # does not move it, and one edited during the night is read as older than the night's
         # word; keep an edit's time on the task if tasks get edited after Go away
-        if task.created_by == "user":
+        # (words an agent changed since - change_task, `po["reworded"]` - are no word of theirs)
+        if task.created_by == "user" and not (task.po or {}).get("reworded"):
             own = "\n\n".join(one for one in (task.title, task.detail) if one)
             timed.append((task.created_at, own, True))
         newest = sorted(timed, key=lambda one: one[0], reverse=True)

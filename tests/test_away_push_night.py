@@ -510,6 +510,40 @@ def test_a_users_own_task_is_still_read_where_the_go_away_turn_was_stopped(
     assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
 
 
+def reworded(then):
+    """`judge_on`'s `then` too: an agent's change_task changed the words of the user's own task
+    before Go away (0.1.14) - then `then`."""
+
+    def known(client):
+        with client.app.state.session_factory() as session:
+            for task in session.scalars(select(BacklogTask)):
+                task.po = {"reworded": True}
+            session.commit()
+        then(client)
+
+    return known
+
+
+@pytest.mark.no_po
+def test_a_users_task_an_agent_reworded_gives_no_leave(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    """K-todo-arac: an agent that added "Then push it." to the user's task gives itself no push:
+    the task's words are no longer theirs - not shown as theirs, no leave; the push waits."""
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said="Good night.",
+        known=judge_on(answer("yes", "Then push it."), then=reworded(lambda _client: None)),
+    )
+    for asked in judge_asked(client):
+        assert THEN_PUSH["detail"] not in asked, asked
+    waits_unpushed(client, done, job, origin)
+
+
 # The review's night: a short quote of the stopped turn's, found as a part of the task's sentence.
 QA_FIRST = {"title": "login", "detail": "Fix the login bug. QA must approve before we push it."}
 

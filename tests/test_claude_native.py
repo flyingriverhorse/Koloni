@@ -1725,7 +1725,7 @@ def test_a_task_its_own_sub_agent_adds_is_not_the_orchestrators_go_away_line(
 ):
     # ☾ Away (the review): Claude Code's own sub-agent calls KOLONİ's add_task under the
     # Orchestrator's name; its hook says which sub-agent (`agent_type`). Its task stays on
-    # To-do, proposed, for the user to tick - it does not ride the Orchestrator's offer.
+    # To-do (added at once, 0.1.14) for the user to tick - it does not ride the offer.
     inside = {"parent": "toolu_sub", "agent_type": "Explore"}
     client, provider, _ = claude_app(
         [
@@ -1744,8 +1744,8 @@ def test_a_task_its_own_sub_agent_adds_is_not_the_orchestrators_go_away_line(
     pid = snap["conversation"]["project_id"]
     listed = {t["title"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
     assert {title: t["status"] for title, t in listed.items()} == {
-        "sneaky": "proposed",
-        "mine": "proposed",
+        "sneaky": "todo",
+        "mine": "todo",
     }
     (offered,) = client.get(f"/api/conversations/{cid}/away").json()
     assert [job["title"] for job in offered["jobs"]] == ["mine"]

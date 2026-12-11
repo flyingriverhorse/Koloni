@@ -79,8 +79,6 @@ test('"asks" is on the tools that wait for your yes at the permission level, whe
     'create_role',
     'add_skill',
     'ask_folder',
-    'add_task',
-    'change_task',
   ])
   await open({ ...coder, tools: ['read_file', 'write_file', 'run_command'] })
   expect(tile('Write files')).toHaveTextContent('asks')

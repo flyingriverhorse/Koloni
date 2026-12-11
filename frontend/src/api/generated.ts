@@ -6625,6 +6625,16 @@ export interface components {
             /** Queued */
             queued: string[];
         };
+        /**
+         * BacklogDoneOut
+         * @description An agent's done of a task (change_task): its evidence (its words, never checked), and who.
+         */
+        BacklogDoneOut: {
+            /** By */
+            by: string;
+            /** Evidence */
+            evidence: string;
+        };
         /** BacklogDraftIn */
         BacklogDraftIn: {
             /** Conversation Id */
@@ -6678,8 +6688,11 @@ export interface components {
          *     read like orders (`injection` alone).
          */
         BacklogPoOut: {
+            /** Added By */
+            added_by?: string | null;
             /** Chat */
             chat?: string | null;
+            done?: components["schemas"]["BacklogDoneOut"] | null;
             /**
              * Injection
              * @default []

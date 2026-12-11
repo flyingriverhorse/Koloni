@@ -12,7 +12,7 @@ from app.llm.providers import CLI_COMMANDS, TIERS
 from app.shapes.schemas import MAX_CHAT_TEAMS
 from app.teams.roles import shown_name
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
-from app.todo.backlog import LISTED
+from app.todo.backlog import LISTED, STATUSES
 from app.workspace import (
     HARD_LINK,
     MAX_READ_BYTES,
@@ -837,23 +837,17 @@ READ_NOTES_SCHEMA = _fn(
     {},
     [],
 )
-_TASK_ID = {
-    "type": "string",
-    "description": "The task's id, as add_task or the To-do list gave it.",
-}
+
+
+def _string(description: str) -> dict:
+    return {"type": "string", "description": description}
+
+
+_TASK_ID = _string("The task's id, as add_task or the To-do list gave it.")
 _TASK_FIELDS = {
-    "title": {
-        "type": "string",
-        "description": "What is to be done, in one line; at most 200 characters.",
-    },
-    "detail": {
-        "type": "string",
-        "description": "Optional: what the one doing it needs to know; at most 4000 characters.",
-    },
-    "criteria": {
-        "type": "string",
-        "description": "Optional: what makes it done, in plain words; at most 4000 characters.",
-    },
+    "title": _string("What is to be done, in one line; at most 200 characters."),
+    "detail": _string("Optional: what the one doing it needs to know; at most 4000 characters."),
+    "criteria": _string("Optional: what makes it done, in plain words; at most 4000 characters."),
     "priority": {
         "type": "string",
         "enum": ["high", "normal", "low"],
@@ -867,20 +861,20 @@ _TASK_FIELDS = {
 }
 # What only add_task takes: the story it goes into.
 _TASK_STORY = {
-    "story": {
-        "type": "string",
-        "description": "Optional: the title of the To-do story it goes on with - one there now, "
-        "whatever its case, or a new one; leave it out for a task that stands alone.",
-    },
+    "story": _string(
+        "Optional: the title of the To-do story it goes on with - one there now, "
+        "whatever its case, or a new one; leave it out for a task that stands alone."
+    ),
 }
-# The project's To-do list (`app.todo.backlog`): what is added or changed waits for the user's word.
+# The project's To-do list (`app.todo.backlog`): added and changed at once, on the record.
 BACKLOG_SCHEMAS = {
     "read_backlog": _fn(
         "read_backlog",
         f"Read the project's To-do list in its order, {LISTED} tasks at a time: each task's id, "
         "status, priority, date, title and what makes it done, and whether a change or an "
         "assessment is on it. With a task_id: that one task in full - its detail, when it is done, "
-        "conversation, assessment and a change waiting.",
+        "conversation, assessment and a change waiting. Optional: only the tasks of one status "
+        "(open: every one not done) or of one story.",
         {
             "task_id": {"type": "string", "description": "Optional: one task's id."},
             "from": {
@@ -888,26 +882,32 @@ BACKLOG_SCHEMAS = {
                 "description": "Optional: list from this place on (0 "
                 "first), as the list before says.",
             },
+            "status": {"type": "string", "enum": ["open", *STATUSES]},
+            "story": _string("Optional: a story's title."),
         },
         [],
     ),
     "add_task": _fn(
         "add_task",
-        "Propose a task for the project's To-do list. It waits on a card for the user's approval; "
-        "until then it is not on the list. Propose work left over at a turn's end. Tasks that go "
-        "on together - each building on the one before - are one story: name it. Returns its id.",
+        "Add a task to the project's To-do list: it is on the list at once, and the user can "
+        "remove it. At most ten per turn. Add work left over at a turn's end. Tasks that go on "
+        "together - each building on the one before - are one story: name it. Returns its id.",
         {**_TASK_FIELDS, **_TASK_STORY},
         ["title"],
     ),
     "change_task": _fn(
         "change_task",
-        "Propose a change to a task of the project's To-do list: only the fields you name. It "
-        "waits on a card for the user's approval; a newer proposal takes the place of one "
-        "not decided yet. Whether a task is done is the user's decision.",
+        "Change a task of the project's To-do list at once: only the fields you name; not its "
+        "words while it is queued or at work. Marking it done needs evidence. The user sees "
+        "each change, and can remove the task or reopen it on the To-do page.",
         {
             "task_id": _TASK_ID,
             **_TASK_FIELDS,
             "status": {"type": "string", "enum": ["todo", "blocked", "done"]},
+            "evidence": _string(
+                "Required for done: the commit, the test run, or in one sentence why it is done; "
+                "shown with the task."
+            ),
         },
         ["task_id"],
     ),

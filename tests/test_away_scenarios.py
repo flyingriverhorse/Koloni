@@ -75,12 +75,13 @@ def evening(make_client, project_dir, steps, mode="full_auto", plan=None, **proj
 
 
 def proposed_in(client, cid):
-    """The ids of the tasks proposed in chat `cid` and not decided yet, in To-do's order."""
+    """The ids of the tasks added in chat `cid` (since 0.1.14 on the list at once) and not started
+    yet, in To-do's order."""
     pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
     return [
         t["id"]
         for t in client.get(f"/api/projects/{pid}/backlog").json()
-        if t["proposed_in"] == cid and t["status"] == "proposed"
+        if t["proposed_in"] == cid and t["status"] in ("proposed", "todo")
     ]
 
 
@@ -147,8 +148,8 @@ def test_nothing_starts_before_go_away_and_go_away_works_the_to_do_in_copies(
     # nothing started: the work proposed on To-do from this chat, no other chat, no step of the
     # model taken for it
     assert {title: (t["status"], t["proposed_in"]) for title, t in tasks(client, pid).items()} == {
-        "one": ("proposed", cid),
-        "two": ("proposed", cid),
+        "one": ("todo", cid),
+        "two": ("todo", cid),
     } and len(model.calls) == 2
     # not from a page that says nothing of where it is from (an agent's command)
     started = client.post(
@@ -405,7 +406,9 @@ def test_one_notification_once_every_task_was_looked_at_and_none_at_im_back(
     assert len(shown) == 1
 
 
-def test_what_agents_propose_at_night_waits_for_the_morning(make_client, wait_run, project_dir):
+def test_what_agents_add_at_night_is_on_to_do_in_the_morning_not_started(
+    make_client, wait_run, project_dir
+):
     client, _model, pid, cid, run_id = evening(
         make_client,
         project_dir,
@@ -418,8 +421,9 @@ def test_what_agents_propose_at_night_waits_for_the_morning(make_client, wait_ru
     wait_run(client, cid, run_id)
     go_away(client, cid)
     done = ended(client, pid)
-    (proposed,) = done["proposed"]
-    assert proposed["title"] == "rate-limit the form" and proposed["conversation_id"] is None
+    added = tasks(client, pid)["rate-limit the form"]
+    assert (added["status"], added["conversation_id"]) == ("todo", None)
+    assert done["proposed"] == []  # (no card: only words that read like orders still make one)
 
 
 def test_the_offer_is_one_line_and_starts_nothing(make_client, wait_run, project_dir):
@@ -447,7 +451,7 @@ def test_the_offer_is_one_line_and_starts_nothing(make_client, wait_run, project
     assert [job["title"] for job in offered["jobs"]] == ["one", "two"]
     assert [t["name"] for t in snap["tool_calls"]] == ["add_task", "add_task", "offer_away"]
     # nothing started: the tasks proposed from this chat, no other chat, nobody away
-    assert {t["status"] for t in tasks(client, pid).values()} == {"proposed"}
+    assert {t["status"] for t in tasks(client, pid).values()} == {"todo"}
     assert night(client, pid) is None and len(model.calls) == 3
     assert len(client.get(f"/api/projects/{pid}/conversations").json()) == 1
     # a newer offer takes its place; Go away puts every offer away
@@ -684,7 +688,7 @@ def test_going_away_in_another_language_puts_the_work_on_to_do_and_offers_it(
         "planned"
     ]
     assert [t["name"] for t in snap["tool_calls"]] == ["add_task", "add_task", "offer_away"]
-    assert {t["status"] for t in tasks(client, pid).values()} == {"proposed"}
+    assert {t["status"] for t in tasks(client, pid).values()} == {"todo"}
     assert night(client, pid) is None
     assert model.calls[0][-1]["content"] == said and told_when_offered(model) == [True, True]
 
@@ -964,7 +968,7 @@ def test_the_chat_finishes_its_turn_first_and_a_task_added_meanwhile_does_not_jo
         ("one", "done"),
         ("two", "done"),
     ]
-    assert tasks(client, pid)["three"]["status"] == "proposed"
+    assert tasks(client, pid)["three"]["status"] == "todo"
 
 
 def test_a_chat_turn_that_waits_for_your_word_does_not_hold_to_do_back(

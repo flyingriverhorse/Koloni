@@ -322,6 +322,8 @@ async def change_task(
             raise HTTPException(422, str(exc)) from None
     if changes.get("status", task.status) != task.status:
         backlog.set_flow(task, stuck=None)  # (the user's word on it now)
+    if "status" in changes:  # (an agent's done the user sets again - Done - is theirs: confirmed)
+        task.po = {key: value for key, value in (task.po or {}).items() if key != "done"} or None
     for field, value in changes.items():
         setattr(task, field, value)
     if position is not None:
@@ -341,11 +343,11 @@ async def delete_task(task_id: str, request: Request, session: Session = Depends
     """Delete a task."""
     task = _task(session, task_id)
     earlier.unindex_task(session, task.id)
-    proposal = task.status == "proposed"
+    agents = task.status == "proposed" or task.created_by == "agent"
     session.delete(task)
     session.flush()
     backlog.renumber(session, task.project_id)
-    if proposal:  # (the story an agent opened for it goes with its last proposal)
+    if agents:  # (the story an agent opened for it goes with its last task)
         backlog.tidy_story(session, task.story_id, task.project_id)
     session.commit()
     _told(request, session, task.project_id)

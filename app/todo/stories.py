@@ -750,6 +750,8 @@ def turn_notes(session: Session, run: Run, task: BacklogTask, said: str) -> None
     how = (
         "done?"
         if task.status == "review"
+        else "done"  # (its Orchestrator said so, with its evidence: `backlog.change_task`)
+        if task.status == "done"
         else f"stuck: {flow.get('stuck') or ''}"
         if task.status == "blocked"
         else f"not finished: {flow['fix']}"

@@ -37,8 +37,8 @@ The draft appears under the box for you to change: each story's title and tasks,
 stand alone. A story's **Add** adds that story; **✕** drops a task; **Add
 all** adds the rest. The tasks are yours and to do, as if you had typed them. Nothing is saved until you
 add it. **Plan it in a chat** works the other way: it opens a chat in the project whose first message
-asks for the Hive keeper. The Hive keeper reads the project and proposes tasks, which wait for you like
-any agent's. That chat starts at Ask before changes, whatever Settings say - its first message is KOLONİ's,
+asks for the Hive keeper. The Hive keeper reads the project and adds tasks to the list, each a row of
+Decided for you. That chat starts at Ask before changes, whatever Settings say - its first message is KOLONİ's,
 sent for you - with Plan first and model as Settings › How agents work ›
 [A new chat starts with](../settings.md#a-new-chat-starts-with) say.
 
@@ -47,34 +47,63 @@ sent for you - with Plan first and model as Settings › How agents work ›
 *A rough note split into two stories and three tasks by **Split into tasks**; nothing is saved until you
 add it.*
 
-Agents with the To-do tools (the Hive keeper and the Scout) can propose tasks and
-changes. A task an agent proposes may name its story: one of the project's open stories by its title,
-or a new one that shows on the list once you add one of its tasks. Its card says where adding it puts
-it - *In story “Login” (new) · bug*, "(new)" where the agent's proposal opened the story. Once you add
-one of its tasks, the story is yours: it stays though its tasks go. A story an agent opened goes when you reject all its tasks. They wait for you
-under **Waiting for your word**, on Work's **Ready for you** tab, with everything else that waits:
+Agents with the To-do tools - the Orchestrator, the Hive keeper and the Scout - add tasks and change
+them themselves, with no card (since 0.1.14). A task an agent adds may name its story: one of the
+project's open stories by its title, or a new one, which shows on the list with it; a story an agent
+opened goes when its last task is deleted or moved out of it. The task's row says who added it
+(*Added by the Orchestrator*). How tasks get on the list and what the Orchestrator may do to them:
+[Follow-up tasks](#follow-up-tasks).
+
+What still waits for you under **Waiting for your word**, on Work's **Ready for you** tab, with everything
+else that waits:
 
 | What waits | Buttons |
 |---|---|
-| A new task an agent proposed | **Add to To-do** / **Edit** / **Not wanted** |
+| A new task whose words read like orders to an agent, or one proposed before 0.1.14 | **Add to To-do** / **Edit** / **Not wanted** |
 | A task an agent thinks is done ("done?") | **Done** / **Not yet** |
-| A change an agent proposed | **Change** / **Reject** |
+| A change an agent proposed before 0.1.14 | **Change** / **Reject** |
 
 When several new tasks wait, **Approve all** adds them all. **Edit** opens the task's title and detail;
 change them, then press **Add to To-do**.
 
 ## Follow-up tasks
 
-When work is left over at the end of a turn, the Orchestrator proposes it with `add_task` (its tool's
-description tells it to). Each proposal waits under **Waiting for your word** like any agent's, for
-**Add to To-do**, **Edit** or **Not wanted**; an added task runs once you give it to a chat
-([Doing tasks in a chat](#doing-tasks-in-a-chat)). No separate request is made after a turn.
+When work is left over at the end of a turn, the Orchestrator adds it with `add_task` (its tool's
+description tells it to): it is on To-do at once, to do, and runs only once you give it to a chat
+([Doing tasks in a chat](#doing-tasks-in-a-chat)). Delete what you do not want. No separate request is
+made after a turn. Each task added, and each change, is a row of **Decided for you** on Work's
+[Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
+**The task** to find it here.
 
-A proposal you turned down is not remembered: the Orchestrator can propose the same work again. Nothing caps
-how many it proposes in a turn. One that looks like a task still open is proposed all the same, and the
-Orchestrator is told which task it looks like - it is never refused for that. One whose words read like orders
-to an agent says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
-you, as for the Scout's proposals before.
+A task you deleted is not remembered: the Orchestrator can add the same work again. At most 10 tasks are
+added (or proposed, below) in one turn; the next is refused, and the Orchestrator is told to name the
+rest in its answer. One that looks like a task still open is added all the same, and the Orchestrator is
+told which task it looks like - it is never refused for that. One whose words - title, detail, "done
+when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
+that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
+you, as for the Scout's proposals before. A change whose new title, detail, "done when" or evidence
+reads like orders is not made, and the chat warns you.
+
+The Orchestrator changes a task's title, detail, what makes it done, priority, kind and status - to do,
+blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
+why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Done**
+and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
+task queued to wait for it does not start, and its row says so (*Add a test waits for your Done*), until
+you press **Done** - it is your done then - or set it done yourself; **Reopen** puts it back to to do.
+Where that task's work still waits for your **Take in**, its row says "its work is not in the project
+yet" beside **Done**.
+Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
+under Decided for you shows the one before ("was: …").
+
+It cannot change the words - title, detail, what makes it done - of a task queued in a chat, being worked
+on, or a job of a night under way: that work is given them, so it is told to ask you instead. Nor can it
+change the status of a task you marked done or of a night's job while the night runs, set one doing or
+done? (KOLONİ sets those as a task is worked on), start a task, queue it, or give it to a night; a task it
+marks done or blocked leaves its chat's queue. A task you wrote whose words an agent changed since is no
+longer handed to its chat as "written by you": its brief, and `read_backlog`, say an agent changed them,
+and a night's push never takes them as your word for it. An agent's assessment that reads like orders
+is not kept, and the chat warns you. Reading the list, it
+can ask for the open tasks only, one status, or one story.
 
 Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
 for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more

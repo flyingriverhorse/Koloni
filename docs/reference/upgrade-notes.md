@@ -106,9 +106,15 @@ with a chat is ignored
 
 **No follow-up request after each turn.** Settings › How agents work › **Suggest follow-up tasks after each
 turn** and **Follow-up tasks from** are gone (a value you set is kept in the database, read by nothing): the
-Orchestrator proposes what is left with `add_task`, which waits for your **Add to To-do**. Proposals the
+Orchestrator adds what is left with `add_task`, on To-do at once. Proposals the
 Scout made before still wait for you; the canvas no longer draws a Scout box under a turn
 ([Follow-up tasks](../automation/todo.md#follow-up-tasks)).
+
+**The Orchestrator edits To-do itself.** `add_task` puts a task on the list at once and `change_task`
+changes it at once - done only with its evidence, shown on the task with **Done** and **Reopen**; a task
+queued to wait for it starts only on your **Done**. Each is a row of Decided for you. No new card opens for them, but for a task whose words read like orders to an agent;
+cards waiting from before are still answered as they were
+([How tasks get on the list](../automation/todo.md#follow-up-tasks)).
 
 ### 0.1.13
 

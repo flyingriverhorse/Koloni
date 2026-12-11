@@ -78,7 +78,8 @@ for (const theme of ['light', 'dark'] as const)
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    // The Lead proposes a task: it waits for the user, and the rail's badge counts it.
+    // The Lead adds a task whose words read like orders: it waits for the user (0.1.14: the one add_task that
+    // does), and the rail's badge counts it.
     await say(page, 'please keep the backlog', 'Proposed a task for your backlog.')
     await expect(page.locator('#rail-waiting')).toHaveText(/[1-9]\d* waiting/, { timeout: 10_000 })
 

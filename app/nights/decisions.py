@@ -1,10 +1,11 @@
 """The decision log: what was decided for the user in one project, by whom and why - by the
-Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals
-it took or turned down), by KOLONİ's judge (a command it refused, the agent going on) and by the
-user's own words (Check what I said first) - and the decisions the Orchestrator noted itself with
-note_decision (`NotedDecision`, the one table of the log's own, which that tool only adds to), and
-the reads outside the project Full auto's judge let through (`JudgedRead`, one by one) - and, on
-that table, the candidates KOLONİ picked with no card on the Judge's two orders.
+Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals it
+took or turned down, the To-do tasks it added, changed or marked done), by KOLONİ's judge (a command
+it refused, the agent going on) and by the user's own words (Check what I said first) - and the
+decisions the Orchestrator noted itself with note_decision (`NotedDecision`, the one table of the
+log's own, which that tool only adds to), and the reads outside the project Full auto's judge let
+through (`JudgedRead`, one by one) - and, on that table, the candidates KOLONİ picked with no card
+on the Judge's two orders.
 Read from the records that keep each of them: no model asked, and nothing writes here - no row is
 changed or hidden by an agent. The judge's "fine" on a command is counted, not listed - but for a
 push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
@@ -45,6 +46,7 @@ from app.judge import injection, no_room, whole
 from app.nights import not_done
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
+from app.todo.backlog import ORCHESTRATOR
 from app.todo.stories import BLANK_LOOKING
 
 SAID_MOST = 300  # characters of an agent's or a model's words a row shows
@@ -643,6 +645,55 @@ def _task(task: BacklogTask) -> Decision:
     )
 
 
+def _todo(
+    session: Session, project_id: str, since: datetime | None, until: datetime | None
+) -> list[Later]:
+    """The To-do tasks the Orchestrator - or a sub-agent with the tools - added, changed or marked
+    done with add_task and change_task (0.1.14; kept on the task, `backlog._logged`): no OK and no
+    undo of their own - the row opens the task, whose own Delete, Edit and status are the way back.
+    shortcut: gone with the task (and past its last `backlog.LOGGED`)."""
+    found = session.scalars(
+        select(BacklogTask).where(BacklogTask.project_id == project_id, BacklogTask.po.is_not(None))
+    ).all()
+    return [
+        (at, None, partial(_todo_row, task, i, entry, at))
+        for task in found
+        for i, entry in enumerate((task.po or {}).get("log") or [])
+        if (at := utc(datetime.fromisoformat(entry["at"])))
+        and (since is None or at >= utc(since))
+        and (until is None or at < utc(until))
+    ]
+
+
+def _todo_row(task: BacklogTask, i: int, entry: dict, at: datetime) -> Decision:
+    """A row of an agent's add or change of a To-do task: "Added to To-do", "Marked done" (its
+    evidence as the row's why) or "Changed title, detail" (a title's earlier one as its why) - its
+    title quoted, by whom where not the Orchestrator itself."""
+    did, by = entry.get("did"), entry.get("by") or ""
+    what = (
+        "Added to To-do"
+        if did == "added"
+        else "Marked done"
+        if did == "done"
+        else "Changed " + ", ".join(entry.get("fields") or [])
+    )
+    return Decision(
+        id=f"todo:{task.id}:{i}",
+        at=at,
+        kind="task",
+        who="orchestrator",
+        what=what if by == ORCHESTRATOR else f"{what} (by {by})",
+        quote=said(entry.get("title") or task.title),
+        # (its evidence; of a changed title, the one before - to read the change back)
+        why=said(entry.get("evidence") or (f"was: {entry['was']}" if entry.get("was") else None)),
+        conversation_id=entry.get("in"),
+        link=DecisionLink(kind="task", id=task.id),
+        undo="none",
+        undo_reason=None,
+        seen=None,
+    )
+
+
 def as_shown(task: BacklogTask, expect: str) -> bool:
     """Whether the Orchestrator's word on a task stands as a row of the log showed it - the
     state its Change acts on (`api.backlog.decide`'s `expect`): "proposed", one it turned down
@@ -687,6 +738,7 @@ def of(
     cards = _cards(session, project_id, window, undo)
     noted = _noted(session, project_id, window)
     rows = [*cards, *commands, *_tasks(session, project_id, window), *noted]
+    rows += _todo(session, project_id, since, until)
     rows += _reads(session, project_id, window)
     rows += _not_done(session, project_id, window)
     rows += _taken_in(session, project_id, window)

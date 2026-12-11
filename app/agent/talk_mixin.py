@@ -77,9 +77,14 @@ if TYPE_CHECKING:
 Turn = tuple[list[set[str]], dict[str, str | None]]
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
-# add_task's words scanned for orders (`injection.scan`), and where the warning says they were.
-PROPOSAL_WORDS = ("title", "detail", "criteria")
+# add_task's and change_task's words scanned for orders (`injection.scan`), and where the warning
+# says they were.
+PROPOSAL_WORDS = ("title", "detail", "criteria", "story", "evidence")
 WHERE = "a task proposed for the To-do list"
+CHANGED = "a change to a task of the To-do list"
+ASSESSED = "an assessment of a task of the To-do list"
+
+
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
 SENT_WHILE_IT_WORKS = (
@@ -103,6 +108,15 @@ MESSAGE_WENT = {
 
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name}'s turn is ending; try again once it has finished"
+
+
+def _named(name: str) -> str:
+    """A sub-agent's name as To-do keeps it beside what it did: KOLONİ's name of it - its role's,
+    which a model may have chosen (create_role) -, on one line and cut; "a sub-agent" where it reads
+    like orders."""
+    name = " ".join(name.split())[:80]
+    return "a sub-agent" if injection.scan(name) else name
+
 
 # What a recipe's runner is told with where its recipe is (else an Orchestrator asks mid-recipe
 # whether to copy the work into the project, then ends its turn). (Seen live: in Manual an
@@ -1278,18 +1292,30 @@ class TalkMixin:
     def _backlog(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """read_backlog, add_task, change_task or assess_task on the backlog of the
         conversation's project (`app.todo.backlog`, whose functions bear the tools' names)."""
-        # A proposal whose words read like orders is marked on its row, and the user warned.
+        # A task whose words read like orders is proposed on a card marked so, a change of such
+        # words not made - and the user warned either way.
+        # (an assessment too: later agents read it with the task)
+        words = ("text",) if name == "assess_task" else PROPOSAL_WORDS
         orders = (
-            injection.scan("\n".join(str(args.get(key) or "") for key in PROPOSAL_WORDS))
-            if name == "add_task"
+            injection.scan("\n".join(str(args.get(key) or "") for key in words))
+            if name != "read_backlog"
             else []
         )
+        if orders and name != "add_task":
+            where = ASSESSED if name == "assess_task" else CHANGED
+            injection.warn(
+                self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", where
+            )
+            raise ToolError(backlog.NOT_CHANGED)
+        by = backlog.ORCHESTRATOR if not ctx.depth else _named(ctx.name or ctx.role)
         with self._factory() as session:
             try:
                 project_id = backlog.project_of(session, ctx.cid)
                 said = (
-                    backlog.add_task(session, project_id, args, ctx.cid, orders)
-                    if (name == "add_task")
+                    backlog.add_task(session, project_id, args, ctx.cid, orders, ctx.run_id, by)
+                    if name == "add_task"
+                    else backlog.change_task(session, project_id, args, by, ctx.cid)
+                    if name == "change_task"
                     else getattr(backlog, name)(session, project_id, args)
                 )
             except backlog.Refused as exc:

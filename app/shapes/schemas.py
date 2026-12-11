@@ -4184,7 +4184,8 @@ class BacklogTaskOut(Out):
     pending: dict | None
     # An agent's view of how the work compares with the criteria: an opinion, not a status.
     assessment: str | None
-    # Waiting for review, with work of its chat not in the project yet (`backlog.not_in`):
+    # Waiting for review - or done by an agent - with work of its chat not in the project yet
+    # (`backlog.not_in`):
     # read by the backlog's list only, false elsewhere.
     not_in: bool = False
     # The tasks it waits for (until each is done), and why it is stuck (status blocked) -
@@ -4194,7 +4195,7 @@ class BacklogTaskOut(Out):
     # Doing, its turn waiting for the user's word now (`backlog.waiting`): the list's only.
     waiting: bool = False
     # Proposed by the Scout at a turn's end (before 0.1.14), or by add_task with words that read
-    # like orders (`BacklogTask.po`); None: neither.
+    # like orders; added or done by an agent (`BacklogTask.po`); None: none of these.
     po: "BacklogPoOut | None" = None
     # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
     proposed_in: str | None = None
@@ -4229,6 +4230,17 @@ class BacklogPoOut(BaseModel):
     seen: bool = False
     # The injection rules its words break (`app.judge.injection`): the Lead adds none of those.
     injection: list[str] = []
+    # 0.1.14: the agent that put it on the list with add_task ("the Orchestrator", else a
+    # sub-agent's name), and - while it is done by change_task - who said so and the evidence given.
+    added_by: str | None = None
+    done: "BacklogDoneOut | None" = None
+
+
+class BacklogDoneOut(BaseModel):
+    """An agent's done of a task (change_task): its evidence (its words, never checked), and who."""
+
+    evidence: str
+    by: str
 
 
 class BacklogTaskIn(BaseModel):

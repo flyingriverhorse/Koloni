@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, BacklogTask, Conversation, Message, Run, now
 from app.todo import backlog
-from tests.test_backlog import agent, setup
+from tests.test_backlog import setup
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 
@@ -220,13 +220,12 @@ def test_do_in_chat_refuses_a_stale_selection(stale, client, project_dir, tmp_pa
         assert do_in_chat(client, pid, [b]).status_code == 200
     elif stale == "deleted":
         client.delete(f"/api/backlog/{b}")
-    elif stale == "proposed":
-        agent(client, pid, "add_task", title="an agent's")
-        ids = [a, next(t["id"] for t in client.get(f"/api/projects/{pid}/backlog").json()[2:])]
-    elif stale in ("unseen", "away_job"):
+    elif stale in ("unseen", "away_job", "proposed"):
         with factory() as session:
             one = session.get_one(BacklogTask, b)
-            if stale == "unseen":
+            if stale == "proposed":  # (a card: words that read like orders, or from before 0.1.14)
+                one.status, one.created_by = "proposed", "agent"
+            elif stale == "unseen":
                 one.po = {"lead": "add", "chat": "c", "why": "w"}
             else:
                 one.away_run_id = "night"

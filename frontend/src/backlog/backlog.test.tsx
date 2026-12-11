@@ -1091,3 +1091,40 @@ test('Esc in a task’s Edit closes the form, not the story', async () => {
   expect(screen.queryByRole('form', { name: 'Edit lone' })).toBeNull()
   expect(screen.getByRole('complementary', { name: 'Without a story' })).toBeInTheDocument()
 })
+
+test("an agent's task says who added it, its done says the evidence and holds what waits for it; Done and Reopen", async () => {
+  const props = page()
+  const po = { chat: null, why: null, lead: null, lead_why: null, seen: false, injection: [] }
+  const backlog = [
+    task({ title: 'added', created_by: 'agent', po: { ...po, added_by: 'the Orchestrator' } }),
+    task({
+      title: 'finished',
+      status: 'done',
+      po: { ...po, done: { evidence: 'all 42 tests pass at ab12c3', by: 'the Orchestrator' } },
+    }),
+    task({ title: 'mine done', status: 'done' }),
+    task({ title: 'next', after: ['finished'] }),
+    task({
+      title: 'not in',
+      status: 'done',
+      not_in: true,
+      po: { ...po, done: { evidence: 'ok', by: 'the Orchestrator' } },
+    }),
+  ]
+  render(<BacklogPage {...props} backlog={backlog} />)
+  await loose()
+  expect(screen.getByText('Added by the Orchestrator')).toBeTruthy()
+  // An agent's done is a record: what waits for it waits for your Done.
+  expect(
+    screen.getByText('Done by the Orchestrator: all 42 tests pass at ab12c3 · next waits for your Done'),
+  ).toBeTruthy()
+  expect(screen.getByText('waits for: finished')).toBeTruthy()
+  // Its work waiting for Take in: said beside its Done, which stays yours.
+  expect(screen.getByText('Done by the Orchestrator: ok · its work is not in the project yet')).toBeTruthy()
+  // Only an agent's done has Done and Reopen: one of yours is yours.
+  expect(screen.queryByRole('button', { name: 'Reopen · mine done' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Done · finished' }))
+  expect(props.onChange).toHaveBeenCalledWith('finished', { status: 'done' })
+  await userEvent.click(screen.getByRole('button', { name: 'Reopen · finished' }))
+  expect(props.onChange).toHaveBeenCalledWith('finished', { status: 'todo' })
+})
