@@ -8,8 +8,7 @@ A tier is how strong you say a model is: **fast**, **balanced** or **strongest**
 Tiers let KOLONİ pick a model for a job instead of one fixed name:
 
 - a role can ask for a tier instead of one model;
-- an agent can call a job easy or hard, to go one tier down or up;
-- a chat's Orchestrator can follow how hard your message is.
+- an agent can call a job easy or hard, to go one tier down or up.
 
 **A model with no tier is only ever picked by name.**
 
@@ -72,9 +71,10 @@ agents read when they choose.
 On the Agents page each role chooses who picks its model: **Orchestrator**, **As the chat**, **One tier**
 (Fast, Balanced or Strongest) or **One model**. See [Roles](../agents/roles.md).
 
-## Orchestrator model: automatic
+## The Orchestrator's model
 
-In the chat's model picker, **Orchestrator model: automatic** sends each message to a fast model,
-which judges it easy, normal or hard. The Orchestrator then runs on a fast, balanced or strongest
-model. That is one more request for each message you send. It overrides the Orchestrator role's own
-model and tier.
+The Orchestrator runs on the model chosen in the chat's model picker - or on the Orchestrator role's
+own model where you gave it one (see [Which model a chat uses](providers.md#which-model-a-chat-uses)).
+It chooses a tier for each sub-agent it opens. Until 0.1.14 the picker also had **Orchestrator model:
+automatic**, which asked a fast model how hard each message was; it is gone, and a chat that had it on
+runs on its picked model.

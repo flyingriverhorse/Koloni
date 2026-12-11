@@ -1,8 +1,9 @@
 """K-yavas (the user, 20 Nov 2026): a turn the user watches sat for minutes with nothing happening -
 a free model queued 7 min for the Orchestrator, Codex at its 5-hour limit answering every
 7-10 min - and Stop was the only way out. Now its Orchestrator's model, silent for
-WATCHED_SLOW_MINUTES, is asked about on one card: Keep waiting, or Stop and pick another model. Nobody answering, it waits; a sub-agent and a turn
-nobody watches are as before."""
+WATCHED_SLOW_MINUTES, is said in the chat on one line of KOLONİ's own (0.1.14: a card before, Keep
+waiting or Stop and pick another model). Nothing is stopped for it; a sub-agent and a turn nobody
+watches are as before."""
 
 import asyncio
 import threading
@@ -12,10 +13,10 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
+from app.agent import merge
 from app.agent.limits_mixin import WATCHED_SLOW_MINUTES
-from app.api.board import waiting_in
 from app.config import load_settings
-from app.db.models import Agent, BoardPost, Command, ToolCall, now
+from app.db.models import Agent, BoardPost, Command, Question, ToolCall, now
 from app.main import create_app
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
@@ -23,15 +24,15 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_lead_decides import fire
 from tests.test_parallel import now_snap, until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, spawn
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock, on_loop
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SLOW = WATCHED_SLOW_MINUTES * 60.0
-OPTIONS = ["Keep waiting", "Stop and pick another model"]
-ASKED = " Keep waiting, or stop this turn and pick another model?"
+# The card of before 0.1.14, as `_slow_asked` wrote it.
+OLD_CARD = "Codex · gpt-6-astra has not answered for 5 min. Keep waiting, or stop this turn and pick another model?"
+OLD_OPTIONS = ["Keep waiting", "Stop and pick another model"]
 
 
 def slow_timers(clock):
@@ -58,15 +59,20 @@ def who(snap):
 
 
 def nothing_left(runner):
-    assert not runner._slow_turns and not runner._answers and not runner._asks_aside
+    assert not runner._slow_turns and not runner._answers
 
 
-def on_board(client, cid):
-    """The chat's row of every chat's board, and what of it waits for the user."""
-    (row,) = [
-        c for c in client.get("/api/board").json()["conversations"] if c["conversation_id"] == cid
-    ]
-    return row, waiting_in(row)
+def said(who):
+    return f"No answer from {who} for 5 minutes - Stop ends the turn."
+
+
+def lines(snap):
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def told(client, cid):
+    """The chat, once KOLONİ's line is in it."""
+    return until(client, cid, lambda snap: lines(snap) and snap)
 
 
 async def held(event: threading.Event) -> None:
@@ -125,7 +131,7 @@ def at(cli, i):
 # --- a silent model --------------------------------------------------------------------------------
 
 
-def test_a_silent_orchestrator_is_asked_once_and_keep_waiting_waits_a_whole_limit_more(
+def test_a_silent_orchestrator_is_said_once_in_the_chat_and_nothing_is_stopped(
     make_client, wait_run, project_dir, gate
 ):
     client, _model = make_client([gate.step(text("done at last"))])
@@ -135,69 +141,21 @@ def test_a_silent_orchestrator_is_asked_once_and_keep_waiting_waits_a_whole_limi
     gate.wait_partial()
     (timer,) = armed(clock)
     fire(client, timer)
-    snap = until(client, cid, asked)
-    card = asked(snap)
-    assert card["question"] == f"{who(snap)} has not answered for 5 min.{ASKED}"
-    assert (card["options"], card["leave"], card["tool_call_id"]) == (OPTIONS, True, None)
-    assert snap["runs"][0]["status"] == "waiting_approval"
-    assert agent(snap, "Lead")["status"] == "running"  # (its model still at work: its place kept)
-    answer(client, card, "Keep waiting")
-    # no second card: its clock again, a whole limit
-    (again,) = slow_timers(clock)
-    assert timer.cancelled and again is not timer
-    snap = now_snap(client, cid)
-    assert [q["status"] for q in snap["questions"]] == ["answered"]
+    snap = told(client, cid)
+    assert lines(snap) == [said(who(snap))]
+    assert snap["questions"] == []  # (no card: nothing waits for the user)
     assert snap["runs"][0]["status"] == "running"
-    fire(client, again)  # (still no word: the next card counts both limits)
-    assert asked(until(client, cid, asked))["question"] == (
-        f"{who(snap)} has not answered for 10 min.{ASKED}"
-    )
+    assert agent(snap, "Lead")["status"] == "running"
+    assert slow_timers(clock) == [timer]  # (once a silence: no new clock till its model speaks)
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert sorted(q["status"] for q in snap["questions"]) == ["answered", "cancelled"]
+    assert lines(snap) == [said(who(snap))] and snap["questions"] == []
     assert not slow_timers(clock)
     nothing_left(runner)
 
 
-def test_its_card_waits_for_the_user_on_the_board_until_it_is_answered_or_closed(
-    make_client, wait_run, project_dir, gate
-):
-    # (live, 20 Nov 2026: while the card waited the board said the Lead "running" with no
-    # question - no toast, Ready said nothing waits, no mark in Chats: a card asked beside the
-    # model's work was not counted as asking)
-    client, _model = make_client([gate.step(text("done at last"))])
-    runner = client.app.state.runner
-    clock = runner.call_later = HeldClock()
-    cid, run_id = begin(client, project_dir)
-    gate.wait_partial()
-    fire(client, armed(clock)[0])
-    card = asked(until(client, cid, asked))
-    row, waits = on_board(client, cid)
-    (lead,) = [a for a in row["agents"] if a["name"] == "Lead"]
-    # (KOLONİ's own card about it, not its question: "Orchestrator waits for you", not "asks you")
-    assert (lead["status"], lead["questions"], lead["own_questions"], waits) == (
-        "waiting_approval",
-        1,
-        0,
-        1,
-    ), row
-    answer(client, card, "Keep waiting")
-    row, _ = once(lambda: (on := on_board(client, cid))[1] == 0 and on, "Keep waiting left it")
-    (lead,) = [a for a in row["agents"] if a["name"] == "Lead"]
-    assert (lead["status"], lead["questions"]) == ("running", 0), row
-    (again,) = slow_timers(clock)
-    fire(client, again)
-    until(client, cid, asked)
-    assert on_board(client, cid)[1] == 1
-    gate.release()  # (its model speaks first: the card is closed, nothing of it waits)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert on_board(client, cid)[1] == 0
-    nothing_left(runner)
-
-
-def test_words_from_the_model_start_its_clock_again_and_no_card_comes(
+def test_words_from_the_model_start_its_clock_again_and_nothing_is_said(
     make_client, wait_run, project_dir, gate
 ):
     client, _model = make_client([gate.step(text("done"), partial="Looking at it")])
@@ -211,7 +169,7 @@ def test_words_from_the_model_start_its_clock_again_and_no_card_comes(
     ]  # (set as it was asked, again at its words)
     gate.release()
     snap = wait_run(client, cid, run_id)
-    assert snap["questions"] == [] and not slow_timers(clock)
+    assert snap["questions"] == [] and lines(snap) == [] and not slow_timers(clock)
 
 
 def test_each_word_of_a_cli_session_starts_its_clock_again(settings_env, wait_run, project_dir):
@@ -236,7 +194,7 @@ def test_each_word_of_a_cli_session_starts_its_clock_again(settings_env, wait_ru
         client.__exit__(None, None, None)
 
 
-def test_a_wait_that_is_not_its_models_holds_the_clock_and_the_models_answer_closes_its_card(
+def test_a_wait_that_is_not_its_models_holds_the_clock_and_says_nothing(
     make_client, wait_run, project_dir, gate
 ):
     client, _model = make_client([gate.step(text("done"))])
@@ -287,45 +245,25 @@ def test_a_wait_that_is_not_its_models_holds_the_clock_and_the_models_answer_clo
             session.commit()
         (timer,) = armed(clock)
         fire(client, timer)
-        (again,) = slow_timers(clock)  # (set again, a whole limit; no card)
+        (again,) = slow_timers(clock)  # (set again, a whole limit; nothing said)
         assert timer.cancelled and again is not timer, wait.__name__
-        assert now_snap(client, cid)["questions"] == [], wait.__name__
+        assert lines(now_snap(client, cid)) == [], wait.__name__
         with runner._factory() as session:
             undone(session)
             session.commit()
     fire(client, armed(clock)[0])
-    card = asked(until(client, cid, asked))
-    assert card["question"].endswith(f"has not answered for 5 min.{ASKED}")
-    gate.release()  # (nobody answered; its model did)
+    told(client, cid)
+    gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [q["status"] for q in snap["questions"]] == ["cancelled"]  # (closed: not answered)
     # (and waits for nothing: neither the turn's note nor the next Lead is told it does)
     with runner._factory() as session:
         notes = session.scalars(select(BoardPost.content).where(BoardPost.run_id == run_id)).all()
-    assert not [note for note in notes if "has not answered" in note], notes
+    assert not [note for note in notes if "No answer from" in note], notes
     nothing_left(runner)
 
 
-def test_stop_while_its_card_waits_ends_the_turn_as_stop_does(
-    make_client, wait_run, project_dir, gate
-):
-    client, _model = make_client([gate.step(text("never said"))])
-    runner = client.app.state.runner
-    clock = runner.call_later = HeldClock()
-    cid, run_id = begin(client, project_dir)
-    gate.wait_partial()
-    fire(client, armed(clock)[0])
-    until(client, cid, asked)
-    assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "cancelled"
-    assert [q["status"] for q in snap["questions"]] == ["cancelled"]
-    assert agent(snap, "Lead")["status"] == "cancelled"
-    nothing_left(runner)
-
-
-def test_stop_and_pick_another_model_ends_the_turn_and_its_cli_and_says_what_to_do(
+def test_stop_after_the_line_ends_the_turn_and_its_cli_as_stop_does(
     settings_env, wait_run, project_dir
 ):
     client, cli = queued_app(settings_env, ["Looking"])
@@ -335,24 +273,47 @@ def test_stop_and_pick_another_model_ends_the_turn_and_its_cli_and_says_what_to_
         cid, run_id = begin(client, project_dir)
         at(cli, 0)
         fire(client, armed(clock)[0])
-        snap = until(client, cid, asked)
-        said = asked(snap)["question"].removesuffix(ASKED)
-        answer(client, asked(snap), "Stop and pick another model")
+        snap = told(client, cid)
+        assert lines(snap) == [said(who(snap))]
+        assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
         snap = wait_run(client, cid, run_id)
-        assert snap["runs"][0]["status"] == "cancelled" and cli.ended  # (its CLI ended, as at Stop)
+        assert snap["runs"][0]["status"] == "cancelled" and cli.ended
         assert agent(snap, "Lead")["status"] == "cancelled"
-        assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
-            f"You stopped this turn: {said} What it did so far is kept. To go on, pick another "
-            "model for the Orchestrator - in the chat's model picker, or on the Agents page where "
-            "the Orchestrator role has a model of its own - and send your message again."
-        ]
-        assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == [
-            "please check my greeting"
-        ]  # (the user's message is kept)
         nothing_left(runner)
     finally:
         cli.go[0].set()
         client.__exit__(None, None, None)
+
+
+def test_a_slow_card_stored_before_0_1_14_is_closed_by_the_restart_and_answers_nothing(
+    make_client, wait_run, project_dir
+):
+    # (a card of the old shape - no `kind`, its two options - still pending as the app stopped)
+    client, _model = make_client([text("done")])
+    runner = client.app.state.runner
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    with runner._factory() as session:
+        session.add(
+            Question(
+                run_id=run_id,
+                agent_id=agent(snap, "Lead")["id"],
+                question=OLD_CARD,
+                options=OLD_OPTIONS,
+                leave=True,
+                status="pending",
+            )
+        )
+        session.commit()
+    merge.recover_interrupted(runner._factory)
+    snap = now_snap(client, cid)
+    assert [(q["question"], q["status"]) for q in snap["questions"]] == [(OLD_CARD, "interrupted")]
+    (card,) = snap["questions"]
+    # Its answer now is refused like any card's that no longer waits: it stops nothing.
+    assert client.post(
+        f"/api/questions/{card['id']}/answer", json={"answer": OLD_OPTIONS[1]}, headers=OWN
+    ).status_code in (404, 409)
+    assert lines(now_snap(client, cid)) == []
 
 
 # --- where it is not -----------------------------------------------------------------------------

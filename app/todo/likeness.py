@@ -1,5 +1,5 @@
-"""Whether two To-do titles name the same work: the Scout's proposals and an agent's add_task are
-checked with it (`app.todo.backlog`)."""
+"""Whether two To-do titles name the same work: an agent's add_task is checked with it
+(`app.todo.backlog`)."""
 
 import re
 from types import SimpleNamespace

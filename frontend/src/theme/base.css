@@ -3190,13 +3190,6 @@ button.turn-name:hover {
   display: inline;
 }
 
-/* Narrower: the model's lead words go (its tooltip and its window still say them). */
-@container composer (max-width: 450px) {
-  .model-picker-lead {
-    display: none;
-  }
-}
-
 /* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips;
    Send and Queue too; the model on the line over the box is its arrow alone (its name in its tooltip); the other
    place a message could go takes less. The level's name always stays. */

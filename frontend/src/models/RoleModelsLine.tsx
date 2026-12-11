@@ -53,9 +53,8 @@ function Said({ group, all }: { group: Group; all: boolean }) {
   return <span>{`${group.label}: ${names.join(', ')}${more > 0 ? ` +${more}` : ''}`}</span>
 }
 
-/** The Orchestrator's part of the line: the pick's, its role's own, or chosen for each message. */
-function head(lead: RoleModel | undefined, auto: boolean): string {
-  if (auto) return 'The Orchestrator’s model is chosen for each message.'
+/** The Orchestrator's part of the line: the pick's, or its role's own. */
+function head(lead: RoleModel | undefined): string {
   if (lead && !lead.follows_chat) return `The Orchestrator runs on its role’s model, ${ownOf(lead)}.`
   return 'This model runs the Orchestrator.'
 }
@@ -76,13 +75,10 @@ function foldWords(groups: Group[], all: boolean): string | null {
  */
 export function RoleModelsLine({
   picked,
-  auto,
   onRoleModels,
 }: {
   /** The model picked in the panel now, saved or not. */
   picked: string
-  /** Orchestrator model: automatic is ticked. */
-  auto: boolean
   onRoleModels?: () => Promise<RoleModel[]>
 }) {
   const [rows, setRows] = useState<RoleModel[] | null>(null)
@@ -98,9 +94,8 @@ export function RoleModelsLine({
   const fold = foldWords(groups, all)
   return (
     <div className="muted cmd-approval-note role-models-line">
-      Applies from the next turn. {head(lead, auto)}
-      {together &&
-        (lead?.follows_chat && !auto ? ' Agents run on this model too.' : ' Agents run on the model picked here.')}
+      Applies from the next turn. {head(lead)}
+      {together && (lead?.follows_chat ? ' Agents run on this model too.' : ' Agents run on the model picked here.')}
       {groups.length > 0 && (
         <>
           {' '}

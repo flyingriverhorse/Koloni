@@ -96,51 +96,36 @@ test('a sub-agent the Lead gave a tier says why that tier, not a model’s guess
   expect(screen.queryByText(/guess/)).not.toBeInTheDocument()
 })
 
-test('who was asked how hard the message is is said with the guess - and, when nothing came of the question, in a sentence of the app’s own', async () => {
-  const GUESS = 'hard: the failure only shows under load'
-  const NOTHING =
-    'automatic: Fast · quick was asked, and nothing came of it (no answer to go by, or no model of the tier it said) - the Orchestrator’s model is what it would be without the question'
-  const asked = { provider_name: 'Fast', model_id: 'quick' }
-  const state = (chosen_why: string | null) =>
-    convState({
-      runs: [run('r', 'running')],
-      agents: [
-        agent('r', 'running', {
-          id: 'lead',
-          provider_name: 'Local',
-          model_id: 'big-model',
-          chosen_why,
-          asked_how_hard: asked,
-        }),
-      ],
+test('a lead whose tier’s first model was passed over, or a plan turn’s that stepped down, says why its model, in its reason', async () => {
+  for (const why of [
+    'Local was not answering when last looked at: the next balanced model', // (its role on a tier)
+    'Claude Code is past its plan’s share: one tier lower, balanced', // (a plan turn, stepped down)
+  ]) {
+    const state = convState({
+      runs: [run('r', 'completed')],
+      agents: [agent('r', 'completed', { id: 'lead', provider_name: 'Local', model_id: 'big-model', chosen_why: why })],
       messages: [userMessage('r', 'find it')],
     })
+    const view = render(
+      <AgentWindow state={state} agentId="lead" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+    )
+    expect(await modelIn('Agent window')).toHaveTextContent(`big-model · why this model: “${why}”`)
+    expect(screen.queryByText(/guess/)).not.toBeInTheDocument()
+    view.unmount()
+  }
+})
 
-  // the answer was read: the guess, and whose it is
-  let view = render(
-    <AgentWindow
-      state={state(GUESS)}
-      agentId="lead"
-      onClose={() => {}}
-      onOpenChange={() => {}}
-      onSelectAgent={() => {}}
-    />,
+test('a lead from before 0.1.14 whose model followed the message keeps its guess, said as a fast model’s', async () => {
+  const GUESS = 'hard: the failure only shows under load'
+  const state = convState({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed', { id: 'lead', provider_name: 'Local', model_id: 'big-model', chosen_why: GUESS })],
+    messages: [userMessage('r', 'find it')],
+  })
+  render(
+    <AgentWindow state={state} agentId="lead" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
   )
-  expect(await modelIn('Agent window')).toHaveTextContent(`big-model · automatic, by Fast · quick’s guess: “${GUESS}”`)
-  view.unmount()
-
-  // somebody was asked and there is no guess to show: said, so that a question paid for every turn is not unseen
-  view = render(
-    <AgentWindow
-      state={state(null)}
-      agentId="lead"
-      onClose={() => {}}
-      onOpenChange={() => {}}
-      onSelectAgent={() => {}}
-    />,
-  )
-  expect(await modelIn('Agent window')).toHaveTextContent(`big-model · ${NOTHING}`)
-  expect(screen.queryByText(/guess/)).not.toBeInTheDocument()
+  expect(await modelIn('Agent window')).toHaveTextContent(`big-model · automatic, by a fast model’s guess: “${GUESS}”`)
 })
 
 // Claude Code working natively, with two sub-agents of its own: one it named a model for, one it did not.

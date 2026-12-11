@@ -470,8 +470,7 @@ export function settleChecks(
 /**
  * In a turn with no recipe (the owner's, 9 Dec: joined to nothing): in place of the dotted line down from the Orchestrator, an
  * arrow into the box from each agent of the turn drawn whose files it checked - none known, from the Orchestrator's own agents
- * that worked, else from the Orchestrator -; where it stands under the Orchestrator, the Scout's line goes on from it, not
- * behind it. Nothing comes after it: no Ready for you in such a turn.
+ * that worked, else from the Orchestrator -. Nothing comes after it: no Ready for you in such a turn.
  */
 function intoPlainBox(state: ConvState, run: Run, checks: GraphNode, nodes: GraphNode[], edges: GraphEdge[]) {
   const data = checks.data as ChecksData
@@ -490,10 +489,6 @@ function intoPlainBox(state: ConvState, run: Run, checks: GraphNode, nodes: Grap
       : [`agent:${data.leadId}`]
   const active = Boolean(data.running) || data.loop?.tone === 'run'
   for (const one of from) edges.push({ id: `${one}>${checks.id}`, source: one, target: checks.id, active })
-  const scout = edges.find(e => e.po && e.target === `po:${run.id}` && e.source === `agent:${data.leadId}`)
-  // (Under the Orchestrator - none of its agents beside it, no box of looks right of it -: the layout's `checksUnder`.)
-  if (scout && !own.length && !data.loop)
-    Object.assign(scout, { id: `${checks.id}>${scout.target}`, source: checks.id })
 }
 
 /**

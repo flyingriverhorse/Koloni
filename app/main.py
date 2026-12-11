@@ -520,7 +520,7 @@ def create_app(
     # one wrote (`approve_plan`), by their chat's id: its level is not raised while one is open.
     app.state.from_no_page = {}
     app.state.runner = AgentRunner(settings, factory, app.state.bus, app.state.providers, executors)
-    app.state.clock = Clock(factory, app.state.bus, app.state.runner, day.day_note)
+    app.state.clock = Clock(factory, app.state.bus, app.state.runner)
     app.state.local_server = LocalServer(
         settings.runtime_root, settings.local_server, settings.nvidia_smi
     )

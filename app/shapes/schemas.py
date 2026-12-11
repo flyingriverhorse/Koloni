@@ -404,8 +404,6 @@ class ConversationOut(Out):
     permission_mode: PermissionMode
     provider_id: str | None
     model_id: str | None
-    # The lead's model is chosen each turn by how hard a fast model says the message is.
-    lead_auto: bool
     # Each new message starts with a plan turn the user approves first.
     plan_first: bool
     # Test and review changes, for this chat; None: the project's After a change.
@@ -460,7 +458,6 @@ class NewChatIn(BaseModel):
 
     permission_mode: PermissionMode | None = None
     plan_first: bool | None = None
-    lead_auto: bool | None = None
     # As a chat's own choice (`ConversationPatch`): a null provider is the Models page's first.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
@@ -519,7 +516,6 @@ class ConversationPatch(BaseModel):
     # Sent as null to go back to the default; left out to keep what is chosen.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
-    lead_auto: bool | None = None
     plan_first: bool | None = None
     # Left out: kept as it is. Null: the project's After a change.
     after_change: ChatAfterChange | None = None
@@ -556,31 +552,6 @@ class PlanOut(BaseModel):
     picked: str | None = None  # the candidate whose plan the user picked (`candidates_plans`)
 
 
-class PoDropped(BaseModel):
-    title: str
-    why: str
-
-
-class PoOut(BaseModel):
-    """The Scout's one request after a turn (`PoMixin`): the model asked, whether it
-    was heard out and what it spent (None: not said), how many of its proposals went on the
-    To-do list, and why each other was dropped - never its answer nor words the turn did not
-    say. `note`: why its answer proposed nothing it could read."""
-
-    provider_name: str | None
-    model_id: str | None
-    heard: bool
-    input_tokens: int | None = None
-    output_tokens: int | None = None
-    proposed: int = 0
-    dropped: list[PoDropped] = []
-    # Dropped past those listed (`backlog.PROPOSE_MOST` * 3), counted only.
-    dropped_more: int = 0
-    note: str | None = None
-    # At Full auto: how many of them the Lead added for the user; None where it did not decide.
-    lead_added: int | None = None
-
-
 class RunOut(Out):
     """One turn (run) as the API gives it."""
 
@@ -614,8 +585,6 @@ class RunOut(Out):
     by_user: bool
     # The chat's teams as this turn left them; None: no team ran, or from before this was kept.
     teams: list[ChatTeamOut] | None = None
-    # The Scout's request after the turn; None where it was not asked.
-    po: PoOut | None = None
 
 
 class CompareChoice(BaseModel):
@@ -1597,16 +1566,11 @@ class AgentOut(Out):
     # The agent that opened it picked this model from the team guide.
     chosen: bool
     # Why, in that agent's own words (one sentence): to be shown as its words, not as
-    # KOLONİ's. None where the model was no pick, and where nobody gave a reason. On a
-    # lead (which nobody opened): how hard a fast model said the message is, where the
-    # conversation has its lead's model follow that ("hard: ...") - a model's guess.
+    # KOLONİ's. None where the model was no pick, and where nobody gave a reason. (On a lead
+    # before 0.1.14: how hard a fast model said the message was - "hard: ...", a guess.)
     chosen_why: str | None
     # The tier the user gave the model it was opened on; None where it has none.
     tier: Tier | None
-    # A lead whose model follows the message: who was asked how hard it is. With no
-    # `chosen_why` beside it, nothing came of the question and the lead ran where it
-    # otherwise would. None: nobody was asked (and for a lead from before this).
-    asked_how_hard: AskedModel | None
     role_name: str
     name: str
     tools: list[str]
@@ -3241,9 +3205,6 @@ class RoleModelOut(BaseModel):
     # Asked for too: how many tokens that model reads at most, as its provider says it
     # (Anthropic's Models API, llama-server's `/props`); None: unknown, or not asked for.
     context_window: int | None = None
-    # On the Lead's row, where the conversation has its lead's model follow the message:
-    # who would be asked how hard a message is now. None there: nobody would be.
-    asks_how_hard: AskedModel | None
 
 
 class ProviderModel(BaseModel):
@@ -4255,7 +4216,8 @@ class BacklogTaskOut(Out):
     stuck: str | None = None
     # Doing, its turn waiting for the user's word now (`backlog.waiting`): the list's only.
     waiting: bool = False
-    # Proposed by the Scout at a turn's end (`BacklogTask.po`); None: not its.
+    # Proposed by the Scout at a turn's end (before 0.1.14), or by add_task with words that read
+    # like orders (`BacklogTask.po`); None: neither.
     po: "BacklogPoOut | None" = None
     # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
     proposed_in: str | None = None
@@ -4277,9 +4239,13 @@ class BacklogTaskOut(Out):
 
 
 class BacklogPoOut(BaseModel):
-    chat: str
-    # The words of the turn's record the proposal came from.
-    why: str
+    """A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 - still shown,
+    and still the user's to add, OK or change - or one an agent proposed with add_task whose words
+    read like orders (`injection` alone)."""
+
+    chat: str | None = None
+    # The words of the turn's record the Scout's proposal came from; None: not the Scout's.
+    why: str | None = None
     # At Full auto, the Lead's word on it and why; `seen`: the user's OK of that word.
     lead: Literal["add", "no"] | None = None
     lead_why: str | None = None

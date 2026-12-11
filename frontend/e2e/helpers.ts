@@ -33,8 +33,6 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
 /** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
 const APP = new Set([
   'lead_work',
-  'suggest_tasks',
-  'suggest_tier',
   'full_auto_judge',
   'judge_words',
   'judge_risky',
@@ -64,12 +62,10 @@ const APP = new Set([
   'search_order',
   'search_agy',
   'notify_desktop',
-  'day_note_at',
   'new_chat_mode',
   'new_chat_plan_first',
   'new_chat_provider_id',
   'new_chat_model_id',
-  'new_chat_lead_auto',
 ])
 
 /** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
@@ -100,8 +96,6 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
  *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   judge_words: false,
   disposable_deletes: false,
   longest_command: 0,
@@ -133,8 +127,6 @@ const APP_DEFAULTS = {
   search_url: '',
   search_order: 'builtin',
   search_agy: false,
-  // (the summary's time first: with the desktop off it has nowhere to go)
-  day_note_at: null,
   notify_desktop: false,
   // (Kanıtlı bitiş: the specs written before it count the commands and cards of turns that change files; its own sets it.)
   after_change: 'nothing',
@@ -152,7 +144,6 @@ const APP_DEFAULTS = {
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
-  new_chat_lead_auto: false,
 }
 
 /**

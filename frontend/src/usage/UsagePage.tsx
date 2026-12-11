@@ -384,10 +384,8 @@ export function UsagePage({
           Tokens as the agents’ models reported them, for work started in the period. What an agent sent is the sum of
           its steps, and every step sends the whole conversation again. Nothing is estimated: what was not reported
           shows as “–”, and an agent from before totals were kept has no total of what it sent. “≥” means part of a
-          total was not reported. Where a conversation has “Orchestrator model: automatic”, the question asked for each
-          message counts as one more agent, under the model that was asked. What KOLONİ asks a model outside any message
-          (the day in words, a recipe’s draft, an expert’s guide, a Check that runs a CLI) shows as “KOLONİ itself”, in
-          the totals and in KOLONİ’s budget.
+          total was not reported. What KOLONİ asks a model outside any message (the day in words, a recipe’s draft, an
+          expert’s guide, a Check that runs a CLI) shows as “KOLONİ itself”, in the totals and in KOLONİ’s budget.
         </p>
       </HowItWorks>
       {error && (

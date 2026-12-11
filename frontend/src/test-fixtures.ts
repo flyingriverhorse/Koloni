@@ -25,8 +25,6 @@ import type { ConvState } from './state/applyEvent'
  *  Notifications). */
 export const appSettings: AppSettings = {
   lead_work: 'delegates',
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   full_auto_check: 'ask',
   full_auto_judge: true,
   judge_words: false,
@@ -60,12 +58,10 @@ export const appSettings: AppSettings = {
   search_order: 'builtin',
   search_agy: false,
   notify_desktop: false,
-  day_note_at: null,
   new_chat_mode: 'ask',
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
-  new_chat_lead_auto: false,
 }
 
 export const conversation: Conversation = {
@@ -75,7 +71,6 @@ export const conversation: Conversation = {
   permission_mode: 'ask',
   provider_id: null,
   model_id: null,
-  lead_auto: false,
   plan_first: false,
   after_change: null,
   page_scripts: false,
@@ -279,7 +274,6 @@ export function agent(runId: string, status: Agent['status'] = 'running', over: 
     chosen: false,
     chosen_why: null,
     tier: null,
-    asked_how_hard: null,
     role_name: 'Lead',
     name: over.role_name ?? 'Lead',
     tools: ['list_dir', 'read_file', 'search', 'write_file', 'edit_file', 'run_command'],

@@ -411,12 +411,12 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   useApp.setState({ conv: null })
   useSettings.setState({ settings: appSettings }) // (read: the level a new chat starts at is known)
   await useApp.getState().send('hello')
-  // (a message's own chat starts as the box shows: Settings' level, Plan first and automatic, read)
+  // (a message's own chat starts as the box shows: Settings' level and Plan first, read)
   expect(posted).toEqual([
     '{"project_id":"p"}',
     '{"project_id":"q"}',
     '{"project_id":null}',
-    '{"project_id":null,"permission_mode":"ask","plan_first":false,"lead_auto":false}',
+    '{"project_id":null,"permission_mode":"ask","plan_first":false}',
   ])
 })
 

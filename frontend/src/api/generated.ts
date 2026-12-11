@@ -536,7 +536,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Task
-         * @description Delete a task; a Scout's proposal that was never worked on counts as turned down.
+         * @description Delete a task.
          */
         delete: operations["delete_task_api_backlog__task_id__delete"];
         options?: never;
@@ -4909,8 +4909,7 @@ export interface paths {
          *     now in this conversation (without one: in a new one), where that comes from, and the
          *     providers an agent may pick for it instead - with what stands in the way of either
          *     now, in the words an agent that asks for it is told. Read off `would_run`, which is
-         *     what `spawn_agent` acts on. And, where the conversation has its lead's model follow
-         *     the message, whom the Lead's question would go to (`asked_how_hard`). `levels`: also
+         *     what `spawn_agent` acts on. `levels`: also
          *     the levels each model takes and its window (`_levels`), asked once per client and all
          *     at once.
          */
@@ -5883,7 +5882,6 @@ export interface components {
         };
         /** AgentOut */
         AgentOut: {
-            asked_how_hard: components["schemas"]["AskedModel"] | null;
             /** Cache Read Tokens */
             cache_read_tokens: number | null;
             /** Cache Write Tokens */
@@ -6115,8 +6113,6 @@ export interface components {
             check_kinds: {
                 [key: string]: boolean;
             };
-            /** Day Note At */
-            day_note_at: string | null;
             /** Discussion Budget */
             discussion_budget: number | null;
             /** Disposable Deletes */
@@ -6154,8 +6150,6 @@ export interface components {
             max_agents: number | null;
             /** Monthly Budget */
             monthly_budget: number | null;
-            /** New Chat Lead Auto */
-            new_chat_lead_auto: boolean;
             /**
              * New Chat Mode
              * @enum {string}
@@ -6201,13 +6195,6 @@ export interface components {
             spawn_max_parallel: number;
             /** Stronger Model */
             stronger_model: boolean;
-            /** Suggest Tasks */
-            suggest_tasks: boolean;
-            /**
-             * Suggest Tier
-             * @enum {string}
-             */
-            suggest_tier: "fast" | "balanced" | "strongest";
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
@@ -6219,7 +6206,7 @@ export interface components {
         /**
          * AppSettingsPatch
          * @description Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-         *     budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+         *     budget, the search address; fix rounds: until it passes) and is refused
          *     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
          *     not have is refused (422).
          */
@@ -6238,8 +6225,6 @@ export interface components {
             check_kinds?: {
                 [key: string]: boolean;
             } | null;
-            /** Day Note At */
-            day_note_at?: string | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
             /** Disposable Deletes */
@@ -6266,8 +6251,6 @@ export interface components {
             max_agents?: number | null;
             /** Monthly Budget */
             monthly_budget?: number | null;
-            /** New Chat Lead Auto */
-            new_chat_lead_auto?: boolean | null;
             /** New Chat Mode */
             new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
             /** New Chat Model Id */
@@ -6294,10 +6277,6 @@ export interface components {
             spawn_max_parallel?: number | null;
             /** Stronger Model */
             stronger_model?: boolean | null;
-            /** Suggest Tasks */
-            suggest_tasks?: boolean | null;
-            /** Suggest Tier */
-            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
             /** Turn Token Limit */
             turn_token_limit?: number | null;
             /** When Away */
@@ -6739,10 +6718,15 @@ export interface components {
             /** Shown Level */
             shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
-        /** BacklogPoOut */
+        /**
+         * BacklogPoOut
+         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 - still shown,
+         *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
+         *     read like orders (`injection` alone).
+         */
         BacklogPoOut: {
             /** Chat */
-            chat: string;
+            chat?: string | null;
             /**
              * Injection
              * @default []
@@ -6758,7 +6742,7 @@ export interface components {
              */
             seen: boolean;
             /** Why */
-            why: string;
+            why?: string | null;
         };
         /**
          * BacklogTaskIn
@@ -7606,8 +7590,6 @@ export interface components {
          * @description A new chat: as `NewChatIn`, and the folder (`project_id`) it is made in; none: plain.
          */
         ConversationIn: {
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7642,8 +7624,6 @@ export interface components {
             id: string;
             /** Kept */
             kept: boolean;
-            /** Lead Auto */
-            lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7697,8 +7677,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Lead Auto */
-            lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7748,8 +7726,6 @@ export interface components {
             also_in?: string[] | null;
             /** Archived */
             archived?: boolean | null;
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -10612,8 +10588,6 @@ export interface components {
          *     elsewhere only what narrows is taken (`conversations._made`).
          */
         NewChatIn: {
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -11038,51 +11012,6 @@ export interface components {
             state: "written" | "out" | "none" | "failed" | "stopped" | "refused";
             /** Text */
             text?: string | null;
-        };
-        /** PoDropped */
-        PoDropped: {
-            /** Title */
-            title: string;
-            /** Why */
-            why: string;
-        };
-        /**
-         * PoOut
-         * @description The Scout's one request after a turn (`PoMixin`): the model asked, whether it
-         *     was heard out and what it spent (None: not said), how many of its proposals went on the
-         *     To-do list, and why each other was dropped - never its answer nor words the turn did not
-         *     say. `note`: why its answer proposed nothing it could read.
-         */
-        PoOut: {
-            /**
-             * Dropped
-             * @default []
-             */
-            dropped: components["schemas"]["PoDropped"][];
-            /**
-             * Dropped More
-             * @default 0
-             */
-            dropped_more: number;
-            /** Heard */
-            heard: boolean;
-            /** Input Tokens */
-            input_tokens?: number | null;
-            /** Lead Added */
-            lead_added?: number | null;
-            /** Model Id */
-            model_id: string | null;
-            /** Note */
-            note?: string | null;
-            /** Output Tokens */
-            output_tokens?: number | null;
-            /**
-             * Proposed
-             * @default 0
-             */
-            proposed: number;
-            /** Provider Name */
-            provider_name: string | null;
         };
         /**
          * PostMessageOut
@@ -12206,7 +12135,6 @@ export interface components {
          * @description What an agent of a role would run on now, and what may be picked for it.
          */
         RoleModelOut: {
-            asks_how_hard: components["schemas"]["AskedModel"] | null;
             /** Cannot Pick */
             cannot_pick: {
                 [key: string]: string;
@@ -12501,7 +12429,6 @@ export interface components {
             plan: components["schemas"]["PlanOut"] | null;
             /** Plan Turn */
             plan_turn: boolean;
-            po?: components["schemas"]["PoOut"] | null;
             /** Started At */
             started_at: string | null;
             /**

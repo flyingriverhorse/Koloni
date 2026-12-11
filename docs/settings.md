@@ -31,12 +31,12 @@ its sections, always in this order:
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | Who changes the files, the language agents answer in, the follow-up tasks; under **More**, when a long context is summarised, the Advisor model, new preferences from your words, experimental features and your slash commands. |
+| **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the Advisor model, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
 | **When the work is done** | What KOLONİ checks after a change, how far failing work goes back, the git commit; under **More**, the checks by kind of work and how many test runs go at once. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, the unattended limits and the steps an agent may take. |
 | **Memory and web** | Noting what the work found, and where a web search asks; under **More**, how much knowledge reads at most. |
-| **Notifications** | Desktop notifications and the day's summary. |
+| **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
 
@@ -132,14 +132,13 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 ## How agents work
 
 "Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: who changes
-the files, the language agents answer in, the Scout's follow-up tasks, and what a new chat starts with. The teams and
+the files, the language agents answer in, and what a new chat starts with. The teams and
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
 |---|---|
 | **Who changes the files** | **Orchestrator delegates the work**: it plans, asks and checks; sub-agents change the files. **Orchestrator decides**: a small change (one or two files, a few lines) it makes itself, bigger work goes to a sub-agent. **Orchestrator does it itself**: it changes the files itself, and may still hand a part to a sub-agent. |
 | **Answer in** | The language the agents write in, in every project. **Auto** means the language you write in. Pick one from the list (English, Türkçe, Deutsch, Español, Français, Italiano, Português) or type another. KOLONİ's own screens stay in English. |
-| **Suggest follow-up tasks after each turn** | On by default. After a turn that did something, the Scout - the role that looks for what is left - proposes at most three [follow-up tasks](automation/todo.md#follow-up-tasks) for the To-do list; they wait for your **Add to To-do**, **Edit** or **Not wanted**. One small model request per such turn, made once the turn is over, and at Full auto in a turn you started one more for the Orchestrator's decision. **Follow-up tasks from** picks the tier: **Fast tier** (the default), **Balanced tier** or **Strongest tier**. |
 
 ### A new chat starts with
 
@@ -155,7 +154,6 @@ pick, at once ([Permissions](use/permissions.md)).
 | **Permission level** | **Ask before changes** (the default), **Auto-edit files** or **Full auto** - see [Permissions](use/permissions.md). At Full auto the row says "Commands run on this machine without asking. In every chat you start." - and, where **After a change** (When the work is done) is Nothing, "Full auto with no checks: nothing checks this chat's changes", as the level's menu does. A chat KOLONİ opens itself - To-do's **Do in chat** and **Plan it in a chat** - starts at Ask before changes whatever this says; so does a chat asked for by a request that does not come from KOLONİ's own page (an agent's command against its address). A job while you're away takes the level of the chat you went away from ([While you're away](automation/overnight.md)). |
 | **Plan first** | Off by default. On: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. A chat with no folder keeps the switch, and plans once it is moved into a folder. |
 | **Model** | **Models page's first (now: …)** (the default): the first provider on the Models page, and the model it runs on. Or one of each switched-on provider's models. A choice that cannot be used now - its provider deleted or switched off, that model switched off on the Models page, or a model its provider does not run with (with **Never run a model that is not on this list**, one not on its list; an Anthropic provider with no model named) - stays chosen and says so, and a new chat starts on the Models page's first. |
-| **Orchestrator model: automatic** | Off by default. On: the Orchestrator's model is chosen for each message by how hard it is - one more request for each message you send ([Orchestrator model: automatic](models/tiers.md#orchestrator-model-automatic)). With no model of that tier, nothing is asked, and the Orchestrator runs where it otherwise would. |
 
 ### More { #how-agents-work-more }
 
@@ -297,7 +295,7 @@ Under **More**:
 
 ## Notifications
 
-Its sentence says whether a desktop notification shows and when the day's summary comes. Since 0.1.11 it is one
+Its sentence says whether a desktop notification shows. Since 0.1.11 it is one
 switch for every project: on, agents in every project's chats have the notify tool, and KOLONİ's own notices - a chat
 waiting for you, the budget, a sub-agent done, the Orchestrator going round in circles - come from chats with no folder
 too, titled "KOLONİ" (with the project's name where the chat has a folder).
@@ -305,7 +303,6 @@ too, titled "KOLONİ" (with the project's name where the chat has a folder).
 | Setting | What it does |
 |---|---|
 | **Show a desktop notification** | On Windows; on macOS (terminal-notifier where it is installed, else the system's own); on a Linux desktop with `notify-send`. Greyed out where none is there. Where an agent's notifications go, and what KOLONİ tells you while you are away; off, agents have no notify tool. At most 6 a minute for one chat. |
-| **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary of each project that had a turn that day - one notification a project, titled with its name: Usage's Today numbers for the project as text, counted from the record; no model is asked. A project with no turn that day gets none. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
 
 ## Voice
 

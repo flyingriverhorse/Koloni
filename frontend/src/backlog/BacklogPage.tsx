@@ -443,7 +443,7 @@ function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Pr
         name: `Proposed task: ${task.title}`,
         // (Who proposed it is known only as "an agent", but for the Scout's at a turn's end, with the words it came from.)
         line: [
-          task.po
+          task.po?.why
             ? `Proposed by the Scout, from: “${task.po.why}”`
             : task.created_by === 'agent' && 'Proposed by an agent',
           // (As a text that read like orders is told everywhere: the rule, never the text - here the task is the text.)

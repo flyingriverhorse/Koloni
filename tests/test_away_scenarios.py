@@ -1121,7 +1121,7 @@ def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_d
         return made.json()["id"]
 
     mine, second = provider("Mine"), provider("Second")
-    chose = {"plan_first": True, "lead_auto": True, "provider_id": mine, "model_id": "mine"}
+    chose = {"plan_first": True, "provider_id": mine, "model_id": "mine"}
     assert client.patch(f"/api/conversations/{cid}", json=chose).status_code == 200
     set_settings(
         client,
@@ -1129,7 +1129,6 @@ def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_d
         new_chat_plan_first=False,
         new_chat_provider_id=second,
         new_chat_model_id="big",
-        new_chat_lead_auto=False,
     )
     assert go_away(client, cid).status_code == 200
     (job,) = ended(client, pid)["jobs"]
@@ -1140,5 +1139,4 @@ def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_d
         chat["plan_first"],
         chat["provider_id"],
         chat["model_id"],
-        chat["lead_auto"],
-    ) == ("auto_edit", True, mine, "mine", True)
+    ) == ("auto_edit", True, mine, "mine")

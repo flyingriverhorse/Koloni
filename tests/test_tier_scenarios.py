@@ -3,8 +3,8 @@ the code.
 
 The user says of a model how strong it is (fast / balanced / strongest). A role can then
 ask for a tier instead of one model; an agent that opens a sub-agent can say the job is
-hard or easy, which moves it one tier, with its reason on the card; a conversation can have
-its lead's model chosen by how hard the message is; and when an agent could not finish, its
+hard or easy, which moves it one tier, with its reason on the card (a conversation's lead
+chosen by how hard the message is went in 0.1.14); and when an agent could not finish, its
 opener is told which model is one tier up. Nothing is chosen from a model without a tier.
 
 Slice 81b changed what an opener says: a `tier` for the job (with why) in place of easy / hard,
@@ -161,52 +161,6 @@ def test_an_easy_job_at_the_lowest_tier_stays_where_it_is(team, wait_run, projec
     coder = snap["agents"][1]
     assert (coder["provider_name"], coder["chosen"]) == ("Fast", False)
     assert ("Fast", "quick") in team.asked and ("Fast", "deep") not in team.asked
-
-
-# --- the lead's own model, by how hard the message is ---------------------------------------
-
-
-@pytest.mark.parametrize(
-    "said, runs_on, on_default, on_fast",
-    [
-        ("hard: the failure only shows under load", ("Local", "big-model"), 1, 1),
-        ("easy: a one-line answer", ("Fast", "quick"), 0, 2),
-        ("banana", ("Local", None), 1, 1),  # unreadable: the conversation's own model
-    ],
-)
-def test_a_leads_model_can_follow_how_hard_the_message_is(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-    said,
-    runs_on,
-    on_default,
-    on_fast,
-):
-    client, default, fast = team([text("the lead answers")], [text(said), text("the lead answers")])
-    tiered(team, client)
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    lead = snap["agents"][0]
-    assert lead["provider_name"] == runs_on[0]
-    if runs_on[1]:
-        assert runs_on in team.asked  # asked for by the name of its tier's model
-    # the first thing the fast model was asked is how hard the message is - with no tools
-    assert (len(default.calls), len(fast.calls)) == (on_default, on_fast)
-    assert not fast.tool_args[0]
-    if said == "banana":
-        assert lead["chosen_why"] is None
-    else:
-        assert said.split(":")[0] in lead["chosen_why"]
-
-
-def test_without_the_setting_nobody_is_asked_how_hard_it_is(team, wait_run, project_dir):  # noqa: F811
-    client, default, fast = team([text("the lead answers")])
-    tiered(team, client)
-    cid, run_id = begin(client, project_dir)
-    wait_run(client, cid, run_id)
-    assert fast.calls == [] and len(default.calls) == 1
 
 
 # --- one tier up, said to the opener --------------------------------------------------------

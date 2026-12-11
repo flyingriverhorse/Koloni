@@ -16,13 +16,12 @@ from app.shapes.schemas import (
     Out,
     PermissionMode,
     SpawnApproval,
-    Tier,
     WhenAway,
 )
 
 # The most a Longest command may be set to, in minutes: a day.
 LONGEST_MINUTES = 1440
-# What may be none - no limit, until it passes, no summary, no search address, a new chat's model
+# What may be none - no limit, until it passes, no search address, a new chat's model
 # (the Models page's first; the provider's default) - GET says null: a null in a PATCH takes it
 # away.
 NULL_CLEARS = frozenset(
@@ -31,7 +30,6 @@ NULL_CLEARS = frozenset(
         "turn_token_limit",
         "max_agents",
         "discussion_budget",
-        "day_note_at",
         "fix_rounds",
         "search_url",
         "new_chat_provider_id",
@@ -45,10 +43,8 @@ class AppSettingsOut(Out):
     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
     starts with."""
 
-    # How agents work: who changes the files; the Scout's follow-up tasks after a turn, its tier.
+    # How agents work: who changes the files.
     lead_work: LeadWork
-    suggest_tasks: bool
-    suggest_tier: Tier
     # When you're asked: Full auto's judge, its box for your words, its "risky"; the old
     # choice "judge" lets the box work unmeasured (`judge.words_on`) - read only.
     full_auto_check: FullAutoCheck
@@ -103,22 +99,19 @@ class AppSettingsOut(Out):
     search_url: str | None
     search_order: Literal["builtin", "cli"]
     search_agy: bool
-    # Notifications: an agent's shown on the user's desktop; the local time ("HH:MM") each
-    # project's day summary is sent at (None: never).
+    # Notifications: an agent's shown on the user's desktop.
     notify_desktop: bool
-    day_note_at: str | None
-    # A new chat starts with: its level, Plan first, its model (null: the Models page's
-    # first; a provider gone since stays, as the Judge model's) and "Orchestrator model: automatic".
+    # A new chat starts with: its level, Plan first and its model (null: the Models page's
+    # first; a provider gone since stays, as the Judge model's).
     new_chat_mode: PermissionMode
     new_chat_plan_first: bool
     new_chat_provider_id: str | None
     new_chat_model_id: str | None
-    new_chat_lead_auto: bool
 
 
 class AppSettingsPatch(BaseModel):
     """Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-    budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+    budget, the search address; fix rounds: until it passes) and is refused
     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
     not have is refused (422)."""
 
@@ -141,8 +134,6 @@ class AppSettingsPatch(BaseModel):
         return data
 
     lead_work: LeadWork | None = None
-    suggest_tasks: bool | None = None
-    suggest_tier: Tier | None = None
     full_auto_judge: bool | None = None
     judge_words: bool | None = None
     judge_risky: JudgeRisky | None = None
@@ -183,15 +174,12 @@ class AppSettingsPatch(BaseModel):
     search_agy: bool | None = None
     # On only where this machine shows desktop notifications (`web.has_desktop`).
     notify_desktop: bool | None = None
-    # "HH:MM" by the local clock; only with notify_desktop on (it is sent as one).
-    day_note_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     new_chat_mode: PermissionMode | None = None
     new_chat_plan_first: bool | None = None
     # A provider that is there (or the one saved); null: the Models page's first (its model too).
     new_chat_provider_id: str | None = Field(default=None, max_length=32)
     # A model name as a chat's (`providers._model`), only with a provider; null: its default.
     new_chat_model_id: str | None = Field(default=None, max_length=200)
-    new_chat_lead_auto: bool | None = None
 
 
 # What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their

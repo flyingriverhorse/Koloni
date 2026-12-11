@@ -224,8 +224,6 @@ def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: 
         return
     if body.permission_mode is not None:
         conversation.permission_mode = body.permission_mode
-    if body.lead_auto is not None:
-        conversation.lead_auto = body.lead_auto
     if "lead_effort" in body.model_fields_set:
         conversation.lead_effort = body.lead_effort
     apply_choice(session, conversation, body)  # (refused as a chat's own choice is: no chat)
@@ -759,10 +757,6 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
     """Apply the Lead model switch, Plan first, After change and page scripts of a patch. The
     Lead model switch and After change need the app's own page either way; Plan first only to
     turn it off, page scripts only to turn them on."""
-    if body.lead_auto is not None:
-        # Which model leads each turn, as the chat's model: the user's, from the app's own page.
-        require_own_origin(request)
-        conversation.lead_auto = body.lead_auto
     if body.plan_first is not None:
         if conversation.plan_first and not body.plan_first:
             # Off, the next turns act unplanned: leave given, as a level raised is - the

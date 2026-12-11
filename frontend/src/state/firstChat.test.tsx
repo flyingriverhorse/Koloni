@@ -57,8 +57,8 @@ function held() {
   return { answer, go }
 }
 
-/** What the box shows of Settings' Plan first and automatic (`appSettings`'), sent with a first chat. */
-const SHOWN = { plan_first: false, lead_auto: false }
+/** What the box shows of Settings' Plan first (`appSettings`'), sent with a first chat. */
+const SHOWN = { plan_first: false }
 const made = () => asked.filter(([request]) => request === 'POST /api/conversations').map(([, body]) => body)
 /** The level each message posted carried: what the box showed as Send was pressed. */
 const carried = () => asked.filter(([request]) => request.endsWith('/messages')).map(([, body]) => body?.shown_level)
@@ -580,13 +580,13 @@ for (const [status, said] of [
     expect(useApp.getState().drafts['new in p'] ?? '').toBe('')
   })
 
-test('with no chat open the box’s Plan first and automatic go with the first chat as shown - Settings changed elsewhere since', async () => {
+test('with no chat open the box’s Plan first goes with the first chat as shown - Settings changed elsewhere since', async () => {
   useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'ask', new_chat_plan_first: true } })
-  settings = { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: false, new_chat_lead_auto: true }
+  settings = { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: false }
   render(<ChatPanel />)
   await write('do it')
   await waitFor(() => expect(posted).toHaveLength(1))
-  expect(made()).toEqual([{ project_id: 'p', permission_mode: 'ask', plan_first: true, lead_auto: false }])
+  expect(made()).toEqual([{ project_id: 'p', permission_mode: 'ask', plan_first: true }])
 })
 
 test('words written before the first chat go with it into its box when a level picked makes it', async () => {

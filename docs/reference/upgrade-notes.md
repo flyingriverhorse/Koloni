@@ -73,6 +73,31 @@ its copy ([A stronger model](../use/checked.md#a-stronger-model)).
 
 0.1.14 has no migration: the database is not changed.
 
+**The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
+are gone; a chip you hid in this browser shows again ([step limits](../agents/step-limits.md)).
+
+**A silent Orchestrator model is said, not asked about.** After 5 minutes with no word, a line in the
+chat says so; the **Keep waiting** / **Stop and pick another model** card is gone. Press **Stop** to end
+the turn. A card of that kind still open as you upgrade is closed by the restart
+([step limits](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
+
+**No day's summary at a set hour.** Settings › Notifications › **Send the day's summary at** is gone: no
+desktop notification of the day comes any more. Read the day on Usage › **Today** instead. A time you set
+stays in the database, unread; nothing else changes ([Usage](../money/usage.md#the-usage-page)).
+
+**Orchestrator model: automatic is gone.** A chat that had it on - and Settings' **A new chat starts with**
+where it was ticked - now runs its Orchestrator on the chat's picked model (the Orchestrator role's own model
+where it has one; with nothing picked, the Models page's first). No "how hard" request is made per message any
+more. A script that sends `new_chat_lead_auto` to `PATCH /api/settings` is refused (422); `lead_auto` sent
+with a chat is ignored
+([the Orchestrator's model](../models/tiers.md#the-orchestrators-model)).
+
+**No follow-up request after each turn.** Settings › How agents work › **Suggest follow-up tasks after each
+turn** and **Follow-up tasks from** are gone (a value you set is kept in the database, read by nothing): the
+Orchestrator proposes what is left with `add_task`, which waits for your **Add to To-do**. Proposals the
+Scout made before still wait for you; the canvas no longer draws a Scout box under a turn
+([Follow-up tasks](../automation/todo.md#follow-up-tasks)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it

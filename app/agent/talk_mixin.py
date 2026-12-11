@@ -77,6 +77,9 @@ if TYPE_CHECKING:
 Turn = tuple[list[set[str]], dict[str, str | None]]
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
+# add_task's words scanned for orders (`injection.scan`), and where the warning says they were.
+PROPOSAL_WORDS = ("title", "detail", "criteria")
+WHERE = "a task proposed for the To-do list"
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
 SENT_WHILE_IT_WORKS = (
@@ -1275,17 +1278,27 @@ class TalkMixin:
     def _backlog(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """read_backlog, add_task, change_task or assess_task on the backlog of the
         conversation's project (`app.todo.backlog`, whose functions bear the tools' names)."""
+        # A proposal whose words read like orders is marked on its row, and the user warned.
+        orders = (
+            injection.scan("\n".join(str(args.get(key) or "") for key in PROPOSAL_WORDS))
+            if name == "add_task"
+            else []
+        )
         with self._factory() as session:
             try:
                 project_id = backlog.project_of(session, ctx.cid)
                 said = (
-                    backlog.add_task(session, project_id, args, ctx.cid)
+                    backlog.add_task(session, project_id, args, ctx.cid, orders)
                     if (name == "add_task")
                     else getattr(backlog, name)(session, project_id, args)
                 )
             except backlog.Refused as exc:
                 raise ToolError(str(exc)) from None
             session.commit()
+        if orders:
+            injection.warn(
+                self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", WHERE
+            )
         if name != "read_backlog":
             announce(self._factory, self.bus, project_id, "backlog.changed")
         return said

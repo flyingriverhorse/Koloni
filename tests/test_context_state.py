@@ -291,10 +291,8 @@ def test_the_summary_after_a_turn_goes_to_the_model_the_lead_ran_on(
     project_dir,  # noqa: F811
 ):
     # The conversation's model has nothing to say: the lead runs on the fast one it was given.
-    client, default, fast = team(
-        [], [text("easy: a look"), *FULL_AT_THE_END, text("SUMMARY: hello.py prints hi")]
-    )
-    tiered(team, client)
+    client, default, fast = team([], [*FULL_AT_THE_END, text("SUMMARY: hello.py prints hi")])
+    _local, fast_id = tiered(team, client)
     plain = fast.stream_step
 
     async def asked(model_id, messages, tools, on_delta, on_thinking=None, **_more):
@@ -303,7 +301,9 @@ def test_the_summary_after_a_turn_goes_to_the_model_the_lead_ran_on(
     fast.stream_step = asked  # (a summary says how much it may write)
     lead_role = f"/api/roles/{role_id(client, 'Lead')}"
     assert client.patch(lead_role, json={"context_window": 1000}).status_code == 200
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_auto=True)
+    cid, run_id = begin(
+        client, project_dir, mode="full_auto", provider_id=fast_id, model_id="quick"
+    )
     wait_run(client, cid, run_id)
     first = until(client, cid, lambda snap: snap["agents"][0]["summarised"] == 2)["agents"][0]
     assert default.calls == [] and first["provider_name"] == "Fast"

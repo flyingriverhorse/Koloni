@@ -490,11 +490,7 @@ def test_the_summariser_is_given_what_was_said_and_what_changed_and_nothing_a_to
     lead, coder = snap["agents"]
     assert (used["Local"]["agents"], used["Local"]["input_tokens"]) == (2, 5 * 5)
     assert (lead["output_tokens"], coder["output_tokens"]) == (2 + 2 + 3, 2 + 3)
-    assert (lead["status"], lead["asked_how_hard"], lead["provider_name"]) == (
-        "completed",
-        None,
-        "Local",
-    )
+    assert (lead["status"], lead["provider_name"]) == ("completed", "Local")
     with client.app.state.session_factory() as session:
         (own,) = session.scalars(select(OwnRequest))
         assert (own.run_id, own.agent_id, own.provider_name, own.cut_short) == (

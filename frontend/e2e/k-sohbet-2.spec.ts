@@ -217,7 +217,6 @@ test('over the box a long model name gives way after the facts and before what i
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong-with-a-long-name')
-  await page.getByLabel(/Orchestrator model: automatic/).check()
   await chat.getByRole('button', { name: 'Use this model' }).click()
   await level(page, 'full_auto')
   await page.getByLabel('Message', { exact: true }).fill('run slow.py')

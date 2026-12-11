@@ -76,7 +76,6 @@ import {
   DiscussionNode,
   FilesNode,
   PlanNode,
-  PoNode,
   ReadyNode,
   RequestNode,
   RoundNode,
@@ -117,7 +116,6 @@ const nodeTypes = {
   agent: AgentNode,
   discussion: DiscussionNode,
   plan: PlanNode,
-  po: PoNode,
   checks: ChecksNode,
   judge: JudgeNode,
   look: LookNode,
@@ -258,8 +256,8 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
 }
 
 /**
- * An approved plan's line straight down to the Lead under it, a message's to its plan under it, or the Lead's to the
- * Scout under the turn: a relation, not a flow - no arrow, no tab stop, nothing read out.
+ * An approved plan's line straight down to the Lead under it, a message's to its plan under it, or the Lead's down to
+ * its Checks node: a relation, not a flow - no arrow, no tab stop, nothing read out.
  */
 const planLine = (e: GraphEdge): Edge => ({
   id: e.id,
@@ -900,7 +898,6 @@ export function CanvasView({
       chips,
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
-      openTodo: () => onOpenNode?.('backlog', ''),
     }),
     [onOpenNode, onOpenList, onStopTeam, onFinishTeam, chips, gate],
   )

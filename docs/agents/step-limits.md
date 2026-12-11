@@ -96,8 +96,7 @@ repeating; from the third same message, that is on the agent's record, where its
 From the third repeat the agent's box on the canvas shows a chip of what was counted - "3× same result",
 "3× same error" or "3× same message" -, with its sentence under the pointer ("it wrote the same message 3 times with
 nothing new between"). Click it for its panel: what it was counted from, and either "Its work was stopped for it: it
-went round in circles." or "Nothing was stopped for it." **Snooze 10 min** and **It's fine** hide the chip for 10
-and 30 minutes, **Don't show for this agent** for good - in this browser only.
+went round in circles." or "Nothing was stopped for it." The chip cannot be hidden: it is a fact on the agent's record.
 
 A CLI working with its own tools (**Native**) is counted where its calls are on record, but stopped
 only where it calls one of KOLONİ's tools: between those KOLONİ cannot reach it.
@@ -276,25 +275,18 @@ What neither the loop guard nor this clock sees:
 ### When the Orchestrator's model is slow to answer
 
 In a turn you started, when the Orchestrator's model has said nothing for 5 minutes while it was
-asked - no words, no call - a card under the turn asks you:
+asked - no words, no call - KOLONİ says so once, on a line of its own in the chat:
 
-> Codex · gpt-6-astra has not answered for 5 min. Keep waiting, or stop this turn and pick another
-> model?
+> No answer from Codex · gpt-6-astra for 5 minutes - Stop ends the turn.
 
-Time on a tool (a sub-agent, a command) or on another card that waits for you does not count.
+Time on a tool (a sub-agent, a command) or on a card that waits for you does not count. Nothing is
+stopped and nothing waits for you: the turn goes on as soon as the model answers. To end it, press
+**Stop**; to go on with another model, pick it in the chat's model picker (or give the Orchestrator
+role a model of its own, see [A role's model](../models/tiers.md#a-roles-model)) and send your message
+again.
 
-While it waits, the card counts as waiting for you outside its chat too: on Work's Ready for you, as a
-mark on the chat in the Chats list, and in a note in the corner ("Orchestrator waits for you").
-
-- **Keep waiting**: the turn waits on; the next card comes only after another 5 minutes with no word.
-- **Stop and pick another model**: the turn ends as at **Stop**, what it did kept, and KOLONİ's line
-  says to pick another model for the Orchestrator and send your message again: in the chat's model
-  picker, or on the Agents page where the Orchestrator role has a model of its own (see
-  [A role's model](../models/tiers.md#a-roles-model)).
-- No answer: it keeps waiting. The card closes by itself once the model answers.
-
-A sub-agent has no such card (one whose provider fails is moved to the next model of its tier), and
-a turn nobody watches is as above.
+A sub-agent has no such line (one whose provider fails is moved to the next model of its tier), nor
+does a turn nobody watches.
 
 ## At the limit
 

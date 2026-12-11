@@ -154,12 +154,9 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 const WHERE: [string | RegExp, string][] = [
   ['Who changes the files', 'How agents work'], // # This project › How agents work
   ['Answer in', 'How agents work'], // # The app › Agents
-  [/^Suggest follow-up tasks after each turn/, 'How agents work'],
-  ['Follow-up tasks from', 'How agents work'],
   ['Permission level', 'How agents work'], // A new chat starts with (0.1.11, slice 4)
   [/^Plan first/, 'How agents work'],
   ['Model', 'How agents work'],
-  [/^Orchestrator model: automatic/, 'How agents work'],
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
@@ -202,7 +199,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Knowledge reads at most (files)', 'Memory and web'], // under More; # The app › Agents
   ['Knowledge reads at most (MB)', 'Memory and web'], // under More; # The app › Agents
   [/^Show a desktop notification/, 'Notifications'],
-  ['Send the day’s summary at', 'Notifications'],
   [/^Whole answer/, 'Voice'],
   [/^Short summary/, 'Voice'],
   ['Dictation language', 'Voice'],

@@ -9,12 +9,12 @@ This project and The app are gone). See [Settings](../settings.md).
 
 | Section | Settings |
 |---|---|
-| **How agents work** | Who changes the files · Answer in · Permission level · Plan first · Model · Orchestrator model: automatic · Suggest follow-up tasks after each turn · Follow-up tasks from · Summarise a long context at (%) · Advisor model · New preferences from your words · Show experimental features · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
+| **How agents work** | Who changes the files · Answer in · Permission level · Plan first · Model · Summarise a long context at (%) · Advisor model · New preferences from your words · Show experimental features · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
 | **When you're asked** | Full auto's judge · It also lets a delete or a push run when a line you saved names it · Judge model · When you're away · Opening a sub-agent · When the judge finds a command risky · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
 | **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · Check by kind of work · KOLONİ's test runs at once · Test processes per run |
 | **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · An unattended turn runs at most (hours) · Steps an agent may take |
 | **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
-| **Notifications** | Show a desktop notification · Send the day's summary at |
+| **Notifications** | Show a desktop notification |
 
 Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor
 model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
@@ -63,7 +63,7 @@ asks for something else, **Use them** / **Not now**.
 ## Next to the message box
 
 On the line over the box: the model button (**Provider**, **Model name**, **Thinking**, on GitHub
-Copilot's `fusion` **Routing**, **Orchestrator model: automatic**) and **☾ Away** (a chat with
+Copilot's `fusion` **Routing**) and **☾ Away** (a chat with
 a folder). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**,
 **Plan first** and **Test and review changes**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
 topic** and **More** (**Candidates**, **Evolve**) - no settings (in a chat with no folder, ⚙ beside the folder button opens

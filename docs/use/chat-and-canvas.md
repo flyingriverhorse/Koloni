@@ -9,7 +9,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 [![A turn's life: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded, and the Scout's follow-up tasks after the answer](../diagrams/turn.svg)](../diagrams/turn.svg)
 
-*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder, and the [Scout](../automation/todo.md#follow-up-tasks) after it.*
+*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram still shows the Scout's follow-up tasks after the answer, which are gone since 0.1.14: the Orchestrator proposes what is left with [add_task](../automation/todo.md#follow-up-tasks).)*
 
 ## The chat
 
@@ -76,7 +76,7 @@ unread and how many things wait for you.
   +2 · gpt-6.1-sol: Debugger · haiku: Researcher" - grouped by model, three groups shown and **+N more** for the
   rest; where every agent is on the chat's model, "Agents run on this model too." Roles on the chat's model (**As the
   chat**, or on its provider with no model of their own) show the model you are choosing, a role that cannot run
-  there says why, and an Orchestrator on its role's own model, or on **Orchestrator model: automatic**, is
+  there says why, and an Orchestrator on its role's own model is
   said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While a turn runs, the line says what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the
@@ -237,15 +237,6 @@ own, outside every frame. A member's dotted line
 runs from its team's frame to the lane; the legend calls it "A member's line to its discussion:
 with no team, from the members under it round the right of their column and in at its side, with an
 arrow; between teams, from its frame to the lane".
-
-Where the **Scout** - the role that looks for what is left after each turn - was asked, a small
-**Scout** box stands under the turn,
-on a dashed line down from the Orchestrator - from the [Checks](checked.md#on-the-canvas) node, where that
-stands between them. It shows the model asked, how many tasks it proposed and
-dropped ("2 proposed · 1 dropped"), at Full auto how many the Orchestrator added ("Orchestrator added
-1"), its tokens ("–" where not reported) and **To-do →**. Click it for why each one was dropped; a double
-click, or **To-do →**, opens Work's To-do tab. A turn where it was not asked has no such box. The legend
-has a row for its dashed line. See [Follow-up tasks](../automation/todo.md#follow-up-tasks).
 
 A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to

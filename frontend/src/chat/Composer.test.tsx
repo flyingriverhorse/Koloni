@@ -137,16 +137,15 @@ test('the model on the status line over the box, New topic under it, 📎 first 
     default_model: 'gpt-6-luna',
     models: [],
   } as unknown as Provider
-  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} leadAuto onSave={vi.fn()} />
+  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} onSave={vi.fn()} />
   render(<Composer {...props} model={model} topic={{ title: 'Fix the greeting' }} />)
-  const whole = 'Orchestrator: automatic · Copilot · gpt-6-luna'
+  const whole = 'Copilot · gpt-6-luna'
   const button = screen.getByRole('button', { name: `Model: ${whole}` })
   expect(button).toHaveAttribute('title', expect.stringMatching(new RegExp(`^${whole}: `)))
-  // shown model first; the provider and the lead are the parts that give way
+  // shown model first; the provider is the part that gives way
   const label = button.querySelector('.model-picker-label')!
-  expect(label).toHaveTextContent('gpt-6-luna · Copilot · Orchestrator: automatic')
+  expect(label).toHaveTextContent('gpt-6-luna · Copilot')
   expect(label.querySelector('.model-picker-provider')).toHaveTextContent('· Copilot')
-  expect(label.querySelector('.model-picker-lead')).toHaveTextContent('· Orchestrator: automatic')
   expect(button.closest('.composer-status')).not.toBeNull()
   const [below, bar] = ['.composer-below', '.composer-bar'].map(at => document.querySelector<HTMLElement>(at)!)
   expect(within(below).getByRole('button', { name: 'New topic' })).toBeInTheDocument()
@@ -930,7 +929,7 @@ test('/model opens the model’s window while a turn runs too', async () => {
     default_model: 'gpt-6-luna',
     models: [],
   } as unknown as Provider
-  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} leadAuto onSave={vi.fn()} />
+  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} onSave={vi.fn()} />
   useApp.setState({ conv: convState({ runs: [run('r')], agents: [agent('r')] }), projectId: 'p' })
   render(<Composer {...props} scope="c" running model={model} />)
   expect(document.querySelector('.composer-status-running')).not.toBeNull()

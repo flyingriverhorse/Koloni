@@ -51,7 +51,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
-import { loadSettings, useSettings } from './state/settings'
+import { loadSettings } from './state/settings'
 import { useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -181,7 +181,6 @@ export function App() {
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
   const budget = useApp(s => s.budget)
-  const appSettings = useSettings(s => s.settings)
   // The plans' windows near their limit, from the top bar's readings: the toasts say each once.
   const [near, setNear] = useState<Near[]>([])
   const backlog = useApp(s => s.backlog)
@@ -931,7 +930,6 @@ export function App() {
           <TodayView
             key={project.id}
             currentId={conv?.conversation.id ?? null}
-            noteAt={appSettings?.day_note_at ?? null}
             onLoad={useApp.getState().day}
             onWords={useApp.getState().dayWords}
             onOpenTurn={async (id, runId) => {
@@ -1112,8 +1110,6 @@ export function App() {
             if (kind === 'agent') useApp.getState().openAgentWindow(refId)
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)
             if (kind === 'memory') setView('memory')
-            // (The Scout's node, opened, or its To-do →.)
-            if (kind === 'po' || kind === 'backlog') openTodo()
           }}
           onOpenList={() => useApp.getState().showReady(true)}
           onStopTeam={useApp.getState().stopTeam}

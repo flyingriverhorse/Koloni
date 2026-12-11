@@ -220,7 +220,6 @@ class QuestionsMixin:
         ids: list[str] | None = None,
         kind: str | None = None,
         tell: bool = True,
-        aside: bool = True,
     ) -> tuple[str, str]:
         """Put a question to the user and wait, however long, for the answer. `leave`:
         the question is KOLONİ's own - may a tool run - and not the agent's; the record
@@ -228,9 +227,7 @@ class QuestionsMixin:
         `kind`: what KOLONİ marks the question as; the Orchestrator may answer a kind of
         `DECIDES` or `FULL_AUTO_CARDS`, when `_decide_after` says; None, or any other, waits for
         the user. `tell`: False where the caller tells the desktop
-        itself (`_users_word`). `call_id` None: a card of the turn's own, under no call.
-        `aside` False: asked beside the agent's work, which goes on and keeps its place (its
-        model is slow), as `_spawn_word` waits for an opener that went on."""
+        itself (`_users_word`). `call_id` None: a card of the turn's own, under no call."""
         text, options = plan_question(args)
         with self._factory() as session:
             question = Question(
@@ -295,11 +292,7 @@ class QuestionsMixin:
             question_id,
         )
         try:
-            answer = await (
-                self._users_word(ctx, future, heard, tell=tell)
-                if aside
-                else self._heard_aside(ctx, future, heard, tell)
-            )
+            answer = await self._users_word(ctx, future, heard, tell=tell)
         finally:
             stand_down()
             self._answers.pop(question_id, None)
@@ -341,31 +334,6 @@ class QuestionsMixin:
             payload = question_out(question)
         self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
         return True
-
-    async def _heard_aside(
-        self: "AgentRunner",
-        ctx: Ctx,
-        asked: asyncio.Future[str],
-        heard: Callable[[str, bool], None],
-        tell: bool,
-    ) -> str:
-        """Wait for the word on a question `_ask_user` asked beside the agent's work, on record as
-        soon as it is there: no place given up or taken back, no "waiting" on its row, as
-        `_users_word` has. It still waits for the user wherever that is counted (`asking`: the
-        board, its toast, Ready)."""
-        if tell:
-            self._tell_waits(ctx, asked)
-        agent_id = ctx.agent_id
-        self._asks_aside[agent_id] = self._asks_aside.get(agent_id, 0) + 1
-        try:
-            word = await asked
-        finally:
-            if (left := self._asks_aside[agent_id] - 1) > 0:
-                self._asks_aside[agent_id] = left
-            else:
-                del self._asks_aside[agent_id]
-        heard(word, False)
-        return word
 
     def _lead_may_answer(
         self: "AgentRunner",

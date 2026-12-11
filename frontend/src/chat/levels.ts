@@ -83,7 +83,7 @@ export const judgeWordsOf = (settings: AppSettings | null | undefined): JudgeWor
   !settings?.judge_words ? 'off' : wordsMeasured(settings) ? 'on' : 'unmeasured'
 
 /** A chat's level (null: before the first chat, not known yet), Plan first and model. */
-export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id' | 'lead_auto'> & {
+export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'> & {
   permission_mode: PermissionMode | null
 }
 
@@ -103,6 +103,5 @@ export function startOf(chat: Conversation | undefined, app: AppSettings | null)
     plan_first: app?.new_chat_plan_first ?? false,
     provider_id: app?.new_chat_provider_id ?? null,
     model_id: app?.new_chat_model_id ?? null,
-    lead_auto: app?.new_chat_lead_auto ?? false,
   }
 }

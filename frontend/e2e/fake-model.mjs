@@ -377,7 +377,7 @@ function nextStep(all, tools = [], model = '') {
   if (String(messages[0].content).startsWith("You are given a software project's day"))
     return say('A day of one change. Nothing failed.')
   // tuval-kontrol-dongusu (the guide's pictures): a change KOLONİ's Reviewer holds every time (`loopedStep`).
-  // (Not a question asked of the side - how hard, a summary: those are answered below as for any turn.)
+  // (Not a question asked of the side - a summary: those are answered below as for any turn.)
   if (
     !String(messages[0].content).startsWith('You are asked one thing') &&
     messages.some(m => m.role === 'user' && /\bk-dongu\b/.test(String(m.content)))
@@ -439,11 +439,6 @@ function nextStep(all, tools = [], model = '') {
     return say(
       '- cart85b.ts: the click handler waits for the banner → Coder\n- shot85b.png: kept as context\n- stripe.com/docs: not read yet',
     )
-  }
-  // Asked how hard a message is (a conversation whose lead's model follows it): one word,
-  // a colon and one sentence - and nothing of the message is carried out.
-  if (String(messages[0].content).startsWith('You are asked one thing: how hard')) {
-    return say(/everything/i.test(String(last.content)) ? 'hard: it touches the whole project' : 'easy: a greeting')
   }
   // 0.1.11, the Orchestrator's git tool (k-source-control): what changed, then stage, commit and push - one action
   // a step, whatever each was answered. (Not a question asked of the side, not a sub-agent.)

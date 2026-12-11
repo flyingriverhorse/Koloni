@@ -45,15 +45,10 @@ export type NodeKind =
   | 'away'
   // The user's (4 Nov): an earlier round of a step in a team's frame, as one line - its agents under it once opened.
   | 'round'
-  // The Scout, asked once the turn ended (the user's, 7 Nov): under its Lead, only where it was asked.
-  | 'po'
   // Kanıtlı bitiş (plan decision 12): KOLONİ's own checks after the Orchestrator's work (`checksNode`).
   | 'checks'
   | 'judge' // 0.1.12: the Judge asked at a pick of a step's candidates (`judgeNode`).
   | 'look' // 0.1.12: the Reviewer's look before a pick, at one candidate (`lookNode`).
-
-/** The Scout's request after a turn, as it was recorded (`Run.po`). */
-export type PoData = NonNullable<Run['po']>
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -251,7 +246,6 @@ export interface GraphNode {
     | SharedData
     | Record<string, never>
     | PlanData
-    | PoData
     | ChecksData
     | JudgeData
     | LookData
@@ -303,7 +297,7 @@ export interface GraphEdge {
    * to its plan: not a flow - one short straight dashed line.
    */
   plan?: boolean
-  /** With `plan`: from the Lead down to the Scout asked as its turn ended - the same line, dashed its own way. */
+  /** With `plan`: from the Lead (or a recipe's end) down to its Checks node - the same line, dashed its own way. */
   po?: boolean
 }
 
@@ -793,7 +787,6 @@ export function deriveGraph(
     const requestId = `request:${turn}`
     const attached = requestNodes(state, run, request, turn, requestId, nodes, edges)
     approvedPlan(state, run, nodes, edges)
-    assistantPo(state, run, nodes, edges)
 
     // A chat team's recipe run in this turn (slice 84b-2): its frame comes before the agents in it (`foldGraph`). As
     // the turn left it (B-107).
@@ -1005,45 +998,6 @@ function approvedPlan(state: ConvState, run: Run, nodes: GraphNode[], edges: Gra
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
   if (lead)
     edges.push({ id: `${id}>agent:${lead.id}`, source: id, target: `agent:${lead.id}`, active: false, plan: true })
-}
-
-/** The Scout asked once the turn ended (`Run.po`): small, under the turn's Lead, on a dashed line down from it. None where it was not asked. */
-function assistantPo(state: ConvState, run: Run, nodes: GraphNode[], edges: GraphEdge[]) {
-  const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
-  if (!run.po || !lead) return
-  const id = `po:${run.id}`
-  nodes.push({ id, kind: 'po', runId: run.id, refId: run.id, data: run.po })
-  edges.push({
-    id: `agent:${lead.id}>${id}`,
-    source: `agent:${lead.id}`,
-    target: id,
-    active: false,
-    plan: true,
-    po: true,
-  })
-}
-
-/** What the Scout is, where it shows (its box's hover, its panel): its name does not say it. */
-export const SCOUT_DOES =
-  'The Scout looks for what is left after each turn and suggests follow-up tasks for the To-do list.'
-
-/** What came of the Scout's request, counted - "2 proposed · 1 dropped · Orchestrator added 1" - or that it was not heard out. */
-export function poSaid(po: PoData): string {
-  if (!po.heard) return 'Sent, not heard out'
-  const dropped = po.dropped.length + po.dropped_more
-  return [
-    `${po.proposed} proposed`,
-    dropped > 0 && `${dropped} dropped`,
-    typeof po.lead_added === 'number' && `Orchestrator added ${po.lead_added}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/** What it spent, as the canvas says tokens: "– tokens" where it said nothing - never 0. */
-export function poTokens(po: PoData): string {
-  const told = [po.input_tokens, po.output_tokens].filter(n => typeof n === 'number')
-  return tokensLine({ tokens: told.length ? told.reduce((sum, n) => sum + n, 0) : null, unreported: told.length < 2 })
 }
 
 /** One agent of a turn: its box, the line from whoever opened it, and what it did, in its box. */

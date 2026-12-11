@@ -19,8 +19,6 @@ APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_ha
 # the test here (`set_settings` sends those).
 APP_SETTINGS = {
     "lead_work",
-    "suggest_tasks",
-    "suggest_tier",
     "full_auto_judge",
     "judge_words",
     "judge_risky",
@@ -51,7 +49,6 @@ FROM_PROJECT = {
     "search_order",
     "search_agy",
     "notify_desktop",
-    "day_note_at",
 }
 
 
@@ -69,7 +66,7 @@ OWN_ONLY = {
     "PATCH": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|projects)/[^/]+"),
     "DELETE": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|allowed-commands)/[^/]+"),
 }
-CHAT_OWN = {"provider_id", "model_id", "lead_auto"}
+CHAT_OWN = {"provider_id", "model_id"}
 OWN = {"Origin": "http://127.0.0.1:8790"}
 # What a test of the refusal sends: no origin at all - not even the page's (`request`).
 NO_ORIGIN = {"Origin": None}

@@ -97,12 +97,9 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong')
-  await page.getByLabel(/Orchestrator model: automatic/).check()
   await snap('2-picker')
   await chat.getByRole('button', { name: 'Use this model' }).click()
-  await expect(
-    chat.getByRole('button', { name: /^Model: Orchestrator: automatic · Local · fake-strong/ }),
-  ).toBeVisible()
+  await expect(chat.getByRole('button', { name: /^Model: Local · fake-strong/ })).toBeVisible()
   await snap('1-composer')
   await more(page)
   await snap('2-more')
@@ -183,17 +180,16 @@ for (const theme of ['light', 'dark'] as const) {
 
 // --- what the screenshots show, held to ---------------------------------------------------------
 
-/** The conversation's model given a long name: a provider, a model, and the lead's following the message. */
+/** The conversation's model given a name: a provider and a model. */
 async function longModelName(page: Page) {
   const chat = page.getByRole('region', { name: 'Chat' })
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong')
-  await page.getByLabel(/Orchestrator model: automatic/).check()
   await chat.getByRole('button', { name: 'Use this model' }).click()
   // (Saved, its panel is gone: until then the box in it is one more thing with "message" in its name.)
   await expect(page.getByLabel('Provider')).toHaveCount(0)
-  return chat.getByRole('button', { name: 'Model: Orchestrator: automatic · Local · fake-strong', exact: true })
+  return chat.getByRole('button', { name: 'Model: Local · fake-strong', exact: true })
 }
 
 /** Whether a page (or the document under it) scrolls sideways. */
@@ -238,8 +234,8 @@ test('the row under the message box reads whole, and the model opens its panel i
 
     // The model's button, on the line over the message box (0.1.5), says the model first: where the chat is narrow it is
     // its arrow alone, and its tooltip says all of it.
-    await expect(model.locator('.model-picker-label')).toHaveText('fake-strong · Local · Orchestrator: automatic')
-    await expect(model).toHaveAttribute('title', /^Orchestrator: automatic · Local · fake-strong: /)
+    await expect(model.locator('.model-picker-label')).toHaveText('fake-strong · Local')
+    await expect(model).toHaveAttribute('title', /^Local · fake-strong: /)
     // A chat with a folder has no settings of its own under the box (0.1.11): Settings is on the rail.
     await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveCount(0)
     // The model stands over how far the conversation may go and Send, which share the box's row; More is under the box.
@@ -670,17 +666,9 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
   page,
 }) => {
   await openFreshConversation(page)
-  const chat = page.getByRole('region', { name: 'Chat' })
 
   // A box whose note has a hint is named as it was before - by all of the note, and not by the hint's button.
-  await chat.getByRole('button', { name: /^Model: / }).click()
-  await expect(chat.getByRole('form', { name: 'Model for this conversation' })).toBeVisible()
-  const [auto] = await readOut(page, /^Orchestrator model: automatic/)
-  expect(auto.name).toMatch(
-    /^Orchestrator model: automatic One more request for each message you send: .* asked how hard it is\. It overrides the Orchestrator role’s own model and tier\. The Orchestrator then runs .* else the model above\.$/,
-  )
-  expect(auto.name).not.toContain('About this')
-  await page.keyboard.press('Escape')
+  // (Its first example, "Orchestrator model: automatic" in the model's panel, is gone since 0.1.14.)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   // (0.1.11: the section list and the shown section's form - one list)
   const settings = page.getByRole('region', { name: 'Settings' })

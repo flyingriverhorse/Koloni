@@ -5,7 +5,6 @@ import {
   ChatsCircle,
   Clock,
   FileText,
-  Lightbulb,
   ListChecks,
   MagnifyingGlass,
   Moon,
@@ -35,10 +34,6 @@ import {
   type DiscussionData,
   type GroupData,
   type PlanData,
-  type PoData,
-  poSaid,
-  poTokens,
-  SCOUT_DOES,
   type ReadyData,
   type RequestData,
   type RoundData,
@@ -234,39 +229,6 @@ export function PlanNode({ data, selected }: NodeProps<Node<PlanData & Record<st
       unused="both"
     >
       <div className="node-said">{data.by ?? 'Only reads; nothing changes before you approve.'}</div>
-    </Card>
-  )
-}
-
-/** The Scout asked once the turn ended (the user's, 7 Nov): what came of it, what it spent, the way to the To-do list. A click opens why each one dropped was dropped. */
-export function PoNode({ data, selected }: NodeProps<Node<PoData & Record<string, unknown>>>) {
-  const { openTodo } = useContext(NodeActions)
-  return (
-    // (Its line comes straight down into its top.)
-    <Card
-      icon={<Lightbulb size={13} />}
-      title="Scout"
-      tip={SCOUT_DOES}
-      label={data.model_id ?? 'model not known'}
-      selected={selected}
-      unused="both"
-    >
-      <div className="node-line" style={data.heard ? undefined : { color: 'var(--warn)' }}>
-        {poSaid(data)}
-      </div>
-      <div className="node-meta mono">
-        {poTokens(data)}{' '}
-        <button
-          type="button"
-          className="link-btn nodrag"
-          onClick={event => {
-            event.stopPropagation() // (the To-do page, not the panel)
-            openTodo?.()
-          }}
-        >
-          To-do →
-        </button>
-      </div>
     </Card>
   )
 }
@@ -700,8 +662,8 @@ const toneOf = (status: AgentData['status']): Tone =>
       : 'idle'
 
 /** An agent's state line, in its state's colour; what was counted of its calls first, so that its state is what gets cut off. */
-function StateLine({ id, data, said }: { id: string; data: AgentData; said: string }) {
-  const sign = data.sign && <SignChip agentId={id.replace(/^agent:/, '')} sign={data.sign} stopped={data.signStopped} />
+function StateLine({ data, said }: { data: AgentData; said: string }) {
+  const sign = data.sign && <SignChip sign={data.sign} stopped={data.signStopped} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
   return (
     <div className="node-line mono" title={data.asks || said}>
@@ -757,7 +719,7 @@ function AgentCard({ id, data, selected }: AgentProps) {
       <div className="node-body">
         {/* Its state's colour, as everywhere; its dot blinks while it is at work. Waiting for your answer, what it asks is
             under the pointer. */}
-        <StateLine id={id} data={data} said={said} />
+        <StateLine data={data} said={said} />
         {/* Cut short on a narrow card ("picked by KOLONİ, on the Judg…"): whole under the pointer. */}
         {counted && (
           <div className="node-meta mono" title={counted}>

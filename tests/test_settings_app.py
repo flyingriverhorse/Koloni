@@ -3,22 +3,16 @@ asked, When the work is done, Limits and money, Memory and web and Notifications
 project and chat - `GET` / `PATCH /api/settings`, changed from the app's own page only, checked as
 a project's were; every open chat is told."""
 
-from datetime import date, timedelta
-
 import pytest
 from pydantic import ValidationError
 
 import app.toolbox.web
-from app.db.models import Project, now
 from app.db.settings_models import app_settings
-from app.nights.clock import local_day
 from app.shapes.schemas_settings import AppSettingsPatch
 from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
     "lead_work": "itself",
-    "suggest_tasks": False,
-    "suggest_tier": "balanced",
     "full_auto_judge": False,
     "judge_words": True,
     "judge_risky": "ask",
@@ -51,13 +45,10 @@ ONE_EACH = {
     # (slice 4: the model's two are tried with a provider, which a test makes: test_new_chat_start)
     "new_chat_mode": "full_auto",
     "new_chat_plan_first": True,
-    "new_chat_lead_auto": True,
 }
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
 SLICE_2 = {
     "lead_work",
-    "suggest_tasks",
-    "suggest_tier",
     "full_auto_judge",
     "judge_words",
     "judge_risky",
@@ -85,12 +76,23 @@ def desktop(monkeypatch):
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
 
 
+def test_a_settings_row_with_the_scouts_follow_up_tasks_loads_and_says_nothing_of_them(client):
+    """A row of the old shape (before 0.1.14): the Scout's follow-up tasks on, from a tier - read
+    by nothing now, and refused if a script still sends them."""
+    with client.app.state.session_factory() as session:
+        own = app_settings(session)
+        own.suggest_tasks, own.suggest_tier = True, "strongest"
+        session.commit()
+    got = client.get("/api/settings").json()
+    assert "suggest_tasks" not in got and "suggest_tier" not in got
+    sent = client.patch("/api/settings", json={"suggest_tasks": False}, headers=OWN)
+    assert sent.status_code == 422
+
+
 def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
         "lead_work": "delegates",
-        "suggest_tasks": True,
-        "suggest_tier": "fast",
         "full_auto_check": "ask",
         "full_auto_judge": True,
         "judge_words": False,
@@ -124,12 +126,10 @@ def test_a_new_app_has_a_projects_defaults(client):
         "search_order": "builtin",
         "search_agy": False,
         "notify_desktop": False,
-        "day_note_at": None,
         "new_chat_mode": "ask",
         "new_chat_plan_first": False,
         "new_chat_provider_id": None,
         "new_chat_model_id": None,
-        "new_chat_lead_auto": False,
     }
 
 
@@ -168,7 +168,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
     "body",
     [
         {"lead_work": "x"},
-        {"suggest_tier": "x"},
         {"judge_risky": "run"},
         {"when_away": "never"},
         {"spawn_approval": "sometimes"},
@@ -219,8 +218,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"fix_rounds": 0},
         {"fix_rounds": 11},
         {"fix_rounds": "x"},
-        {"day_note_at": "25:00"},
-        {"day_note_at": "9:00"},
         {"search_url": "ftp://x/"},
         {"search_url": "http://u:p@h/"},
         {"search_url": "x" * 501},
@@ -236,7 +233,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"new_chat_mode": None},
         {"new_chat_mode": "yolo"},
         {"new_chat_plan_first": None},
-        {"new_chat_lead_auto": None},
         {"new_chat_provider_id": "x" * 33},
     ],
 )
@@ -294,7 +290,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
     [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
     + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)]
     + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2 | {"after_change"}]
-    + [("day_note_at", "18:00"), ("fix_rounds", None), ("monthly_budget", None)],
+    + [("fix_rounds", None), ("monthly_budget", None)],
 )
 def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
     """Refused (422) - never a 200 that wrote nothing - from the app's own page too; and a
@@ -381,14 +377,6 @@ def test_fix_rounds_until_it_passes(client, until):
     assert (done.status_code, done.json()["fix_rounds"]) == (200, None)
 
 
-def test_the_summarys_time_is_taken_away_by_null(client, desktop):
-    on = {"notify_desktop": True, "day_note_at": "18:00"}
-    assert client.patch("/api/settings", json=on, headers=OWN).json()["day_note_at"] == "18:00"
-    assert client.patch("/api/settings", json={}, headers=OWN).json()["day_note_at"] == "18:00"
-    done = client.patch("/api/settings", json={"day_note_at": None}, headers=OWN)
-    assert (done.status_code, done.json()["day_note_at"]) == (200, None)
-
-
 def test_check_kinds_are_merged(client):
     client.patch("/api/settings", json={"check_kinds": {"ui": True}}, headers=OWN)
     done = client.patch("/api/settings", json={"check_kinds": {"docs": False}}, headers=OWN)
@@ -418,7 +406,7 @@ def test_the_search_address_is_trimmed_and_emptied(client):
     )
 
 
-def test_the_day_summary_needs_a_desktop_notification(client, monkeypatch):
+def test_a_desktop_notification_needs_a_desktop(client, monkeypatch):
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: False)
     before = client.get("/api/settings").json()
     no_desktop = client.patch("/api/settings", json={"notify_desktop": True}, headers=OWN)
@@ -426,37 +414,12 @@ def test_the_day_summary_needs_a_desktop_notification(client, monkeypatch):
         422,
         app.toolbox.web.NO_DESKTOP,
     )
-    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
-    alone = client.patch("/api/settings", json={"day_note_at": "18:00"}, headers=OWN)
-    assert alone.status_code == 422 and "desktop notification" in alone.text
     assert client.get("/api/settings").json() == before
-    on = {"notify_desktop": True, "day_note_at": "18:00"}
-    assert client.patch("/api/settings", json=on, headers=OWN).status_code == 200
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    on = client.patch("/api/settings", json={"notify_desktop": True}, headers=OWN)
+    assert on.status_code == 200, on.text
     off = client.patch("/api/settings", json={"notify_desktop": False}, headers=OWN)
-    assert off.status_code == 422 and "desktop notification" in off.text
-    both = client.patch(
-        "/api/settings", json={"notify_desktop": False, "day_note_at": None}, headers=OWN
-    )
-    assert both.status_code == 200, both.text
-
-
-def test_switching_the_summary_on_sends_no_late_note_in_any_project(client, desktop, tmp_path):
-    """Switched on, every project's last day counts as yesterday: a day it was off is no day to
-    send late - in no project."""
-    pids = []
-    for name in ("a", "b"):
-        (tmp_path / name).mkdir()
-        pids.append(
-            client.post("/api/projects", json={"root_path": str(tmp_path / name)}).json()["id"]
-        )
-    with client.app.state.session_factory() as session:
-        session.get_one(Project, pids[0]).day_note_sent = date(2026, 6, 1)
-        session.commit()
-    on = {"notify_desktop": True, "day_note_at": "18:00"}
-    assert client.patch("/api/settings", json=on, headers=OWN).status_code == 200
-    yesterday = local_day(now(), client.app.state.clock.zone) - timedelta(days=1)
-    with client.app.state.session_factory() as session:
-        assert [session.get_one(Project, pid).day_note_sent for pid in pids] == [yesterday] * 2
+    assert off.status_code == 200, off.text
 
 
 def test_a_chat_keeps_its_own_test_and_review(client, project_dir):

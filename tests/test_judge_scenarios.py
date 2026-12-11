@@ -287,7 +287,7 @@ def test_when_the_judge_fails_the_card_is_todays(judging, wait_run, project_dir,
         monkeypatch.setattr("app.judge.risk_judge.API_SECONDS", 0.05)
     if how == "over budget":
         monkeypatch.setattr(
-            "app.agent.po_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"
+            "app.agent.tiers_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"
         )
     client, _lead, judge, executor = judging(
         [cmd("rm -rf build"), text("left it")], [answer] if answer else [], []

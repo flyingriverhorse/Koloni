@@ -6,7 +6,6 @@ import { ranOn } from '../shell/modelName'
 import { AgentsPage } from './AgentsPage'
 import type { RecipeActions } from './RecipesTab'
 import { groupsOf, lastLine, mayDo, ruleText } from './chart'
-import { SCOUT_AFTER } from './RolePanel'
 import { ROLE_TOOLS } from './roleTools'
 
 // Slice 81b: a role's lines say its tier rule and where it last ran; a role opens beside. Slice 63a: a team's lead and
@@ -55,7 +54,6 @@ const row = (over: Partial<RoleModel>): RoleModel => ({
   cannot_run: null,
   cannot_pick: {},
   run_on: [],
-  asks_how_hard: null,
   level_named: false,
   follows_chat: false,
   ...over,
@@ -862,7 +860,7 @@ test('a lead that is on says when it steps in, and its row is marked once it is 
   expect(name).toHaveAttribute('aria-current', 'true')
 })
 
-test('the built-in Scout’s card says what an opened Scout does, and that KOLONİ also asks in its name after each turn', async () => {
+test('the built-in Scout’s card says what an opened Scout does, and nothing of a request after each turn (gone in 0.1.14)', async () => {
   const scout = role({
     id: 'sc',
     name: 'Scout (built-in)',
@@ -873,7 +871,7 @@ test('the built-in Scout’s card says what an opened Scout does, and that KOLON
   const mine = role({ id: 'fo', name: 'Forager', kind: 'plan', builtin: false })
   render(<AgentsPage roles={[lead, scout, mine]} {...handlers()} />)
   await userEvent.click(within(library()).getByRole('button', { name: /^Scout \(built-in\)/ }))
-  expect(screen.getByRole('complementary', { name: 'Role Scout (built-in)' })).toHaveTextContent(SCOUT_AFTER)
-  await userEvent.click(within(library()).getByRole('button', { name: /^Forager/ }))
-  expect(screen.getByRole('complementary', { name: 'Role Forager' })).not.toHaveTextContent(SCOUT_AFTER)
+  const card = screen.getByRole('complementary', { name: 'Role Scout (built-in)' })
+  expect(card).toHaveTextContent('Keeps watch on the To-do list.')
+  expect(card).not.toHaveTextContent(/After each turn KOLONİ also asks/)
 })

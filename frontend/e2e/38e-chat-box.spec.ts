@@ -338,13 +338,9 @@ for (const width of [480, 340])
     await chat.getByRole('button', { name: /^Model: / }).click()
     await page.getByLabel('Provider').selectOption({ label: 'Local' })
     await page.getByLabel('Model name').fill('fake-strong-with-a-long-name')
-    await page.getByLabel(/Orchestrator model: automatic/).check()
     await chat.getByRole('button', { name: 'Use this model' }).click()
-    const model = chat.getByRole('button', {
-      name: 'Model: Orchestrator: automatic · Local · fake-strong-with-a-long-name',
-      exact: true,
-    })
-    await expect(model).toHaveAttribute('title', /^Orchestrator: automatic · Local · fake-strong-with-a-long-name: /)
+    const model = chat.getByRole('button', { name: 'Model: Local · fake-strong-with-a-long-name', exact: true })
+    await expect(model).toHaveAttribute('title', /^Local · fake-strong-with-a-long-name: /)
     expect(await model.evaluate(el => el.closest('.composer-status') !== null)).toBe(true)
     const label = model.locator('.model-picker-label')
     if (width > 450) {

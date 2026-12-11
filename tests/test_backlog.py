@@ -441,14 +441,13 @@ def test_to_dos_do_in_chat_starts_at_ask(make_client, project_dir, wait_run):
         new_chat_plan_first=True,
         new_chat_provider_id=prov,
         new_chat_model_id="big",
-        new_chat_lead_auto=True,
     )
     given = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [task]})
     assert given.status_code == 200, given.text
     cid = given.json()["conversation_id"]
     snap = until(lambda: (s := client.get(f"/api/conversations/{cid}").json())["runs"] and s)
     chat = snap["conversation"]
-    assert (chat["permission_mode"], chat["plan_first"], chat["lead_auto"]) == ("ask", True, True)
+    assert (chat["permission_mode"], chat["plan_first"]) == ("ask", True)
     assert (chat["provider_id"], chat["model_id"]) == (prov, "big")
     (run,) = snap["runs"]
     assert run["plan_turn"] is False

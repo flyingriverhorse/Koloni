@@ -51,7 +51,6 @@ from app.llm.model_client import ModelClient, ModelInfo, ModelUnavailable, OwnSt
 from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
 from app.nights import away
-from app.shapes.serialize import question_out
 from app.teams import recipe_run
 from app.teams.roles import find_role, shown_name
 from app.toolbox import signs
@@ -153,22 +152,12 @@ LAST_STEP = (
     "KOLONİ stopped you: {why} In a few lines, write what you did and what is left. Call no tools."
 )
 LAST_STEP_SECONDS = 60.0
-# In a turn that is not a night's job, the Orchestrator's model silent this long is asked about
-# on a card (`_slow`) - measured 20 Nov 2026: Codex at its 5-hour limit answered every 7-10 min;
-# a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card comes
+# In a turn that is not a night's job, the Orchestrator's model silent this long is said in the
+# chat (`_slow`) - measured 20 Nov 2026: Codex at its 5-hour limit answered every 7-10 min;
+# a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the line comes
 # first. shortcut: a constant, not a setting; make it a setting if the user asks.
 WATCHED_SLOW_MINUTES = 5
-SLOW_SILENT = "{who} has not answered for {minutes} min."
-SLOW_ASKED = "{said} Keep waiting, or stop this turn and pick another model?"
-SLOW_WAIT = "Keep waiting"
-SLOW_STOP = "Stop and pick another model"
-# shortcut: one wording for every Orchestrator - a plan turn's (the team's strongest model) is
-# picked elsewhere; word it from `would_run`'s source if a user is seen sent to the wrong place.
-SLOW_STOPPED = (
-    "You stopped this turn: {said} What it did so far is kept. To go on, pick another "
-    "model for the Orchestrator - in the chat's model picker, or on the Agents page "
-    "where the Orchestrator role has a model of its own - and send your message again."
-)
+SLOW_SILENT = "No answer from {who} for {minutes} minutes - Stop ends the turn."
 
 # How a stop at the end of the steps given once more (`GIVEN_ONCE`) is on
 # record (not "step_limit", whose words everywhere say the app's limit).
@@ -1082,7 +1071,7 @@ class LimitsMixin:
         """The Orchestrator of a turn that is not a night's job (`_attended`, read as its clock is
         first set) heard from its model - a step began, words
         or thinking came, a call of it began or ended (`_set_agent`'s `last_event_at`, `_touch`) -
-        or, `arm`, its model is asked now: its slow clock starts again, and a card of it is closed.
+        or, `arm`, its model is asked now: its slow clock starts again.
         Not `_progress`'s notion of a turn that moves: an open model step is busy there, and here
         that is the slow model itself.
         shortcut: no sub-agent has one - a provider that fails it moves it on (`_moved_on`), and
@@ -1113,8 +1102,7 @@ class LimitsMixin:
         slow.timer = later(WATCHED_SLOW_MINUTES * 60.0, self._slow_due, run_id)
 
     def _slow_off(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_slow`: its model is no longer asked, or was heard from - no clock, and its card is
-        closed (it ends by itself; `_slow_ended` waits for that)."""
+        """`_slow`: its model is no longer asked, or was heard from - no clock."""
         slow = self._slow_turns.get(ctx.run_id)
         if (
             slow is not None
@@ -1128,32 +1116,25 @@ class LimitsMixin:
         if (slow := self._slow_turns.pop(run_id, None)) is not None:
             slow.off()
 
-    async def _slow_ended(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_loop_end`: the Orchestrator's work is over - its card's end is waited for before the
-        turn's is on record (its `_ask_user` puts the run back to "running" as it ends)."""
-        if ctx.depth or ctx.answering or ctx.discussion:
-            return
-        self._slow_off(ctx)
-        slow = self._slow_turns.pop(ctx.run_id, None)
-        if slow is not None and slow.card is not None:
-            await asyncio.shield(asyncio.gather(slow.card, return_exceptions=True))
+    def _slow_ended(self: "AgentRunner", ctx: Ctx) -> None:
+        """`_loop_end`: the Orchestrator's work is over - its clock goes."""
+        if not (ctx.depth or ctx.answering or ctx.discussion):
+            self._slow_dropped(ctx.run_id)
 
     def _slow_due(self: "AgentRunner", run_id: str) -> None:
-        """`_slow`'s minutes are up: the user is asked on one card, unless the wait is not the
-        model's - a card or anything else of the turn waits for the user (they are slow, not the
-        model), a call of the Orchestrator's is at work (KOLONİ's time: a sub-agent, a command), or
-        it is not at work itself (in line for a place): then its clock starts again. The card says
-        its model and how long: the limits gone by with no word.
+        """`_slow`'s minutes are up: KOLONİ's line in the chat says so, once - the clock is set
+        again only when its model is heard from - unless the wait is not the model's: a card or
+        anything else of the turn waits for the user (they are slow, not the model), a call of the
+        Orchestrator's is at work (KOLONİ's time: a sub-agent, a command), or it is not at work
+        itself (in line for a place): then its clock starts again. Nothing is stopped: Stop is
+        the user's.
+        shortcut: the line is said once a turn (`_koloni_line`), so a second silence of the same
+        model in it is not said again; word them apart if users miss it.
         shortcut: a CLI's spawn_agent answered at once stays at work on record till its sub-agent
-        is back - no card meanwhile; tell the two apart if a CLI is seen silent then."""
+        is back - no line meanwhile; tell the two apart if a CLI is seen silent then."""
         slow = self._slow_turns.get(run_id)
         ctx = self._ctxs.get(slow.agent_id) if slow is not None else None
-        if (
-            slow is None
-            or ctx is None
-            or slow.timer is None
-            or (slow.card is not None and not slow.card.done())
-        ):
+        if slow is None or ctx is None or slow.timer is None:
             return
         with self._factory() as session:
             lead = session.get_one(Agent, ctx.agent_id)
@@ -1176,53 +1157,10 @@ class LimitsMixin:
         if busy:
             self._slow_timer(run_id)
             return
-        slow.waited += 1
         said = SLOW_SILENT.format(
-            who=f"{provider} · {model}" if model else provider,
-            minutes=slow.waited * WATCHED_SLOW_MINUTES,
+            who=f"{provider} · {model}" if model else provider, minutes=WATCHED_SLOW_MINUTES
         )
-        slow.card = asyncio.ensure_future(self._slow_asked(ctx, said))
-
-    async def _slow_asked(self: "AgentRunner", ctx: Ctx, said: str) -> None:
-        """`_slow_due`'s card, asked beside the model's work, which keeps its place: Keep waiting -
-        its clock again, a whole limit; Stop and pick another model - KOLONİ's line, then the turn
-        ends as the user's Stop ends it, its work kept. No answer: it waits - this card never ends
-        the turn by itself. The Orchestrator never answers it for the user (it has no `kind`).
-        Closed, not answered, when its model
-        is heard from or no longer asked (`_slow_off`), at Stop, and at the turn's end.
-        shortcut: no "Use <model>" answer - the Orchestrator's model is the chat's, the user's own
-        pick, and `_moved_on` moves no lead; offer the next of its tier if the user asks."""
-        ids: list[str] = []
-        try:
-            _status, word = await self._ask_user(
-                ctx,
-                None,
-                {"question": SLOW_ASKED.format(said=said), "options": [SLOW_WAIT, SLOW_STOP]},
-                leave=True,
-                ids=ids,
-                aside=False,
-            )
-        except asyncio.CancelledError:
-            self._slow_closed(ctx, ids)
-            raise
-        if word.removeprefix(ANSWER_PREFIX) == SLOW_STOP:
-            self._koloni_line(ctx.cid, ctx.run_id, SLOW_STOPPED.format(said=said))
-            self.cancel(ctx.run_id)
-        elif (slow := self._slow_turns.get(ctx.run_id)) is not None and slow.timer is not None:
-            self._slow_timer(ctx.run_id)
-
-    def _slow_closed(self: "AgentRunner", ctx: Ctx, ids: list[str]) -> None:
-        """`_slow_asked`'s card closed with no answer: on record as not answered."""
-        if not ids:
-            return
-        with self._factory() as session:
-            question = session.get_one(Question, ids[0])
-            if question.status != "pending":
-                return
-            question.status = "cancelled"
-            session.commit()
-            payload = question_out(question)
-        self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
+        self._koloni_line(ctx.cid, run_id, said)
 
     def _attended(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the user can be asked on a card in this turn: any turn but a night's job

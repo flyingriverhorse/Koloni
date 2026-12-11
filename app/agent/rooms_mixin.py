@@ -96,8 +96,8 @@ class RoomsMixin:
         """Tell the chat, once, that Codex as the Orchestrator in native mode often does the work
         itself instead of running the chat's teams and recipes (`CODEX_NATIVE_NO_RECIPE`): it may
         open the teams' roles over KOLONİ's tools, but often opens no sub-agent and writes the code
-        itself; in step mode it runs them. Said as the Orchestrator's turn starts (after
-        `_by_how_hard`, which may move it to another model), at a chat whose teams are on (`_rows`).
+        itself; in step mode it runs them. Said as the Orchestrator's turn starts, at a chat whose
+        teams are on (`_rows`).
         Nothing for another CLI, a sub-agent, or where it was said already."""
         if ctx.depth or not getattr(ctx.model, "native", False):
             return

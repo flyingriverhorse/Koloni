@@ -231,9 +231,8 @@ KOLONİ's own words, as they appear on screen.
 **Scout**
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
   missing, flags duplicates, stale and blocked tasks, and checks finished tasks against what makes
-  them done. After a turn that did something, KOLONİ also makes one small model request with no
-  tools in its name, which suggests at most three follow-up tasks, each with the words it came
-  from; on the canvas that is a small box under the turn. See [Follow-up tasks](../automation/todo.md#follow-up-tasks).
+  them done. (Until 0.1.14 KOLONİ also asked a model in its name for follow-up tasks after each
+  turn; see [Follow-up tasks](../automation/todo.md#follow-up-tasks).)
 
 **Send now**
 : The message box's first button (Enter) while a turn runs: your message goes into the turn at work,

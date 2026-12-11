@@ -13,7 +13,7 @@ import {
   toolCall,
   userMessage,
 } from '../test-fixtures'
-import { deriveGraph, findingsLine, poSaid, poTokens, type AgentData, type RequestData } from './deriveGraph'
+import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
 
 test('an empty conversation has no nodes', () => {
   expect(deriveGraph(convState())).toEqual({ nodes: [], edges: [] })
@@ -699,40 +699,18 @@ test('an approved plan has one line of its own down to the Lead of its work turn
   expect(approved(graph(['p']).edges)).toEqual([])
 })
 
-test('the user’s (7 Nov): the Scout is a node under the turn’s Lead, on its own dashed line, only where it was asked', () => {
-  const po = {
-    provider_name: 'Fast',
-    model_id: 'gpt-6-luna',
-    heard: true,
-    input_tokens: 3000,
-    output_tokens: 100,
-    proposed: 2,
-    dropped: [{ title: 'Docs', why: 'like the open task' }],
-    dropped_more: 0,
-  }
-  const graph = (asked: typeof po | null) =>
-    deriveGraph(
-      convState({
-        runs: [run('r', 'completed', { po: asked })],
-        agents: [agent('r')],
-        messages: [userMessage('r', 'x')],
-      }),
-    )
-  const { nodes, edges } = graph(po)
-  expect(nodes.find(n => n.kind === 'po')).toMatchObject({ id: 'po:r', runId: 'r', refId: 'r', data: po })
-  expect(edges.filter(e => e.target === 'po:r')).toEqual([
-    { id: 'agent:r>po:r', source: 'agent:r', target: 'po:r', active: false, plan: true, po: true },
-  ])
-  expect([poSaid(po), poTokens(po)]).toEqual(['2 proposed · 1 dropped', '3k tokens'])
-  // not asked: no node, no line
-  expect(graph(null).nodes.some(n => n.kind === 'po')).toBe(false)
-  // sent and not heard out, and what it spent not said: never 0
-  const lost = { ...po, heard: false, input_tokens: null, output_tokens: null, proposed: 0, dropped: [] }
-  expect([poSaid(lost), poTokens(lost)]).toEqual(['Sent, not heard out', '– tokens'])
-  // at Full auto, the Lead's word; past the nine listed, counted
-  expect(poSaid({ ...po, proposed: 3, dropped_more: 6, lead_added: 1 })).toBe(
-    '3 proposed · 7 dropped · Orchestrator added 1',
+test('a turn stored with the Scout’s request after it (before 0.1.14) draws no Scout: only its Lead', () => {
+  // (As `_po_noted` wrote it on the turn; the API no longer sends it - a page given it anyway draws nothing of it.)
+  const po = { provider_name: 'Fast', model_id: 'gpt-6-luna', heard: true, proposed: 2, dropped: [], dropped_more: 0 }
+  const { nodes, edges } = deriveGraph(
+    convState({
+      runs: [Object.assign(run('r', 'completed'), { po })],
+      agents: [agent('r')],
+      messages: [userMessage('r', 'x')],
+    }),
   )
+  expect(nodes.some(n => n.id.startsWith('po:'))).toBe(false)
+  expect(edges.some(e => e.target.startsWith('po:'))).toBe(false)
 })
 
 test('B-192: a suggestion is said apart from a finding left on the node line', () => {

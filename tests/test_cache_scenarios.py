@@ -256,15 +256,21 @@ def test_every_step_of_an_agent_asks_for_the_mark_and_a_question_of_kolonis_own_
 ):
     client, default, fast = team(
         [step(call("list_dir", {}, "a")), text("the lead answers")],
-        [text("hard: it needs a look around")],
+        [text("A quiet day.")],
     )
     lead_steps, own = recording(default), recording(fast)
     tiered(team, client)
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_auto=True)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    pid = snap["conversation"]["project_id"]
+    said = client.post(
+        f"/api/projects/{pid}/day/words",
+        json={"since": "2000-01-01T00:00:00Z", "conversation_id": cid},
+    )
+    assert said.status_code == 200, said.text
     assert lead_steps == [{"cache": True}, {"cache": True}]
-    assert own == [{}]  # how hard the message is: asked once, read again by nobody
+    assert own == [{}]  # the day in words: asked once, read again by nobody
 
 
 def test_a_client_that_does_not_say_it_takes_the_mark_is_called_as_it_always_was(

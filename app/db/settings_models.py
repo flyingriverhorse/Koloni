@@ -16,11 +16,12 @@ class AppSettings(Base):
 
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # How agents work: who changes the files - "delegates", "decides",
-    # "itself" - and the Scout's follow-up tasks after a turn, from which tier.
+    # How agents work: who changes the files - "delegates", "decides", "itself".
     lead_work: Mapped[str] = mapped_column(
         String(9), default="delegates", server_default="delegates"
     )
+    # The Scout's follow-up tasks after a turn, and from which tier: no longer read or written
+    # since 0.1.14 (the Orchestrator proposes what is left with add_task; no migration).
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
     # When you're asked: Full auto's judge, its box for your words and its "risky"; the old
@@ -95,21 +96,22 @@ class AppSettings(Base):
         String(8), default="builtin", server_default="builtin"
     )
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Notifications: whether `notify` shows on the user's desktop; the local time ("HH:MM") each
-    # project's day summary is sent at (`Clock.day_notes`; the day it went is the project's).
+    # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
+    # since 0.1.14 (the summary is gone; the column stays, no migration).
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     # A new chat starts with (`app.db.models.new_chat`): its permission level ("ask",
     # "auto_edit", "full_auto" - only where the user opened it from the app's own page), Plan
     # first (a plain chat plans once moved into a folder), its model (None: the Models page's
-    # first; one that cannot be used now is none) and "Orchestrator model: automatic". A chat then
-    # keeps its own.
+    # first; one that cannot be used now is none). A chat then keeps its own.
     new_chat_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
     new_chat_plan_first: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()
     )
     new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
+    # (A new chat's "Orchestrator model: automatic": no longer read or written since 0.1.14.)
     new_chat_lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each

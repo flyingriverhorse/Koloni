@@ -87,8 +87,8 @@ class Project(Base):
     # "pull_request" (pushed, a pull request opened; never merged by KOLONİ). None: not chosen
     # yet - the first finished branch of a project with a GitHub remote asks.
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
-    # The titles of the Scout's proposals the user turned down, the latest: not
-    # proposed again (`backlog.TURNED_DOWN`).
+    # The titles of the Scout's proposals the user turned down: no longer read or written since
+    # 0.1.14 (the Scout's request after a turn is gone; no migration).
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
     # How that went after the last such turn: {"run_id", "noted", "skipped", "note"} -
     # `note` is why nothing was noted, in KOLONİ's own words. None: no turn was asked about.
@@ -112,8 +112,8 @@ class Project(Base):
     # The user's test command for a part of the project, by the part's path in the project map
     # (`project_map`): it stands over the Orchestrator's. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The local day the project's day summary last went (once a day, at the app's time:
-    # `Clock.day_notes`). None: never.
+    # The local day the project's day summary last went: no longer read or written since 0.1.14
+    # (the summary is gone; the column stays, no migration).
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
     # The secret variables its commands are given all the same, by name, comma-separated
     # (every other one is held back). None: none.
@@ -146,8 +146,8 @@ class Conversation(Base):
     # None means the first provider and its default model.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # The lead's model is chosen each turn by how hard the message is: a fast model is
-    # asked first, and the lead runs on the model of the matching tier (`app.teams.team.TIERS`).
+    # "Orchestrator model: automatic" (a fast model asked how hard each message was): no longer
+    # read or written since 0.1.14 - a chat with it on runs as any other (no migration).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Each new message of the user's starts a plan turn first: the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
@@ -213,7 +213,6 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
         read_in=list(project.read_in) if project else [],
         permission_mode=own.new_chat_mode if by_user else "ask",
         plan_first=own.new_chat_plan_first,
-        lead_auto=own.new_chat_lead_auto,
         provider_id=provider.id if provider else None,
         model_id=model if provider else None,
     )
@@ -276,8 +275,8 @@ class Run(Base):
     # Each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
     # the chat's teams, or the row run again, does not redraw the turn. None: no team ran.
     teams: Mapped[list | None] = mapped_column(JSON, default=None)
-    # The Scout's request after the turn (`PoMixin`), as it went (`PoOut`), for the
-    # canvas; None where it was not asked.
+    # The Scout's request after the turn, as it went: no longer read or written since 0.1.14
+    # (that request is gone; no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The To-do task this turn works on; None for any other turn. Not a key, as a
     # task's `conversation_id` is not.
@@ -606,9 +605,8 @@ class Agent(Base):
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)
-    # A lead whose model follows the message: the model that was asked how hard it is
-    # ({"provider_name", "model_id"}: the model as it was asked for - its `OwnRequest`
-    # has the name the model itself reported, where it did). None: nobody was asked.
+    # Before 0.1.14, a lead whose model followed the message: the model asked how hard it was.
+    # No longer read or written (no migration).
     asked_how_hard: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copied from the role when the agent starts; editing the role later changes nothing here.
     role_name: Mapped[str] = mapped_column(String(60))
@@ -754,8 +752,8 @@ class Agent(Base):
 
 
 class OwnRequest(Base):
-    """A request KOLONİ itself made of a model, outside any agent's steps: the question a
-    lead whose model follows the message is opened with (`AgentRunner._by_how_hard`), and
+    """A request KOLONİ itself made of a model, outside any agent's steps (before 0.1.14 also
+    the "how hard" question an automatic Orchestrator was opened with), such as
     what a fast model is asked after a turn about what the turn found
     (`AgentRunner._note_what_it_found`; made for the turn's lead). On
     record apart from the agent it was made for, under the provider and model that were
@@ -1600,10 +1598,12 @@ class BacklogTask(Base):
     # it goes on in its topic, `stories.topic_for`}. Replaced whole (`backlog.set_flow`): a JSON
     # field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Proposed by the Scout at a turn's end (`AgentRunner._propose_tasks`): {"chat": the
-    # conversation, "why": the words of the turn's record it came from, "lead": "add" | "no" -
-    # the Lead's word at Full auto - or None, "lead_why", "seen": the user's OK of that word}.
-    # None: not the Scout's. Replaced whole, as `flow` is.
+    # Proposed by the Scout at a turn's end (before 0.1.14; now only add_task's words that read
+    # like orders write it, {"chat", "injection"}, and the user's "seen"): {"chat": the
+    # conversation, "why": the words of the turn's record it came from,
+    # "lead": "add" | "no" - the Lead's word at Full auto - or None, "lead_why", "seen": the
+    # user's OK of that word}. Still read: shown, OK'd, decided. None: not the Scout's. Replaced
+    # whole, as `flow` is.
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.

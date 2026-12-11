@@ -4145,9 +4145,8 @@ button.recipe-attached {
   text-overflow: ellipsis;
 }
 
-/* (The model gives way last: first the lead, then the provider - base.css, .composer-row.) */
-.model-picker-provider,
-.model-picker-lead {
+/* (The model gives way last: first the provider - base.css, .composer-row.) */
+.model-picker-provider {
   font-weight: var(--weight-body);
   color: var(--muted);
 }
@@ -4814,12 +4813,6 @@ button.recipe-attached {
 
 .sign-panel p {
   margin: 0 0 8px;
-}
-
-.sign-answers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 /* A CLI's own sub-agent in its agent's window: a row that opens onto what it did. */

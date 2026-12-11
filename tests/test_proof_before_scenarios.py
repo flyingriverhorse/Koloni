@@ -1055,9 +1055,9 @@ def test_an_end_check_that_passes_asks_nothing(judging, wait_run, project_dir, m
 
 
 def _no_room(monkeypatch):
-    from app.agent.po_mixin import PoMixin
+    from app.agent.tiers_mixin import TiersMixin
 
-    monkeypatch.setattr(PoMixin, "_has_room", lambda *_a: False)
+    monkeypatch.setattr(TiersMixin, "_has_room", lambda *_a: False)
 
 
 def _token_limit(client):
