@@ -1091,3 +1091,25 @@ test('Esc in a task’s Edit closes the form, not the story', async () => {
   expect(screen.queryByRole('form', { name: 'Edit lone' })).toBeNull()
   expect(screen.getByRole('complementary', { name: 'Without a story' })).toBeInTheDocument()
 })
+
+test("an agent's task says who added it, its done says the evidence, and Reopen makes it to do again", async () => {
+  const props = page()
+  const po = { chat: null, why: null, lead: null, lead_why: null, seen: false, injection: [] }
+  const backlog = [
+    task({ title: 'added', created_by: 'agent', po: { ...po, added_by: 'the Orchestrator' } }),
+    task({
+      title: 'finished',
+      status: 'done',
+      po: { ...po, done: { evidence: 'all 42 tests pass at ab12c3', by: 'the Orchestrator' } },
+    }),
+    task({ title: 'mine done', status: 'done' }),
+  ]
+  render(<BacklogPage {...props} backlog={backlog} />)
+  await loose()
+  expect(screen.getByText('Added by the Orchestrator')).toBeTruthy()
+  expect(screen.getByText('Done by the Orchestrator: all 42 tests pass at ab12c3')).toBeTruthy()
+  // Only an agent's done has Reopen: one of yours is yours.
+  expect(screen.queryByRole('button', { name: 'Reopen · mine done' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Reopen · finished' }))
+  expect(props.onChange).toHaveBeenCalledWith('finished', { status: 'todo' })
+})

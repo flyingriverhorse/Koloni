@@ -377,8 +377,9 @@ def offer(
     return OFFERED
 
 
-# What add_task says of the task it proposed (`backlog.add_task`).
-ADDED = re.compile(r"proposed task ([0-9a-f]{32})\b")
+# What add_task says of the task it added - or proposed, where its words read like orders
+# (`backlog.add_task`).
+ADDED = re.compile(r"(?:added|proposed) task ([0-9a-f]{32})\b")
 
 
 def _its_own(session: Session, cid: str, run_id: str, lead_id: str) -> list[dict]:

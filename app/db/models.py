@@ -1562,9 +1562,9 @@ class Event(Base):
 
 
 class BacklogTask(Base):
-    """One task of a project's backlog. What an agent adds is "proposed", and
-    what it would change waits in `pending`: both wait for the user's word. Its
-    `assessment` is an agent's opinion, written at once; "done" is only ever the user's."""
+    """One task of a project's backlog. What an agent adds or changes is so at once (0.1.14, kept
+    in `po`); "proposed", and a change in `pending`, wait for the user's word (words that read like
+    orders, and those from before). Its `assessment` is an agent's opinion."""
 
     __tablename__ = "backlog_tasks"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1598,12 +1598,12 @@ class BacklogTask(Base):
     # it goes on in its topic, `stories.topic_for`}. Replaced whole (`backlog.set_flow`): a JSON
     # field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Proposed by the Scout at a turn's end (before 0.1.14; now only add_task's words that read
-    # like orders write it, {"chat", "injection"}, and the user's "seen"): {"chat": the
-    # conversation, "why": the words of the turn's record it came from,
-    # "lead": "add" | "no" - the Lead's word at Full auto - or None, "lead_why", "seen": the
-    # user's OK of that word}. Still read: shown, OK'd, decided. None: not the Scout's. Replaced
-    # whole, as `flow` is.
+    # Proposed by the Scout at a turn's end (before 0.1.14; add_task's words that read like orders
+    # write {"chat", "injection"}): {"chat": the conversation, "why": the words of the turn's
+    # record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
+    # "lead_why", "seen": the user's OK of that word}. Still read: shown, OK'd, decided. Replaced
+    # whole, as `flow` is. 0.1.14, an agent's add_task / change_task: "added_by", "done"
+    # ({"evidence", "by"}: dropped by the user's status change) and "log" (`backlog._logged`).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.

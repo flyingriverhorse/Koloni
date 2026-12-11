@@ -40,8 +40,8 @@ DIAGRAM = ("diagram_image",)
 # a role's `show` only says what the role is for; make it a real grant when a role must be
 # kept from showing files.
 # add_skill only proposes: a skill is added on the user's card; so does ask_folder
-# a folder outside the project. So do add_task and change_task: a task, or a
-# change to one, waits on the user's card.
+# a folder outside the project. add_task and change_task do not since 0.1.14: a task is added or
+# changed at once, on the record, for the user to remove or reopen.
 # shortcut: the Lead holds every tool, so the backlog's four schemas (some 500 tokens) ride on
 # each of its steps - it must have them to hand them on (`effective_tools`). Tell "may hand
 # on" apart from "offered to itself" if small local models suffer for it.
@@ -94,7 +94,7 @@ def tools_off(session: Session) -> frozenset[str]:
     ) & frozenset(SWITCHABLE)
 
 
-# The project's backlog: read it, and propose to it - nothing changes before the user's word.
+# The project's backlog: read it, add to it and change it - at once, on the record (0.1.14).
 BACKLOG = ("read_backlog", "add_task", "change_task", "assess_task")
 # The shared notebook: a note changes nothing, so every role may write and read them.
 NOTEBOOK = ("post_note", "read_notes")
@@ -453,9 +453,9 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "them in order.",
         "Read enough of the project to know what is there. Break the goal into tasks small "
         "enough for one conversation each; say for every task, in plain words, what makes "
-        "it done (it can be checked), and a priority. What you add or change waits for the "
-        "user's approval; an assessment you write with assess_task is your opinion. Whether "
-        "a task is done is the user's decision, never yours. You may have a Researcher find "
+        "it done (it can be checked), and a priority. What you add or change is on the list at "
+        "once, and the user can remove or undo it; an assessment you write with assess_task is "
+        "your opinion. Mark a task done only with its evidence. You may have a Researcher find "
         "things out with spawn_agent.",
         (*READ, "spawn_agent", "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
@@ -470,8 +470,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "tasks written twice, tasks waiting a long time and tasks blocked by unfinished "
         "work. When a task's conversation has ended, compare what was done with what makes it "
         "done and write your view in two or three sentences with "
-        "assess_task. What you add or change waits for the user's approval; your "
-        "assessment is an opinion, and whether a task is done is the user's decision.",
+        "assess_task. What you add or change is on the list at once, and the user can remove "
+        "or undo it; your assessment is an opinion - mark a task done only with its evidence.",
         (*READ, "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
     ),

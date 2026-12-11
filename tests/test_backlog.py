@@ -106,40 +106,24 @@ def test_each_decision_and_what_an_agent_is_refused(client, project_dir):
             agent(client, pid, name, **args)
     with pytest.raises(backlog.Refused):  # a task of another project is none of this one's
         agent(client, other, "assess_task", task_id=mine, text="fine")
-    agent(client, pid, "add_task", title="proposed one")
-    (proposed,) = [
-        t for t in client.get(f"/api/projects/{pid}/backlog").json() if t["status"] == "proposed"
-    ]
-    with pytest.raises(backlog.Refused):  # a proposal waits for the user as it is
-        agent(client, pid, "change_task", task_id=proposed["id"], title="other")
+    # 0.1.14: added and changed at once - nothing waits for the user's word
+    agent(client, pid, "add_task", title="added one")
     agent(client, pid, "change_task", task_id=mine, title="first")
-    agent(client, pid, "change_task", task_id=mine, status="blocked")  # the newer one stands
+    agent(client, pid, "change_task", task_id=mine, status="blocked")
     listed = agent(client, pid, "read_backlog").splitlines()
-    assert [line.split("] ", 1)[1] for line in listed[1:]] == [
-        '"mine"; a change waits for the user',
-        '"proposed one"',
-    ]
-    assert listed[1].startswith(f"- {mine} [todo, normal, 20")
+    assert [line.split("] ", 1)[1] for line in listed[1:]] == ['"first"', '"added one"']
+    assert listed[1].startswith(f"- {mine} [blocked, normal, 20")
     assert agent(client, other, "read_backlog").count("\n- ") == 1  # its own task only
     whole = agent(client, pid, "read_backlog", task_id=mine)
-    assert (
-        'Title: "mine"' in whole and 'A change waiting for the user: {"status": "blocked"}' in whole
-    )
-    assert client.get(f"/api/projects/{pid}/board").json()["backlog_waiting"] == 2
+    assert 'Title: "first"' in whole and "A change waiting for the user: none" in whole
+    assert client.get(f"/api/projects/{pid}/board").json()["backlog_waiting"] == 0
     decide = f"/api/backlog/{mine}/decide"
-    assert client.post(decide, json={"decision": "reject"}).status_code == 200
-    seen = client.get(f"/api/projects/{pid}/backlog").json()
-    assert [(t["title"], t["status"], t["pending"]) for t in seen if t["id"] == mine] == [
-        ("mine", "todo", None)
-    ]
     assert client.post(decide, json={"decision": "approve"}).status_code == 409  # nothing waits
     assert client.post(decide, json={"decision": "maybe"}).status_code == 422
-    rejected = client.post(f"/api/backlog/{proposed['id']}/decide", json={"decision": "reject"})
-    assert rejected.status_code == 200 and rejected.json() is None
-    assert titles(client, pid) == [("mine", 0)]
+    assert titles(client, pid) == [("first", 0), ("added one", 1)]
 
 
-def test_a_task_like_one_not_done_is_still_proposed_and_said_like_it_and_criteria_keep_lines(
+def test_a_task_like_one_not_done_is_still_added_and_said_like_it_and_criteria_keep_lines(
     client, project_dir
 ):
     """B-91: the Lead proposed a copy of "Fix calc.average" without reading the backlog, and
@@ -155,12 +139,17 @@ def test_a_task_like_one_not_done_is_still_proposed_and_said_like_it_and_criteri
     )
     assert said.endswith(
         f'. It looks like task {average}: "Fix calc.average" - if it is the '
-        "same work, tell the user, who can reject this one"
+        "same work, tell the user, who can remove this one"
     )
-    (proposed,) = [
-        t for t in client.get(f"/api/projects/{pid}/backlog").json() if t["status"] == "proposed"
+    (added,) = [
+        t
+        for t in client.get(f"/api/projects/{pid}/backlog").json()
+        if t["title"].startswith("calc.")
     ]
-    assert proposed["criteria"] == "average([1, 2]) is 1.5\n- AverageTest passes"
+    assert (
+        added["status"] == "todo"
+        and added["criteria"] == "average([1, 2]) is 1.5\n- AverageTest passes"
+    )
     # Nothing like it, or like only a task that is done: nothing more is said.
     assert "looks like" not in agent(client, pid, "add_task", title="dark mode")
     assert "looks like" not in agent(client, pid, "add_task", title="calc.median for lists")
@@ -210,13 +199,11 @@ def test_work_opens_no_folder_a_task_names_and_says_who_wrote_it(
     outside.mkdir()
     pid, _ = setup(client, project_dir)
     agent(client, pid, "add_task", title="tidy", detail=f"Look in `{outside}` first.")
-    (task,) = client.get(f"/api/projects/{pid}/backlog").json()
-    client.post(f"/api/backlog/{task['id']}/decide", json={"decision": "approve"})
     cid = run_todo(client, pid)["conversation_id"]
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["conversation"]["also_in"] == []
     assert snap["conversation"]["title"] == "tidy"  # its title comes first, on its own line
-    assert "proposed by an agent, approved by you" in snap["messages"][0]["content"]
+    assert "added by the Orchestrator;" in snap["messages"][0]["content"]
     # the same words from the user open it (what was kept from before)
     own = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.post(
@@ -323,20 +310,17 @@ def test_a_task_whose_turn_waits_for_the_user_is_at_work_while_another_agent_of_
         assert away.busy(session, pid, waiting=True) is None
 
 
-def test_add_task_puts_a_proposal_in_a_story_named_by_its_title(client, project_dir):
+def test_add_task_puts_a_task_in_a_story_named_by_its_title(client, project_dir):
     """0.1.8: an agent's add_task names a story by its title - an open one of the project, whatever
     its case, or a new one of its own - under no goal since 0.1.10, whatever goal an older prompt
-    names (the goal level is hidden); turned down, the story it opened goes."""
+    names (the goal level is hidden); its tasks deleted, the story it opened goes."""
     pid, _ = setup(client, project_dir)
     said = agent(
         client, pid, "add_task", title="Mobile button", story="Login", goal="Auth", kind="bug"
     )
     assert "story" in said and "Login" in said
     tree = client.get(f"/api/projects/{pid}/stories").json()
-    assert tree == {
-        "goals": [],
-        "stories": [],
-    }  # (an agent's story holding only proposals: not shown)
+    assert [s["title"] for s in tree["stories"]] == ["Login"]  # (its task is on the list)
     with client.app.state.session_factory() as session:
         (story,) = session.query(models.Story).all()
         assert (story.title, story.created_by, story.goal_id) == ("Login", "agent", None)
@@ -344,8 +328,8 @@ def test_add_task_puts_a_proposal_in_a_story_named_by_its_title(client, project_
     agent(client, pid, "add_task", title="Check the form", story="login")
     tasks = client.get(f"/api/projects/{pid}/backlog").json()
     assert {(t["title"], t["status"], t["kind"]) for t in tasks} == {
-        ("Mobile button", "proposed", "bug"),
-        ("Check the form", "proposed", "task"),
+        ("Mobile button", "todo", "bug"),
+        ("Check the form", "todo", "task"),
     }
     assert {t["story_id"] for t in tasks} == {story.id}
     # The agents read it so too: each task's story, and a bug said.
@@ -356,7 +340,7 @@ def test_add_task_puts_a_proposal_in_a_story_named_by_its_title(client, project_
     with pytest.raises(backlog.Refused):
         agent(client, pid, "add_task", title="x", kind="epic")
     for task in tasks:
-        client.post(f"/api/backlog/{task['id']}/decide", json={"decision": "reject"})
+        assert client.delete(f"/api/backlog/{task['id']}").status_code == 204
     with client.app.state.session_factory() as session:
         assert session.query(models.Story).count() == 0 and session.query(models.Goal).count() == 0
     # A story of the user's stays though its tasks go; one closed is not added to.
@@ -372,26 +356,25 @@ def test_add_task_puts_a_proposal_in_a_story_named_by_its_title(client, project_
     assert client.get(f"/api/projects/{pid}/backlog").json() == []
 
 
-def test_an_approved_proposal_makes_its_story_the_users_and_its_row_names_it(client, project_dir):
-    """Review M2 / M3: a proposal's row says its story, and that an agent opened it; added, it is
-    the user's - kept though its tasks go. A proposal moved out of a story an agent opened for it
-    leaves no empty story behind."""
+def test_an_agents_task_row_names_its_story_and_a_story_left_empty_goes(client, project_dir):
+    """Review M2 / M3: a task's row says its story, and that an agent opened it. A task moved out
+    of a story an agent opened for it leaves no empty story behind."""
     pid, _ = setup(client, project_dir)
     agent(client, pid, "add_task", title="Mobile button", story="Login", kind="bug")
     (task,) = client.get(f"/api/projects/{pid}/backlog").json()
     said = (task["story_title"], task["story_by"], task["goal_title"], task["goal_by"])
     assert said == ("Login", "agent", None, None)
-    client.post(f"/api/backlog/{task['id']}/decide", json={"decision": "approve"})
-    (task,) = client.get(f"/api/projects/{pid}/backlog").json()
-    assert (task["status"], task["story_by"]) == ("todo", "user")
+    # a story of the user's with the agent's task in it is the user's still
+    mine = client.post(f"/api/projects/{pid}/stories", json={"title": "Mine"}).json()["id"]
+    client.patch(f"/api/backlog/{task['id']}", json={"story_id": mine})
     assert client.delete(f"/api/backlog/{task['id']}").status_code == 204
     tree = client.get(f"/api/projects/{pid}/stories").json()
-    assert [s["title"] for s in tree["stories"]] == ["Login"]
+    assert [s["title"] for s in tree["stories"]] == ["Mine"]
     agent(client, pid, "add_task", title="Elsewhere", story="Fresh")
     (moved,) = client.get(f"/api/projects/{pid}/backlog").json()
     assert client.patch(f"/api/backlog/{moved['id']}", json={"story_id": None}).status_code == 200
     with client.app.state.session_factory() as session:
-        assert [s.title for s in session.query(models.Story).all()] == ["Login"]
+        assert [s.title for s in session.query(models.Story).all()] == ["Mine"]
 
 
 def test_a_tasks_changes_for_the_scout_are_masked_and_kept_to_one_budget(monkeypatch):
