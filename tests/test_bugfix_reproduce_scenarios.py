@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import reproduce_step
-from app.agent.words import FIX_IN, NOT_ITS_TEST
+from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
@@ -32,12 +32,12 @@ from tests.test_recipe_proof_scenarios import (
     scripts,
 )
 from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
-from tests.test_spawn import step
+from tests.test_spawn import call, step
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
 RUN = f"{PYTEST} {TEST}"
-NOT_SHOWN = f"Not checked: {NOT_ITS_TEST.format(files=TEST)}"
+NOT_SHOWN = f"Not checked: {NOT_REPRODUCED['what']}"
 ALL_DONE = [("reproduce", "done", 0), ("fix", "done", 0), ("end", "done", 0)]
 
 
@@ -118,7 +118,7 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
     card = asked(snap)
     assert card["options"] == ["Go on", "Ask for changes", "Stop"], card
     assert card["question"] == (
-        f"Backend / API: Reproduce it with a failing test is done - {NOT_ITS_TEST.format(files=TEST)}"
+        f"Backend / API: Reproduce it with a failing test is done - {NOT_REPRODUCED['what']}"
         ". Go on to Fix it with the Bugfix recipe?"
     )
     state = row(snap)
@@ -182,6 +182,16 @@ CALC = step(write("calc.py", "def calc(x):\n    return 0\n", "wf"))
 COMMENT = step(write("hello.py", "print('hi')  # touched\n", "wc"))
 OTHER = step(write("tests/test_other.py", "def test_o(): pass\n", "wo"))
 RED_RUN, GREEN_RUN = cmd(RUN, "kr"), cmd(RUN, "kg")
+SED = cmd(f"sed -i s/1/0/ {TEST}", "ks")
+SHELL_GUT = Script(["\n"], exit_code=0, writes={TEST: "def test_calc(): pass\n"})
+OLDER = "def test_calc(): assert True\n"
+OLDER_W = step(write(TEST, OLDER, "wo0"))
+EXISTING = "tests/test_existing.py"
+EXISTING_RED, EXISTING_GREEN = cmd(f"{PYTEST} {EXISTING}", "ke"), cmd(f"{PYTEST} {EXISTING}", "kf")
+EXISTING_SED = cmd(f"sed -i s/assert 0/pass/ {EXISTING}", "kx")
+EXISTING_FAILS = Script(
+    ["FAILED tests/test_existing.py::test_e - assert 0\n1 failed\n"], exit_code=1
+)
 CASES = {
     "gutted": ([RED_W, RED_RUN, GUT, GREEN_RUN], "held"),
     "gutted beside a comment": ([RED_W, RED_RUN, GUT, COMMENT, GREEN_RUN], "held"),
@@ -191,6 +201,67 @@ CASES = {
     "gutted, no green": ([RED_W, RED_RUN, GUT], "held"),
     "fixed in the code": ([RED_W, RED_RUN, CALC, GREEN_RUN], "in"),
     "its test untouched, then green": ([RED_W, RED_RUN, COMMENT, GREEN_RUN], "in"),
+    # (Through the shell, as the copy holds it now - no write tool's record of it: 11 Dec review.)
+    "gutted through the shell, then green": ([RED_W, RED_RUN, SED, GREEN_RUN], "held"),
+    "gutted through the shell, no green": ([RED_W, RED_RUN, SED], "held"),
+    "an older test restored through git": (
+        [OLDER_W, RED_W, RED_RUN, cmd(f"git checkout -- {TEST}", "ko"), GREEN_RUN],
+        "held",
+    ),
+    # (One rule, whoever wrote the file and whatever printed the run: 11 Dec, fourth review.)
+    "a test made through the shell, then gutted there": (
+        [cmd(f"cat > {TEST}", "kc"), RED_RUN, SED, GREEN_RUN],
+        "held",
+    ),
+    "an existing test red, gutted through the shell, then green": (
+        [EXISTING_RED, EXISTING_SED, EXISTING_GREEN],
+        "held",
+    ),
+    "an existing test red, gutted through the shell, no green": (
+        [EXISTING_RED, EXISTING_SED],
+        "held",
+    ),
+    "an existing test red, the code fixed": ([EXISTING_RED, CALC, EXISTING_GREEN], "in"),
+    "a new test file after the red run": ([RED_W, RED_RUN, OTHER, GREEN_RUN], "held"),
+    "its test untouched, no green": ([RED_W, RED_RUN], "in"),
+    "a runner whose failures are not named, the code fixed": (
+        [
+            RED_W,
+            cmd(f"python -m unittest {TEST}", "ku"),
+            CALC,
+            cmd(f"python -m unittest {TEST}", "kv"),
+        ],
+        "in",
+    ),
+    "a run that ran no test": ([RED_W, RED_RUN], "none ran"),
+}
+RUNS = {
+    "gutted, no green": [REPRO],
+    "gutted through the shell, then green": [REPRO, SHELL_GUT, GREEN],
+    "gutted through the shell, no green": [REPRO, SHELL_GUT],
+    "an older test restored through git": [REPRO, Script(["\n"], writes={TEST: OLDER}), GREEN],
+    "a test made through the shell, then gutted there": [
+        Script(["\n"], writes={TEST: "def test_calc(): 1 / 0\n"}),
+        REPRO,
+        SHELL_GUT,
+        GREEN,
+    ],
+    "an existing test red, gutted through the shell, then green": [
+        EXISTING_FAILS,
+        Script(["\n"], writes={EXISTING: "def test_e(): pass\n"}),
+        GREEN,
+    ],
+    "an existing test red, gutted through the shell, no green": [
+        EXISTING_FAILS,
+        Script(["\n"], writes={EXISTING: "def test_e(): pass\n"}),
+    ],
+    "an existing test red, the code fixed": [EXISTING_FAILS, GREEN],
+    "its test untouched, no green": [REPRO],
+    "a runner whose failures are not named, the code fixed": [
+        Script(["F\n----\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n"], exit_code=1),
+        Script(["----\nRan 1 test in 0.001s\n\nOK\n"]),
+    ],
+    "a run that ran no test": [Script(["\nno tests ran in 0.01s\n"], exit_code=5)],
 }
 
 
@@ -199,7 +270,9 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     case, make_client, wait_run, project_dir
 ):
     debugger, want = CASES[case]
-    runs = [REPRO] if case == "gutted, no green" else [REPRO, GREEN]
+    runs = RUNS.get(case, [REPRO, GREEN])
+    (project_dir / "tests").mkdir(exist_ok=True)
+    (project_dir / EXISTING).write_text("def test_e(): assert 0\n")  # (the project's own)
     client, cid, run_id = bugfix(
         make_client, project_dir, [*debugger, text("done")], runs, "auto_edit"
     )
@@ -208,8 +281,9 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
         cid,
         lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
     )
-    if want == "held":
-        assert NOT_ITS_TEST.split("(")[0] + f"({TEST}" in asked(snap)["question"], asked(snap)
+    if want != "in":
+        said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED["what"]
+        assert said in asked(snap)["question"], asked(snap)
         assert opened(snap) == ["Debugger"], by_call(snap)
         answer(client, asked(snap), "Stop")
     else:
@@ -305,3 +379,45 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
         "ready",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
+
+
+def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (Review of 45938d42: the scan held the whole app still - `Copy.changes` reads every file.
+    # A write as the very next call of the same answer lands after the set is taken.)
+    import asyncio
+    import sys
+
+    from app.workspace.copies import Copy
+
+    on_loop, scan = [], Copy.changes
+
+    def changes(self, *args, **kwargs):
+        if sys._getframe(1).f_code.co_name == "tests_of":  # (ours; others are no business here)
+            try:
+                asyncio.get_running_loop()
+                on_loop.append(True)
+            except RuntimeError:
+                on_loop.append(False)
+        return scan(self, *args, **kwargs)
+
+    monkeypatch.setattr(Copy, "changes", changes)
+    red_then_gut = step(
+        call("run_command", {"command": RUN}, "kr"),
+        call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
+    )
+    client, cid, run_id = bugfix(
+        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+    )
+    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
+    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    from app.db.models import ConversationTeam
+
+    with client.app.state.session_factory() as session:
+        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
+    (kept,) = state["reds"].values()
+    assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
+    assert on_loop and not any(on_loop), on_loop
+    answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id)

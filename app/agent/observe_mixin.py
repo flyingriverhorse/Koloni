@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from app.agent import reproduce_step
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import (
@@ -1121,6 +1122,7 @@ class ObserveMixin:
         result = f"{unasked}{ended}\n{shown}".rstrip()
         status = "failed" if failed else "succeeded"
         self._set_call(cid, call_id, status=status, ended_at=now(), result=result)
+        await reproduce_step.ran(self, call_id)  # (a reproduce step's red: its tests then)
         self._counted(
             ctx,
             call_id,

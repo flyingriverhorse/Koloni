@@ -283,8 +283,15 @@ NOT_REPRODUCED = {
     "role": None,
     "blocking": True,
 }
-# ...one that wrote a test file: a failing run of that very test counts, none other.
-NOT_ITS_TEST = "Reproduce did not show a failing test: none of the tests it wrote failed ({files})"
+# ...one whose failing run counts only with the copy's test files as they were then
+# (`reproduce_step.held`): changed since, or none kept of then (a run before 0.1.13).
+TESTS_CHANGED = (
+    "Reproduce did not show a failing test: its test files changed after its failing run ({files})"
+)
+NONE_KEPT = (
+    "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
+    "test run failed"
+)
 RUN_TO_PASS = (
     "This check passes only on a command you run yourself that KOLONİ records - the "
     "tests, or the check itself; a report of what you read, or a listing, is no pass."
