@@ -805,7 +805,9 @@ class NativeMixin:
             return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
         if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)
             said = json.loads(arguments)
-            watch.koloni_inside[inside_key(said["tool"], said["input"])] = said["id"]
+            watch.koloni_inside.setdefault(inside_key(said["tool"], said["input"]), []).append(
+                said["id"]
+            )
             return True, "{}"
         if name == "approve":
             # Not a tool the agent uses: the CLI asking leave for one of its own.

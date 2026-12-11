@@ -647,6 +647,23 @@ def test_a_cli_sub_agents_call_koloni_cannot_place_never_spends(
     assert (spent, judged) == (["python gen.py"], ["python gen.py"])
 
 
+def test_two_identical_calls_of_kolonis_tool_from_a_sub_agent_are_both_its_own(tmp_path):
+    # (One slot per tool and input took the second for the Lead's: a queue, taken in order.)
+    import json
+
+    from app.agent.ctx import _Watch, inside_key
+    from app.workspace.project_view import ProjectView
+
+    watch = _Watch(ProjectView(tmp_path))
+    watch.subs, watch.at_work = {"toolu_sub": "call-of-sub"}, {"toolu_sub"}
+    args = json.dumps({"path": "C:/other/notes.md"})
+    for use in ("toolu_a", "toolu_b"):  # (its hook, twice: `USED_INSIDE`)
+        watch.inside[use] = "toolu_sub"
+        watch.koloni_inside.setdefault(inside_key("read_file", json.loads(args)), []).append(use)
+    taken = [watch.koloni_under("read_file", args) for _ in range(3)]
+    assert taken == ["call-of-sub", "call-of-sub", None]  # (the third: the Lead's own)
+
+
 def test_a_cli_leads_own_sub_agent_spends_none_through_kolonis_tools_either(
     claude_app, wait_run, project_dir, other, monkeypatch
 ):

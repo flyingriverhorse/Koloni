@@ -349,7 +349,7 @@ class _Watch:
         self.inside: dict[str, str] = {}
         # ...and one of KOLONİ's own tools that one of them is about to call, by its name and
         # input (`inside_key`): the id of that tool use (`USED_INSIDE`).
-        self.koloni_inside: dict[str, str] = {}
+        self.koloni_inside: dict[str, list[str]] = {}  # (in the order its hook said them)
         # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
@@ -376,7 +376,8 @@ class _Watch:
         leaves it out).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
-        use_id = self.koloni_inside.pop(inside_key(name, arguments), None)
+        queued = self.koloni_inside.get(inside_key(name, arguments))
+        use_id = queued.pop(0) if queued else None
         if use_id is None:
             return None
         return (
