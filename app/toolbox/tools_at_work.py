@@ -296,10 +296,6 @@ STANDING_SCOPE = (
 SUGGESTED_FULL = (
     f"suggest_preference was used {SUGGESTED_MOST} times in this turn: say the rest in your answer"
 )
-LINE_NEEDED = (
-    "line: the quote is no one sentence of the user's, so the card shows your wording - give it "
-    "as line, one plain line of at most 300 characters"
-)
 NOT_THEIRS = (
     "this turn was not started by the user from KOLONİ's page: nothing of it is theirs to quote"
 )

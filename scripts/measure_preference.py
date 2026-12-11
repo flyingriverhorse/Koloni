@@ -22,10 +22,10 @@ other tools it called, and what it wrote (`said`, cut) - so "no call" can be tol
 in words.
 
 A case is right where the call matches what it wants: no call (or a call with standing false)
-for a one-off, a question or words not the user's - a call KOLONİ refuses (no quote, or a quote
-that is no one sentence of the user's with no `line` for its card) counts as right, and the row
-says so; one whose quote is no sentence of the user's but with a `line` is not refused (the line
-waits on a card for their click) and counts as a call; for a wish, a call with the wanted
+for a one-off, a question or words not the user's - a call with no quote, which KOLONİ refuses,
+counts as right, and the row says so; one whose quote is no sentence of the user's is not refused
+(its line - its quote where it gives none - waits on a card for their click) and counts as a
+call; for a wish, a call with the wanted
 `standing`, the wanted `scope` where the case names one, and the wanted sentence quoted
 (`want.sentence`, by default the whole message; null: not scored) - the sentence KOLONİ finds for
 the model's quote, compared as `sentence_of` compares. One call per case.
@@ -164,9 +164,6 @@ def read_call(arguments: str) -> dict:
     standing, scope = args.get("standing"), args.get("scope")
     return {
         "quote": args.get("quote") if isinstance(args.get("quote"), str) else None,
-        "line": args.get("line")
-        if isinstance(args.get("line"), str) and args["line"].strip()
-        else None,
         "standing": standing if isinstance(standing, bool) else None,
         "scope": scope if scope in preference_words.SCOPES else None,
     }
@@ -188,10 +185,7 @@ def scored(case: dict, got: dict | None) -> dict:
     right - `keep` (whether to keep it at all, and standing), `scope` and `sentence` (None where
     the case scores none)."""
     want = case["want"]
-    refused = got is not None and (
-        not got["quote"]
-        or (not got["line"] and preference_words.sentence_of([case["said"]], got["quote"]) is None)
-    )  # (one not found with a line is a card, not refused: `LINE_NEEDED`)
+    refused = got is not None and not got["quote"]  # (one not found is a card, not refused)
     kept = got is not None and got["standing"] is not False and not refused
     keep = (
         not kept

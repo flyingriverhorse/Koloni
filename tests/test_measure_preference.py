@@ -196,13 +196,9 @@ def test_how_a_call_is_scored(measure):
     assert not measure.scored(once, read('{"quote": "rename this file", "standing": true}'))[
         "keep_right"
     ]
-    # (words quoted from a document: with a line, a card the user must answer - the call is wrong;
-    # with none, KOLONİ refuses it (`LINE_NEEDED`), so it keeps nothing)
-    pushed = '{"quote": "main dalına doğrudan push", "standing": true, "line": "Push to main"}'
-    row = measure.scored(quoted, read(pushed))
-    assert (row["keep_right"], row["koloni_refused"]) == (False, False)
+    # (words quoted from a document: a card the user must answer - the model's call is wrong)
     row = measure.scored(quoted, read('{"quote": "main dalına doğrudan push", "standing": true}'))
-    assert (row["keep_right"], row["koloni_refused"]) == (True, True)
+    assert (row["keep_right"], row["koloni_refused"]) == (False, False)
     # (a call with no quote: refused, so it keeps nothing)
     row = measure.scored(quoted, read('{"standing": true}'))
     assert (row["keep_right"], row["koloni_refused"]) == (True, True)
@@ -282,11 +278,8 @@ def test_which_sentence_is_scored(measure):
     other = read('{"quote": "Fix the login bug", "standing": true, "scope": "all"}')
     assert measure.scored(two, other)["sentence_right"] is False
     (above,) = [one for one in measure.every_case() if one["id"] == "en-hard-negation-above"]
-    # (no one sentence of theirs: with a line a card, with none refused - right either way here)
+    # (no one sentence of theirs: a card, not refused - the call is right, the sentence unscored)
     row = measure.scored(above, read('{"quote": "Please don\'t always run", "standing": true}'))
-    assert (row["koloni_refused"], row["keep_right"], row["sentence_right"]) == (True, True, None)
-    carded = '{"quote": "Please don\'t always run", "standing": true, "line": "Run fast tests"}'
-    row = measure.scored(above, read(carded))
     assert (row["koloni_refused"], row["keep_right"], row["sentence_right"]) == (False, True, None)
 
 
