@@ -645,6 +645,43 @@ def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
 
 
 @pytest.mark.no_po
+def test_the_earlier_look_s_words_are_said_by_the_pass_that_reused_it_alone(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (re-check r7: reused at the end, sent back for a test, a.py changed on record - the next
+    # pass must not say "the work has not changed since")
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", ASK_FOR_A_TEST[0])
+    monkeypatch.setattr(TestAskMixin, "_test_rows", ASK_FOR_A_TEST[1])
+    shell = BIG + "import subprocess\nsubprocess.run(x, shell=True)\n"
+    client, _model = make_client(
+        {
+            "Lead": [
+                write("a.py", BIG),
+                asked(),
+                text("done"),
+                step(
+                    call("write_file", {"path": "a.py", "content": shell}, "w2"),
+                    call("write_file", {"path": "test_a.py", "content": TEST}, "w3"),
+                ),
+                text("added a test"),
+                text("left"),
+            ],
+            "Reviewer": [MERGE],
+            "Reviewer 2": [hold("the end looked for itself")],
+            "Security reviewer": [hold("the end looked for itself")],
+        },
+        executor=ScriptedExecutor([PASS] * 8),
+    )
+    cid, run_id = begin(
+        client, project_dir, check_command="python check.py", check_kinds={"test": True}
+    )
+    snap = wait_run(client, cid, run_id, timeout=40)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert not any(review_mixin.EARLIER in one for one in texts(snap)), texts(snap)
+
+
+@pytest.mark.no_po
 def test_a_hold_on_asking_is_not_erased_by_asking_again_on_the_same_work(
     make_client, wait_run, project_dir, monkeypatch
 ):

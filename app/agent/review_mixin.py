@@ -348,7 +348,8 @@ def looked_over(changes: list[proof.Change], whole: str) -> tuple[proof.Review, 
 def work_key(seen, whole: str, unrecorded: str | None, files: tuple | None) -> tuple | None:
     """The work a look saw: the turn's newest change on record (`proof.last_change`), every line of
     its diff by digest, what commands changed off the record (`Proof.unrecorded`) and each changed
-    file on record by its bytes on disk now (`files`: a command may rewrite one); None where those
+    file on record by its bytes on disk now (`files`: a command may rewrite one; one gone is ""
+    there, which changes the key all the same); None where those
     could not be read (`_on_disk`): never the same. A look "passed the same work, fully seen" where
     this key is the same now, every review row it left is "passed" - MERGE, nothing blocking, its
     findings section said, the whole diff shown ("in the part it saw" is a note) - and no look of
@@ -468,12 +469,11 @@ class ReviewMixin:
         files = await asyncio.to_thread(_on_disk, folder, held.changes)
         key = work_key(seen, whole, held.unrecorded, files)
         if not forced and key is not None and held.passed is not None and held.passed[0] == key:
-            held.verdict, held.looked_at = "MERGE", seen  # (a look earlier in the turn stands)
-            held.looked = [
+            held.verdict, held.looked, held.looked_at = "MERGE", held.passed[1], seen
+            held.rows += [  # (this pass's words alone: a later pass shows the look's own rows)
                 Row(**{**one, "text": one["text"] + EARLIER}) if one["kind"] == "review" else one
-                for one in held.passed[1]
+                for one in held.looked
             ]
-            held.rows += held.looked
             return None
         if held.unrecorded and not any(one.in_project for one in held.changes):
             held.rows.append(proof.row("review", "note", UNRECORDED))
