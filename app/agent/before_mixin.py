@@ -410,11 +410,20 @@ class BeforeMixin:
                     held, proof.row("tests", "note", NOT_OURS.format(said=one), run.command)
                 )
             if ours:
-                # (its code "removed": Fix it says fewer tests ran, not that they failed)
+                # (its code "removed": Fix it says fewer tests ran, not that they failed; the
+                # count it was measured against, by its time - the user's keep holds while it
+                # is that one: `proof_before.measured_against`)
                 held.rows += [
-                    proof.row("tests", "failed", one, run.command, reason="removed") for one in ours
+                    proof_before.measured_against(
+                        proof.row("tests", "failed", one, run.command, reason="removed"), was
+                    )
+                    for one in ours
                 ]
                 return ours
+            # (the same numbers again keep their time, and the user's word on them: a row
+            # measured against them stays true)
+            same = bool(was) and (was["ran"], was["skipped"]) == (ran, skipped)
+            kept = {k: was[k] for k in ("at", "taken_in") if k in was} if was and same else {}
             project.tests_green = {
                 **(project.tests_green or {}),
                 key: {
@@ -422,6 +431,7 @@ class BeforeMixin:
                     "skipped": skipped,
                     "at": now().isoformat(),
                     "ids": self._passed_now(session, ctx, run),
+                    **kept,
                 },
             }
             session.commit()

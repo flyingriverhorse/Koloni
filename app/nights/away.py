@@ -1407,7 +1407,12 @@ def report(session: Session, away: AwayRun) -> dict:
                 "kept": [merge.id for merge in kept],
                 # (a kept copy held for a drop in tests: its Take in keeps that count too)
                 "keeps_count": next(
-                    (n for merge in kept if (n := proof_before.held_count(session, merge))), None
+                    (
+                        n
+                        for merge in kept
+                        if (n := proof_before.held_count(session, merge)) is not None
+                    ),
+                    None,
                 ),
                 "files": files,
                 "taken": taken_in(session, away, cid) if cid else [],

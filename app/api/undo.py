@@ -27,6 +27,7 @@ from app.db.models import (
     project_of,
 )
 from app.shapes.schemas import UndoOut
+from app.shapes.serialize import message_out
 from app.workspace import for_change
 from app.workspace.changes import would_revert
 
@@ -241,11 +242,11 @@ async def _undo(
                 revert.append(change.path)
             except HTTPException as exc:
                 skip.append({"path": change.path, "why": exc.detail})
-        proof_before.green_undone(session, ids, revert, [one["path"] for one in skip])
-        session.commit()
+    back = _count_back(request, session, cid, ids, revert, skip) if do else None
     note = None
     if do and _latest(session, cid) != latest:
         note = "A turn started while this was done: what it does is not taken back."
+    note = " ".join(filter(None, [note, back])) or None
     return {
         "turns": shown,
         "revert": revert,
@@ -256,6 +257,21 @@ async def _undo(
         "stays": stays,
         "note": note,
     }
+
+
+def _count_back(
+    request: Request, session: Session, cid: str, ids: list[str], revert: list[str], skip: list
+) -> str | None:
+    """A drop of tests the user kept goes back with the turn undone (`proof_before.green_undone`):
+    what the answer says of it, and its Checked rows sent again; None: nothing put back."""
+    back = proof_before.green_undone(session, ids, revert, [one["path"] for one in skip])
+    session.commit()
+    if back:
+        for said in session.scalars(
+            select(Message).where(Message.run_id.in_(ids), Message.role == "checked")
+        ):
+            request.app.state.bus.emit(cid, said.run_id, "message.completed", message_out(said))
+    return back
 
 
 @router.get("/runs/{run_id}/undo", response_model=UndoOut)

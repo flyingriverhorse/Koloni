@@ -740,14 +740,19 @@ test('0.1.14: a kept copy held for a drop in its tests - its Take in, and Take i
     jobs: [
       job({ title: 'one', task_id: 't1', state: 'done', kept: ['m1'], keeps_count: 47 }),
       job({ title: 'two', task_id: 't2', state: 'done', kept: ['m2'] }),
+      job({ title: 'three', task_id: 't3', state: 'done', kept: ['m3'], keeps_count: 0 }),
     ],
   })
   render(<AwayReport away={night} onOpen={() => {}} />)
-  expect(screen.getByRole('button', { name: 'Take in all (2)' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Take in all (3)' })).toHaveAttribute(
     'title',
-    'Takes every done job in - and keeps 47 as the count of tests for “one”',
+    'Takes every done job in - and keeps 47 as the count of tests for “one”, 0 as the count of tests for “three”',
   )
-  const [one, two] = screen.getAllByRole('button', { name: 'Take in' })
+  const [one, two, three] = screen.getAllByRole('button', { name: 'Take in' })
   expect(one).toHaveAttribute('title', 'Takes its work in - and keeps 47 as the count of tests')
   expect(two).not.toHaveAttribute('title')
+  expect(three).toHaveAttribute('title', 'Takes its work in - and keeps 0 as the count of tests') // (0 is a count)
+  // (in sight too, beside each button: keyboard and touch have no hover)
+  expect(screen.getByText('Takes its work in - and keeps 47 as the count of tests')).toBeInTheDocument()
+  expect(screen.getByText(/^Takes every done job in - and keeps 47/)).toBeInTheDocument()
 })

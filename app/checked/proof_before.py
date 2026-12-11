@@ -10,12 +10,13 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.checked import ledger, proof
-from app.db.models import Conversation, Merge, Message, Run, now, project_of
+from app.db.models import Conversation, FileChange, Merge, Message, Run, now, project_of
 
 # A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
 BUGFIX = re.compile(
@@ -258,13 +259,26 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     return said
 
 
-# A drop row the user kept: its words after (`_keep`) - and why a click keeps nothing.
+# A drop row the user kept: its words after (`_keep`), and after Undo turn put the count back
+# (`green_undone`) - and why a click keeps nothing.
 KEPT = "{said} - kept as the count at your word"
+PUT_BACK = " - then put back by Undo turn"
 NO_DROP = "this turn's Checked says no drop in its tests to keep"
 CHANGED = "the count has changed since this row: it no longer says what the count is"
 FOLDERS = (
     "this test command is kept under more than one folder: which count the row means is not known"
 )
+# ...a Take in anyway that took the work in and kept no count: said on its turn's Checked.
+NOT_KEPT = "Taken in - the count of tests was not kept: {why}"
+# ...and Undo turn's answer where it put a count back.
+COUNT_BACK = "The count of tests is back to {ran}, as before your keep."
+
+
+def measured_against(row: proof.Row, was: dict | None) -> proof.Row:
+    """A drop row with the time of the count it was measured against (`was["at"]`): the user's
+    keep holds while the count is still that one (`_still`)."""
+    cast(dict, row)["against"] = (was or {}).get("at")
+    return row
 
 
 def _note(session: Session, run_id: str) -> Message | None:
@@ -282,50 +296,73 @@ def _project(session: Session, run_id: str):
     return project_of(session, session.get_one(Conversation, run.conversation_id))
 
 
-def _keep(session: Session, note: Message, word: dict) -> str | None:
-    """Each command whose drop the note says (a "tests" row failed, its code "removed") green from
-    now on at the counts of its run the note shows, the user's `word` on record with it
-    (`taken_in`: who, where, and the count before the click) and said on the row (`KEPT`, a note
-    now: no answer left on it). All or nothing: None where it was kept; else why not - no drop, a
-    row the count has moved past since (its words are no longer `green_said`'s against the count
-    now: never an older count over a newer one), a command kept under more than one folder (its
-    row names none). Not committed."""
-    project = _project(session, note.run_id)
-    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
-    drops = [
-        at
-        for at, one in enumerate(rows)
-        if one["kind"] == "tests" and one["state"] == "failed" and one.get("reason") == "removed"
-    ]
-    if project is None or not drops:
-        return NO_DROP
-    was_of = dict(project.tests_green or {})  # (the count before the click, read once)
-    green = dict(was_of)
-    for at in drops:
-        row, command = rows[at], rows[at]["command"]
+def _still(row: proof.Row, was: dict, ran: int, skipped: int, note: Message) -> bool:
+    """Whether the count `was` is still the one the drop row says it fell from: its words
+    (`green_said`) and the time of the count it was measured against (`measured_against`) - a
+    count written anew since, even with the same numbers' words, is another; a row from before
+    that time was kept, by a count written no later than its note."""
+    if row["text"] not in green_said(was, ran, skipped):
+        return False
+    made = cast(dict, row)
+    return made["against"] == was.get("at") if "against" in made else not _since(was, note)
+
+
+def _plan(
+    rows: list[proof.Row], green: dict, note: Message
+) -> tuple[list[tuple[int, str, int, int]], str | None]:
+    """What a keep of the note's drop does - each drop row (a "tests" row failed, its code
+    "removed"): its place, the count's key, the run's ran and skipped - or why it keeps nothing:
+    no drop, a command kept under more than one folder (its row names none), a row no longer
+    `_still` (all or nothing)."""
+    plan = []
+    for at, row in enumerate(rows):
+        if row["kind"] != "tests" or row["state"] != "failed" or row.get("reason") != "removed":
+            continue
+        command = row["command"]
         counts = next(
             (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
         )
-        keys = [key for key in was_of if command and key.endswith(f" {command}")]
+        keys = [key for key in green if command and key.endswith(f" {command}")]
         if counts is None or len(keys) != 1:
-            return FOLDERS if len(keys) > 1 else NO_DROP
-        was, ran = was_of[keys[0]], counts["passed"] + counts["failed"]
-        # (a count written after this row - a later run put the test back, say - is never
-        # matched by its numbers alone)
-        if row["text"] not in green_said(was, ran, counts["skipped"]) or _since(was, note):
-            return CHANGED
-        green[keys[0]] = {
+            return [], FOLDERS if len(keys) > 1 else NO_DROP
+        ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
+        if not _still(row, green[keys[0]], ran, skipped, note):
+            return [], CHANGED
+        plan.append((at, keys[0], ran, skipped))
+    return plan, None if plan else NO_DROP
+
+
+def _keep(session: Session, note: Message, word: dict) -> str | None:
+    """The note's drop kept as the count (`_plan`), the user's `word` on record with it
+    (`taken_in`: who, where, and the count before the click) and said on each row (`KEPT`, a
+    note now: no answer left on it). None where it was kept; else why not. Not committed."""
+    project = _project(session, note.run_id)
+    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
+    if project is None:
+        return NO_DROP
+    was_of = dict(project.tests_green or {})  # (the count before the click, read once)
+    plan, why = _plan(rows, was_of, note)
+    if why:
+        return why
+    green = dict(was_of)
+    for at, key, ran, skipped in plan:
+        green[key] = {
             "ran": ran,
-            "skipped": counts["skipped"],
+            "skipped": skipped,
             "at": now().isoformat(),
             "ids": None,
-            "taken_in": {**word, "from": [was["ran"], was["skipped"]]},
+            "taken_in": {**word, "from": [was_of[key]["ran"], was_of[key]["skipped"]]},
         }
-        rows[at] = {**row, "state": "note", "text": KEPT.format(said=row["text"])}
+        rows[at] = {**rows[at], "state": "note", "text": KEPT.format(said=rows[at]["text"])}
     project.tests_green = green
+    _rows(note, rows)
+    return None
+
+
+def _rows(note: Message, rows: list[proof.Row]) -> None:
+    """The note's rows written anew, and its text."""
     note.blocks = {**(note.blocks or {}), "rows": rows}
     note.content = proof.checked_text(rows)
-    return None
 
 
 def _since(was: dict, note: Message) -> bool:
@@ -334,8 +371,7 @@ def _since(was: dict, note: Message) -> bool:
         at = datetime.fromisoformat(str(was.get("at")))
     except ValueError:
         return True
-    made = note.created_at
-    return _utc(at) > _utc(made)
+    return _utc(at) > _utc(note.created_at)
 
 
 def _utc(at: datetime) -> datetime:
@@ -343,24 +379,30 @@ def _utc(at: datetime) -> datetime:
     return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
-def green_taken_in(session: Session, merge: Merge) -> Message | None:
-    """The user's Take in anyway, the whole card taken in, on work held for fewer tests or more
-    skipped (its turn's "not_taken" row of this merge, its code "removed" - no test of it fails:
-    `proof.counts_only`): `_keep`, the card on record. The note where it was kept; None else (a
-    row the count has moved past keeps nothing). Not committed."""
-    note = _note(session, merge.run_id)
-    rows = ((note.blocks or {}).get("rows") or []) if note else []
-    held = any(
+def _held(rows: list[proof.Row], merge: Merge) -> bool:
+    """Whether the rows hold `merge`'s work for a drop in tests (its "not_taken" row, its code
+    "removed" - no test of it fails: `proof.counts_only`)."""
+    return any(
         one["kind"] == "not_taken"
         and one.get("merge_id") == merge.id
         and one.get("reason") == "removed"
         for one in rows
     )
-    return (
-        note
-        if note and held and _keep(session, note, {"by": "user", "merge": merge.id}) is None
-        else None
-    )
+
+
+def green_taken_in(session: Session, merge: Merge) -> Message | None:
+    """The user's Take in anyway, the whole card taken in, on work held for a drop in tests:
+    `_keep`, the card on record - or, where it keeps nothing (the count changed since), a note row
+    that says so (`NOT_KEPT`). The note it changed; None where the card was held for no drop.
+    Not committed."""
+    note = _note(session, merge.run_id)
+    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or []) if note else []
+    if note is None or not _held(rows, merge):
+        return None
+    why = _keep(session, note, {"by": "user", "merge": merge.id})
+    if why:
+        _rows(note, [*rows, proof.row("not_taken", "note", NOT_KEPT.format(why=why))])
+    return note
 
 
 def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
@@ -381,50 +423,68 @@ def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
 
 
 def green_undone(
-    session: Session, run_ids: list[str], reverted: list[str], skipped: list[str]
-) -> None:
+    session: Session, run_ids: list[str], reverted: list[str], skips: list[str]
+) -> str | None:
     """Undo turn of turns whose drop the user kept (`taken_in` of one of `run_ids`, or of a card
-    of theirs): the count goes back to what it was before that click (`taken_in.from`) - only
-    where it is still that click's (a later run, or click, wrote it anew: left as it is), and
-    only where the undo `reverted` a test file and `skipped` none (the tests that went are back;
-    a test a command took away, on no record, comes back with nothing). Not committed."""
+    of theirs): the count goes back to what it was before that click (`taken_in.from`) and its
+    rows say so (`PUT_BACK`) - only where it is still that click's (a later run, or click, wrote it
+    anew: left as it is), the undo `reverted` a test file and skipped none (`skips`), and every
+    file that keep took in was reverted (the tests that went are back - a test a command took
+    away, on no record, comes back with nothing). What Undo turn's answer says (`COUNT_BACK`);
+    None: nothing put back. Not committed."""
     project = _project(session, run_ids[0]) if run_ids else None
-    if project is None or not any(map(proof.is_test, reverted)) or any(map(proof.is_test, skipped)):
-        return
-    merges = set(session.scalars(select(Merge.id).where(Merge.run_id.in_(run_ids))))
-    green = dict(project.tests_green or {})
+    if project is None or not any(map(proof.is_test, reverted)) or any(map(proof.is_test, skips)):
+        return None
+    merges = {
+        one.id: one for one in session.scalars(select(Merge).where(Merge.run_id.in_(run_ids)))
+    }
+    green, back = dict(project.tests_green or {}), []
     for key, one in green.items():
         word = one.get("taken_in") or {}
         if word.get("run") in run_ids or word.get("merge") in merges:
+            if not _touched(session, word, merges) <= set(reverted):
+                continue
             ran, skipped = word["from"]
             green[key] = {"ran": ran, "skipped": skipped, "at": now().isoformat(), "ids": None}
+            back.append(ran)
+    if not back:
+        return None
     project.tests_green = green
+    for run_id in run_ids:
+        if (note := _note(session, run_id)) is not None:
+            rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
+            put = [
+                {**one, "text": one["text"] + PUT_BACK}
+                if one["text"].endswith(KEPT.format(said=""))
+                else one
+                for one in rows
+            ]
+            _rows(note, cast(list[proof.Row], put))
+    return " ".join(COUNT_BACK.format(ran=ran) for ran in back)
+
+
+def _touched(session: Session, word: dict, merges: dict[str, Merge]) -> set[str]:
+    """The files a keep took in: its card's, where it was a Take in anyway; else its turn's on
+    record (in the project, or put back since)."""
+    if (merge := merges.get(word.get("merge") or "")) is not None:
+        return {one["path"] for one in merge.files if one["state"] == "applied"}
+    return set(
+        session.scalars(
+            select(FileChange.path).where(
+                FileChange.run_id == word.get("run"), FileChange.status.in_(("applied", "reverted"))
+            )
+        )
+    )
 
 
 def held_count(session: Session, merge: Merge) -> int | None:
-    """The count of tests a Take in of `merge` also keeps: where its turn's "not_taken" row of it
-    is the drop's (its code "removed"), the count of the run whose drop that note says; None
-    else (taken in, it keeps nothing: `green_taken_in`)."""
+    """The count of tests a Take in of `merge` also keeps - only where the click will keep it:
+    its turn's Checked holds the work for a drop (`_held`) and `_plan` finds it still true; None
+    else."""
     note = _note(session, merge.run_id)
-    rows = ((note.blocks or {}).get("rows") or []) if note else []
-    if not any(
-        one["kind"] == "not_taken"
-        and one.get("merge_id") == merge.id
-        and one.get("reason") == "removed"
-        for one in rows
-    ):
+    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or []) if note else []
+    project = _project(session, merge.run_id)
+    if note is None or project is None or not _held(rows, merge):
         return None
-    drop = next(
-        (
-            one
-            for one in rows
-            if one["kind"] == "tests"
-            and one["state"] == "failed"
-            and one.get("reason") == "removed"
-        ),
-        None,
-    )
-    counts = drop and next(
-        (one["counts"] for one in rows if one["command"] == drop["command"] and one["counts"]), None
-    )
-    return counts["passed"] + counts["failed"] if counts else None
+    plan, why = _plan(rows, dict(project.tests_green or {}), note)
+    return None if why else plan[0][2]
