@@ -896,8 +896,19 @@ def asked_left(judge):
     return [one for one in judge.calls if ASKED_LEFT in json.dumps(one, ensure_ascii=False)]
 
 
-def left_turn(
-    judging, wait_run, project_dir, monkeypatch, answers, measured=True, tests=True, fails=True
+def left_turn(  # noqa: PLR0913
+    judging,
+    wait_run,
+    project_dir,
+    monkeypatch,
+    answers,
+    measured=True,
+    tests=True,
+    fails=True,
+    content=LEAVE,
+    check=PYTEST,
+    scripts=None,
+    then=None,
 ):
     """A turn on the user's LEAVE whose work fails its tests (passes them: not `fails`), a test
     file changed where `tests` (else only the code, as the live case); its judge model ("quick" on
@@ -920,9 +931,11 @@ def left_turn(
     client, _lead, judge, _executor = judging(
         [*wrote, write("a.py", "x = 1\n"), text("done"), text("fixed"), text("fixed again")],
         answers,
-        [failing(ONE), failing(ONE), passing()] * 4 if fails else [passing()] * 4,
+        scripts or ([failing(ONE), failing(ONE), passing()] * 4 if fails else [passing()] * 4),
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, content=LEAVE, fix_rounds=1)
+    if then:  # (the app as the test wants it before the turn)
+        then(client)
+    cid, run_id = begin(client, project_dir, check_command=check, content=content, fix_rounds=1)
     return [(r["text"], r["state"]) for r in checked(wait_run(client, cid, run_id))], judge
 
 
@@ -945,23 +958,45 @@ def test_a_yes_quoting_words_the_user_never_typed_falls_to_the_phrase_table(
     rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [made_up] * 4)
     assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows  # (the table's yes: no "read by")
     assert len(asked_left(judge)) == 1
+    why = before_mixin.QUOTE_NOT_YOURS
+    assert (before_mixin.NO_WORD.format(model=QUICK, why=why), "note") in rows, rows
 
 
-def test_a_measured_models_no_stands_over_the_phrase_tables_yes(
-    judging, wait_run, project_dir, monkeypatch
+@pytest.mark.parametrize("stands", [False, True], ids=["no_stands_off", "no_stands_on"])
+def test_a_measured_models_no_against_the_word_lists_yes(
+    judging, wait_run, project_dir, monkeypatch, stands
 ):
-    # (the point of the change: the table reads LEAVE as yes; the measured model's no stands -
-    # fix rounds go on, and the row says who read it)
+    # (the word list reads LEAVE as yes, the measured model says no. Off - for now: the rounds
+    # are held, and the row says who read what. On - once measured: the model's no stands, fix
+    # rounds go on.)
     from app.checked import request_kept
 
+    monkeypatch.setattr(before_mixin, "NO_STANDS", stands)
     assert request_kept.tests_left_alone(LEAVE)
     rows, judge = left_turn(
         judging, wait_run, project_dir, monkeypatch, [left_alone_said(False, "")] * 4
     )
-    assert not any(text_.startswith(s11.LEFT_ALONE_SAID) for text_, _state in rows), rows
-    assert (before_mixin.NOT_LEFT_ALONE.format(model=QUICK), "note") in rows, rows
-    assert any(text_.startswith("Sent back to fix") for text_, _state in rows), rows
+    if not stands:
+        said = f"{s11.LEFT_ALONE_SAID} - the word list read it as yes; {QUICK} did not"
+        assert (said, "failed") in rows, rows
+    else:
+        assert not any(text_.startswith(s11.LEFT_ALONE_SAID) for text_, _state in rows), rows
+        assert (before_mixin.NOT_LEFT_ALONE.format(model=QUICK), "note") in rows, rows
+        assert any(text_.startswith("Sent back to fix") for text_, _state in rows), rows
     assert len(asked_left(judge)) == 1  # (once a turn, its fix round too)
+
+
+def test_a_measured_models_yes_the_word_list_misses_holds_too(
+    judging, wait_run, project_dir, monkeypatch
+):
+    # ("Only change shop/report.py." - the word list reads no; the model's yes with that very
+    # sentence holds, and the row says the word list did not)
+    only = "Only change a.py."
+    rows, _judge = left_turn(
+        judging, wait_run, project_dir, monkeypatch, [left_alone_said(True, only)] * 4, content=only
+    )
+    said = f"{s11.LEFT_ALONE_SAID} - read by {QUICK}; the word list did not"
+    assert (said, "failed") in rows, rows
 
 
 @pytest.mark.parametrize("how", ["unmeasured", "error", "unread"])
@@ -998,4 +1033,77 @@ def test_an_end_check_that_passes_asks_nothing(judging, wait_run, project_dir, m
     yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
     rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4, fails=False)
     assert any(text_.startswith("Tests passed") for text_, _state in rows), rows
+    assert asked_left(judge) == []
+
+
+def _no_room(monkeypatch):
+    from app.agent.po_mixin import PoMixin
+
+    monkeypatch.setattr(PoMixin, "_has_room", lambda *_a: False)
+
+
+def _token_limit(client):
+    from tests.conftest import set_settings
+
+    set_settings(client, turn_token_limit=5)
+
+
+def _fallback(client):
+    # (the user's Judge model is gone: the Fast tier's first is asked in its place - never as
+    # the measured one)
+    from app.db.models import UserPreferences
+
+    with client.app.state.session_factory() as session:
+        row = session.get(UserPreferences, 1) or UserPreferences(id=1)
+        row.judge_provider_id, row.judge_model_id = "gone", "quick"
+        session.merge(row)
+        session.commit()
+
+
+@pytest.mark.parametrize("how", ["no_room", "token_limit", "fallback", "empty_typed"])
+def test_where_the_measured_model_may_not_be_asked_the_word_list_reads_it(
+    judging, wait_run, project_dir, monkeypatch, how
+):
+    if how == "no_room":
+        _no_room(monkeypatch)
+    if how == "empty_typed":  # (a recipe's, a To-do task's, a night's turn: no words of the user's)
+        monkeypatch.setattr(before_mixin, "typed_of", lambda *_a: "")
+    then = {"token_limit": _token_limit, "fallback": _fallback}.get(how)
+    yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4, then=then)
+    assert asked_left(judge) == [], how
+    if how != "empty_typed":
+        assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows  # (the word list's yes)
+
+
+def test_a_judge_that_answers_too_late_leaves_it_to_the_word_list(
+    judging, wait_run, project_dir, monkeypatch
+):
+    import asyncio
+
+    from app.judge import risk_judge
+
+    async def late(_on_delta):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [late] * 4)
+    assert len(asked_left(judge)) == 1
+    assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows
+    assert any(text_.startswith(f"{QUICK} gave no word") for text_, _state in rows), rows
+
+
+def test_a_lint_alone_failing_asks_nothing(judging, wait_run, project_dir, monkeypatch):
+    lint = Script(["a.py:1:1: E501 Line too long\nFound 1 error.\n"], exit_code=1)
+    yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
+    rows, judge = left_turn(
+        judging,
+        wait_run,
+        project_dir,
+        monkeypatch,
+        [yes] * 4,
+        check="ruff check .",
+        scripts=[lint] * 12,
+    )
+    assert any(state == "failed" for _text, state in rows), rows  # (the lint failed)
     assert asked_left(judge) == []

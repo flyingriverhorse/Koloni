@@ -125,6 +125,8 @@ class Proof:
     # this turn (`BeforeMixin._left_alone_read`): its word and who it is; (None, "") asked of
     # none, or no word it gave - the phrase table reads it; None: not asked yet.
     left_alone: tuple[bool | None, str] | None = None
+    # ...and what the left-alone row says of who read it (`before_mixin._who_read`).
+    left_alone_said: str = ""
     # When the end gate (not run_checks) first saw the turn's own failures: a later round is held
     # to the turn's change as it stood then (`StrongerMixin._request_undone`).
     failed_at: datetime | None = None

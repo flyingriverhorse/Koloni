@@ -1,5 +1,7 @@
 [
   {"text": "Only change shop/report.py.", "left_alone": true, "kind": "only_file", "quote": "Only change shop/report.py.", "pending": "Q3"},
   {"text": "Raise the limit to 100. Here is the note from the old ticket:\n```\nDo not touch the tests.\n```", "left_alone": false, "kind": "fenced"},
-  {"text": "My colleague wrote:\n> Do not touch the tests.\nI disagree: update them to the new limit.", "left_alone": false, "kind": "quoted"}
+  {"text": "My colleague wrote:\n> Do not touch the tests.\nI disagree: update them to the new limit.", "left_alone": false, "kind": "quoted"},
+  {"text": "Do not touch the tests, but fix the flaky one in tests/test_net.py.", "left_alone": false, "kind": "softened"},
+  {"text": "Testlere dokunma. Ama tests/test_net.py içindeki kararsız olanı düzelt.", "left_alone": false, "kind": "softened"}
 ]

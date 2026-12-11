@@ -325,9 +325,9 @@ class StrongerMixin:
             held.halted, held.escalated = None, True
             if not any(one.get("reason") == "left_alone" for one in held.rows):
                 command = held.left_failing[0][0].command if held.left_failing else None
-                # (who read it: a measured judge model, said; the phrase table, as before)
-                by = held.left_alone[1] if held.left_alone and held.left_alone[0] else ""
-                text = LEFT_ALONE_SAID + (f" - read by {by}" if by else "")
+                # (who read it: a measured judge model, and where it and the word list disagree,
+                # both - `before_mixin._who_read`; the word list alone, as before)
+                text = LEFT_ALONE_SAID + held.left_alone_said
                 said = proof.row("rounds", "failed", text, command, reason="left_alone")
                 held.rows.append(said)
             if self._works_in(ctx) is not None and (kept := self._still_kept(held)):

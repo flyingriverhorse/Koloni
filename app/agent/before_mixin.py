@@ -70,6 +70,15 @@ UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 # Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
+# Whether a measured judge model's no stands over the word list's yes (a no needs no quote, so a
+# pasted block of the user's own message can ask for one): off until measured -
+# `scripts/measure_left_alone.py`, `NO_STANDS_BAR`. Off, the rounds are held where either reads a
+# yes (the word list, or the model with the user's own sentence).
+NO_STANDS = False
+# ...and where it gave no word the code takes: the word list read it, said why.
+NO_WORD = "{model} gave no word on leaving the tests alone ({why}): the word list read it"
+QUOTE_NOT_YOURS = "its quote is no sentence of yours"
+UNREAD_WORD = "its answer could not be read"
 # A measured judge model read the user's words as no ask that the tests be left alone.
 NOT_LEFT_ALONE = (
     "Your request does not ask that the tests be left alone - read by {model}: fix rounds go on"
@@ -83,6 +92,20 @@ GREEN_LEAD = (
     "your answer and leave them out: the user decides on the row."
 )
 _SEEN = re.compile(r"seen (\d+) times")
+
+
+def _who_read(said: bool | None, by: str, listed: bool) -> str:
+    """What the left-alone row adds of who read the request: the measured model where it gave a
+    word (`by`), and the word list where the two disagree; "" - the word list alone, as before."""
+    if said is None:
+        return ""
+    if said is listed:
+        return f" - read by {by}"
+    return (
+        f" - read by {by}; the word list did not"
+        if said
+        else (f" - the word list read it as yes; {by} did not")
+    )
 
 
 def _touched(test_id: str, cwd: str, touched: set[str]) -> bool:
@@ -188,10 +211,14 @@ class BeforeMixin:
             return
         who, mode, name = asking
         asked = request_kept.left_alone_prompt(typed)
-        answer, _why = await self._judge_once(ctx, who, mode, asked)
-        said, _quote = (None, "") if answer is None else request_kept.left_alone_of(answer, typed)
+        answer, failed = await self._judge_once(ctx, who, mode, asked)
+        said, quote = (None, "") if answer is None else request_kept.left_alone_of(answer, typed)
         if said is not None:
             held.left_alone = (said, name)
+            return
+        # (no word it gave - said, as the judge's other answers are on their rows)
+        why = failed or (QUOTE_NOT_YOURS if quote else UNREAD_WORD)
+        self._said_once(held, proof.row("rounds", "note", NO_WORD.format(model=name, why=why)))
 
     def _left_alone_judge(self: "AgentRunner", session, ctx: Ctx):
         """Whom `_left_alone_read` asks: the judge model (`judge_pick`: the user's Judge model,
@@ -238,8 +265,12 @@ class BeforeMixin:
         if any(not ci_commands.checks_files(run.command) for run, _output in kept):
             with self._factory() as session:
                 typed = typed_of(session, ctx.run_id)
-            said, by = held.left_alone or (None, "")  # (a measured model's word first)
-            if request_kept.tests_left_alone(typed) if said is None else said:
+            said, by = held.left_alone or (None, "")
+            listed = request_kept.tests_left_alone(typed)
+            held.left_alone_said = _who_read(said, by, listed)
+            # (the model's yes with the user's sentence holds too; its no stands over the word
+            # list's yes only once that is measured: `NO_STANDS`)
+            if said if said is not None and NO_STANDS else listed or said is True:
                 held.halted = LEFT_ALONE
             elif said is False:
                 self._said_once(held, proof.row("rounds", "note", NOT_LEFT_ALONE.format(model=by)))
