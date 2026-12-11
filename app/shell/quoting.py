@@ -13,6 +13,9 @@ MOST = 2000
 _JOINS = ";&|\r\n"
 _STAND_INS = ""
 _HIDE = str.maketrans(_JOINS, _STAND_INS)
+_JOIN = re.compile("[;&|\r\n]")
+_ESCAPED_JOIN = re.compile("[\\\\`^][;&|\r\n]")
+_QUOTES = re.compile("['\"\u2018-\u201e]")
 _SHOW = str.maketrans(_STAND_INS, _JOINS)
 # What the two readings in `hidden` do not follow, anywhere on a line: PowerShell's smart quotes
 # (quotes to it), its stop-parsing `--%` (a `|` after it is a pipe even in quotes), a here-string
@@ -42,14 +45,33 @@ def hidden(line: str) -> str:
     `_UNFOLLOWED`, `_ESCAPES` - is given back as it is: split blind to quotes, as before.
     shortcut: a CLI that runs its lines in cmd.exe, where `'` is no quote, is not read so (none is
     measured to); read a third reading if one is."""
-    if len(line) > MOST or _UNFOLLOWED.search(line):
+    if (readings := _readings(line)) is None:
         return line
-    sh, ps = _quoted(line, False), _quoted(line, True)
-    if sh is None or ps is None:
-        return line
+    sh, ps = readings
     return "".join(
         char.translate(_HIDE) if sh[at] and ps[at] else char for at, char in enumerate(line)
     )
+
+
+def unseen_join(line: str) -> bool:
+    """Whether a line holds a join (`;` `&` `|` a line's end) that may be none to the shell: an
+    escaped one (`cp a\\;grep -v f` copies three words; ``a`;b``, `a^&b`, a line continued), or
+    one where quotes stand that the readings here do not follow (`cp 'a;grep' -v f; echo ${X}`) -
+    so a part cut there blind is none of its (a search's exclusions, a read: `commands._path_parts`,
+    `names_standing`)."""
+    if _ESCAPED_JOIN.search(line):
+        return True
+    return bool(_JOIN.search(line)) and bool(_QUOTES.search(line)) and _readings(line) is None
+
+
+@functools.lru_cache(maxsize=256)
+def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
+    """Both readings of a line (`_quoted`: sh's, PowerShell's); None where one is not followed,
+    the line is over `MOST` or holds `_UNFOLLOWED`."""
+    if len(line) > MOST or _UNFOLLOWED.search(line):
+        return None
+    sh, ps = _quoted(line, False), _quoted(line, True)
+    return None if sh is None or ps is None else (sh, ps)
 
 
 def shown(text: str) -> str:

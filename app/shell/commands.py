@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, passed_by, quoting, read_edges
+from app.shell import copy_venv, quoting, read_edges
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
@@ -3459,25 +3459,23 @@ _HOME_VARIABLE = re.compile(r"(?i)(?<![\w-])(?:CLAUDE_CONFIG_DIR|CODEX_HOME|COPI
 _POSIX_SHELL = re.compile(r"(?i)(?<![\w.-])(?:sh|bash|zsh|wsl)(?:\.exe)?(?![\w.-])")
 
 
+# What a search is told to pass by - `rg -g '!.koloni'`, `--glob=!x`, `grep
+# --exclude-dir=.koloni`, `find -not -path x`, `! -path x` - is not a path it opens (not
+# `--exclude-from x`: that one reads x). Only in a part of the line a searcher, a grep or find
+# runs, and none past a bare `--`: to `cp -- --exclude .koloni/x` they are a file's names. Never
+# a value holding a redirect or a join (`--exclude=x>.koloni/rules.md` writes it), nor a word
+# given as `-e`'s / `-f`'s value (`grep -v -e --exclude .koloni/rules.md` prints the file).
+_PASSED_BY = re.compile(
+    r"""(?i)(?<!(?-i:\s-e))(?<!(?-i:\s-f))\s(?:(?:-g|--i?glob)[\s=]+['"]?!|--exclude(?:-dir)?[\s=]+"""
+    r"""|(?:-not|!)\s+-i?path\s+)['"]?[^\s'"<>;&|]+['"]?"""
+)
+
+
 def _passed_by(part: str) -> str:
-    """A part of a line with what it is told to pass by blanked (`passed_by.blanked`: a search's
-    `-g '!.koloni'`, Get-ChildItem's `-Exclude`, Where-Object's `-notmatch` ...): not a path it
-    opens. To `cp -- --exclude .koloni/x` they are a file's names."""
+    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked; another as it is."""
     words = _words(part.strip())
-    program = _program(words[0]) if words else ""
-    program = "" if program == "git" and not _git_looks(words[1:]) else program  # (git's reads)
-    return passed_by.blanked(part, words, program, program in _SEARCHERS | _GREPS | {"find"})
-
-
-def _unexcluded(command: str) -> str:
-    """A line with what each of its commands is told to pass by blanked (`_passed_by`), the rest
-    as written: its parts, cut blind to quotes, hold no piece of an exclusion (`_reasons`)."""
-    if len(command) > quoting.MOST:  # (a long line: as before)
-        return command
-    pieces = re.split(f"({_PARTS.pattern})", hidden(command))
-    return "".join(
-        shown(one) if at % 2 else _passed_by(shown(one)) for at, one in enumerate(pieces)
-    )
+    searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
+    return _PASSED_BY.sub(" ", part) if searches else part
 
 
 def _path_names(command: str) -> set[str]:
@@ -3491,8 +3489,9 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     command = as_own(command)  # (an agent's own tree by its full path is its own)
     # Quotes and escapes taken out first: `.ko`loni`, `.ko""loni` and `.k^oloni` are the name
     # to PowerShell and cmd. (Split at `:` too: `-Path:.koloni\x`, `.koloni::$DATA`.)
-    # (cut where a `|` or `;` joins commands, never in quotes: `-notmatch '(\.git|\.koloni)'`)
-    kept = " ".join(_passed_by(shown(part)) for part in _PARTS.split(hidden(command)))
+    # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
+    parts = _PARTS.split(command)
+    kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
     # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
     # is left out, the rest of the path judged as any. Not where the line can climb back out
     # of it or build a path from it (`_climbs`: `cd .koloni/tmp; echo x > ../rules.md`,
@@ -3734,7 +3733,8 @@ def names_standing(command: str) -> str:
     # (A line that enters the scratch is judged whole: its `cd` alone would name `.koloni` -
     # and with its inline code, which may learn where it is: `_WHERE`.)
     entered = _ENTERS.match(rest)
-    if "$(" in rest or entered or not all(map(_balanced, parts)):
+    # (and where a join may be none to the shell: `cp a\;grep -v .git/hooks/pre-commit` copies)
+    if "$(" in rest or entered or not all(map(_balanced, parts)) or quoting.unseen_join(rest):
         parts = [rest]
     named |= {".koloni"} if entered and names_koloni(command) else set()
     named |= {
@@ -5979,8 +5979,7 @@ def _reasons(command: str, instructions: bool) -> Iterator[str]:
     yield danger(command, instructions)
     # (A part's stop is judged with its line: the line may have started what it stops.)
     stops = _stops_by_name(command)
-    rest = _unexcluded(command[entered.end() if entered else 0 :])  # (cut blind to quotes)
-    for words in _commands_in(rest, at=_BLOCKS):
+    for words in _commands_in(command[entered.end() if entered else 0 :], at=_BLOCKS):
         if words and (said := danger(read_edges.rejoined(words), instructions)) == KILLS_BY_NAME:
             yield said if stops else ""
         elif words:
@@ -5996,7 +5995,7 @@ _SOFT = re.compile(
 )
 
 
-def harm_class(command: str, instructions: bool = True) -> HarmClass:
+def harm_class(command: str, instructions: bool = True, blind: bool = False) -> HarmClass:
     """Which kind of harm (`harms`) a command does: one a check of the user's own words may let run
     ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
     from a copy stopping by name is asked at every level, `copy_reason`) or one asked at every
@@ -6004,11 +6003,11 @@ def harm_class(command: str, instructions: bool = True) -> HarmClass:
     steers later turns, a path out of the folder, a line handed to another program); "" for none.
     Every part is looked at, not the first sentence `harms` gives: `rm -rf build && cat .env`
     deletes first, and opens a secret too. A continued line is read joined too: the higher."""
-    classes = [_harm_class(line, instructions) for line in _readings(command)]
+    classes = [_harm_class(line, instructions, blind) for line in _readings(command)]
     return "always" if "always" in classes else "soft" if "soft" in classes else ""
 
 
-def _harm_class(command: str, instructions: bool) -> HarmClass:
+def _harm_class(command: str, instructions: bool, blind: bool = False) -> HarmClass:
     """`harm_class`'s answer for one reading of a line."""
     harmful = False
     for said in _reasons(command, instructions):
@@ -6017,10 +6016,12 @@ def _harm_class(command: str, instructions: bool) -> HarmClass:
         harmful = harmful or bool(said)
     if not harmful:
         return ""
-    return "always" if _asked_anyway(command, instructions) else "soft"
+    return "always" if _asked_anyway(command, instructions, blind=blind) else "soft"
 
 
-def _asked_anyway(command: str, instructions: bool, judged: bool = False) -> bool:
+def _asked_anyway(
+    command: str, instructions: bool, judged: bool = False, blind: bool = False
+) -> bool:
     """Whether a harm is one asked at every level (for `harm_class`): a secret (named after an `@`
     too: `-F f=@id_rsa`), `.koloni`, a file that steers later turns, a line handed to another
     program (`runs_another`: a variable set before it, `xargs`, `sudo`, a shell), a path out of
@@ -6037,7 +6038,7 @@ def _asked_anyway(command: str, instructions: bool, judged: bool = False) -> boo
         or names_secret(_as_read(command).replace("@", " "))
         or names_koloni(command)
         or standing_asked(command, instructions)
-        or runs_another(command)
+        or runs_another(command, blind)  # (`blind`: agy's line, `runs_another`)
         or bool(_UNSEEN.search(command))
         or _stops_koloni(command)
         or any(map(_leads_out, words))

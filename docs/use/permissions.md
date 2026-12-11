@@ -139,16 +139,12 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   card saying "Climbs out of .koloni/tmp…".
 - A delete is a card at Ask and Auto-edit as any delete is; at Full auto a plain delete inside `tmp/`
   runs with no card - inside `worktrees/` or `copies/` it is a card.
-- `.koloni` named only to be left out of a listing or a search is no card of `.koloni`'s - the value of
-  `Get-ChildItem -Exclude`, of a `Where-Object` stage that is only `{ $_.FullName -notmatch … }` or
-  `FullName -notlike …`, of `rg -g '!…'`,
-  `grep --exclude-dir=`, `find -not -path`, `ls --ignore=` / `--hide=`, `tree -I`, git's excluding
-  pathspecs (`':!.koloni'`, `':^…'`, `':(exclude)…'`, of a git that only reads), and the one pattern of
-  `findstr /V`, `grep -v` or `Select-String -NotMatch` reading what a pipe hands them. Only as written
-  out: a value with a variable or a substitution in it, a command inside `$( … )` or brackets,
-  `-Include`, a parameter cut short (`-Ex`), any
-  other program, or `.koloni` named anywhere else on the line (a path, a redirection, a second command)
-  is still the card.
+- A search told to pass `.koloni` by - `rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `find -not
+  -path './.koloni/*'` - does not name it; any other mention of `.koloni`, a lister's or a filter's
+  exclusion included (`Get-ChildItem -Exclude .koloni`, `Where-Object { … -notmatch '\.koloni' }`), is
+  the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
+  `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
+  see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
   writes a team's folder only, and each file says who wrote it); agents read and write it with their
   `read_shared` and `write_shared` tools.
@@ -538,8 +534,11 @@ It is not asked about:
   program is found on your PATH outside the project and the folder the line runs in, and outside
   Windows' own folder (whose tools take an unknown word for a target), with no PATH folder in the
   project and none relative. `./tool --version` runs the folder's own file, which an agent may have
-  written: it is judged. So is any other program (`rails --version` runs the project's `bin/rails`),
-  a line with a space only PowerShell splits at (U+00A0 and the like), and a line whose folder is not
+  written: it is judged. Where such a name on PATH is a launcher - rustup's `cargo`, pyenv's or
+  asdf's `python`, volta's `node` - what runs is the program the launcher picks, from the project's
+  own files too (`rust-toolchain.toml`, `.python-version`), with no judge. Any other program is
+  judged (`rails --version` runs the project's `bin/rails`), as is a line with a space only
+  PowerShell splits at (U+00A0 and the like), and a line whose folder is not
   known;
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above

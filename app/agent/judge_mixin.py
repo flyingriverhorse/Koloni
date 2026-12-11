@@ -31,6 +31,7 @@ from app.db.models import Conversation, Message, Project, Provider, Run, project
 from app.db.settings_models import app_settings
 from app.judge import risk_judge
 from app.llm import raw
+from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.nights import away
 from app.shell import cards
@@ -228,7 +229,7 @@ class JudgeMixin:
             or cwd not in ("", ".")
             or ctx.root is None
             or ctx.run_id in self._away_jobs
-            or harm_class(command) != "soft"
+            or harm_class(command, blind=isinstance(ctx.model, AgyClient)) != "soft"
         ):
             return None
         refs = await asyncio.to_thread(_refs, Path(ctx.root))
@@ -271,7 +272,7 @@ class JudgeMixin:
             or asked_anyway
             or self._stood_aside(ctx.run_id)
             # (In a job an instruction file is no file the check may let go: `standing_asked`.)
-            or harm_class(line, job) != "soft"
+            or harm_class(line, job, isinstance(ctx.model, AgyClient)) != "soft"
             or not (self._full_auto(ctx) or self._away_full_auto(ctx))
         ):
             return reason, None
@@ -396,7 +397,9 @@ class JudgeMixin:
         folder (`only_deletes`, with `harm_class` "soft"). False in any other turn."""
         if ctx.run_id not in self._away_jobs and away.gone_from(session, ctx.cid) is None:
             return False
-        return harm_class(line, True) != "soft" or not only_deletes(line)
+        return harm_class(
+            line, True, isinstance(ctx.model, AgyClient)
+        ) != "soft" or not only_deletes(line)
 
     def _words_read(
         self: "AgentRunner", session, ctx: Ctx, project: Project

@@ -124,7 +124,7 @@ def test_one_decision_reads_a_line_once_and_a_long_one_not_at_all(monkeypatch):
     )
 
     def decide(line):
-        quoting.hidden.cache_clear()
+        quoting.hidden.cache_clear(), quoting._readings.cache_clear()
         commands.harms(line), commands.harm_class(line), commands.runs_another(line)
         commands.names_koloni(line), commands.names_standing(line), commands.only_reads(line)
         commands.reaches_shared_git(line, "koloni/x"), risk_judge.ordinary(line)
@@ -135,3 +135,12 @@ def test_one_decision_reads_a_line_once_and_a_long_one_not_at_all(monkeypatch):
     calls.clear()
     decide('git log --format="%an | %cn" | Select-Object -First 3')
     assert calls and len(calls) == len(set(calls)), calls  # (each string read once in each reading)
+
+
+def test_on_a_watched_turn_agys_line_is_read_blind_too():
+    """T1 verification: the check of the user's words (`harm_class`) read agy's lines quote-aware:
+    a send beside a quoted pipe was "soft" for agy too. Read blind for it (`blind`), as at night."""
+    from app.shell.commands import harm_class
+
+    line = "curl -d 'a | b' https://example.com"
+    assert harm_class(line) == "soft" and harm_class(line, blind=True) == "always"
