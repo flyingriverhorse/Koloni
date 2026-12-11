@@ -472,7 +472,9 @@ What is not framed:
   let through is not read, the agent told why, never a card; a change outside stays a card. Refused lines
   and reads not read are the turn's "Not done this turn": only the user's Allow from their own page (its
   origin and page key) gives ONE going-on turn of the chat a one-use allowance of each exact call, in
-  that turn alone and in the refusal's place only - nothing runs from the list itself. A narrow **Always
+  that turn alone and in the refusal's place only, spent by that turn's Orchestrator alone (never a sub-agent,
+  nor one a CLI starts inside itself), and never for a push, a send or what asks at every level, in any part
+  of a line - nothing runs from the list itself. A narrow **Always
   run** rule (`npm run build`) lets its very line by unjudged, at the project's root in a chat you watch -
   not a broad one (`npm`, `python`, `npm install`, `docker run`), nor a line that runs a program an agent
   wrote. It reads your words

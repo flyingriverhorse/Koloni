@@ -37,7 +37,7 @@ says it in a line of its own.
 |---|---|
 | **Ask before changes** | Each file change and each command waits for your card. |
 | **Auto-edit files** | File changes are written at once and can be reverted. Commands still ask. |
-| **Full auto** | Changes and commands run without asking. Only harmful or risky actions still ask. |
+| **Full auto** | Changes and commands run without asking. Harmful ones still ask; one [the judge](#full-autos-judge) finds risky is refused or asked, as Settings › When you're asked says. |
 
 ## What asks at each level
 
@@ -571,7 +571,8 @@ it holds any version an agent wrote of it, in any turn, not only the last one: c
 not make it look like yours.
 
 **What it reads** - since 0.1.10 as Claude Code's auto mode's classifier: your words and what the agent
-did, never what came back to it. Your preferences, this project's rules as saved on the
+did, never what came back to it. Your preferences (since 0.1.13 only the lines you confirmed: not one the
+Orchestrator added by itself, until you press **Keep as mine** - [Memory](../memory.md#who-writes-what)), this project's rules as saved on the
 [Memory](../memory.md) page and your messages in the chat (in a job while you're away, in the chat you went
 away from) - at most your last 6, newest first, and 4,000 characters of them together, the last one cut
 where a line or a sentence ends: a newest message longer than that with no line or sentence break in its
@@ -807,8 +808,10 @@ on your Allow says so on its record. **Leave** lets
 it be. **Allow all N and go on** and **Leave all N** name the N lines not said on yet that the page holds,
 shown or not - a line refused after the page read the row is not among them (KOLONİ refuses the click and
 gives the list as it is now); those come first in the row (**Leave all** is the row's OK). Only the going-on
-turn's Orchestrator can make an allowed call - a sub-agent's same line is judged as any other -, and a push,
-a send off this machine or anything asked at every level never runs on an Allow. A read too large to read here
+turn's Orchestrator can make an allowed call - a sub-agent's same line or read is judged as any other, also
+one Claude Code or Copilot starts inside itself (by whatever tool) -, and a push, a send off this machine or
+anything asked at every level never runs on an Allow, nor does a line with one of them in any of its parts
+(`rm -rf build && git push`). A read too large to read here
 (over 256 KB), or of no plain file, has no **Allow** ("too large, or no plain file, to allow from here"); a
 folder's Allow is of its path alone. Or tell the Orchestrator in the chat what you want done - your words
 count for the judge. Only your own page can say Allow, as on a card. In a job while you're away nothing of this

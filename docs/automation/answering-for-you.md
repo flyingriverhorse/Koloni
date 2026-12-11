@@ -20,7 +20,9 @@ you pressed Go away. While you type an answer to a question, it waits (2 minutes
 once you are back, a card held so waits this setting's minutes again.
 
 "An Orchestrator on a CLI uses one request of your plan for each answer." When it answers, it also
-reads your preferences and this project's rules as saved on the [Memory](../memory.md) page.
+reads your preferences and this project's rules as saved on the [Memory](../memory.md) page - of your
+preferences, since 0.1.13, only the lines you confirmed: not one it added by itself from your words, until you
+press **Keep as mine** ([how](../memory.md#who-writes-what)).
 
 ## What it may decide
 

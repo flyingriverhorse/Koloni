@@ -111,8 +111,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Knowledge and memory**: experts learn from docs, a public GitHub repository or a folder on
   this machine (code kept as text, a free symbol map, answers with file:line); notes agents keep
   and you approve - one Memory page, with what the project knows and its sources, and one tool,
-  Recall, that looks in both; the Orchestrator keeps a rule you state for your preferences, from your own
-  words only. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
+  Recall, that looks in both; the Orchestrator keeps a wish you state, from your own words only - for
+  every project in your preferences, for this project in its rules on your click. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
 - **Work**: one page of two tabs - **Ready for you**, what was done (the last ☾ Away's report), one list
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
   Settings pages say how each thing stands in the same honeycomb cells. [Ready for you](docs/use/ready.md)

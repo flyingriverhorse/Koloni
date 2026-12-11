@@ -565,7 +565,9 @@ runner counts; a run its runner said ran no test (`no tests ran`) is none. What 
 outside such files - any `conftest.py`, an expected-output file outside a test folder - is not
 watched: the ready Bugfix's Checks review is what sees those. A step without such a run is held, and a card asks
 before the next step: "Reproduce did not show a failing test: its test files changed after its
-failing run (…)", or "… no test run of its own on record failed" - **Go on**, **Ask for changes**
+failing run (tests/test_login.py)" - the files that changed since that run, by name -, "… no test run of
+its own on record failed", or, where KOLONİ kept no record of the test files at that run, "… KOLONİ kept
+no record of its test files when its test run failed" - **Go on**, **Ask for changes**
 or **Stop**. At Full auto, and while you are away (**When you're away**: the Orchestrator answers), the
 Orchestrator answers it for you (Go on or Ask for changes, on record); Stop stays yours. After Go
 on, Ready for you says it again ("Not checked: …"), and its Take in stays yours: Full auto does not
@@ -1058,7 +1060,8 @@ also what does not fit in the diff the Reviewer is shown.
   Where the work waits in a recipe's copy, it is not taken in by itself: "Not taken in: on hold -
   …", with **Take in anyway** and **Fix it** (the Tester never tries work in a copy).
 - A job while you're away does not look again: its branch's checks are red, its push waits, and
-  the morning's report says "review gave no verdict line" beside it.
+  the morning's report lists the row under the job's **Not checked** ("Review gave no verdict line
+  (…): not counted as a pass - …").
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
   that were failing before this turn: said, not sent back, they hold no look back), a turn

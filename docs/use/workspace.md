@@ -218,7 +218,8 @@ copy is kept on one card for you to take in or discard; either way the agent's o
 of the work. **Merge**, **Open pull request** and **Discard** act only on what their card showed: where the
 branch moved since - the agent went on, another agent committed there, a rebase - nothing is merged, pushed or
 discarded on that click (nor is a way to finish chosen there saved), the card is shown again as the branch is now,
-saying it moved, its tests run again on it, and your next click decides.
+saying so ("koloni/login-form moved since this card was shown (a1b2c3d → 9f8e7d6): nothing was merged or
+discarded - look again at what it holds now"), its tests run again on it, and your next click decides.
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
 project's `origin` must be the GitHub repository gh sees. Until then the card says why it cannot open one.

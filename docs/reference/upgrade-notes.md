@@ -57,7 +57,8 @@ own description as its note for agents. Nothing of yours changes; see
 
 **The ready Bugfix no longer skips Fix it.** A Debugger that showed the bug and fixed it too in **Reproduce
 it** goes on to **Fix it**, which is told the fix may be in and checks it. Where no test of its failed on
-record - a test it changed after its failing run shows no bug - a card now asks before Fix it: **Go on**,
+record - a failing run counts only if the copy's test files are, at the step's end, as they were when it
+ended - a card now asks before Fix it: **Go on**,
 **Ask for changes** or **Stop** (at Full auto and while you are away the Orchestrator may answer Go on or Ask
 for changes; Stop is yours). Before, the recipe stopped at Ready for you there. After Go on, Ready for you
 still says no bug was shown, and Full auto does not take the work in by itself
@@ -72,6 +73,19 @@ had its whole wait and ran past it is not waited for again in the next turn you 
 once the card is done, and Codex starts again with your answer. A second question behind it is refused on
 the record - one question at a time.
 
+**A wish you say in a chat is kept where you meant it.** The Orchestrator says whether it is for this task,
+this project or every project. One for this project always waits on a card (**This project**, **Every
+project**, **Not now**); one for every project is added by itself only where you typed it alone (one short
+paragraph, at most 300 characters, in a chat you watch). A line added by itself reaches agents, but Full auto's
+judge, the judge of a read outside the project and the Orchestrator answering for you leave it out until you
+press **Keep as mine** on the Memory page. Lines added so before 0.1.13 are marked by the upgrade (0216,
+below): look at Your preferences once and keep what is yours ([Memory](../memory.md#who-writes-what)).
+
+**A Reviewer's or Tester's look needs its verdict line.** Its verdict is read from one exact line,
+`Verdict: MERGE` or `Verdict: HOLD`; "LGTM", "APPROVE" or a verdict in its prose no longer count. A look with
+no such line and no blocking finding is no pass: the change is held for you ("Review gave no verdict line
+(…)"); KOLONİ asks the Reviewer and the Tester for the line ([The review](../use/checked.md#the-review)).
+
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
 | Migration | What it does to your data |
@@ -79,6 +93,7 @@ At its first start the database is upgraded by its migrations after KOLONİ copi
 | 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
 | 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
 | 0215 | On each Copilot provider on your GitHub account (none on a model server of your own), the `auto` row is renamed `fusion` and keeps its place, tier, **Agents may use**, on / off, note, context and tier order. Its routing is mapped: Balance, Efficiency and Intelligence to **Standard** (Fusion has no tier like the other two), Fast to **Fast**, Default stays Default. Standard runs as Auto's own `balance` tier; on an account whose Auto has no `balance` (nor a Fusion Standard), the row runs at Auto's **Fast** where that is on, else as plain `auto` (Copilot picks the tier) where another Auto tier is on, else as `fusion` with no tier - not the tier it ran at before. Where the provider has a `fusion` row already, that row wins and the `auto` row is dropped, with all it held (its tier, Agents may use, on / off, note and routing could differ). The provider's Default, and every chat, discussion member, role (its own model and its **Try first** list), the Judge model, the new chat's model, a knowledge's model and a recipe's candidates' models that named `auto` on it name `fusion`. Past agents, turns and usage keep `auto` as they were written; an agent that ran on `auto` and is continued runs on `fusion`. A recipe in a project's own folder (`.koloni/recipes/`) is a file: one that names `auto` there is refused as it runs, as any model not in the list is, until you pick `fusion` in it. Going back keeps the `fusion` rows, but takes **Fast** off them (the older version refuses it there): they run at Standard. |
+| 0216 | Your preferences keep which of their lines were added by themselves (the Orchestrator's, with no click of yours). A line whose kept suggestion says it was added so, and that your preferences still hold, is marked; every other line - typed or clicked - stays yours. A marked line says "added by itself" on the Memory page until **Keep as mine**. Going back drops the mark: every line is read as yours again. |
 
 ### 0.1.12
 
