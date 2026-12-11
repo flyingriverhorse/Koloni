@@ -3,7 +3,8 @@
 Each case of `tests/data/preference_cases.json` - one message of the user's, English or Turkish -
 is sent once, as the first message of a fresh turn, with the Orchestrator's instructions (the
 fixed parts of what `ContextMixin._history_system` / `_history_lead` give it: KOLONİ's coding
-agent, the language, ask, team and hand-on parts and the Orchestrator's role; a project's own
+agent, the language and ask parts, `KEEP_PROMPT` (its standing rule where suggest_preference is
+offered), the team and hand-on parts and the Orchestrator's role; a project's own
 parts - its rules, notes, map, git - are left out, so the prompt is close to, not exactly, a live
 turn's) and with suggest_preference's own schema beside a few of its ordinary tools (`tools`).
 
@@ -77,7 +78,7 @@ from app.llm.providers import KINDS, Providers  # noqa: E402
 from app.memory import preference_words  # noqa: E402
 from app.teams.roles import BUILTIN_ROLES, LEAD  # noqa: E402
 from app.toolbox.tools import ASK_USER_SCHEMA, TOOL_SCHEMAS  # noqa: E402
-from app.toolbox.tools_at_work import SUGGEST_PREFERENCE_SCHEMA  # noqa: E402
+from app.toolbox.tools_at_work import KEEP_PROMPT, SUGGEST_PREFERENCE_SCHEMA  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "preference_cases.json"
 TOOL = "suggest_preference"
@@ -109,6 +110,7 @@ def system_prompt(root: str) -> str:
             SYSTEM_PROMPT.format(root=root, where=""),
             LANGUAGE_PROMPT,
             f"{ASK_PROMPT} {ASKED_IN_WORDS}",
+            KEEP_PROMPT,  # (the Orchestrator's standing rule where suggest_preference is offered)
             PROVIDERS_PROMPT,
             HAND_ON_PROMPT,
             BRIEF_PROMPT,

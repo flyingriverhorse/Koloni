@@ -121,6 +121,10 @@ def test_the_model_is_sent_the_tools_real_schema(measure):
     offered = measure.tools()
     assert offered[0] is SUGGEST_PREFERENCE_SCHEMA
     assert "You are the Orchestrator." in measure.system_prompt("/p")
+    from app.toolbox.tools_at_work import KEEP_PROMPT
+
+    # (the Orchestrator's standing rule, as a turn offering the tool is given it: measured with it)
+    assert KEEP_PROMPT in measure.system_prompt("/p")
 
 
 def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsys):

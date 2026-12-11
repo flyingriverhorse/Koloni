@@ -449,6 +449,7 @@ export function projectMemory(over: Partial<ProjectMemory> = {}): ProjectMemory 
     past: [],
     suggestions: [],
     from_words: [],
+    unconfirmed: [],
     preferences: null,
     rules: null,
     rules_changed_at: null,

@@ -220,10 +220,11 @@ the call on record, shows it, and lets you change it:
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
     turn it around - goes into Your preferences at once, and the chat says so: "Added to your
     preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
-    made meanwhile). Only a short wish typed alone is added so: a message of at most 300 characters,
-    in a chat you are watching. Anything else waits on the card, your own sentence on it: a longer
-    message (it may hold what you pasted), a wish said while you are away from the chat, a sentence that
-    names a push, a pull request or a merge (those are your word each time), a question, a piece of a
+    made meanwhile). Only a wish typed alone is added so: a message that is one short paragraph (no
+    line break, at most 300 characters), in a chat you are watching. Anything else waits on the card,
+    your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
+    wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
+    (those are your word each time), one that names a command or code (`ruff format`), a question, a piece of a
     sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
     the slow tests."), and words you showed rather than said (a sentence that quotes something, opens
     with a quotation mark or stands under a heading such as "The bot said:"). Words you showed, a piece
@@ -235,11 +236,21 @@ The card's buttons come in the order the Orchestrator heard it, its pick first. 
 Ready for you show the same suggestion. **This project** takes only your own sentence; a line the
 Orchestrator worded goes only into Your preferences.
 
-**A wish added by itself does not count where KOLONİ decides.** It reaches every agent as a wish about
-how to work, but Full auto's judge, the check of your words and the Orchestrator answering a card for
-you while you are away read only the preferences you confirmed: typed into the box, or kept with a
-click on a card. On the Memory page such a line says "added by itself: not counted where KOLONİ
-decides whether a command may run".
+**A wish added by itself does not count where KOLONİ decides.** "Added by itself" means the Orchestrator
+put the line in with no click of yours. It reaches every agent as a wish about how to work, but where a
+line of your preferences could let something through or speak for you - Full auto's judge, the judge of
+a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
+lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
+mine**. Where a line can only stop something (the check of your words, a push held back at night),
+every line counts, so a "never" added by itself still holds. The mark is kept with the line itself:
+deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
+says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
+mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
+it out.
+
+<!-- SLOT (to be filled after the coordinator's re-measurement; do not fill without it): which
+Orchestrator models keep a wish by themselves with suggest_preference, and which only answer in
+words. -->
 
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either

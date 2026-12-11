@@ -1620,8 +1620,7 @@ class AskedModel(BaseModel):
     provider_name: str
     model_id: str | None  # (None: KOLONİ itself, its note of a flaky test)
     quote: str | None = None  # (suggest_preference: the user's words it was kept from, masked)
-    # suggest_preference's: their sentence, the Orchestrator's call, what KOLONİ did, where it is.
-    sentence: str | None = None
+    sentence: str | None = None  # (suggest_preference's: their sentence, the call, what was done)
     standing: bool | None = None
     scope: Literal["project", "all"] | None = None
     did: Literal["added", "asked", "not_kept"] | None = None
@@ -3854,6 +3853,7 @@ class ProjectMemoryOut(BaseModel):
     # Lines the summariser suggests for the user's preferences, waiting for the user.
     suggestions: list[MemoryOut] = []
     from_words: list[MemoryOut] = []  # (lines kept from them: where each is, and from where)
+    unconfirmed: list[str] = []  # (lines of the preferences added by themselves: Keep as mine)
     # The user's own preferences, one text for every project; null when none are saved.
     preferences: str | None = None
     rules: str | None

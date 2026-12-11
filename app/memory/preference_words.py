@@ -8,6 +8,7 @@ added, Keep it anyway of one that was not, and a kept line's Remove and Move bet
 preferences and this project's rules."""
 
 import re
+import unicodedata
 
 from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
@@ -56,16 +57,24 @@ def plain(text: str) -> str:
     return " ".join(text.casefold().replace("“", '"').replace("”", '"').split()).strip(" \"'")
 
 
-# A code span within a line: taken out before the line is split, so a `;` in it cuts nothing.
+# A code span within a line: a `;` or a `.` in it ends no sentence (`_split`), and a quote of code
+# alone is no words of the user's (`sentence_of`).
 TICKED = re.compile(r"`[^`\n]*`")
+
+
+def _clean(text: str) -> str:
+    """`text` without the marks that do not show (bidi, zero-width and other format characters),
+    so what a heading or a quote mark is told by cannot be hidden by one."""
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
 
 
 def _split(text: str) -> list[tuple[str, bool]]:
     """A message's sentences of the user's own prose, as written, each with whether it begins a
     sentence of theirs: only its lines that are not code, a quote or an indented block
-    (`judge._prose`), list marks taken off, split as the check of the user's words splits them, and
-    none that holds a code span. A piece does not begin one (False): after a `;`, or the first of a
-    line that goes on from the prose line right above it (no end mark there, no blank between)."""
+    (`judge._prose`), list marks taken off, split as the check of the user's words splits them -
+    never inside a code span - and none with a backtick outside one. A piece does not begin one
+    (False): after a `;`, or the first of a line that goes on from the prose line right above it
+    (no end mark there, no blank between)."""
     found: list[tuple[str, bool]] = []
     above = ""
     for line in judge._prose(text):
@@ -73,11 +82,15 @@ def _split(text: str) -> list[tuple[str, bool]]:
             above = ""
             continue
         item = judge.LIST_MARK.sub("", line.strip())
-        goes_on = bool(above) and item == line.strip() and above[-1:] not in ".!?:"
-        pieces = judge.SENTENCE.split(TICKED.sub("`", item))
-        for at, one in enumerate(pieces):
-            whole = not goes_on if at == 0 else not pieces[at - 1].rstrip().endswith(";")
-            if one.strip() and "`" not in one:
+        goes_on = bool(above) and item == line.strip() and _clean(above)[-1:] not in ".!?:"
+        masked = TICKED.sub(lambda span: "`" + "x" * (len(span[0]) - 2) + "`", item)
+        ends = [0, *(at for gap in judge.SENTENCE.finditer(masked) for at in gap.span())]
+        pieces = [
+            (item[a:b], masked[a:b]) for a, b in zip(ends[::2], [*ends[1::2], None], strict=True)
+        ]
+        for at, (one, _mask) in enumerate(pieces):
+            whole = not goes_on if at == 0 else not pieces[at - 1][1].rstrip().endswith(";")
+            if one.strip() and "`" not in TICKED.sub("", one):
                 found.append((judge._BIDI.sub("", one.strip()), whole))
         above = line.rstrip()
     return found
@@ -90,11 +103,12 @@ def sentences(text: str) -> list[str]:
 
 def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
     """The user's own sentence that holds `quote` (`messages` newest first: the newest decides),
-    as they wrote it, and its message; None where none of their prose holds it."""
-    wanted = plain(quote)
-    for message in messages:
+    as they wrote it, and its message; None where none of their prose holds it - nor where the
+    quote is code alone, or its words are only inside a code span of the sentence."""
+    wanted, bare = plain(quote), plain(TICKED.sub(" ", quote))
+    for message in messages if bare else ():
         for one in reversed(sentences(message)):
-            if wanted in plain(one):
+            if wanted in plain(one) and bare in plain(TICKED.sub(" ", one)):
                 return message, one
     return None
 
@@ -122,7 +136,8 @@ NAMES_GIT = "it names a push, a pull request or a merge, which is the user's wor
 SHOWN = "it is under a heading or in quotes: words they showed, not said"
 PIECE = "it is a piece of a sentence of theirs (after a ';', or a line going on from the one above)"
 ASKED_BACK = "it is a question"
-LONGER = "their message holds more than the wish"
+CODE = "it names a command or code: their word on a card"
+LONGER = "their message is more than one short paragraph"
 AWAY = "the user is away from this chat"
 NOT_OWN = (SHOWN, PIECE, ASKED_BACK)  # (never a project's rule by a click: `own_sentence`)
 
@@ -131,10 +146,11 @@ def not_own(message: str, sentence: str) -> str | None:
     """Why `sentence` is not the user's own whole statement of a wish - words shown (quoted, under
     a heading), a piece of a sentence, a question -, checked first, whatever else holds it back;
     None where it is."""
+    said = _clean(sentence)
     if (
-        sentence.lstrip()[:1] in QUOTE_MARKS
-        or any(mark in sentence for mark in QUOTING)
-        or any(head and sentence in line for line, _p, head in judge._headed(message))
+        said.lstrip()[:1] in QUOTE_MARKS
+        or any(mark in said for mark in QUOTING)
+        or any(head and said in line for line, _p, head in judge._headed(_clean(message)))
     ):
         return SHOWN
     if any(one == sentence and not whole for one, whole in _split(message)):
@@ -144,12 +160,14 @@ def not_own(message: str, sentence: str) -> str | None:
 
 def adds_alone(message: str, sentence: str) -> str | None:
     """Why the user's `sentence` (of `message`) may not be added without a click; None where it may:
-    it is their own whole statement (`not_own`), and it names no push, pull request or merge
-    (`judge.MENTIONS`: those are the user's word each time)."""
+    it is their own whole statement (`not_own`), it names no push, pull request or merge
+    (`judge.MENTIONS`: those are the user's word each time), and no command or code (`CODE`)."""
     if why := not_own(message, sentence):
         return why
     said = judge._plain(sentence)
-    return NAMES_GIT if any(one.search(said) for one in judge.MENTIONS.values()) else None
+    if any(one.search(said) for one in judge.MENTIONS.values()):
+        return NAMES_GIT
+    return CODE if "`" in sentence else None
 
 
 def decided(
@@ -217,32 +235,51 @@ def kept_lines(session: Session, project: Project) -> list[Memory]:
     return [one for one in rows if kept.text_key(one.text) in held.get(kept_in(one) or "", set())]
 
 
-def _alone(record: Memory) -> bool:
-    """Whether a kept line was added with no click of the user's: by suggest_preference at Add them,
-    tell me (`noted_by.did` "added", or a line of before `did` was kept, with its Undo line)."""
-    by = record.noted_by or {}
-    return by.get("did") == "added" or (by.get("did") is None and bool(by.get("line_id")))
+def _marks(session: Session) -> set[str]:
+    """The lines of Your preferences added with no click of the user's, as `text_key` compares
+    them: kept with the preferences (`UserPreferences.unconfirmed`), never with the record they came
+    from - deleting a project, a restore or a Move confirms nothing."""
+    row = session.get(UserPreferences, 1)
+    return set(row.unconfirmed or []) if row is not None else set()
+
+
+def mark(session: Session, line: str) -> None:
+    """Mark `line` of Your preferences as added by itself (not committed)."""
+    row = session.get_one(UserPreferences, 1)
+    row.unconfirmed = sorted({*(row.unconfirmed or []), kept.text_key(line)})
+
+
+def unmark(session: Session, line: str) -> bool:
+    """Take `line`'s mark off - the user's Keep as mine, or the line gone by their Remove or Undo;
+    whether it had one (not committed)."""
+    row = session.get(UserPreferences, 1)
+    key = kept.text_key(line)
+    if row is None or key not in (row.unconfirmed or []):
+        return False
+    row.unconfirmed = [one for one in row.unconfirmed or [] if one != key] or None
+    return True
+
+
+def unconfirmed(session: Session) -> list[str]:
+    """The lines of Your preferences added by themselves, as they stand there."""
+    marks = _marks(session)
+    return [
+        one for one in (kept.preferences(session) or "").splitlines() if kept.text_key(one) in marks
+    ]
 
 
 def confirmed(session: Session) -> str | None:
-    """Your preferences as what DECIDES reads them (Full auto's judges, the check of the user's
-    words, the Orchestrator answering for the user): without the lines added alone, which the user
-    never confirmed by a click or by typing them - those still reach every agent as wishes about how
-    to work. shortcut: a line typed into the box in the same words as one added alone is left out
-    too; tell them apart if that is seen."""
-    held = kept.preferences(session)
-    alone = {
-        kept.text_key(one.text)
-        for one in session.scalars(
-            select(Memory).where(
-                Memory.tier == "preference",
-                Memory.status == "superseded",
-                Memory.decided_how == "added",
-            )
-        )
-        if _alone(one)
-    }
-    lines = [one for one in (held or "").splitlines() if kept.text_key(one) not in alone]
+    """Your preferences as what may LOOSEN or speak for the user reads them (Full auto's judge, the
+    outside-read judge, the Orchestrator answering for the user): without the lines added by
+    themselves, until the user's Keep as mine - those still reach every agent as wishes, and the
+    check of the user's words, which can only refuse, reads them all. shortcut: a line typed into
+    the box in the same words as one marked stays marked; tell them apart if that is seen."""
+    marks = _marks(session)
+    lines = [
+        one
+        for one in (kept.preferences(session) or "").splitlines()
+        if kept.text_key(one) not in marks
+    ]
     return "\n".join(lines).strip() or None
 
 
@@ -334,6 +371,7 @@ def remove(session: Session, project: Project, record: Memory) -> Memory:
     _take_out(session, project, where, record.text)
     kept._retire(record, "rejected", "user", "removed")
     record.noted_by = {**(record.noted_by or {}), "kept_in": None}
+    unmark(session, record.text)  # (the line is gone: its mark too)
     told = session.get(Message, (record.noted_by or {}).get("line_id") or "")
     if told is not None and _added(told) and not told.content.endswith(UNDONE):
         told.content += UNDONE

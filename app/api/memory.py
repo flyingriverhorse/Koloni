@@ -66,7 +66,8 @@ async def read_memory(project_id: str, session: Session = Depends(get_session)):
         kept.out(session, project.root_path, one)
         for one in preference_words.kept_lines(session, project)
     ]
-    return {**kept.overview(session, project), "from_words": found}
+    marked = preference_words.unconfirmed(session)
+    return {**kept.overview(session, project), "from_words": found, "unconfirmed": marked}
 
 
 @router.get("/projects/{project_id}/memory/search", response_model=MemorySearchOut)
@@ -357,6 +358,25 @@ def set_from_words(body: FromWordsOut, session: Session = Depends(get_session)):
     preference_words.choose(session, body.mode)
     session.commit()
     return {"mode": preference_words.mode(session)}
+
+
+class LineIn(BaseModel):
+    """A line of Your preferences, as it stands there."""
+
+    line: str
+
+
+@router.post(
+    "/preferences/keep-as-mine",
+    status_code=204,
+    dependencies=[Depends(require_own_origin)],
+)
+def keep_as_mine(body: LineIn, session: Session = Depends(get_session)):
+    """Keep as mine on a line of Your preferences added by itself: the user confirms it, and what
+    decides whether a command may run reads it from now on - only from the app's own page."""
+    if not preference_words.unmark(session, body.line):
+        raise HTTPException(404, "that line is not one added by itself")
+    session.commit()
 
 
 @router.post(

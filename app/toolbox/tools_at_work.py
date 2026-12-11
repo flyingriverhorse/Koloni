@@ -261,6 +261,13 @@ SUGGEST_PREFERENCE_SCHEMA = _fn(
     },
     ["quote", "standing", "scope"],
 )
+# The Orchestrator's standing rule beside the tool (`ContextMixin._history_system`, where it is
+# offered): measured, a model that answered "understood" kept the wish for no later chat.
+KEEP_PROMPT = (
+    "If the user says how they want work done from now on - in this project or everywhere - "
+    'call suggest_preference in that same turn: answering "understood" keeps nothing for later '
+    "chats; an instruction about the present task alone is no preference."
+)
 SUGGESTED_MOST = 3  # a turn's
 QUOTE_LEAST = 8  # characters of a quote that can be told for the user's (not "yes")
 SUGGESTED = (

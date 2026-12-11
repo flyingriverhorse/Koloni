@@ -482,7 +482,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 record.origin, record.agent_id = "agent", ctx.agent_id
                 # Their sentence, as the line is kept where it is the line (`own_sentence`); words
                 # they showed, not said, kept apart: never a project's rule by a click.
-                own = "shown" if instead in preference_words.NOT_OWN else "sentence"
+                # (and a sentence over the cap: what a line could show of it is cut)
+                whole = len(sentence) <= preference_words.LINE_MOST
+                own = "sentence" if whole and instead not in preference_words.NOT_OWN else "shown"
                 record.noted_by = {
                     **noted_by,
                     own: preference_words.kept_line(sentence) if worded else record.text,
@@ -509,7 +511,8 @@ def _heard(
     they typed (`preference_words.users_own`: never a model's words the page wrote around it) -,
     what KOLONİ does (`preference_words.decided`) and why not alone, and whether the line is the
     model's wording (an "all" card at Ask me first). Added alone only where the message is the
-    wish (at most `LINE_MOST` characters, a measured fact) and the user watches the chat.
+    wish (one paragraph - no line break - of at most `LINE_MOST` characters: measured facts) and
+    the user watches the chat (not under Go away).
     ToolError where the quote is not theirs, or their sentence is too long to keep whole."""
     found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
     if found is None:
@@ -518,7 +521,7 @@ def _heard(
     setting = preference_words.mode(session)
     held = (
         preference_words.LONGER
-        if len(message.strip()) > preference_words.LINE_MOST
+        if "\n" in message.strip() or len(message.strip()) > preference_words.LINE_MOST
         else preference_words.AWAY
         if away.gone_from(session, ctx.cid) is not None
         else None
@@ -539,6 +542,7 @@ def _preference_told(session, ctx: Ctx, record: Memory, did: str, said: str) -> 
     if did == "added":
         kept.add_preference(session, record)
         record.noted_by = {**(record.noted_by or {}), "kept_in": "all"}
+        preference_words.mark(session, record.text)  # (added by itself: until Keep as mine)
     else:
         kept._retire(record, "rejected", "agent", "rejected")
     said_as = preference_words.ADDED if did == "added" else preference_words.NOT_KEPT

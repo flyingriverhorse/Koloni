@@ -2779,6 +2779,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preferences/keep-as-mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep As Mine
+         * @description Keep as mine on a line of Your preferences added by itself: the user confirms it, and what
+         *     decides whether a command may run reads it from now on - only from the app's own page.
+         */
+        post: operations["keep_as_mine_api_preferences_keep_as_mine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prices": {
         parameters: {
             query?: never;
@@ -9686,6 +9707,14 @@ export interface components {
             windows: components["schemas"]["LimitWindow"][];
         };
         /**
+         * LineIn
+         * @description A line of Your preferences, as it stands there.
+         */
+        LineIn: {
+            /** Line */
+            line: string;
+        };
+        /**
          * ListedBacklogTask
          * @description The To-do list's task a chat works on.
          */
@@ -11218,6 +11247,11 @@ export interface components {
              * @default []
              */
             suggestions: components["schemas"]["MemoryOut"][];
+            /**
+             * Unconfirmed
+             * @default []
+             */
+            unconfirmed: string[];
         };
         /** ProjectOut */
         ProjectOut: {
@@ -18286,6 +18320,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FromWordsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_as_mine_api_preferences_keep_as_mine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

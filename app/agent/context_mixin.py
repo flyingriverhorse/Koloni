@@ -71,6 +71,7 @@ from app.teams.team import asked_how_hard, guide, quoted, would_run
 from app.todo import backlog, stories, topics
 from app.toolbox import browser
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
+from app.toolbox.tools_at_work import KEEP_PROMPT
 from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
 
 if TYPE_CHECKING:
@@ -1570,8 +1571,8 @@ class ContextMixin:
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT + (" " + ASKED_IN_WORDS if ctx.depth == 0 else "")
-        if "offer_away" in has:
-            system += "\n\n" + AWAY_PROMPT
+        for name, said in (("offer_away", AWAY_PROMPT), ("suggest_preference", KEEP_PROMPT)):
+            system += f"\n\n{said}" if name in has else ""
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
@@ -1663,9 +1664,8 @@ class ContextMixin:
         return system
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether After a change is on for this turn (`proof.after_change_of`: Test and
-        review or Tests only) in a project - decided once a turn, so that its agents' words stay
-        the same at every step (the prompt cache's prefix) whatever is switched meanwhile."""
+        """Whether After a change is on for this turn (`proof.after_change_of`: Test and review or
+        Tests only) in a project - decided once a turn, so its agents' words stay the same."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)

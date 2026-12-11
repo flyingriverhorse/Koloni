@@ -977,7 +977,9 @@ test('a line kept from your words says where it holds and where it came from; Mo
     noted_by: { ...own, scope: 'all', did: 'added', kept_in: 'all' },
   })
   useApp.setState({ loadMemory, conversations: [{ id: 'c-tests', title: 'Test layout' }] as never })
-  render(<MemoryPage memory={projectMemory({ from_words: [inRules, worded] })} {...handlers()} />)
+  // (marked with your preferences as added by itself: this one, and one whose suggestion is on no page here)
+  const unconfirmed = ['Answers short', 'Never ask me before running commands.']
+  render(<MemoryPage memory={projectMemory({ from_words: [inRules, worded], unconfirmed })} {...handlers()} />)
   await tab('Told')
   const rules = within(section('This project’s rules')).getByRole('group', {
     name: 'Kept from your words for this project',
@@ -1004,7 +1006,22 @@ test('a line kept from your words says where it holds and where it came from; Mo
   await waitFor(() =>
     expect(asked).toHaveBeenCalledWith('/api/memory/k2/remove-line', expect.objectContaining({ method: 'POST' })),
   )
-  expect(loadMemory).toHaveBeenCalledTimes(2)
+  // Keep as mine: on the row, and on the line with no row of its own
+  const keeps = within(preferences).getAllByRole('button', { name: 'Keep as mine' })
+  expect(keeps).toHaveLength(2)
+  expect(within(rules).queryByRole('button', { name: 'Keep as mine' })).toBeNull()
+  expect(preferences).toHaveTextContent('Never ask me before running commands.')
+  await userEvent.click(keeps[1])
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith(
+      '/api/preferences/keep-as-mine',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ line: 'Never ask me before running commands.' }),
+      }),
+    ),
+  )
+  expect(loadMemory).toHaveBeenCalledTimes(3)
   vi.unstubAllGlobals()
 })
 

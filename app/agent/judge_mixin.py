@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app import git, judge
+from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
@@ -402,21 +403,24 @@ class JudgeMixin:
         ) != "soft" or not only_deletes(line)
 
     def _words_read(
-        self: "AgentRunner", session, ctx: Ctx, project: Project
+        self: "AgentRunner", session, ctx: Ctx, project: Project, gate: bool = False
     ) -> tuple[dict[str, list[str]], str, list[str]]:
         """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
         preferences, the project's rules as saved and their messages), their digest, and the
         messages a run may rest on. The digest covers which turns give leave too, so a turn that
         ended differently since changes it. In a job whose night runs, the chat read is the one
         the user went away from, never the job's own task text. Read by the check of the user's
-        words and by Full auto's judge."""
+        words and by Full auto's judge. `gate`: for a judge whose "fine" lets a command run or a
+        read go (Full auto's, the outside-read judge's) - the preferences the user confirmed only
+        (`preference_words.confirmed`); the check of the words, which can only refuse on them,
+        reads every line."""
         night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
         cid = night.conversation_id if night else ctx.cid
-        texts, leave = self._users_said(session, cid, project.rules)
+        texts, leave = self._users_said(session, cid, project.rules, gate)
         digest = hashlib.sha256(json.dumps([texts, leave], sort_keys=True).encode()).hexdigest()
         return texts, digest, leave
 
-    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
+    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str, gate: bool = False) -> bool:
         """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
         project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
         the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
@@ -424,7 +428,8 @@ class JudgeMixin:
         project)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            return project is not None and self._words_read(session, ctx, project)[1] == digest
+            read = self._words_read(session, ctx, project, gate) if project else None
+            return read is not None and read[1] == digest
 
     @staticmethod
     def _users_words(session, cid: str, rules: str | None) -> dict[str, list[str]]:
@@ -434,7 +439,9 @@ class JudgeMixin:
         return JudgeMixin._users_said(session, cid, rules)[0]
 
     @staticmethod
-    def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
+    def _users_said(
+        session, cid: str, rules: str | None, gate: bool = False
+    ) -> tuple[dict[str, list[str]], list[str]]:
         """`_users_words`'s words, and with them those of its messages a run may rest on, as the
         judge is shown them (the last perhaps cut): each whose turn did not end `NO_LEAVE`
         (stopped, failed or cut off by a restart). Such a turn's words are read all the same,
@@ -453,8 +460,8 @@ class JudgeMixin:
         ).all()
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
-            # (no line added alone: what decides reads only those the user confirmed)
-            raw.hidden(preference_words.confirmed(session) or ""),
+            # (`gate`: no line added by itself - it never loosens; refusing reads every line)
+            raw.hidden((preference_words.confirmed if gate else kept.preferences)(session) or ""),
             raw.hidden(rules or ""),
             shown,
         )
