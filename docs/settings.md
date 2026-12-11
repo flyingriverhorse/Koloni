@@ -180,10 +180,10 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) with its box for your words under it (after its measurement) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with When the judge finds a command risky at Ask me and Agents may delete what is disposable without asking](images/settings-project.png)
+![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) with its box for your words under it (after its measurement) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with When the judge finds a command risky at Refuse and go on and Agents may delete what is disposable without asking](images/settings-project.png)
 
 *Settings at **When you're asked**: **When the judge finds a command risky** is under the section's **More**, at
-**Ask me**; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+**Refuse and go on**, a new KOLONİ's default; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
