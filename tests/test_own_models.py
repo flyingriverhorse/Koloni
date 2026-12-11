@@ -3,9 +3,13 @@ the Models page shows each by its real name with its state; the vendor's descrip
 note for the team guide, marked as that CLI's list's. Only the stand-ins run here, answering with
 the measured lists (`tests/data/`)."""
 
+import asyncio
+import contextlib
 import functools
+import gc
 import json
 import os
+import signal
 import sys
 from datetime import date
 from pathlib import Path
@@ -173,7 +177,11 @@ async def test_claude_codes_first_answer_is_bounded_and_it_is_always_ended(
     monkeypatch.setattr(cli_surface, "SECONDS", scaled(30.0))
     more = plan(tmp_path, initialize=how, models=CLAUDE_INIT["models"])
     client = ClaudeNativeClient(None, home=tmp_path / "home", launcher=FAKE_CLAUDE, **more)
-    assert await cli_surface.handshake(client) is None
+    if how == "flood":  # (cut at the cap: as a slow start, not a no - `cli_surface.checked`)
+        with pytest.raises(TimeoutError):
+            await cli_surface.handshake(client)
+    else:
+        assert await cli_surface.handshake(client) is None
     assert len(started) == 1 and started[0].returncode is not None
 
 
@@ -380,3 +388,64 @@ def test_the_team_guide_says_the_vendors_words_as_its_lists_after_the_users_own(
         "A model a CLI's own list names is not proven to run on this account: only a turn on it "
         "shows that."
     )
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """Each Claude Code or Codex a reader starts, held once started until `gate` is set: a cancel
+    then lands while the reader's clean-up waits for that start. One left running is killed after."""
+    processes: list = []
+    gate = asyncio.Event()
+
+    def holding(real):
+        async def start(self, *args, **kwargs):
+            process, job = await real(self, *args, **kwargs)
+            processes.append(process)
+            await gate.wait()
+            return process, job
+
+        return start
+
+    monkeypatch.setattr(ClaudeNativeClient, "_start", holding(ClaudeNativeClient._start))
+    monkeypatch.setattr(own_models._AppServer, "_start", holding(own_models._AppServer._start))
+    yield processes, gate
+    for process in processes:
+        if process.returncode is None:
+            with contextlib.suppress(OSError):
+                os.kill(process.pid, signal.SIGTERM)
+
+
+@pytest.mark.parametrize("cancels", [1, 2])
+@pytest.mark.parametrize("which", ["claude", "codex"])
+@pytest.mark.anyio
+async def test_a_reader_cancelled_ends_its_cli_however_many_cancels_come(
+    tmp_path, monkeypatch, held, caplog, which, cancels
+):
+    processes, gate = held
+    monkeypatch.setenv("FAKE_APP_SERVER", "hang")
+    home = tmp_path / "home"
+    reading = (
+        cli_surface.handshake(
+            ClaudeNativeClient(
+                None, home=home, launcher=FAKE_CLAUDE, **plan(tmp_path, initialize="silent")
+            )
+        )
+        if which == "claude"
+        else own_models.codex(None, home, launcher=FAKE_CODEX)
+    )
+    before = asyncio.all_tasks()
+    task = asyncio.ensure_future(reading)
+    deadline = asyncio.get_running_loop().time() + scaled(30.0)
+    while not processes and asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.05)
+    assert processes, "the reader never started its CLI"
+    for _ in range(cancels):  # (the second lands while the clean-up waits for the start)
+        task.cancel()
+        await asyncio.sleep(0)
+    gate.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert [process.returncode is not None for process in processes] == [True]
+    assert not [one for one in asyncio.all_tasks() - before if not one.done()]
+    gc.collect()
+    assert "Task was destroyed" not in caplog.text

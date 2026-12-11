@@ -89,6 +89,18 @@ async def test_claude_code_not_measured_is_asked_initialize_with_its_hook(tmp_pa
     assert "--disable-slash-commands" in seen["argv"]  # with its run's own line
 
 
+@pytest.mark.anyio
+async def test_a_first_answer_cut_at_its_cap_is_not_kept_as_a_no(tmp_path, monkeypatch):
+    # (Cut as a slow start is: the older way this run, asked again the next - not a no kept for
+    # its version, as an unanswered first request is.)
+    monkeypatch.setattr(cli_surface, "MAX_BYTES", 4096)
+    claude = ClaudeNativeClient(
+        launcher=FAKE_CLAUDE, **plan(tmp_path, version="2.9.0", initialize="flood")
+    )
+    assert type(await cli_surface.checked(claude)) is ClaudeSessionClient
+    assert cli_surface._answered == {}
+
+
 COPILOT = "GitHub Copilot CLI"
 
 
