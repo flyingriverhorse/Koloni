@@ -198,10 +198,12 @@ class LivingMixin:
     def settle_left(self: "AgentRunner", *where) -> int:
         """Agents on record at work whose turn ended and whom nothing of KOLONİ works any more
         (a turn settled with no task left, `runs.stop`): ended as a restart ends them
-        (`merge._recover_agents`), of those `where` picks. How many."""
+        (`merge._recover_agents`), of those `where` picks - never one that had finished (it may
+        be taking a turn on a message). How many."""
         with self._factory() as session:
             found = _recover_agents(
                 session,
+                Agent.ended_at.is_(None),
                 Agent.id.not_in(list(self._ctxs)),
                 Agent.run_id.in_(select(Run.id).where(Run.status.in_(TERMINAL))),
                 *where,

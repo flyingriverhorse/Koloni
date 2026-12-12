@@ -16,7 +16,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.agent.away_branch_mixin import AwayBranchMixin
-from app.agent.chain import busy_runs
+from app.agent.chain import STOP_IT_FIRST, busy_runs, outliving
 from app.agent.ctx import Ctx, announce, to_its_end
 from app.agent.risk_judge_mixin import (
     _agents,
@@ -92,6 +92,8 @@ def branch_held(
         .where(Conversation.project_id == project_id)
     )
     busy = runs.where(busy_runs(), Run.id != (but_run or ""))
+    if late := outliving(session, Run.id.in_(busy)):  # (its answer ended: its Stop ends it)
+        return late, STOP_IT_FIRST.format(name=late)
     whose_work = Agent.run_id.in_(busy)
     if copies:
         whose_work = or_(

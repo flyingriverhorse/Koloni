@@ -54,6 +54,12 @@ def outlived(session: Session, *where: ColumnElement[bool]) -> str | None:
     """Where an agent works on after its answer ended (`busy_runs`' second half), among the turns
     `where` picks: what to do first, naming it - its own Stop or Stop everything ends it. None:
     none does."""
+    name = outliving(session, *where)
+    return STOP_IT_FIRST.format(name=name) if name else None
+
+
+def outliving(session: Session, *where: ColumnElement[bool]) -> str | None:
+    """`outlived`'s agent, by its name."""
     found = session.execute(
         select(Agent.name, Agent.role_name)
         .join(Run, Run.id == Agent.run_id)
@@ -61,4 +67,4 @@ def outlived(session: Session, *where: ColumnElement[bool]) -> str | None:
         .order_by(Agent.created_at)
         .limit(1)
     ).first()
-    return STOP_IT_FIRST.format(name=found[0] or found[1]) if found else None
+    return (found[0] or found[1]) if found else None

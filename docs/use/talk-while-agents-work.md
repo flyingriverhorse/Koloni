@@ -119,11 +119,12 @@ Claude Code session does:
   message's token limit (Settings › Limits) and its test key stop it. A restart ends it as
   interrupted; its work stays on its card.
 - Its report waits for your next message: that answer's Orchestrator reads it first. **Nothing wakes the
-  Orchestrator by itself yet** - an agent that ends while no answer runs is said in the chat, and on
-  your desktop where nobody looks at it.
+  Orchestrator by itself yet**: an agent that ends while no answer runs leaves the line over the message
+  box, its work waits on its card, and a notice goes to your desktop where nobody looks at the chat.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
-  this answer are still at work"). Moving or deleting the chat, cancelling the ended answer or making
-  the folder a git repository say who to stop first: "Coder is still at work: stop it first".
+  this answer are still at work"). Moving or deleting the chat, cancelling the ended answer, making
+  the folder a git repository, restoring a backup or switching the project's branch say who to stop
+  first: "Coder is still at work: stop it first".
 - What still waits for its agents, as before: a recipe's step, a To-do task's, a story's or a ☾ Away
   job's turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
   its own), and a CLI's Orchestrator - it reads its agents' reports once all of them are back.

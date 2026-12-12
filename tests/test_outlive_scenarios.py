@@ -22,7 +22,7 @@ from tests.conftest import Gate, scaled
 from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
 from tests.test_parallel import statuses, until
-from tests.test_spawn import begin, step
+from tests.test_spawn import begin, call, step
 from tests.test_woken_chain import _agent, _chat, _turns
 
 
@@ -303,7 +303,7 @@ def test_a_recipe_or_todo_turn_still_holds_its_agents(client):
             runner._ctxs.pop(one, None)
 
 
-def test_a_living_coders_question_is_answered_by_its_answers_orchestrator(
+def test_a_living_coders_question_finds_its_answers_orchestrator(
     make_client, wait_run, project_dir
 ):
     client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir)
@@ -512,3 +512,38 @@ def test_a_living_coder_keeps_its_files_after_its_answer(make_client, wait_run, 
     snap = until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     gone(client, run_id)
     assert (project_dir / "shared.txt").exists() is False  # (its work waits on its card)
+
+
+def test_the_messages_token_limit_stops_a_living_coder(make_client, wait_run, project_dir):
+    gate = Gate()
+    client, _model = make_client(
+        {
+            # (the answer spends 7 + 8; the Coder's first step 7 more - 22 over a limit of 20)
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [
+                gate.step(step(call("read_file", {"path": "hello.py"}, "r1"))),
+                text("never"),
+            ],
+        }
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    limited = client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 20}, headers=ORIGIN)
+    assert limited.status_code == 200, limited.text
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert (
+        client.patch(
+            f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=ORIGIN
+        ).status_code
+        == 200
+    )
+    run_id = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=ORIGIN
+    ).json()["run"]["id"]
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert statuses(snap)["Coder"] == "running"
+    gate.release()
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "failed")
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Agent, coder_of(snap)["id"]).stopped_by_koloni is True
+    gone(client, run_id)
