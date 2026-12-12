@@ -1,4 +1,4 @@
-"""Checks against a real local model server; run with `pytest -m live`."""
+"""Checks against a real local model server; run with KOLONI_LIVE=1 and `pytest -m live` (`tests/live_lock.py`)."""
 
 import json
 import time

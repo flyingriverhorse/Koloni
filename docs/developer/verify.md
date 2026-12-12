@@ -123,11 +123,15 @@ In a page, a video's `src` is written from the page's own file (`../videos/team.
 
 ## Tests against real things
 
-Tests marked `live` are left out of `verify`:
+Tests marked `live` are left out of `verify`, and run only where `KOLONI_LIVE=1` is set too - a `-m`
+on the command line replaces the default that leaves them out, so without the variable a live test is
+skipped ("set KOLONI_LIVE=1 to run it"):
 
 ```powershell
+$env:KOLONI_LIVE = "1"
 .venv/Scripts/python.exe -m pytest tests/test_live.py -m live
 .venv/Scripts/python.exe -m pytest tests/test_docker_executor.py -m live
+Remove-Item Env:KOLONI_LIVE
 ```
 
 The first needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`. The second needs a Docker daemon and the `alpine` image.

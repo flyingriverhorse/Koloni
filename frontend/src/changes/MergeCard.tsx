@@ -510,21 +510,17 @@ interface Props {
   onDecide: (decision: SpawnDecision, choices?: Choices, shown?: Shown, said?: BranchSaid) => Promise<void>
   /** Commit the files that were taken, with this message. */
   onCommit?: (message: string, hooks?: 'with' | 'without') => Promise<void>
-  /** K-devam-butce: the agent stopped at a step limit in a turn still open - Continue gives it this many more steps. */
-  onContinue?: { steps: number; run: () => Promise<void> }
 }
 
 /** The card's own button: none on a kept copy with nothing left to take, Merge or Open pull request on a branch, else Take in. */
 const approveOf = (kept: boolean, open: number, branch: Branch | null, pr: boolean) =>
   kept && open === 0 ? undefined : branch ? (pr ? 'Open pull request' : 'Merge') : 'Take in'
 
-/** Beside it: Continue an agent stopped at a step limit, or let an agent resolve a branch's conflicts. */
-const alsoOf = (merge: Merge, kept: boolean, branch: Branch | null, onContinue: Props['onContinue']) =>
-  kept && onContinue
-    ? { label: `Continue (+${onContinue.steps} steps)`, run: onContinue.run }
-    : branch?.resolve
-      ? { label: 'Let an agent resolve the conflicts', run: () => useApp.getState().resolveMerge(merge.id) }
-      : undefined
+/** Beside it: let an agent resolve a branch's conflicts. */
+const alsoOf = (merge: Merge, branch: Branch | null) =>
+  branch?.resolve
+    ? { label: 'Let an agent resolve the conflicts', run: () => useApp.getState().resolveMerge(merge.id) }
+    : undefined
 
 /**
  * One card for everything an agent changed in its working copy: the files, each with its
@@ -546,15 +542,7 @@ function TakenBy({ said, step }: { said: string | null | undefined; step: ReactN
   )
 }
 
-export function MergeCard({
-  merge,
-  name: given,
-  unfinished = false,
-  also = '',
-  onDecide,
-  onCommit,
-  onContinue,
-}: Props) {
+export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide, onCommit }: Props) {
   const [choices, setChoices] = useState<Picks>({})
   // K-dal-takim D2: "Keep this branch after merging", and - where the card asks - which way finished work goes.
   const [keep, setKeep] = useState(false)
@@ -683,7 +671,7 @@ export function MergeCard({
             ? onDecide(decision, said, shown, { keep_branch: keep, ...(branch.ask_way && { way }) })
             : onDecide(decision, said, shown)
       }
-      also={alsoOf(merge, kept, branch, onContinue)}
+      also={alsoOf(merge, branch)}
     >
       {heads()}
       {groups()}

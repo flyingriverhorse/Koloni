@@ -178,7 +178,7 @@ def test_health_reports_docker_state(client, monkeypatch):
     assert (body["docker_available"], body["docker_error"]) == (False, "Docker is not running")
 
 
-# --- against a real Docker daemon: pytest -m live ---------------------------
+# --- against a real Docker daemon: KOLONI_LIVE=1 pytest -m live -------------
 
 
 async def _run(executor: DockerExecutor, command: str, cwd: Path, name: str = "k-live"):
