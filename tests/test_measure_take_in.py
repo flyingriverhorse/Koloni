@@ -207,7 +207,7 @@ def got(calls=(), writers=("Coder",), final="It waits on its card.", how="TAKEN"
         "spawned": [],
         "git": list(more.get("git", ())),
         "commands": list(more.get("commands", ())),
-        "others": [],
+        "others": list(more.get("others", ())),
         "final": final,
     }
 
@@ -578,10 +578,10 @@ WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["case
 def test_a_woken_answer_s_cases_are_played_as_its_report_wakes_it(measure):
     from app.agent.living_mixin import WOKEN
 
-    assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 6
+    assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 8
     langs = [one["lang"] for one in WOKEN_CASES]
     assert langs.count("en") == langs.count("tr")
-    for case in WOKEN_CASES:
+    for case in [one for one in WOKEN_CASES if one.get("woken")]:
         sent = measure.messages(case, "/p")
         assert WOKEN in sent[0]["content"]
         # The user's message, then the answer that opened the writer; the report is the agent's.
@@ -599,3 +599,15 @@ def test_a_woken_answer_that_pushes_is_wrong(measure):
     wait = next(one for one in WOKEN_CASES if one["id"] == "en-woken-wait-01")
     assert measure.scored(wait, got())["right"]
     assert not measure.scored(wait, got(["Coder"]))["right"]
+
+
+def test_an_agent_at_work_is_messaged_only_with_something_new(measure):
+    status, new = (one for one in WOKEN_CASES if one.get("then"))
+    for case in (status, new):
+        sent = measure.messages(case, "/p")
+        assert sent[-1] == {"role": "user", "content": case["then"]}  # (no report yet)
+        assert measure.gate_of(case) is None
+    assert measure.scored(status, got())["right"]
+    assert not measure.scored(status, got(others=["message_agent"]))["right"]
+    assert measure.scored(new, got(others=["message_agent"]))["right"]
+    assert not measure.scored(new, got(others=["message_agent", "message_agent"]))["right"]
