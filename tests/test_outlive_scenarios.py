@@ -489,3 +489,26 @@ def test_an_agent_left_at_work_with_nothing_working_it_is_ended_by_its_stop(clie
         assert session.get_one(Agent, also.id).status == "interrupted"
     assert client.get("/api/hold").json()["running"] == 0
     assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+
+
+def test_a_living_coder_keeps_its_files_after_its_answer(make_client, wait_run, project_dir):
+    from tests.test_claim_scenarios import write
+
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [step(write("shared.txt", "one")), gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    gate.wait_partial()
+    snap = wait_run(client, cid, run_id)
+    assert statuses(snap) == {"Lead": "completed", "Coder": "running"}
+    coder = coder_of(snap)
+    held = [one for one in snap["claims"] if one["agent_id"] == coder["id"]]
+    assert [one["path"] for one in held] == ["shared.txt"], snap["claims"]  # (its, past its answer)
+    gate.release()
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    assert (project_dir / "shared.txt").exists() is False  # (its work waits on its card)
