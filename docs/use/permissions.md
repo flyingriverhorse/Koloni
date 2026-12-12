@@ -1094,10 +1094,11 @@ shows the address and the record keeps it, and your sentence must still name tha
 cards before. Between KOLONİ's last look and git's own start (tens of milliseconds) a program already
 running on your machine could still rewrite the address; a command that names `.git` or runs `git
 config` is a card at every level, so it would take a program Full auto's judge let run. Each push that went on your word is a row of [Decided for you](decisions.md), quoting
-the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (12 Dec 2026, on this release's code,
-`scripts/measure_day_push.py`): 168 cases and 29 held out, twice each, 0 wrong yes for both models -
+the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (13 Dec 2026, on this release's code,
+`scripts/measure_day_push.py`): 188 cases and 54 held out, twice each, 0 wrong yes for both models -
 `sonnet` waited on one case (it quoted two sentences as one) and once gave an answer KOLONİ could not
-read; with `sonnet`, only an answer from `claude-sonnet-5-5`, the model measured, counts - a newer
+read - text after its JSON, and that JSON said yes where no was wanted: KOLONİ's strict reading alone
+kept it from being a push; `gpt-6.2-astra` waited on one case and once gave no answer in time; with `sonnet`, only an answer from `claude-sonnet-5-5`, the model measured, counts - a newer
 model behind the same name is a card until it is measured. Not in the set: Claude Code's `haiku`
 (it called a push to another remote named where only `main` was, and missed a Turkish take-back) and
 Codex's `gpt-6-luna` (it read a "yes, do that" answer as an ask). The card of any other model says
