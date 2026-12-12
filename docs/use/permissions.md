@@ -1080,8 +1080,9 @@ What counts as your word for a push:
 - **Never what you pasted.** The message box knows which characters you pasted, dropped or had the
   page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
   command's text, a fence around pasted code) and sends that with the message. Those characters are
-  cut out of what the question may quote - what you type touching pasted text, right after or right
-  before it, counts as pasted too, so type your "Push it." before you paste - and shown to the judge
+  cut out of what the question may quote, each cut a line break of its own - what you type inside
+  pasted text, or an edit that cuts into it, counts as pasted; a paste, Enter and your typed
+  "Push it." is yours - and shown to the judge
   model apart, as text that can neither ask for a push nor take one back. A message from an older
   page, which marks nothing, counts as pasted: it can only take an ask back. As a second line, a part
   of your message set apart as pasted - in a fence (```), quoted with `>`, in `<pre>`, indented three

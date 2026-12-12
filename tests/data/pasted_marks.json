@@ -1,5 +1,5 @@
 {
- "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false); the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it.",
+ "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false); the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it, leaving `typed` where given.",
  "cases": [
   {
    "note": "an emoji and a Turkish dotted I typed before the paste, the box trimmed as sent",
@@ -25,7 +25,7 @@
    ]
   },
   {
-   "note": "a character typed right after a paste grows it (fail closed)",
+   "note": "a character typed right after a paste is outside it: typed",
    "steps": [
     [
      true,
@@ -44,12 +44,13 @@
    "pasted": [
     [
      7,
-     26
+     25
     ]
    ],
    "pieces": [
-    "İstanbul'a push et!"
-   ]
+    "İstanbul'a push et"
+   ],
+   "typed": "Tamam. \n!"
   },
   {
    "note": "a paste deleted whole is gone; typed again, it is typed",
@@ -97,6 +98,82 @@
    "pieces": [
     "😁"
    ]
+  },
+  {
+   "note": "a typed full stop glued to a pasted push it: alone on its own line, no sentence finished",
+   "steps": [
+    [
+     false,
+     "push it"
+    ],
+    [
+     true,
+     "push it."
+    ]
+   ],
+   "content": "push it.",
+   "pasted": [
+    [
+     0,
+     7
+    ]
+   ],
+   "pieces": [
+    "push it"
+   ],
+   "typed": "\n."
+  },
+  {
+   "note": "a typed word glued to a pasted push it: alone on its own line",
+   "steps": [
+    [
+     false,
+     "push it"
+    ],
+    [
+     true,
+     "push itnow"
+    ]
+   ],
+   "content": "push itnow",
+   "pasted": [
+    [
+     0,
+     7
+    ]
+   ],
+   "pieces": [
+    "push it"
+   ],
+   "typed": "\nnow"
+  },
+  {
+   "note": "a pasted paragraph, Enter, a typed ask: the ask is typed",
+   "steps": [
+    [
+     false,
+     "The build is green now."
+    ],
+    [
+     true,
+     "The build is green now.\n"
+    ],
+    [
+     true,
+     "The build is green now.\nPush it."
+    ]
+   ],
+   "content": "The build is green now.\nPush it.",
+   "pasted": [
+    [
+     0,
+     23
+    ]
+   ],
+   "pieces": [
+    "The build is green now."
+   ],
+   "typed": "\n\nPush it."
   }
  ]
 }

@@ -4,8 +4,9 @@
  * "push it" from a typed one. Sent with the message (`MessageIn.pasted`); the day's push question never quotes them.
  *
  * Pasted: a paste, a drop, a yank, an undo or redo that puts text back, and whatever the page puts into the box itself
- * (a quote, a suggestion, a fence). Typed: typing, IME composition, autocorrect, dictation. An edit inside or touching
- * pasted text stays pasted (fail closed); a pasted range deleted whole is gone.
+ * (a quote, a suggestion, a fence). Typed: typing, IME composition, autocorrect, dictation. An edit inside pasted text,
+ * or one that cuts into it, stays pasted (fail closed); typed right before or after a paste is typed - the server cuts a
+ * paste into a line break of its own, so a typed piece never finishes a pasted sentence; a range deleted whole is gone.
  */
 import { type ChangeEvent, useRef, useState } from 'react'
 
@@ -50,8 +51,9 @@ function merged(ranges: Range[]): Range[] {
 export function shifted(was: string, now: string, ranges: Range[], pasted: boolean): Range[] {
   const { at, wasEnd, nowEnd, by } = edit(Array.from(was), Array.from(now))
   const kept = ranges.flatMap(([start, end]): Range[] => {
-    if (end < at) return [[start, end]]
-    if (start > wasEnd) return [[start + by, end + by]]
+    // (an insertion exactly at a range's start or end is outside it: typed beside a paste is yours)
+    if (end <= at) return [[start, end]]
+    if (start >= wasEnd) return [[start + by, end + by]]
     // (deleted whole, or written over: what is there now was not pasted)
     if (at <= start && end <= wasEnd && wasEnd > at) return []
     return [[Math.min(start, at), Math.max(end + by, nowEnd)]]

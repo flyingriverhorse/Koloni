@@ -38,13 +38,15 @@ test('typing, composing, autocorrect and deleting are typed; a paste, a drop, a 
     expect(typedInput(one)).toBe(false)
 })
 
-test('a range before an edit stays, one after it moves, one it touches grows, one it writes over whole goes', () => {
+test('a range before an edit stays, one after it moves, one it cuts into grows, one it writes over whole goes', () => {
   // "ab[PASTE]cd" - the paste at 2..7
   const marks: Range[] = [[2, 7]]
   expect(shifted('abPASTEcd', 'xabPASTEcd', marks, false)).toEqual([[3, 8]]) // typed before it
   expect(shifted('abPASTEcd', 'abPASTEcdx', marks, false)).toEqual([[2, 7]]) // typed after, apart
   expect(shifted('abPASTEcd', 'abPASxTEcd', marks, false)).toEqual([[2, 8]]) // typed inside
-  expect(shifted('abPASTEcd', 'abPASTExcd', marks, false)).toEqual([[2, 8]]) // typed touching its end
+  expect(shifted('abPASTEcd', 'abPASTExcd', marks, false)).toEqual([[2, 7]]) // typed right after it: outside
+  expect(shifted('abPASTEcd', 'abxPASTEcd', marks, false)).toEqual([[3, 8]]) // typed right before it: outside
+  expect(shifted('abPASTEcd', 'abPASTxcd', marks, false)).toEqual([[2, 7]]) // its last character typed over
   expect(shifted('abPASTEcd', 'abcd', marks, false)).toEqual([]) // deleted whole
   expect(shifted('abPASTEcd', 'abNEWcd', marks, false)).toEqual([]) // written over by typing
   expect(shifted('abPASTEcd', 'aPASTEcd', marks, false)).toEqual([[1, 6]]) // a character before it deleted
@@ -90,14 +92,14 @@ test('a draft carried already is not moved again: the words in the chat made for
   expect(useApp.getState().pastes.c1).toEqual([[3, 10]])
 })
 
-test('typed straight after a paste, a sentence counts as pasted - typed before it, it is typed (fail closed)', () => {
+test('a paste, Enter and a typed sentence: the sentence is typed - the most common message', () => {
   let marks = shifted('', 'LOG', [], true)
   let value = 'LOG'
   for (const next of ['LOG\n', 'LOG\nP', 'LOG\nPush it.']) {
     marks = shifted(value, next, marks, false)
     value = next
   }
-  expect(marks).toEqual([[0, 12]])
+  expect(marks).toEqual([[0, 3]])
   // Typed first, then the paste put after it: the typed sentence stays typed.
   expect(shifted('Push it.\n', 'Push it.\nLOG', [], true)).toEqual([[9, 12]])
 })

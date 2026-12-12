@@ -30,6 +30,10 @@ def test_the_server_cuts_the_very_characters_the_page_marked(case):
     typed, pieces = push_ask.cut(case["content"], marked)
     assert pieces == case["pieces"]
     assert all(piece not in typed for piece in pieces if piece)
+    assert typed == case.get("typed", typed)
+    # (a typed piece beside a paste is a line of its own: it never finishes a pasted sentence)
+    if "glued" in case["note"]:
+        assert all("push" not in plain for _shown, plain in push_ask.prose(typed)), typed
 
 
 def test_offsets_are_of_the_words_as_sent_and_kept_as_offsets_of_what_is_kept():
