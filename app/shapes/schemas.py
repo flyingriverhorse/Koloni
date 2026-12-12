@@ -4423,8 +4423,8 @@ class TodoTreeOut(BaseModel):
 
 
 class AwayOut(BaseModel):
-    """☾ Away (`app.nights.away`): the Orchestrator's offer ("planned"), or the user's Go away and
-    what came of it."""
+    """☾ Away (`app.nights.away`): the user's Go away and what came of it - or ("planned") an
+    offer to go away a version before 0.1.14 left, shown nowhere."""
 
     id: str
     project_id: str
@@ -4458,7 +4458,7 @@ class AwayOut(BaseModel):
     proposed: list[BacklogTaskOut]
     # What the Orchestrator decided for the user meanwhile (`away.decided`), oldest first.
     decided: list[str] = []
-    word: str | None = None  # (Go away's "Your word for tonight"; an offer has none)
+    word: str | None = None  # (Go away's "Your word for tonight"; an old offer has none)
 
 
 SnapshotOut.model_rebuild()  # (its cards are defined above)

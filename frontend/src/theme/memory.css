@@ -804,20 +804,12 @@ a.btn {
   margin: 0;
   font-size: var(--text-heading);
 }
-.away-summary,
-.away-offer {
+.away-summary {
   border: 1px solid var(--tool-files);
   border-radius: var(--radius-lg);
   background: var(--surface);
   padding: 10px 12px;
   max-width: 640px;
-}
-.away-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-note);
 }
 .away-cols {
   display: grid;
@@ -1245,11 +1237,6 @@ a.btn {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-/* (Its ☾ Do tonight stands with the other buttons, not pushed to the right as on the bar.) */
-.todo-panel-acts .away-chip-wrap {
-  margin-left: 0;
 }
 
 .todo-tick-all {

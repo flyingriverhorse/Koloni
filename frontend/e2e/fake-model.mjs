@@ -896,13 +896,10 @@ function nextStep(all, tools = [], model = '') {
         : 'It says goodbye now. I do not know what it said before.',
     )
   }
-  // ☾ Away on its own branch (0.1.9, k-away-dal): told the user goes to sleep, the Lead puts one task on To-do and
-  // offers to go away; its job, on its branch in a worktree, writes, asks for KOLONİ's checks, then commits.
+  // ☾ Away on its own branch (0.1.9, k-away-dal): told the user goes to sleep, the Lead puts one task on To-do (the
+  // user starts ☾ Away from the chat's line); its job, on its branch in a worktree, writes, asks for KOLONİ's checks, then commits.
   if (/going to sleep, dal/i.test(last.content)) {
-    return toolCalls([
-      ['cdl1', 'add_task', { title: 'Tidy hello, dal' }],
-      ['cdl2', 'offer_away', {}],
-    ])
+    return toolCall('cdl1', 'add_task', { title: 'Tidy hello, dal' })
   }
   if (messages.some(m => m.role === 'user' && /^Tidy hello, dal\n/.test(String(m.content)))) {
     // (by its own calls' answers: KOLONİ's check run in the middle is a tool message too)
@@ -998,13 +995,10 @@ function nextStep(all, tools = [], model = '') {
     // Slice 91: the Lead asks for a key by its name; given, its command prints it (hidden).
     if (/give the stripe key, 91/i.test(last.content))
       return toolCall('c910', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
-    // ☾ Away, park and continue (§10): told the user goes to sleep, the Lead puts one check on To-do and offers to go
-    // away; its job asks to run a command, which KOLONİ parks for the morning; after the user's Run, it goes on.
+    // ☾ Away, park and continue (§10): told the user goes to sleep, the Lead puts one check on To-do; after Go away its
+    // job asks to run a command, which KOLONİ parks for the morning; after the user's Run, it goes on.
     if (/going to sleep, park/i.test(last.content)) {
-      return toolCalls([
-        ['cpk1', 'add_task', { title: 'Check node, park' }],
-        ['cpk2', 'offer_away', {}],
-      ])
+      return toolCall('cpk1', 'add_task', { title: 'Check node, park' })
     }
     if (/Check node, park/.test(last.content) && /\(A task of the project's To-do list/.test(last.content))
       return toolCall('cpk3', 'run_command', { command: 'node --version' })
@@ -1017,23 +1011,18 @@ function nextStep(all, tools = [], model = '') {
       return toolCalls([
         ['cg1', 'add_task', { title: 'Add a bye line', criteria: 'it prints bye' }],
         ['cg2', 'add_task', { title: 'Say hello twice' }],
-        ['cg3', 'offer_away', { until: '08:00', money: 2 }],
       ])
     }
-    // Slice 106, ☾ Away: told the user goes to sleep, the Lead puts the work on To-do and offers to go away; nothing starts.
+    // Slice 106, ☾ Away: told the user goes to sleep, the Lead puts the work on To-do; nothing starts before Go away.
     if (/going to sleep, 106/i.test(last.content)) {
       return toolCalls([
         ['c106a', 'add_task', { title: 'Add a bye line, 106', criteria: 'it prints bye' }],
         ['c106b', 'add_task', { title: 'Say hello twice, 106' }],
-        ['c106c', 'offer_away', { kept_out: ['secret106'] }],
       ])
     }
-    // Night mode slice 2 (k-gece-soz): one task on To-do and the offer - the user writes their word for tonight.
+    // Night mode slice 2 (k-gece-soz): one task on To-do - the user writes their word for tonight in the Away panel.
     if (/going to sleep, gece-soz/i.test(last.content)) {
-      return toolCalls([
-        ['cgs1', 'add_task', { title: 'Tidy the footer, gece-soz' }],
-        ['cgs2', 'offer_away', {}],
-      ])
+      return toolCall('cgs1', 'add_task', { title: 'Tidy the footer, gece-soz' })
     }
     // (Words that read like orders: since 0.1.14 the one add_task that still waits on a card.)
     if (/keep the backlog/i.test(last.content))
@@ -1444,9 +1433,11 @@ function nextStep(all, tools = [], model = '') {
   }
   if (result.startsWith('Coder finished') && result.includes('Fixed: it prints Hello now.'))
     return say('The Coder fixed what the review found.')
-  if (result.startsWith('proposed task')) return say('Proposed a task for your backlog.')
-  if (result.startsWith('A line under your answer offers'))
+  // (☾ Away's specs: the work put on To-do for the night - the user starts it from the chat's line.)
+  const going = /going (to sleep|away for the night), (dal|park|guide|106|gece-soz)\b/i
+  if (result.startsWith('added task') && going.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Two tasks are on your To-do: press Go away when you go.')
+  if (result.startsWith('proposed task')) return say('Proposed a task for your backlog.')
   if (result.startsWith('Coder finished'))
     return say(result.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
   if (result.startsWith('The user answered: ')) return say('Going with ' + result.slice(19) + '.')

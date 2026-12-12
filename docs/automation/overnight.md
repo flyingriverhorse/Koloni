@@ -1,7 +1,7 @@
 # Work while you're away (☾ Away)
 
 Before you leave - for an hour, an afternoon or the night - press **☾ Away** on a chat's status
-line, or tell the Orchestrator you are going. The chat finishes its turn, then the
+line. The chat finishes its turn, then the
 [To-do](todo.md) tasks you tick are worked through, one at a time, each in its own copy of the
 project: your project does not change while you are gone. When you are back you decide what comes
 in.
@@ -65,27 +65,16 @@ Nothing else reads it: not [Full auto's judge](../use/permissions.md#full-autos-
 looks at a command, not your preferences. A preference or a project rule that names a push or a
 pull request still holds a push back, whatever your word says. Secrets in it are masked: in a job's
 first message, the secrets KOLONİ keeps, what looks like a token and the values of the variables the
-project passes its commands; for the judge, the secrets KOLONİ keeps and the job's own. Only the Away panel can set it - not the Orchestrator's "Go away now?" line, nor an
+project passes its commands; for the judge, the secrets KOLONİ keeps and the job's own. Only the Away panel can set it - not the Orchestrator, nor an
 agent. The night's report on Ready for you says it ("Your word: …"); the next night's box starts
 empty: last night's "push it" is not tonight's.
 
 ### From the chat
 
-Tell the Orchestrator you are going away (to sleep, out, in any language) and what it should work on
-meanwhile. It does none of that work itself: it puts each piece on To-do and offers one line under
-its answer - "☾ Go away now? Add a bye line, Say hello twice · Until 08:00 · at most 2.00 USD" with
-**Go away** and **Change** (the panel, there). The line names, and Go away takes, only the tasks the
-Orchestrator itself put on To-do in that turn, each by its name: a task a sub-agent proposed (one
-of a CLI's own sub-agents too), or an earlier turn's, stays in the panel for you to tick. It names them
-only where KOLONİ tells the Orchestrator's own To-do work from that of its CLI's own sub-agents: an
-Orchestrator on an API model, or on Claude Code or GitHub Copilot CLI (run **Native**, or as a
-session, whose own tools - and so sub-agents - are off). An Orchestrator on Codex (its own
-sub-agents are switched off, not told apart), agy, or Claude Code run step by step gets a line that
-names no task:
-"Tick the tasks to take in Change". The limits are only
-those it heard from you. Nothing starts before your Go away. Only
-the Orchestrator offers this, in a turn you started in a chat with a folder - not in a **Plan first**
-turn, nor while the project is away. A newer offer takes the place of one not answered yet.
+Telling the Orchestrator you are going away is a message like any other: since 0.1.14 it no longer
+offers a "☾ Go away now?" line, and nothing starts by itself. Ask it to put the work on To-do (or
+just to do it now), then press **☾ Away** on the chat's status line when you go. An offer an older
+version left in a chat is no longer shown.
 
 ### While you're away
 

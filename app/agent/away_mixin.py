@@ -1,6 +1,6 @@
 """What `AgentRunner` does for a night's job while the user is away (`app.nights.away`): the
-commands and questions a job parks for the morning, the places it is refused, its deadline, the
-offer to go away, and the morning's Run of what the user decided - `AwayMixin`. Also
+commands and questions a job parks for the morning, the places it is refused, its deadline,
+and the morning's Run of what the user decided - `AwayMixin`. Also
 `branch_held`, which says whose work a switch of the project's branch would go under.
 """
 
@@ -42,9 +42,6 @@ from app.db.models import (
     now,
 )
 from app.llm.model_agy import AgyClient
-from app.llm.model_cli import CliStepClient
-from app.llm.model_native import ClaudeNativeClient, CopilotNativeClient
-from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.nights import away, away_branch, parked
 from app.shapes.serialize import command_out, message_out, run_out
 from app.shell.command_runner import HELD_BACK
@@ -57,7 +54,7 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.scratch_delete import scratch_delete_only
-from app.teams.roles import LEAD, title_of
+from app.teams.roles import title_of
 from app.todo import backlog
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace, copies
@@ -141,30 +138,6 @@ def branch_held(
         held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
         return whose, f"{whose}'s {held} — Take in or Discard it first"
     return None
-
-
-def _tells_own_sub_agents(ctx: Ctx) -> bool:
-    """Whether KOLONİ can tell the Orchestrator's own calls of its tools from those of a
-    sub-agent of its CLI's own, so that `away.offer` can name the To-do tasks the Orchestrator
-    added itself in this turn. True for a model KOLONİ steps (it has no sub-agents of its own);
-    for Claude Code run natively as `claude`, whose hook names them (`USED_INSIDE`); for
-    Copilot run natively as `copilot`, whose sub-agents' events and requests carry their agentId
-    and which may use none
-    of KOLONİ's tools (`copilot_own_agents`); and for Claude Code and Copilot run as a session,
-    whose own tools are all switched off (`ClaudeSessionClient`, `CopilotSessionClient`): they
-    have no sub-agents of their own. False for any other CLI.
-    shortcut: Codex's own sub-agents are switched off, not told apart (`CodexCliClient.NO_AGENTS`):
-    its Go away line takes no task (nor agy's); add it here if they are ever let run."""
-    model = ctx.model
-    if not isinstance(model, CliStepClient):
-        return True
-    return (
-        isinstance(model, ClaudeNativeClient)
-        and model.command == "claude"
-        or isinstance(model, CopilotNativeClient)
-        and model.command == "copilot"
-        or isinstance(model, ClaudeSessionClient | CopilotSessionClient)
-    )
 
 
 # The folders a copy leaves out of its changes (`copies.NOT_COPIED`) where code may still be
@@ -663,49 +636,6 @@ class AwayMixin(AwayBranchMixin):
             who = self._title(session, ctx.cid, ctx.name or ctx.role)  # (as the screen names it)
             away.tried(session, night, task.id if task else None, f"{who}: {what}")
         return away.KEPT_OUT.format(path=kept)
-
-    def _no_away(self: "AgentRunner", session, ctx: Ctx) -> str | None:
-        """Why this agent may not offer the user to go away; None: it may. Only the
-        Orchestrator (`LEAD`) with the `add_task` tool, not answering a question nor in a
-        discussion, in a chat with a folder, in a turn that is no job's (`_away_jobs`), and no
-        plan turn (`Run.plan_turn`). The answer is the sentence
-        its `offer_away` call is refused with."""
-        if (
-            ctx.role != LEAD
-            or ctx.depth
-            or ctx.answering
-            or ctx.discussion
-            or ctx.root is None
-            or "add_task" not in ctx.tools
-            or ctx.run_id in self._away_jobs
-        ):
-            return "offer_away is the Orchestrator's, at a turn of the user's own"
-        run = session.get_one(Run, ctx.run_id)
-        return "offer_away is not for a plan turn" if run.plan_turn else None
-
-    def _offer_away(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The `offer_away` tool: records the Orchestrator's offer to the user to go away
-        (`away.offer`; nothing starts, Go away is the user's) and returns what the agent is
-        told. The To-do tasks it added itself in this turn are named in the offer only where
-        its calls can be told from a sub-agent's (`_tells_own_sub_agents`). Raises `ToolError`
-        where `_no_away` or `away.offer` refuses. Tells the page the To-do list changed."""
-        with self._factory() as session:
-            if why := self._no_away(session, ctx):
-                raise ToolError(why)
-            try:
-                said = away.offer(
-                    session,
-                    session.get_one(Conversation, ctx.cid),
-                    ctx.run_id,
-                    args,
-                    ctx.agent_id if _tells_own_sub_agents(ctx) else None,
-                )
-            except away.Refused as exc:
-                raise ToolError(str(exc)) from None
-            session.commit()
-            project_id = session.get_one(Conversation, ctx.cid).project_id
-        announce(self._factory, self.bus, project_id, "backlog.changed")
-        return said
 
     # --- what the user decided runs, and the same agent goes on -------------------------
 

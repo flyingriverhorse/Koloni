@@ -407,14 +407,6 @@ ANSWERING_PROMPT = (
     "know; you may read files, and you cannot change anything or call on anyone in this turn."
 )
 
-# The Orchestrator's standing rule, in any language. (Seen live: "Uyumaya gidiyorum. Bu gece şunları
-# bitir: …" - the work done at once. Measured 11 Dec 2026 without a phrase list's nudge: offered.)
-AWAY_PROMPT = (
-    "If the user says, in any language or words, that they are going away (to sleep, "
-    "out) and gives work for meanwhile, put each piece on the To-do list with add_task, "
-    "do none of it yourself, and call offer_away."
-)
-
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
 # (`before`: the provider, and the model where it is known).
 TAKEN_OVER = "The earlier turns of this conversation were with {before}; you are taking it over."
@@ -1396,8 +1388,8 @@ class ContextMixin:
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT + (" " + ASKED_IN_WORDS if ctx.depth == 0 else "")
-        for name, said in (("offer_away", AWAY_PROMPT), ("suggest_preference", KEEP_PROMPT)):
-            system += f"\n\n{said}" if name in has else ""
+        if "suggest_preference" in has:
+            system += "\n\n" + KEEP_PROMPT
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:

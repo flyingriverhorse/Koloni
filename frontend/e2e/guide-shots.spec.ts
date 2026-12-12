@@ -958,7 +958,6 @@ test('☾ Away: the Away panel, and the summary when you are back', async ({ pag
     'Two tasks are on your To-do: press Go away when you go.',
   )
   const chat = page.getByRole('region', { name: 'Chat' })
-  await expect(chat.getByRole('group', { name: 'Go away now?' })).toBeVisible()
   // (From ☾ Away on the status line: the panel whole, over the message box.)
   await page.locator('.away-chip').click()
   const panel = page.getByRole('dialog', { name: 'Away' })

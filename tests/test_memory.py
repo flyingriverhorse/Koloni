@@ -19,7 +19,6 @@ from sqlalchemy.exc import IntegrityError
 from app import memory as kept
 from app.agent import (
     ASK_NOT_REPORT,
-    AWAY_PROMPT,
     BRIEF_PROMPT,
     FINDINGS_PROMPT,
     HAND_ON_PROMPT,
@@ -135,15 +134,14 @@ def plain(value, root: str):
     if isinstance(value, str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
-        # Later (84c): a check role's findings and their handing on; the Lead's going-away rule
-        # (K-gece-dil) and its rule to keep a wish (k-hafiza); how it splits a job (K-rol-cogul);
+        # Later (84c): a check role's findings and their handing on; the Lead's rule
+        # to keep a wish (k-hafiza); how it splits a job (K-rol-cogul);
         # a sub-agent's question (B-182); its report's headings (K-devir-1); how much a sub-agent
         # gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no question in
         # words (B-204); what KOLONİ checks at a turn's end and the tests near a change (S2).
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
-            "\n\n" + AWAY_PROMPT,
             "\n\n" + KEEP_PROMPT,
             "\n\n" + BRIEF_PROMPT,
             "\n\n" + REPORT_ONCE,
@@ -179,7 +177,7 @@ def without_memory(tools):
     """Tool schemas (or their names) as they were before `remember` and `recall` - and
     before the web tools, which came later still (slice 18c), show (slice 39),
     open_room (slice 29b-2), add_skill (slice 45), the backlog's tools (slice 52),
-    ask_folder (slice 75), ask_secret (slice 91), offer_away (slice 106), recall_output
+    ask_folder (slice 75), ask_secret (slice 91), recall_output
     (K-gecmis-zengin), command_output / stop_command (0.1.8) and the turn tools (0.1.11)."""
     later = (
         *NEW_TOOLS,
@@ -195,7 +193,6 @@ def without_memory(tools):
         "assess_task",
         "ask_folder",
         "ask_secret",
-        "offer_away",
         "recall_output",
         *SERVING_TOOLS,
         *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)

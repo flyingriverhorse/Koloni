@@ -6512,8 +6512,8 @@ export interface components {
         };
         /**
          * AwayOut
-         * @description ☾ Away (`app.nights.away`): the Orchestrator's offer ("planned"), or the user's Go away and
-         *     what came of it.
+         * @description ☾ Away (`app.nights.away`): the user's Go away and what came of it - or ("planned") an
+         *     offer to go away a version before 0.1.14 left, shown nowhere.
          */
         AwayOut: {
             /** At Least */

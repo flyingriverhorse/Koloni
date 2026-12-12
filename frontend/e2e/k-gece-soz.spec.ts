@@ -22,28 +22,28 @@ test('your word for tonight goes with Go away: its job reads it in its brief, an
     "I'm going to sleep, gece-soz: tidy the footer",
     'Two tasks are on your To-do: press Go away when you go.',
   )
-  const chat = page.getByRole('region', { name: 'Chat' })
-  await chat.getByRole('group', { name: 'Go away now?' }).getByRole('button', { name: 'Change' }).click()
-  await expect(chat.getByRole('checkbox', { name: 'Tidy the footer, gece-soz' })).toBeChecked()
+  await page.locator('.away-chip').click()
+  const panel = page.getByRole('dialog', { name: 'Away' })
+  await expect(panel.getByRole('checkbox', { name: 'Tidy the footer, gece-soz' })).toBeChecked()
 
   // The box: empty, under the tasks, its hint read with it; readable in light and dark.
-  const box = chat.getByRole('textbox', { name: 'Your word for tonight' })
+  const box = panel.getByRole('textbox', { name: 'Your word for tonight' })
   await expect(box).toHaveValue('')
   await expect(box).toHaveAccessibleDescription(/^Optional\. In your own words: what you want of tonight's work/)
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
-    await reads(chat.locator('.away-word'), 2)
+    await reads(panel.locator('.away-word'), 2)
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   // (by the keyboard: one Shift+Tab back from the stop time)
-  await chat.getByLabel('Until').focus()
+  await panel.getByLabel('Until').focus()
   await page.keyboard.press('Shift+Tab')
   await expect(box).toBeFocused()
   await page.keyboard.type(WORD)
   // (nothing of it overflows the panel)
-  const body = chat.locator('.away-panel-body')
+  const body = panel.locator('.away-panel-body')
   expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-  await chat.getByRole('button', { name: 'Go away' }).click()
+  await panel.getByRole('button', { name: 'Go away' }).click()
 
   // The report says it, while the night works.
   await expect(page.locator('.composer-status')).toContainText(/Away · To-do \d+ of \d+ looked at/, { timeout: 30_000 })

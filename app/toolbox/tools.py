@@ -492,39 +492,6 @@ def pick_schema(teams, recipes) -> dict:
     )
 
 
-def offer_schema() -> dict:
-    """offer_away (☾ Away): the Orchestrator's one line under its answer offering the user to go
-    away - the work already on To-do (add_task). Nothing starts before their Go away."""
-    return _fn(
-        "offer_away",
-        "When the user says they are going away - to sleep, out, for the night, in any "
-        "language - and gives work for meanwhile: put each piece of the work on the To-do list "
-        "with add_task first, do none of it, then call this: one line under your answer offers "
-        "to go away. Nothing starts before their Go away. Put what the user said not to touch "
-        "in kept_out.",
-        {
-            "kept_out": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional: files or folders of the project the user said "
-                "not to touch, relative to the project folder.",
-            },
-            "until": {
-                "type": "string",
-                "description": "Optional: the time of day to stop by, "
-                "HH:MM, if the user said one; left out, no time limit.",
-            },
-            "money": {
-                "type": "number",
-                "description": "Optional: the most the work may spend, "
-                "if the user said; left out, no spend limit (what is left of the month's "
-                "budget, if one is set, still holds).",
-            },
-        },
-        [],
-    )
-
-
 MAX_QUESTION_CHARS = 2000
 MAX_OPTION_CHARS = 200
 

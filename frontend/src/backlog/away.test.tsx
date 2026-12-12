@@ -1,13 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Away, AwayJob, BacklogTask } from '../api/types'
+import type { Away, AwayJob } from '../api/types'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import { type AwayJobData, deriveGraph } from '../canvas/deriveGraph'
 import { AwayJobNode } from '../canvas/nodes'
 import { useApp } from '../state/store'
-import { agent, convState, run, userMessage } from '../test-fixtures'
-import { AwayFrom, AwayOffer, AwayReport, AwayStatus, AwaySummary, JobRow } from './Away'
+import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { AwayFrom, AwayReport, AwayStatus, AwaySummary, JobRow } from './Away'
 
 const job = (over: Partial<AwayJob>): AwayJob => ({
   title: 'job',
@@ -516,93 +516,25 @@ test('the report’s kept-out list: what was refused first, then what slipped in
   expect(lines()).toEqual(['mono away-shared: one: changed x.py'])
 })
 
-const task = (id: string, over: Partial<BacklogTask> = {}): BacklogTask => ({
-  id,
-  title: `Task ${id}`,
-  detail: null,
-  criteria: null,
-  priority: 'normal',
-  status: 'proposed',
-  position: 0,
-  conversation_id: null,
-  created_by: 'agent',
-  pending: null,
-  assessment: null,
-  not_in: false,
-  after: [],
-  stuck: null,
-  waiting: false,
-  kind: 'task' as const,
-  created_at: '2026-11-16T10:00:00Z',
-  proposed_in: 'c',
-  ...over,
-})
-
-test('the Go away line names every task it sends - only those its Orchestrator added; a sub-agent’s or an earlier turn’s stays in the panel', async () => {
-  // (The review: one click approved and ran every task any agent proposed in the chat.)
-  const goAway = vi.fn(async () => {})
-  const mine = ['t1', 't2', 't3', 't4'].map(id => task(id))
-  useApp.setState({
-    goAway,
-    backlog: [...mine, task('sneaky'), task('earlier'), task('old', { status: 'todo', proposed_in: null })],
+test('an offer to go away an older version left ("planned") draws nothing: no line, no Go away; its call stays a record', async () => {
+  const { MessageList } = await import('../chat/MessageList')
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: [userMessage('r', "I'm going to sleep"), assistantMessage('m', 'r', 'One task is on your To-do.')],
+    agents: [agent('r', 'completed', { depth: 0 })],
+    toolCalls: [
+      toolCall('1', 'r', 'offer_away', 'succeeded', '{}', {
+        result: 'A line under your answer offers the user to go away',
+      }),
+    ],
+    away: [card({ id: 'o1', conversation_id: 'c', status: 'planned' })],
   })
-  const offer = card({
-    id: 'o1',
-    conversation_id: 'c',
-    jobs: mine.map(t => job({ title: t.title, task_id: t.id })),
-    kept_out: ['secret106'],
-    until: '2026-11-22T05:00:00Z',
-    money: 2,
-  })
-  render(<AwayOffer conv={convState()} offer={offer} />)
-  const line = screen.getByRole('group', { name: 'Go away now?' })
-  expect(line).toHaveTextContent(
-    /Go away now\? Task t1, Task t2, Task t3, Task t4 · Until \d\d:\d\d · at most 2\.00 USD · kept out secret106/,
-  )
-  await userEvent.click(within(line).getByRole('button', { name: 'Go away' }))
-  expect(goAway).toHaveBeenCalledWith('c', {
-    task_ids: ['t1', 't2', 't3', 't4'],
-    order: [],
-    until: expect.stringMatching(/^\d\d:\d\d$/),
-    money: 2,
-    kept_out: ['secret106'],
-  })
-  await userEvent.click(within(line).getByRole('button', { name: 'Change' }))
-  expect(screen.getByRole('heading', { name: 'You’re away' })).toBeInTheDocument()
-  expect(screen.getByRole('checkbox', { name: 'Task t1' })).toBeChecked()
-  expect(screen.getByRole('checkbox', { name: 'Task sneaky' })).not.toBeChecked()
-  expect(screen.getByRole('checkbox', { name: 'Task earlier' })).not.toBeChecked()
-  useApp.setState({ backlog: null })
-})
-
-test('Go away clicked before To-do was read after its turn sends the task the Orchestrator just added, not an empty night', async () => {
-  // (Under load the line came first: To-do still held none of its tasks, and the night started with nothing.)
-  const sent: unknown[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const path = new URL(url, 'http://x').pathname
-      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
-      if (path === '/api/conversations/c/away' && init?.method === 'POST') {
-        sent.push(JSON.parse(String(init.body)))
-        return json(card({ conversation_id: 'c', status: 'running' }))
-      }
-      if (path === '/api/projects/p1/backlog') return json([task('t1')])
-      if (path === '/api/projects/p1/stories') return json({ stories: [] })
-      if (path === '/api/projects/p1/away') return json(null)
-      return json(path.endsWith('/drafter') ? {} : [])
-    }),
-  )
-  // (the store's own Go away and To-do read: a test above stubs Go away)
-  const { goAway, loadBacklog } = useApp.getInitialState()
-  useApp.setState({ goAway, loadBacklog, projectId: 'p1', backlog: [] })
-  const offer = card({ id: 'o3', conversation_id: 'c', jobs: [job({ title: 'Task t1', task_id: 't1' })] })
-  render(<AwayOffer conv={convState()} offer={offer} />)
-  const line = screen.getByRole('group', { name: 'Go away now?' })
-  await userEvent.click(within(line).getByRole('button', { name: 'Go away' }))
-  await vi.waitFor(() => expect(sent).toEqual([expect.objectContaining({ task_ids: ['t1'] })]))
-  vi.unstubAllGlobals()
-  useApp.setState({ backlog: null, projectId: null })
+  const on = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+  render(<MessageList {...on} state={state} />)
+  expect(screen.getByText('One task is on your To-do.')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Go away now?' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Go away' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
 })
 
 test('the summary: its span, done of n, what was decided, what waits with Allow and go on, what it spent; Ready and the canvas', async () => {
@@ -646,22 +578,6 @@ test('an older summary, or one of another chat, is its one line', () => {
   render(<AwaySummary line="While you were away (01:00 – 02:00): 0 of 1 To-do done" conv={convState()} />)
   expect(screen.getByRole('note')).toHaveTextContent('While you were away (01:00 – 02:00): 0 of 1 To-do done')
   useApp.setState({ away: null })
-})
-
-test('an offer with no task of its own (a CLI whose own sub-agents KOLONİ cannot tell apart) has no Go away: Change, and tick them there', async () => {
-  useApp.setState({ backlog: [task('t1')] })
-  render(
-    <AwayOffer
-      conv={convState()}
-      offer={card({ id: 'o2', conversation_id: 'c', jobs: [], kept_out: [], until: null, money: null })}
-    />,
-  )
-  const line = screen.getByRole('group', { name: 'Go away now?' })
-  expect(line).toHaveTextContent('Go away now? Tick the tasks to take in Change')
-  expect(within(line).queryByRole('button', { name: 'Go away' })).toBeNull()
-  await userEvent.click(within(line).getByRole('button', { name: 'Change' }))
-  expect(screen.getByRole('checkbox', { name: 'Task t1' })).not.toBeChecked()
-  useApp.setState({ backlog: null })
 })
 
 test('0.1.9: a job on its branch says its commits, files and checks; with no remote, how to take it; in a copy, why; what moved outside it, apart', () => {

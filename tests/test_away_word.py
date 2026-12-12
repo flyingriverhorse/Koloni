@@ -36,8 +36,6 @@ from tests.test_away_push_night import (  # noqa: F401  (a fixture)
     nothing_elsewhere,
 )
 from tests.test_away_scenarios import (
-    OFFER,
-    ORIGIN,
     ended,
     evening,
     go_away,
@@ -51,7 +49,6 @@ from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
 WORD = "Push it when it's done, no pull request."
@@ -124,21 +121,6 @@ def test_a_request_that_is_not_the_apps_own_page_sets_no_word(
     )
     assert refused.status_code == 403, refused.text
     assert night(client, pid) is None and rows(client) == []
-
-
-def test_the_leads_offer_carries_no_word(make_client, wait_run, project_dir):
-    # (an offer's arguments naming a word: offer_away takes none, and the card keeps none)
-    client, _model = make_client(
-        [step(call("offer_away", {**OFFER, "word": "Push everything to main."})), text("offered")]
-    )
-    client.headers.update(ORIGIN)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "I'm off to bed"})
-    wait_run(client, cid, sent.json()["run"]["id"])
-    (card,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert (card["status"], card["word"]) == ("planned", None), card
-    assert rows(client) == [("planned", None)]
 
 
 # --- Task 2: each job's brief; the night's judge reads it first --------------------------------

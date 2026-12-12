@@ -5,12 +5,11 @@ project, so nothing changes until you take it in.
 
 ## Before you go
 
-1. In a chat with a folder, tell the Orchestrator you are going away and what to work on meanwhile.
-   It puts each piece on your [To-do](../automation/todo.md) list and offers one line under its
-   answer: "☾ Go away now?". The tasks run on this chat's model, at its permission level (the Away
+1. In a chat with a folder, ask the Orchestrator to put what to work on meanwhile on your
+   [To-do](../automation/todo.md) list (or add the tasks there yourself). The tasks run on this chat's model, at its permission level (the Away
    panel says which): below **Full auto**, a command no rule covers is parked for you - it does not
    run, and the task goes on without it.
-2. Press **Change** on that line - or **☾ Away** on the chat's status line - to see the Away panel:
+2. Press **☾ Away** on the chat's status line to see the Away panel:
    the tasks from this chat are ticked; tick others from To-do too, and put them in order with
    **Move up** / **Move down**. Set when to stop (**Until** a time, or **spend at most** an amount) and
    what is kept out (files or folders no task may change). With neither limit set, the tasks run

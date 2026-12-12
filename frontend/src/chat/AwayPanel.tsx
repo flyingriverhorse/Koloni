@@ -1,7 +1,6 @@
 import { ArrowDown, ArrowUp, DotsSixVertical } from '@phosphor-icons/react'
 import { useEffect, useId, useState } from 'react'
-import type { Away, BacklogTask } from '../api/types'
-import { clock } from '../backlog/awayText'
+import type { BacklogTask } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
 import { saveSettings, useSettings } from '../state/settings'
@@ -29,10 +28,6 @@ const weekday = (iso: string) => new Date(iso).toLocaleDateString([], { weekday:
 
 interface Props {
   conv: ConvState
-  /** The Orchestrator's offer it opens from: its places kept out and limits, as heard from you. */
-  offer?: Away
-  /** 0.1.10: the tasks ticked first - a story's, from its "☾ Do tonight" on To-do. */
-  pick?: string[]
   onClose: () => void
 }
 
@@ -41,7 +36,7 @@ interface Props {
  * new ones from this chat ticked already; what the Orchestrator decides for you and what always waits; the limits; Go
  * away. Nothing starts before Go away.
  */
-export function AwayPanel({ conv, offer, pick, onClose }: Props) {
+export function AwayPanel({ conv, onClose }: Props) {
   const cid = conv.conversation.id
   const backlog = useApp(s => s.backlog)
   useEffect(() => {
@@ -50,25 +45,19 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
   const tasks = (backlog ?? []).filter(takes)
   const [order, setOrder] = useState<string[] | null>(null)
   const [ticked, setTicked] = useState<Set<string> | null>(null)
-  const [limits, setLimits] = useState<Limits>({
-    until: clock(offer?.until),
-    money: offer?.money == null ? '' : String(offer.money),
-    kept: (offer?.kept_out ?? []).join(', '),
-  })
+  const [limits, setLimits] = useState<Limits>({ until: '', money: '', kept: '' })
   const [word, setWord] = useState('')
   const { busy, error, ask } = useAsk()
   const ids = [
     ...(order ?? []).filter(id => tasks.some(t => t.id === id)),
     ...tasks.map(t => t.id).filter(id => !order?.includes(id)),
   ]
-  // (From the Orchestrator's line: the tasks it named there; from a story's ☾ Do tonight, its tasks; from the chip: the
-  // new ones of this chat.)
-  const first = offer ? new Set(offer.jobs.map(job => job.task_id)) : pick ? new Set(pick) : null
+  // (The new ones of this chat ticked first.)
   const on =
     ticked ??
     new Set(
       tasks
-        .filter(t => (first ? first.has(t.id) : t.proposed_in === cid))
+        .filter(t => t.proposed_in === cid)
         .slice(0, MOST)
         .map(t => t.id),
     )
@@ -106,7 +95,7 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
       )}
       <AwayWord word={word} onChange={setWord} />
       <AwayColumns />
-      <AwayLimits limits={limits} currency={offer?.currency ?? 'USD'} onChange={setLimits} />
+      <AwayLimits limits={limits} onChange={setLimits} />
       <div className="memory-actions">
         <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={go}>
           Go away
@@ -272,15 +261,7 @@ interface Limits {
 }
 
 /** The limits: none unless you set one (the user, 6 Nov) - a stop time, a spend limit, the places kept out. */
-function AwayLimits({
-  limits,
-  currency,
-  onChange,
-}: {
-  limits: Limits
-  currency: string
-  onChange: (limits: Limits) => void
-}) {
+function AwayLimits({ limits, onChange }: { limits: Limits; onChange: (limits: Limits) => void }) {
   return (
     <div className="away-limits">
       <label>
@@ -302,7 +283,7 @@ function AwayLimits({
           value={limits.money}
           onChange={e => onChange({ ...limits, money: e.target.value })}
         />{' '}
-        {currency}
+        USD
       </label>
       <label>
         kept out{' '}

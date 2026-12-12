@@ -5,7 +5,7 @@ import { useAsk } from '../memory/useAsk'
 import { CELL, STANDS_WORD, type Stands, taskStands } from '../ready/cells'
 import { Cell } from '../shell/Cell'
 import { NotebookNotes } from './Notebook'
-import { AwayButton, Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
+import { Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
 import { type Card, cardId, tickable } from './tree'
 
 /** The panel's element: what an open card controls. */
@@ -173,20 +173,18 @@ function Facts({
   )
 }
 
-/** A story's own buttons: Continue in chat, ☾ Do tonight, Close story (or Open it again), and ⋯ for Rename and Delete.
+/** A story's own buttons: Continue in chat, Close story (or Open it again), and ⋯ for Rename and Delete.
  *  `tasks`: all of its tasks, whatever a filter shows. */
 function StoryActs({
   story,
   tasks,
   listed,
-  projectId,
   actions,
   onOpenChat,
 }: {
   story: Story
   tasks: BacklogTask[]
   listed: BacklogTask[]
-  projectId?: string
   actions: TreeActions
   onOpenChat: (conversationId: string) => void
 }) {
@@ -194,7 +192,6 @@ function StoryActs({
   const menu = `story-${story.id}-more`
   const { doing, setDoing, done: back } = useDoing(menu)
   const chat = chatOf(tasks)
-  const tonight = tasks.filter(task => task.status === 'todo' && !task.place).map(task => task.id)
   const close = (closed: boolean) => void ask(() => actions.onStory(story.id, { closed }))
   return (
     <div className="todo-panel-acts">
@@ -211,7 +208,6 @@ function StoryActs({
           Continue in chat
         </button>
       )}
-      {tonight.length > 0 && <AwayButton projectId={projectId} pick={tonight} label="Do tonight" />}
       {closable(story, listed) && (
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => close(true)}>
           Close story
@@ -353,7 +349,6 @@ interface PanelProps {
   listed: BacklogTask[]
   chats: Record<string, string>
   away?: Away | null
-  projectId?: string
   actions: TreeActions
   selected: Set<string>
   onSelect: (taskIds: string[], on: boolean) => void
@@ -367,7 +362,7 @@ interface PanelProps {
 
 /**
  * A story opened (0.1.10), over To-do: its branch, chat and state; its notebook, each note with when and who wrote it;
- * Continue in chat, ☾ Do tonight, Close story; its tasks, each with all it can do. It takes the focus; its Close and
+ * Continue in chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
  * Esc - not one inside a form, which is the form's - close it. What it lies over is inert while it is open; on a narrow
  * window it is a modal dialog over the page, its Tab going round within it.
  */
@@ -378,7 +373,6 @@ export function StoryPanel({
   listed,
   chats,
   away,
-  projectId,
   actions,
   selected,
   onSelect,
@@ -429,14 +423,7 @@ export function StoryPanel({
         </section>
       )}
       {card.story && (
-        <StoryActs
-          story={card.story}
-          tasks={all}
-          listed={listed}
-          projectId={projectId}
-          actions={actions}
-          onOpenChat={onOpenChat}
-        />
+        <StoryActs story={card.story} tasks={all} listed={listed} actions={actions} onOpenChat={onOpenChat} />
       )}
       <TickAll card={card} selected={selected} onSelect={onSelect} />
       {children}

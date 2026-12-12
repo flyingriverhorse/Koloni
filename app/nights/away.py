@@ -68,11 +68,6 @@ MAX_JOBS, MAX_KEPT_OUT = 10, 20
 LEVELS = ("ask", "auto_edit", "full_auto")  # (lowest first)
 TRIES = 2  # a job that fails is tried once more
 CLOCK = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
-OFFERED = (
-    "A line under your answer offers the user to go away; nothing starts before their Go "
-    "away, which works through the tasks they tick on To-do. End your turn now with one short "
-    "line."
-)
 RETRY = "KOLONİ: the last try of this job failed ({why}). Try it once more."
 AGAIN = (
     "KOLONİ: the user asks to try this job again. The work while they were away is over: "
@@ -102,8 +97,7 @@ def needs_project(said: str) -> str | None:
 
 
 class Refused(ValueError):
-    """What is wrong with the Orchestrator's offer (offer_away), said back to it - or with a
-    request of the page."""
+    """What is wrong with a request of the page (Go away, Try again ...)."""
 
 
 def running(session: Session, project_id: str) -> AwayRun | None:
@@ -258,10 +252,11 @@ def go(
     (`word`, stripped; "": none); how its jobs work on the project (`mode`,
     `away_branch.mode_of`: in a copy, on a branch, and pushed in the morning), and why not on a
     branch; on a branch, what each job's push is compared with (`base`: the repository as it is
-    now). An offer still planned is dismissed. The chat's turn finishes first (`go_on`); the
-    cards waiting are decided now (`AgentRunner.away_now`). Committed. `Refused` for a chat with
-    no folder or no turn yet, a project away already, everything held, the To-do list at work
-    (`busy`), or tasks, places or limits it does not take (`_picked`, `_kept_out`, `_limits`)."""
+    now). An offer an older version left planned is dismissed. The chat's turn finishes first
+    (`go_on`); the cards waiting are decided now (`AgentRunner.away_now`). Committed. `Refused`
+    for a chat with no folder or no turn yet, a project away already, everything held, the To-do
+    list at work (`busy`), or tasks, places or limits it does not take (`_picked`, `_kept_out`,
+    `_limits`)."""
     project_id = conversation.project_id
     if project_id is None:
         raise Refused("a chat with no folder has nothing to work on while you're away")
@@ -286,7 +281,7 @@ def go(
     for planned in session.scalars(
         select(AwayRun).where(AwayRun.project_id == project_id, AwayRun.status == "planned")
     ):
-        planned.status = "dismissed"  # (the offer: Go away is the user's answer to it)
+        planned.status = "dismissed"  # (an older version's offer_away line, never shown now)
     alive = [Conversation.id == conversation.id, Run.ended_at.is_(None)]
     night = AwayRun(
         project_id=project_id,
@@ -338,74 +333,6 @@ def back(session: Session, project_id: str) -> Message | None:
     message, _note = _close(session, night, None, notify=False)
     session.commit()
     return message
-
-
-def offer(
-    session: Session, conversation: Conversation, run_id: str, args: dict, lead_id: str | None
-) -> str:
-    """offer_away: the Orchestrator's one line offering the user to go away - with the places
-    kept out and the limits it heard them name, and the tasks it put on To-do itself in this
-    turn (`lead_id`'s add_task: never a sub-agent's, nor an earlier turn's - those stay in the
-    panel, for the user to tick; None: none, its own cannot be told apart) - in place of one this
-    chat still shows. Nothing starts: Go away is the user's. Its answer to the Orchestrator
-    (`OFFERED`); `Refused` for a chat with no folder, a project away already, a place kept out or
-    a limit it does not take (`_kept_out`, `_limits`)."""
-    if conversation.project_id is None:
-        raise Refused("a chat with no folder has nothing to work on while the user is away")
-    if running(session, conversation.project_id):
-        raise Refused("the user is away from this project already")
-    project = session.get_one(Project, conversation.project_id)
-    kept = _kept_out(args.get("kept_out"), project.root_path)
-    until, money = _limits(args)
-    for old in session.scalars(
-        select(AwayRun).where(
-            AwayRun.conversation_id == conversation.id, AwayRun.status == "planned"
-        )
-    ):
-        old.status = "dismissed"
-    session.add(
-        AwayRun(
-            project_id=project.id,
-            conversation_id=conversation.id,
-            run_id=run_id,
-            jobs=_its_own(session, conversation.id, run_id, lead_id) if lead_id else [],
-            kept_out=kept,
-            until=until,
-            money=money,
-        )
-    )
-    return OFFERED
-
-
-# What add_task says of the task it added - or proposed, where its words read like orders
-# (`backlog.add_task`).
-ADDED = re.compile(r"(?:added|proposed) task ([0-9a-f]{32})\b")
-
-
-def _its_own(session: Session, cid: str, run_id: str, lead_id: str) -> list[dict]:
-    """`offer`'s tasks: those the Orchestrator `lead_id` added in turn `run_id`, still open."""
-    # (Not one a CLI's own sub-agent made under its name: `ToolCall.parent_call_id`.)
-    said = session.scalars(
-        select(ToolCall.result).where(
-            ToolCall.run_id == run_id,
-            ToolCall.agent_id == lead_id,
-            ToolCall.name == "add_task",
-            ToolCall.parent_call_id.is_(None),
-        )
-    )
-    ids = dict.fromkeys(found.group(1) for one in said if one and (found := ADDED.match(one)))
-    tasks = [session.get(BacklogTask, one) for one in ids]
-    return [
-        {
-            "title": task.title,
-            "line": task.criteria,
-            "team": None,
-            "recipe": None,
-            "task_id": task.id,
-        }
-        for task in tasks
-        if task is not None and task.proposed_in == cid and task.status in ("proposed", "todo")
-    ][:MAX_JOBS]
 
 
 def tasks_of(session: Session, away: AwayRun) -> list[BacklogTask]:

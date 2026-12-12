@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BacklogTask, Story } from '../api/types'
-import { AwayPanel } from '../chat/AwayPanel'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { usePanel } from '../shell/usePanel'
-import { useApp } from '../state/store'
 import { tickable, type Filter } from './tree'
 
 /** To-do's parts (0.1.10, the tree gone for cards): its bar, a task's marks, a story's ⋯, its Rename and its Delete. */
@@ -160,60 +158,8 @@ const FILTERS: [Filter, string][] = [
 /** Where a new task is typed. */
 const focusAdd = () => document.getElementById('new-task-title')?.focus()
 
-/**
- * ☾ Away from To-do: the Away panel of the chat open now, when it is a chat of this folder that has had a turn - from a
- * story's panel (`pick`), its tasks ticked first: "☾ Do tonight".
- */
-export function AwayButton({
-  projectId,
-  pick,
-  label = 'Away',
-}: {
-  projectId?: string
-  pick?: string[]
-  label?: string
-}) {
-  const conv = useApp(s => s.conv)
-  const { open, setOpen, close, button, panel } = usePanel()
-  const here = projectId && conv?.conversation.project_id === projectId ? conv : null
-  const why = !here
-    ? 'Open a chat of this folder first: ☾ Away starts from the chat you go away from'
-    : here.runs.length === 0
-      ? 'Write to the Orchestrator first: Away finishes this chat’s turn'
-      : null
-  return (
-    <div className="allow-list away-chip-wrap">
-      <button
-        ref={button}
-        type="button"
-        className="btn btn-small"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={!!why}
-        title={why ?? `Go away: “${here?.conversation.title}” finishes its turn, then To-do is worked through`}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        <span aria-hidden="true">☾</span> {label}
-      </button>
-      {open && here && (
-        <div ref={panel} tabIndex={-1} role="dialog" aria-label="Away" className="allow-list-panel away-panel">
-          <AwayPanel conv={here} pick={pick} onClose={close} />
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** To-do's bar (0.1.8): its filters, + Task and ☾ Away. */
-export function TodoBar({
-  filter,
-  onFilter,
-  projectId,
-}: {
-  filter: Filter
-  onFilter: (filter: Filter) => void
-  projectId?: string
-}) {
+/** To-do's bar (0.1.8): its filters and + Task. */
+export function TodoBar({ filter, onFilter }: { filter: Filter; onFilter: (filter: Filter) => void }) {
   return (
     <div className="todo-bar" role="toolbar" aria-label="To-do">
       <div role="group" aria-label="Show tasks" className="todo-filters">
@@ -235,7 +181,6 @@ export function TodoBar({
       <button type="button" className="btn btn-small" onClick={focusAdd}>
         + Task
       </button>
-      <AwayButton projectId={projectId} />
     </div>
   )
 }

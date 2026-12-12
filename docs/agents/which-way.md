@@ -57,9 +57,8 @@ best score is under 80, for at most four rounds. That is up to twelve Coders: th
 this page. See [Picking the best of several candidates](../examples/candidates.md).
 
 **"While I'm away tonight: update the dependencies, tidy the docs, and add tests to the parser."**
-Work while you're away. The Orchestrator puts each piece on To-do and offers one line under its answer,
-"☾ Go away now?", with **Go away** and **Change** (or press **☾ Away** on the chat's status line). Tick
-the tasks, set a stop time or a spend limit if you want one, and go: the tasks are worked through one
+Work while you're away. Ask the Orchestrator to put each piece on To-do, then press **☾ Away** on the
+chat's status line. Tick the tasks, set a stop time or a spend limit if you want one, and go: the tasks are worked through one
 at a time, each in its own copy, until you are back. Leave KOLONİ running: closing it ends the jobs. See
 [A job while you're away](../examples/overnight-job.md).
 

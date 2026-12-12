@@ -30,7 +30,11 @@ test('a command a night job asks for is parked, Run in the morning runs it and t
   const hello = readFileSync(path.join(PROJECT_DIR, 'hello.py'), 'utf8')
   await say(page, "I'm going to sleep, park: check node", 'Two tasks are on your To-do: press Go away when you go.')
   const chat = page.getByRole('region', { name: 'Chat' })
-  await chat.getByRole('group', { name: 'Go away now?' }).getByRole('button', { name: 'Go away' }).click()
+  await page.locator('.away-chip').click()
+  const panel = page.getByRole('dialog', { name: 'Away' })
+  // (the task this chat just put on To-do, ticked: To-do is read again after its turn)
+  await expect(panel.getByRole('checkbox', { name: 'Check node, park' })).toBeChecked()
+  await panel.getByRole('button', { name: 'Go away' }).click()
 
   // The night: its job parks the command and goes on - it waits, "1 parked".
   const pid = await e2eProject(page)
