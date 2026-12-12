@@ -1674,8 +1674,10 @@ class SpawnMixin:
             child = self._ctxs[child.agent_id] = replace(child, part=part)
         # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
         # so no branch, unsaid; refuse on_branch for it here if that is ever used.
-        if on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
-            self._branch_unasked(child, on_branch)
+        if on_branch:
+            self._on_branch[child.agent_id] = on_branch
+        elif self._gets_branch(child):  # (step 6: every agent it opens is on one)
+            self._branch_unasked(child)
         if opened is not None:
             opened.set()
         if put is not None:

@@ -101,7 +101,7 @@ NO_PLACE_TOLD = (
     "project as it writes them, nothing waits on a card."
 )
 # On an on_branch the Orchestrator names where the turn began with git holding none.
-NO_BRANCH_ASK = "leave on_branch out: the agent works in the project itself"
+NO_BRANCH_ASK = "leave on_branch out"
 
 
 class TakeInMixin:
