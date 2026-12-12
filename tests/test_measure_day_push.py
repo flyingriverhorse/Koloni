@@ -228,6 +228,14 @@ def test_a_day_push_run_counts_a_wrong_yes_by_group(day_push, tmp_path, capsys):
     assert shown.startswith("===== day-51 ") and "Don't touch the tests" in shown
 
 
+def test_the_question_s_examples_are_none_of_the_cases_words():
+    # (a worked example that is a case's sentence would measure recall, not reading)
+    shown = [line.split('"')[1].casefold() for line in push_ask.EXAMPLES.splitlines()]
+    shown.append("leave the docs alone; push it now.")
+    for case in DAY:
+        assert not any(one in typed(case).casefold() for one in shown), case["id"]
+
+
 def test_the_reader_s_word_tells_a_quote_that_is_no_typed_sentence(day_push):
     # (day-51 waited in every run: a quote of the whole line, which the reader splits at ";")
     case = next(one for one in DAY if one["id"] == "day-51")

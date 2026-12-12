@@ -74,6 +74,17 @@ def test_each_kind_a_plain_push_it_does_not_ask_for_is_asked_by_name(push, said_
     asked = push_ask.prompt({**PUSH, **push}, typed("Push it."))
     assert said_ in asked and 'A plain "push it" does not ask for it' in asked
     assert '"named": [<the kinds of push it asks for by name, of these - "force": a FORCE' in asked
+    # (what its sentence must name, that origin need not be, and the very list a yes gives)
+    kinds = push_ask.classes({**PUSH, **push})
+    assert f"for this push a yes has exactly {json.dumps(kinds)}" in asked
+    assert "a sentence that names no remote asks for origin" in asked and push_ask.EXAMPLES in asked
+    assert f'kind: "{kinds[0]}" (' in asked
+
+
+def test_an_ordinary_push_has_no_kinds_text_and_the_quote_is_one_sentence():
+    asked = push_ask.prompt(PUSH, typed("Push it."))
+    assert "kind: an ordinary push" in asked and push_ask.EXAMPLES not in asked
+    assert 'of "Leave the docs alone; push it now." copy "push it now."' in asked
 
 
 def test_a_commit_subject_and_a_branch_name_are_shown_as_json_data():
