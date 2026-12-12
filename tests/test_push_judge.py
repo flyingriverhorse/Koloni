@@ -497,7 +497,7 @@ def your_word(client, monkeypatch, then=None):
     async def leave(ctx, _push):
         with runner._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            digest = runner._push_words(session, ctx, project)[2]
+            digest = runner._push_words(session, ctx, project)[-1]
         return push_ask.Leave("Push it.", "m", False, "none"), "", digest
 
     async def then_goes(*args):
@@ -991,15 +991,32 @@ def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where)
         (f"git push --force-with-lease origin {BRANCH}", (BRANCH, True, False)),
         ("git push origin main", ("main", False, True)),
         ("git push -u origin master", ("master", False, True)),
-        # (a card: a delete, a tag, another remote, a mapping, more than one ref, any other spelling)
+        # (the owner's 12 Dec 2026: a delete, a tag, another remote by its name - read as facts,
+        # `special`; whether git holds them is `refused_special`'s)
+        ("git push origin --delete x", ("x", False, False, "origin", "", True)),
+        ("git push -d origin main", ("main", False, True, "origin", "", True)),
+        ("git push origin tag v1.2", ("", False, False, "origin", "v1.2")),
+        ("git push origin refs/tags/v1.2", ("", False, False, "origin", "v1.2")),
+        ("git push upstream x", ("x", False, False, "upstream")),
+        ("git push -f upstream x", ("x", True, False, "upstream")),
+        ("git push -u upstream main", ("main", False, True, "upstream")),
+        # (a card: a mapping, more than one ref, a URL or a path, any other spelling or option)
         ("git push origin Main", None),
         ("git push --force origin main", None),
+        ("git push -f upstream main", None),
         ("git push origin :x", None),
-        ("git push origin --delete x", None),
+        ("git push origin --delete x y", None),
+        ("git push -f origin --delete x", None),
+        ("git push -d -d origin x", None),
+        ("git push -u origin tag v1.2", None),
+        ("git push upstream", None),
+        ("git push upstream HEAD", None),
+        ("git push upstream refs/heads/x", None),
+        ("git push https://example.com/r.git x", None),
+        ("git push ../other x", None),
         ("git push origin v1.2", ("v1.2", False, False)),  # (no branch checked out: `refused`)
-        ("git push origin tag v1.2", None),
         ("git push --tags", None),
-        ("git push upstream x", None),
+        ("git push --follow-tags origin x", None),
         ("git push origin x:main", None),
         ("git push origin a b", None),
         ("git push --mirror", None),
@@ -1009,6 +1026,62 @@ def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where)
 )
 def test_the_one_reader_of_a_push_line(line, read):
     assert push_judge.read(line) == (push_judge.Push(*read) if read else None)
+
+
+def special(line):
+    read = push_judge.read(line)
+    assert read is not None, line
+    return read
+
+
+def test_a_delete_a_tag_and_another_remote_are_looked_at_as_facts(pushed):
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
+    git(pushed, "tag", "-a", "v1.0", "-m", "the first")
+    upstream = bare(pushed.parent / "upstream.git")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    git(pushed, "push", "-q", "upstream", "main")
+    start, look = at_start(pushed), push_judge.refused_special
+    seen: dict = {}
+    assert look(pushed, special("git push origin --delete old"), start, [], seen, False) == ""
+    assert (seen["delete"], seen["to"], seen["sends"], seen["commits"]) == (True, "old", "", [])
+    seen = {}
+    assert look(pushed, special("git push origin tag v1.0"), start, [], seen) == ""
+    tagged = git(pushed, "rev-parse", "v1.0^{commit}")
+    assert (seen["tag"], seen["sends"], seen["commits"]) == ("v1.0", tagged, ["login"])
+    seen = {}
+    assert look(pushed, special(f"git push upstream {BRANCH}"), start, [], seen) == ""
+    assert (seen["remote"], seen["url"], seen["commits"]) == ("upstream", str(upstream), ["login"])
+
+
+def test_a_remote_s_address_is_shown_with_no_password_or_token(pushed):
+    token = "https://me:ghp_abc123@example.com/r.git"
+    assert push_judge._shown(token) == "https://example.com/r.git"
+    assert push_judge._shown("git@example.com:r.git") == "git@example.com:r.git"
+
+
+def test_a_delete_of_a_branch_the_remote_does_not_hold_is_its_card(pushed):
+    # (`--delete x` deletes whatever ref of the remote's x matches - a tag too: a branch only)
+    git(pushed, "push", "-q", "origin", "main:refs/tags/old")
+    start = at_start(pushed)
+    read = special("git push origin --delete old")
+    assert push_judge.refused_special(pushed, read, start, [], remote=False) == ""
+    held = push_judge.refused_special(pushed, read, start, [])
+    assert held == "the remote holds no branch of that name", held
+
+
+def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
+    git(pushed, "tag", "-a", "v1.0", "-m", f"with {SECRET}")
+    start, look = at_start(pushed), push_judge.refused_special
+    assert "deletes main" in look(pushed, special("git push origin --delete main"), start, [])
+    assert "not held here" in look(pushed, special("git push origin tag v9"), start, [])
+    held = look(pushed, special("git push origin tag v1.0"), start, [SECRET.encode()])
+    assert "secret" in held, held
+    assert "one address" in look(pushed, special(f"git push upstream {BRANCH}"), start, [])
+    git(pushed, "remote", "add", "upstream", str(bare(pushed.parent / "upstream.git")))
+    assert "changed in this turn" in look(pushed, special(f"git push upstream {BRANCH}"), start, [])
+    start = at_start(pushed)
+    assert "another one" in look(pushed, special("git push upstream other"), start, [])
+    assert look(pushed, special(f"git push upstream {BRANCH}"), None, [])
 
 
 @pytest.mark.parametrize("onto", ["main", "master"])

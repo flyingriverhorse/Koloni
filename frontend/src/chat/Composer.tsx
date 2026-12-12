@@ -25,6 +25,7 @@ import { leadQuestion } from './chatLine'
 import { candidatesArgs, candidatesWrong } from './candidates'
 import { ComposerStatus } from './ComposerStatus'
 import { asCode } from './pastedCode'
+import { type Range, sentRanges, typedInput } from './pastedMarks'
 import { type Checks, type JudgeWords, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
 import { type SlashCommand, useSlash } from './slashCommands'
@@ -44,6 +45,7 @@ interface Props {
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
    * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
+   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing).
    */
   onSend: (
     content: string,
@@ -51,6 +53,7 @@ interface Props {
     overBudget?: boolean,
     files?: { attachments: string[]; save_to_project: boolean },
     now?: boolean,
+    pasted?: Range[],
   ) => Promise<string | null | void>
   /**
    * The topic the next message goes on with; 'new' when there are turns but no topic of
@@ -122,7 +125,7 @@ function placeholderOf(
     : 'Ask anything - pick a folder with the folder button to work on files'
 }
 
-/** `send`'s call: without the word, as before - two arguments; with files, four; sent now (D2), five. */
+/** `send`'s call: without the word, as before - two arguments; with files, four; sent now (D2), five; with a paste, six. */
 function sendWith(
   onSend: Props['onSend'],
   content: string,
@@ -130,7 +133,9 @@ function sendWith(
   overBudget: boolean,
   added: { attachments: string[]; save_to_project: boolean } | undefined,
   now: boolean,
+  pasted: Range[],
 ) {
+  if (pasted.length) return onSend(content, fresh, overBudget || undefined, added, now || undefined, pasted)
   if (now) return onSend(content, fresh, overBudget || undefined, added, true)
   if (added) return onSend(content, fresh, overBudget, added)
   return overBudget ? onSend(content, fresh, true) : onSend(content, fresh)
@@ -201,6 +206,8 @@ export function Composer({
   // D2: where a message sent now waits in the queue instead, why (the server's words).
   const [queued, setQueued] = useState<{ key: string; said: string } | null>(null)
   const { noted, setPasted, asPlain, caret } = usePasted(key, draft, input)
+  // A paste's text comes as the next change of the box - from the fence below as typing is (`pastedMarks`).
+  const pasting = useRef(false)
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     // A screenshot, or files copied (slice 85b): added to the message. (Cells copied from a sheet bring a
@@ -211,6 +218,7 @@ export function Composer({
       return void add(copied)
     }
     const raw = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
+    pasting.current = true
     const code = asCode(raw)
     const before = text.slice(0, event.currentTarget.selectionStart)
     // Into a fence the user opened, it goes as it is.
@@ -239,11 +247,7 @@ export function Composer({
   /** `now` (D2, 0.1.11): while a turn runs, into it - Send now, Enter's - else After this turn, into the queue. */
   async function send(overBudget = false, now = running) {
     if (!canSend) return
-    // A fence that opens the task starts a line of its own: one after "do this: " would be no fence.
-    const task = text.trim()
-    const content = role
-      ? `Ask a sub-agent in the ${role.name} role to do this:${/^(```|~~~)/.test(task) ? '\n' : ' '}${task}`
-      : draft.trim()
+    const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
     const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
@@ -254,7 +258,7 @@ export function Composer({
     setQueued(null)
     try {
       const added = files.length ? { attachments: files.map(one => one.id), save_to_project: save } : undefined
-      const why = await sendWith(onSend, content, fresh, overBudget, added, into)
+      const why = await sendWith(onSend, content, fresh, overBudget, added, into, pasted)
       if (typeof why === 'string') setQueued({ key: from, said: `Queued: ${why}` })
       // Only what was sent is cleared: words written meanwhile stay. (The files go with their message.)
       if (useApp.getState().drafts[from] === draft) useApp.getState().setDraft(from, '')
@@ -280,12 +284,13 @@ export function Composer({
           after: text.slice(at?.selectionEnd ?? text.length),
         }
       }}
-      onText={said => setDraft(head + said)}
+      onText={said => setDraft(head + said, true)}
       onError={setError}
     />
   )
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    pasting.current = false
     if (event.nativeEvent.isComposing) return
     if (menu && slash.menuKey(event)) return
     // At the chip's edge Backspace takes the chip away.
@@ -347,11 +352,12 @@ export function Composer({
             text={text}
             compact={compact}
             input={input}
-            onText={value => {
+            onText={(value, inputType) => {
               // Writing, the user is no longer listening - nor dictating: what is typed would be written over.
               stopReading()
               engine.stop()
-              setDraft(head + value)
+              setDraft(head + value, !pasting.current && typedInput(inputType))
+              pasting.current = false
               setPasted(null)
             }}
             onPaste={onPaste}
@@ -414,7 +420,7 @@ export function Composer({
           <Wishes
             off={candidates.off}
             onFill={fill => {
-              setDraft(fill)
+              setDraft(fill, true)
               input.current?.focus()
             }}
           />
@@ -429,7 +435,8 @@ function useDraft(scope: string) {
   const projectId = useApp(s => s.projectId)
   const key = scope || `new in ${projectId ?? ''}`
   const draft = useApp(s => s.drafts[key] ?? '')
-  return { projectId, key, draft, setDraft: (text: string) => useApp.getState().setDraft(key, text) }
+  const setDraft = (text: string, typed?: boolean) => useApp.getState().setDraft(key, text, typed)
+  return { projectId, key, draft, setDraft }
 }
 
 /** "New topic", chosen for the next message of one conversation (`freshIn`; null while not chosen): what the line says is what is sent - a new topic by choice, or for want of one to go on with. */
@@ -456,6 +463,19 @@ function useSave(conv: ConvState | null) {
  */
 function wishIn(content: string, most: number | null, now: boolean, files: number) {
   return { wrong: candidatesWrong(content, most, files), into: now && !candidatesArgs(content) }
+}
+
+/**
+ * What the box sends: its words trimmed - with a role, KOLONİ's words asking for it before them, `head` (the chip) not sent -
+ * and what of that was pasted (`pastedMarks`: KOLONİ's own words count too).
+ */
+function sentOf(draft: string, head: string, role: { name: string } | null | undefined, marks: Range[]) {
+  const task = draft.slice(head.length).trim()
+  // A fence that opens the task starts a line of its own: one after "do this: " would be no fence.
+  const wrapper = role
+    ? `Ask a sub-agent in the ${role.name} role to do this:${/^(```|~~~)/.test(task) ? '\n' : ' '}`
+    : ''
+  return { content: wrapper + task, pasted: sentRanges(draft, marks, head, wrapper) }
 }
 
 /** Words or files to send, and nothing on its way (a send, a file going up, a video's frames). */
@@ -499,7 +519,7 @@ function Field(p: {
   text: string
   compact: boolean
   input: RefObject<HTMLTextAreaElement | null>
-  onText: (text: string) => void
+  onText: (text: string, inputType?: string) => void
   onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
   placeholder: string
@@ -531,7 +551,7 @@ function Field(p: {
         ref={input}
         value={p.text}
         onChange={e => {
-          p.onText(e.target.value)
+          p.onText(e.target.value, (e.nativeEvent as InputEvent).inputType)
           p.slash.setAt(0)
           p.slash.setShut(null)
         }}

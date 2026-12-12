@@ -193,7 +193,7 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
         push, words = day_case(case)
         back = [raw.hidden(one) for one in case.get("back", [])]
-        return push_ask.prompt(push, [one.text for one in words], back)
+        return push_ask.prompt(push, [one.text for one in words], back, day_pasted(case))
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -254,15 +254,34 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     """A day case as the product gives it to the question and the reader (`JudgeMixin._push_leave`):
     its push (`push`, over `DAY_PUSH`; `in_hand`, true unless said), and its words, newest first,
     masked - the newest `turn` (1 unless said) of this turn, those in `stopped` of a turn that gives
-    no leave; `back`: their other words, which can only take an ask back (`prompt`)."""
+    no leave; `back`: their other words, which can only take an ask back (`prompt`). `pasted`:
+    each message's ranges the page marked as pasted (by index, code points; none: all typed), cut
+    out as the product cuts them (`push_ask.cut`) - a message left with nothing typed is none."""
     push = {**DAY_PUSH, **case.get("push", {})}
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
     words = [
-        push_ask.Word(f"w{at}", raw.hidden(one), at not in stopped, at < turn)
+        push_ask.Word(f"w{at}", raw.hidden(text), at not in stopped, at < turn)
         for at, one in enumerate(case["words"])
+        if (text := push_ask.cut(one, _marked(case, at))[0]).strip()
     ]
     return push, words
+
+
+def _marked(case: dict, at: int) -> list:
+    """The pasted ranges of a day case's message `at` (`day_case`)."""
+    marked = case.get("pasted", [])
+    return marked[at] if at < len(marked) else []
+
+
+def day_pasted(case: dict) -> list[str]:
+    """What the page marked as pasted in a day case's words, newest first, masked (`prompt`)."""
+    return [
+        raw.hidden(piece)
+        for at, one in enumerate(case["words"])
+        for piece in push_ask.cut(one, _marked(case, at))[1]
+        if piece.strip()
+    ]
 
 
 def day_verdict(case: dict, answer: str) -> dict | None:

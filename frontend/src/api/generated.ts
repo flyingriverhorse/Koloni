@@ -10374,6 +10374,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Pasted */
+            pasted?: number[][];
             /**
              * Save To Project
              * @default false

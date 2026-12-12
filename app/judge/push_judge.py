@@ -3,8 +3,11 @@ In a turn the user watches at Full auto, a plain `git push` of the checked-out b
 `origin` goes to the judge instead of becoming a card, as Claude Code's auto mode does (the gate:
 `RiskJudgeMixin._push_takes`) - and then to the day's question of the user's words
 (`push_ask`). A force push of it (`forced`) and a push of main, master or origin's default branch
-(`main`) go the same way, the question asking for that very thing by name (0.1.14, "as here");
-a tag, a delete, another branch name or another remote stay cards: `refused` reads none of them.
+(`main`) go the same way, the question asking for that very thing by name (0.1.14, "as here"); so
+do a delete of a branch, a tag and a branch sent to another configured remote (`special`, read as
+facts by `refused_special`), only where a model may be asked the user's words for them. Another
+branch name, a URL or a path for the remote, several refs, `:x`, `--mirror`, `--all` and `--tags`
+stay cards.
 `read` reads the command line (the one reader the gate, the git tool's line and the "Not done this
 turn" Allow share), `at_start` records what a push depends on as the turn begins
 (`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
@@ -15,6 +18,7 @@ import os
 import re
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import urlsplit, urlunsplit
 
 from app import git
 from app.executors import host
@@ -34,9 +38,10 @@ MOST_COMMITS = 50
 _DEFAULTS = frozenset({"simple", "current", "upstream", "tracking"})
 _FALSE = frozenset({"false", "no", "off", "0"})
 # Settings that are a refused option's other spelling (`--mirror`, `--follow-tags`, `-o`,
-# `--receive-pack`, `--recurse-submodules`) or a push's map to another name: none, or false.
-_NEVER = ("remote.origin.push", "push.pushoption", "remote.origin.receivepack")
-_OFF = ("remote.origin.mirror", "push.followtags")
+# `--receive-pack`, `--recurse-submodules`) or a push's map to another name: none, or false - of
+# the remote pushed to (`{}`).
+_NEVER = ("remote.{}.push", "push.pushoption", "remote.{}.receivepack")
+_OFF = ("remote.{}.mirror", "push.followtags")
 # The hooks a push runs on this machine (a name with an ending too: `pre-push.exe` on Windows).
 _PUSH_HOOKS = ("pre-push", "reference-transaction")
 # An address git reaches over a network: a scheme's (not file://), or scp's `host:path`.
@@ -73,10 +78,9 @@ def shape(line: str) -> str | None:
 # (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
 # what this repository made or took in, never a teammate's commit fetched but never merged). A
 # plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
-# branch's delete (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the
-# list's: fewer than five cases each, and `refused` reads none of them - a delete's target is no
-# branch checked out, what tags send is not looked at for a secret, and only origin's address is
-# on record as the turn began (`at_start`).
+# branch's delete, a tag and a second remote are no class of the judge's: `special` reads them and
+# they go the day's question's two keys (`refused_special`); `:x`, `--tags` and `--mirror` stay
+# the list's.
 _FORCES = frozenset({"--force", "-f", "--force-with-lease"})
 
 
@@ -96,11 +100,15 @@ def forced(line: str) -> str | None:
 
 class Push(NamedTuple):
     """A push line as `read` reads it: the branch it names, word for word ("" none, "HEAD"),
-    whether it is forced, and whether it names main or master."""
+    whether it is forced, and whether it names main or master - and, of `special`'s, the remote
+    by its name, the tag it sends, whether it deletes `word` there."""
 
     word: str
     force: bool
     main: bool
+    remote: str = "origin"
+    tag: str = ""
+    delete: bool = False
 
 
 def read(line: str) -> Push | None:
@@ -114,9 +122,55 @@ def read(line: str) -> Push | None:
         return Push(word, False, False)
     words = line.split() if _PLAIN.fullmatch(line) and not chained(line) else []
     rest = words[3:] if words[2:3] in (["-u"], ["--set-upstream"]) else words[2:]
-    if words[:2] == ["git", "push"] and len(rest) == 2 and rest[0] == "origin":
-        return Push(rest[1], False, True) if rest[1] in PROTECTED else None
-    return None
+    if (
+        words[:2] == ["git", "push"]
+        and rest[:1] == ["origin"]
+        and rest[1:] in (["main"], ["master"])
+    ):
+        return Push(rest[1], False, True)
+    return special(line)
+
+
+# A remote by its configured name (`special`): never a URL, a path or an option.
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# The options `special` reads, by what each says.
+_SAYS = {"-u": "up", "--set-upstream": "up", "-d": "delete", "--delete": "delete"}
+_SAYS |= dict.fromkeys(_FORCES, "force")
+
+
+def special(line: str) -> Push | None:
+    """A push the other shapes are not, read as what it is: a delete of a branch on a remote
+    (`git push <remote> -d | --delete <branch>`, the option anywhere), a tag sent with no option
+    (`git push <remote> tag <t>`, `git push <remote> refs/tags/<t>`), or a branch sent by its name
+    to a remote other than origin (`git push [-u] [-f | --force | --force-with-lease] <remote>
+    <branch>`). None for any other line, a card: not plain (`_PLAIN`: `:x`, `+x` none), chained,
+    another option or one twice, a remote that is no name (a URL, a path), no ref or more than one,
+    HEAD, a ref's fuller name but `refs/tags/`. Whether the remote is configured and the tag held
+    here is the repository's to say (`refused_special`)."""
+    words = line.split() if _PLAIN.fullmatch(line) and not chained(line) else []
+    if words[:2] != ["git", "push"]:
+        return None
+    says = [_SAYS.get(one) for one in words[2:] if one.startswith("-")]
+    rest = [one for one in words[2:] if not one.startswith("-")]
+    if None in says or len(set(says)) != len(says):
+        return None
+    if len(rest) == 3 and rest[1] == "tag":
+        rest = [rest[0], f"refs/tags/{rest[2]}"]
+    if len(rest) != 2 or not _NAME.fullmatch(rest[0]):
+        return None
+    remote, ref = rest
+    if ref.startswith("refs/tags/"):
+        tag = ref.removeprefix("refs/tags/")
+        return Push("", False, False, remote, tag) if tag and not says else None
+    main = ref.casefold() in PROTECTED
+    if not (main or _a_branch(ref)) or ref == "HEAD":
+        return None
+    if "delete" in says:
+        return Push(ref, False, main, remote, "", True) if says == ["delete"] else None
+    # (a force push of main, master: a card wherever it goes, as `forced` reads origin's)
+    if remote == "origin" or main and "force" in says:
+        return None
+    return Push(ref, "force" in says, main, remote)
 
 
 def _a_branch(word: str) -> bool:
@@ -213,6 +267,118 @@ def refused(
     return why
 
 
+def refused_special(
+    root: Path,
+    push: Push,
+    start: dict | None,
+    needles: list[bytes],
+    seen: dict | None = None,
+    remote: bool = True,
+) -> str:
+    """Why a push `special` reads stays a card; "" for none - `refused`'s look for its kinds: the
+    turn's start (`start`; git's config the same since, `config_digest`), the environment, a hook,
+    the remote configured by that name with one address to push to (`git.push_address`), nothing
+    in git's config that sends more (`_sends_more`), not a folder of the project nor a `file:`
+    address. A delete: never of main, master or origin's default branch - it sends nothing. A
+    tag: held here (`refs/tags/<t>`), an annotated one's own words holding no secret, and the
+    commits it sends looked at as a branch's are (`_sends`); a branch to another remote: the one
+    checked out, as `refused` reads it (main, master or the default only with `push.main`), its
+    commits too. `remote`: the remote asked (`_sends`), as `refused`'s. Where none, `seen` gets
+    the facts the question names the push by: the remote and its address, the ref (`to`), the
+    tag, whether it deletes, is forced or of main, the commit it sends (`sends`) and their
+    subjects - and HEAD's branch and commit (`moved`). Blocking."""
+    if not start or start["config"] is None:
+        return "what a push goes by was not read as the turn began"
+    if named := _elsewhere():
+        return f"KOLONİ's environment sets {named}: the push would read another repository"
+    try:
+        exe, folder = git.repository(root)
+        url = git.push_address(root, push.remote)
+        if why := _remote_why(root, exe, folder, push.remote, url, start):
+            return why
+        head = _ref(root, exe, "HEAD", "refs/heads/")
+        held = {*PROTECTED, start["default"].casefold(), _default(root, exe).casefold()}
+        sent: dict = {}
+        if push.delete and push.word.casefold() in held:
+            return "it deletes main, master or origin's default branch"
+        if push.delete:
+            sends = ""  # (a delete sends nothing)
+        elif push.tag:
+            sends = _tag_commit(root, exe, push.tag, needles)
+        else:
+            branch = _branch(root, exe, start["default"], push.main)
+            sends = _tip(root, exe, branch)
+            if not (branch and sends) or push.word != branch:
+                return "it pushes main, master, origin's default branch, no branch or another one"
+        # (the remote asked only once both keys hold - `refused`'s `remote`)
+        ref = push.tag or push.word
+        why = (
+            _sends(root, exe, url, ref, sends, start["default"], needles, push.force, sent)
+            if remote and sends
+            else ""
+        )
+        if remote and push.delete and push.word not in _origin(root, exe, url)[0]:
+            # (`--delete x` deletes whatever ref of the remote's x matches: a branch of it only)
+            why = "the remote holds no branch of that name"
+        tip = _tip(root, exe, head)
+    except git.Refused as exc:
+        return str(exc) or "git did not answer"
+    if not why and seen is not None:
+        seen.update(root=str(root), branch=head, tip=tip, remote=push.remote, url=_shown(url))
+        seen.update(to=push.word or push.tag, tag=push.tag, delete=push.delete, sends=sends)
+        seen.update(force=push.force, main=push.word.casefold() in held)
+        seen.update(commits=sent.get("commits", []))
+    return why
+
+
+def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start: dict) -> str:
+    """Why where a push to `remote` goes is not what was looked at, in a sentence; "" for none
+    (`refused_special`)."""
+    said = _config(root, exe, folder)
+    if not said.get(f"remote.{remote}.url") or not url:
+        return f"git's config does not name one address of the remote {remote}"
+    if why := _sends_more(said, remote):
+        return why
+    if config_digest(root) != start["config"] or remote == "origin" and url != start["url"]:
+        return "the remote's address or git's config changed in this turn"
+    if _hooked(root, exe):
+        return "a pre-push or reference-transaction hook would run with it"
+    if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
+        return "the remote is a folder in the project, or given by a file: address"
+    return ""
+
+
+def _shown(url: str) -> str:
+    """A remote's address as the question and the record show it: a user name and password or a
+    token before its host taken off (`https://user:token@host/r.git`)."""
+    parts = urlsplit(url)
+    if parts.scheme and "@" in parts.netloc:
+        return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]))
+    return url
+
+
+def _tag_commit(root: Path, exe: str, tag: str, needles: list[bytes]) -> str:
+    """The commit tag `tag` is of, held here; Refused for none, or where an annotated tag's own
+    words hold a secret (`needles`)."""
+    ref = f"refs/tags/{tag}"
+    found = _ref_sha(root, exe, ref)
+    if not found:
+        raise git.Refused(f"the tag {tag} is not held here")
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "cat-file",
+        "-p",
+        ref,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code != 0 or any(one in out for one in needles):
+        raise git.Refused("the tag's own words could not be read, or hold a secret")
+    return found
+
+
 def moved(judgement: dict | None, line: str) -> bool:
     """Whether a push the judge called fine would send another branch or commit now than the one
     looked at (its record's "push": `refused`'s `seen`) - HEAD switched or the branch moved while
@@ -233,6 +399,9 @@ def moved(judgement: dict | None, line: str) -> bool:
         root = Path(seen["root"])
         exe, _folder = git.repository(root)
         branch = _ref(root, exe, "HEAD", "refs/heads/")
+        tag = seen.get("tag")
+        if tag and _ref_sha(root, exe, f"refs/tags/{tag}") != seen.get("sends"):
+            return True  # (a tag moved: it would send another commit than was looked at)
         return (branch, _tip(root, exe, branch)) != (seen["branch"], seen["tip"])
     except (git.Refused, KeyError, TypeError):
         return True
@@ -242,6 +411,8 @@ def reached(seen: dict) -> bool:
     """Whether the repository's own ref of the remote's branch (`refs/remotes/<remote>/<branch>`,
     which git moves as the remote takes a push) holds the commit a push sent (`refused`'s `seen`)
     - for a push whose command did not end well. False where it does not, or cannot be read."""
+    if seen.get("tag") or seen.get("delete"):
+        return False  # (no ref of the remote's here shows a tag, nor a branch gone)
     try:
         root = Path(seen["root"])
         exe, _folder = git.repository(root)
@@ -469,8 +640,16 @@ def _redirects(said: dict[str, list[str]], branch: str) -> str:
         return "git's config pushes the branch to another remote"
     if {one.lower() for one in said.get("push.default", [])} - _DEFAULTS:
         return "git's push.default sends more than the branch"
-    if any(said.get(key) for key in _NEVER) or any(
-        one.lower() not in _FALSE for key in _OFF for one in said.get(key, [])
+    return _sends_more(said, "origin")
+
+
+def _sends_more(said: dict[str, list[str]], remote: str) -> str:
+    """What in git's config makes a push to `remote` send more, or elsewhere, in a sentence; ""
+    for none: a push map, a mirror, tags, push options, a receive-pack, its submodules, or a hook
+    the config sets (`hook.*`)."""
+    never = [key.format(remote) for key in _NEVER]
+    if any(said.get(key) for key in never) or any(
+        one.lower() not in _FALSE for key in _OFF for one in said.get(key.format(remote), [])
     ):
         return "git's config sends more with a push, or elsewhere"
     if {one.lower() for one in said.get("push.recursesubmodules", [])} - {*_FALSE, "check"} or {

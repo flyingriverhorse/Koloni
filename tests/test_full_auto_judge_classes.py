@@ -313,7 +313,7 @@ def your_push_it():
     """The day's question answered: "Force push it." asks for this force push, by name
     (`push_ask.says`)."""
     fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
-    said_ = {"asks": "yes", "quote": FORCE_IT, **fields, "named": "force", "why": "Asked."}
+    said_ = {"asks": "yes", "quote": FORCE_IT, **fields, "named": ["force"], "why": "Asked."}
     return text(json.dumps(said_), i=30, o=10)
 
 

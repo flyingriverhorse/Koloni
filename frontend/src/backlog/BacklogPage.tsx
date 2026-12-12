@@ -14,6 +14,7 @@ import type {
   TodoTreeIn,
 } from '../api/types'
 import { count } from '../board/columns'
+import { type Range, usePastedBox } from '../chat/pastedMarks'
 import { useAsk } from '../memory/useAsk'
 import { paidOf, type Paid } from '../models/cards'
 import { GUIDE } from '../shell/guide'
@@ -75,7 +76,7 @@ interface Props {
   onAddTree?: (tree: TodoTreeIn) => Promise<TodoTreeAdded>
   /** A new chat in the project, with this as its first message, opened. Throws ApiError. */
   /** `typed`: the user's own note within KOLONİ's words - what is theirs of the message (`Message.typed`). */
-  onPlan?: (message: string, typed: string) => Promise<void>
+  onPlan?: (message: string, typed: string, pasted: Range[]) => Promise<void>
   onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
   onDecide: (taskId: string, decision: SpawnDecision) => Promise<void>
@@ -296,7 +297,8 @@ type NoteProps = Pick<Props, 'onDraft' | 'onPlan' | 'onAddTree' | 'providers'> &
  */
 function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps) {
   const drafting = useAsk()
-  const [note, setNote] = useState('')
+  const box = usePastedBox()
+  const note = box.value
   const [draft, setDraft] = useState<BacklogDraft | null>(null)
   const asked = providers.find(one => one.id === drafter?.provider_id)
   const text = note.trim()
@@ -316,7 +318,9 @@ function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps)
             placeholder="Write what you have in mind, roughly: “reports as PDF too, and not stuck on a big file”"
             maxLength={4201}
             value={note}
-            onChange={e => setNote(e.target.value)}
+            onChange={box.onChange}
+            onPaste={box.onPaste}
+            onKeyDown={box.onKeyDown}
           />
         </div>
         <div className="memory-actions">
@@ -335,7 +339,7 @@ function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps)
               type="button"
               className="btn btn-small"
               disabled={!text || drafting.busy}
-              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text, text))}
+              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text, text, box.sent()))}
             >
               Plan it in a chat
             </button>

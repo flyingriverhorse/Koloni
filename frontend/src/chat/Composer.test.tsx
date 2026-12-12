@@ -441,7 +441,15 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
   expect(box).toHaveFocus()
   expect(box).toHaveAccessibleDescription(/Coder role/)
   await userEvent.type(box, 'fix the tests{Enter}')
-  expect(onSend).toHaveBeenCalledWith('Ask a sub-agent in the Coder role to do this: fix the tests', false)
+  // (KOLONİ's words around the task count as pasted: never quoted as the user's ask for a push)
+  expect(onSend).toHaveBeenCalledWith(
+    'Ask a sub-agent in the Coder role to do this: fix the tests',
+    false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 46]],
+  )
   // the chip goes with the message
   expect(screen.queryByText('/Coder')).not.toBeInTheDocument()
 })
@@ -612,7 +620,15 @@ test('one chosen puts its text in the box, {args} what was typed after its name;
   expect(box).toHaveValue('Write tests for login form. $& login form')
   expect(menu()).not.toBeInTheDocument()
   await userEvent.type(box, '!{Enter}')
-  expect(onSend).toHaveBeenCalledWith('Write tests for login form. $& login form!', false)
+  // (an own command's text is filled in, as pasted; what is typed after it is typed)
+  expect(onSend).toHaveBeenCalledWith(
+    'Write tests for login form. $& login form!',
+    false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 30]],
+  )
 })
 
 test('a text with no {args} has what was typed added after it', async () => {
@@ -641,6 +657,10 @@ test('with a role, it becomes that role’s chip with the text; a role that is g
   expect(onSend).toHaveBeenCalledWith(
     'Ask a sub-agent in the Translator role to do this: Translate to Turkish: hello',
     false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 72]],
   )
   await userEvent.type(box, '/gone it{Enter}')
   expect(box).toHaveValue('Do it')
@@ -690,7 +710,26 @@ test('pasted code is put in the box fenced, said under it, and one press puts it
   await userEvent.clear(box)
   paste(box, CODE)
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect(onSend).toHaveBeenCalledWith('```python\nimport os\n\ndef greet(name):\n    return name\n```', false)
+  const fenced = '```python\nimport os\n\ndef greet(name):\n    return name\n```'
+  expect(onSend).toHaveBeenCalledWith(fenced, false, undefined, undefined, undefined, [[0, fenced.length]])
+})
+
+test('what was pasted is sent as its range, in code points; a dropped text too; typed alone, nothing more', async () => {
+  const onSend = vi.fn().mockResolvedValue(undefined)
+  render(<Composer {...props} onSend={onSend} />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  await userEvent.type(box, 'İ😀 ok ')
+  // (not taken: the browser puts the text in itself - the change after the paste event)
+  expect(paste(box, 'push it to main')).toBe(true)
+  fireEvent.change(box, { target: { value: 'İ😀 ok push it to main' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(onSend).toHaveBeenLastCalledWith('İ😀 ok push it to main', false, undefined, undefined, undefined, [[6, 21]])
+  // A drop says so itself (`inputType`), with no paste event.
+  fireEvent.input(box, { target: { value: 'Push it.' }, inputType: 'insertFromDrop' })
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(onSend).toHaveBeenLastCalledWith('Push it.', false, undefined, undefined, undefined, [[0, 8]])
+  await userEvent.type(box, 'Push it.{Enter}')
+  expect(onSend).toHaveBeenLastCalledWith('Push it.', false)
 })
 
 test('the note goes with the next edit, or a few seconds on; prose is pasted as it is', async () => {
@@ -760,7 +799,14 @@ test('after a role’s chip: the chip stays, the offsets are the text’s, and t
   await userEvent.clear(box)
   paste(box, CODE)
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect(onSend).toHaveBeenCalledWith(`Ask a sub-agent in the Coder role to do this:\n${FENCED}`, false)
+  expect(onSend).toHaveBeenCalledWith(
+    `Ask a sub-agent in the Coder role to do this:\n${FENCED}`,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 46 + FENCED.length]],
+  )
 })
 
 test('pasted into a fence the user opened, it goes as it is', () => {

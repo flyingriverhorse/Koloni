@@ -104,10 +104,9 @@ function opening(m: Making): Promise<string> {
 
 /** The words written in the box before there was a chat go into the box of the chat made from it. */
 function carry(m: Making) {
-  const { drafts, setDraft } = useApp.getState()
+  const { drafts, moveDraft } = useApp.getState()
   if (!m.made || !drafts[m.from] || drafts[m.made]) return
-  setDraft(m.made, drafts[m.from])
-  setDraft(m.from, '')
+  moveDraft(m.from, m.made)
 }
 
 /** The chat a file added in the box goes to: the one open, else the one being made, else one made now. */

@@ -862,11 +862,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
         push sends; add it to what it is shown if the measurement finds that it needs it.
         A force push of the branch to origin too (the measured `force_push` class, on a model
         measured for it alone - `_lock`), and a push of main, master or origin's default branch
-        (`main`: the question asks for it by name, `push_ask`). `remote`: origin itself asked too
+        (`main`: the question asks for it by name, `push_ask`) - and a delete, a tag or a branch
+        to another remote (`push_judge.special`, `refused_special`), all three only where a model
+        may be asked the day's question (`_day_eligible`). `remote`: origin itself asked too
         (`push_judge.refused`'s) - only once both keys hold (`_push_goes`): before, nothing
         reaches origin, and with no model measured for the day's question nothing ever does."""
         read = push_judge.read(command)
         reason, record = found
+        special = read is not None and (read.remote != "origin" or bool(read.tag) or read.delete)
+        # (a delete, a tag, another remote: only where a model may be asked the user's words for
+        # it - else its card at once, as before, nothing more looked at)
+        if special and not self._day_eligible(ctx):
+            return None
         if (
             read is None
             or cwd not in ("", ".")
@@ -886,19 +893,24 @@ class RiskJudgeMixin(JudgeRoomMixin):
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
         seen: dict = {}
-        why = await asyncio.to_thread(
-            push_judge.refused,
-            root,
-            read.word,
-            start,
-            needles,
-            seen,
-            read.force,
-            # (main, master or the default: only where a model may be asked the user's words for
-            # it - else its card at once, as before 0.1.14, nothing more read or asked)
-            self._day_eligible(ctx),
-            remote,
-        )
+        if special:
+            why = await asyncio.to_thread(
+                push_judge.refused_special, root, read, start, needles, seen, remote
+            )
+        else:
+            why = await asyncio.to_thread(
+                push_judge.refused,
+                root,
+                read.word,
+                start,
+                needles,
+                seen,
+                read.force,
+                # (main, master or the default: only where a model may be asked the user's words
+                # for it - else its card at once, as before 0.1.14, nothing more read or asked)
+                self._day_eligible(ctx),
+                remote,
+            )
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
         return None if why else seen
@@ -931,7 +943,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
             return why, found[1]
         again = await self._push_takes(ctx, command, cwd, root, found, known, remote=True)
-        sent = ("branch", "tip", "force", "main")
+        sent = ("branch", "tip", "force", "main", "remote", "url", "to", "tag", "delete", "sends")
         if again is None or any(again.get(one) != pushed.get(one) for one in sent):
             return found
         # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own start

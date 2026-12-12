@@ -49,9 +49,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST' && url.endsWith('/messages')) {
-        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's)
-        const { shown_level, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
+        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's - and what
+        // of it was pasted: here, all typed)
+        const { shown_level, pasted, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
         expect(shown_level).toBe('ask')
+        expect(pasted).toEqual([])
         sent.push(body)
       }
       return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })

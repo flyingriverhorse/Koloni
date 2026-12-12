@@ -107,6 +107,7 @@ import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
+import { movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -141,7 +142,11 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
    * here, not in the message box, which goes when another page or a hidden chat takes its place.
    */
   drafts: Record<string, string>
-  setDraft(conversationId: string, text: string): void
+  /** What of each draft was pasted (`pastedMarks`). `setDraft`'s `typed`: typed or dictated - else what it puts in is pasted. */
+  pastes: Record<string, Range[]>
+  setDraft(conversationId: string, text: string, typed?: boolean): void
+  /** A draft, and what of it was pasted, into another box (the chat made for it). */
+  moveDraft(from: string, to: string): void
   health: Health | null
   /** What /health says of each provider the chat open then (`of`; null: none, a new one) would run on (`inUseBy`), and of its roles that cannot run, what the bar says. */
   inUse: { of: string | null; readings: Health[]; cannot: Cannot[] } | null
@@ -422,6 +427,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
       now?: boolean
       candidates?: { kind: 'candidates' | 'evolve'; most: number | null }
       typed?: string
+      pasted?: Range[] // (what of `typed`, else `content`, was pasted: code points, `pastedMarks.sentRanges`)
     },
     /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
     to?: string,
@@ -727,9 +733,17 @@ export const useApp = create<AppStore>()((set, get) => {
     agentWindowId: null,
     agentWindowRaw: false,
     drafts: {},
+    pastes: {},
 
-    setDraft(conversationId, text) {
-      set(s => ({ drafts: { ...s.drafts, [conversationId]: text } }))
+    setDraft(key, text, typed = false) {
+      set(s => {
+        const marks = shifted(s.drafts[key] ?? '', text, s.pastes[key] ?? [], !typed)
+        return { drafts: { ...s.drafts, [key]: text }, pastes: { ...s.pastes, [key]: marks } }
+      })
+    },
+
+    moveDraft(from, to) {
+      set(s => movedDraft(s, from, to))
     },
 
     discussionWindowId: null,

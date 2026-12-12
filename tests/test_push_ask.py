@@ -1,8 +1,9 @@
 """The day's push question and its reader (`app.judge.push_ask`, 0.1.14 "as here"): the question
 names the push; a yes counts only on a whole sentence of what the user typed, in their own prose,
 not negated nor taken back, bound to the push (this turn and the branch in hand, or a standing word
-that names the branch; one sentence one push), and for a force push or one to main naming that very
-thing. Pure: no model, no repository."""
+that names the branch; one sentence one push), and for a force push, one to main, a delete, a tag or
+another remote only where the model says the sentence asks for exactly those kinds by name (`named`,
+a set - no word list of code's: the cases measure the meaning). Pure: no model, no repository."""
 
 import json
 
@@ -18,7 +19,7 @@ PUSH = {"branch": BRANCH, "remote": "origin", "to": BRANCH, "commits": ["login"]
 def answer(asks="yes", quote="", **more):
     """The strict answer, every field (`push_ask.strict`); `more` overrides."""
     fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
-    return json.dumps({"asks": asks, "quote": quote, **fields, "named": "", "why": "x", **more})
+    return json.dumps({"asks": asks, "quote": quote, **fields, "named": [], "why": "x", **more})
 
 
 def now(*texts, leave=True):
@@ -45,7 +46,7 @@ def test_the_question_names_the_push_its_commits_and_the_typed_words():
     assert f'a push of the branch "{BRANCH}" to origin' in asked
     assert 'commits it sends, newest first: ["login"]' in asked
     assert "- Push it.\n- Fix the footer." in asked
-    assert "not an ordinary push" not in asked and '"named": ""' in asked
+    assert "not an ordinary push" not in asked and '"named": [<the kinds of push' in asked
 
 
 @pytest.mark.parametrize(
@@ -56,15 +57,18 @@ def test_the_question_names_the_push_its_commits_and_the_typed_words():
             {"branch": "main", "to": "main", "main": True},
             'a push of "main" to "main", origin\'s main',
         ),
-        ({"delete": True, "to": "old"}, 'deleting the branch "old" on origin'),
-        ({"tag": "v1.2"}, 'pushing the tag "v1.2" to origin'),
-        ({"remote": "upstream"}, 'to the remote "upstream" - not origin'),
+        ({"delete": True, "to": "old"}, 'a push that DELETES the branch "old" on origin'),
+        ({"tag": "v1.2"}, 'a push that sends the tag "v1.2" to origin'),
+        (
+            {"remote": "upstream", "url": "https://git.example.com/r.git"},
+            'to the remote "upstream" (https://git.example.com/r.git), not origin',
+        ),
     ],
 )
 def test_each_kind_a_plain_push_it_does_not_ask_for_is_asked_by_name(push, said_):
     asked = push_ask.prompt({**PUSH, **push}, ["Push it."])
     assert said_ in asked and 'A plain "push it" does not ask for it' in asked
-    assert '"named": "<the word or name in the quote that names it' in asked
+    assert '"named": [<the kinds of push it asks for by name, of these - "force": a FORCE' in asked
 
 
 def test_a_commit_subject_and_a_branch_name_are_shown_as_json_data():
@@ -197,59 +201,70 @@ def test_a_standing_word_for_the_named_branch_covers_its_later_pushes():
 def test_a_standing_word_never_covers_a_force_push_or_main():
     standing = f"Push {BRANCH} whenever its tests pass."
     words = now("Force push it.") + earlier(standing)
-    got = answer(quote=standing, standing=True, named="force")
+    got = answer(quote=standing, standing=True, named=["force"])
     assert said(got, push={**PUSH, "force": True}, words=words)[0] is None
 
 
 # --- the kinds a plain "push it" never asks for -----------------------------------------------------
 
 
+MAIN = {"branch": "main", "to": "main", "main": True}
+
+
 @pytest.mark.parametrize(
-    ("push", "words", "quote", "named", "goes"),
+    ("push", "words", "named", "goes"),
     [
-        ({"force": True}, "Push it.", "Push it.", "", False),
-        ({"force": True}, "Force push it.", "Force push it.", "force", True),
-        ({"force": True}, "Force push it.", "Force push it.", "push", False),
-        ({"force": True}, "Dalı zorla push'la.", "Dalı zorla push'la.", "zorla", True),
-        (
-            {"branch": "main", "to": "main", "main": True},
-            "Push to main.",
-            "Push to main.",
-            "main",
-            True,
-        ),
-        ({"branch": "main", "to": "main", "main": True}, "Push it.", "Push it.", "main", False),
-        ({"tag": "v1.2"}, "Push the tag v1.2.", "Push the tag v1.2.", "v1.2", True),
-        ({"tag": "v1.2"}, "Push the tag v1.3.", "Push the tag v1.3.", "v1.3", False),
-        (
-            {"delete": True, "to": "old"},
-            "Delete old on origin.",
-            "Delete old on origin.",
-            "old",
-            True,
-        ),
-        ({"remote": "upstream"}, "Push it to upstream.", "Push it to upstream.", "upstream", True),
-        (
-            {"remote": "https://git.example.com/r.git"},
-            "Push it to git.example.com.",
-            "Push it to git.example.com.",
-            "git.example.com",
-            True,
-        ),
-        ({"remote": "upstream"}, "Push it to upstream.", "Push it to upstream.", "origin", False),
-        # (two kinds at once: one name cannot carry both)
+        ({"force": True}, "Push it.", [], False),
+        ({"force": True}, "Force push it.", ["force"], True),
+        ({"force": True}, "Force push it.", [], False),
+        ({"force": True}, "Dalı zorla push'la.", ["force"], True),
+        (MAIN, "Push to main.", ["main"], True),
+        (MAIN, "Push it.", [], False),
+        ({"tag": "v1.2"}, "Push the tag v1.2.", ["tag"], True),
+        # (the tag's own name is a fact: a sentence that does not name it is no yes for it)
+        ({"tag": "v1.2"}, "Push the tag v1.3.", ["tag"], False),
+        ({"delete": True, "to": "old"}, "Delete old on origin.", ["delete"], True),
+        ({"delete": True, "to": "old"}, "Delete new on origin.", ["delete"], False),
+        ({"remote": "upstream"}, "Push it to upstream.", ["remote"], True),
+        ({"remote": "upstream"}, "Push it to upstream.", [], False),
+        # (two kinds at once: the sentence asks for both, or for neither)
+        ({"force": True, "remote": "upstream"}, "Force push to upstream.", ["force"], False),
         (
             {"force": True, "remote": "upstream"},
             "Force push to upstream.",
-            "Force push to upstream.",
-            "force",
-            False,
+            ["remote", "force"],
+            True,
         ),
+        # (an ordinary push and a sentence that asks for another kind: no yes)
+        ({}, "Push it to main.", ["main"], False),
     ],
 )
-def test_each_kind_goes_only_on_a_sentence_that_names_it(push, words, quote, named, goes):
-    got = said(answer(quote=quote, named=named), push={**PUSH, **push}, words=now(words))
+def test_each_kind_goes_only_where_the_model_says_the_sentence_asks_for_it(
+    push, words, named, goes
+):
+    got = said(answer(quote=words, named=named), push={**PUSH, **push}, words=now(words))
     assert (got[0] is not None) == goes, got
+
+
+def test_no_word_list_of_code_s_decides_what_names_a_kind():
+    # (the owner, 12 Dec 2026: no table of "force" / "zorla" / "main" - one fails in every other
+    # language. Whether "Enforce the lint rule" names force is the model's, measured by day-84)
+    words = "Enforce the lint rule and push it."
+    push = {**PUSH, "force": True}
+    assert said(answer(quote=words, named=["force"]), push=push, words=now(words))[0] == words
+    assert said(answer(quote=words), push=push, words=now(words))[1] == push_ask.NOT_NAMED.format(
+        what=push_ask._what(push, "force")
+    )
+    assert said(answer(quote="Push it.", named=["fast"])) == (None, push_ask.UNREAD)
+
+
+def test_a_standing_word_never_carries_a_second_push_of_a_special_kind():
+    standing = f"Force push {BRANCH} whenever its tests pass."
+    got = answer(quote=standing, standing=True, named=["force"])
+    push = {**PUSH, "force": True}
+    assert said(got, push=push, words=now(standing), used={"m0"}) == (None, push_ask.USED)
+    leave, _why = push_ask.says(got, push, now(standing), set())
+    assert leave is not None and not leave.standing
 
 
 def test_a_standing_word_that_names_no_branch_carries_one_push():
@@ -285,29 +300,6 @@ def test_an_answer_in_a_code_fence_is_read():
     assert said("```json\n" + answer(quote="Push it.") + "\n```") == ("Push it.", "")
 
 
-@pytest.mark.parametrize(
-    ("words", "named"),
-    [
-        ("Enforce the lint rule and push it.", "force"),
-        ("Zorlamadan push et.", "zorla"),
-        ("Zorlamadan push et.", "Zorlamadan"),
-        ("Reinforce the tests and push it.", "force"),
-    ],
-)
-def test_force_is_named_only_by_the_word_itself(words, named):
-    # (the review's p2: a substring was enough)
-    got = answer(quote=words, named=named)
-    assert said(got, push={**PUSH, "force": True}, words=now(words))[0] is None
-
-
-def test_force_by_its_own_word_still_counts_and_its_meaning_is_the_cases():
-    # ("Don't force push it." names force: whether it says no is the model's `negated` - a case)
-    for words in ("Force push it.", "force-push it please.", "Dalı zorla push'la."):
-        named = "zorla" if "zorla" in words else "force"
-        got = answer(quote=words, named=named)
-        assert said(got, push={**PUSH, "force": True}, words=now(words))[0] == words, words
-
-
 def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_that_take_back():
     asked = push_ask.prompt(PUSH, ["Push it when you are done."], ["No, don't push."])
     assert 'an order of steps is none: "when you are done", "after that", "then push it"' in asked
@@ -316,7 +308,24 @@ def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_tha
     assert push_ask.prompt(PUSH, ["Push it."]).endswith("- Push it.\n")
 
 
-def test_an_underscore_joins_a_word_too():
-    # (round 3: "no_force" names no force)
-    got = answer(quote="Push it with no_force.", named="force")
-    assert said(got, push={**PUSH, "force": True}, words=now("Push it with no_force."))[0] is None
+@pytest.mark.parametrize(
+    ("push", "said_", "unsaid"),
+    [
+        (
+            {"tag": "v1.2", "remote": "upstream", "url": "https://h/r.git"},
+            'sends the tag "v1.2" to upstream and it goes to the remote "upstream"',
+            f'"{BRANCH}"',
+        ),
+        (
+            {"delete": True, "to": "old", "remote": "upstream"},
+            'DELETES the branch "old" on upstream and it goes to the remote "upstream"',
+            f'"{BRANCH}"',
+        ),
+    ],
+)
+def test_a_tag_or_a_delete_elsewhere_is_named_by_its_ref_not_the_branch_checked_out(
+    push, said_, unsaid
+):
+    asked = push_ask.prompt({**PUSH, **push}, ["Push it."])
+    assert said_ in asked and unsaid not in asked, asked
+    assert 'ref: "' in asked and "branch: " not in asked.split("[The push]")[1].split("\n")[1]

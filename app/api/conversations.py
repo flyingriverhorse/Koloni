@@ -57,7 +57,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import injection
+from app.judge import injection, push_ask
 from app.llm.model_native import forget_session
 from app.nights import away
 from app.shapes.schemas import (
@@ -1161,6 +1161,15 @@ def _typed(body: MessageIn, own: bool) -> str | None:
     return words if own and words in body.content else ""
 
 
+def _pasted(body: MessageIn, own: bool) -> list[list[int]] | None:
+    """Which of `Message.typed` the user pasted, as the page marked it over the words it sent as
+    theirs (`typed`, else `content`; `push_ask.ranges`). None from no page, unmarked, or marked
+    so it cannot be read: for the push question all of it is pasted (`push_words`)."""
+    if not own or body.pasted is None:
+        return None
+    return push_ask.ranges(body.content if body.typed is None else body.typed, body.pasted)
+
+
 def _attached(session: Session, added, message: Message, keep: bool) -> None:
     """The files added to a message, with their frames, on it. (Not committed.)"""
     if added:
@@ -1331,7 +1340,7 @@ async def post_message(
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
     _users_own_message(project, conversation, run, content, own)
-    message.typed = _typed(body, own)
+    message.typed, message.pasted = _typed(body, own), _pasted(body, own)
     conversation.updated_at = now()
     session.commit()
     if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
