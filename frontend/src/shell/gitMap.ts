@@ -1,4 +1,4 @@
-import type { GitStatus } from '../api/types'
+import type { Agent, GitStatus } from '../api/types'
 import { since } from '../board/columns'
 import { copyFiles, copyLine, copyStands } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
@@ -63,8 +63,22 @@ export function team(state: ConvState | null, branch: string): string | null {
 const folder = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 
 /**
+ * How an agent at work's copy reaches the project's branch: you take it in where the chat asks; in a chat turn you
+ * started (0.1.14), it waits on its card when it finishes - the Orchestrator's take_in or your Take in puts it in;
+ * a To-do task's or ☾ Away job's turn takes it in by itself when it finishes.
+ * A turn where a team's recipe ran (`teams`) keeps that way too: its copy goes in by itself where the chat does not ask.
+ */
+function wayIn(state: ConvState, agent: Agent, asks: boolean, trunk: string) {
+  const run = state.runs.find(r => r.id === agent.run_id)
+  if (asks) return `goes into ${trunk} when you take it in`
+  return run?.by_user && !run.task_id && !run.unattended && !run.teams?.length
+    ? `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
+    : `goes into ${trunk} when it finishes`
+}
+
+/**
  * The open chat's working copies (`state`, of this project), each by how it stands (`copyStands`). A copy goes into the
- * project's branch when you take it in, or when it finishes where the chat does not ask (`permission_mode`).
+ * project's branch as `wayIn` says.
  * shortcut: only the open chat's copies; the project's other chats' are in those chats. Read them from the server if
  * users miss them here. A check command can still hold a copy that goes in "when it finishes".
  */
@@ -93,17 +107,13 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
         what,
         state: 'kept',
         tone: 'wait',
-        small: 'in its copy · nothing was taken · goes in only if you take it in',
+        small: 'in its copy · nothing was taken · goes in only once it is taken in',
         act: { label: 'Look', agentId: key, copy: false },
       })
     else if (stands === 'at work') {
       const n = copyFiles(state, agent)
       const how = `${where}${agent.provider_name ? ` (${agent.provider_name})` : ''}`
-      const small = line(
-        n && `${many(n, 'file')} so far`,
-        how,
-        `goes into ${trunk} when ${asks ? 'you take it in' : 'it finishes'}${commit}`,
-      )
+      const small = line(n && `${many(n, 'file')} so far`, how, `${wayIn(state, agent, asks, trunk)}${commit}`)
       rows.push({
         key,
         section: 'copies',

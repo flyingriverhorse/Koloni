@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
-import type { GitStatus as Git, Merge } from '../api/types'
+import type { GitStatus as Git, Merge, Run } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { useApp } from '../state/store'
 import { agent, conversation, convState, fileChange, run } from '../test-fixtures'
@@ -109,11 +109,21 @@ test('each copy says how it stands in words, and how it gets back to the project
       'works in its own copy · goes into main when you take it in · then offered for a commit on main',
       'Take in…',
     ],
-    ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only if you take it in', 'Look'],
+    ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],
   ])
-  // A chat that does not ask: in by itself when it finishes.
+  // A chat that does not ask (0.1.14): in a turn you started it waits on its card when it finishes - the
+  // Orchestrator or you take it in; a To-do task's turn takes it in by itself.
   const unasked = { ...state, conversation: { ...conversation, permission_mode: 'full_auto' as const } }
   expect(gitRows(git(), unasked)[0].small).toBe(
+    '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
+  )
+  const task = { ...unasked, runs: [run('r', 'running', { task_id: 't' })] }
+  expect(gitRows(git(), task)[0].small).toBe(
+    '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
+  )
+  // (and so does a turn where a team's recipe ran)
+  const recipe = { ...unasked, runs: [run('r', 'running', { teams: [{} as NonNullable<Run['teams']>[number]] })] }
+  expect(gitRows(git(), recipe)[0].small).toBe(
     '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
   )
 })

@@ -1,6 +1,7 @@
 import { AGENT_STATUS, AT_WORK, titleOf } from '../agents/agentStatus'
 import { homeOf, isOwnSubAgent, ownSubAgentTask, subAgentIds } from '../agents/ownWork'
 import type { Agent, Run, Team, ToolCall } from '../api/types'
+import { isKept } from '../changes/copies'
 import { TOOL_STATUS } from '../chat/ToolRow'
 import { turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
@@ -313,10 +314,23 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
   }
 }
 
-/** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file. */
+/** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file.
+ * 0.1.14: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
 function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
-  for (const m of here(state.merges))
-    wait(m.agent_id, m.created_at, m.decided_at, m.status === 'pending', you, 'changes to take in', true, m.id)
+  for (const m of here(state.merges)) {
+    // (A kept card's decided_at is when it was kept; it is taken in or discarded later.)
+    const kept = isKept(m)
+    wait(
+      m.agent_id,
+      m.created_at,
+      kept ? null : m.decided_at,
+      kept || m.status === 'pending',
+      you,
+      'changes to take in',
+      true,
+      m.id,
+    )
+  }
   for (const w of here(state.webRequests))
     wait(
       laneOf(w.agent_id, w.tool_call_id),

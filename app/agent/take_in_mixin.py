@@ -66,6 +66,7 @@ from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, no
 from app.shapes.serialize import merge_out, message_out
 from app.toolbox.tools import ToolError
 from app.workspace import copies
+from app.workspace.claims import Key
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -90,6 +91,10 @@ class TakeInMixin:
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
+        # (agent, file) -> the card its change to the file waits on, its turn and folder
+        # (`_hold_for_card`); and the agents whose card is being made.
+        self._card_of: dict[tuple[str, Key], tuple[str, str, str]] = {}
+        self._card_keeping: set[str] = set()
 
     def _held_before(
         self: "AgentRunner", branch: str, project_id: str
@@ -139,6 +144,8 @@ class TakeInMixin:
         """`_lead_tools_forget`'s part: the turn is over."""
         for one in (self._take_in_turns, self._take_in_locks, self._waiting_lists):
             one.pop(run_id, None)
+        for one in [one for one, at in self._card_of.items() if at[1] == run_id]:
+            del self._card_of[one]  # (the turn's end let its files go: `_forget_turn`)
 
     def _takes_in(self: "AgentRunner", run_id: str) -> bool:
         """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list): a
@@ -258,6 +265,8 @@ class TakeInMixin:
         for a reason the kept card does not show: a part copy's root file); its facts. `branch`:
         a branch's files as its card shows them, and the card's branch (`_branch_waits`) - the
         commit it is at goes on its agent's record too, for a go-on (`_branch_again`)."""
+        if branch is None:  # (its files stay held while it waits: `_hold_for_card`)
+            self._card_keeping.add(owner.agent_id)
         self._keep_live(owner.agent_id, copy, WAITS_KEPT, branch and branch[0], check)
         with self._factory() as session:
             merge = session.scalar(
@@ -266,15 +275,19 @@ class TakeInMixin:
                 )
             )
             if merge is None:  # (nothing kept: nothing changed after all)
+                if owner.agent_id in self._card_keeping:
+                    self._hold_for_card(owner, None, [])
                 return ""
             merge.taken = {"waits": True, "why": why}
             merge.branch = branch[1] if branch else merge.branch
             session.commit()
-            run_id, payload = merge.run_id, merge_out(merge)
+            run_id, payload, merge_id = merge.run_id, merge_out(merge), merge.id
             files, check = list(merge.files), merge.check
             named = f"{owner.name} #{merge.id[:HANDLE_LEN]}"
             record = session.get_one(Agent, owner.agent_id).copy or {}
         self.bus.emit(owner.cid, run_id, "merge.updated", payload)
+        if owner.agent_id in self._card_keeping:  # (each file it offers held for it)
+            self._hold_for_card(owner, merge_id, files)
         if branch:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
         tests = waiting.tests_of(check)

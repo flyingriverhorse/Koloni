@@ -149,11 +149,17 @@ KOLONİ reads the command as written: a path built in a script is not seen.
 
 When a sub-agent finishes, its changes come back on a card: **Take in …'s work?**, with
 **Take in** and **Discard**. At **Auto-edit files** and **Full auto** they come in without a card when the
-agent finished, nothing clashes and the tests it wrote passed. See [Permission levels](permissions.md#sub-agents).
+agent finished, nothing clashes and the tests it wrote passed. Since 0.1.14, in a chat turn you started
+from the page, they wait at every level on a card kept at once - "…'s changes did not reach the project -
+take in what it had changed?" - for the Orchestrator's `take_in` or your **Take in**; while it waits, the
+files it changed stay its own (see [Two agents and one file](#two-agents-and-one-file)). See
+[Permission levels](permissions.md#sub-agents).
 
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
   side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
-  before you choose: **Take in** runs it on what you chose first.
+  before you choose: **Take in** runs it on what you chose first - but not on a kept card (0.1.14: every
+  card of a chat turn you started), which says "The test is not run on a kept copy: its dependency folders
+  are no longer linked."
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
   level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
@@ -201,6 +207,20 @@ line - and runs the project's tests there. It answers "green", "red" (with the e
 complete". Your project, the agents' copies and their cards stay as they were: Take in is still yours,
 card by card, and the temporary copy is removed every time. See
 [Built-in tools](../tools/built-in.md).
+
+### Two agents and one file
+
+Two agents do not change one file at a time: the first to change it holds it until its work is over, and
+another that wants it waits ("waits for Coder · notes.txt" on its box), then reads it again before its
+change. Since 0.1.14, in a chat turn you started, a finished agent's work waits on its card, not in the
+project - so each file the card offers stays held, for that card, until that file is taken in (by the
+Orchestrator's `take_in` or your **Take in** - some of the card's files free those alone) or discarded.
+Nobody waits on a card: an agent that wants such a file - also one already waiting for it when the first
+one's work went onto its card - is told at once, and goes on: "Coder's change to notes.txt waits to be
+taken in and is not in the project; the Orchestrator or the user takes it in. Nothing was changed." The
+Orchestrator reads that in its report, and can take the first card in and send the agent on
+(`message_agent`) - it then reads the file with the change in it. The turn's end, Stop too, lets every file
+go; the card stays.
 
 ## Branches
 

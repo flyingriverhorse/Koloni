@@ -9,12 +9,34 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
-from app.db.models import Agent, Conversation, Run
+from app.agent.words import OPEN
+from app.db.models import Agent, Conversation, Merge, Run
 from app.teams.team import quoted
 from app.workspace import Workspace
+from app.workspace.claims import Key, Wait, place
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+# A wait that would never end is not begun. {chain}: "you", or the agents in between.
+NEVER_ENDS = (
+    "{name} holds {path} and is waiting for {chain}, so waiting for the file would "
+    "never end. Nothing was changed. Go on with what does not need this file; if this "
+    "change is still to be made when you are done, say so in your report."
+)
+# 0.1.14: the holder's change waits on its card, not in the project: such a file is never waited
+# for (`_card_of`) - the agent that wants it is told at once, and goes on.
+CARD_HOLDS = (
+    "{name}'s change to {path} waits to be taken in and is not in the project; the Orchestrator "
+    "or the user takes it in. Nothing was changed. Go on with what does not need this file; if "
+    "this change is still to be made when you are done, say so in your report."
+)
+
+
+def _key(folder: str, path: str) -> Key | None:
+    """A card's file as the claims table knows it."""
+    found = place(folder, path)
+    return found[0] if found else None
 
 
 class ClaimsMixin:
@@ -124,11 +146,91 @@ class ClaimsMixin:
     def _release(self: "AgentRunner", agent_id: str) -> None:
         """An agent's work is over: the files it held are free, or are again the agent's
         it took them from, and the agents that waited for them are woken in their order.
-        The project's conversations are told if that changes who holds what."""
-        self.claims.release(agent_id)
+        The project's conversations are told if that changes who holds what. Not a file whose
+        change waits on its card (`_card_of`) - free once its card has it no more -, nor any
+        while its card is being made (`_card_keeping`)."""
+        if agent_id in self._card_keeping:
+            return
+        keep = frozenset(key for (agent, key) in self._card_of if agent == agent_id)
+        self.claims.release(agent_id, keep=keep)
         known = self._ctxs.get(agent_id)
         if known is not None:
             self._claims_changed(known.root, known.cid)
+
+    # --- 0.1.14: a file stays with the card its change waits on ---------------------------
+
+    def _hold_for_card(self: "AgentRunner", owner: Ctx, merge_id: str | None, files: list) -> None:
+        """A finished agent's plain copy is kept on its card for take_in (`_kept_for_lead`, which
+        marks it `_card_keeping` meanwhile): each file the card offers stays held, for that card -
+        "this file has a change not in the project yet" -, its other files are free, and whoever
+        waits for one of the card's files is told at once (`CARD_HOLDS`)."""
+        self._card_keeping.discard(owner.agent_id)
+        found = [place(owner.folder, one["path"]) for one in files if one["state"] in OPEN]
+        keys = {one[0] for one in found if one} if merge_id else set()
+        for key in keys:
+            self._card_of[(owner.agent_id, key)] = (merge_id or "", owner.run_id, owner.folder)
+        self._release(owner.agent_id)  # (but the card's)
+        for wait in self.claims.turn_away(owner.agent_id, keys):
+            # (at work again on record at once: the turn's end counts it - `_still_at_work`)
+            if (waiter := self._ctxs.get(wait.agent)) is not None:
+                self._set_agent(waiter.cid, wait.agent, status="running", waiting_for=None)
+
+    def _card_let_go(self: "AgentRunner", merge_id: str) -> None:
+        """Whatever came of a card (taken in - all or some of it -, discarded, turned down,
+        shown again): each file it held whose change waits on it no more is free - unless its
+        agent is at work again, which holds it as its own; a file still on it stays held."""
+        held = [(one, at) for one, at in self._card_of.items() if at[0] == merge_id]
+        if not held:
+            return
+        with self._factory() as session:
+            merge = session.get(Merge, merge_id)
+            waits = merge is not None and merge.status == "interrupted" and bool(merge.kept_in)
+            files = list(merge.files) if merge is not None and waits else []
+        for (owner, key), (_id, _run, folder) in held:
+            if any(one["state"] in OPEN and _key(folder, one["path"]) == key for one in files):
+                continue
+            del self._card_of[(owner, key)]
+            if owner not in self._copies:  # (at work again: its own, as before)
+                self.claims.hand_on(owner, which=lambda one, key=key: one == key)
+        known = self._ctxs.get(held[0][0][0])
+        if known is not None:
+            self._claims_changed(known.root, known.cid)
+
+    def _card_back(self: "AgentRunner", merge_id: str | None) -> None:
+        """Its card withdrawn - its agent goes on with the copy (`_give_back`): its files are
+        the agent's again, as at work."""
+        for one in [one for one, at in self._card_of.items() if at[0] == merge_id]:
+            del self._card_of[one]
+
+    def _no_wait(self: "AgentRunner", ctx: Ctx, holder: str, path: str) -> str | None:
+        """Why an agent does not begin to wait for a file `holder` holds: the wait would never
+        end - the holder waits, by whatever way round, for this agent; or the holder's change to
+        it waits on its card (`CARD_HOLDS`). None: it waits - only for an agent still at work."""
+        chain = self.claims.cycle(ctx.agent_id, holder)
+        if chain is not None:
+            return self._never_ends(chain, path)
+        found = place(ctx.folder, path)
+        if found and (holder, found[0]) in self._card_of:
+            return CARD_HOLDS.format(name=self._name_of(holder), path=found[1])
+        return None
+
+    def _not_waited(self: "AgentRunner", wait: Wait, path: str) -> str:
+        """Why a wait ended without the file: "refused" (it would never end), or "kept" - its
+        holder's change to it waits on its card (`_hold_for_card`)."""
+        if wait.state == "kept":
+            return CARD_HOLDS.format(name=self._name_of(wait.holder), path=wait.path)
+        return self._never_ends(wait.through, path)
+
+    def _never_ends(self: "AgentRunner", chain: tuple[str, ...], path: str) -> str:
+        """Why a file is not waited for: `chain` leads from its holder back to the agent
+        that asked, each waiting for the next."""
+        between = [self._name_of(agent_id) for agent_id in chain[1:-1]]
+        found = place(self._ctxs[chain[-1]].folder, path) if chain[-1] in self._ctxs else None
+        return NEVER_ENDS.format(
+            name=self._name_of(chain[0]),
+            path=found[1] if found else path,
+            chain=", which is waiting for ".join([*between, "you"]),
+        )
 
     def _work_over(self: "AgentRunner", agent_id: str) -> None:
         """An agent's work is over: the files it held are let go - unless it changed

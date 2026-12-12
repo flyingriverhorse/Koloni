@@ -12,7 +12,7 @@ const tidy = () => rmSync(NOTES, { force: true })
 test.beforeEach(tidy)
 test.afterEach(tidy)
 
-test('two agents want one file: the second waits for the first, the canvas says so, and both changes are in the file', async ({
+test('two agents want one file: the second waits while the first works and the canvas says so; told the first’s change waits on its card, it is sent on after the take-in, and both changes are in the file', async ({
   page,
 }) => {
   await openFreshConversation(page)
@@ -57,7 +57,8 @@ test('two agents want one file: the second waits for the first, the canvas says 
     .click()
   await expect(inspector.getByRole('list', { name: 'Files it holds' })).toContainText('notes.txt')
 
-  // The first is done: the second is told to look again, reads the file and adds its line.
+  // The first is done and its change waits on its card (0.1.14): the second is told so and goes on. The Orchestrator
+  // takes the first in and sends the second on (message_agent): it reads the file and adds its line.
   await expect(chat.getByText('Both coders are done.')).toBeVisible({ timeout: 25_000 })
   await expect(page.getByText('DONE', { exact: true })).toBeVisible()
   await expect(line).toHaveCount(0)

@@ -186,6 +186,21 @@ class Claims:
         self._queue.setdefault(key, []).append(wait)
         return wait
 
+    def turn_away(self, holder: str, keys: set[Key]) -> list[Wait]:
+        """End every wait for these files of `holder`'s, as "kept": its work waits on a card
+        (0.1.14), and nobody waits on a card. The files stay held; each waiter is told."""
+        ended = [
+            w
+            for queue in self._queue.values()
+            for w in queue
+            if w.holder == holder and w.key in keys
+        ]
+        for wait in ended:
+            self.leave(wait)
+            wait.state = "kept"
+            wait._tell()
+        return ended
+
     def leave(self, wait: Wait) -> None:
         """Stop waiting (the turn was stopped). One that holds the file by now keeps it."""
         queue = self._queue.get(wait.key, [])
@@ -194,17 +209,20 @@ class Claims:
             if not queue:
                 del self._queue[wait.key]
 
-    def release(self, agent: str, to: str | None = None) -> list[Wait]:
+    def release(
+        self, agent: str, to: str | None = None, keep: frozenset[Key] = frozenset()
+    ) -> list[Wait]:
         """An agent's work is over: everything it holds is let go, and it waits for nothing.
         This is so however it ended. A file it stood over for an agent above it is that agent's
         again. Returns the waits this moved, each of which has been told (`changed`). `to` is the
         agent its files go on to instead: the one in whose working copy it changed them, which
-        holds them until that copy is taken into the project."""
+        holds them until that copy is taken into the project. `keep`: files it still holds -
+        its change to each waits on its card (0.1.14)."""
         for queue in list(self._queue.values()):
             for wait in [w for w in queue if w.agent == agent]:
                 self.leave(wait)
         self._out.pop(agent, None)
-        return self.hand_on(agent, to)
+        return self.hand_on(agent, to, (lambda key: key not in keep) if keep else None)
 
     def hand_on(
         self, agent: str, to: str | None = None, which: Callable[[Key], bool] | None = None

@@ -442,7 +442,9 @@ test('the inspector shows the card with the agent it is of, and says where the a
   )
   expect(screen.getByText('card g1 of coder')).toBeInTheDocument()
   expect(
-    screen.getByText(/It works in its own copy: the project gets its changes when its work is over\./),
+    screen.getByText(
+      /It works in its own copy: the project gets its changes once they are taken in, after its work is over\./,
+    ),
   ).toBeInTheDocument()
   rerender(<Inspector state={state} selectedId="agent:lead" onClose={() => {}} renderMerge={renderMerge} />)
   expect(screen.queryByText(/card g1/)).not.toBeInTheDocument()

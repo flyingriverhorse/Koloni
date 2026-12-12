@@ -182,6 +182,37 @@ test('waits: each from its own record’s time to its decision; one still undeci
   expect(pea.waits).toEqual([{ from: ms(70), to: ms(90), who: 'you', what: 'to start', open: true, key: 'p' }])
 })
 
+test('0.1.14: a kept card waits for you while it is undecided - to now, leading to its card - and ends when it is taken in or discarded', () => {
+  // (kept: on record as decided when it was kept - at once)
+  const kept = { id: 'mk', run_id: 'r', agent_id: 'b', created_at: T(40), decided_at: T(40), kept_in: 'C:/copy' }
+  const state = (merge: Partial<Merge>) =>
+    convState({
+      runs: [run('r', 'completed', { started_at: T(0), ended_at: T(41) })],
+      agents: [
+        agent('r', 'completed', { id: 'lead', started_at: T(0), ended_at: T(41) }),
+        agent('r', 'completed', {
+          id: 'b',
+          name: 'Bee',
+          parent_agent_id: 'lead',
+          created_at: T(1),
+          started_at: T(1),
+          ended_at: T(40),
+        }),
+      ],
+      merges: [{ ...kept, ...merge } as Merge],
+    })
+  const waits = (merge: Partial<Merge>) => timeline(state(merge), 'r', ms(90))!.lanes[1].waits
+  expect(waits({ status: 'kept' })).toEqual([
+    { from: ms(40), to: ms(90), who: 'you', what: 'changes to take in', open: true, key: 'mk' },
+  ])
+  // (taken in - by the Orchestrator's take_in or your click - or discarded: decided, its length said)
+  for (const status of ['applied', 'discarded'] as const)
+    expect(waits({ status, kept_in: null, decided_at: T(52) })).toEqual([
+      { from: ms(40), to: ms(52), who: 'you', what: 'changes to take in', open: false },
+    ])
+  expect(timeline(state({ status: 'kept' }), 'r', ms(90))!.atWork).toBe(true)
+})
+
 test('a wait that never happened is not drawn: a change the CLI made, one approved at once, an answer within a second; one asked and left without an end is said with no length', () => {
   const merge = {
     id: 'mg',
