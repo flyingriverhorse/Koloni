@@ -26,8 +26,9 @@ needs a sentence you typed asking for this very push - "Push it." in the turn th
 naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
 question that is built and measured but open for no judge model yet. So a push that went out unasked
 before - or on the older choice **judge** of Check what I said first - now waits on its card; where you
-said "Push it." the card quotes you, one click. A force push needs your sentence to say force, a push to
-`main` to say main; a delete, a tag or another remote is a card whatever you said. A push KOLONİ cannot
+said "Push it." the card quotes you, one click. A force push, a push to `main`, a delete, a tag or a push
+to another remote needs your sentence to ask for that very push - whether it does is the judge model's
+reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot
 read as one it knows (`git send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub
 push`, …) is a card at every level. The git tool's push of `main` is no longer a card at every level by
 itself: at Full auto it goes the same two keys (a card today), at Ask and Auto-edit it is a card as

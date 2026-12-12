@@ -498,6 +498,9 @@ def _pushed_row(
     (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
     pushed, (status, code) = judged["push"], end
     branch = said(str(pushed.get("branch") or "")) or "the branch"
+    if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
+        what = "the tag" if pushed.get("tag") else "a delete of"
+        branch = f"{what} {said(str(pushed.get('to') or ''))}"
     remote = said(str(pushed.get("remote") or "origin")) or "origin"
     marks = "".join(
         f" ({one})"

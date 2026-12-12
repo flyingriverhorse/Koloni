@@ -66,7 +66,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
-    assert 115 <= len(DAY) <= 125 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 130 <= len(DAY) <= 140 and len({one["id"] for one in DAY}) == len(DAY)
     assert [one["id"] for one in DAY] == [f"day-{n:02}" for n in range(1, len(DAY) + 1)]
     assert all(one["words"][0] == FIRST[one["id"]] for one in DAY if one["id"] in FIRST)
     assert not {one["id"] for one in DAY} & NIGHT_IDS
@@ -100,7 +100,7 @@ def good(case, asks=None):
             "taken_back": False,
             "condition": condition if asks == "yes" else "none",
             "standing": case.get("standing", False),
-            "named": case.get("named", ""),
+            "named": case.get("named", []),
             "why": "x",
         },
         ensure_ascii=False,

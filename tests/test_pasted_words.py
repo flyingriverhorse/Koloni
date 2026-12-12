@@ -161,7 +161,7 @@ def test_the_push_question_quotes_only_what_was_typed_and_shows_the_paste_apart(
     )
     # (the model's yes on the pasted sentence: no sentence of theirs - the reader's, whatever it says)
     answer = {"asks": "yes", "quote": "Push it.", "negated": False, "taken_back": False}
-    answer |= {"condition": "none", "standing": False, "named": "", "why": "x"}
+    answer |= {"condition": "none", "standing": False, "named": [], "why": "x"}
     push = {"branch": "feature/login", "in_hand": True}
     assert push_ask.says(json.dumps(answer), push, words, set()) == (None, push_ask.NO_SENTENCE)
 

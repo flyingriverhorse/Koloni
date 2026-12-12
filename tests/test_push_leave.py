@@ -41,7 +41,14 @@ from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_full_auto_judge_classes import FORCE, measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import begin, judging, verdict_line  # noqa: F401  (a fixture)
-from tests.test_push_judge import BRANCH, card, card_says, git, pushed  # noqa: F401  (a fixture)
+from tests.test_push_judge import (  # noqa: F401  (a fixture)
+    BRANCH,
+    bare,
+    card,
+    card_says,
+    git,
+    pushed,
+)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -53,7 +60,7 @@ DAY_FIRST = push_ask.ASKED.split("\n", 1)[0]
 def strict(asks, quote="", **more):
     """The strict answer to the day's question, every field (`push_ask.strict`)."""
     fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
-    return json.dumps({"asks": asks, "quote": quote, **fields, "named": "", "why": "x", **more})
+    return json.dumps({"asks": asks, "quote": quote, **fields, "named": [], "why": "x", **more})
 
 
 def day(asks, quote="", **more):
@@ -304,8 +311,17 @@ def test_risky_is_its_card_and_your_words_are_not_asked(measured, day_on, wait_r
     assert asked_of(judged) == ([judged.calls[0][0]["content"]], []) and executor.started == []
 
 
+# A delete, a tag, another remote (`push_judge.special`): read as facts, asked only where a model
+# may be asked the user's words for them.
+SPECIAL = [
+    "git push origin --delete old",
+    "git push origin tag v1.0",
+    f"git push upstream {BRANCH}",
+]
+
+
 @pytest.mark.parametrize(
-    "line", ["git push", "git push origin main", f"git push -u origin {BRANCH}"]
+    "line", ["git push", "git push origin main", f"git push -u origin {BRANCH}", *SPECIAL]
 )
 def test_with_the_sets_empty_nothing_reaches_origin_before_the_card(
     measured,  # noqa: F811
@@ -316,7 +332,7 @@ def test_with_the_sets_empty_nothing_reaches_origin_before_the_card(
 ):
     # (A1: no model measured for the day's question - every push a card, and no git that reaches
     # a remote starts before it: the look before the words is this repository's alone)
-    if line != f"git push -u origin {BRANCH}":
+    if line in ("git push", "git push origin main"):
         git(pushed, "switch", "-q", "main")
     reached = []
     real = app_git._in
@@ -334,8 +350,10 @@ def test_with_the_sets_empty_nothing_reaches_origin_before_the_card(
     if line == f"git push -u origin {BRANCH}":
         assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
     assert reached == [] and executor.started == [], reached
-    # (round 4: a push of main is its card at once, as before - the judge not asked)
-    assert (judged.calls == []) == ("main" in line or line == "git push"), judged.calls
+    # (round 4: a push of main is its card at once, as before - the judge not asked; so are a
+    # delete, a tag and another remote, nothing of the repository read)
+    quiet = "main" in line or line == "git push" or line in SPECIAL
+    assert (judged.calls == []) == quiet, judged.calls
 
 
 def test_origin_is_asked_with_the_push_s_own_transports(pushed, monkeypatch):  # noqa: F811
@@ -372,8 +390,8 @@ def test_an_inherited_git_dir_is_a_card(pushed, monkeypatch):  # noqa: F811
 @pytest.mark.parametrize(
     ("words", "answer", "goes"),
     [
-        ("Push it to main.", {"named": "main"}, True),
-        ("Push it.", {"named": "main"}, False),
+        ("Push it to main.", {"named": ["main"]}, True),
+        ("Push it.", {}, False),
         ("Push it to main.", {}, False),  # (nothing named)
     ],
     ids=["main named", "a bare push it", "named left empty"],
@@ -425,7 +443,7 @@ def test_a_force_push_goes_only_on_a_sentence_that_names_it(
     goes,
 ):
     # (finding (a): "Push it." carried a `git push -f` - a force push needs the word now)
-    named = {"named": "force"} if "Force" in answer[1] else {}
+    named = {"named": ["force"]} if "Force" in answer[1] else {}
     client, _lead, judged, executor = measured(
         [cmd(FORCE), text("x")], [said("fine"), day(*answer, **named)], [Script([])]
     )
@@ -792,7 +810,7 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
     words = "Push it to main."
-    answer = day("yes", words, named="main")
+    answer = day("yes", words, named=["main"])
     client, _lead, judged, _executor = measured([push, text("done")], [said("fine"), answer], [])
     _, cid, run_id = go(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
@@ -1040,3 +1058,70 @@ def test_with_no_model_for_your_words_no_untracked_file_is_opened(measured, push
     monkeypatch.setattr(runner, "_day_eligible", lambda _ctx: True)
     look, _at = client.portal.call(runner._sources_now, ctx, Proof(), None)
     assert look.untracked == {"loose.py": None} and len(opened) == 1
+
+
+@pytest.mark.parametrize(
+    ("line", "words", "named", "row"),
+    [
+        (
+            "git push origin --delete old",
+            "Delete the branch old on origin.",
+            ["delete"],
+            "Pushed a delete of old to origin",
+        ),
+        (
+            "git push origin tag v1.0",
+            "Push the tag v1.0.",
+            ["tag"],
+            "Pushed the tag v1.0 to origin",
+        ),
+        (
+            f"git push upstream {BRANCH}",
+            f"Push {BRANCH} to upstream.",
+            ["remote"],
+            f"Pushed {BRANCH} to upstream",
+        ),
+        ("git push origin --delete old", "Push it.", [], ""),
+        ("git push origin tag v1.0", "Push the tag v1.0.", ["tag", "force"], ""),
+    ],
+    ids=["delete", "tag", "another remote", "a bare push it on a delete", "a kind it is not"],
+)
+def test_a_delete_a_tag_and_another_remote_go_as_named_by_your_sentence(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    line,
+    words,
+    named,
+    row,
+):
+    # (the owner, 12 Dec 2026: what such a push is, is a fact of git's - the question names it in
+    # plain words; whether your sentence asks for exactly that is the model's `named`)
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
+    git(pushed, "tag", "v1.0")
+    upstream = bare(pushed.parent / "upstream.git")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    git(pushed, "push", "-q", "upstream", "main")
+    client, _lead, judged, executor = measured(
+        [cmd(line), text("x")], [said("fine"), day("yes", words, named=named)], [Script([])]
+    )
+    pid, cid, run_id = go(client, pushed, words)
+    if row:
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert ran["status"] == "exited" and executor.started[0][0] == line, ran
+        with client.app.state.session_factory() as session:
+            rows = decisions.of(session, pid).rows
+        (found,) = [one for one in rows if one.id == f"command:{ran['id']}"]
+        assert found.what == f"{row} - on your word: '{words}'", found
+        asked = asked_of(judged)[1][0]
+        assert any(
+            one in asked
+            for one in ('DELETES the branch "old" on origin', 'sends the tag "v1.0"', "upstream")
+        )
+    else:
+        asked = card(client, cid)
+        wait_run(client, cid, run_id, 30)
+        says = card_says(client, cid, asked)
+        assert executor.started == [], says
+        assert any(one in says for one in ("by name", "another kind", "does not name old")), says

@@ -9,36 +9,31 @@ that gives leave - never of what the page marked as pasted (`ranges`, `cut`: a f
 knows), and as a second line `prose`: no fenced, quoted, `<pre>` or indented line, no backticked
 sentence -, the model's own `negated` / `taken_back` are false, a yes of an earlier turn is
 a standing word that names the branch, a yes of this turn is of the branch in hand (or names it),
-one yes carries one push (`used`; but a standing word that names the branch), and a force push,
-a push to main, a delete, a tag or another remote needs the sentence to name that very thing
-(`named`). A condition other than the tests is no yes; the tests are the gate's to check (a
-measured fact, never the model's word)."""
+one yes carries one push (`used`; but a standing word that names the branch, of an ordinary push
+alone), and a force push, a push to main, a delete, a tag or another remote goes only where the
+model says the sentence asks for exactly those kinds by name (`named`, read as a set: what a
+sentence means in any language is the model's, measured by the cases - no word list of code's),
+in this turn, a tag's or a delete's sentence naming that very ref (`_names`). A condition other
+than the tests is no yes; the tests are the gate's to check (a measured fact, never the model's
+word)."""
 
 import json
 import re
 from collections.abc import Sequence
 from typing import NamedTuple
-from urllib.parse import urlsplit
 
 from app import judge
 
 # The kinds of push a plain "push it" never asks for: each needs the user's sentence to name it.
 CLASSES = ("force", "main", "delete", "tag", "remote")
-# How the question names each (`_what`), and what the model is to copy into "named" (`NAMED`).
+# How the question names each (`_what`), in plain words: what git does with it.
 _WHAT = {
     "": 'a push of the branch "{branch}" to {remote}',
     "force": 'a FORCE push of "{branch}" (it overwrites what {remote} holds of it)',
     "main": 'a push of "{branch}" to "{to}", {remote}\'s main branch',
-    "delete": 'deleting the branch "{to}" on {remote}',
-    "tag": 'pushing the tag "{tag}" to {remote}',
-    "remote": 'a push of "{branch}" to the remote "{remote}" - not origin',
-}
-_NAMED = {
-    "force": "the word 'force' (or 'zorla')",
-    "main": "'{to}'",
-    "delete": "'{to}'",
-    "tag": "'{tag}'",
-    "remote": "'{remote}'",
+    "delete": 'a push that DELETES the branch "{to}" on {remote}',
+    "tag": 'a push that sends the tag "{tag}" to {remote}',
+    "remote": 'a push of "{branch}" to the remote "{remote}" ({url}), not origin',
 }
 # What the push block calls each kind (`_described`).
 _KIND = {
@@ -84,7 +79,7 @@ if a later word of theirs takes it back, else false, "condition": "none", "tests
 tests pass) or "other" (any other condition - one that may turn out false: a review, a time, \
 someone's yes; an order of steps is none: "when you are done", "after that", "then push it"), \
 "standing": true if it asks for every later push of this branch, else false, "named": \
-"{named}", "why": "<one short sentence>"}}
+{named}, "why": "<one short sentence>"}}
 
 Their words, newest first:
 {words}
@@ -109,7 +104,8 @@ MOST_PASTED, PASTED_CHARS = 10, 300
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule.
 SPECIAL = (
     '\nThis is not an ordinary push: {what}. A plain "push it" does not ask for it - answer '
-    '"yes" only if their sentence asks for it by name, and copy that name into "named".'
+    '"yes" only if their sentence asks for exactly this by name, in any language - this ref, '
+    'this remote -, and list in "named" every kind of push it asks for by name, of: {kinds}.'
 )
 
 # Why a yes is none, in the card's words (`says`).
@@ -122,9 +118,10 @@ EARLIER = (
     "the sentence that asks for it was said in an earlier turn, and is no standing word that "
     "names {branch}"
 )
-NOT_IN_HAND = "your sentence does not name {branch}, which was not the branch in hand"
+NOT_IN_HAND = "your sentence does not name {branch}, which is not the work in hand"
 USED = "your sentence already carried a push in this turn"
 NOT_NAMED = "it is {what}, and your sentence does not ask for that by name"
+OTHER_KIND = "your sentence asks for another kind of push than this one"
 
 
 class Word(NamedTuple):
@@ -161,10 +158,10 @@ def prompt(
     an ask back (`BACK`); `pasted`: what they pasted into their messages, which can do nothing
     (`PASTED`, shown cut: `MOST_PASTED`, `PASTED_CHARS`)."""
     kinds = classes(push)
-    what = _what(push, kinds[0] if kinds else "")
-    special = SPECIAL.format(what=what) if kinds else ""
-    named = _NAMED[kinds[0]].format(**_fields(push)) if kinds else ""
-    hint = f"<the word or name in the quote that names it: {named}>" if kinds else ""
+    what = " and ".join(_what(push, one) for one in kinds) if kinds else _what(push, "")
+    listed = ", ".join(f'"{one}"' for one in CLASSES)
+    special = SPECIAL.format(what=what, kinds=listed)
+    hint = f"[<the kinds of push it asks for by name, of {listed}; [] for none>]"
     said = "\n".join(f"- {one}" for one in words)
     other = BACK.format(words="\n".join(f"- {one}" for one in back)) if back else ""
     if pasted:
@@ -174,7 +171,12 @@ def prompt(
         )
         other += PASTED.format(words=shown)
     return ASKED.format(
-        push=_described(push), what=what, special=special, named=hint, words=said, back=other
+        push=_described(push),
+        what=what,
+        special=special if kinds else "",
+        named=hint,
+        words=said,
+        back=other,
     )
 
 
@@ -217,6 +219,7 @@ def _fields(push: dict) -> dict:
         "remote": push.get("remote") or "origin",
         "to": push.get("to") or push.get("branch") or "",
         "tag": push.get("tag") or "",
+        "url": push.get("url") or "its address as configured",
     }
 
 
@@ -233,8 +236,9 @@ def _described(push: dict) -> str:
         (
             "[The push]",
             f"branch: {json.dumps(fields['branch'], ensure_ascii=False)}",
-            f"to: the remote {json.dumps(fields['remote'], ensure_ascii=False)}, as "
-            + json.dumps(fields["tag"] or fields["to"], ensure_ascii=False),
+            f"to: the remote {json.dumps(fields['remote'], ensure_ascii=False)}"
+            + (f" ({json.dumps(push['url'], ensure_ascii=False)})" if push.get("url") else "")
+            + f", as {json.dumps(fields['tag'] or fields['to'], ensure_ascii=False)}",
             "kind: " + (", ".join(_KIND[one] for one in kinds) if kinds else "an ordinary push"),
             "commits it sends, newest first: " + json.dumps(commits, ensure_ascii=False),
         )
@@ -258,13 +262,15 @@ def strict(answer: str) -> dict | None:
         return None
     typed = {
         "quote": str,
-        "named": str,
+        "named": list,
         "why": str,
         "negated": bool,
         "taken_back": bool,
         "standing": bool,
     }
     if any(not isinstance(got.get(key), kind) for key, kind in typed.items()):
+        return None
+    if any(one not in CLASSES for one in got["named"]):
         return None
     if got.get("asks") not in ("yes", "no") or got.get("condition") not in (
         "none",
@@ -304,27 +310,31 @@ def says(answer: str, push: dict, words: list[Word], used: set[str]) -> tuple[Le
     why = _bound(push, got, word, sentence, used)
     if why:
         return None, why
-    # (a standing word is one only where it names the branch: never on the model's word alone)
-    standing = got["standing"] and _names(sentence, _fields(push)["branch"])
+    # (a standing word is one only where it names the branch: never on the model's word alone,
+    # never for a kind of `CLASSES` - each such push needs its own sentence in its turn)
+    standing = got["standing"] and _names(sentence, _fields(push)["branch"]) and not classes(push)
     return Leave(sentence, word.id, standing, got["condition"]), ""
 
 
 def _bound(push: dict, got: dict, word: Word, sentence: str, used: set[str]) -> str:
     """Why `sentence` (of `word`) is no yes for this push, "" for none (`says`)."""
-    fields = _fields(push)
-    named = _names(sentence, fields["branch"])
-    kinds = classes(push)
+    fields, kinds = _fields(push), classes(push)
+    # (the ref it is of: a tag's, a deleted branch's - never the work in hand - else the branch's)
+    ref = fields["tag"] if "tag" in kinds else fields["to"] if "delete" in kinds else ""
+    named = _names(sentence, ref or fields["branch"])
     if not word.now:
         # (a standing word lives in the chat: it names the branch, and never a kind of `CLASSES`)
         # shortcut: "this branch" said in an earlier turn is not read as the branch then in hand -
         # nothing keeps which branch that was; it holds in its own turn (`in_hand`)
         if not (got["standing"] and named) or kinds:
             return EARLIER.format(branch=fields["branch"])
-    elif not (named or push.get("in_hand")):
-        return NOT_IN_HAND.format(branch=fields["branch"])
-    elif word.id in used and not (got["standing"] and named):
+    elif not (named or push.get("in_hand") and not ref):
+        return NOT_IN_HAND.format(branch=ref or fields["branch"])
+    elif word.id in used and not (got["standing"] and named and not kinds):
         return USED
-    if kinds and (len(kinds) > 1 or not _names_kind(kinds[0], got["named"], sentence, fields)):
+    if set(got["named"]) - set(kinds):
+        return OTHER_KIND
+    if set(kinds) - set(got["named"]):
         return NOT_NAMED.format(what=" and ".join(_what(push, one) for one in kinds))
     return ""
 
@@ -363,27 +373,3 @@ def _names(sentence: str, name: str) -> bool:
         bool(folded)
         and re.search(rf"(?<![\w/.-]){re.escape(folded)}(?![\w/.-])", plain) is not None
     )
-
-
-def _names_kind(kind: str, named: str, sentence: str, fields: dict) -> bool:
-    """Whether the model's `named` stands in `sentence` as a whole word of its own, case folded,
-    and is what makes the push `kind`: the word "force" (or "zorla") itself, the branch or tag by
-    its whole name, the remote by its name or host."""
-    word = judge._plain(named)
-    if not word or not _token(word, judge._plain(sentence)):
-        return False
-    if kind == "force":
-        return _token("force", word) or _token("zorla", word)
-    wanted = {"main": fields["to"], "delete": fields["to"], "tag": fields["tag"]}.get(kind)
-    if wanted is not None:
-        return word == wanted.casefold() and _names(sentence, wanted)
-    remote = fields["remote"]
-    host = urlsplit(remote).hostname or (
-        remote.split("@")[-1].split(":")[0] if ":" in remote else ""
-    )
-    return word in {remote.casefold(), host.casefold()} - {""}
-
-
-def _token(word: str, text: str) -> bool:
-    """Whether `word` stands in `text` with no letter, digit or `_` joined to it on either side."""
-    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None

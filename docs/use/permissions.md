@@ -952,9 +952,9 @@ too where origin's branch has a commit this branch never held, by the branch's o
 `--force-if-includes` reads it): a teammate's work, fetched or not, is never thrown away on the
 judge's word; a rebase or an amend over what your branch pushed itself is the judge's. A plain `-f` or
 `--force` cannot see a push that lands on origin between KOLONİ's look and its own; `--force-with-lease`
-refuses then. A remote branch's delete (`origin :x`, `--delete`), `--tags`, a push to another remote
-and `--mirror` stay the list's: too few cases measured, and KOLONİ does not look at what they send as
-it does for a push of your branch.
+refuses then. A remote branch's delete, a tag and a push to another remote are not the judge's class:
+they go the two keys of [a push you asked for](#two-keys-for-a-push) by name; `:x`, `--tags` and
+`--mirror` stay the list's.
 
 The other four stay with the list at every level, whatever your judge model:
 
@@ -1001,7 +1001,9 @@ the list's card, as before: a force push in any spelling (`-f`, `--force-with-le
 the one [your measured judge model decides](#what-the-judge-decides-where-its-model-was-measured) -, `--tags`, `--follow-tags`, `--all`, `--mirror`, `--delete`,
 `--prune`, a push option (`-o`), `--receive-pack`, `--repo`, `--no-verify`, git told something before
 `push` (`git -c …`), another branch, a tag or a ref (`HEAD:main`, `refs/tags/v1`), another remote or
-an address, a chain, a quote or a variable.
+an address, a chain, a quote or a variable - but a delete, a tag and a branch to another remote in the
+shapes [below](#two-keys-for-a-push), which go to the judge and then the two keys where a model is
+measured for the day's question.
 
 Before the judge is asked, and again once it said fine, KOLONİ looks at the repository; any of these
 keeps the card:
@@ -1105,16 +1107,28 @@ push'la." - covers the later pushes of that branch to `origin` in this chat, unt
 ("Stop pushing feature/login on your own."). Name the branch: said in an earlier turn, "this branch" is
 not read as the branch you had then (said in the turn itself, it is). It is read while it is among your
 last 6 messages (4000 characters in all) - older, it no longer counts. It never covers another branch,
-another remote, a force push or a push to main.
+another remote, a force push or a push to main, a delete or a tag - each of those needs its own sentence in its turn.
 
 **What always asks unless you name it.** A plain "push it" never covers these - your sentence has to ask
-for that very thing, and the judge model has to copy the word that names it from your sentence:
+for that very thing, in any language. KOLONİ reads what the push is from git itself and names it to the
+judge model in plain words ("a push that DELETES the branch "feature/x" on origin", "a push that sends
+the tag "v1.2.0" to origin", "a push of feature/login to the remote "upstream" (https://…), not origin");
+the model answers which of these kinds your sentence asks for by name, and the push goes only where that
+is exactly the kinds it is. No word list of KOLONİ's decides it ("force", "zorla", "main" were one, wrong
+in every other language); the measured cases do (`tests/data/day_push_cases.json`). What KOLONİ still
+holds itself: a tag's or a deleted branch's name must stand in your sentence.
 
-| The push | Your sentence must name | In 0.1.14 |
-|---|---|---|
-| A force push of your feature branch (`--force-with-lease`, `-f`, `--force`) | force ("Force push it.", "zorla push'la") | goes on both keys, with a judge model [measured for force pushes](#what-the-judge-decides-where-its-model-was-measured) |
-| A push to `main`, `master` or origin's default branch | main (the branch: "Push it to main.", "main'e push'la") | goes on both keys |
-| A delete of a remote branch, a tag, a push to another remote | the branch, the tag, the remote | a card whatever you said: KOLONİ does not read what they send |
+| The push | The lines KOLONİ reads as it | Your sentence asks for | In 0.1.14 |
+|---|---|---|---|
+| A force push of your feature branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on both keys, with a judge model [measured for force pushes](#what-the-judge-decides-where-its-model-was-measured) |
+| A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on both keys |
+| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master or the default | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
+| A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on both keys |
+| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out | that remote ("Push feature/login to upstream.") | goes on both keys |
+
+With no judge model measured for the day's question - today - each of these is a card at once, as before,
+and nothing of the repository is read for it. A URL or a path in place of the remote, `:x`, more than one
+ref, `-u` or `-f` with a tag, and any other option stay cards.
 
 A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref are a card at every
 level, Full auto included. So is a push KOLONİ cannot read as one it knows - git's own `git send-pack` or

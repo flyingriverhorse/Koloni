@@ -519,9 +519,10 @@ class JudgeMixin:
         finds it (`push_ask.prompt`, one request of the judge's model as the night's is asked,
         `_judge_said`) and KOLONİ reads its strict answer (`push_ask.says`: a whole sentence of
         their prose, in a turn that gives leave, not negated nor taken back, bound to this turn
-        and the branch in hand or a standing word naming it, and for a force push or one to main
-        naming that) - with the digest of their words it was asked on (the caller looks at them
-        again after its last look at the repository: `_words_still`). (None, why, "") where there
+        and the branch in hand or a standing word naming it, and for a force push, one to main, a
+        delete, a tag or another remote the model's word that it asks for those kinds) - with the
+        digest of their words it was asked on (the caller looks at them again after its last look
+        at the repository: `_words_still`). (None, why, "") where there
         is none: first of all a turn that is not the user's own (`Run.by_user`, as `_said_so`
         reads it: a To-do task's, a recipe's, the Scout's, a job's, one KOLONİ went on with never
         asks it), the judge model not measured for the question (`judge.DAY_MEASURED`,
@@ -561,7 +562,9 @@ class JudgeMixin:
         )
         # (the commits' subjects, read only now a model is asked: an agent's words, masked as its
         # stored messages are)
-        subjects = await asyncio.to_thread(push_judge.subjects_here, root, tip)
+        # (a tag's commit, not HEAD's; a delete sends none)
+        sends = "" if push.get("delete") else push.get("sends") or tip
+        subjects = await asyncio.to_thread(push_judge.subjects_here, root, sends) if sends else []
         commits = [raw.hidden(one) for one in subjects]
         described = {**push, "commits": commits, "in_hand": in_hand}
         asked = push_ask.prompt(described, [one.text for one in words], back, pasted)
