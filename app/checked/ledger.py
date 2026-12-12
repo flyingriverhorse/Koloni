@@ -1434,11 +1434,28 @@ def gist(name: str, arguments: str, result: str) -> str | None:
     return None
 
 
-def of_turns(run_id: str, also: Collection[str], merged: str):
-    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and those of the turns
-    in `also` that are in the project - run_checks' scope (S2: the message's chain and the turns
-    whose work it took in, `ProofMixin._checked_scope`)."""
+def of_turns(run_id: str, also: Collection, merged: str):
+    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and of `also`
+    (run_checks' scope, `ChecksToolMixin._checked_scope`) those in the project: of a turn by its
+    id, all; of a card, (turn, agent, paths), its agent's changes to those paths alone."""
     own = (FileChange.run_id == run_id) & FileChange.status.in_((*KEPT, merged))
+    turns = [one for one in also if isinstance(one, str)]
+    cards = [one for one in also if not isinstance(one, str)]
     if not also:
         return own
-    return own | (FileChange.run_id.in_(list(also)) & FileChange.status.in_(("applied", merged)))
+    went = FileChange.status.in_(("applied", merged))
+    some = [FileChange.run_id.in_(turns)] if turns else []
+    some += [
+        (FileChange.run_id == run) & (FileChange.agent_id == agent) & FileChange.path.in_(paths)
+        for run, agent, paths in cards
+    ]
+    return own | (went & or_(*some))
+
+
+def landed(session, run_id: str, also: Collection[str]):
+    """When the last change of a turn or of `also`'s (`of_turns`) was made or went into the
+    project - a merge's or a take-in's too (`decided_at`); None: none."""
+    times = session.execute(
+        select(FileChange.created_at, FileChange.decided_at).where(of_turns(run_id, also, "merged"))
+    ).all()
+    return max((one for pair in times for one in pair if one is not None), default=None)

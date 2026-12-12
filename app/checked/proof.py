@@ -506,14 +506,14 @@ def review_reasons(changes: Iterable[Change], diff: str) -> Review:
 
 
 def turn_diff(
-    session: Session, run_id: str, lead_id: str, most: int, sharing: Collection[str] = ()
+    session: Session, run_id: str, lead_id: str, most: int, sharing=(), also=()
 ) -> tuple[str, str, list[str]]:
     """The turn's in-project kept changes as one diff (each file from its first before to its
     last after), cut at `most` characters: the text, the whole of it (what is scanned for a
     security touch: every line), and the files left out. A secret file is named, never shown."""
     here = {lead_id, *sharing}
     parts: list[tuple[str, str]] = []
-    for path, made in _kept(session, run_id).items():
+    for path, made in _kept(session, run_id, also).items():  # (`also`: run_checks' scope)
         last = made[-1]
         if not (last.status in ("applied", MERGED) or last.agent_id in here):
             continue

@@ -252,8 +252,9 @@ class Proof:
     # its pass's look: what a push's "when the tests pass" goes by (`JudgeMixin._tests_green`).
     answered: tuple[str, proof.Before | None] | None = None
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
-    also: tuple[str, ...] = ()
+    also: tuple = ()
     whole: bool = False
+    reused: bool = False  # (a run on record stood for one of this pass's: no push evidence)
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
@@ -639,7 +640,7 @@ class ProofMixin:
         each is run; a failure goes back to the Orchestrator while rounds are left."""
         held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
         self._left_alone_again(held)  # (said again only where they fail again)
-        held.look = None  # (this pass's own look, taken as its first run starts)
+        held.look, held.reused = None, False  # (this pass's own look, as its first run starts)
         held.uncovered.clear()  # (this pass's word on the new lines, not an earlier one's)
         if "tests" not in held.checks.on:  # (off in the recipe's Checks step)
             held.rows.append(proof.row("tests", "note", proof.TESTS_OFF))
@@ -807,6 +808,7 @@ class ProofMixin:
         `until`: a whole suite that goes on after the answer from then if not over.
         `fresh` False: run it now - the run on record failed on KOLONİ's own flags."""
         if fresh and (reused := self._fresh_of(ctx, run)) is not None:
+            held.reused = True
             return reused
         if until is not None:
             return await self._go_on_tests(ctx, run, held, until)
@@ -1313,9 +1315,9 @@ class ProofMixin:
         )
         # (Work that only waits in Ready for you: nothing was checked - the "landed" line says
         # where it is.)
-        if project is None or not (
-            any(one.in_project for one in found) or (held is not None and held.unrecorded)
-        ):
+        # (a pass that ran - run_checks with nothing changed too - is said with its real result)
+        ran = held is not None and (held.unrecorded or held.whole)
+        if project is None or not (any(one.in_project for one in found) or ran):
             # (a turn that changed nothing at all - what still failed, said again)
             return self._still_failing(session, run_id) if lead and project and not found else []
         if self._living.get(run_id):  # (no end check on a project half done: `_loop_steps`)

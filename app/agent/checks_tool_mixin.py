@@ -26,8 +26,8 @@ from app.agent.words import (
     PROOF_LEAD,
     RUN_CHECKS_LEAD,
 )
-from app.checked import checks_now
-from app.db.models import Merge, Message, ToolCall
+from app.checked import checks_now, ledger
+from app.db.models import Merge, Message, Run, ToolCall, now
 from app.toolbox.tools import ToolError, _fn
 
 if TYPE_CHECKING:
@@ -116,33 +116,58 @@ class ChecksToolMixin(StatusToolMixin):
         # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)
         return not (ctx.depth or ctx.answering or ctx.discussion) and self._take_in_here(ctx)
 
-    def _checked_scope(
-        self: "AgentRunner", session, run_id: str, chain: bool = True
-    ) -> tuple[str, ...]:
-        """The other turns whose work in the project run_checks checks with this answer's own
-        (S2, the second session's G7: work taken in is on the record of the turn that made it):
-        the message's chain (`chain_of`) and the turns whose cards the chain's take_in took in -
-        not `chain`: those this answer took in (its Checked section's)."""
-        runs = chain_of(session, run_id) if chain else [run_id]
-        taken = session.scalars(
-            select(Merge.run_id).where(
-                Merge.status == "applied", Merge.taken["run"].as_string().in_(runs)
+    def _checked_scope(self: "AgentRunner", session, run_id: str) -> tuple:
+        """What run_checks checks with this answer's own changes (S2; the second session's G7: work
+        taken in is on the record of the turn that made it): the other answers of its message's
+        chain (`chain_of`), and the files of each card of another turn that went into the project
+        while the chain ran - by `take_in` or the user's click, wholly or in part: its agent's
+        changes to the paths its card shows taken (`ledger.of_turns`). Nothing else of that turn.
+        Read anew each time: a card taken in since is in it."""
+        runs = chain_of(session, run_id)
+        head = session.get(Run, runs[0])
+        cid = head.conversation_id if head is not None else None
+        cards = session.scalars(
+            select(Merge)
+            .join(Run, Run.id == Merge.run_id)
+            .where(
+                Run.conversation_id == cid,
+                Merge.run_id.not_in(runs),
+                Merge.decided_at >= (head.created_at if head is not None else now()),
             )
         )
-        return tuple(sorted({*runs, *taken} - {run_id}))
+        taken = [
+            (
+                one.run_id,
+                one.agent_id,
+                tuple(f["path"] for f in one.files if f["state"] == "applied"),
+            )
+            for one in cards
+        ]
+        return (*sorted(set(runs) - {run_id}), *(one for one in taken if one[2]))
 
-    def _said_scope(self: "AgentRunner", session, run_id: str) -> tuple[str, ...]:
-        """What an answer's Checked section is of, besides its own changes: its run_checks' scope
-        where it asked (`Proof.also`: a woken answer's checks of its chain), else the work it took
-        in (`_checked_scope`, its own)."""
-        held = self._proofs.get(run_id)
-        if held is not None and held.also:
-            return held.also
-        return self._checked_scope(session, run_id, chain=False)
+    def _said_scope(self: "AgentRunner", session, run_id: str) -> tuple:
+        """What an answer's Checked section is of, besides its own changes: run_checks' scope, read
+        anew (a card taken in after its pass is in it)."""
+        return self._checked_scope(session, run_id)
 
     def _said_of(self: "AgentRunner", session, lead: Ctx) -> tuple:
         """`proof.changes`' sharing and other turns for an answer's Checked section."""
         return self._sharing(lead), self._said_scope(session, lead.run_id)
+
+    def _push_proof(self: "AgentRunner", ctx: Ctx, held: Proof) -> bool:
+        """Whether this pass's look may stand for a push "when the tests pass"
+        (`JudgeMixin._tests_green`; S2's review): one pass that ran the project's own test command
+        now (`own`: the user's or an approved CI line - a model-named one alone never; no run on
+        record stood for one of it, `Proof.reused`) and took its look after the last thing landed
+        in the project in this answer's scope (`ledger.landed`)."""
+        if held.look is None or held.reused:
+            return False
+        own = [one for one in held.rows if one["kind"] == "tests" and one.get("own")]
+        if not own or any(one["state"] != "passed" for one in own):
+            return False
+        with self._factory() as session:
+            landed = ledger.landed(session, ctx.run_id, self._checked_scope(session, ctx.run_id))
+        return landed is None or held.look[1] >= landed
 
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass
@@ -254,7 +279,8 @@ class ChecksToolMixin(StatusToolMixin):
             loosened=held.loosened,
             halted=held.halted,
         )
-        held.answered = (verdict, held.look[0] if held.look else None)
+        proven = held.look is not None and self._push_proof(ctx, held)
+        held.answered = (verdict, held.look[0] if held.look is not None and proven else None)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)
