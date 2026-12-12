@@ -53,7 +53,6 @@ from app.memory import earlier, knowledge, knows
 from app.nights import away
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
-from app.teams.discussion import SPEECH_OVER
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.todo import backlog
@@ -823,11 +822,10 @@ class LoopMixin:
         # that was summarised after its turn, nothing older than its last answer is left
         # to summarise: `_compact` asks nothing.)
         sent = self._sent_before(ctx)
-        # No count of steps but a speech's few (`max_steps`): as Claude Code counts none, what
-        # holds an agent is what is measured - its role's tokens and the turn's, the budgets -
-        # and its loop guard (`_counted`, `_circled`), its idle clock and Stop.
-        taken = 0
-        while ctx.max_steps is None or taken < ctx.max_steps:
+        # No count of steps: as Claude Code counts none, what holds an agent is what is
+        # measured - its role's tokens and the turn's, the budgets - and its loop guard
+        # (`_counted`, `_circled`), its idle clock and Stop.
+        while True:
             self._hold_to_role(ctx)
             result, message_id = await self._model_step(ctx, info, sent)
             self._heard(ctx)
@@ -837,16 +835,12 @@ class LoopMixin:
                     return "failed", CODEX_TOOLS_FAILED.format(
                         work="review" if ctx.agent_id in self._reviews else "work"
                     )
-                taken += 1
                 continue
             if not result.tool_calls:
                 return "completed", None
             await self._run_tools(ctx, info, message_id, result.tool_calls)
             if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
                 return await self._last_step(ctx, info, end)  # (where it is due)
-            taken += 1
-        self._stopped_by_koloni(ctx)
-        return "failed", SPEECH_OVER
 
     def _codex_tried(self: "AgentRunner", ctx: Ctx, result: StepResult) -> int | None:
         """A step in which Codex tried its own tools, which are off here - its stderr says so

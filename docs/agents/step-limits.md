@@ -17,8 +17,8 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 - The Orchestrator's own tools beside its agents have limits of a turn's: `ask_advisor` 3 asks,
   `note_decision` 10 notes; past them a call is refused and it goes on. See
   [What the Orchestrator has while its agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
-- A speaker in a discussion is the one agent still held to a few steps: it may look up a few things
-  before it speaks (6 steps), so that one speech stays short.
+- A speaker in a discussion counts no steps either: its speech ends when its model ends it, and the
+  discussion's rounds and token budget hold the talk ([Discussions](discussions.md#when-it-ends)).
 
 ## What holds an agent
 
