@@ -18,6 +18,7 @@ from app.llm.model_native import ClaudeNativeClient
 from app.main import create_app
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
+from tests.test_backlog import run_todo
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_keep_running import serve, snap
 from tests.test_proof_background_scenarios import until
@@ -193,14 +194,8 @@ def test_a_to_do_task_s_turn_reads_and_stops_the_server_it_started(
         [on_its_id(model, "command_output"), on_its_id(model, "stop_command"), text("ok")]
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    task = client.post(f"/api/projects/{pid}/backlog", json={"title": "serve it"}, headers=ORIGIN)
-    started = client.post(  # (0.1.8: a task runs in a chat's queue - Do in chat)
-        f"/api/projects/{pid}/backlog/do-in-chat",
-        json={"task_ids": [task.json()["id"]]},
-        headers=ORIGIN,
-    )
-    assert started.status_code < 300, started.text
-    cid = started.json()["conversation_id"]
+    client.post(f"/api/projects/{pid}/backlog", json={"title": "serve it"}, headers=ORIGIN)
+    cid = run_todo(client, pid)["conversation_id"]  # (a turn on the task's words)
     (asked,) = until(
         lambda: [c for c in snap(client, cid)["commands"] if c["status"] == "proposed"]
     )

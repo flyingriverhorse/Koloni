@@ -28,7 +28,7 @@ from tests.test_away_scenarios import (
     night,
     to_do,
 )
-from tests.test_backlog_auto import run_todo, tasks, until
+from tests.test_backlog_auto import run_todo, tasks, until, worked
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import give, server
@@ -476,16 +476,16 @@ def test_go_away_waits_for_a_task_at_work(make_client, wait_run, project_dir, ga
     )
     wait_run(client, cid, run_id)
     # (Since 0.1.14 the Orchestrator's "one" and "two" are on To-do at once, not proposals: gone,
-    # so that Do in chat starts "by hand" alone, on the model's gated step.)
+    # so that a turn on "by hand" alone is at work, on the model's gated step.)
     for added in ("one", "two"):
         assert client.delete(f"/api/backlog/{tasks(client, pid)[added]['id']}").status_code == 204
     hand = client.post(f"/api/projects/{pid}/backlog", json={"title": "by hand"}).json()["id"]
     assert run_todo(client, pid)["task_id"] == hand
     gate.wait_partial()
     refused = go_away(client, cid)
-    assert refused.status_code == 409 and "is being worked on" in refused.json()["detail"]
+    assert refused.status_code == 409 and "is at work" in refused.json()["detail"]
     gate.release()
-    until(lambda: tasks(client, pid)["by hand"]["status"] == "review")
+    worked(client, wait_run, pid, "by hand")
     other = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     wait_run(
         client,

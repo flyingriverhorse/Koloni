@@ -704,7 +704,7 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, pushed):
         f"/api/projects/{pid}/backlog", json={"title": "ship the login"}, headers=OWN
     ).json()["id"]
     client.headers.update(OWN)
-    assert do_in_chat(client, pid, [task_id], cid).status_code == 200
+    do_in_chat(client, pid, [task_id], cid)
     asked = card(client, cid)
     ended(client, cid, 1)
     assert asked["danger"] == harms("git push", False) and asked["judged"] is None

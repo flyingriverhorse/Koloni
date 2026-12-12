@@ -6,7 +6,7 @@ import { CELL, STANDS_WORD, type Stands, taskStands } from '../ready/cells'
 import { Cell } from '../shell/Cell'
 import { NotebookNotes } from './Notebook'
 import { Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
-import { type Card, cardId, tickable } from './tree'
+import { type Card, cardId } from './tree'
 
 /** The panel's element: what an open card controls. */
 const PANEL = 'todo-panel'
@@ -244,31 +244,6 @@ function StoryActs({
   )
 }
 
-/** Its open tasks ticked at once, for Do in chat - all of them, or none. */
-function TickAll({
-  card,
-  selected,
-  onSelect,
-}: {
-  card: Card
-  selected: Set<string>
-  onSelect: (taskIds: string[], on: boolean) => void
-}) {
-  const open = card.tasks.filter(tickable).map(task => task.id)
-  if (!open.length) return null
-  return (
-    <label className="todo-tick-all">
-      <input
-        type="checkbox"
-        aria-label={card.story ? `Tick the story ${card.story.title}` : 'Tick the tasks of no story'}
-        checked={open.every(one => selected.has(one))}
-        onChange={e => onSelect(open, e.target.checked)}
-      />{' '}
-      Tick its open tasks
-    </label>
-  )
-}
-
 /** A narrow window: there the panel takes the window, a modal. */
 const NARROW = '(max-width: 980px)'
 
@@ -350,13 +325,11 @@ interface PanelProps {
   chats: Record<string, string>
   away?: Away | null
   actions: TreeActions
-  selected: Set<string>
-  onSelect: (taskIds: string[], on: boolean) => void
   onOpenChat: (conversationId: string) => void
   onClose: () => void
   /** Something open over it must be reached - the settings -, or its tab is not shown: the page around it is not shut. */
   covered?: boolean
-  /** Its tasks' rows, as To-do draws them, and the dock under them. */
+  /** Its tasks' rows, as To-do draws them. */
   children: ReactNode
 }
 
@@ -374,8 +347,6 @@ export function StoryPanel({
   chats,
   away,
   actions,
-  selected,
-  onSelect,
   onOpenChat,
   onClose,
   covered = false,
@@ -425,7 +396,6 @@ export function StoryPanel({
       {card.story && (
         <StoryActs story={card.story} tasks={all} listed={listed} actions={actions} onOpenChat={onOpenChat} />
       )}
-      <TickAll card={card} selected={selected} onSelect={onSelect} />
       {children}
     </aside>
   )

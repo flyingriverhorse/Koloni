@@ -20,7 +20,6 @@ const task = (over: Partial<BacklogTask>): BacklogTask => ({
   assessment: null,
   not_in: false,
   after: [],
-  stuck: null,
   waiting: false,
   kind: 'task',
   created_at: '2026-10-05T10:00:00Z',
@@ -319,7 +318,7 @@ test('what is decided is never cut before its button: a waiting row wraps whole,
   render(
     <>
       <WaitRow task={form} onDecide={props.onDecide} onChange={props.onChange} onOpen={props.onOpen} />
-      <BacklogPage {...props} backlog={[form, task({ title: 'calc', status: 'blocked', stuck: long })]} />
+      <BacklogPage {...props} backlog={[form, task({ title: 'calc', status: 'review', not_in: true })]} />
     </>,
   )
   await loose()
@@ -755,7 +754,7 @@ test('asked to open at a task (Open it in To-do), its card opens at its row; ask
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveFocus()
 })
 
-test('a story’s tick ticks its open tasks; its ⋯ has no Goal (0.1.10)', async () => {
+test('a story’s ⋯ has no Goal (0.1.10); no task is ticked to start it', async () => {
   const props = page()
   const tree = {
     onStory: vi.fn(async () => {}),
@@ -768,9 +767,7 @@ test('a story’s tick ticks its open tasks; its ⋯ has no Goal (0.1.10)', asyn
   ]
   render(<BacklogPage {...props} backlog={backlog} stories={STORIES} tree={tree} />)
   await open('Şifre sıfırlama')
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Tick the story Şifre sıfırlama' }))
-  expect(screen.getByRole('checkbox', { name: 'Tick one' })).toBeChecked()
-  expect(screen.getByRole('checkbox', { name: 'Tick two' })).toBeDisabled() // (done: nothing to do in a chat)
+  expect(screen.queryByRole('checkbox', { name: 'Tick one' })).toBeNull() // (0.1.14: Do in chat went)
   await userEvent.click(screen.getByRole('button', { name: 'Şifre sıfırlama: more' }))
   expect(
     within(screen.getByRole('menu'))

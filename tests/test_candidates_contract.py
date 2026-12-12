@@ -15,7 +15,7 @@ from app.db.models import Agent, BoardPost, FileChange, Recipe
 from app.teams import evolve
 from app.teams.board import FOR_TEAM
 from tests.conftest import Gate
-from tests.test_backlog import setup
+from tests.test_backlog import setup, task_turn
 from tests.test_backlog_auto import worked
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -65,12 +65,7 @@ def todo_turn(client, folder, measure=None):
         headers=OWN,
     )
     assert changed.status_code == 200, changed.text
-    done = client.post(
-        f"/api/projects/{pid}/backlog/do-in-chat",
-        json={"task_ids": [task], "conversation_id": cid},
-        headers=OWN,
-    )
-    assert done.status_code == 200, done.text
+    task_turn(client, cid, task)
     return cid, pid
 
 

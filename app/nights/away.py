@@ -452,9 +452,10 @@ def _cut_over(session: Session, working: list[BacklogTask], runner, at: datetime
 
 
 def busy(session: Session, project_id: str, waiting: bool = False) -> str | None:
-    """Why no task of the backlog starts now - one is doing, or a task's own turn is still at
-    work (its task moved on by hand while its turn runs), or the project works while the user
-    is away (`backlog.away`) - or None: what a night waits for.
+    """Why no task of the backlog starts now - a task's own turn is still at work (a job of an
+    earlier night, its Try again), or the project works while the user is away (`backlog.away`) -
+    or None: what a night waits for. A task's doing alone holds nothing: the Orchestrator marks
+    it, and starts nothing by it.
     `waiting`: a task whose turn waits for the user's word (a yes, an answer) is not at work,
     unless another agent of that turn still works - else an earlier night's job waiting for an
     approval would hold a new night off for good."""
@@ -506,15 +507,6 @@ def busy(session: Session, project_id: str, waiting: bool = False) -> str | None
             ):
                 at_work = title
                 break
-    task = backlog.doing(session, project_id)
-    waits = waiting and task is not None and at_work is None
-    if task is not None and not (
-        waits
-        and session.scalar(
-            select(Run.id).where(Run.task_id == task.id, Run.status == "waiting_approval").limit(1)
-        )
-    ):
-        return f"{task.title!r} is being worked on"
     return f"the conversation of {at_work!r} is at work" if at_work else None
 
 
@@ -1116,14 +1108,12 @@ def _close(
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
     """Away is over (why: a limit, Stop all, a failure to start): on record with why, its one
     summary in the chat it was gone from, and one notification where the app shows them on
-    the desktop. The chats' queues of To-do tasks, held meanwhile, go on. Committed."""
+    the desktop. Committed."""
     message, note = _close(session, away, why)
     session.commit()
     runner.bus.emit(away.conversation_id, None, "message.created", message_out(message))
     if note:
         send(note)
-    # (The chats' queues of To-do tasks waited while the user was away: they go on now.)
-    backlog.go_on(session, away.project_id, runner.bus, runner.start)
 
 
 def send(note: tuple) -> None:

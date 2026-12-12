@@ -20,18 +20,6 @@ export function todoLabel(task: BacklogTask, backlog: BacklogTask[]): string {
 /** The line over a story's topic in the chat. */
 export const storyDivider = (story: Pick<Story, 'title'>) => `Topic · Story · ${story.title} · 📓 notes`
 
-/** The chat's To-do queue: the task at work in it, and those waiting, in their order. */
-export function chatQueue(
-  backlog: BacklogTask[],
-  cid: string,
-): { running: BacklogTask | null; waiting: BacklogTask[] } {
-  const here = backlog.filter(one => one.conversation_id === cid)
-  return {
-    running: here.find(one => one.status === 'doing') ?? null,
-    waiting: here.filter(one => one.place != null).sort((a, b) => (a.place ?? 0) - (b.place ?? 0)),
-  }
-}
-
 /** Whether a story's every task is done - and it is not closed yet: "Story done?" is asked. */
 export const storyDone = (story: Story, backlog: BacklogTask[]) => {
   const mine = storyTasks(story.id, backlog)

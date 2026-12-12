@@ -14,8 +14,8 @@ from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo, worktrees  # noqa: F401  (a fixture)
 from tests.test_git_view import run
-from tests.test_take_in_scenarios import needs_git, root_runs
-from tests.test_todo_chat import do_in_chat, ended, snap, story, task
+from tests.test_take_in_scenarios import needs_git
+from tests.test_todo_chat import do_in_chat, ended, snap, story
 
 pytestmark = needs_git
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -80,40 +80,6 @@ def test_a_storys_tasks_go_on_on_its_branch_and_close_merges_it(make_client, rep
     assert closing["topic_id"] == snap(client, cid)["runs"][0]["topic_id"]  # (the story's topic)
 
 
-def test_a_check_that_fails_at_close_leaves_the_branch_and_its_last_task_stuck(make_client, repo):
-    # (the second task writes a test of its own that fails: the check at Close runs it)
-    failing = write("test_two.py", "def test_two():\n    assert False\n", "w2")
-    client, pid, cid, s, (t1, t2) = two_tasks(
-        make_client, repo, text("fixed"), second=failing, project=root_runs()
-    )
-    for task_id in (t1, t2):
-        client.patch(f"/api/backlog/{task_id}", json={"status": "done"})
-    client.patch(f"/api/stories/{s}", json={"closed": True})
-    until(lambda: task(client, t2)["status"] == "blocked")
-    assert "did not pass on the story's branch" in task(client, t2)["stuck"]
-    assert client.get(f"/api/projects/{pid}/stories").json()["stories"][0]["closed_at"] is None
-    (branch,) = branches(repo)
-    assert not (repo / "one.py").exists()
-    # Fix it: one more round on the story's branch, in the task's topic
-    assert client.post(f"/api/backlog/{t2}/fix", headers=OWN).status_code == 200
-    runs = ended(client, cid, 4)
-    assert runs[-1]["task_id"] == t2 and runs[-1]["topic_id"] == runs[1]["topic_id"]
-    assert branches(repo) == [branch]
-
-
-def test_a_task_of_no_story_has_a_branch_of_its_own_merged_at_its_end(make_client, repo):
-    client, _model = make_client([write("lone.py", "x\n"), text("done")])
-    pid, (a,) = setup(client, repo, "lone")
-    cid = chat_at(client, pid)
-    do_in_chat(client, pid, [a], cid)
-    (turn,) = ended(client, cid, 1)
-    assert turn["status"] == "completed", turn["error"]
-    (merge,) = snap(client, cid)["merges"]
-    assert merge["branch"]["name"].startswith("koloni/lone-") and merge["status"] == "applied"
-    assert (repo / "lone.py").read_text() == "x\n" and branches(repo) == []
-    assert task(client, a)["status"] == "review"
-
-
 def test_with_no_git_a_storys_tasks_work_in_the_project_and_close_at_once(make_client, project_dir):
     client, _model = make_client([write("one.py", "1\n"), text("one done")])
     pid, (t1,) = setup(client, project_dir, "one")
@@ -149,28 +115,6 @@ def test_a_story_whose_branch_was_deleted_by_hand_closes_all_the_same(make_clien
     client.patch(f"/api/stories/{s}", json={"closed": True})
     until(lambda: client.get(f"/api/projects/{pid}/stories").json()["stories"][0]["closed_at"])
     assert branches(repo) == [] and len(worktrees(repo)) == 1
-
-
-def test_a_lone_tasks_fix_round_goes_on_on_its_branch(make_client, repo):
-    from app.llm.model_client import ModelUnavailable
-    from tests.test_spawn import call, step
-
-    client, _model = make_client(
-        [
-            write("lone.py", "x = 1\n"),
-            ModelUnavailable("model server unreachable: refused"),
-            step(call("read_file", {"path": "lone.py"}, "r1")),
-            text("done"),
-        ]
-    )
-    pid, (a,) = setup(client, repo, "lone")
-    cid = chat_at(client, pid)
-    do_in_chat(client, pid, [a], cid)
-    runs = ended(client, cid, 2)
-    assert [r["status"] for r in runs] == ["failed", "completed"], [r["error"] for r in runs]
-    (read,) = [c for c in snap(client, cid)["tool_calls"] if c["name"] == "read_file"]
-    assert "x = 1" in (read["result"] or "")  # (its first turn's work, kept on its branch)
-    assert (repo / "lone.py").read_text() == "x = 1\n" and branches(repo) == []
 
 
 def test_the_storys_next_task_reads_what_the_one_before_left_on_its_branch(make_client, repo):

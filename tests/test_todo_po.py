@@ -63,9 +63,6 @@ def test_proposals_stored_before_0_1_14_still_show_and_are_still_the_users_to_de
     rows = {row["id"]: row for row in log(client, pid)["rows"]}
     assert rows[f"task:{added}"]["why"] == "Tests were promised."
     assert rows[f"task:{said_no}"]["why"] == "Help can wait."
-    # One the Lead added starts by nobody's word but the user's, until their OK.
-    refused = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [added]})
-    assert refused.status_code == 422, refused.text
     assert client.post(f"/api/backlog/{added}/seen").json()["po"]["seen"] is True
     # Added, turned down, and a no changed to a yes - as before.
     decide = f"/api/backlog/{proposed}/decide"

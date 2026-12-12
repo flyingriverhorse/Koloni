@@ -1390,9 +1390,9 @@ class AgentRunner(
         # agent of it changes files in the lead's one copy, kept for the user's Take in; and
         # why such a turn was cut (a limit of the night, Stop all).
         self._away_jobs: dict[str, str] = {}
-        # A To-do task's turns (`Run.task_id`) - its chat's in all but two things: it
-        # ends where nothing moves (`_arm_todo_deadline`), and it waits for its checks
-        # before its end (`_answer_waits`: a fix round is due where one failed).
+        # The turns on a task's words outside its night (`Run.task_id`, not a job: ☾ Away's Try
+        # again) - its chat's in all but two things: it ends where nothing moves
+        # (`_arm_todo_deadline`), and it waits for its checks before its end (`_answer_waits`).
         self._todo_turns: set[str] = set()
         # A job's turns whose Lead is being asked to answer for the user: until
         # it has, the job does not wait - the next one does not start beside it.
@@ -1843,8 +1843,7 @@ class AgentRunner(
             # (Only while its night runs: a turn of its chat in the morning is the user's - but the
             # going-on turn after their decisions.)
             t.job = away.job_turn(session, run)
-            # (A To-do task's own turn - its brief, its fix round - not the user's
-            # message in its chat.)
+            # (A turn on a task's words outside its night - Try again - not the user's message.)
             t.todo_turn = not t.job and run.task_id is not None
             # As the table of who uses what says it for the Lead: its tier too - in a To-do
             # task's turn too, which is its chat's.
@@ -2011,17 +2010,13 @@ class AgentRunner(
         # Where its work is, under the answer - before the turn is over, its copies kept.
         # (Not of a plan, nor a night's job: its work waits aside.)
         self._say_landed(cid, run_id, bool(t.root) and not (t.planning or t.job))
-        reviewed = self._finish(run_id, cid, status, error)
+        self._finish(run_id, cid, status, error)
         # After its end: a Stop meanwhile leaves nothing of the turn unfinished.
         try:
             await self._git_after(run_id, cid, Path(t.root) if t.root else None)
         except Exception as exc:  # (it fails nothing of the turn)
             log.warning("run %s: no look at git after it: %r", run_id, exc)
-        if status == "completed" and not t.planning:  # (a plan has found nothing out yet)
-            # After its end, which the user has seen by now: nothing waits for this.
-            for task_id in reviewed:
-                await self._assess(ctx, task_id)
-        await self._tell_budget(cid)  # after the assessments: what they cost counts too
+        await self._tell_budget(cid)
 
     # --- each sub-agent changes files in a copy of its own -------------------------------
 

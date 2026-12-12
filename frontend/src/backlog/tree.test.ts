@@ -16,7 +16,6 @@ const task = (over: Partial<BacklogTask>): BacklogTask => ({
   assessment: null,
   not_in: false,
   after: [],
-  stuck: null,
   waiting: false,
   kind: 'task',
   created_at: '2026-11-24T10:00:00Z',
@@ -81,8 +80,6 @@ test('the stories in their order - those a goal holds too (0.1.10: no goal level
 test('the filters', () => {
   expect(inFilter(task({ status: 'blocked' }), 'todo')).toBe(true)
   expect(inFilter(task({ status: 'todo' }), 'todo')).toBe(true)
-  expect(inFilter(task({ status: 'todo', place: 1 }), 'todo')).toBe(false)
-  expect(inFilter(task({ status: 'todo', place: 1 }), 'running')).toBe(true)
   expect(inFilter(task({ status: 'review' }), 'running')).toBe(true)
   expect(inFilter(task({ status: 'doing' }), 'running')).toBe(true)
   expect(inFilter(task({ status: 'done' }), 'done')).toBe(true)

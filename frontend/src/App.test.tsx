@@ -84,7 +84,6 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
       held: false,
       since: null,
       running: 0,
-      backlogs: [],
       nights: [],
       stopped: [],
       stopping: 0,
@@ -1058,7 +1057,6 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
     assessment: null,
     not_in: false,
     after: [],
-    stuck: 'two tests fail',
     waiting: false,
     kind: 'task',
     created_at: '2026-10-05T10:00:00Z',
@@ -1079,7 +1077,9 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
   expect(screen.getByRole('tab', { name: 'To-do · 1' })).toHaveAttribute('aria-selected', 'true')
   await vi.waitFor(() => expect(within(panel).getByRole('button', { name: 'Fix the login' })).toHaveFocus())
   // Its card says how it stands, in a word beside its cell.
-  expect(screen.getByRole('button', { name: 'Without a story: 0 of 1 done' })).toHaveTextContent('Fix the login: stuck')
+  expect(screen.getByRole('button', { name: 'Without a story: 0 of 1 done' })).toHaveTextContent(
+    'Fix the login: blocked',
+  )
 })
 
 test('To-do asked at a task opens there once: Work opened again from the rail is on its To-do, as any', async () => {
@@ -1097,7 +1097,6 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
     assessment: null,
     not_in: false,
     after: [],
-    stuck: null,
     waiting: false,
     kind: 'task',
     created_at: '2026-10-05T10:00:00Z',

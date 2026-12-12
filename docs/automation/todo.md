@@ -2,7 +2,7 @@
 
 To-do holds a project's tasks, in your order: a **story** holds the **tasks** and **bugs** that go on
 together (see [Stories](#goals-and-stories)). Ticked tasks run in a chat you give them to, one by one;
-you decide when each is done (see [Doing tasks in a chat](#doing-tasks-in-a-chat)).
+you decide when each is done (see [Working through To-do](#working-through-to-do)).
 
 Since 0.1.10 To-do is a tab of the [Work](../use/ready.md#the-page) page, beside **Ready for you** -
 what was done and what waits for your word - so the morning's report, the decisions that wait and your
@@ -70,7 +70,7 @@ change them, then press **Add to To-do**.
 
 When work is left over at the end of a turn, the Orchestrator adds it with `add_task` (its tool's
 description tells it to): it is on To-do at once, to do, and runs only once you give it to a chat
-([Doing tasks in a chat](#doing-tasks-in-a-chat)). Delete what you do not want. No separate request is
+([Working through To-do](#working-through-to-do)). Delete what you do not want. No separate request is
 made after a turn. Each task added, and each change, is a row of **Decided for you** on Work's
 [Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
 **The task** to find it here.
@@ -88,19 +88,18 @@ The Orchestrator changes a task's title, detail, what makes it done, priority, k
 blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
 why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Done**
 and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
-task queued to wait for it does not start, and its row says so (*Add a test waits for your Done*), until
-you press **Done** - it is your done then - or set it done yourself; **Reopen** puts it back to to do.
+task that waits for it still says so (*Add a test waits for your Done*) until you press **Done** - it is
+your done then - or set it done yourself; **Reopen** puts it back to to do.
 Where that task's work still waits for your **Take in**, its row says "its work is not in the project
 yet" beside **Done**.
 Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
 under Decided for you shows the one before ("was: …").
 
-It cannot change the words - title, detail, what makes it done - of a task queued in a chat, being worked
-on, or a job of a night under way: that work is given them, so it is told to ask you instead. Nor can it
-change the status of a task you marked done or of a night's job while the night runs, set one doing or
-done? (KOLONİ sets those as a task is worked on), start a task, queue it, or give it to a night; a task it
-marks done or blocked leaves its chat's queue. A task you wrote whose words an agent changed since is no
-longer handed to its chat as "written by you": its brief, and `read_backlog`, say an agent changed them,
+It cannot change the words - title, detail, what makes it done - of a job of a night under way: that
+work is given them, so it is told to ask you instead. Nor can it change the status of a task you marked
+done or of a night's job while the night runs, set one done? (KOLONİ sets that as a night's job ends), or
+give it to a night; **doing** starts nothing. A task you wrote whose words an agent changed since is no
+longer handed on as "written by you": a night's brief, and `read_backlog`, say an agent changed them,
 and a night's push never takes them as your word for it. An agent's assessment that reads like orders
 is not kept, and the chat warns you. Reading the list, it
 can ask for the open tasks only, one status, or one story.
@@ -159,7 +158,7 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 *To-do's cards, on Work's To-do tab.*
 
-![A story opened over To-do's cards, from the right: its state, its notebook with who wrote each note and when, its two tasks with one ticked, and under them "1 selected · Do in chat"](../images/todo-tree.png)
+![A story opened over To-do's cards, from the right: its state, its notebook with who wrote each note and when, and its two tasks](../images/todo-tree.png)
 
 *A story's panel: its notebook, its buttons and its tasks.*
 
@@ -222,88 +221,21 @@ In a story's panel, tasks are listed by priority, then in your order. Drag a tas
 move down. The **⋯** menu also has **Edit**, **Waits for** ("it starts once these are done") and
 **Delete**.
 
-A task's state shows as a tag, such as queued, running, "needs you", "needs you · Take in", stuck, or
-done.
+A task's state shows as a tag, such as running, "needs you", "needs you · Take in", blocked, or done.
 
-## Doing tasks in a chat
+## Working through To-do
 
-Open a story and tick the tasks you want done - **Tick its open tasks** ticks them all - and the bar under
-them says "N selected · **Do in chat** ▾". Ticks stay while you open another card: tasks of two stories go
-to a chat together. Its menu gives them to **This chat - "…"** (the chat you have open, when
-it is a chat of this project) or to **A new chat**, named by the first of them. "Each story goes into its
-own topic; a task without a story gets a topic of its own. They wait in the chat's queue." KOLONİ checks
-your ticks as they stand when you press it: a task done meanwhile, one waiting in another chat's queue,
-a proposal, one the Orchestrator added for you that waits for your **OK**, a night's job or a task of
-another project is refused, and so is a story's task while another task of that story waits or works in
-another chat ("do the story there") - then nothing is queued. Over KOLONİ's monthly budget nothing
-is queued either. **A new chat** starts at Ask before changes, whatever Settings say - KOLONİ opened it, not you; its
-Plan first and model are those of Settings › How agents work ›
-[A new chat starts with](../settings.md#a-new-chat-starts-with). A task's own turn is never a plan turn.
+Nothing on To-do starts by itself. To have tasks done, say so in a chat - "work through the login
+story", "do the two bugs on To-do" - and the Orchestrator does them as it does any message: it reads the
+list with `read_backlog` (each task's id, status, what makes it done and the tasks not done it waits for),
+opens agents as it sees fit, and they go on in the background after its answer; their report wakes a new
+answer ([Agents that go on](../use/chat.md)). It marks the task it works on **doing** with
+`change_task` - that links the task to the chat and starts nothing - and marks it **done** with its
+evidence once it is. You decide when each is done (**Done**, **Reopen**).
 
-![A new chat running a story's tasks: each task's message "From To-do · task 2 / 3" with its title and the brief folded under, the Orchestrator's answer, and a "Done?" card with Yes, done and Not yet](../images/todo-in-chat.png)
-
-*A story given to a new chat: each task as itself, and "Done?" under it.*
-
-The chat runs them one by one. Above its message box, **N wait** lists the queue - the task at work
-"· running", each waiting one with **Remove** (back to To-do) - and "+ your message goes first when you
-send one": a message of yours goes before the next task, and goes on in the topic you were last in. A
-task that waits for others (**⋯** → **Waits for**) is passed over until they are done; the next ready
-task goes first.
-
-A task's turn is an ordinary turn of that chat: at the chat's level, on the chat's model (Claude Code and
-the other CLIs included), and what needs your word asks on its cards there. Its first message is the
-task - in the chat as **From To-do · task 2 / 3**, its title and what makes it done, the whole brief folded
-under. A story's tasks go on in one topic - a line **Topic · Story · … · 📓 notes** over it, its 📓 a
-button that opens the story's [notebook](#the-storys-notebook) once the notebook has a note - so the
-Orchestrator and a CLI that goes on in its session remember the task before; after a task that ended badly, or a day later, the story's next task
-starts in a new topic, told the story so far ([A story's session](#a-storys-session)). A task of no story
-has a topic of its own; given to a chat again, it starts in a new one - only a fix round, or a turn Stop
-everything cut, goes on in the topic it had.
-
-"A task not finished gets one fix round; still not, it is stuck and the next goes on." Under a task's last
-turn the chat asks:
-
-- **Done? - "…"**, with the Scout's view if a fast model wrote one: **Yes, done** or **Not yet** (back to
-  To-do).
-- **Stuck - "…"**, with why: **Fix it** (one more round in its topic), **Open it in To-do**, or **Leave
-  it** (the card folds to one line).
-- **Story done? - "…"**, once every task of a story is done: **Close the story** or **Add a task** (it joins
-  the story and this chat's queue).
-
-A task's turn works as long as it makes progress. Once nothing has moved for Settings › Limits and money › More limits ›
-**Stuck after this many minutes with no progress** (30 unless you change it) - no file of the turn
-changed, no agent finished its work, no failing command passed - it stops, its work kept, and counts
-as not finished: its fix round comes, then it is stuck and the next task goes on. The same happens,
-as a last resort, after **An unattended turn runs at most (hours)** (8 unless you change it; empty:
-no limit). A task's turn also waits for its checks before it ends, so a check that failed gives it its
-fix round.
-
-**Stop** on a task's turn, a restart of KOLONİ, KOLONİ's monthly budget, a task's turn stopped by
-the token limit or its provider's limit, or archiving the chat stops the queue: the task and
-those waiting go back to To-do, and one line in the chat says why ("The To-do queue stopped: …").
-**Stop everything** and **☾ Away** only hold it: the stopped task goes back to the head of the queue, and
-**Resume** - or your coming back - goes on.
-
-### A story's session
-
-A story's tasks go on in one topic of the chat they run in: its Orchestrator sees the turns of the task
-before, and on Claude Code goes on in the same session. The next task starts a new topic of the story -
-a new session - instead where:
-
-- a task of it got **stuck**, or went back to To-do (**Not yet**, **Stop**), so its wrong guess is not
-  carried on - that task too, given to the chat again, starts there. A turn **Stop everything** cut is
-  held, not judged: at **Resume** it goes on in its topic;
-- a **day** has passed since its last turn there.
-
-A session's size starts no new topic: Claude Code compacts its own session, and Copilot's and Codex's
-are bound by KOLONİ already, at 75% (by default) of their window
-([Going on from the last turn](../models/setup-cli.md#going-on-from-the-last-turn)).
-
-The first task in the new topic is told the story so far - KOLONİ's own record of each earlier task and
-how it stands, and the files their turns changed - with the notebook. This is decided as each task
-starts: a **Not yet** on a task while the next one works moves only the ones after it. Any turn's
-Orchestrator is told the names of the chat's other topics, with how a story's or a To-do task's stands:
-*(done)*, *(done?)* or *(stuck)*.
+A task's row links to the chat that works on it. **Stop everything** stops that work as any other.
+Before 0.1.14 the page had **Do in chat**, a queue above the message box and **Fix it** on a stuck task;
+they are gone: a task an older version left queued or doing simply sits on the list.
 
 ### A story's branch
 

@@ -14,11 +14,10 @@ from sqlalchemy import select
 
 from app import agent
 from app.db.models import BacklogTask, Project, Run, Story, Topic, now
-from app.llm.model_client import ModelUnavailable
 from app.todo import backlog, stories
 from tests.conftest import scaled
 from tests.test_agent_writes import edit, wait_status
-from tests.test_backlog import run_todo, setup
+from tests.test_backlog import night_task, run_todo, setup
 from tests.test_chat_flow import text
 from tests.test_topic_scenarios import ORIGIN, sent_to, turn
 
@@ -167,7 +166,8 @@ def test_a_tasks_end_writes_its_result_and_files_in_the_notebook(
         "Story note: result: a fourth"
     )
     client, _model = make_client([edit(), text(answer)])
-    pid, sid, _tid = story_task(client, project_dir, "greeting")
+    pid, sid, tid = story_task(client, project_dir, "greeting")
+    night_task(client, pid, tid)  # (a night's job's turn: only its end moves a task)
     cid = run_todo(client, pid)["conversation_id"]
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     client.post(f"/api/file-changes/{change['id']}/approve")
@@ -179,30 +179,6 @@ def test_a_tasks_end_writes_its_result_and_files_in_the_notebook(
         ("question", "and in Turkish?", "Orchestrator"),
         ("file", "hello.py", "Orchestrator"),
     ]
-
-
-def test_every_task_brief_and_fix_round_carry_the_notebook_as_data(make_client, project_dir):
-    client, _model = make_client(
-        [ModelUnavailable("model server unreachable: refused"), text("ok")]
-    )
-    pid, sid, tid = story_task(client, project_dir, "one", [("decision", 'use "utf-8"')])
-    cid = run_todo(client, pid)["conversation_id"]
-    until(lambda: client.get(f"/api/projects/{pid}/backlog").json()[0]["status"] == "review")
-    first, fix = said(client, cid)
-    for message in (first, fix):
-        assert f'{stories.NOTEBOOK}\n- decision (an agent\'s): "use \\"utf-8\\""' in message
-        assert stories.SAY_STORY_NOTE in message
-    assert backlog.SAY_NOT_FINISHED in first and fix.startswith("KOLONİ: this task is not finished")
-    # the fix round is given how its turn before ended
-    assert "- result (KOLONİ's): \"“one” — not finished: model server unreachable" in fix, fix
-    # 0.1.10: a task of no story is told of its own notebook - empty here
-    with db(client) as session:
-        task = session.get_one(BacklogTask, tid)
-        task.story_id = None
-        assert stories.brief(session, task, None) == stories.SAY_TASK_NOTE
-        assert backlog.fix_message(session, task, "why.") == (
-            backlog.FIX.format(why="why") + "\n\n" + stories.SAY_TASK_NOTE
-        )
 
 
 def test_the_users_own_turn_in_a_story_topic_gets_the_notebook_in_its_instructions(

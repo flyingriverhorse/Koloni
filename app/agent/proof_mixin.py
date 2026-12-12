@@ -849,15 +849,14 @@ class ProofMixin:
 
     def _answer_waits(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether somebody is there waiting for the answer: a turn the user watches - not an Away
-        job, nor a To-do task's turn: its end needs what its checks found (a fix round is due
-        where one failed, `backlog.not_finished`), so it waits for them."""
+        job, nor a turn on a task's words outside its night (Try again): it waits for its
+        checks."""
         return ctx.run_id not in self._away_jobs and ctx.run_id not in self._todo_turns
 
     def _away_now(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the user is away from this turn: an Away job. (A chat's queue of To-do tasks
-        waits while Away runs: `backlog.go_on`.)
-        shortcut: Away is the one sign of absence KOLONİ has - a chat's queue going on while the
-        user only walked off counts as watched; keep a presence beat if that is met."""
+        """Whether the user is away from this turn: an Away job.
+        shortcut: Away is the one sign of absence KOLONİ has; keep a presence beat if one is
+        missed."""
         return ctx.run_id in self._away_jobs
 
     def _runs_unasked(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:

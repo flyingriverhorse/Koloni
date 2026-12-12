@@ -7,7 +7,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AppSettings, Conversation, PermissionMode, Provider, Run } from '../api/types'
 import { ChatPanel } from '../chat/ChatPanel'
-import { addToStory, doInChat, fixTask } from '../chat/todoActions'
 import { appSettings, conversation } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
@@ -727,25 +726,6 @@ test('a decision on a turn carries the level the box shows only where that turn 
   expect(approved).toEqual(['auto_edit', undefined])
 })
 
-test('a To-do card’s Fix it and Add a task in the open chat carry the level its box shows; in another chat, none', async () => {
-  chatAt('A', 'auto_edit')
-  await open('A')
-  await fixTask('t', 'A')
-  await addToStory('s', 'greet', 'A')
-  await fixTask('t', 'B')
-  const bodies = asked.filter(([request]) => /\/fix$|do-in-chat$/.test(request)).map(([, body]) => body?.shown_level)
-  expect(bodies).toEqual(['auto_edit', 'auto_edit', undefined])
-})
-
-test('To-do’s Do in chat into this chat carries the level the page holds for it; into a new chat, none', async () => {
-  chatAt('A', 'auto_edit')
-  await open('A')
-  await doInChat(['t'], 'A')
-  await doInChat(['t'], null)
-  const bodies = asked.filter(([request]) => request.endsWith('/do-in-chat')).map(([, body]) => body?.shown_level)
-  expect(bodies).toEqual(['auto_edit', undefined])
-})
-
 test('a plan approved in a chat raised elsewhere is refused, the chat is read again, and the next approve carries its level and goes', async () => {
   chatAt('A', 'ask')
   ranIn.set('r', 'A')
@@ -756,15 +736,4 @@ test('a plan approved in a chat raised elsewhere is refused, the chat is read ag
   await act(() => useApp.getState().decidePlan('r', 'approve'))
   const approved = asked.filter(([request]) => request.endsWith('/plan/approve')).map(([, body]) => body?.shown_level)
   expect(approved).toEqual(['ask', 'full_auto'])
-})
-
-test('Add a task refused (the chat above the level shown) leaves no task behind; the retry makes one', async () => {
-  chatAt('A', 'ask')
-  await open('A')
-  chatAt('A', 'full_auto')
-  await expect(addToStory('s', 'greet', 'A')).rejects.toThrow(above('full_auto', 'ask'))
-  expect(tasks).toEqual([])
-  await waitFor(() => expect(useApp.getState().conv?.conversation.permission_mode).toBe('full_auto'))
-  await addToStory('s', 'greet', 'A')
-  expect(tasks).toHaveLength(1)
 })

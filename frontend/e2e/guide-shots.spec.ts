@@ -295,58 +295,14 @@ test('the To-do tree', async ({ page }) => {
     await expect(half.getByRole('button', { name: 'Login works on mobile: 2 of 2 done' })).toBeVisible()
     // (0.1.10: Work's To-do tab - the stories' cards, the rough note and what the cells mean.)
     await picture(page, 'ready-todo')
-    // (A story opened: its panel over To-do - its facts, its notebook, its tasks; one ticked, the dock says what Do in
-    // chat does.)
-    const panel = await story(page, 'Password reset')
-    await panel.getByRole('checkbox', { name: 'Tick Rate-limit the reset form' }).check()
-    await expect(panel.getByRole('region', { name: 'Selected tasks' })).toContainText('1 selected')
+    // (A story opened: its panel over To-do - its facts, its notebook, its tasks.)
+    await story(page, 'Password reset')
     await picture(page, 'todo-tree')
   } finally {
     // (Gone again, whatever happened: the pictures after it show their own To-do.)
     for (const id of added.task_ids) await page.request.delete(`/api/backlog/${id}`, { headers: OWN })
     for (const id of [login, reset]) await page.request.delete(`/api/stories/${id}`, { headers: OWN })
     await page.request.delete(`/api/goals/${added.goal_id}`, { headers: OWN })
-  }
-})
-
-test('To-do in a chat', async ({ page }) => {
-  await openFreshConversation(page)
-  const pid = await e2eProject(page)
-  const tree = {
-    stories: [
-      {
-        title: 'Two-step sign-in',
-        notes: [],
-        tasks: [
-          { title: 'Send a code by mail', criteria: 'a six-digit code is mailed, valid for ten minutes' },
-          { title: 'Check the code on sign-in' },
-          { title: 'Turn it on in Settings' },
-        ],
-      },
-    ],
-    tasks: [],
-  }
-  const added = await (
-    await page.request.post(`/api/projects/${pid}/backlog/tree`, { headers: OWN, data: tree })
-  ).json()
-  try {
-    await todo(page)
-    const panel = await story(page, 'Two-step sign-in')
-    await panel.getByRole('checkbox', { name: 'Tick the story Two-step sign-in' }).check()
-    await panel
-      .getByRole('region', { name: 'Selected tasks' })
-      .getByRole('button', { name: /Do in chat/ })
-      .click()
-    await page.getByRole('menuitem', { name: 'A new chat' }).click()
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.getByRole('group', { name: 'Done? — “Send a code by mail”' })).toBeVisible({ timeout: 20_000 })
-    await expect(chat.getByRole('group', { name: 'Done? — “Turn it on in Settings”' })).toBeVisible({
-      timeout: 20_000,
-    })
-    await picture(page, 'todo-in-chat')
-  } finally {
-    for (const id of added.task_ids) await page.request.delete(`/api/backlog/${id}`, { headers: OWN })
-    for (const id of added.story_ids) await page.request.delete(`/api/stories/${id}`, { headers: OWN })
   }
 })
 
@@ -419,65 +375,6 @@ test('the Project page, opened by ⚙ beside the folder button', async ({ page }
   await picture(page, 'project-page')
   await closeProjectPage(page)
 })
-
-test('a story’s strip and notebook', async ({ page }) => {
-  await openFreshConversation(page)
-  const pid = await e2eProject(page)
-  const tree = {
-    stories: [
-      {
-        title: 'Two-step sign-in',
-        notes: ['Codes go by mail, not SMS.'],
-        tasks: [
-          { title: 'Send a code by mail', criteria: 'a six-digit code is mailed, valid for ten minutes' },
-          { title: 'Check the code on sign-in' },
-          { title: 'Turn it on in Settings' },
-        ],
-      },
-    ],
-    tasks: [],
-  }
-  const added = await (
-    await page.request.post(`/api/projects/${pid}/backlog/tree`, { headers: OWN, data: tree })
-  ).json()
-  try {
-    // (The two after the first wait for it: once it waits at "done?", the strip says the next.)
-    const [first, ...later] = added.task_ids
-    for (const id of later) await page.request.patch(`/api/backlog/${id}`, { headers: OWN, data: { after: [first] } })
-    await todo(page)
-    const panel = await story(page, 'Two-step sign-in')
-    await panel.getByRole('checkbox', { name: 'Tick the story Two-step sign-in' }).check()
-    await panel
-      .getByRole('region', { name: 'Selected tasks' })
-      .getByRole('button', { name: /Do in chat/ })
-      .click()
-    await page.getByRole('menuitem', { name: 'A new chat' }).click()
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.getByRole('group', { name: 'Done? — “Send a code by mail”' })).toBeVisible({ timeout: 20_000 })
-    const strip = page.getByRole('region', { name: 'Story' })
-    await expect(strip).toHaveText('Story · Two-step sign-in · 2 / 3 · next: Turn it on in Settings · 📓 notes', {
-      timeout: 20_000,
-    })
-    await strip.getByRole('button', { name: 'notes' }).click()
-    await expect(page.getByRole('dialog', { name: 'Notebook of Two-step sign-in' })).toContainText(
-      '“Send a code by mail” — done?',
-    )
-    await picture(page, 'story-notebook')
-  } finally {
-    for (const id of added.task_ids) await page.request.delete(`/api/backlog/${id}`, { headers: OWN })
-    for (const id of added.story_ids) await page.request.delete(`/api/stories/${id}`, { headers: OWN })
-  }
-})
-
-/** Everything in effect or waiting goes to Past, and your words are emptied: the pictures after start from an empty memory. */
-async function clearMemory(request: APIRequestContext, pid: string) {
-  const memory = await (await request.get(`/api/projects/${pid}/memory`)).json()
-  for (const one of [...memory.proposals, ...memory.core, ...memory.journal] as { id: string }[])
-    await request.post(`/api/memory/${one.id}/reject`, { headers: OWN })
-  await request.put(`/api/projects/${pid}/rules`, { headers: OWN, data: { rules: '' } })
-  await request.put(`/api/projects/${pid}/project-notes`, { headers: OWN, data: { text: '' } })
-  await request.put('/api/preferences', { headers: OWN, data: { text: '' } })
-}
 
 test('the Memory page as cells', async ({ page, request }) => {
   await openFreshConversation(page)

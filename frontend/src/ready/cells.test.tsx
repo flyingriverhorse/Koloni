@@ -21,8 +21,7 @@ test('a task stands as its row says it; a night job as its lane does', () => {
   expect(taskStands(task({ status: 'review', not_in: true }))).toEqual(['yours', 'waits for Take in'])
   expect(taskStands(task({ status: 'doing' }))).toEqual(['running', 'at work'])
   expect(taskStands(task({ status: 'doing', waiting: true }))).toEqual(['yours', 'waits for you'])
-  expect(taskStands(task({ status: 'blocked', stuck: 'tests fail' }))).toEqual(['stuck', 'stuck'])
-  expect(taskStands(task({ place: 2 }))).toEqual(['queued', 'queued'])
+  expect(taskStands(task({ status: 'blocked' }))).toEqual(['stuck', 'blocked'])
   expect(taskStands(task({}))).toEqual(['queued', 'to do'])
   const job = (state: AwayJob['state']) => jobStands({ state } as AwayJob)
   expect(['done', 'working', 'waits', 'failed', 'stopped', 'next'].map(one => job(one as AwayJob['state']))).toEqual([

@@ -10,7 +10,6 @@ const calm: Hold = {
   held: false,
   since: null,
   running: 3,
-  backlogs: ['shop'],
   nights: ['shop'],
   stopped: [],
   stopping: 0,
@@ -57,7 +56,7 @@ test('Stop everything asks first, saying what runs and what will be held - and C
   await userEvent.click(await screen.findByRole('button', { name: 'Stop everything' }))
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
   expect(ask).toHaveTextContent(
-    '3 turns running in your chats will stop. 1 project’s To-do queue and 1 project working while you’re away are held until you resume.',
+    '3 turns running in your chats will stop. 1 project working while you’re away is held until you resume.',
   )
   expect(ask).toHaveTextContent('Your own messages still run')
   await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }))
@@ -79,9 +78,6 @@ test('once confirmed it lists what stopped and what is held; the bar says Held, 
       .getAllByRole('listitem')
       .map(li => li.textContent),
   ).toEqual(['Fix the tests · 2 turns', 'Nightly look'])
-  expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent(
-    'To-do queue of shop: its next task waits',
-  )
   expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent(
     'While you’re away · shop: its next job waits',
   )
@@ -202,7 +198,7 @@ test('a turn slow to stop is said to be stopping, not left out; the button says 
 
 test('held with nothing stopped, and not held with nothing running, say so; a refusal is said', async () => {
   const since = new Date('2026-10-27T09:30:00Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  serve({ ...held, backlogs: [], nights: [], stopped: [], stays_stopped: null }, [])
+  serve({ ...held, nights: [], stopped: [], stays_stopped: null }, [])
   const { unmount } = render(<HoldStatus every={60_000} onOpen={() => {}} />)
   const bar = await screen.findByRole('button', { name: 'Held · Resume' })
   expect(bar).toHaveClass('btn hold-held')
@@ -225,10 +221,10 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   render(<HoldStatus every={60_000} onOpen={() => {}} />)
   const stop = await screen.findByRole('button', { name: 'Stop everything' })
   expect(stop).toHaveAttribute('class', 'btn')
-  expect(stop).toHaveAttribute('title', 'Stop every turn in every chat, and hold To-do queues')
+  expect(stop).toHaveAttribute('title', 'Stop every turn in every chat, and hold what starts by itself')
   await userEvent.click(stop)
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
-  expect(ask).toHaveTextContent('No turn is running now. To-do queues are held until you resume.')
+  expect(ask).toHaveTextContent('No turn is running now. What starts by itself is held until you resume.')
   await userEvent.click(within(ask).getByRole('button', { name: 'Stop everything' }))
   expect(await within(ask).findByRole('alert')).toHaveTextContent(/^the server is busy$/)
 })

@@ -23,7 +23,6 @@ def t(status: str, place: int | None = None) -> BacklogTask:
 def test_a_storys_state_comes_from_its_tasks():
     assert story_state(story(), []) == "todo"
     assert story_state(story(), [t("done"), t("doing")]) == "running"
-    assert story_state(story(), [t("todo", place=1)]) == "running"
     assert story_state(story(), [t("done"), t("blocked")]) == "stuck"
     assert story_state(story(), [t("done"), t("done")]) == "done?"
     assert story_state(story(closed=True), [t("todo")]) == "done"

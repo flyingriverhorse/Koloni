@@ -662,7 +662,7 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
         f"/api/projects/{pid}/backlog", json={"title": "export"}, headers=OWN
     ).json()["id"]
     client.headers.update(OWN)
-    assert do_in_chat(client, pid, [task_id], cid).status_code == 200
+    do_in_chat(client, pid, [task_id], cid)
     asked = card(client, cid)
     ended(client, cid, 1)
     # (the Scout's look at the task after it is its own request)
