@@ -143,19 +143,24 @@ def test_undo_of_a_moved_branchs_turn_says_so_and_leaves_the_branch(
     assert any("moved since" in one["why"] for one in done.json()["skip"])
 
 
-def test_a_moved_tip_with_no_check_closes_take_in_on_the_same_answers_second_call(
+def test_a_moved_tip_with_no_check_wants_a_reason_on_the_same_answers_second_call(
     make_client, wait_run, project_dir
 ):
-    """rev-d2 a1: the second take_in merged a tip nothing ran on."""
-    from app.agent.take_in_texts import NOT_ON_THIS_TIP, UNCHECKED
+    """rev-d2 a1: the second take_in merged a tip nothing ran on. Since S1 such a tip - its tests
+    not run on what it holds - goes in only with the Orchestrator's reason, on its card."""
+    from app.agent.take_in_texts import NEEDS_WHY, NOT_ON_THIS_TIP
 
-    client, cid, _run, _merge, _sha = moved_card(make_client, wait_run, project_dir)
+    client, cid, _run, merge, _sha = moved_card(make_client, wait_run, project_dir)
     model = model_of(client)
-    model.by_agent["Lead"] += [take(said="merge", id="ta"), take(said="merge", id="tb"), text("x")]
+    model.by_agent["Lead"] += [take(said="merge", id="ta"), take(said="merge", id="tb")]
+    model.by_agent["Lead"] += [take(id="tc", although="the later commit is mine"), text("x")]
     again(client, cid, "merge it", wait_run)
     assert "moved since" in result_of(model, "ta")
-    assert result_of(model, "tb") == WAITS.format(why=UNCHECKED.format(tests=NOT_ON_THIS_TIP))
-    assert line(project_dir) == "two"
+    assert result_of(model, "tb") == NEEDS_WHY.format(tests=NOT_ON_THIS_TIP)
+    assert result_of(model, "tc").startswith("MERGED "), result_of(model, "tc")
+    assert line(project_dir) == "TWO-agent"
+    (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
+    assert card["taken"]["tests"] == "not_run" and card["check"]["note"] == NOT_ON_THIS_TIP
 
 
 @pytest.mark.parametrize("how", ["click", "take_in"])
@@ -347,7 +352,7 @@ def test_after_a_go_on_the_held_file_stays_held_and_take_in_never_brings_it(
     (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
     assert {f["path"]: f["state"] for f in card["files"]}["cfg.txt"] == "refused"
     assert not tip_holds_token(project_dir)
-    model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
+    model.by_agent["Lead"] += [take(said="take it in", id="tk", although="it is done"), text("x")]
     again(client, cid, "take it in", wait_run)
     assert not (project_dir / "cfg.txt").exists()
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
@@ -409,7 +414,8 @@ def test_after_a_restart_a_held_secret_is_never_take_ins_and_the_click_is_told_o
 
     client, cid, _run, merge = secret_card(make_client, wait_run, project_dir)
     client.__exit__(None, None, None)
-    client, model = make_client({"Lead": [take(said="merge", id="tg"), text("x")]})
+    reason = "it is only a config line"  # (a reason never opens a card that held a secret back)
+    client, model = make_client({"Lead": [take(said="merge", id="tg", although=reason), text("x")]})
     client.headers["Origin"] = ORIGIN
     again(client, cid, "merge it", wait_run)
     assert result_of(model, "tg") == WAITS.format(why=HELD_THEIRS.format(n=1))
@@ -550,7 +556,11 @@ def test_a_card_that_held_anything_back_is_never_take_ins_even_after_a_go_on(
     client, cid, _run, _merge = secret_card(make_client, wait_run, project_dir, more)
     model = model_of(client)
     go_on = step(call("message_agent", {"to": "Coder", "message": "one more file"}, "m"))
-    model.by_agent["Lead"] += [go_on, take(said="take it in", id="tk"), text("x")]
+    model.by_agent["Lead"] += [
+        go_on,
+        take(said="take it in", id="tk", although="it is done"),
+        text("x"),
+    ]
     again(client, cid, "one more file, then take it in", wait_run)
     assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1))
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
@@ -694,7 +704,10 @@ def test_a_secret_given_while_it_worked_makes_the_card_the_users_though_nothing_
     client.__exit__(None, None, None)
     go_on = step(call("message_agent", {"to": "Coder", "message": "one more file"}, "m"))
     client, model = make_client(
-        {"Lead": [go_on, take(said="take it in", id="tk"), text("x")], "Coder": coder[2:]}
+        {
+            "Lead": [go_on, take(said="take it in", id="tk", although="it is done"), text("x")],
+            "Coder": coder[2:],
+        }
     )
     client.headers["Origin"] = ORIGIN
     again(client, cid, "one more file, then take it in", wait_run)
@@ -707,7 +720,7 @@ def test_a_branch_moved_found_by_discard_is_not_run_on_this_tip_and_closed_to_ta
 ):
     """The addendum: Discard stored the new tip before comparing, so the moved card kept its old
     check and stayed open to take_in - commits nobody was shown."""
-    from app.agent.take_in_texts import NOT_ON_THIS_TIP, UNCHECKED
+    from app.agent.take_in_texts import NEEDS_WHY, NOT_ON_THIS_TIP
 
     client, cid, _run, merge, _sha = moved_card(make_client, wait_run, project_dir)
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
@@ -716,7 +729,7 @@ def test_a_branch_moved_found_by_discard_is_not_run_on_this_tip_and_closed_to_ta
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="merge", id="tm"), text("x")]
     again(client, cid, "merge it", wait_run)
-    assert result_of(model, "tm") == WAITS.format(why=UNCHECKED.format(tests=NOT_ON_THIS_TIP))
+    assert result_of(model, "tm") == NEEDS_WHY.format(tests=NOT_ON_THIS_TIP)
     assert line(project_dir) == "two"
 
 
@@ -760,7 +773,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     model.by_agent["Lead"] += [go_on, text("ok")]
     model.by_agent["Coder"] += [step(edit("three", "THREE-agent", id="e2")), text("done again")]
     again(client, cid_a, "more", wait_run)
-    model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
+    model.by_agent["Lead"] += [take(said="take it in", id="tk", although="it is done"), text("x")]
     again(client, cid_a, "take it in", wait_run)
     assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1))
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
@@ -780,7 +793,7 @@ def test_a_value_given_as_a_secret_in_a_later_turn_is_looked_for_in_the_step(
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
     runner, model, gate = client.app.state.runner, model_of(client), Gate()
-    lead = [gate.step(take(said="take it in", id="tk")), text("x")]
+    lead = [gate.step(take(said="take it in", id="tk", although="it is done")), text("x")]
     model.by_agent["Lead"] += lead if how == "take_in" else [gate.step(text("thinking"))]
     run2 = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"][
         "id"

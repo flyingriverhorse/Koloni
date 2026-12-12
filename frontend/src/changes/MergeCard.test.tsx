@@ -971,3 +971,18 @@ test('0.1.14: work the Orchestrator took in says so, with your words as text', (
   )
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toContain('on its own judgement')
 })
+
+test('0.1.14 S1: red work the Orchestrator took in says its tests and its reason, as text', () => {
+  const although = '<i>the old test asks for the old case</i>'
+  const red = { waits: false, by: 'orchestrator' as const, said: null, tests: 'failed' as const, although }
+  render(<MergeCard merge={merge({ status: 'applied', taken: red })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    `Taken in by the Orchestrator although its tests failed · it said: '${although}'`,
+  )
+  cleanup()
+  const quoted = { ...red, tests: 'not_run' as const, said: 'al' }
+  render(<MergeCard merge={merge({ status: 'applied', taken: quoted })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    `Taken in by the Orchestrator although its tests did not run · it said: '${although}' · it quoted: 'al'`,
+  )
+})

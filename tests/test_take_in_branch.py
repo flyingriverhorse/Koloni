@@ -499,7 +499,7 @@ def test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click
 
     bare, log = github
     client, cid, run_id = pull_request_project(
-        make_client, repo, [take(id="t")], finish_way="pull_request"
+        make_client, repo, [take(id="t", although="the user wants it")], finish_way="pull_request"
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)  # (at Full auto: nothing opened unasked)
     (merge,) = snap["merges"]
@@ -523,7 +523,8 @@ def test_a_card_that_asks_the_way_is_not_take_ins_and_the_users_choice_is_kept(
 ):
     from app.agent.take_in_texts import WAY_THEIRS
 
-    client, cid, run_id = pull_request_project(make_client, repo, [take(id="t")])
+    lead = [take(id="t", although="the user wants it")]  # (a reason opens no way)
+    client, cid, run_id = pull_request_project(make_client, repo, lead)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["branch"]["ask_way"]
@@ -580,7 +581,7 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
 ):
     """d_q/q2: a Stop before the agent's own tests ran read as "no tests of its own"."""
     from app.agent import AgentRunner
-    from app.agent.take_in_texts import STOPPED_BEFORE_TESTS, UNCHECKED
+    from app.agent.take_in_texts import NEEDS_WHY, STOPPED_BEFORE_TESTS
     from tests.test_take_in_scenarios import own_test, root_runs, start
     from tests.test_take_in_tool import SPAWN
 
@@ -604,7 +605,7 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
     model = model_of(client)
     model.by_agent["Lead"] = [take(id="t9", said="take it in"), text("x")]  # (its rest unused)
     again(client, cid, "take Coder's work in", wait_run)
-    assert result_of(model, "t9") == WAITS.format(why=UNCHECKED.format(tests=STOPPED_BEFORE_TESTS))
+    assert result_of(model, "t9") == NEEDS_WHY.format(tests=STOPPED_BEFORE_TESTS)
     assert lines(project_dir)[1] == "two"
 
 

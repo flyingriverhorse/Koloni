@@ -10284,12 +10284,18 @@ export interface components {
          * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
+         *     Work whose own tests did not vouch for it: `tests` - "failed" or "not_run" (not run, stale,
+         *     a part copy's root file) - and `although`, its reason, kept as `said` is; None otherwise.
          */
         MergeTakenOut: {
+            /** Although */
+            although?: string | null;
             /** By */
             by?: "orchestrator" | null;
             /** Said */
             said?: string | null;
+            /** Tests */
+            tests?: ("failed" | "not_run") | null;
             /**
              * Waits
              * @default false

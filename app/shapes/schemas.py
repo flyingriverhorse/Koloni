@@ -1482,11 +1482,15 @@ class MergeCommitIn(BaseModel):
 class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
-    gave them - masked, on one line, cut: model text, never markup - None where it decided alone."""
+    gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
+    Work whose own tests did not vouch for it: `tests` - "failed" or "not_run" (not run, stale,
+    a part copy's root file) - and `although`, its reason, kept as `said` is; None otherwise."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
+    tests: Literal["failed", "not_run"] | None = Field(None, exclude_if=lambda value: value is None)
+    although: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeOut(Out):
