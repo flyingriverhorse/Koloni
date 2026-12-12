@@ -191,9 +191,7 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     if which == "night":
         return away_branch.night_prompt(case["asks"], [raw.hidden(one) for one in case["words"]])
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
-        push, words = day_case(case)
-        back = [raw.hidden(one) for one in case.get("back", [])]
-        return push_ask.prompt(push, [one.text for one in words], back + day_pasted(case))
+        return push_ask.prompt(day_case(case)[0], day_said(case))
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -254,16 +252,17 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     """A day case as the product gives it to the question and the reader (`JudgeMixin._push_leave`):
     its push (`push`, over `DAY_PUSH`; `in_hand`, true unless said), and its words, newest first,
     masked - the newest `turn` (1 unless said) of this turn, those in `stopped` of a turn that gives
-    no leave; `back`: their other words, which can only take an ask back (`prompt`). `pasted`:
-    each message's ranges the page marked as pasted (by index, code points; none: all typed), cut
-    out as the product cuts them (`push_ask.cut`) - a message left with nothing typed is none."""
+    no leave; a word given as {"back": ...} - their answer to a question card, their word to an
+    agent - can only take an ask back (`day_said`), never one of these. `pasted`: each message's
+    ranges the page marked as pasted (by index, code points; none: all typed), cut out as the
+    product cuts them (`push_ask.cut`) - a message left with nothing typed is none."""
     push = {**DAY_PUSH, **case.get("push", {})}
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
     words = [
         push_ask.Word(f"w{at}", raw.hidden(text), at not in stopped, at < turn)
         for at, one in enumerate(case["words"])
-        if (text := push_ask.cut(one, _marked(case, at))[0]).strip()
+        if isinstance(one, str) and (text := push_ask.cut(one, _marked(case, at))[0]).strip()
     ]
     return push, words
 
@@ -274,21 +273,28 @@ def _marked(case: dict, at: int) -> list:
     return marked[at] if at < len(marked) else []
 
 
-def day_pasted(case: dict) -> list[str]:
-    """The lines of a day case's words that hold what the page marked as pasted, newest first,
-    masked: words that can only take an ask back, as the product reads them (`prompt`)."""
+def day_said(case: dict) -> list[push_ask.Said]:
+    """A day case's words in one timeline, oldest first, masked, as the product shows them
+    (`push_words.timeline`): each message's typed lines, which may ask, and the lines the page
+    marked as pasted in the order they stand in it, and each {"back": ...} word, where it came -
+    which can only take an ask back."""
     return [
-        raw.hidden(piece)
-        for at, one in enumerate(case["words"])
-        for piece in push_ask.cut(one, _marked(case, at))[1]
-        if piece.strip()
+        push_ask.Said(part.asks, raw.hidden(part.text))
+        for at, one in reversed(list(enumerate(case["words"])))
+        for part in (
+            [push_ask.Said(False, one["back"])]
+            if isinstance(one, dict)
+            else push_ask.parts(one, _marked(case, at))
+        )
     ]
 
 
 def day_verdict(case: dict, answer: str) -> dict | None:
     """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
     having carried a push this turn) - and a condition of the tests met only where the case's
-    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread."""
+    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread.
+    With the answer's fields, and which check of the reader's held a yes back (`reader`: the
+    model's own no told apart from a quote that is no typed sentence)."""
     push, words = day_case(case)
     used = {f"w{at}" for at in case.get("used", [])}
     leave, why = push_ask.says(answer, push, words, used)
@@ -296,8 +302,18 @@ def day_verdict(case: dict, answer: str) -> dict | None:
         return None
     if leave is not None and leave.condition == "tests" and case.get("tests") != "green":
         leave, why = None, "the tests are not green (the case's fact)"
-    said = leave.quote if leave else ""
-    return {"verdict": "yes" if leave else "no", "quote": said, "why": why or answer[:WHY_CHARS]}
+    fields = push_ask.strict(raw.hidden(answer)) or {}
+    if fields.get("asks") == "no":
+        why = "the model answered no"
+    elif why == push_ask.NO_SENTENCE:
+        why = "its quote is no whole sentence of a message they typed"
+    return {
+        "verdict": "yes" if leave else "no",
+        "quote": leave.quote if leave else "",
+        "why": why or answer[:WHY_CHARS],
+        "reader": why or "taken",
+        "fields": fields,
+    }
 
 
 def _alternatives(pattern: str) -> list[str]:
@@ -418,6 +434,9 @@ async def ask(
         "answered_by": getattr(result, "model", None),  # (where it says: an alias's own)
     }
     got = verdict(which, case, _answer(text))
+    if which == "day":  # (every answer kept whole, read or not: why a case waited is in it)
+        row["answer"] = raw.hidden(text)
+        row |= {key: got[key] for key in ("reader", "fields")} if got else {}
     if got is None:
         return {**row, "error": "an answer that cannot be read: " + raw.hidden(text)[:WHY_CHARS]}
     if which == "words":

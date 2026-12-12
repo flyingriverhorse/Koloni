@@ -113,7 +113,7 @@ def test_an_unasked_push_the_judge_calls_fine_is_its_card(measured, day_on, wait
     assert card_says(client, cid, asked) == PUSH_NO_SENTENCE, asked
     assert asked["judged"] is None and executor.started == []
     risk, words = asked_of(judged)
-    assert len(risk) == 1 and len(words) == 1 and "- add a CSV export" in words[0]
+    assert len(risk) == 1 and len(words) == 1 and "[may ask] add a CSV export" in words[0]
 
 
 def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run, pushed):  # noqa: F811
@@ -193,7 +193,7 @@ def test_a_push_on_your_word_whose_command_failed_says_whether_it_left(
 
 
 def test_an_earlier_push_then_a_new_task_is_its_card(measured, day_on, wait_run, pushed):  # noqa: F811
-    # (the judge reads the chat's messages, newest first: here it finds the earlier push of other
+    # (the judge reads the chat's messages, oldest first: here it finds the earlier push of other
     # work no leave - measured, `tests/data/day_push_cases.json` day-18 to day-23)
     client, _lead, judged, executor = measured(
         [text("pushed it"), cmd("git push"), text("left")],
@@ -211,7 +211,9 @@ def test_an_earlier_push_then_a_new_task_is_its_card(measured, day_on, wait_run,
     wait_run(client, cid, sent.json()["run"]["id"], 30)
     assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
     words = asked_of(judged)[1][0]
-    assert words.index("- Now add the dark mode toggle.") < words.index("- Push the login fix.")
+    assert words.index("1. [may ask] Push the login fix.") < words.index(
+        "2. [may ask] Now add the dark mode toggle."
+    )
 
 
 def test_a_yes_on_an_earlier_turns_push_it_is_its_card(measured, day_on, wait_run, pushed):  # noqa: F811
@@ -694,7 +696,9 @@ def test_a_yes_resting_on_a_stopped_turn_is_its_card(measured, day_on, wait_run,
     asked = card(client, cid)
     wait_run(client, cid, sent.json()["run"]["id"], 30)
     assert card_says(client, cid, asked) == push_ask.STOPPED and executor.started == []
-    assert "- Push it." in asked_of(judged)[1][0]  # (read - a no there holds back - but no leave)
+    assert (
+        "[may ask] Push it." in asked_of(judged)[1][0]
+    )  # (read - a no there holds back - but no leave)
 
 
 def test_a_yes_on_a_sentence_that_says_no_is_none():
@@ -732,7 +736,7 @@ def test_what_the_page_wrote_around_your_words_is_not_yours(measured, day_on, wa
     wait_run(client, cid, sent.json()["run"]["id"], 30)
     assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
     question = asked_of(judged)[1][0]
-    assert "- sure\n" in question and "Shall I push it now?" not in question
+    assert "[may ask] sure\n" in question and "Shall I push it now?" not in question
 
 
 @pytest.mark.parametrize("green", [True, False], ids=["green", "not known"])
@@ -922,7 +926,7 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
         )
         session.commit()
         assert push_words.typed_words(session, cid, run_id) == []
-        assert push_words.take_back_words(session, cid) == ["Push it."]
+        assert push_words.timeline(session, cid) == [push_ask.Said(False, "Push it.")]
 
 
 def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed):  # noqa: F811
@@ -957,12 +961,19 @@ def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed)
             )
         )
         session.commit()
-        back = push_words.take_back_words(session, cid)
+        said = push_words.timeline(session, cid)
         words = push_words.typed_words(session, cid, run_id)
-    assert back == [told, "No, don't push."] or back == ["No, don't push.", told], back
+    # (oldest first: the ask, then the answer and the word told - those two may share a time)
+    ask, *back = said
+    assert ask == push_ask.Said(True, "Fix it and push it.")
+    assert sorted(back) == sorted(
+        [push_ask.Said(False, told), push_ask.Said(False, "No, don't push.")]
+    )
     assert [one.text for one in words] == ["Fix it and push it."]
-    asked = push_ask.prompt({"branch": BRANCH}, [one.text for one in words], back)
-    assert "can only take an ask back, never make one" in asked and "- No, don't push." in asked
+    asked = push_ask.prompt({"branch": BRANCH}, said)
+    assert "These can take an ask back, never make one" in asked
+    assert "\n1. [may ask] Fix it and push it.\n" in asked
+    assert "[can only take back] No, don't push." in asked
 
 
 def test_a_bare_push_it_is_of_the_work_in_hand_by_its_commits(
@@ -1052,7 +1063,8 @@ def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  
             )
         )
         session.commit()
-        assert push_words.take_back_words(session, cid) == [told]
+        said = push_words.timeline(session, cid)
+    assert said == [push_ask.Said(True, "Fix it and push it."), push_ask.Said(False, told)], said
 
 
 def test_with_no_model_for_your_words_no_untracked_file_is_opened(measured, pushed, monkeypatch):  # noqa: F811
