@@ -750,6 +750,15 @@ class LoopMixin:
             ):
                 self._nudge(ctx, ready.strip())
                 continue
+            # (S2) A plain chat answer's end runs nothing by itself - no end check, no repair: the
+            # Orchestrator's run_checks is its check (`_answer_end_free`); a recipe's step or a
+            # picked team left is told, at most as often as `_left_to_do` says.
+            if self._answer_end_free(ctx):
+                left = self._left_to_do(ctx) if status == "completed" else None
+                if left is None:
+                    return status, error
+                self._nudge(ctx, left)
+                continue
             # Its answer is no end while a recipe's step or a picked
             # team is left: it is told which, and goes on (a CLI's session anew),
             # within the steps it had. Told, an answer with no call is its why: it stands -

@@ -1432,3 +1432,21 @@ def gist(name: str, arguments: str, result: str) -> str | None:
     if name == "list_dir":
         return f"listed {_short(argument(arguments, 'path') or '.')}"
     return None
+
+
+def of_turns(run_id: str, also: Collection, merged: str):
+    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and of `also`
+    (run_checks' scope, `ChecksToolMixin._checked_scope`) those in the project: of a turn by its
+    id, all; of a card, (turn, agent, paths), its agent's changes to those paths alone."""
+    own = (FileChange.run_id == run_id) & FileChange.status.in_((*KEPT, merged))
+    turns = [one for one in also if isinstance(one, str)]
+    cards = [one for one in also if not isinstance(one, str)]
+    if not also:
+        return own
+    went = FileChange.status.in_(("applied", merged))
+    some = [FileChange.run_id.in_(turns)] if turns else []
+    some += [
+        (FileChange.run_id == run) & (FileChange.agent_id == agent) & FileChange.path.in_(paths)
+        for run, agent, paths in cards
+    ]
+    return own | (went & or_(*some))

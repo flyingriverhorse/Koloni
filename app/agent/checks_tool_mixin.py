@@ -16,12 +16,18 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.proof_mixin import Proof
 from app.agent.status_tool_mixin import StatusToolMixin
-from app.agent.words import PROOF_LEAD, RUN_CHECKS_LEAD
+from app.agent.words import (
+    CHECKS_NO_TOOL,
+    CHECKS_YOURS,
+    PROOF_LEAD,
+    RUN_CHECKS_LEAD,
+)
 from app.checked import checks_now
-from app.db.models import Message, ToolCall
+from app.db.models import Merge, Message, Run, ToolCall, now
 from app.toolbox.tools import ToolError, _fn
 
 if TYPE_CHECKING:
@@ -29,13 +35,13 @@ if TYPE_CHECKING:
 
 RUN_CHECKS_SCHEMA = _fn(
     "run_checks",
-    "Run KOLONİ's checks on your work now - the project's tests, its type and style checks, the "
-    "Reviewer, as the end of the turn runs them - and wait for the result. The first line of "
+    "Run the project's checks now - its tests, its type and style checks, the Reviewer - on the "
+    "work as it stands in the project, and wait for the result. The first line of "
     "the answer is `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`. When "
     'the user tied a step to a condition ("if the tests pass", "if no problems are found", "if '
     'it is clean" ... commit / push / merge), call this first, wait for its answer and take that '
     "step only on `CHECKS: green`; otherwise fix the work or tell the user. Never assume the "
-    "condition holds. A red answer is no fix round.",
+    "condition holds.",
     {
         "tests": {
             "type": "array",
@@ -51,10 +57,7 @@ RUN_CHECKS_SCHEMA = _fn(
     },
     [],
 )
-NOT_HERE = (
-    "run_checks is the Orchestrator's, at its own work in a project: KOLONİ checks this work "
-    "at the end of the turn"
-)
+NOT_HERE = "run_checks is the Orchestrator's, at its own work in a project"
 GOING = "run_checks is already running in this turn: wait for its answer"
 READYING = (
     "KOLONİ's checks of Ready for you run in this turn now, or its card waits: call run_checks "
@@ -104,6 +107,53 @@ class ChecksToolMixin(StatusToolMixin):
             and getattr(ctx.model, "collaborates", True)
         )
 
+    def _answer_end_free(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the Orchestrator's answer ends with nothing run by KOLONİ: a plain chat answer -
+        the user's message from the page and the answers its work wakes (`_take_in_here`: not a
+        recipe's copy, a To-do task's, a story's, a ☾ Away job's, a plan's or held Fix it's)."""
+        # (S2, the owner, 12 Dec 2026: "each piece of work runs its own tests, the main test runs
+        # last, as we do here". Off where take_in is off - the suite's older modules pin 0.1.13's
+        # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)
+        return not (ctx.depth or ctx.answering or ctx.discussion) and self._take_in_here(ctx)
+
+    def _checked_scope(self: "AgentRunner", session, run_id: str) -> tuple:
+        """What run_checks checks with this answer's own changes (S2; the second session's G7: work
+        taken in is on the record of the turn that made it): the other answers of its message's
+        chain (`chain_of`), and the files of each card of another turn that went into the project
+        while the chain ran - by `take_in` or the user's click, wholly or in part: its agent's
+        changes to the paths its card shows taken (`ledger.of_turns`). Nothing else of that turn.
+        Read anew each time: a card taken in since is in it."""
+        runs = chain_of(session, run_id)
+        head = session.get(Run, runs[0])
+        cid = head.conversation_id if head is not None else None
+        cards = session.scalars(
+            select(Merge)
+            .join(Run, Run.id == Merge.run_id)
+            .where(
+                Run.conversation_id == cid,
+                Merge.run_id.not_in(runs),
+                Merge.decided_at >= (head.created_at if head is not None else now()),
+            )
+        )
+        taken = [
+            (
+                one.run_id,
+                one.agent_id,
+                tuple(f["path"] for f in one.files if f["state"] == "applied"),
+            )
+            for one in cards
+        ]
+        return (*sorted(set(runs) - {run_id}), *(one for one in taken if one[2]))
+
+    def _said_scope(self: "AgentRunner", session, run_id: str) -> tuple:
+        """What an answer's Checked section is of, besides its own changes: run_checks' scope, read
+        anew (a card taken in after its pass is in it)."""
+        return self._checked_scope(session, run_id)
+
+    def _said_of(self: "AgentRunner", session, lead: Ctx) -> tuple:
+        """`proof.changes`' sharing and other turns for an answer's Checked section."""
+        return self._sharing(lead), self._said_scope(session, lead.run_id)
+
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass
         is no end: an answer after it with no call is still checked (`LoopMixin`). Nor while its
@@ -117,9 +167,16 @@ class ChecksToolMixin(StatusToolMixin):
         return [RUN_CHECKS_SCHEMA] if self._checks_offered(ctx) else []
 
     def _proof_lead(self: "AgentRunner", ctx: Ctx) -> str:
-        """What the Orchestrator is told KOLONİ checks at the end - and, where it has run_checks,
-        that a step tied to a condition waits for its green."""
-        return PROOF_LEAD + (" " + RUN_CHECKS_LEAD if self._checks_offered(ctx) else "")
+        """What an agent is told of the checks: at a plain chat answer (`_answer_end_free`, S2) the
+        Orchestrator that the main check is its run_checks (`CHECKS_YOURS`; its agents, what they
+        run: `ContextMixin._history_sub`'s `OWN_TESTS`); elsewhere what KOLONİ checks at the end
+        (`PROOF_LEAD`) - and, where it has run_checks, that a step tied to a condition waits for
+        its green."""
+        free = self._answer_end_free(ctx)
+        if free and not self._checks_offered(ctx):
+            return CHECKS_NO_TOOL
+        lead = CHECKS_YOURS if free else PROOF_LEAD
+        return lead + (" " + RUN_CHECKS_LEAD if self._checks_offered(ctx) else "")
 
     def _proof_message(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """The message KOLONİ's own runs of a pass are on record under (its id).
@@ -207,8 +264,10 @@ class ChecksToolMixin(StatusToolMixin):
             loosened=held.loosened,
             halted=held.halted,
         )
-        held.answered = (verdict, held.look[0] if held.look else None)
+        gone, loosened = len(held.gone_tests), len(held.loosened)  # (as it said: `_tests_fact`)
+        held.answered = (verdict, list(held.rows), held.verdict, gone, loosened, held.look)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)
-        return checks_now.answer(verdict, held.rows, said, where)
+        head = checks_now.FAILED if self._answer_end_free(ctx) else checks_now.SENT_BACK
+        return checks_now.answer(verdict, held.rows, said, where, head=head)

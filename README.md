@@ -87,11 +87,15 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   file's diff wide in the Workspace, stage, commit as yourself, sync, fetch, pull and push, stashes, the
   branch's graph, and a discard KOLONİ keeps to bring back; a secret is never shown and never staged
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
-- **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
-  **Checked** under the answer says what passed and what did not. It runs your own test command, your CI's
+- **Proven finish**: KOLONİ does not decide when the work is done - it shows what was checked and what
+  was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
+  project's main check with `run_checks` once the work is together; a recipe's, a To-do task's, a story's
+  and a ☾ Away job's turn are checked by KOLONİ itself at their end. **Checked** under the answer says what
+  passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours or an approved CI line. A fix round that
-  undoes the change you asked for is no pass, "leave the tests alone" in your message starts none, and
+  needs a count of tests that ran, unless the command is yours or an approved CI line. In the turns KOLONİ
+  checks itself, a fix round that undoes the change you asked for is no pass and "leave the tests alone"
+  in your message starts none; everywhere,
   fewer tests than at the last green run is a failure whatever the agent says - the new count is kept on your click. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I

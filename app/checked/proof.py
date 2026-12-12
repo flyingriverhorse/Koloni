@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 import re
-import stat
 from collections import Counter
 from collections.abc import Collection, Iterable
 from datetime import datetime
@@ -186,9 +185,13 @@ class Change(NamedTuple):
 
 
 def changes(
-    session: Session, run_id: str, lead_id: str, sharing: Collection[str] = ()
+    session: Session,
+    run_id: str,
+    lead_id: str,
+    sharing: Collection[str] = (),
+    also: Collection[str] = (),
 ) -> list[Change]:
-    """The turn's kept changes, one per path.
+    """The turn's kept changes, one per path (and those in the project of `also`'s turns).
     Not in the project: a copy's change (`in_copy`) of an agent other than the Lead, waiting in
     Ready for you; but where that agent works in the Lead's own copy (`sharing`: an Away job's, a
     branch turn's), it is where the tests run. A path the project holds a change of the turn's to is
@@ -196,7 +199,7 @@ def changes(
     work that its Take in's check kept out would hide the whole turn's."""
     here = {lead_id, *sharing}
     found = []
-    for path, made in _kept(session, run_id).items():
+    for path, made in _kept(session, run_id, also).items():
         there = [
             at
             for at, one in enumerate(made)
@@ -364,12 +367,12 @@ _LINE_END = re.compile(r"\r\n|[\r\n]")
 _SCRIPT_LINE_END = re.compile("\r\n|[\r\n\u2028\u2029]")
 
 
-def _kept(session: Session, run_id: str) -> dict[str, list[FileChange]]:
-    """The turn's kept changes by path, oldest first (none of its scratch folder)."""
+def _kept(session: Session, run_id: str, also: Collection[str] = ()) -> dict[str, list[FileChange]]:
+    """The turn's kept changes by path, oldest first (none of its scratch folder; `also`'s too)."""
     rows: dict[str, list[FileChange]] = {}
     for row in session.scalars(
         select(FileChange)
-        .where(FileChange.run_id == run_id, FileChange.status.in_((*ledger.KEPT, MERGED)))
+        .where(ledger.of_turns(run_id, also, MERGED))
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ):
         if not in_scratch(row.path):
@@ -502,14 +505,14 @@ def review_reasons(changes: Iterable[Change], diff: str) -> Review:
 
 
 def turn_diff(
-    session: Session, run_id: str, lead_id: str, most: int, sharing: Collection[str] = ()
+    session: Session, run_id: str, lead_id: str, most: int, sharing=(), also=()
 ) -> tuple[str, str, list[str]]:
     """The turn's in-project kept changes as one diff (each file from its first before to its
     last after), cut at `most` characters: the text, the whole of it (what is scanned for a
     security touch: every line), and the files left out. A secret file is named, never shown."""
     here = {lead_id, *sharing}
     parts: list[tuple[str, str]] = []
-    for path, made in _kept(session, run_id).items():
+    for path, made in _kept(session, run_id, also).items():  # (`also`: run_checks' scope)
         last = made[-1]
         if not (last.status in ("applied", MERGED) or last.agent_id in here):
             continue
@@ -659,26 +662,22 @@ MOST_PUT_BACK = 2 * 1024 * 1024
 
 class Before(NamedTuple):
     """The project as KOLONİ's own run found it: its commit, and each tracked file git listed as
-    changed then, by its bytes (None: gone, or too big to keep) - and each untracked file git did
-    not ignore, by its digest (None: too big or not read; `untracked` None: more than
-    `MOST_UNTRACKED`), which a run read too (a push's "when the tests pass":
-    `push_judge.tested`)."""
+    changed then, by its bytes (None: gone, or too big to keep) - and whether anything was not
+    committed, as git's whole status says it (`git.uncommitted`; None: unknown) - a fact the day's
+    push question states (`push_ask.tests_fact`)."""
 
     head: str | None
     files: dict[str, bytes | None]
-    untracked: dict[str, str | None] | None = None
+    dirty: bool | None = None
 
 
-def sources_before(folder: Path, untracked: bool = False) -> Before | None:
+def sources_before(folder: Path) -> Before | None:
     """The project's tracked files as KOLONİ's own run starts (`Before`); one git lists as unchanged
-    is its commit's - and, `untracked`, the untracked ones' digests (only where a model may be asked
-    the day's push question: `JudgeMixin._day_eligible`; else not taken, None, which no push's
-    "when the tests pass" is met by). None: no git there. Blocking: call it off the event loop."""
+    is its commit's. None: no git there. Blocking: call it off the event loop."""
     listed = git.changes(folder)
     if listed is None:
         return None
     kept: dict[str, bytes | None] = {}
-    loose = [one["path"] for one in listed if one["status"] == "?"]
     for one in listed:
         if one["status"] == "?":
             continue
@@ -687,41 +686,7 @@ def sources_before(folder: Path, untracked: bool = False) -> Before | None:
             kept[one["path"]] = path.read_bytes() if path.stat().st_size <= MOST_PUT_BACK else None
         except OSError:
             kept[one["path"]] = None
-    digests = (
-        {rel: _digest_kept(folder / rel) for rel in loose}
-        if untracked and len(loose) <= MOST_UNTRACKED
-        else None
-    )
-    return Before((git.where(folder) or {}).get("head"), kept, digests)
-
-
-# The most untracked files a run's look keeps a digest of; past it, none (`Before.untracked`).
-MOST_UNTRACKED = 200
-
-
-def _digest_kept(path: Path) -> str | None:
-    """A file's digest as `Before.untracked` keeps it: a regular file's bytes, read no further than
-    `MOST_PUT_BACK`; a link by the text it points at (as git keeps one - never followed); None
-    for anything else - over the size, a pipe, a device, not read - which is not comparable.
-    shortcut: a parent folder swapped for a link between `lstat` and the open is followed, and
-    Windows has no `O_NOFOLLOW` (a link swapped in after `lstat` is followed there) - what comes
-    of it is a digest, never the content; open by a folder's handle if that is met."""
-    try:
-        seen = path.lstat()
-        if stat.S_ISLNK(seen.st_mode):
-            return hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
-        if not stat.S_ISREG(seen.st_mode) or seen.st_size > MOST_PUT_BACK:
-            return None
-        # (opened as it is, never through a link nor waiting on a pipe put there since the look -
-        # and read no further than the cap: it may grow meanwhile)
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        with os.fdopen(os.open(path, flags | getattr(os, "O_BINARY", 0)), "rb") as file:
-            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
-                return None
-            data = file.read(MOST_PUT_BACK + 1)
-        return hashlib.sha256(data).hexdigest() if len(data) <= MOST_PUT_BACK else None
-    except (OSError, ValueError):
-        return None
+    return Before((git.where(folder) or {}).get("head"), kept, git.uncommitted(folder))
 
 
 def _digest(path: Path) -> str:
@@ -791,14 +756,16 @@ def change_states(session: Session, run_id: str) -> dict[str, tuple[str, str | N
     }
 
 
-def last_change(session: Session, run_id: str, made_there: Collection[str] = ()) -> datetime | None:
+def last_change(
+    session: Session, run_id: str, made_there: Collection[str] = (), also: Collection[str] = ()
+) -> datetime | None:
     """When the turn's newest kept change was made or taken in: a test run that started before
     it did not see it. (A merged branch's: when it was made - the gate ran on the branch. And,
     for a run where `made_there`'s agents worked, theirs: their copy held it when it was made.)"""
     times = session.execute(
         select(
             FileChange.created_at, FileChange.decided_at, FileChange.status, FileChange.agent_id
-        ).where(FileChange.run_id == run_id, FileChange.status.in_((*ledger.KEPT, MERGED)))
+        ).where(ledger.of_turns(run_id, also, MERGED))
     ).all()
     return max(
         (

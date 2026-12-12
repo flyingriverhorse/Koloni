@@ -1,4 +1,4 @@
-// k-use-it (0.1.11): a test command the Orchestrator named asks once a project - "Use it?", with Use it and Not this in
+// k-use-it (0.1.11; 0.1.14 S2: the Orchestrator runs run_checks itself): a test command it named asks once a project - "Use it?", with Use it and Not this in
 // place of Run once · Always run · Reject. Use it makes it the project's own test command: the next turn runs it with no
 // card. Not this turns it down: the next turn runs nothing and asks nothing, and Checked says why and how to change it.
 // The backend is shared with the other specs: what is set and written here is put back.
@@ -23,8 +23,8 @@ async function send(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
-/** A turn that writes a file, at Auto-edit, in a project with no test command: at its end the Orchestrator is asked for
- *  one, names `python check.py` - and its card asks "Use it?". */
+/** A turn that writes a file, at Auto-edit, in a project with no test command: the Orchestrator runs its checks with
+ *  run_checks, naming `python check.py` - and its card asks "Use it?". */
 async function theCard(page: Page) {
   await openFreshConversation(page)
   await setProject(page, { check_command: '', after_change: 'check', forget_tests_found: true })

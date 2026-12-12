@@ -438,21 +438,24 @@ function nextStep(all, tools = [], model = '') {
     messages.some(m => m.role === 'user' && /\bk-dongu\b/.test(String(m.content)))
   )
     return loopedStep(messages, last)
-  // k-use-it (0.1.11): the Lead writes useit.py; asked at its turn's end which command runs the project's tests (KOLONİ
-  // knows none), it names `python check.py` by run_checks - whose card asks "Use it?".
+  // k-use-it (0.1.11; 0.1.14 S2): the Lead writes useit.py, then runs the project's main check itself - KOLONİ runs
+  // nothing at a chat answer's end. In its first message it names `python check.py` by run_checks (KOLONİ knows none)
+  // - whose card asks "Use it?"; in the next it calls run_checks with no name.
   if (
     !String(messages[0].content).startsWith('You are asked one thing') &&
     messages.some(m => m.role === 'user' && /\bk-use-it\b/.test(String(m.content)))
   ) {
-    const asked = String(messages.findLast(m => m.role === 'user')?.content).includes('KOLONİ knows no test command')
-    if (last.role === 'user' && asked)
-      return toolCall(`cui2-${messages.length}`, 'run_checks', { tests: [{ command: 'python check.py', folder: '.' }] })
+    const first = !messages.some(m => m.role === 'user' && /and again, k-use-it/.test(String(m.content)))
     if (last.role === 'user')
       return toolCall(`cui1-${messages.length}`, 'write_file', {
         path: 'useit.py',
         content: `x = ${messages.length}\n`,
       })
-    return say(asked ? 'Named python check.py.' : 'Wrote useit.py.')
+    if (String(last.content).startsWith('applied')) {
+      const tests = first ? { tests: [{ command: 'python check.py', folder: '.' }] } : {}
+      return toolCall(`cui2-${messages.length}`, 'run_checks', tests)
+    }
+    return say('Wrote useit.py, and ran the checks.')
   }
   // k-dosya-ac (0.1.12): the answer links a file of the project by its path in it, as Codex wrote one live.
   if (
@@ -1351,7 +1354,10 @@ function nextStep(all, tools = [], model = '') {
     return say(result.startsWith('Suggested') ? 'It waits for you on a card.' : `Not kept: ${result}`)
   }
   if (/write the checked file, k-kanit/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('applied') ? 'Wrote kanit.py.' : `kanit.py was not written: ${result}`)
+    // (0.1.14 S2: KOLONİ runs nothing at a chat answer's end - the Orchestrator runs the main check itself)
+    if (result.startsWith('applied')) return toolCall('ckanit2', 'run_checks', {})
+    if (result.startsWith('CHECKS:')) return say('Wrote kanit.py.')
+    return say(`kanit.py was not written: ${result}`)
   }
   if (/\bnightly run\b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     if (result.includes('nobody is here to ask'))
