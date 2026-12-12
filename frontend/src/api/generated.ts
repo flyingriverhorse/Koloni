@@ -5006,7 +5006,8 @@ export interface paths {
         put?: never;
         /**
          * Cancel Run
-         * @description Stop a turn that has not ended; 409 where it has already finished.
+         * @description Stop a turn that has not ended; 409 where it has already finished - saying so where an
+         *     agent of it works on after its answer (its own Stop, or Stop everything, ends that).
          */
         post: operations["cancel_run_api_runs__run_id__cancel_post"];
         delete?: never;
