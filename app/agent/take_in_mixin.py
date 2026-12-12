@@ -42,8 +42,10 @@ from app.agent.take_in_texts import (
     IN_THE_WAY,
     MARKED,
     MERGED,
+    MOVED_HOLDS,
     NAMES_MORE,
     NEEDS_WHY,
+    NO_FILE,
     NOT_ALONE,
     NOT_ON_THIS_TIP,
     NOTHING_WAITS,
@@ -55,6 +57,7 @@ from app.agent.take_in_texts import (
     TAKE_IN_SCHEMA,
     TAKEN,
     TAKEN_EARLIER,
+    TAKEN_ON_REASON,
     TAKEN_PART,
     WAITS,
     WAY_THEIRS,
@@ -497,6 +500,7 @@ class TakeInMixin:
                 card_closed.MOVED.format(
                     branch=copy.branch, old=str(state.get("tip"))[:7], new=str(look["tip"])[:7]
                 )
+                + await _moved_now(copy.project, state, look["tip"])
                 if moved
                 else AT_WORK.format(name=ctx.name)
                 if busy or ctx.agent_id in self._copies
@@ -852,7 +856,7 @@ class TakeInMixin:
         if moved:
             why = card_closed.MOVED.format(
                 branch=branch, old=str(state.get("tip"))[:7], new=str(tip)[:7]
-            )
+            ) + await _moved_now(copy.project, state, str(tip))  # (moved: never None)
             async with self._way_in(copy.project):
                 look = await self._branch_look(copy)
             if look["tip"] == tip:  # (else git could not look: the card's files stay as they are)
@@ -979,7 +983,7 @@ class TakeInMixin:
         fact = take_in_gates.unvouched(tests, kept_why)
         if fact and not although:
             return NEEDS_WHY.format(tests=fact)
-        red = {"although": although, "tests": _red_word(tests)} if fact else None
+        red = _red(tests, kept_why, although, state) if fact else None
         return await to_its_end(self._taken_kept(ctx, merge_id, name, said, red))
 
     async def _taken_kept(
@@ -1051,15 +1055,20 @@ class TakeInMixin:
             self.bus.emit(told["conversation_id"], told["run_id"], "message.completed", told)
         if not ours:
             return WAITS.format(why=why)
+        fact = TAKEN_ON_REASON.format(fact=waiting.red_said(red)) if red else ""  # (rev-k1)
         if branch and sha:  # (a waiting branch, merged: `_merge_waiting`)
-            return MERGED.format(sha=sha[:7], branch=branch.get("name"), into=branch.get("into"))
+            into = branch.get("into")
+            return MERGED.format(sha=sha[:7], branch=branch.get("name"), into=into) + fact
         if left:
             paths = ", ".join(one["path"] for one in left if one.get("note") != SECRET_IN_COPY)
-            return TAKEN_PART.format(
-                taken=", ".join(ours), name=name, left=paths or SECRET_NOT_SHOWN, why=why
+            return (
+                TAKEN_PART.format(
+                    taken=", ".join(ours), name=name, left=paths or SECRET_NOT_SHOWN, why=why
+                )
+                + fact
             )
         said_as = TAKEN if run_id == ctx.run_id else TAKEN_EARLIER
-        return said_as.format(name=name, files=waiting.files_said(merge.files))
+        return said_as.format(name=name, files=waiting.files_said(merge.files)) + fact
 
     # --- each turn's list -------------------------------------------------------------
 
@@ -1160,10 +1169,69 @@ def _users_why(state: dict) -> str | None:
     return SECRET_THEIRS if state.get("secrets") else None
 
 
-def _red_word(tests: str) -> str:
-    """What a take-in's record says its tests did, where they did not vouch for the work:
-    "failed", or "not_run" (not run, stale, a part copy's root file no test of it ran on)."""
-    return "failed" if tests == "failed" else "not_run"
+def _red(tests: str, why: str | None, although: str | None, state: dict) -> dict:
+    """A take-in's record of work its tests did not vouch for (`Merge.taken`): its reason, and the
+    fact in its own word (`RED_SAID`) - "failed"; "moved" (its branch moved since its card: what
+    it holds that the card did not show, `_moved_now`); "stale"; "root" (a part copy's root file,
+    its tests passed or none); else "not_run" (stopped, declined, refused, cut short)."""
+    word = (
+        "failed"
+        if tests == "failed"
+        else "moved"
+        if tests == NOT_ON_THIS_TIP
+        else "stale"
+        if tests == waiting.STALE
+        else "root"
+        if tests in take_in_gates.VOUCHED and why == ROOT_OF_PART
+        else "not_run"
+    )
+    moved = _moved_said(state.get("moved")) if word == "moved" else None
+    return {"although": although, "tests": word, **({"moved": moved} if moved else {})}
+
+
+async def _moved_now(project: Path, state: dict, tip: str) -> str:
+    """A waiting branch found moved since its card (`state["tip"]` to `tip`): what it holds now
+    that the card did not show - the files changed since, by name, and how many commits -, kept on
+    the card (`state["moved"]`, added to any earlier move) and said after `card_closed.MOVED`
+    (`MOVED_HOLDS`); "" where git does not say."""
+    by = await asyncio.to_thread(_moved_by, project, str(state.get("tip")), tip)
+    if by is None:
+        return ""
+    was = state.get("moved") or {}
+    files = sorted({*(was.get("files") or []), *by[0]})
+    state["moved"] = {"files": files, "commits": int(was.get("commits") or 0) + by[1]}
+    return MOVED_HOLDS.format(**_moved_parts(state["moved"]))
+
+
+def _moved_parts(moved: dict) -> dict:
+    files, n = moved.get("files") or [], int(moved.get("commits") or 0)
+    commits = "1 new commit" if n == 1 else f"{n} new commits"
+    return {"files": waiting.paths_said(files) if files else NO_FILE, "commits": commits}
+
+
+def _moved_said(moved: dict | None) -> str | None:
+    """`state["moved"]` as a take-in's record says it: "a.py, b.py (2 new commits)"."""
+    if not moved:
+        return None
+    parts = _moved_parts(moved)
+    return f"{parts['files']} ({parts['commits']})"
+
+
+def _moved_by(project: Path, old: str, new: str) -> tuple[list[str], int] | None:
+    """The files a branch changed from `old` to `new`, by name, and how many commits; None where
+    git does not say (no diff driver, no textconv: names only)."""
+    try:
+        exe, _folder = git.repository(project)
+        asks = (*git.UNASKED, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff")
+        short, env = git.SHORT_SECONDS, git.UNASKED_ENV
+        code, out, _said = git._in(project, exe, *asks, old, new, seconds=short, **env)
+        count = (*git.UNASKED, "rev-list", "--count", f"{old}..{new}")
+        counted, n, _said = git._in(project, exe, *count, seconds=short, **env)
+    except (git.Refused, OSError):
+        return None
+    if code or counted or not n.strip().isdigit():
+        return None
+    return sorted(one for one in out.decode("utf-8", "surrogateescape").split("\0") if one), int(n)
 
 
 def _stopped_check() -> dict:

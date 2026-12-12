@@ -556,7 +556,7 @@ def test_the_clauses_say_quoted_words_and_a_bare_ok_are_no_asking():
     )
     assert (
         "This chat is at {level}: take it in only if the user's message asked for the work to be "
-        'put in ("...and merge it when the tests pass"), not merely for the work itself; '
+        'put in ("...and put it in when it is done"), not merely for the work itself; '
         f"{quoted}. Otherwise it waits on its card - say so in your answer."
     ) == texts.MAY_IF_SAID
     assert texts.TESTS_FACT == (

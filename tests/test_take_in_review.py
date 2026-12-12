@@ -19,6 +19,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ROOT_OF_PART,
     TAKE_IN_SCHEMA,
+    TAKEN_ON_REASON,
     TAKEN_PART,
     TESTS_FACT,
     WAITS,
@@ -278,7 +279,8 @@ def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
     ]
     snap = again(client, cid, "take it in", wait_run)
     assert result_of(model, "t2") == NEEDS_WHY.format(tests=tests)
-    assert result_of(model, "t3") == taken(files="2 files", earlier=True)
+    fact = TAKEN_ON_REASON.format(fact="its own tests did not run")
+    assert result_of(model, "t3") == taken(files="2 files", earlier=True) + fact
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert (
@@ -384,11 +386,12 @@ def test_red_work_of_an_earlier_turn_says_its_tests_failed_and_its_row_so(
     snap = again(client, cid, "put it in even so", wait_run)
     assert red in model.calls_of["Lead"][-1][0]["content"]
     assert result_of(model, "t2") == NEEDS_WHY.format(tests="failed")
-    assert result_of(model, "t3") == taken(files="2 files", earlier=True)
+    fact = TAKEN_ON_REASON.format(fact="its own tests failed")
+    assert result_of(model, "t3") == taken(files="2 files", earlier=True) + fact
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert "although its tests failed - on its own judgement" in row["what"]
+    assert "although its own tests failed - on its own judgement" in row["what"]
     assert row["why"] == words
 
 
@@ -587,7 +590,8 @@ def test_a_part_copys_root_file_needs_a_reason(make_client, wait_run, tmp_path):
     client.patch(f"/api/conversations/{cid}", json=settings)
     snap = again(client, cid, "go", wait_run)
     assert result_of(model_of(client), "t") == NEEDS_WHY.format(tests=ROOT_OF_PART)
-    assert result_of(model_of(client), "t2") == taken()
+    went = result_of(model_of(client), "t2")
+    assert went.startswith(taken()) and "from a part's copy" in went, went
     assert (root / "notes.txt").read_text() == "a root note\n"
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["taken"]["tests"] == "not_run"
+    assert merge["status"] == "applied" and merge["taken"]["tests"] == "root"

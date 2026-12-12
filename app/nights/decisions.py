@@ -904,8 +904,6 @@ def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
 
 # What a take-in's row says of the agent's own tests (`waiting.tests_of`).
 TESTS_SAID = {"passed": "tests passed", "failed": "tests failed", "none": "no tests of its own"}
-# ...and where the Orchestrator took it in although they did not vouch for it (`Merge.taken`).
-RED_SAID = {"failed": "failed", "not_run": "did not run"}
 
 
 def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
@@ -945,13 +943,13 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     words = taken.get("said")
     how = "quoting words it gave as yours" if words else "on its own judgement"
     n = f"{files} file{'' if files == 1 else 's'}"
-    red = RED_SAID.get(taken.get("tests") or "")
+    red = waiting.red_said(taken) if taken.get("tests") else None
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),
         kind="take_in",
         who="orchestrator",
-        what=f"Took {name}'s work into the project ({n}) although its tests {red} - {how}"
+        what=f"Took {name}'s work into the project ({n}) although {red} - {how}"
         if red
         else f"Took {name}'s work into the project ({n}, {tests}) - {how}",
         quote=said(words),

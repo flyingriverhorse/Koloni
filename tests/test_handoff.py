@@ -381,6 +381,45 @@ def test_a_file_thrown_away_with_its_copy_does_not_read_as_the_users_no(make_cli
         ]
 
 
+@pytest.mark.parametrize(
+    ("taken", "said"),
+    [
+        ({"tests": "failed"}, "its own tests failed"),
+        ({"tests": "not_run"}, "its own tests did not run"),
+        (
+            {"tests": "moved", "moved": "z.py (1 new commit)"},
+            "its branch moved since its card (+ z.py",
+        ),
+    ],
+)
+def test_red_work_taken_in_on_a_reason_is_told_as_in_the_project_and_red(
+    taken, said, make_client, project_dir, monkeypatch
+):
+    # (S1's review: work the Orchestrator took in although its tests did not vouch for it dropped
+    # out of what the next agent is told - it went in; it is still red)
+    client, _model = make_client([])
+    with db(client) as session:
+        project = Project(name="p", root_path=str(project_dir))
+        session.add(project)
+        session.flush()
+        chat = Conversation(project_id=project.id)
+        session.add(chat)
+        session.flush()
+        agent = ended(session, chat.id, "t")
+        record = {"by": "orchestrator", "although": "zed", **taken}
+        session.add(
+            Merge(run_id=agent.run_id, agent_id=agent.id, status="applied", files=[], taken=record)
+        )
+        session.commit()
+        (why,) = handoff.did_not_work(session, [agent])[agent.id]
+        assert why.startswith(f"it is in the project although {said}") and why.endswith(
+            "taken in on the Orchestrator's reason"
+        )
+        monkeypatch.setattr(handoff, "found", lambda *_args, **_more: [agent])
+        told, _ids = handoff.earlier_on(session, project, "t", None, [])
+        assert f"— {why}" in told and "did not work: it is in" not in told
+
+
 # --- with agents at work -----------------------------------------------------------------
 
 

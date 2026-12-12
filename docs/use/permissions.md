@@ -488,12 +488,18 @@ get a card, at any level. You decide once, when their work comes back:
   still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
   done.
 - **A test that failed is a fact, not a lock** (0.1.14). Where the work's own tests failed, did not
-  run, ran on an older state, or a part's copy changes a file at the project's root, the
+  run (a test line you declined or the judge refused counts as not run: a reason takes those files
+  in too), ran on an older state, its branch moved since its card, or a part's copy changes a file
+  at the project's root, the
   Orchestrator is told so beside the same clause green work gets - red work is no easier to take
   in than green - and judges, as you would: send it back to its agent, tell you, or take it in
-  even so. `take_in` with no reason takes nothing and says why; with its reason, the work goes in
-  and the card says **Taken in by the Orchestrator although its tests failed · it said: '…'** (or
-  "did not run"), and its row in Decided for you the same. The reason is the model's words: masked
+  even so. `take_in` with no reason takes nothing and says why; with its reason, the work goes in,
+  the answer that took it in says the fact again, and the card says **Taken in by the Orchestrator
+  although its tests failed · it said:** and the reason (or "did not run", "ran on an older state",
+  "changes a root file from a part's copy"; a branch that moved since its card names what it held
+  that the card did not show: "+ new.py (1 new commit) · not run on this tip"). Its row in Decided
+  for you says the same, and an agent opened later on that work is told it is in the project
+  although its tests did not pass. The reason is the model's words: masked
   and cut like a quote, shown as text, never read as an order. A word of yours that asked for the
   work only once the tests pass does not cover red work. Work taken in this way still counts as
   red: it moves no test count, and a push you tied to passing tests still waits for a green check

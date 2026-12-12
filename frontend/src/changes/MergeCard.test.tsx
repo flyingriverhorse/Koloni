@@ -958,9 +958,9 @@ test('0.1.14: work the Orchestrator took in says so, with your words as text', (
   const taken = merge({ status: 'applied', taken: { waits: false, by: 'orchestrator', said } })
   expect(hasCard(taken)).toBe(true)
   render(<MergeCard merge={taken} name="Coder" onDecide={vi.fn()} />)
-  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    `Taken in by the Orchestrator · it quoted: '${said}'`,
-  )
+  const note = screen.getByRole('note', { name: 'Taken in' })
+  expect(note.textContent).toBe(`Taken in by the Orchestrator · it quoted: ${said}`)
+  expect(note.querySelector('q.taken-quote')?.textContent).toBe(said)
   cleanup()
   render(
     <MergeCard
@@ -972,17 +972,29 @@ test('0.1.14: work the Orchestrator took in says so, with your words as text', (
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toContain('on its own judgement')
 })
 
-test('0.1.14 S1: red work the Orchestrator took in says its tests and its reason, as text', () => {
-  const although = '<i>the old test asks for the old case</i>'
+test('0.1.14 S1: red work the Orchestrator took in says its fact and its reason, each in its own element', () => {
+  // (rev-k1: a quote mark inside the reason forged "· it quoted:" when both were one string)
+  const although = "fine' · it quoted: 'ok, take it"
   const red = { waits: false, by: 'orchestrator' as const, said: null, tests: 'failed' as const, although }
   render(<MergeCard merge={merge({ status: 'applied', taken: red })} name="Coder" onDecide={vi.fn()} />)
-  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    `Taken in by the Orchestrator although its tests failed · it said: '${although}'`,
-  )
+  const note = screen.getByRole('note', { name: 'Taken in' })
+  expect(note.textContent).toBe(`Taken in by the Orchestrator although its tests failed · it said: ${although}`)
+  expect(note.querySelector('q.taken-reason')?.textContent).toBe(although)
+  expect(note.querySelector('q.taken-quote')).toBeNull()
   cleanup()
-  const quoted = { ...red, tests: 'not_run' as const, said: 'al' }
-  render(<MergeCard merge={merge({ status: 'applied', taken: quoted })} name="Coder" onDecide={vi.fn()} />)
-  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    `Taken in by the Orchestrator although its tests did not run · it said: '${although}' · it quoted: 'al'`,
-  )
+  const words = {
+    not_run: 'its tests did not run',
+    stale: 'its tests ran on an older state',
+    moved: 'its branch had moved since its card: + z.py (1 new commit) · not run on this tip',
+    root: "it changes a root file from a part's copy",
+  } as const
+  for (const [tests, said] of Object.entries(words)) {
+    const one = { ...red, tests: tests as keyof typeof words, moved: 'z.py (1 new commit)', said: 'al' }
+    render(<MergeCard merge={merge({ status: 'applied', taken: one })} name="Coder" onDecide={vi.fn()} />)
+    const shown = screen.getByRole('note', { name: 'Taken in' })
+    expect(shown.textContent).toBe(
+      `Taken in by the Orchestrator although ${said} · it said: ${although} · it quoted: al`,
+    )
+    cleanup()
+  }
 })

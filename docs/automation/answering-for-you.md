@@ -75,8 +75,9 @@ your **OK**; **Change** takes your own words. See
 
 An agent's work the Orchestrator took into the project with `take_in` (0.1.14) is a row too: "Took
 Coder's work into the project (2 files, tests passed) - on its own judgement", or "quoting words it gave as
-yours" with those words. Where the work's tests failed or did not run, the row says "although its tests
-failed" and quotes the reason it gave - its words, not checked
+yours" with those words. Where the work's tests failed or did not run, the row says "although its own
+tests failed" (or did not run, ran on an older state, or its branch moved since its card) and quotes the reason
+it gave - its words, not checked
 ([Sub-agents](../use/permissions.md#sub-agents)). **Undo turn** in its chat takes it out.
 
 ## The same question again

@@ -17,6 +17,7 @@ from app.agent.take_in_texts import (
     TAKE_IN_SCHEMA,
     TAKEN,
     TAKEN_EARLIER,
+    TAKEN_ON_REASON,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
@@ -432,7 +433,8 @@ def test_red_work_taken_in_with_a_reason_records_it_on_the_card(make_client, wai
     client, _cid, snap = run(
         make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
     )
-    assert result_of(model_of(client), "t") == taken(files="2 files")
+    fact = TAKEN_ON_REASON.format(fact="its own tests failed")
+    assert result_of(model_of(client), "t") == taken(files="2 files") + fact
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["taken"] == {
@@ -447,7 +449,7 @@ def test_red_work_taken_in_with_a_reason_records_it_on_the_card(make_client, wai
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert row["what"] == (
-        "Took Coder's work into the project (2 files) although its tests failed - on its own "
+        "Took Coder's work into the project (2 files) although its own tests failed - on its own "
         "judgement"
     )
     assert row["why"] == REASON

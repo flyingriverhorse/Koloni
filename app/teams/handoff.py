@@ -62,6 +62,10 @@ HEAD = (
     "file stands now was checked only where it says so."
 )
 TRIED_HEAD = "Tried before and did not work:"
+# S1's review: work the Orchestrator took in on its reason although its tests did not vouch for
+# it - in the project, and still red (`waiting.red_said`'s fact); said without "did not work".
+IN_ALTHOUGH = "it is in the project although {fact} - taken in on the Orchestrator's reason"
+IN_HEAD = IN_ALTHOUGH.split("{")[0]
 _ERROR = re.compile(r"^E\s|\b\w*error\b|\bfailed\b", re.IGNORECASE)
 _KIND = {"create": "added", "modify": "modified", "delete": "deleted"}
 # A change's status as the user reads it over a file (`on_file`): in the project, thrown away,
@@ -368,7 +372,8 @@ def did_not_work(session: Session, agents: list[Agent]) -> dict[str, list[str]]:
     for its model or CLI failing to answer, `app.llm.limits.classify`, nor at a stop of KOLONİ's
     own), the user turned its changes down or they were discarded (`record.TURNED_DOWN`: a Stop or
     an unwatched turn too), or its check failed. The result is by agent id; an agent whose work
-    went in is not there.
+    went in is not there - but for work the Orchestrator took in on its reason although its tests
+    did not vouch for it (`IN_ALTHOUGH`: it went in, and it is red).
     shortcut: a check is read as it last stood on the agent's last copy - "failed twice" is
     not counted apart; and the user's words at a card are not linked to an agent (they reach
     the next one as a fact, `app.memory.briefing`): link them if a next agent is seen to miss
@@ -392,6 +397,10 @@ def did_not_work(session: Session, agents: list[Agent]) -> dict[str, list[str]]:
                 else "it failed, with no reason on record"
             )
         merge = last.get(agent.id)
+        if merge is not None and merge.status == "applied" and (merge.taken or {}).get("tests"):
+            from app.agent import waiting  # (imported where it is used: app.agent imports this)
+
+            reasons.append(IN_ALTHOUGH.format(fact=waiting.red_said(merge.taken or {})))
         if merge is not None and merge.status != "applied":
             if merge.status in TURNED_DOWN:
                 reasons.append(
@@ -483,7 +492,8 @@ def earlier_on(
         )
         at = agent.ended_at or agent.created_at
         tried += [
-            f"- Tried: {quoted(done)} — did not work: {reason} "
+            f"- Tried: {quoted(done)} — {'' if reason.startswith(IN_HEAD) else 'did not work: '}"
+            f"{reason} "
             f"({quoted(shown_name(agent.name))}, {at:%d %b %H:%M})"
             for reason in why.get(agent.id, ())
         ]

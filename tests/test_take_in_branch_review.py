@@ -160,7 +160,7 @@ def test_a_moved_tip_with_no_check_wants_a_reason_on_the_same_answers_second_cal
     assert result_of(model, "tc").startswith("MERGED "), result_of(model, "tc")
     assert line(project_dir) == "TWO-agent"
     (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
-    assert card["taken"]["tests"] == "not_run" and card["check"]["note"] == NOT_ON_THIS_TIP
+    assert card["taken"]["tests"] == "moved" and card["check"]["note"] == NOT_ON_THIS_TIP
 
 
 @pytest.mark.parametrize("how", ["click", "take_in"])
@@ -960,3 +960,43 @@ def test_a_kept_branch_card_with_no_commit_on_record_keeps_its_branch_and_says_w
     assert "koloni/two" in branches(project_dir)
     said = [m["content"] for m in snap_of(client, cid)["messages"] if m["role"] == "koloni"]
     assert BRANCH_STAYS.format(branch="koloni/two") in said
+
+
+# --- the review of S1 (rev-k1) ----------------------------------------------------------------
+
+
+def test_a_moved_tip_says_what_is_new_and_its_take_in_keeps_that_fact(
+    make_client, wait_run, project_dir
+):
+    """rev-k1 probe B: a later commit on the branch; take_in(although=...) answered "moved since"
+    naming no file, the same call again MERGED it, and the card said only "did not run". Now the
+    moved answer names what the card did not show and how many commits, the answer that takes it
+    in says the fact, and the record keeps it in its own words."""
+    from pathlib import Path
+
+    from app.agent.take_in_texts import NEEDS_WHY, NOT_ON_THIS_TIP
+
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("it waits")])
+    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
+    tree = Path(merge["kept_in"])
+    (tree / "zed_new.py").write_text("x = 1\n")
+    committed_by_hand(tree, "zed_new.py")
+    model = model_of(client)
+    why = "I judge it fine"
+    model.by_agent["Lead"] += [
+        take(id="p1", although=why),
+        take(id="p2"),
+        take(id="p3", although=why),
+    ]
+    model.by_agent["Lead"] += [text("x")]
+    again(client, cid, "merge it", wait_run)
+    moved = result_of(model, "p1")
+    assert moved.startswith("WAITS: ") and "+ zed_new.py" in moved and "1 new commit" in moved
+    assert result_of(model, "p2") == NEEDS_WHY.format(tests=NOT_ON_THIS_TIP)
+    went = result_of(model, "p3")
+    assert went.startswith("MERGED ") and "its branch moved since its card" in went, went
+    assert (project_dir / "zed_new.py").exists()
+    (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
+    assert (
+        card["taken"]["tests"] == "moved" and card["taken"]["moved"] == "zed_new.py (1 new commit)"
+    )

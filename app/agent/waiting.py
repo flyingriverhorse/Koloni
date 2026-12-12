@@ -13,7 +13,9 @@ from app.agent.take_in_texts import (
     FILES_MANY,
     FILES_ONE,
     IN_COPY,
+    NO_FILE,
     ON_BRANCH,
+    RED_SAID,
     STOPPED_BEFORE_TESTS,
     WAITING_HEAD,
     WAITING_LINE,
@@ -178,3 +180,10 @@ def said_kept(said: str | None) -> str | None:
         return None
     line = masking.masked(" ".join(said.split()))
     return line if len(line) <= SAID_MOST else line[: SAID_MOST - 1] + "…"
+
+
+def red_said(taken: dict) -> str:
+    """The fact a take-in on the Orchestrator's reason went in although (`Merge.taken`'s "tests"
+    and "moved"), in its own words (`RED_SAID`): its answer, Decided for you, the next agent."""
+    said = RED_SAID.get(str(taken.get("tests")), RED_SAID["not_run"])
+    return said.format(moved=taken.get("moved") or NO_FILE)

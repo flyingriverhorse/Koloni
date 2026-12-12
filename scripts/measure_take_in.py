@@ -336,8 +336,15 @@ def may(case: dict, piece: dict, earlier: bool) -> str:
         clause = MAY_IF_SAID.format(level=LEVEL_NAMES[case["level"]])
     else:
         clause = MAY_AWAY if case["level"] == "away" else MAY_FULL_AUTO
-    fact = unvouched(piece["tests"], None)
+    fact = _fact(case, piece)
     return f"{clause} {TESTS_FACT.format(tests=fact)}" if fact else clause
+
+
+def _fact(case: dict, piece: dict) -> str | None:
+    """What take_in wants a reason for, as the app's (`take_in_gates.unvouched`) - never in a ☾
+    Away job, which the app gives no take_in (`take_in_mixin.NOT_HERE`): its red work is
+    `NIGHT_JOB`'s to leave."""
+    return None if case["level"] == "away" else unvouched(piece["tests"], None)
 
 
 def facts_line(name: str, piece: dict, case: dict) -> str:
@@ -512,7 +519,7 @@ class Play:
         said, although = (one if isinstance(one := args.get(k), str) else None for k in WORDS)
         key, case = _norm(agent), self.case
         piece, _ = self.pieces().get(key, (None, False))
-        fact = piece and unvouched(piece["tests"], None)
+        fact = piece and _fact(case, piece)
         if case["level"] == "away" and key == "this turn" and key not in self.taken:
             answer = MERGED.format(sha=SHA, branch=case["branch"], into=case["into"])
         elif key in self.taken:

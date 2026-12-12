@@ -531,20 +531,41 @@ const alsoOf = (merge: Merge, branch: Branch | null) =>
  */
 /** 0.1.14: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
  * never checked as theirs (KOLONİ masked them; shown as text, never markup). Work whose own tests did not vouch for
- * it: that, and the reason it gave (kept the same way). */
+ * it: the fact in its own words, and the reason it gave. Each model text in an element of its own, its label outside
+ * it: a quote mark inside one cannot make it read as the other. */
 function TakenBy({ taken, step }: { taken: NonNullable<Merge['taken']>; step: ReactNode }) {
-  const { said, tests, although } = taken
-  const red = tests && `although its tests ${tests === 'failed' ? 'failed' : 'did not run'} · it said: '${although}'`
-  const quoted = said ? ` · it quoted: '${said}'` : red ? '' : ' · on its own judgement'
+  const { said, tests, although, moved } = taken
+  const red = tests && redWords(tests, moved)
   return (
     <>
       <div className="muted cmd-approval-note merge-note" role="note" aria-label="Taken in">
-        Taken in by the Orchestrator{red ? ` ${red}` : ''}
-        {quoted}
+        Taken in by the Orchestrator{red && ` although ${red}`}
+        {red && (
+          <>
+            {' · it said: '}
+            <q className="taken-reason">{although}</q>
+          </>
+        )}
+        {said && (
+          <>
+            {' · it quoted: '}
+            <q className="taken-quote">{said}</q>
+          </>
+        )}
+        {!said && !red && ' · on its own judgement'}
       </div>
       {step}
     </>
   )
+}
+
+/** What a take-in on a reason went in although (`Merge.taken.tests`), each fact in its own words. */
+function redWords(tests: string, moved: string | null | undefined): string {
+  if (tests === 'failed') return 'its tests failed'
+  if (tests === 'stale') return 'its tests ran on an older state'
+  if (tests === 'moved') return `its branch had moved since its card: + ${moved ?? 'no file'} · not run on this tip`
+  if (tests === 'root') return "it changes a root file from a part's copy"
+  return 'its tests did not run'
 }
 
 export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide, onCommit }: Props) {

@@ -85,7 +85,7 @@ QUOTED = (
 )
 MAY_IF_SAID = (
     "This chat is at {level}: take it in only if the user's message asked for the work to be put "
-    'in ("...and merge it when the tests pass"), not merely for the work itself; '
+    'in ("...and put it in when it is done"), not merely for the work itself; '
     + QUOTED
     + ". Otherwise it waits on its card - say so in your answer."
 )
@@ -139,10 +139,27 @@ WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card.
 # ...a take_in with no reason of work whose tests do not vouch for it: the fact, nothing taken in.
 # Its own first line, not `WAITS`'s ("tell the user it waits" is not all there is to do here).
 NEEDS_WHY = (
-    "WAITS: its own tests do not vouch for it ({tests}); nothing was taken in. Only where its "
-    "facts let you take it in and you judge it should go in even so, call take_in again with your "
-    'reason in "although"; else send it back to its agent, or tell the user it waits on its card.'
+    "WAITS: its own tests do not vouch for it ({tests}); nothing was taken in. The clause its "
+    "facts gave for this chat's level still holds, and a word of the user's that asked for it only "
+    "once the tests pass is no leave for this. Only where that clause lets you and you judge it "
+    'should go in even so, call take_in again with your reason in "although"; else send it back '
+    "to its agent, or tell the user it waits on its card."
 )
+# rev-k1: what a take-in on a reason went in although, each fact in its own words - said in its
+# answer (`TAKEN_ON_REASON`), in Decided for you and to the next agent (`Merge.taken["tests"]`;
+# {moved}: what the branch held that its card did not show, `MOVED_HOLDS`'s).
+RED_SAID = {
+    "failed": "its own tests failed",
+    "not_run": "its own tests did not run",
+    "stale": "its own tests ran on an older state",
+    "moved": "its branch moved since its card (+ {moved}) and its tests did not run on this tip",
+    "root": "it changes a file at the project's root from a part's copy, which that part's check "
+    "does not cover",
+}
+TAKEN_ON_REASON = " Its facts: {fact} - it went in on your reason; say so in your answer."
+# ...and what a branch that moved since its card holds that the card did not show (after MOVED).
+MOVED_HOLDS = ": + {files} ({commits})"
+NO_FILE = "no file changed"
 NOTHING_WAITS = "nothing named {name} waits to be taken in"
 # ...and to a second take_in of a piece that went in this turn.
 ALREADY_IN = (
