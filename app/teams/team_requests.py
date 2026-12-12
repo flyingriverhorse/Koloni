@@ -205,7 +205,7 @@ REQUEST = (
 
 
 # A team waiting on another's work (seen live: Docs waiting for Data's script spent 33 steps
-# reading and searching until its step limit) waits with one call - its steps are not spent -
+# reading and searching) waits with one call - no step, no tokens spent meanwhile -
 # for at most WAIT_SECONDS, looked at every WAIT_LOOK seconds.
 # shortcut: looked at, not woken by the other team's end; wake it on the row's end if the looks
 # are seen to cost.
@@ -216,12 +216,12 @@ WAIT_LOOK = 0.5
 WAIT = (
     "Wait for another team of this chat - until its work in this turn has ended, or a message "
     "reaches you - instead of reading and searching until what you need from it is there: "
-    "waiting spends none of your steps. You are told how it ended, its coordinator's report "
+    "waiting spends nothing. You are told how it ended, its coordinator's report "
     "and the files it changed. At most {minutes} minutes; call it again to wait longer."
 )
 WAIT_TEAMS = (
     "Waiting on another team's work (a file, an endpoint)? Call wait_for_team: it waits "
-    "without spending your steps."
+    "without spending anything."
 )
 NOT_OPENED = (
     "{team} has not been opened in this turn: nothing of it to wait for. Ask the "

@@ -104,3 +104,25 @@ def test_a_session_that_only_writes_is_not_quiet(
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][0]["last_event_at"] is not None
+
+
+def test_an_agent_koloni_stopped_at_its_roles_limit_is_koloni_s_stop_in_the_record(
+    make_client, wait_run, project_dir
+):
+    # (the second half of the test above until 0.1.14, there with a role's step limit)
+    from tests.test_model_choice import ORIGIN, looks
+    from tests.test_spawn import role_id
+
+    client, _model = make_client(
+        {"Lead": [spawn("s"), text("the lead goes on")], "Coder": [looks(1), looks(2)]}
+    )
+    client.headers["Origin"] = ORIGIN
+    assert (
+        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 5}).status_code
+        == 200
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id)
+    assert agent(snap, "Coder")["error"].startswith("stopped at its role's limit of 5 tokens")
+    ended = record(client)["Coder"]["ended"]
+    assert (ended["done"], ended["stopped_by_koloni"], ended["failed"]) == (0, 1, 0), ended
