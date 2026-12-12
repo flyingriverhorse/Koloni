@@ -31,7 +31,7 @@ from app.agent.judge_mixin import (
 )
 from app.db.models import AllowedCommand, Command, Message, Run, now
 from app.db.settings_models import app_settings
-from app.judge import push_ask, risk_judge
+from app.judge import push_ask, push_judge, risk_judge
 from app.nights import away_branch, decisions
 from tests.conftest import scaled
 from tests.fakes import Script
@@ -328,8 +328,11 @@ def test_with_the_sets_empty_nothing_reaches_origin_before_the_card(
     _, cid, run_id = go(client, pushed, "Push it to main." if "main" in line else "Push it.")
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
-    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
+    if line == f"git push -u origin {BRANCH}":
+        assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
     assert reached == [] and executor.started == [], reached
+    # (round 4: a push of main is its card at once, as before - the judge not asked)
+    assert (judged.calls == []) == ("main" in line or line == "git push"), judged.calls
 
 
 def test_origin_is_asked_with_the_push_s_own_transports(pushed, monkeypatch):  # noqa: F811
@@ -830,7 +833,7 @@ def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: 
     client, *_ = measured([], [], [])
     runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-green")
     (pushed / "login.py").write_text("def login(): return 1\n")
-    look = proof.sources_before(pushed)
+    look = proof.sources_before(pushed, untracked=True)
     git(pushed, "commit", "-q", "-am", "tested")
     push = {"root": str(pushed), "tip": git(pushed, "rev-parse", "HEAD")}
 
@@ -1009,3 +1012,26 @@ def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  
         )
         session.commit()
         assert push_words.take_back_words(session, cid) == [told]
+
+
+def test_with_no_model_for_your_words_no_untracked_file_is_opened(measured, pushed, monkeypatch):  # noqa: F811
+    # (round 4: the untracked files' digests are taken only where a model may be asked the day's
+    # question - with the set empty, a pass's look opens none, and "when the tests pass" is not
+    # met by such a look)
+    from types import SimpleNamespace
+
+    from app.agent.proof_mixin import Proof
+    from app.checked import proof
+
+    (pushed / "loose.py").write_text("x = 1\n")
+    opened = []
+    monkeypatch.setattr(proof, "_digest_kept", lambda path: opened.append(path))
+    client, *_ = measured([], [], [])
+    runner = client.app.state.runner
+    ctx = SimpleNamespace(folder=str(pushed), cid="no-chat", run_id="r-look")
+    look, _at = client.portal.call(runner._sources_now, ctx, Proof(), None)
+    assert look is not None and look.untracked is None and opened == []
+    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
+    monkeypatch.setattr(runner, "_day_eligible", lambda _ctx: True)
+    look, _at = client.portal.call(runner._sources_now, ctx, Proof(), None)
+    assert look.untracked == {"loose.py": None} and len(opened) == 1

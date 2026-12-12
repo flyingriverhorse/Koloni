@@ -558,8 +558,10 @@ class JudgeMixin:
         in_hand = (
             bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
         )
-        # (the commits' subjects are an agent's words: masked as its stored messages are)
-        commits = [raw.hidden(one) for one in push.get("commits") or []]
+        # (the commits' subjects, read only now a model is asked: an agent's words, masked as its
+        # stored messages are)
+        subjects = await asyncio.to_thread(push_judge.subjects_here, root, tip)
+        commits = [raw.hidden(one) for one in subjects]
         described = {**push, "commits": commits, "in_hand": in_hand}
         asked = push_ask.prompt(described, [one.text for one in words], back)
         said = await self._judge_said(ctx, *picked, asked)
@@ -571,6 +573,19 @@ class JudgeMixin:
         if leave.condition == "tests" and not await self._tests_green(ctx, push):
             return None, PUSH_NOT_GREEN, ""
         return leave, "", digest
+
+    def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether a model may be asked the day's push question in `ctx`'s turn: one measured for
+        it (`judge.DAY_MEASURED`) as `_judge_model`'s `day` picks it. With none, a push goes the
+        way it went before 0.1.14 - nothing more is read, run or asked for it."""
+        if not judge.DAY_MEASURED:
+            return False
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            return project is not None and (
+                self._judge_model(session, ctx, conversation, project, day=True) is not None
+            )
 
     def _push_words(
         self: "AgentRunner", session, ctx: Ctx, project: Project

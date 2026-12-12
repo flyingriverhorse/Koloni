@@ -646,18 +646,29 @@ def test_main_and_what_is_not_plain_stay_the_lists_card_at_full_auto(
 
 
 @pytest.mark.parametrize("line", ["git push", "git push origin HEAD", "git push origin main"])
-def test_main_goes_to_the_judge_and_then_waits_on_your_word(judging, wait_run, pushed, line):
-    # (0.1.14: main is read as the user's to name - the day's question, measured for no model yet:
-    # its card; nothing reaches origin before it)
-    from app.agent.judge_mixin import DAY_NOT_MEASURED, PUSH_NOT_ASKED
+def test_with_no_model_for_your_words_main_is_its_card_at_once(
+    judging, wait_run, pushed, monkeypatch, line
+):
+    # (round 4: with `judge.DAY_MEASURED` empty a push of main goes as before 0.1.14 - its card
+    # at once, the judge not asked, nothing read for the day's question)
+    from app import git as app_git
 
     git(pushed, "switch", "-q", "main")
+    ran = []
+    real = app_git._in
+
+    def watched(root, exe, *args, **kwargs):
+        ran.append(args)
+        return real(root, exe, *args, **kwargs)
+
+    monkeypatch.setattr(app_git, "_in", watched)
     client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
-    assert len(judge.calls) == 1 and executor.started == []
+    unjudged_card(client, cid, run_id, wait_run, judge, executor, line)
+    # (what this slice reads for the day's question - the subjects, the work in hand, the files a
+    # pass ran on - and origin itself)
+    added = {"-n10", "merge-base", "ls-remote", "blob", "diff"}
+    assert not [one for one in ran if added & set(one) and "--get-url" not in one], ran
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])
@@ -1031,7 +1042,7 @@ def test_tested_is_the_tip_holding_the_files_the_pass_ran_on(pushed):
 
     (pushed / "login.py").write_text("def login(): return 1\n")
     (pushed / "new.py").write_text("x = 1\n")  # (untracked, and read by the pass)
-    look = proof.sources_before(pushed)
+    look = proof.sources_before(pushed, untracked=True)
     assert (
         look is not None and set(look.files) == {"login.py"} and set(look.untracked) == {"new.py"}
     )
@@ -1057,7 +1068,7 @@ def test_an_untracked_file_the_pass_read_and_the_push_lacks_is_not_tested(pushed
 
     (pushed / "login.py").write_text("def login(): return None\n")
     (pushed / "conftest.py").write_text("collect_ignore = ['test_login.py']\n")
-    look = proof.sources_before(pushed)
+    look = proof.sources_before(pushed, untracked=True)
     git(pushed, "commit", "-q", "-am", "work")  # (conftest.py never committed)
     assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
 
@@ -1100,10 +1111,8 @@ def test_no_signature_is_checked_by_the_look_before_the_card(pushed, tmp_path):
     git(pushed, "log", "-1", "--format=%H")  # (git's own log runs it)
     assert mark.exists()
     mark.unlink()
-    seen = {}
-    start = at_start(pushed)
-    assert refused(pushed, "", start, [], seen, remote=False) == ""
-    assert seen["commits"] == ["login"] and not mark.exists()
+    assert refused(pushed, "", at_start(pushed), [], {}, remote=False) == ""
+    assert push_judge.subjects_here(pushed, signed) == ["login"] and not mark.exists()
 
 
 @pytest.mark.parametrize(
@@ -1132,7 +1141,7 @@ def test_an_untracked_link_or_an_oversize_file_is_read_as_not_comparable(pushed,
         linked = True
     except OSError:  # (Windows with no right to make links)
         linked = False
-    look = proof.sources_before(pushed)
+    look = proof.sources_before(pushed, untracked=True)
     assert look is not None and look.untracked is not None
     assert look.untracked["big.bin"] is None and look.untracked["small.txt"] is not None
     if linked:

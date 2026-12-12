@@ -188,7 +188,19 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
     nots = "".join(f"^{sha}\n" for sha in sorted(held or ())).encode()
     # (no commit-graph file: anything in the repository may write one, as a ref)
     code, out, said = git._fed(
-        root, exe, nots, *git.NO_GRAPH, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
+        root,
+        exe,
+        nots,
+        *git.NO_GRAPH,
+        "log",
+        *git.READ_PLAIN,  # (no signature checked before a card, nor an object fetched lazily)
+        "--format=",
+        "--name-only",
+        "-c",
+        "-z",
+        *since,
+        "--",
+        GIT_NO_LAZY_FETCH="1",  # (`git.UNASKED_ENV`)
     )
     if code != 0:
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")

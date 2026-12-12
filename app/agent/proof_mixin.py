@@ -1044,9 +1044,8 @@ class ProofMixin:
             run, code, output, ended, said, given["seconds"] or longest or 0, longest
         ), output
 
-    @staticmethod
     async def _sources_now(
-        ctx: Ctx, held: Proof, copy
+        self: "AgentRunner", ctx: Ctx, held: Proof, copy
     ) -> tuple[proof.Before | None, datetime] | None:
         """The project's tracked files as they are as the pass's first run of KOLONİ's starts, and
         when - what changed while its runs went on is said after each (`_changed_said`). Only in
@@ -1055,7 +1054,11 @@ class ProofMixin:
         if copy is not None or held.place is not None:
             return None
         if held.look is None:
-            held.look = (await asyncio.to_thread(proof.sources_before, Path(ctx.folder)), now())
+            loose = self._day_eligible(ctx)  # (untracked files' digests: only for that question)
+            held.look = (
+                await asyncio.to_thread(proof.sources_before, Path(ctx.folder), loose),
+                now(),
+            )
         return held.look
 
     async def _changed_said(

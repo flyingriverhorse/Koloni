@@ -175,8 +175,8 @@ def refused(
     forced or of main, and the subjects of the commits it sends. `remote` False: nothing that
     reaches origin (`_sends`) - the look made before the user's words are read, so that nothing
     leaves the machine before its card (0.1.14); the subjects are then those this repository's
-    own refs of origin lack (`_subjects_here`: words shown, never a check). Refused too where the
-    environment KOLONİ's commands get names another repository than its own look reads
+    own refs of origin lack (`subjects_here`, read later: words shown, never a check). Refused
+    too where the environment KOLONİ's commands get names another repository than its own look reads
     (`_elsewhere`). Blocking: git, each call within `git.SHORT_SECONDS`, and origin asked within
     `git.PUSH_SECONDS`."""
     if not start or not start["url"] or start["config"] is None:
@@ -198,7 +198,7 @@ def refused(
             return "a pre-push or reference-transaction hook would run with it"
         if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
             return "origin is a folder in the project, or given by a file: address"
-        sent: dict = {} if remote else {"commits": _subjects_here(root, exe, tip)}
+        sent: dict = {}
         why = (
             _sends(root, exe, url, branch, tip, start["default"], needles, force, sent)
             if remote
@@ -622,9 +622,14 @@ def _elsewhere() -> str:
     return ", ".join(sorted(key for key in host.command_env() if key.upper() in _ELSEWHERE))
 
 
-def _subjects_here(root: Path, exe: str, tip: str) -> list[str]:
+def subjects_here(root: Path, tip: str) -> list[str]:
     """The subjects of the commits to `tip` that no ref of origin this repository keeps holds,
-    newest first, at most 10 - read with nothing reaching origin (`refused`'s `remote` False)."""
+    newest first, at most 10 - read with nothing reaching origin, for the day's question alone
+    (`JudgeMixin._push_leave`, once a model may be asked it); [] where git does not answer."""
+    try:
+        exe, _folder = git.repository(root)
+    except git.Refused:
+        return []
     code, out, _said = git._in(
         root,
         exe,

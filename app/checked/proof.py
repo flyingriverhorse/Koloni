@@ -669,9 +669,11 @@ class Before(NamedTuple):
     untracked: dict[str, str | None] | None = None
 
 
-def sources_before(folder: Path) -> Before | None:
+def sources_before(folder: Path, untracked: bool = False) -> Before | None:
     """The project's tracked files as KOLONİ's own run starts (`Before`); one git lists as unchanged
-    is its commit's. None: no git there. Blocking: call it off the event loop."""
+    is its commit's - and, `untracked`, the untracked ones' digests (only where a model may be asked
+    the day's push question: `JudgeMixin._day_eligible`; else not taken, None, which no push's
+    "when the tests pass" is met by). None: no git there. Blocking: call it off the event loop."""
     listed = git.changes(folder)
     if listed is None:
         return None
@@ -685,10 +687,12 @@ def sources_before(folder: Path) -> Before | None:
             kept[one["path"]] = path.read_bytes() if path.stat().st_size <= MOST_PUT_BACK else None
         except OSError:
             kept[one["path"]] = None
-    untracked = (
-        {rel: _digest_kept(folder / rel) for rel in loose} if len(loose) <= MOST_UNTRACKED else None
+    digests = (
+        {rel: _digest_kept(folder / rel) for rel in loose}
+        if untracked and len(loose) <= MOST_UNTRACKED
+        else None
     )
-    return Before((git.where(folder) or {}).get("head"), kept, untracked)
+    return Before((git.where(folder) or {}).get("head"), kept, digests)
 
 
 # The most untracked files a run's look keeps a digest of; past it, none (`Before.untracked`).
@@ -698,7 +702,10 @@ MOST_UNTRACKED = 200
 def _digest_kept(path: Path) -> str | None:
     """A file's digest as `Before.untracked` keeps it: a regular file's bytes, read no further than
     `MOST_PUT_BACK`; a link by the text it points at (as git keeps one - never followed); None
-    for anything else - over the size, a pipe, a device, not read - which is not comparable."""
+    for anything else - over the size, a pipe, a device, not read - which is not comparable.
+    shortcut: a parent folder swapped for a link between `lstat` and the open is followed, and
+    Windows has no `O_NOFOLLOW` (a link swapped in after `lstat` is followed there) - what comes
+    of it is a digest, never the content; open by a folder's handle if that is met."""
     try:
         seen = path.lstat()
         if stat.S_ISLNK(seen.st_mode):

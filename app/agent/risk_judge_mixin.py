@@ -887,7 +887,17 @@ class RiskJudgeMixin(JudgeRoomMixin):
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
         seen: dict = {}
         why = await asyncio.to_thread(
-            push_judge.refused, root, read.word, start, needles, seen, read.force, True, remote
+            push_judge.refused,
+            root,
+            read.word,
+            start,
+            needles,
+            seen,
+            read.force,
+            # (main, master or the default: only where a model may be asked the user's words for
+            # it - else its card at once, as before 0.1.14, nothing more read or asked)
+            self._day_eligible(ctx),
+            remote,
         )
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
