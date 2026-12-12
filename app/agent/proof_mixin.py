@@ -24,6 +24,7 @@ from sqlalchemy import func, literal_column, or_, select
 
 from app.agent import merge
 from app.agent.before_mixin import FEWER_SENT, NOT_YOURS, SENT_BACK_FEWER, STILL_FEWER_WHY
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import SLOT_BUSY, WORKERS_ENV, Check, Slots
 from app.agent.stronger_mixin import LEFT_ALONE
@@ -251,6 +252,9 @@ class Proof:
     # run_checks' newest answer as it gave it (the verdict, send-back and Reviewer's hold in) and
     # its pass's look: what a push's "when the tests pass" goes by (`JudgeMixin._tests_green`).
     answered: tuple[str, proof.Before | None] | None = None
+    # The other turns whose work in the project run_checks' pass checks (`_checked_scope`): the
+    # message's chain, and the turns whose work it took in.
+    also: tuple[str, ...] = ()
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
@@ -312,7 +316,8 @@ class ProofMixin:
                 )
             if project is None or not checks.on:  # (a recipe's Checks step may turn all off)
                 return None, None
-            found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx))
+            also = self._checked_scope(session, ctx.run_id) if asked else ()
+            found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx), also)
             # (A change a command made is on no record - the gate opens for it.)
             ran = proof.unrecorded(
                 session, ctx.run_id, {ctx.agent_id, *self._sharing(ctx)}, ctx.root
@@ -330,6 +335,7 @@ class ProofMixin:
         most = proof.UNTIL_CEILING if checks.rounds is None else checks.rounds
         held = self._proofs.setdefault(ctx.run_id, Proof(most=most))
         held.changes, held.checks, held.most, held.until_passes = found, checks, most, until
+        held.also = also
         held.unrecorded, held.gone_tests = unrecorded, gone
         held.recipe_spent = held.recipe_spent or self._recipe_spent(ctx)
         held.style_set_up = await self._style_seen(ctx, found)
@@ -356,6 +362,18 @@ class ProofMixin:
                 return held, said
         self._pass_ended(held, rounds, None)
         return held, None
+
+    def _checked_scope(self: "AgentRunner", session, run_id: str) -> tuple[str, ...]:
+        """The other turns whose work in the project run_checks checks with this answer's own
+        (S2, the second session's G7: work taken in is on the record of the turn that made it):
+        the message's chain (`chain_of`) and the turns whose cards the chain's take_in took in."""
+        runs = chain_of(session, run_id)
+        taken = session.scalars(
+            select(Merge.run_id).where(
+                Merge.status == "applied", Merge.taken["run"].as_string().in_(runs)
+            )
+        )
+        return tuple(sorted({*runs, *taken} - {run_id}))
 
     def _calls_of(self: "AgentRunner", ctx: Ctx) -> int:
         with self._factory() as session:
@@ -646,7 +664,7 @@ class ProofMixin:
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             root = project.root_path if project is not None else None
-            held.seen = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
+            held.seen = proof.last_change(session, ctx.run_id, also=held.also) or NO_CHANGE_SEEN
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (the CI's, the user's, the named)
         if not runs:  # (and where the Orchestrator is asked now, the question)
@@ -764,15 +782,17 @@ class ProofMixin:
     def _fresh_of(self: "AgentRunner", ctx: Ctx, run: TestRun) -> tuple[Row, str] | None:
         """A fresh run on record that stands for `run`: its row and output; None: run it."""
         sharing = self._sharing(ctx) - {ctx.agent_id}
+        held = self._proofs.get(ctx.run_id)
+        also = held.also if held is not None else ()
         with self._factory() as session:
             ran = proof.fresh(
                 session,
                 ctx.run_id,
                 ctx.agent_id,
                 run,
-                proof.last_change(session, ctx.run_id),
+                proof.last_change(session, ctx.run_id, also=also),
                 sharing,
-                proof.last_change(session, ctx.run_id, sharing),
+                proof.last_change(session, ctx.run_id, sharing, also),
             )
             if ran is None:
                 return None

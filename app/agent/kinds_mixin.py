@@ -177,7 +177,9 @@ class KindsMixin:
                 or ""
             )
             before = proof.before_of(session, ctx.run_id)
-            held.kinds_seen = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
+            held.kinds_seen = (
+                proof.last_change(session, ctx.run_id, also=held.also) or NO_CHANGE_SEEN
+            )
         ws = self._ws(ctx)
         written = _set_up(_written(held.changes, made), held.style_set_up)
         checks = held.checks

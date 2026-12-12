@@ -186,9 +186,15 @@ class Change(NamedTuple):
 
 
 def changes(
-    session: Session, run_id: str, lead_id: str, sharing: Collection[str] = ()
+    session: Session,
+    run_id: str,
+    lead_id: str,
+    sharing: Collection[str] = (),
+    also: Collection[str] = (),
 ) -> list[Change]:
-    """The turn's kept changes, one per path.
+    """The turn's kept changes, one per path - and, of the turns in `also` (run_checks' scope: the
+    message's chain and the turns whose work it took in, `ProofMixin._checked_scope`), those in
+    the project.
     Not in the project: a copy's change (`in_copy`) of an agent other than the Lead, waiting in
     Ready for you; but where that agent works in the Lead's own copy (`sharing`: an Away job's, a
     branch turn's), it is where the tests run. A path the project holds a change of the turn's to is
@@ -196,7 +202,7 @@ def changes(
     work that its Take in's check kept out would hide the whole turn's."""
     here = {lead_id, *sharing}
     found = []
-    for path, made in _kept(session, run_id).items():
+    for path, made in _kept(session, run_id, also).items():
         there = [
             at
             for at, one in enumerate(made)
@@ -364,12 +370,13 @@ _LINE_END = re.compile(r"\r\n|[\r\n]")
 _SCRIPT_LINE_END = re.compile("\r\n|[\r\n\u2028\u2029]")
 
 
-def _kept(session: Session, run_id: str) -> dict[str, list[FileChange]]:
-    """The turn's kept changes by path, oldest first (none of its scratch folder)."""
+def _kept(session: Session, run_id: str, also: Collection[str] = ()) -> dict[str, list[FileChange]]:
+    """The turn's kept changes by path, oldest first (none of its scratch folder); and those of
+    the turns in `also` that are in the project."""
     rows: dict[str, list[FileChange]] = {}
     for row in session.scalars(
         select(FileChange)
-        .where(FileChange.run_id == run_id, FileChange.status.in_((*ledger.KEPT, MERGED)))
+        .where(_of_turns(run_id, also))
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ):
         if not in_scratch(row.path):
@@ -791,14 +798,17 @@ def change_states(session: Session, run_id: str) -> dict[str, tuple[str, str | N
     }
 
 
-def last_change(session: Session, run_id: str, made_there: Collection[str] = ()) -> datetime | None:
+def last_change(
+    session: Session, run_id: str, made_there: Collection[str] = (), also: Collection[str] = ()
+) -> datetime | None:
     """When the turn's newest kept change was made or taken in: a test run that started before
     it did not see it. (A merged branch's: when it was made - the gate ran on the branch. And,
-    for a run where `made_there`'s agents worked, theirs: their copy held it when it was made.)"""
+    for a run where `made_there`'s agents worked, theirs: their copy held it when it was made.)
+    `also`: other turns whose changes in the project count (`changes`)."""
     times = session.execute(
         select(
             FileChange.created_at, FileChange.decided_at, FileChange.status, FileChange.agent_id
-        ).where(FileChange.run_id == run_id, FileChange.status.in_((*ledger.KEPT, MERGED)))
+        ).where(_of_turns(run_id, also))
     ).all()
     return max(
         (
@@ -809,6 +819,14 @@ def last_change(session: Session, run_id: str, made_there: Collection[str] = ())
         ),
         default=None,
     )
+
+
+def _of_turns(run_id: str, also: Collection[str]):
+    """The kept changes of `run_id`, and those of the turns in `also` that are in the project."""
+    own = (FileChange.run_id == run_id) & FileChange.status.in_((*ledger.KEPT, MERGED))
+    if not also:
+        return own
+    return own | (FileChange.run_id.in_(list(also)) & FileChange.status.in_(("applied", MERGED)))
 
 
 def _folded(command: str) -> str:
