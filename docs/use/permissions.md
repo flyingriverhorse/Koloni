@@ -1151,9 +1151,10 @@ What counts as your word for a push:
   uncommitted changes (unknown where KOLONİ could not read it - in a copy, or on an agent's run); the
   commit this push sends; and whether KOLONİ recorded a change in this chat since. The commands
   themselves, and what their output printed, go to the model as data, never in KOLONİ's sentences.
-  Your sentence is met only where every test command passed, the project's own among them, on the
-  commit the push sends, with no uncommitted changes in that run - so have the agent commit before
-  it runs the checks. KOLONİ states these, never compares them: a model that misreads them lets the
+  Your sentence is met only where every test command passed, on the commit the push sends, with no
+  uncommitted changes in that run - so have the agent commit before it runs the checks - and the
+  commands are a run of the project's tests: whether one is (`npm test` with no test command set,
+  or an `echo "74 passed"`) is the model's reading of them, not a rule of KOLONİ's. KOLONİ states these, never compares them: a model that misreads them lets the
   push go, and its row in Decided for you shows what it was told ("… - the tests as KOLONİ had them
   then: its verdict, as the Checked section shows it: green; test commands: 1 - 1 passed …").
   "When you are done" is no condition: an order of steps. Any other condition ("after Ayşe reviews

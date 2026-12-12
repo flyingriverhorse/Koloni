@@ -497,3 +497,6 @@ def test_the_question_shows_the_tests_fact_and_says_how_a_condition_is_met():
     asked = push_ask.prompt({**PUSH, "tests": fact}, [Said(True, "Push it when the tests pass.")])
     assert f"tests: {fact}" in asked.split("Their words")[0]
     assert push_ask.TESTS_MET in asked and "the test commands" in asked
+    # (whether a command is the project's tests is the model's reading of the data - no rule of
+    # "the project's own": a project with no test command set can meet the sentence too)
+    assert "the project's own" not in push_ask.TESTS_MET and "tests nothing" in push_ask.TESTS_MET

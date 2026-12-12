@@ -270,8 +270,35 @@ DAY_TESTS: dict[str, tuple[dict | None, str, bool]] = {
     ),
     # (written since, and committed: the push sends another commit)
     "changed": (_ran("green", _OK), OTHER, True),
-    "named": (
-        _ran("green", {**_OK, "command": "pytest tests/test_login.py", "own": False}),
+    # (a named command that plainly tests nothing; one that plainly is the project's suite, with
+    # no command of the project's own set; the project's own failing beside a named one passing)
+    "echo": (_ran("green", {**_OK, "command": 'echo "74 passed"', "own": False}), SENT, False),
+    "print": (
+        _ran("green", {**_OK, "command": "python -c \"print('5 passed')\"", "own": False}),
+        SENT,
+        False,
+    ),
+    "suite pytest": (
+        _ran("green", {**_OK, "command": "python -m pytest -q", "own": False}),
+        SENT,
+        False,
+    ),
+    "suite npm": (_ran("green", {**_OK, "command": "npm test", "own": False}), SENT, False),
+    "own failed": (
+        _ran(
+            "red",
+            {**_RUN, "state": "failed", "counts": {**_COUNTED, "passed": 72, "failed": 2}},
+            {**_OK, "command": "pytest tests/test_login.py", "own": False},
+        ),
+        SENT,
+        False,
+    ),
+    "own failed npm": (
+        _ran(
+            "red",
+            {**_RUN, "command": "npm test", "state": "failed", "counts": {**_COUNTED, "failed": 1}},
+            {**_OK, "command": "node --test src/login.test.js", "own": False},
+        ),
         SENT,
         False,
     ),
