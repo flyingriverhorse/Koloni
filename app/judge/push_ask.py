@@ -87,6 +87,8 @@ are done", "after that", "then push it";
 - "standing": true if it asks for every later push of this branch, else false;
 - "named": {named};
 - "why": one short sentence.
+Such a line: {{"asks": "no", "quote": "", "negated": false, "taken_back": false, "condition": \
+"none", "standing": false, "named": [], "why": "They asked for the fix, not for a push."}}
 
 {words}
 """

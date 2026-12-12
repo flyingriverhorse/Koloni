@@ -85,6 +85,9 @@ def test_an_ordinary_push_has_no_kinds_text_and_the_quote_is_one_sentence():
     asked = push_ask.prompt(PUSH, typed("Push it."))
     assert "kind: an ordinary push" in asked and push_ask.EXAMPLES not in asked
     assert 'of "Leave the docs alone; push it now." copy "push it now."' in asked
+    # (the format's own example line is a strict answer the reader reads)
+    line = next(one for one in asked.splitlines() if one.startswith("Such a line: "))
+    assert push_ask.strict(line.removeprefix("Such a line: ")) is not None
 
 
 def test_a_commit_subject_and_a_branch_name_are_shown_as_json_data():
