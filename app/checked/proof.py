@@ -1124,6 +1124,8 @@ NOT_WAITED = (
 NOT_RUN = "Tests not run: {why}"
 # (A change made after the last run: that run did not see it.)
 NOT_AGAIN = "Tests not run on the last change: {why}"
+# ...at a plain chat answer, which runs nothing at its end (S2).
+NOT_AGAIN_ASKED = "Tests not run on the last change: run_checks was not called after it"
 NOT_STARTED = "Tests could not start: {first}"
 STOPPED = "Tests not finished: stopped"
 # Where the user sets a test command: the

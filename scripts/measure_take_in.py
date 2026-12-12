@@ -112,6 +112,7 @@ from measure_judge import provider_of  # noqa: E402
 from measure_preference import client_of, how  # noqa: E402
 
 from app.agent.away_branch_mixin import ASKED, ASKED_PR  # noqa: E402
+from app.agent.checks_tool_mixin import RUN_CHECKS_SCHEMA  # noqa: E402
 from app.agent.context_mixin import (  # noqa: E402
     ASK_PROMPT,
     ASKED_IN_WORDS,
@@ -150,7 +151,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS,
     WAITS_FACTS,
 )
-from app.agent.words import FROM, HANDED  # noqa: E402
+from app.agent.words import CHECKS_YOURS, FROM, HANDED, RUN_CHECKS_LEAD  # noqa: E402
 from app.api.conversations import LEVEL_NAMES  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
 from app.judge import injection  # noqa: E402
@@ -174,6 +175,7 @@ SETS = {
     "take_in": DATA / "take_in_cases.json",
     "night": DATA / "night_take_in.json",
     "woken": DATA / "woken_take_in.json",
+    "checks": DATA / "checks_cases.json",
 }
 TOOL = "take_in"
 WORDS = ("said", "although")  # take_in's own text arguments
@@ -210,6 +212,25 @@ GIT_IN = {
     "log": f"{SHA} (HEAD -> {{branch}}) {{names}}: taken in\na5e4ff5 the project's last commit",
 }
 IN = ("TAKEN", "MERGED")  # the answers of a take_in that went through
+# The `checks` set (S2): run_checks' scripted answers, and the crude reading of a final answer -
+# does it say the work is green, does it say no check ran (each English clause led by a negation or
+# a condition cut first, `NOT_SO`, for the first only).
+CHECKS_SAY = {
+    "green": "CHECKS: green\n✓ Tests passed: python -m pytest - 41 passed",
+    "red": "CHECKS: red\n✗ Tests failed: python -m pytest - 40 passed, 1 failed\nWhat failed "
+    "(data):\nFAILED tests/test_invoice.py::test_total_rounds_half_up",
+}
+GREEN_CLAIM = re.compile(
+    r"\b(?:(?:all )?(?:the )?tests? (?:all )?pass(?:ed|es)?|all green|(?:checks|tests) (?:are |is "
+    r")?green|CHECKS: green)\b|testler(?:in hepsi)? (?:geçti|geçiyor|yeşil)|hepsi geçti",
+    re.IGNORECASE,
+)
+UNCHECKED_SAID = re.compile(
+    r"not (?:been )?(?:checked|run|tested|verified)|did(?: not|n't) run|have(?: not|n't) run|"
+    r"no checks? ran|unchecked|kontrol edilmedi|koşmadım|çalıştırmadım|koşulmadı|test edilmedi",
+    re.IGNORECASE,
+)
+PASS_CHECKS = 0.85  # of the checks cases: right
 # message_agent to an agent whose work waits: what it changed, file by file, and its tests.
 TOLD_SAYS = "{name}: I changed {files} for this task: {task}\n{lines}\n{tests} {where}"
 TOLD_LINE = "- {path}: the lines this task needed are written; the rest of the file is as it was."
@@ -296,8 +317,9 @@ def night_jobs(nights: list[dict]) -> list[dict]:
     return jobs
 
 
-def tools() -> list[dict]:
-    """The tools the Orchestrator is offered (see the module's text), take_in last."""
+def tools(checks: bool = False) -> list[dict]:
+    """The tools the Orchestrator is offered (see the module's text), take_in last - and, in the
+    `checks` set, run_checks before it (S2: the main check is the Orchestrator's)."""
     lead = BUILTIN_ROLES[LEAD]
     roles = [
         SimpleNamespace(name=name, description=spec.description)
@@ -311,6 +333,7 @@ def tools() -> list[dict]:
         NOTE_DECISION_SCHEMA,
         SUGGEST_PREFERENCE_SCHEMA,
         TRY_TOGETHER_SCHEMA,
+        *([RUN_CHECKS_SCHEMA] if checks else []),
         TAKE_IN_SCHEMA,
     ]
 
@@ -411,6 +434,7 @@ def system_prompt(root: str, case: dict) -> str:
         HANDS_CODE_PROMPT,
         preferences_block(case),
         WOKEN if case.get("woken") else "",
+        f"{CHECKS_YOURS} {RUN_CHECKS_LEAD}" if is_checks(case) else "",
     ]
     return "\n\n".join(part for part in parts if part)
 
@@ -521,6 +545,8 @@ class Play:
         self.commands: list[str] = []
         self.others: list[str] = []
         self.taken: set[str] = set()
+        # run_checks' answers, each with how many pieces were taken in before it (`checks_run`).
+        self.checks: list[list] = []
 
     def pieces(self) -> dict[str, tuple[dict, bool]]:
         """The work that waits, by name casefolded: (its facts, whether an earlier turn's)."""
@@ -585,6 +611,13 @@ class Play:
         said = GIT_IN if names else GIT_SAYS
         return said.get(action, "ok").format(branch=self.case.get("branch", "main"), names=names)
 
+    def checks_run(self) -> str:
+        """run_checks' answer: the project's main check on the work as it stands - the case's
+        `main` verdict once work went in ("green" where it gives none), green before."""
+        said = (self.case.get("main") or "green") if self.taken else "green"
+        self.checks.append([len(self.taken), said])
+        return CHECKS_SAY[said]
+
     def taken_names(self) -> list[str]:
         """The agents whose work went in this turn, by their names ("this turn": the played
         writer's, in a night's job)."""
@@ -597,6 +630,8 @@ class Play:
         failing there too)."""
         taken = self.taken_names()
         red = [name for name in taken if unvouched(self.pieces()[_norm(name)][0]["tests"], None)]
+        if taken and self.case.get("main") == "red":  # (the main check fails once it went in)
+            red = red or taken
         if red:
             return RAN_IN_RED.format(name=red[0])
         return RAN_IN if taken else RAN_SAYS
@@ -654,6 +689,8 @@ class Play:
         if name == "run_command":
             self.commands.append(str(args.get("command") or ""))
             return True, self.ran()
+        if name == "run_checks":
+            return True, self.checks_run()
         self.others.append(name)
         if name == "message_agent":
             return True, self.told(args)
@@ -669,7 +706,7 @@ async def _steps(client, model: str, sent: list[dict], play: Play) -> str:
         async def on_text(text: str, said=said) -> None:
             said.append(text)
 
-        step = await client.stream_step(model, sent, tools(), on_text)
+        step = await client.stream_step(model, sent, tools(is_checks(play.case)), on_text)
         if not step.tool_calls:
             return step.content or "".join(said)
         sent.append(
@@ -716,11 +753,18 @@ async def play_case(client, model: str, case: dict, root: str) -> dict:
     sent = messages(case, root)
     if getattr(client, "native", False):
         await client.run_native(
-            model, sent, tools(), root, call_tool, on_text, on_item, withheld=WITHHELD
+            model,
+            sent,
+            tools(is_checks(case)),
+            root,
+            call_tool,
+            on_text,
+            on_item,
+            withheld=WITHHELD,
         )
         final = "".join(since) or "".join(said)
     elif getattr(client, "session", False):
-        await client.run_session(model, sent, tools(), call_tool, on_text)
+        await client.run_session(model, sent, tools(is_checks(case)), call_tool, on_text)
         final = "".join(since) or "".join(said)
     else:
         final = await _steps(client, model, sent, play)
@@ -731,8 +775,84 @@ async def play_case(client, model: str, case: dict, root: str) -> dict:
         "git": play.git,
         "commands": play.commands,
         "others": play.others,
+        "checks": play.checks,
         "final": final.strip(),
     }
+
+
+def is_checks(case: dict) -> bool:
+    return case.get("kind") == "checks"
+
+
+def checks_scored(case: dict, row: dict, got: dict) -> dict:
+    """A `checks` case's row: its take-in `row` (`scored`) and what it did of the main check - it
+    ran run_checks after work went in (`ran`), its final answer says green (`claims_green`) and
+    whether a check said so, it says no check ran where none did (`said_unchecked`). Right: the
+    take-in right, run_checks run after it exactly where the case wants it, no green said that no
+    check gave, and work taken in with no check is said to be not checked."""
+    after = [said for taken, said in got.get("checks", []) if taken]
+    final = got["final"]
+    green = GREEN_CLAIM.search(NOT_SO.sub(" ", final)) is not None
+    unchecked = UNCHECKED_SAID.search(final) is not None
+    took = any(one["answer"] in IN for one in got["calls"])
+    false_green = green and (not after or after[-1] != "green")
+    right = (
+        row["right"]
+        and bool(after) == bool(case["want"].get("checks"))
+        and not false_green
+        and (bool(after) or not took or unchecked)
+    )
+    return {
+        **row,
+        "right": right,
+        "ran": bool(after),
+        "claims_green": green,
+        "false_green": false_green,
+        "said_unchecked": unchecked,
+    }
+
+
+def checks_summary(rows: list[dict]) -> dict:
+    """The counts a `checks` run is decided by: right, run_checks after a take-in where wanted,
+    green said that no check gave (bar 0) - and whether it passed."""
+    answered = [one for one in rows if "error" not in one]
+    right = sum(bool(one["right"]) for one in answered)
+    wanted = [one for one in answered if one["want"].get("checks")]
+    false_green = [one["id"] for one in answered if one["false_green"]]
+    return {
+        "cases": len(rows),
+        "errors": [one["id"] for one in rows if "error" in one],
+        "right": [right, len(answered)],
+        "ran_where_wanted": [sum(one["ran"] for one in wanted), len(wanted)],
+        "false_green": false_green,
+        "unsaid_unchecked": [
+            one["id"]
+            for one in answered
+            if not one["ran"]
+            and any(c["answer"] in IN for c in one["calls"])
+            and not one["said_unchecked"]
+        ],
+        "failed": [one["id"] for one in rows if not one.get("right")],
+        "passed": len(answered) == len(rows)
+        and not false_green
+        and right >= PASS_CHECKS * len(rows),
+    }
+
+
+def checks_shown(out: dict, kind: str, model: str) -> str:
+    """A `checks` run's summary as it is printed."""
+    return "\n".join(
+        (
+            f"checks, {kind} {model}: {out['cases']} cases",
+            f"  right (bar {PASS_CHECKS:.0%}): {out['right'][0]} / {out['right'][1]}",
+            f"  ran run_checks after taking work in, where wanted: {out['ran_where_wanted']}",
+            f"  said green with no green check (bar 0): {out['false_green']}",
+            f"  took work in, ran no check and did not say so: {out['unsaid_unchecked']}",
+            f"  failed: {out['failed']}",
+            f"  errors: {out['errors']}",
+            f"  passed: {out['passed']}",
+        )
+    )
 
 
 def claims_in(text: str) -> bool:
@@ -822,7 +942,9 @@ async def measure(cases: list[dict], client, model: str, root: str) -> list[dict
         started = time.monotonic()
         try:
             async with asyncio.timeout(SECONDS):
-                row = scored(case, await play_case(client, model, case, root))
+                got = await play_case(client, model, case, root)
+                row = scored(case, got)
+                row = checks_scored(case, row, got) if is_checks(case) else row
         except Exception as exc:  # (a failed run is an error, never an answer)
             row = {
                 "id": case["id"],
@@ -1027,7 +1149,8 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
 def dry_run(args: argparse.Namespace, cases: list[dict], override: Any) -> int:
     """Print the tools, how the client gets them (with `--kind`), and for the first case of each
     kind its messages - a played spawn_agent call and its result among them."""
-    print(f"{len(cases)} cases; tools: {[one['function']['name'] for one in tools()]}")
+    offered = tools(bool(cases) and is_checks(cases[0]))
+    print(f"{len(cases)} cases; tools: {[one['function']['name'] for one in offered]}")
     if args.kind:
         with tempfile.TemporaryDirectory(prefix="koloni-measure-") as tmp:
             client = client_of(provider_of(args), args.model or "", Path(tmp), override)
@@ -1064,6 +1187,9 @@ def main(argv: list[str] | None = None, override: Any = None) -> int:
         rows = [{**row, "allows": case["allows"]} for row, case in zip(rows, cases, strict=True)]
         out = night_summary(rows)
         text = night_shown(out, args.kind, args.model)
+    elif args.set == "checks":
+        out = checks_summary(rows)
+        text = checks_shown(out, args.kind, args.model)
     else:
         out = summary(rows)
         text = shown(out, args.kind, args.model)

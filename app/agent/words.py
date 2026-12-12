@@ -271,6 +271,19 @@ CHECKS_YOURS = (
     "run; a test that fails is yours to judge: fix it, send it back, or tell the user. KOLONİ runs "
     "nothing at your answer's end."
 )
+# ...where it has no run_checks (no run_command): the same, without it.
+CHECKS_NO_TOOL = (
+    "Each agent that changes code runs the tests of its own change and reports what ran and the "
+    "counts. Say plainly what ran, what failed and what was not run. KOLONİ runs nothing at your "
+    "answer's end."
+)
+# ...and what each agent under it that writes and runs code is told, in `NEAR_TESTS`'s place.
+OWN_TESTS = (
+    "While you work, run only the tests near your change: its part's test command on the test "
+    "files of what you changed. Before you report, give their counts (passed / failed) and say "
+    "which you did not run; the Orchestrator runs the project's whole test command once the work "
+    "is together. If you changed code, add or update a test for it, or say why none fits."
+)
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.
 RUN_CHECKS_LEAD = (

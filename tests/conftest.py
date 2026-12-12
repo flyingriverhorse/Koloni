@@ -285,6 +285,7 @@ REVIEW_ON = {
 # S7: a failing run is run again alone and on the old code, and a pass is held to the last green
 # state - in a test, runs of the scripted executor more. On only where tested.
 BEFORE_ON = {
+    "test_checks_on_asking_before",
     "test_proof_before_scenarios",
     "test_before_gates_scenarios",
     "test_proof_drop_scenarios",
@@ -398,6 +399,7 @@ TAKE_IN_ON = (
     "test_take_in_branch_review",
     "test_take_in_claims",
     "test_checks_on_asking_scenarios",
+    "test_checks_on_asking_before",
     *TAKE_IN_EVERY,
 )
 
@@ -420,22 +422,8 @@ def _no_first_commit(monkeypatch):
     monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
-# 0.1.14 step 5 (S2): a plain chat answer's end runs nothing by itself (`proof_mixin.AT_ANSWER_END`
-# off). The suite's older modules pin the end check of 0.1.13 at every answer - the holdouts
-# (recipe, To-do, story, ☾ Away, a plan's work) keep it, and those tests read as theirs: on there,
-# off (as the app ships) in these.
-ANSWER_END_FREE = ("test_checks_on_asking_scenarios",)
-
-
-def _end_at_answers(monkeypatch):
-    from app.agent import proof_mixin
-
-    monkeypatch.setattr(proof_mixin, "AT_ANSWER_END", True)
-
-
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
-    (ANSWER_END_FREE, _end_at_answers),
     (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),

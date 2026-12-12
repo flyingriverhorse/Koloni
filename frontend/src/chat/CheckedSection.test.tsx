@@ -177,6 +177,14 @@ test('off for this chat: one line says so, nothing else', () => {
   expect(screen.queryByRole('button', { name: 'Fix it' })).toBeNull()
 })
 
+test('S2: a plain answer whose change no check ran on says so in sight, one line, no Fix it', () => {
+  const said = "Not checked: no check ran after this answer's change (run_checks was not called)"
+  render(<CheckedSection message={checked([row('note', said, { kind: 'not_checked' })])} over latest />)
+  const lines = Array.from(screen.getByRole('region', { name: 'Checked' }).querySelectorAll('li'))
+  expect(lines.map(li => li.textContent)).toEqual([`–${said}`])
+  expect(screen.queryByRole('button', { name: 'Fix it' })).toBeNull()
+})
+
 test('a Reviewer that still held the change after the Fix rounds: Fix it asks for its blocking findings', async () => {
   const send = vi.fn().mockResolvedValue(undefined)
   useApp.setState({ send })

@@ -574,7 +574,7 @@ class KindsMixin:
             return []
         if held.kinds_seen is None:
             return [proof.row("kinds", "not_run", NOT_REACHED.format(kinds=_shown(written)))]
-        later = proof.last_change(session, run_id)
+        later = proof.last_change(session, run_id, also=self._said_scope(session, run_id))
         if later is not None and later > held.kinds_seen:
             return [proof.row("kinds", "not_run", NOT_AGAIN.format(kinds=_shown(written)))]
         return []

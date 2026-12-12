@@ -260,19 +260,14 @@ class Proof:
     # The other turns whose work in the project run_checks' pass checks (`_checked_scope`): the
     # message's chain, and the turns whose work it took in.
     also: tuple[str, ...] = ()
+    # ...and a pass asked for at a plain chat answer with nothing changed in that scope: the
+    # project's tests run all the same ("run the tests" - S2).
+    whole: bool = False
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
         wait where nothing spent it); None: it has none."""
         return None if self.wait is None else math.ceil(self.wait - self.spent)
-
-
-# S2 (0.1.14, step 5): whether the end check runs at a plain chat answer's end too - off: the
-# Orchestrator runs the project's checks with run_checks (the owner, 12 Dec 2026: "each piece of
-# work runs its own tests, the main test runs last, as we do here"). The suite's switch: the
-# older modules pin the end check of 0.1.13, which recipe, To-do, story, ☾ Away and plan turns
-# keep (`tests/conftest`).
-AT_ANSWER_END = False
 
 
 class ProofMixin:
@@ -288,11 +283,10 @@ class ProofMixin:
         """Whether the Orchestrator's answer ends with nothing run by KOLONİ: a plain chat answer -
         the user's message from the page and the answers its work wakes (`_take_in_here`: not a
         recipe's copy, a To-do task's, a story's, a ☾ Away job's, a plan's or held Fix it's)."""
-        return (
-            not AT_ANSWER_END
-            and not (ctx.depth or ctx.answering or ctx.discussion)
-            and self._take_in_here(ctx)
-        )
+        # (S2, the owner, 12 Dec 2026: "each piece of work runs its own tests, the main test runs
+        # last, as we do here". Off where take_in is off - the suite's older modules pin 0.1.13's
+        # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)
+        return not (ctx.depth or ctx.answering or ctx.discussion) and self._take_in_here(ctx)
 
     async def _end_left(self: "AgentRunner", ctx: Ctx) -> str | None:
         """What the Orchestrator is told before its answer may end the turn; None: it may."""
@@ -352,13 +346,15 @@ class ProofMixin:
             found = [
                 one for one, _diff in await asyncio.to_thread(merge.kept_work, copy, ctx.agent_id)
             ]
-        if not any(one.in_project for one in found) and unrecorded is None:
+        changed = any(one.in_project for one in found) or unrecorded is not None
+        whole = not changed and asked and self._answer_end_free(ctx)
+        if not changed and not whole:
             return None, None
         until = checks.rounds is None  # (until it passes, to its ceiling)
         most = proof.UNTIL_CEILING if checks.rounds is None else checks.rounds
         held = self._proofs.setdefault(ctx.run_id, Proof(most=most))
         held.changes, held.checks, held.most, held.until_passes = found, checks, most, until
-        held.also = also
+        held.also, held.whole = also, whole
         held.unrecorded, held.gone_tests = unrecorded, gone
         held.recipe_spent = held.recipe_spent or self._recipe_spent(ctx)
         held.style_set_up = await self._style_seen(ctx, found)
@@ -400,6 +396,15 @@ class ProofMixin:
             )
         )
         return tuple(sorted({*runs, *taken} - {run_id}))
+
+    def _said_scope(self: "AgentRunner", session, run_id: str) -> tuple[str, ...]:
+        """What an answer's Checked section is of, besides its own changes: its run_checks' scope
+        where it asked (`Proof.also`: a woken answer's checks of its chain), else the work it took
+        in (`_checked_scope`, its own)."""
+        held = self._proofs.get(run_id)
+        if held is not None and held.also:
+            return held.also
+        return self._checked_scope(session, run_id, chain=False)
 
     def _calls_of(self: "AgentRunner", ctx: Ctx) -> int:
         with self._factory() as session:
@@ -682,7 +687,7 @@ class ProofMixin:
             held.rows.append(proof.row("tests", "note", proof.TESTS_OFF))
             return None
         # (A command's change is on no record: what it changed is not known - tested.)
-        if not held.unrecorded and not proof.needs_tests(
+        if not (held.whole or held.unrecorded) and not proof.needs_tests(
             one.path for one in held.changes if one.in_project
         ):
             held.rows.append(proof.row("tests", "note", proof.NO_TESTS_ROW))
@@ -1351,7 +1356,7 @@ class ProofMixin:
                 run_id,
                 lead.agent_id,
                 self._sharing(lead),
-                self._checked_scope(session, run_id, chain=False),
+                self._said_scope(session, run_id),
             )
         )
         # (Work that only waits in Ready for you: nothing was checked - the "landed" line says
@@ -1432,16 +1437,15 @@ class ProofMixin:
                     reason="kinds" if kinds else None,
                 )
             )
-        later = proof.last_change(session, run_id)
+        later = proof.last_change(session, run_id, also=self._said_scope(session, run_id))
         rounds += self._hold_left(held)  # (a hold nothing settled)
         if held.seen is not None and later is not None and later > held.seen:
-            rounds.append(
-                proof.row(
-                    "tests",
-                    "not_run",
-                    proof.NOT_AGAIN.format(why=NOT_REACHED.get(status, ENDED_FIRST)),
-                )
+            again = (
+                proof.NOT_AGAIN_ASKED
+                if lead is not None and self._answer_end_free(lead)
+                else proof.NOT_AGAIN.format(why=NOT_REACHED.get(status, ENDED_FIRST))
             )
+            rounds.append(proof.row("tests", "not_run", again))
         tested = [
             *self._test_rows(session, run_id, lead.agent_id if lead else None, found, held),
             *self._kinds_left(session, run_id, cid, found, held),

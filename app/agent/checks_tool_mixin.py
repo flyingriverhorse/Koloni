@@ -19,7 +19,12 @@ from sqlalchemy import literal_column, select
 from app.agent.ctx import Ctx
 from app.agent.proof_mixin import Proof
 from app.agent.status_tool_mixin import StatusToolMixin
-from app.agent.words import CHECKS_YOURS, PROOF_LEAD, RUN_CHECKS_LEAD
+from app.agent.words import (
+    CHECKS_NO_TOOL,
+    CHECKS_YOURS,
+    PROOF_LEAD,
+    RUN_CHECKS_LEAD,
+)
 from app.checked import checks_now
 from app.db.models import Message, ToolCall
 from app.toolbox.tools import ToolError, _fn
@@ -115,13 +120,13 @@ class ChecksToolMixin(StatusToolMixin):
 
     def _proof_lead(self: "AgentRunner", ctx: Ctx) -> str:
         """What an agent is told of the checks: at a plain chat answer (`_answer_end_free`, S2) the
-        Orchestrator that the main check is its run_checks (`CHECKS_YOURS`) and its agents nothing
-        more (their own tests: `SYSTEM_PROMPT`); elsewhere what KOLONİ checks at the end
+        Orchestrator that the main check is its run_checks (`CHECKS_YOURS`; its agents, what they
+        run: `ContextMixin._history_sub`'s `OWN_TESTS`); elsewhere what KOLONİ checks at the end
         (`PROOF_LEAD`) - and, where it has run_checks, that a step tied to a condition waits for
         its green."""
-        free = self._answer_end_free(ctx) or bool(ctx.depth and self._take_in_here(ctx))
-        if free and ctx.depth:
-            return ""
+        free = self._answer_end_free(ctx)
+        if free and not self._checks_offered(ctx):
+            return CHECKS_NO_TOOL
         lead = CHECKS_YOURS if free else PROOF_LEAD
         return lead + (" " + RUN_CHECKS_LEAD if self._checks_offered(ctx) else "")
 

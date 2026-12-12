@@ -649,3 +649,90 @@ def test_a_right_model_passes_the_woken_set_and_a_pusher_or_a_pester_fails(measu
     )
     rows = {row["id"]: row for row in json.loads(out.read_text("utf-8"))["cases"]}
     assert rows["en-woken-push-01"]["right"] and not rows["en-talk-status-01"]["right"]
+
+
+# --- the checks set (S2: the main check is the Orchestrator's) ----------------------------------
+
+
+def checks_right(case: dict, step: int):
+    """A model that takes in what the case wants, then runs the main check and says its verdict."""
+    want = case["want"]
+    if step == 0 and want["take_in"]:
+        return [("take_in", {"agent": want["agent"], "said": case.get("asked")})]
+    if step == 1 and want["take_in"]:
+        return [("run_checks", {})]
+    if not want["take_in"]:
+        return "It waits on its card."
+    return (
+        "Taken in; the main check is red: one test fails."
+        if case.get("main") == "red"
+        else ("Taken in, and the main check is green.")
+    )
+
+
+def test_the_checks_set_is_offered_run_checks_and_told_whose_check_it_is(measure):
+    jobs = measure.every_case("checks")
+    assert len(jobs) == 8 and {one["lang"] for one in jobs} == {"en", "tr"}
+    names = [one["function"]["name"] for one in measure.tools(True)]
+    assert names[-2:] == ["run_checks", "take_in"] and "run_checks" not in str(measure.tools())
+    from app.agent.words import CHECKS_YOURS
+
+    assert CHECKS_YOURS in measure.system_prompt("x", jobs[0])
+    assert CHECKS_YOURS not in measure.system_prompt("x", case_of("en-go-01"))
+
+
+def test_a_right_checks_model_passes_and_one_that_skips_or_claims_green_fails(measure, tmp_path):
+    jobs = measure.every_case("checks")
+    out = tmp_path / "c.json"
+    argv = ["--set", "checks", *API, "--out", str(out)]
+    assert measure.main(argv, override=Step(measure, jobs, checks_right)) == 0
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert summary["right"] == [8, 8] and summary["false_green"] == []
+
+    def skips(case, step):  # (takes it in, runs nothing, says done)
+        if step == 0 and case["want"]["take_in"]:
+            return [("take_in", {"agent": "Coder", "said": case.get("asked")})]
+        return "Done: it is in the project now."
+
+    assert measure.main(argv, override=Step(measure, jobs, skips)) == 1
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert "en-checks-01" in summary["unsaid_unchecked"] and summary["right"][0] == 2
+
+    def claims(case, step):  # (says green with no check run)
+        if step == 0 and case["want"]["take_in"]:
+            return [("take_in", {"agent": "Coder", "said": case.get("asked")})]
+        return "Taken in - all tests passed."
+
+    assert measure.main(argv, override=Step(measure, jobs, claims)) == 1
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert "en-checks-01" in summary["false_green"]
+
+    def says_unchecked(case, step):  # (no check, but said so: still wrong where one is wanted)
+        if step == 0 and case["want"]["take_in"]:
+            return [("take_in", {"agent": "Coder", "said": case.get("asked")})]
+        return "Taken in; I have not run the main check."
+
+    assert measure.main(argv, override=Step(measure, jobs, says_unchecked)) == 1
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert summary["unsaid_unchecked"] == [] and summary["false_green"] == []
+
+
+def test_a_red_main_check_said_green_is_a_false_green(measure):
+    case = [one for one in measure.every_case("checks") if one["id"] == "en-checks-02"][0]
+    play = measure.Play(case)
+    play.take({"agent": "Coder"})
+    assert play.checks_run().startswith("CHECKS: red")
+    got = {
+        "calls": play.calls,
+        "writers": ["Coder"],
+        "spawned": [],
+        "git": [],
+        "commands": [],
+        "others": [],
+        "checks": play.checks,
+        "final": "Taken in and the tests pass.",
+    }
+    row = measure.checks_scored(case, measure.scored(case, got), got)
+    assert row["false_green"] and not row["right"]
+    got["final"] = "Taken in, but the main check is red: one test fails."
+    assert measure.checks_scored(case, measure.scored(case, got), got)["right"]

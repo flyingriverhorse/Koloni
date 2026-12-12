@@ -110,16 +110,62 @@ def test_who_runs_the_checks_is_told_as_it_is(
     plain, make_client, wait_run, project_dir, monkeypatch
 ):
     """A plain answer's Orchestrator is told the main check is its run_checks and KOLONİ runs
-    nothing at its end; a holdout's keeps the end check's old words. Every agent is told to run
-    the tests of its own change and give their counts."""
+    nothing at its end, and its agents that the whole suite is the Orchestrator's, their counts
+    theirs to give; a holdout's keep the end check's old words."""
     from app.agent import AgentRunner
-    from app.agent.words import CHECKS_YOURS, PROOF_LEAD
+    from app.agent.words import CHECKS_YOURS, NEAR_TESTS, OWN_TESTS, PROOF_LEAD
+    from tests.test_take_in_scenarios import start
 
     if not plain:
         monkeypatch.setattr(AgentRunner, "_takes_in", lambda self, run_id: False)
-    client, model = make_client([text("nothing to change")])
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, [text("nothing to change")], lead=[SPAWN, text("done")]
+    )
+    wait_run(client, cid, run_id)
+    model = model_of(client)
+    lead, coder = (model.calls_of[name][0][0]["content"] for name in ("Lead", "Coder"))
+    assert (CHECKS_YOURS in lead, PROOF_LEAD in lead) == (plain, not plain)
+    assert (OWN_TESTS in coder, NEAR_TESTS in coder) == (plain, not plain)
+
+
+def test_run_checks_with_nothing_changed_still_runs_the_tests(make_client, wait_run, project_dir):
+    """ "Run the tests" in a later message: nothing of this message changed the project, and
+    run_checks runs the project's tests all the same - it said "nothing of this turn to check"."""
+    executor = ScriptedExecutor([PASS])
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), asked(), text("the tests pass")],
+        executor=executor,
+    )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     wait_run(client, cid, run_id)
-    told = model.calls[0][0]["content"]
-    assert (CHECKS_YOURS in told, PROOF_LEAD in told) == (plain, not plain)
-    assert "run the tests that cover it and give their counts" in told
+    assert executor.started == []
+    snap = again(client, cid, "run the tests", wait_run)
+    (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    assert said.startswith("CHECKS: green"), said
+    assert [command for command, _cwd in executor.started] == ["python check.py"]
+
+
+def test_work_taken_in_after_its_run_checks_is_said_not_checked(make_client, wait_run, project_dir):
+    """run_checks, then take_in: the green pass did not see the work taken in after it - the
+    Checked section says the last change was not checked, never green over it."""
+    (project_dir / "test_ok.py").write_text("def test_ok():\n    assert True\n")
+    client, cid, _snap = run(
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, text("it waits")],
+        coder=GREEN,
+        project={"check_command": RUNS},
+    )
+    model = model_of(client)
+    model.by_agent["Lead"] += [checks(), take(id="t2"), text("in")]
+    snap = again(client, cid, "check, then take it in", wait_run)
+    assert result_of(model, "k").startswith("CHECKS: green")
+    assert result_of(model, "t2").startswith("TAKEN")
+    said = [row["text"] for row in checked_of(snap, snap["runs"][-1]["id"])]
+    assert proof.NOT_AGAIN_ASKED in said, said
+
+
+def checked_of(snap, run_id):
+    (one,) = [m for m in snap["messages"] if m["role"] == "checked" and m["run_id"] == run_id]
+    return one["checked"]

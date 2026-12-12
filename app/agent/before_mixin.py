@@ -210,6 +210,8 @@ class BeforeMixin:
             ci_commands.checks_files(run.command) for run, _output in kept
         ):
             return
+        if held.asked_call and self._answer_end_free(ctx):  # (S2: no round to hold back there)
+            return
         held.left_alone = (None, "")  # (once a turn, whatever comes of it)
         with self._factory() as session:
             typed = typed_of(session, ctx.run_id)
@@ -797,8 +799,8 @@ class BeforeMixin:
             made = await asyncio.to_thread(
                 copies.make, Path(ctx.folder) if held else self._ws(ctx).root, root, name
             )
-            with self._factory() as session:
-                kept = {} if held else proof._kept(session, ctx.run_id)
+            with self._factory() as session:  # (run_checks' scope too: work taken in, S2)
+                kept = {} if held else proof._kept(session, ctx.run_id, self._scope_of(ctx))
             for path in keep if held else ():  # (a test the bug-fix check runs: the work's)
                 if (place := made.here(path)) is not None:
                     data = self._ws(ctx).resolve(path).read_bytes()
@@ -854,10 +856,15 @@ class BeforeMixin:
         """The test files the turn made new and did not delete again."""
         made = [
             path
-            for path, rows in proof._kept(session, ctx.run_id).items()
+            for path, rows in proof._kept(session, ctx.run_id, self._scope_of(ctx)).items()
             if rows[0].before_content is None and rows[-1].kind != "delete"
         ]
         return proof_before.new_tests(made)
+
+    def _scope_of(self: "AgentRunner", ctx: Ctx) -> tuple[str, ...]:
+        """The other turns whose work this pass checks (`Proof.also`: run_checks' scope)."""
+        held = self._proofs.get(ctx.run_id)
+        return held.also if held is not None else ()
 
     @staticmethod
     def _chats_of(session, project):
