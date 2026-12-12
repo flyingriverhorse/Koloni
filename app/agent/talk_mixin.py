@@ -48,6 +48,7 @@ from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
+from app.toolbox import web
 from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,
@@ -922,13 +923,15 @@ class TalkMixin:
                 waiting = [one for one in waiting if one.id not in self._left.get(ctx.run_id, ())]
             if not waiting and not handed:
                 return []
-            names = dict(  # (its chat's: a report adopted from an earlier answer is not far)
-                session.execute(
-                    select(Agent.id, Agent.name)
-                    .join(Run, Run.id == Agent.run_id)
-                    .where(Run.conversation_id == ctx.cid)
-                ).all()
-            )
+            # (its chat's: a report adopted from an earlier answer is not far)
+            rows = session.execute(
+                select(Agent.id, Agent.name, Agent.run_id)
+                .join(Run, Run.id == Agent.run_id)
+                .where(Run.conversation_id == ctx.cid)
+            ).all()
+            names = {one: name for one, name, _run in rows}
+            # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
+            earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
             for message in waiting:
                 message.delivered_at = now()
             # One commit: the notes in its conversation and the mark of how far it has
@@ -1002,7 +1005,12 @@ class TalkMixin:
             content
             if sender is None
             else self._from(
-                ctx, message_id, sender, far.get(sender) or name, relation(sender), content
+                ctx,
+                message_id,
+                sender,
+                far.get(sender) or name,
+                relation(sender),
+                web.framed(content, f"report of {name}") if sender in earlier else content,
             )
             for message_id, sender, name, content in notes
         ] + from_notebook

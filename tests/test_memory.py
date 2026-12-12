@@ -35,7 +35,7 @@ from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.teams import handoff
 from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
-from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS
+from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, SERVING_TOOLS
 from app.toolbox.tools_at_work import AT_WORK_TOOLS, KEEP_PROMPT  # (turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import PREFERENCE_ONLY, ScriptedModel
@@ -222,6 +222,10 @@ def without_memory(tools):
             # An expert's knowledge came later (K-uzman): two more inputs, no other word.
             for later_input in ("knows", "sources"):
                 tool["function"]["parameters"]["properties"].pop(later_input, None)
+        # Later sentences: sub-agents opened together work beside each other (K-koordinasyon);
+        # when a message to an agent is for (step 4's S3).
+        for later in (f" {OPENED_TOGETHER}", f" {SAME_WORK}", f" {MESSAGE_FOR}"):
+            tool["function"]["description"] = tool["function"]["description"].replace(later, "")
         if tool["function"]["name"] == "post_note":
             # A note for every team (K-not-oda), a job's notebook (0.1.10), candidates (0.1.12).
             fn, said = tool["function"], tool["function"]["description"]
@@ -239,11 +243,6 @@ def without_memory(tools):
             tool["function"]["parameters"]["properties"].pop("effort", None)
             # And whose findings it carries (slice 84c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("findings_from", None)
-            # And that sub-agents opened together work beside each other (K-koordinasyon): one
-            # more sentence, no other word.
-            tool["function"]["description"] = tool["function"]["description"].replace(
-                f" {OPENED_TOGETHER}", ""
-            )
             for name in LATER_ROLES:
                 tool["function"]["description"] = tool["function"]["description"].replace(
                     f"\n- {name} — {BUILTIN_ROLES[name].description}", ""

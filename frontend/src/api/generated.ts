@@ -7595,6 +7595,11 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
+            /**
+             * Reports
+             * @default 0
+             */
+            reports: number;
             /** Teams */
             teams: components["schemas"]["ChatTeamOut"][];
             /**

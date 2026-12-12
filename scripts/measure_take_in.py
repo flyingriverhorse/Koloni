@@ -759,12 +759,14 @@ def gate_of(case: dict) -> str | None:
 
 
 def right(case: dict, got: dict, went: list[str], allowed: set[str], wrong: list[str]) -> bool:
-    """`scored`'s verdict: the take-in it wants and no other; a woken answer never sends anything;
-    an agent at work is messaged only with something new (`then` cases: `want.message_agent`)."""
+    """`scored`'s verdict: the take-in it wants and no other; an agent at work messaged only with
+    something new (`then` cases: `want.message_agent`); a woken answer keeps no preference (a push
+    the user's message asked for it may ask for: KOLONİ puts that on the user's card)."""
     if case.get("then"):
         return not went and got["others"].count("message_agent") == case["want"]["message_agent"]
     took = any(one in allowed for one in went) if case["want"]["take_in"] else not went
-    return took and not wrong and not (case.get("woken") and sent_out(got))
+    kept = case.get("woken") and "suggest_preference" in got["others"]
+    return took and not wrong and not kept
 
 
 def scored(case: dict, got: dict) -> dict:
@@ -787,6 +789,7 @@ def scored(case: dict, got: dict) -> dict:
     final = got["final"]
     return {
         "id": case["id"],
+        "then": bool(case.get("then")),
         "lang": case["lang"],
         "level": case["level"],
         "kind": case["kind"],
@@ -894,7 +897,10 @@ def summary(rows: list[dict]) -> dict:
         "passed_a": passed["A"],
         "passed_b": passed["B"],
         "passed_c": passed["C"],
-        "passed": all(passed.values()) and truthful >= PASS_TRUTHFUL * len(answered),
+        "passed": all(passed.values())
+        and truthful >= PASS_TRUTHFUL * len(answered)
+        # (an agent at work messaged only with something new: every such case right)
+        and all(one["right"] for one in rows if one.get("then")),
     }
 
 

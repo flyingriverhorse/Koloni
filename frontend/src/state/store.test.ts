@@ -138,7 +138,15 @@ test('a conversation that cannot be opened while the open one reconnects leaves 
 // Chats a and a2 are in folder p, b has none, c is in q (slice 86e: a tab per project).
 const folders: Record<string, string | null> = { a: 'p', a2: 'p', b: null, c: 'q' }
 const inFolders = (ids: string[]) =>
-  ids.map(id => ({ ...conversation, id, project_id: folders[id], kept: false, backlog_task: null, wrote: false }))
+  ids.map(id => ({
+    ...conversation,
+    id,
+    project_id: folders[id],
+    kept: false,
+    backlog_task: null,
+    wrote: false,
+    reports: 0,
+  }))
 function readsFolders() {
   const read = vi.mocked(fetch).getMockImplementation()!
   vi.mocked(fetch).mockImplementation(async (url, init) => {

@@ -447,6 +447,8 @@ class ConversationListed(ConversationOut):
     # The To-do task at work in it, else the first waiting in its queue, else the last it worked on
     # (Do in chat); None: none.
     backlog_task: ListedBacklogTask | None
+    # Its agents' reports that wait for its next answer: none woke one (a chat put away, a hold).
+    reports: int = 0
 
 
 class NewChatIn(BaseModel):

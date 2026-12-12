@@ -207,7 +207,11 @@ def test_send_now_makes_the_woken_answer_yours(client):
         assert chain_of(session, w1) == chain_of(session, a) == [a, w1]
 
 
-def test_a_woken_answer_gives_no_push_leave(client):
+def test_a_woken_answer_gives_no_push_leave(client, monkeypatch):
+    from app import judge
+
+    # (a judge model measured for the day's question: still no leave - the turn is not the user's)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)

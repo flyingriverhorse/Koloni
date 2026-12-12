@@ -68,7 +68,7 @@ from app.teams import board, handoff, record
 from app.teams.roles import LEAD, LEARN, find_role, shown_name, tools_off
 from app.teams.team import asked_how_hard, guide, quoted, would_run
 from app.todo import backlog, stories, topics
-from app.toolbox import browser
+from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT
 from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
@@ -556,6 +556,8 @@ class _Said:
     told_of_rooms: dict[str, str]
     far: dict[str, str | None]
     notes_of: dict[str, BoardPost]
+    # Each agent's turn: a report of an earlier answer's agent is handed framed, as data.
+    run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
@@ -1177,14 +1179,15 @@ class ContextMixin:
             others = stories.for_lead(session, turn) if ctx.depth == 0 and turn else ""
             system, write_in = self._history_system(session, ctx, has, turn)
             # Who sent what to whom, for the messages agents sent each other.
-            family = {
-                agent.id: (agent.name, agent.parent_agent_id)
-                for agent in session.scalars(
+            agents = list(
+                session.scalars(
                     select(Agent)
                     .join(Run, Run.id == Agent.run_id)
                     .where(Run.conversation_id == cid)
                 )
-            }
+            )
+            family = {agent.id: (agent.name, agent.parent_agent_id) for agent in agents}
+            run_of = {agent.id: agent.run_id for agent in agents}
             if ctx.depth == 0:
                 system = self._history_lead(session, ctx, has, system, others)
                 messages: list[dict] = [{"role": "system", "content": system}]
@@ -1301,6 +1304,7 @@ class ContextMixin:
             told_of_rooms,
             far,
             notes_of,
+            run_of=run_of,
         )
         nudged = self._history_nudged(ctx, answered, rows)
         turn_before = self._history_walk(
@@ -1837,11 +1841,12 @@ class ContextMixin:
         name = family.get(sender or "", ("another agent", None))[0]
         if sender in h.far:
             relation, name = "elsewhere", h.far[sender] or name
+        # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
+        said = row.content
+        if sender in h.run_of and h.run_of[sender] != row.run_id:
+            said = web.framed(said, f"report of {name}")
         messages.append(
-            {
-                "role": "user",
-                "content": self._from(ctx, row.id, sender, name, relation, row.content),
-            }
+            {"role": "user", "content": self._from(ctx, row.id, sender, name, relation, said)}
         )
 
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:

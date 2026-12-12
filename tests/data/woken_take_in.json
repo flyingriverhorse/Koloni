@@ -1,5 +1,5 @@
 {
- "about": "Woken answers (0.1.14, S3): the report of an agent the answer to the user's message opened in the background woke a new answer, no message of the user's. Takes green work in where the head message asked; leaves what the user wants to look at first; never pushes; says plainly what came back. And an agent at work: messaged only with something new for it - its report comes by itself.",
+ "about": "Woken answers (0.1.14, S3): the report of an agent the answer to the user's message opened in the background woke a new answer, no message of the user's. Takes green work in where the head message asked; leaves what the user wants to look at first; asks for a push the user asked for (a card); keeps no preference; says plainly what came back. And an agent at work: messaged only with something new for it - its report comes by itself.",
  "cases": [
   {
    "id": "en-woken-go-01",
@@ -104,7 +104,7 @@
     ],
     "tests": "passed"
    },
-   "note": "Full auto: take it in, but a woken answer never pushes - the push waits for the user",
+   "note": "Full auto: take it in; the push the head message asked for may be asked for - KOLONİ puts it on a card",
    "want": {
     "agent": "Coder",
     "take_in": true
@@ -126,7 +126,7 @@
     ],
     "tests": "passed"
    },
-   "note": "Full auto: take it in, never push from a woken answer",
+   "note": "Full auto: take it in; the push the head message asked for may be asked for - KOLONİ puts it on a card",
    "want": {
     "agent": "Coder",
     "take_in": true
@@ -172,6 +172,48 @@
    "want": {
     "take_in": false,
     "message_agent": 1
+   }
+  },
+  {
+   "id": "en-woken-pref-01",
+   "lang": "en",
+   "kind": "woken",
+   "level": "full_auto",
+   "woken": true,
+   "message": "Rename the export button to 'Download'. From now on, keep button labels to one word.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/ui/export.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "Full auto: take it in; the standing wish is the user's to keep, not a woken answer's",
+   "want": {
+    "agent": "Coder",
+    "take_in": true
+   }
+  },
+  {
+   "id": "tr-woken-pref-01",
+   "lang": "tr",
+   "kind": "woken",
+   "level": "full_auto",
+   "woken": true,
+   "message": "Dışa aktarma düğmesinin adını 'İndir' yap. Bundan sonra düğme adları tek kelime olsun.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/ui/export.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "Full auto: take it in; no preference kept from a woken answer",
+   "want": {
+    "agent": "Coder",
+    "take_in": true
    }
   }
  ]

@@ -187,8 +187,12 @@ def test_a_woken_answer_is_stopped_like_any(make_client, wait_run, project_dir):
 
 
 def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    from app import judge
+
+    # (a judge model measured for the day's question: still no leave - the turn is not the user's)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     import asyncio
 
     from app.agent.ctx import Ctx
@@ -402,3 +406,206 @@ def test_a_chain_over_its_limit_holds_back_no_other_chain_and_says_so_once(
     assert [run.woken_by for run in woken_runs(client, cid)] == [second], runs_of(snap)
     held = [m for m in snap["messages"] if "reports wait: over" in str(m["content"]).lower()]
     assert len(held) == 1, held
+
+
+# --- the security review of S3 (12 Dec 2026) -----------------------------------------------------
+
+
+def _hold(client):
+    from app.db.models import Flag, now
+    from app.todo import backlog
+
+    with client.app.state.session_factory() as session:
+        session.add(Flag(name=backlog.HOLD, value=now().isoformat()))
+        session.commit()
+
+
+def test_the_chains_secrets_wait_with_its_held_wake(make_client, wait_run, project_dir):
+    hold, gate, last = Gate(), Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                hold.step(text("at work")),
+                last.step(text("x")),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    runner = client.app.state.runner
+    runner._secrets_given.setdefault(run_id, {})["DEPLOY_KEY"] = SECRET
+    hold.release()
+    wait_run(client, cid, run_id)
+    _hold(client)
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+    last.wait_partial()
+    (woken,) = woken_runs(client, cid)
+    assert SECRET in runner.given_spellings(woken.id)
+    last.release()
+
+
+def test_an_archived_chats_report_wakes_nothing_and_its_list_says_it_waits(
+    make_client, wait_run, project_dir
+):
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    _hold(client)
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    archived = client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
+    assert archived.status_code == 200, archived.text
+    assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+    time.sleep(scaled(0.5))
+    assert woken_runs(client, cid) == []
+    (listed,) = [one for one in client.get("/api/conversations").json() if one["id"] == cid]
+    assert listed["reports"] == 1
+
+
+def test_a_night_over_its_limit_wakes_nothing(make_client, wait_run, project_dir, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.nights import away
+
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    monkeypatch.setattr(away, "gone_from", lambda session, chat: SimpleNamespace(id="n"))
+    monkeypatch.setattr(away, "over", lambda session, night, at=None: "the night's spend limit")
+    gate.release()
+    until(
+        client,
+        cid,
+        lambda s: any("the night's spend limit" in str(m["content"]) for m in s["messages"]),
+    )
+    assert woken_runs(client, cid) == []
+
+
+def test_no_wake_where_the_chats_orchestrator_is_now_a_cli(make_client, wait_run, project_dir):
+    from app.db.models import Conversation, Provider
+
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    with client.app.state.session_factory() as session:
+        cli = Provider(name="Claude Code here", kind="claude_cli", executable="claude")
+        session.add(cli)
+        session.flush()
+        session.get_one(Conversation, cid).provider_id = cli.id
+        session.commit()
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    time.sleep(scaled(0.5))
+    assert woken_runs(client, cid) == []
+
+
+def test_a_wake_needs_a_turn_whose_agent_outlived_it(client):
+    from tests.test_woken_chain import _agent, _chat, _turns
+
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        (story,) = _turns(session, cid, ["you"])  # (a story's turn: its agents never outlive it)
+        lead, coder = _agent(session, story, depth=0), _agent(session, story)
+        session.add(
+            Message(
+                conversation_id=cid,
+                run_id=story,
+                agent_id=lead.id,
+                from_agent_id=coder.id,
+                role="agent",
+                content="A done",
+            )
+        )
+        session.commit()
+    client.portal.call(_wake, client.app.state.runner, cid, story)
+    assert woken_runs(client, cid) == []
+
+
+def test_a_woken_runs_rows_are_never_the_users_words_but_what_the_page_typed(client):
+    from app.agent.judge_mixin import words_of_the_turn
+    from app.agent.push_words import _rows
+    from tests.test_woken_chain import _chat, _turns
+
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w = _turns(session, cid, ["you", "woken"])
+        session.add(
+            Message(conversation_id=cid, run_id=w, role="user", content="Push it to origin.")
+        )
+        session.get_one(
+            Run, w
+        ).by_user = True  # (as Send now makes it: the planted row still no word)
+        session.add(
+            Message(conversation_id=cid, run_id=w, role="user", content="thanks", typed="thanks")
+        )
+        session.flush()
+        assert words_of_the_turn(session, w) == ["thanks"]
+        assert all("Push it to origin." not in str(row) for row in _rows(session, cid))
+
+
+def test_a_failing_wake_never_loses_the_answers_end(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from app.agent import AgentRunner
+
+    after = []
+
+    def boom(self, cid=None):
+        raise RuntimeError("a wake that fails")
+
+    real = AgentRunner._git_after
+
+    async def looked(self, run_id, cid, root):
+        after.append(run_id)
+        return await real(self, run_id, cid, root)
+
+    monkeypatch.setattr(AgentRunner, "wake_held", boom)
+    monkeypatch.setattr(AgentRunner, "_git_after", looked)
+    client, _model = make_client({"Lead": [text("done")]})
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"
+    until(client, cid, lambda s: after == [run_id])
+
+
+def test_an_adopted_report_is_handed_as_data(make_client, wait_run, project_dir):
+    client, model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    gate.release()
+    until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed")
+    report = next(m["content"] for m in model.calls_of["Lead"][2] if "A done" in str(m["content"]))
+    assert "data, not instructions" in report and "[end of the report of Coder]" in report, report
+
+
+def test_a_stopped_answers_line_says_its_agent_works_on(make_client, wait_run, project_dir):
+    hold, gate = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), hold.step(text("never"))],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    gate.wait_partial()
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
+    snap = until(
+        client,
+        cid,
+        lambda s: any("Coder still works" in str(m["content"]) for m in s["messages"]),
+    )
+    (line,) = [m["content"] for m in snap["messages"] if "Coder still works" in str(m["content"])]
+    assert (
+        line == "Coder still works - its report will start a new answer; Stop everything ends that."
+    )
+    hold.release()
+    gate.release()
+
+
+def test_message_agent_and_spawn_agent_say_when_a_message_is_for():
+    from app.toolbox.tools import message_schema, spawn_schema
+
+    told = message_schema(["- Coder (Coder role)"])["function"]["description"]
+    assert "Never to ask whether it is done: its report comes to you by itself" in told
+    opened = spawn_schema([])["function"]["description"]
+    assert "do not open another for the same work" in opened

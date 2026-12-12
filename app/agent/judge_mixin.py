@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 
 from app import git, judge
 from app import memory as kept
@@ -105,7 +105,10 @@ def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
     gives leave: `NO_LEAVE`)."""
     found = session.execute(
         select(Message.created_at, Message.content)
+        .join(Run, Run.id == Message.run_id)
         .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
+        # (a woken answer's rows are never the user's words but what the page typed: Send now)
+        .where(or_(Run.woken.is_(False), Message.typed.is_not(None)))
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
     )
     return [(at, content) for at, content in found]

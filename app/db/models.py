@@ -259,13 +259,14 @@ class Run(Base):
     # What the user's message asked of the lead's answer to be said aloud:
     # {"language": ..., "style"?: ...}. None: nothing is said aloud.
     spoken: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Its message is the user's own, sent from the app's own page: a role it
-    # names is opened though it is off or out of the team. Not a trigger's, a plan's, a
-    # task's, nor one an agent posted with a command.
+    # The user's own message, from the app's own page: a role it names opens though off or out of
+    # the team. Never a trigger's, a plan's, a task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # An agent's report started it, no message; `woken_by`: that agent's turn (`app.agent.chain`).
+    # An agent's report started it, no message; `woken_by`: that agent's turn (`app.agent.chain`);
+    # `outlived`: an agent of it worked on past its answer - what alone may wake one (`_wake`).
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     woken_by: Mapped[str | None] = mapped_column(String(32), default=None)
+    outlived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A plan turn: set from the conversation's plan_first as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}.
@@ -275,8 +276,7 @@ class Run(Base):
     # Each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
     # the chat's teams, or the row run again, does not redraw the turn. None: no team ran.
     teams: Mapped[list | None] = mapped_column(JSON, default=None)
-    # The Scout's request after the turn, as it went: no longer read or written since 0.1.14
-    # (that request is gone; no migration).
+    # The Scout's request after the turn: no longer read or written since 0.1.14 (no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The To-do task this turn works on (None: any other); not a key, as a task's chat is not.
     task_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)

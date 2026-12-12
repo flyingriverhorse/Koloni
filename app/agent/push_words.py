@@ -52,6 +52,8 @@ def _rows(session, cid: str) -> list:
             Message.agent_id.is_(None),
             Run.by_user.is_(True),
             Run.status != "queued",
+            # (a woken answer's rows are never the user's words but what the page typed)
+            or_(Run.woken.is_(False), Message.typed.is_not(None)),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
         .limit(judge.MOST_MESSAGES)

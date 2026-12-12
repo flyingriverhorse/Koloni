@@ -39,6 +39,7 @@ const listed = (id: string, title: string, kept: boolean): ListedConversation =>
   id,
   title,
   kept,
+  reports: 0,
   backlog_task: null,
   wrote: false,
 })
