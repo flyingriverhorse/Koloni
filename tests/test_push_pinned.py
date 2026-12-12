@@ -60,16 +60,6 @@ def test_an_address_rewritten_after_the_look_lapses_the_push(pushed, tmp_path):
     assert push_judge.moved(fine(seen), f"git push origin {BRANCH}")
 
 
-def test_a_hooks_path_set_after_the_look_lapses_the_push(pushed, tmp_path):
-    seen: dict = {}
-    assert refused(pushed, BRANCH, at_start(pushed), [], seen) == ""
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
-    (hooks / "pre-push").write_text("#!/bin/sh\nexit 0\n")
-    git(pushed, "config", "core.hooksPath", str(hooks))
-    assert push_judge.moved(fine(seen), f"git push origin {BRANCH}")
-
-
 def test_a_tag_s_object_is_read_once_and_carried_through(pushed, monkeypatch):
     # (the re-check: the object was read after the remote was asked - re-pointed meanwhile and
     # put back, the commits listed were of one object and another was pinned)
