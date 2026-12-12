@@ -1239,8 +1239,7 @@ class Role(Base):
     pick_from: Mapped[list | None] = mapped_column(JSON, default=None)
     # Read by nothing since 0.1.14 (the step limit is gone; no migration): its model steps' limit.
     max_steps: Mapped[int | None] = mapped_column(Integer, default=None)
-    # How far one agent of this role may go: tokens as its model reports them (all it sent and all
-    # it wrote). None: no limit of the role's.
+    # How far one agent of this role may go in tokens (all it sent and wrote). None: no role limit.
     max_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     # Its agents' reasoning level ("low" ... "max"), and the most the Lead may ask for one
     # of them; None: the model's own, and no most.
