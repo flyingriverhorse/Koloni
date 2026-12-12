@@ -17,6 +17,8 @@ Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.ch
 down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
 the log must keep those."""
 
+import json
+import re
 import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -27,6 +29,7 @@ from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.agent import waiting
+from app.agent.living_mixin import WAITS_YOU
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.away_models import Parked
@@ -451,6 +454,59 @@ def _command(
     )
 
 
+# What an answer an agent's report started - nobody there to say yes - did not run and left for
+# the user (`LivingMixin._waits_you`): a push, a pull request or a command; and why it is no undo.
+WAITED = "{what} waits for you: {line} - not {done} (in an answer nobody typed for)"
+WAITED_WHY = "Nothing was sent or run: ask for it in your next message"
+_SENDS = re.compile(r"\s*(git\s+push|gh\s+pr\s+create)\b")
+
+
+def _waited_rows(session: Session, project_id: str, window: Window) -> list[Later]:
+    """The commands an answer nobody typed for left for the user (`_waited`): on record as not
+    run, KOLONİ's own words of it their output (`WAITS_YOU`), in such an answer."""
+    found = session.execute(
+        select(Command.id, Command.command, Command.created_at, Run.conversation_id)
+        .add_columns(Conversation.title)
+        .join(Run, Run.id == Command.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            Run.woken.is_(True),
+            Run.by_user.is_(False),
+            Command.status == "refused",
+            Command.output.startswith(WAITS_YOU.partition("{")[0], autoescape=True),
+            *window(Command.created_at),
+        )
+    ).all()
+    return [
+        (utc(at), None, partial(_waited, command_id, line, utc(at), (cid, title)))
+        for command_id, line, at, cid, title in found
+    ]
+
+
+def _waited(command_id: str, line: str, at: datetime, chat: tuple[str, str]) -> Decision:
+    """The row of a command a woken answer left waiting for the user (`WAITED`): no OK, no undo."""
+    sends = _SENDS.match(line)
+    what = "A command" if sends is None else "A push" if "push" in sends[1] else "A pull request"
+    shown = json.dumps(said(line) or "", ensure_ascii=False)
+    cid, title = chat
+    return Decision(
+        id=f"command:{command_id}",
+        at=at,
+        kind="command",
+        who="orchestrator",
+        what=WAITED.format(what=what, line=shown, done="sent" if sends else "run"),
+        quote=said(line),
+        why=None,
+        conversation_id=cid,
+        chat=said(title),
+        link=DecisionLink(kind="command", id=command_id),
+        undo="none",
+        undo_reason=WAITED_WHY,
+        seen=None,
+    )
+
+
 # A push Full auto's judge called fine that went on the second key, the user's own sentence
 # (`RiskJudgeMixin._push_goes`): the branch, the remote, and that sentence - none of it to OK or
 # undo; one whose command then failed, timed out or was stopped - it may have left all the same -
@@ -797,6 +853,7 @@ def of(
     rows += _reads(session, project_id, window)
     rows += _not_done(session, project_id, window)
     rows += _taken_in(session, project_id, window)
+    rows += _waited_rows(session, project_id, window)
     if unseen:  # (only what waits for your OK - before the cut: one of any age is found)
         rows = [row for row in rows if row[1] is False]
     rows.sort(key=lambda row: row[0], reverse=True)

@@ -340,9 +340,12 @@ class LivingMixin:
         place of being waited on: closed on record at once, not run ("refused", its words in its
         output), and the model told it waits for the user (`WAITS_YOU`) - so it goes on, and the
         next report still wakes an answer. None anywhere else: the card is the user's, waited on.
-        shortcut: not run later by a Run of the user's - the card is a record they read; they ask
-        for it in their next message. File changes, web requests and the Orchestrator's own
-        questions it asks in a woken answer are still waited on (no such way for them yet)."""
+        shortcut: not run later by a Run of the user's - its row in Decided for you is a record
+        (`decisions._waited_rows`); they ask for it in their next message. Still waited on in a
+        woken answer: file changes, web requests and the Orchestrator's own questions (step 8), and
+        a card on the user's own test line (`run_checks` runs it with no `park`; it would take that
+        hook on its `commands.run`). Each push that waits is still put to the judge model (two
+        requests), bounded by the token limit alone."""
         if ctx.depth:
             return None
         with self._factory() as session:
@@ -354,6 +357,7 @@ class LivingMixin:
             with self._factory() as session:
                 line = session.get_one(Command, command_id).command
             said = WAITS_YOU.format(what=quoted(line))
+            # (on record: not run, KOLONİ's own words its output - a row of Decided for you)
             self.commands._set(ctx.cid, command_id, status="refused", output=said, ended_at=now())
             self._waits_said[(ctx.run_id, command_id)] = said
             return said

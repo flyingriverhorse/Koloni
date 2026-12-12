@@ -128,16 +128,23 @@ Claude Code session does:
   level is yours alone. A push or a pull request goes in it only on the words of **your message that
   started it**, read as in your own answer - at Full auto, with a judge model measured for it, a sentence
   you typed asking for it ("…and push it when the tests pass": the project's own check must have passed),
-  and anything you said later in the chat against it ("Don't push yet.") stops it. The decision log then
-  says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that says "the user said
-  push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
+  and anything you said later in the chat against it ("Don't push yet.") stops it. "…and push it when you
+  are done" covers the branch that message's answer began on, as it then is, once; any other branch -
+  also one made since -, main, a force push, a tag, a delete or another remote only where that sentence
+  names it. A later message of yours that asks for a push is that message's own, never this chain's. The
+  decision log then says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that
+  says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
 - **Nothing that waits for you holds a woken answer.** A push or pull request your message did not ask
   for, or a command its level would ask you about, is not run and not left to run later: the answer is
   told at once - *Not run: "git push -u origin feature/x" waits for the user …* - says in its answer
-  what waits for you, and goes on; the next report still wakes an answer. Ask for it in your next
-  message. (A file change, a web request or a question of the Orchestrator's own still waits on its card,
-  and an agent's own card holds that agent alone.)
+  what waits for you, and goes on; the next report still wakes an answer. **Decided for you** lists it
+  too: *A push waits for you: "git push -u origin feature/x" - not sent (in an answer nobody typed for)*
+  (or *A command waits for you: …*). There is no button: ask for it in your next message. Each push asked
+  this way is still put to the judge model - two small requests - and only the token limit bounds how
+  often. (Not yet: a file change, a web request, a question of the Orchestrator's own and a card on your
+  own test line still wait on their card and hold the woken answer; an agent's own card holds that agent
+  alone.)
 - An answer at work reads a report at its next step; reports that come together wake one answer; your own
   message goes first and reads the report itself.
 - What stops a chain of woken answers is measured, never counted: the token limit for one message

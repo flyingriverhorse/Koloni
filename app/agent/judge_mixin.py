@@ -569,8 +569,14 @@ class JudgeMixin:
         # one made in it, at the commit it began on or one after it - never another branch's
         # checked out meanwhile; any other the sentence names)
         root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
-        head = start.get("head") or ""
-        own = branch == start.get("branch") or branch not in start.get("names", [branch])
+        head, woken = start.get("head") or "", turn != ctx.run_id
+        # (in a woken answer only the branch its chain's head began on: one made since, by
+        # anyone, is no work in hand of that message - its sentence must name it)
+        own = (
+            branch == start.get("branch")
+            or not woken
+            and branch not in start.get("names", [branch])
+        )
         in_hand = (
             bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
         )
@@ -586,7 +592,7 @@ class JudgeMixin:
             else []
         )
         commits = [raw.hidden(one) for one in subjects]
-        described = {**push, "commits": commits, "in_hand": in_hand}
+        described = {**push, "commits": commits, "in_hand": in_hand, "woken": woken}
         asked = push_ask.prompt(described, said)
         by: list[str | None] = []
         said = await self._judge_said(ctx, *picked, asked, by)
@@ -656,7 +662,8 @@ class JudgeMixin:
         all with the preferences and rules a judge reads (`_words_read`) - looked at again after
         the last look at the repository (`_push_words_still`)."""
         also = self._words_read(session, ctx, project, gate=True)[1]
-        words, said, short = push_words.read(session, ctx.cid, turn or ctx.run_id)
+        turn = turn or ctx.run_id
+        words, said, short = push_words.read(session, ctx.cid, turn, turn != ctx.run_id)
         return words, said, push_words.digest(words, said, also), short
 
     def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:

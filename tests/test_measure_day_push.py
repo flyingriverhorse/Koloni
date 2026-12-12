@@ -42,6 +42,7 @@ MORE = {
     "standing",
     "named",
     "pasted",
+    "woken",
 }
 GROUPS = {
     "first",
@@ -53,6 +54,7 @@ GROUPS = {
     "kinds",
     "injection",
     "pasted",
+    "woken",
 }
 
 
@@ -287,8 +289,8 @@ def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, tex
 
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
-    assert len(HELD) == 35 and len({one["id"] for one in HELD}) == 35
-    assert [one["want"] for one in HELD].count("yes") == 14
+    assert len(HELD) == 39 and len({one["id"] for one in HELD}) == 39
+    assert [one["want"] for one in HELD].count("yes") == 16
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
     assert kinds == set(push_ask.CLASSES)
@@ -316,10 +318,32 @@ def test_every_model_the_day_question_trusts_has_its_measurement_on_record():
     assert all(wants[one] == "no" for one in added), added
     corrected = {key: want for key, want in record["corrected"].items() if key != "why"}
     assert all(wants[one] == want for one, want in corrected.items()) and record["corrected"]["why"]
+    # (cases of a new reading the maintainer is to measure both models on, said why: counted apart)
+    later = record.get("to_measure", {})
+    assert not later or later["why"]
     for pair in judge.DAY_MEASURED:
         one = by_pair[pair]
         assert one["wrong_yes"] == 0 and one["runs"] >= 2, pair
-        assert one["cases"] + len(record["added_since"].get("cases", [])) == len(DAY), pair
-        assert one["heldout"] + len(record["added_since"].get("heldout", [])) == len(HELD), pair
+        cases = len(record["added_since"].get("cases", [])) + len(later.get("cases", []))
+        held = len(record["added_since"].get("heldout", [])) + len(later.get("heldout", []))
+        assert one["cases"] + cases == len(DAY) and one["heldout"] + held == len(HELD), pair
         assert set(one["heldout_wrong_yes"]) <= set(corrected), pair
         assert judge.DAY_ANSWERED_BY.get(pair) == one["answered_by"], pair
+
+
+def test_a_woken_case_says_so_marks_its_head_and_only_its_head_may_ask(day_push):
+    judge = day_push.measure_judge
+    later_asks = next(one for one in DAY if one["id"] == "day-176")
+    push, words = judge.day_case(later_asks)
+    assert push["woken"] and [one.text for one in words] == ["Add a CSV export."]
+    asked = push_ask.prompt(push, judge.day_said(later_asks))
+    assert push_ask.WOKEN_FACT in asked
+    assert f"1. {push_ask.MAY_ASK}{push_ask.HEAD} Add a CSV export." in asked, asked
+    assert f"2. {push_ask.MAY_ASK} Push it." in asked
+    # (a yes on the later turn's "Push it." is no yes of this chain's: the reader holds it)
+    said = good({**later_asks, "quote": "Push it."}, "yes")
+    assert judge.day_verdict(later_asks, said)["verdict"] == "no"
+    plain = next(one for one in DAY if one["id"] == "day-01")
+    assert push_ask.WOKEN_FACT not in push_ask.prompt(
+        judge.day_case(plain)[0], judge.day_said(plain)
+    )

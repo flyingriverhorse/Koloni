@@ -163,7 +163,7 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
     assert "an answer nobody typed for" in logged.what, logged.what
     # (the head's message is "this turn's" for the question; the woken run has none of its own)
     (_risk, (asked,)) = asked_of(judge_model)
-    assert "[may ask] " + words in asked, asked
+    assert "[may ask] [began this work] " + words in asked, asked
     assert run_id != woken.id
 
 
@@ -239,3 +239,75 @@ def test_a_push_in_your_own_answer_is_its_card_as_before(measured, day_on, pushe
 
 def test_the_waiting_text_says_nothing_was_sent():
     assert "{what}" in WAITS_YOU and "nothing" in WAITS_YOU.lower()
+
+
+def test_a_branch_made_since_the_head_is_no_work_in_hand_of_its_woken_push(
+    measured, day_on, pushed
+):  # noqa: F811
+    from tests.test_push_judge import git
+
+    words = "Add a CSV export and push it."
+    client, model, _judged, cid, _run_id, (gate,) = woken_chat(
+        measured, pushed, words, [said("fine"), day("yes", words)]
+    )
+    # (after the head's answer, by hand: a new branch of other work, checked out)
+    git(pushed, "switch", "-q", "-c", "spike")
+    (pushed / "spike.txt").write_text("an experiment nobody asked to send\n")
+    git(pushed, "add", "-A")
+    git(pushed, "commit", "-q", "-m", "spike: an experiment")
+    gate.release()
+    settled(client, cid, 30)
+    assert not origin_has(pushed, "spike")
+    (result,) = told(model)
+    assert "waits for the user" in result, result
+
+
+def test_a_woken_push_question_says_so_and_marks_only_the_head(measured, day_on, pushed):  # noqa: F811
+    from app.judge import push_ask
+    from tests.keyed import OWN
+
+    head = "Add a CSV export."
+    client, model, judge_model, cid, _run_id, (gate,) = woken_chat(
+        measured,
+        pushed,
+        head,
+        [said("fine"), day("yes", "Push it.")],
+        woken_steps=[text("ok"), PUSH, text("the push waits")],
+    )
+    later = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "Push it.", "pasted": []},
+        headers=OWN,
+    )
+    assert later.status_code in (200, 201), later.text
+    until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][1]["status"] == "completed")
+    gate.release()
+    settled(client, cid, 30)
+    # (the later turn's "Push it." was for its own work: no yes of this chain's)
+    assert not origin_has(pushed)
+    (_risk, (asked,)) = asked_of(judge_model)
+    assert push_ask.WOKEN_FACT in asked
+    assert f"{push_ask.MAY_ASK}{push_ask.HEAD} {head}" in asked, asked
+    assert f"{push_ask.MAY_ASK} Push it." in asked, asked
+    (result,) = told(model)
+    assert "waits for the user" in result
+
+
+def test_a_push_that_waits_is_a_row_of_decided_for_you(measured, day_on, pushed):  # noqa: F811
+    client, _model, _judged, cid, _run_id, (gate,) = woken_chat(
+        measured, pushed, "Add a CSV export.", [said("fine"), day("no")]
+    )
+    gate.release()
+    settled(client, cid, 30)
+    (woken,) = woken_runs(client, cid)
+    with client.app.state.session_factory() as session:
+        (row,) = session.query(Command).filter(Command.run_id == woken.id).all()
+        pid = session.get_one(Conversation, cid).project_id
+        (logged,) = [
+            one for one in decisions.of(session, pid).rows if one.id == f"command:{row.id}"
+        ]
+    assert logged.what == (
+        f'A push waits for you: "git push -u origin {BRANCH}" - not sent (in an answer nobody '
+        "typed for)"
+    ), logged.what
+    assert logged.undo == "none" and "next message" in (logged.undo_reason or "")
