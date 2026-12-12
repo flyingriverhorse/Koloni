@@ -614,16 +614,11 @@ def kept_on_record(
         if line
         else []
     )
-    # This folder's; else the one asked about, or the agent's interrupted one (from before folders).
+    # This folder's, whoever's (a go-on's too); else the agent's interrupted one (before folders).
+    older = and_(Merge.kept_in.is_(None), Merge.status.in_(("pending", "interrupted")))
     merge = session.scalar(
         select(Merge)
-        .where(
-            Merge.agent_id.in_(line[:1]),
-            or_(
-                Merge.kept_in == str(folder),
-                and_(Merge.kept_in.is_(None), Merge.status.in_(("pending", "interrupted"))),
-            ),
-        )
+        .where(or_(Merge.kept_in == str(folder), and_(Merge.agent_id.in_(line[:1]), older)))
         .order_by(Merge.kept_in.is_(None))
     )
     if merge is None and not (changes or (always and line)):

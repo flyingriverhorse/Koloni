@@ -282,7 +282,7 @@ from app.agent.summary import _summarised as _summarised
 from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
-from app.agent.take_in_mixin import held_name, waiting_branch
+from app.agent.take_in_mixin import held_name, paths_said, waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -2522,7 +2522,7 @@ class AgentRunner(
                 try:
                     made, state = await self._made_copy(ctx, owner, name, left)
                     if made is not None:
-                        made.secrets = self._secrets_for(ctx.run_id, made)
+                        made.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
                         made.made_at = started
                     # (No await from the copy made to here: what goes in later finds it.)
                     self._copies[owner] = made
@@ -4087,7 +4087,8 @@ class AgentRunner(
         apart from what stands in the way, whose Take in is in it ("taken_in", `_taken_in`), that
         it began from the user's last commit ("started", `FROM_HEAD`) and what of theirs its
         snapshot left out ("not_taken", `NOT_IN_BRANCH`: the first `NAMED_LEFT` of them)."""
-        yours = BRANCH_ON_YOURS.format(files=_few(look["yours"])) if look.get("yours") else None
+        said = paths_said(look.get("yours") or [])
+        yours = BRANCH_ON_YOURS.format(files=said) if look.get("yours") else None
         left = list(copy.not_taken)
         more = len(left) - NAMED_LEFT
         return yours, {

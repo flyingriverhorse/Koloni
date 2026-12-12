@@ -297,7 +297,9 @@ class StoryBranchMixin:
                 self.settings.runtime_root / "no-hooks",
                 force=decision in ("reject", "merged") or not on_branch["tip"],
                 keep=keep,
-                at=on_branch["tip"] if decision == "merged" else None,  # (compare and delete)
+                # (compare and delete: a merged branch at the tip merged, a waiting one at the tip
+                # its card shows - `waiting_branch`'s "card")
+                at=on_branch["tip"] if decision == "merged" or on_branch.get("card") else None,
             )
         except git.Refused:
             return

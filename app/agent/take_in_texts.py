@@ -181,16 +181,26 @@ NOT_ON_THIS_TIP = "not run: its branch moved since its card was made"
 DISCARD_HOLDS = (
     "its worktree {folder} holds what this card does not show - Discard again deletes it"
 )
-# ...a card that held files back for a secret given in its turn, after a restart: KOLONİ no
-# longer has the secret's value to look for it elsewhere on the branch - never the model's then
-# (VALUES_GONE) and, said once on the card, the user's click goes on (VALUES_GONE_CARD).
-VALUES_GONE = (
-    "it held back {n} file(s) for a secret whose value KOLONİ no longer has: the user merges it "
-    "from its card"
+# ...a card that held anything back (a secret given in its turn, the project's own file there) is
+# the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
+# (HELD_CARD) - a secret's value lives only in the turn it was given in.
+HELD_THEIRS = (
+    "its card held back {n} file(s) - for a secret, or the project's own file there: the user "
+    "merges it from its card"
 )
-VALUES_GONE_CARD = (
-    "{files} held back for a secret whose value KOLONİ no longer has (it restarted since): only "
-    "they stay out, by name - nothing else is looked at for it. Press again to go on"
+# ...and where a secret was given while its agent worked, though no file of it was held back.
+SECRET_THEIRS = (
+    "a secret was given while its agent worked, and KOLONİ no longer has its value to look for "
+    "it: the user merges it from its card"
+)
+SECRET_CARD = (
+    "A secret was given while this card's agent worked: after its turn KOLONİ does not look for "
+    "it on the branch. Press again to go on"
+)
+HELD_CARD = (
+    "This card held back {n} file(s) - for a secret given in its turn, or your own file there: "
+    "only they stay out, by name; KOLONİ does not look for that secret elsewhere on the branch "
+    "after its turn. Press again to go on"
 )
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"

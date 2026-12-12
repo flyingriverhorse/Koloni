@@ -3,6 +3,8 @@ say it (`take_in_texts`): the facts under its report (`facts_line`), each later 
 work still waiting (`waiting_line`), and why take_in leaves a piece on its card (`held_why`).
 Plain data in, text out: the records are read where they are kept (`take_in_mixin`)."""
 
+import hashlib
+import re
 import unicodedata
 
 from app.agent.merge import _few
@@ -27,6 +29,7 @@ TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
 STALE = "stale: its files changed since they ran"
+HELD_KEY = re.compile(r"#[0-9a-f]{32}")  # (a held path as its card keeps it: `held_key`)
 
 
 def counted(files: list[dict]) -> list[dict]:
@@ -71,17 +74,26 @@ def paths_said(paths: list[str]) -> str:
 
 
 def path_key(path: str) -> str:
-    """A path as git names it, compared: `\\` as `/`, no `./`, NFC, casefolded - one held back
+    """A path as git names it, compared: `\\` as `/`, no `./`, NFC, casefolded, each part without
+    the dots and spaces Windows drops at its end (`cfg.txt.` is `cfg.txt` there) - one held back
     is held under every spelling of it."""
     named = unicodedata.normalize("NFC", path.replace("\\", "/"))
     while named.startswith("./"):
         named = named[2:]
-    return named.casefold()
+    return "/".join(part.rstrip(" .") or part for part in named.split("/")).casefold()
+
+
+def held_key(path: str) -> str:
+    """A path held back, as its card keeps it: a hash of its `path_key` - a name may hold a
+    secret's value, which no row keeps. One that is a key already is itself."""
+    if HELD_KEY.fullmatch(path):
+        return path
+    return "#" + hashlib.sha256(path_key(path).encode("utf-8", "surrogatepass")).hexdigest()[:32]
 
 
 def held_name(path: str, held) -> bool:
-    """Whether `path` is one of `held` (paths), however either is spelt (`path_key`)."""
-    return path_key(path) in {path_key(one) for one in held}
+    """Whether `path` is one of `held` (paths, or their `held_key`s), however either is spelt."""
+    return held_key(path) in {held_key(one) for one in held}
 
 
 def clashes_of(files: list[dict]) -> str:
@@ -155,7 +167,7 @@ def held_why(files: list[dict]) -> str | None:
             continue
         why = one.get("note") or (MEANWHILE if one["state"] == "conflict" else one["state"])
         by.setdefault(why, []).append(one["path"])
-    told = [f"{_few(paths)}: {why}" for why, paths in by.items()]
+    told = [f"{paths_said(paths)}: {why}" for why, paths in by.items()]
     told += [SECRET_NOT_SHOWN] if hidden else []
     return "; ".join(told) or None
 
