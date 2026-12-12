@@ -2669,7 +2669,7 @@ def test_gone_on_with_where_its_branch_is_gone_the_agent_is_told_before_its_firs
     assert snap["merges"][-1]["status"] == "applied" and lines(repo)[1] == "TWO-fresh"
     words = (
         "You are not going on on your branch: there is no branch koloni/fix any more: merged "
-        "or deleted. You work in a new copy of the project as it is now: read each file "
+        "or deleted. You work from the project as it is now: read each file "
         "again before you change it."
     )
     assert told(models[0])[-2:] == [[words]] * 2
@@ -2731,7 +2731,7 @@ def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_copy_and_says
         == [
             [
                 "You are not going on on your branch: its branch koloni/fix was merged, or sent as a pull "
-                "request, already. You work in a new copy of the project as it is now: read each file "
+                "request, already. You work from the project as it is now: read each file "
                 "again before you change it."
             ]
         ]
@@ -2783,7 +2783,7 @@ def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_an_agent_gets_a
     assert lines(repo)[1] == "TWO-third"
     assert told(models[0])[-1][-1] == (
         "You are not going on on your branch: its work went in from a copy since, not from its "
-        "branch koloni/fix. You work in a new copy of the project as it is now: read each file "
+        "branch koloni/fix. You work from the project as it is now: read each file "
         "again before you change it."
     )
 

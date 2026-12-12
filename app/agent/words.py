@@ -323,8 +323,8 @@ BRANCH_NOT_IN_RECIPE = (
 # To an agent told to go on that stopped on a branch, where it goes on in a copy
 # instead (`_branch_again`).
 NOT_ON_BRANCH_AGAIN = (
-    "You are not going on on your branch: {why}. You work in a new copy of "
-    "the project as it is now: read each file again before you change it."
+    "You are not going on on your branch: {why}. You work from the project as "
+    "it is now: read each file again before you change it."
 )
 
 # One agent stopped - by the user from its box, or by the Orchestrator (stop_agent).

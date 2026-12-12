@@ -73,8 +73,25 @@ Moving the chat to another folder turns **Always run in this chat** off.
 
 ## Working copies
 
-Each sub-agent changes files in its own copy of the project (where it is, [below](#where-copies-and-worktrees-are)).
-Your folder does not change until its work is taken in.
+**Each agent on a branch of its own (0.1.14).** Every agent the Orchestrator opens in a chat you write
+to works on a git branch of its own - `koloni/coder-3f2a91`, or the name the Orchestrator gives it -
+in a worktree of its own ([below](#where-copies-and-worktrees-are)). What it changes is committed on
+that branch and waits on a card, **Merge koloni/coder-3f2a91 into main?**, until you or the
+Orchestrator take it in ([A finished branch waits on its card](#a-finished-branch-waits-on-its-card-0114)).
+An answer stopped while the agent works, or an agent ended by an error, leaves its work committed on
+its branch and on that card too; a worktree that still holds unsaved files is never removed unseen.
+
+Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
+(a detached HEAD), is a subfolder of a repository, or is too big - the agent works in the project
+itself, as a Claude Code session does in such a folder: its changes are in your folder as it writes
+them, nothing waits on a card, the Orchestrator is told so, and the agent is waited for rather than
+left at work after the answer. Make the folder a git repository - **Make this a git repository** on
+the Project page › Tests and git does it - and each agent gets its own branch and card.
+
+A recipe's agents, a candidate's, a job's while you are away, a story's or a To-do task's, Fix it's and
+an agent opened on one part of the project still change files in a copy of their kind, as below. Your
+folder does not change until their work is taken in. Plain copies an older KOLONİ made for other
+agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
 - A project over 20,000 files or 500 MB gets no copy: the agent works in the project itself.

@@ -546,7 +546,7 @@ class MemoryMixin:
                     self._copies[owner] = back  # (before it reads anything)
                     self._given_back.add(owner)
                 else:
-                    self._branch_again(target, owner)  # (its branch, if on one)
+                    self._goes_on_branch(target, owner)  # (its branch, or a new one)
         else:
             self._set_agent(ctx.cid, target.agent_id, status="running")
 

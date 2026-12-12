@@ -277,7 +277,7 @@ from app.agent.summary import _summarised as _summarised
 from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
-from app.agent.take_in_mixin import held_name, paths_said, waiting_branch
+from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -744,7 +744,7 @@ NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then 
 IN_A_COPY = (
     "From here on you work in {whose}: your file tools and commands run there, agents "
     "outside it do not see what you change, and {taken}. {git} "
-    "The copy is your working folder, in the project's place: your report names files by "
+    "It is your working folder, in the project's place: your report names files by "
     "their paths relative to it. {alongside} {folders}"
 )  # (the project's path named here too: agents asked which folder was the real one)
 # What agents side by side leave alone (`commands.copy_reason` asks the rest).
@@ -761,7 +761,7 @@ ALONGSIDE = (
 # Docker, where the worktree's `.git` names a folder of this machine's, not the container's.
 NO_GIT = "git does not work in the copy."
 GIT_ON_BRANCH = (
-    "The copy is a git worktree on its own branch {branch}: git status, diff, log, show, add and "
+    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
     "commit work there with a few plain options, and your commits go onto {branch}. Any other "
     "option, and what reaches the user's own repository - switching branches, stashing, reset, "
     "merge, push, config - is asked about every time."
@@ -2160,12 +2160,10 @@ class AgentRunner(
         return make
 
     def _no_branch_here(self, ctx: Ctx) -> str | None:
-        """Why this agent may not open one on a git branch of its own (spawn_agent's `on_branch`);
-        None where it may - the Orchestrator of a turn not on a branch already, in a git
-        repository's top folder with a commit, on a branch as the turn began (`_git_start`).
-        shortcut: not in a recipe (nor for a lead that starts one: `_spawn_one`) or a
-        job while the user is away - each has a copy of its own kind; give them branches if teams
-        there need them."""
+        """Why this agent may not name the git branch one works on (spawn_agent's `on_branch`);
+        None where it may - the Orchestrator of a turn not on a branch already, where git holds one
+        (`_git_holds`). shortcut: not in a recipe (nor for a lead that starts one: `_spawn_one`) or
+        a job while the user is away - each has a copy of its own kind."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
         if ctx.run_id in self._branch_runs:
@@ -2176,13 +2174,10 @@ class AgentRunner(
             return BRANCH_NOT_IN_RECIPE
         seen = self._git_at.get(ctx.run_id)
         if seen is None:
-            return (
-                "the project is not the top folder of a git repository: leave on_branch out, "
-                "and the agent works in a copy"
-            )
+            return f"the project is not the top folder of a git repository: {NO_BRANCH_ASK}"
         if not seen["branch"]:
-            return "HEAD is detached (on no branch): leave on_branch out, or ask the user"
-        return None if seen["head"] else "the project has no commit yet: leave on_branch out"
+            return f"HEAD is detached (on no branch): {NO_BRANCH_ASK}"
+        return None if seen["head"] else f"the project has no commit yet: {NO_BRANCH_ASK}"
 
     def _branch_again(self, target: Ctx, earlier: str) -> None:
         """An agent told to go on - itself (`_reply_turn`), or one reopened from an
@@ -2345,10 +2340,10 @@ class AgentRunner(
         self, ctx: Ctx, owner: str, name: str, left: dict | None
     ) -> tuple[copies.Copy | None, str]:
         """`_working_copy`'s copy, made in a thread (`_make_copy`), and its state: "own", or none
-        and why - "too_big", "failed". Stopped meanwhile: it is not left behind, nor its branch
-        where it was a new one. A branch's is made by the one way in (`_way_in`) - its
-        snapshot of the user's folder never beside a Take in's writes - held until its thread is
-        over (the snapshot within `git.SNAPSHOT_SECONDS`, the worktree checked out within
+        and why - "too_big", "no_branch", "failed". Stopped meanwhile: neither it nor its new
+        branch is left behind. A branch's is made by the one way in (`_way_in`) - its snapshot of
+        the user's folder never beside a Take in's writes - held until its thread is over (the
+        snapshot within `git.SNAPSHOT_SECONDS`, the worktree checked out within
         `git.COMMIT_SECONDS`), a Stop meanwhile too - a second Stop as well: what is not left
         behind is cleared before the way in is free."""
         again = left is not None
@@ -2378,6 +2373,8 @@ class AgentRunner(
                 raise
             except copies.TooBig:
                 return None, "too_big"
+            except git.Refused:  # (no branch for one the Orchestrator opened: `_no_place_said`)
+                return None, "no_branch"
             except Exception:
                 # Whatever kept the copy from being made (a file of the project's that cannot be
                 # read): the agent works in the project, as it does where that is too big - and
@@ -2490,9 +2487,10 @@ class AgentRunner(
         return (
             "\n\n"
             + IN_A_COPY.format(
-                whose="a copy of the project of your own"
-                if mine
-                else f"{name}'s copy of the project",
+                whose=(
+                    ("a copy of the project of your own", f"{name}'s copy of the project"),
+                    ("your own branch's worktree", f"{name}'s branch's worktree"),
+                )[bool(copy and copy.branch)][not mine],
                 taken=taken,
                 git=said_of_git,
                 alongside=ALONGSIDE,
@@ -3084,8 +3082,8 @@ class AgentRunner(
                 if session.get_one(Agent, owner.agent_id).status not in AGENT_TERMINAL:
                     copy = None
         if owner is None or copy is None:
-            ended()  # it worked in the project
-            return ""
+            ended()  # it worked in the project - or nowhere: `_no_place_told`
+            return self._no_place_told(ctx, owner)
         if owner.agent_id in self._candidates:
             # A candidate's copy stays for its step's pick (`_pick`); one that did not
             # finish is out of it, kept for the user as any agent's that stopped.

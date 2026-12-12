@@ -1672,12 +1672,10 @@ class SpawnMixin:
             self._auto_effort.add(child.agent_id)
         if folder is not None:
             child = self._ctxs[child.agent_id] = replace(child, part=part)
-        if on_branch:
-            # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
-            # so no branch, unsaid; refuse on_branch for it here if that is ever used.
-            self._on_branch[child.agent_id] = on_branch
-        elif self._gets_branch(child):  # (step 6: every agent the Orchestrator opens is on one)
-            self._branch_unasked(child)
+        # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
+        # so no branch, unsaid; refuse on_branch for it here if that is ever used.
+        if on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
+            self._branch_unasked(child, on_branch)
         if opened is not None:
             opened.set()
         if put is not None:
@@ -2049,7 +2047,7 @@ class SpawnMixin:
         )
         ran: list[bool] = []
         self._in_run(ctx, child, role)
-        self._branch_again(child, earlier.agent_id)  # (on its branch, if on one)
+        self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)

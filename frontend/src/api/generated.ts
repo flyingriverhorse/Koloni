@@ -7797,7 +7797,8 @@ export interface components {
          * CopyOut
          * @description Where an agent changes files: in a working copy of its own, in the copy of the
          *     agent it works for ("parent"), or in the project - because that is too big to copy
-         *     ("too_big"), or because the copy could not be made ("failed").
+         *     ("too_big"), git holds no branch for it there ("no_branch"), or because the copy could not be
+         *     made ("failed").
          */
         CopyOut: {
             /** Branch */
@@ -7808,7 +7809,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "own" | "parent" | "too_big" | "failed";
+            state: "own" | "parent" | "too_big" | "no_branch" | "failed";
         };
         /** CostOut */
         CostOut: {

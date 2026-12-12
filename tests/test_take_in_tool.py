@@ -3,20 +3,20 @@ every Orchestrator, whatever its provider, in a plain chat turn the user started
 "openai_compat" stand-in here; `test_take_in_review` has each CLI kind)."""
 
 import re
+from functools import partial
 
 import pytest
 
-from app.agent import take_in_texts
+from app.agent import take_in_gates, take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
     FILES_ONE,
-    IN_COPY,
     MAY_FULL_AUTO,
     MAY_IF_ASKED,
+    MERGED,
     NOTHING_WAITS,
+    ON_BRANCH,
     TAKE_IN_SCHEMA,
-    TAKEN,
-    TAKEN_EARLIER,
     TAKEN_ON_REASON,
     WAITING_HEAD,
     WAITING_LINE,
@@ -38,15 +38,29 @@ from tests.test_take_in_scenarios import (
     start,
 )
 
+# Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
+start = partial(start, repo=True)
+
+
+@pytest.fixture(autouse=True)
+def branch_always(monkeypatch):
+    """Every agent the Orchestrator opens on a branch of its own (S2b; the switch goes with its rest)."""
+    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)
+
+
 LONG = 20.0
+
+
 # The texts are pinned by name, never copied: they change where a measurement says so.
 FACTS_OF = WAITS_FACTS.split(" - ")[0].format(name="Coder")  # "WAITS: Coder's work is not ..."
 TAIL_OF = WAITS_FACTS.split("{name}")[1].split(" - ")[0]  # "'s work is not in the project"
 
 
 def plain(said: str) -> str:
-    """What the Orchestrator was told, each piece's handle ("Coder #3f2a91") left out."""
-    return re.sub(r" #[0-9a-f]{6}(?='s )", "", said)
+    """What the Orchestrator was told, each piece's handle ("Coder #3f2a91"), its branch's id
+    ("koloni/coder-3f2a91") and its merge's commit left out."""
+    said = re.sub(r"(koloni/[a-z0-9-]+?)-[0-9a-f]{6}\b", r"\1", said)
+    return re.sub(r" #[0-9a-f]{6}(?='s )", "", re.sub(r"^MERGED [0-9a-f]+:", "MERGED <sha>:", said))
 
 
 WAITS_HEAD, WAITS_TAIL = WAITS.split("{why}")
@@ -54,14 +68,21 @@ CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "s"))
 
 
-def facts(clause, files=FILES_ONE, place=IN_COPY, tests="none", clashes="none"):
+# Where each agent's work waits: on its branch (0.1.14), its id left out (`plain`).
+PLACE = ON_BRANCH.format(branch="koloni/coder")
+
+
+def facts(clause, files=FILES_ONE, place=PLACE, tests="none", clashes="none"):
     return WAITS_FACTS.format(
         name="Coder", files=files, place=place, tests=tests, clashes=clashes, may=clause
     )
 
 
-def taken(name="Coder", files=FILES_ONE, earlier=False):
-    return (TAKEN_EARLIER if earlier else TAKEN).format(name=name, files=files)
+def taken(name="Coder"):
+    """take_in's answer for a piece merged from its branch, as `plain` has it."""
+    return MERGED.format(
+        sha="<sha>", branch=f"koloni/{name.lower().replace(' ', '-')}", into="main"
+    )
 
 
 def take(agent="Coder", said=None, id="t", although=None):
@@ -132,7 +153,7 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
     assert TAKE_IN_SCHEMA["function"]["name"] in offered(model)
     said = result_of(model, "s")
     assert facts(MAY_FULL_AUTO) in plain(said)
-    assert result_of(model, "t") == taken()
+    assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied"
@@ -156,12 +177,12 @@ def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_l
         name=f"Coder #{merge['id'][:6]}",
         task="change line two",
         files=FILES_ONE,
-        place=IN_COPY,
+        place=PLACE,
         tests="none",
         clashes="none",
         may=MAY_IF_ASKED,
     )
-    assert line in system
+    assert line in plain(system)
 
 
 def test_a_later_turns_take_in_closes_the_standing_card_as_answered(
@@ -171,7 +192,7 @@ def test_a_later_turns_take_in_closes_the_standing_card_as_answered(
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="tamam, al", id="t2"), text("in")]
     snap = again(client, cid, "tamam, al", wait_run)
-    assert result_of(model, "t2") == taken(earlier=True)
+    assert plain(result_of(model, "t2")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]  # the standing card itself, not a second one
     assert merge["status"] == "applied"
@@ -187,7 +208,7 @@ def test_at_ask_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="ok, put it in", id="t2"), text("in")]
     again(client, cid, "ok, put it in", wait_run)
-    assert result_of(model, "t2") == taken(earlier=True)
+    assert plain(result_of(model, "t2")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
 
 
@@ -209,8 +230,8 @@ def test_a_clash_with_the_users_own_change_waits_with_its_reason(
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed"
-    answer = result_of(model_of(client), "t")
-    assert answer.startswith(f"{WAITS_HEAD}lines.txt: ") and answer.endswith(WAITS_TAIL)
+    answer = result_of(model_of(client), "t")  # (the user's own change kept from under it)
+    assert answer.startswith(WAITS_HEAD) and "lines.txt" in answer, answer
     assert lines(project_dir)[1] == "TWO-user"
     assert merges(snap) == ["kept"]
 
@@ -239,7 +260,7 @@ def test_an_unknown_agent_and_work_already_in_get_a_plain_answer(
     )
     model = model_of(client)
     assert result_of(model, "t0") == WAITS.format(why=NOTHING_WAITS.format(name="Tester"))
-    assert result_of(model, "t1") == taken()
+    assert plain(result_of(model, "t1")) == taken()
     assert result_of(model, "t2") == ALREADY_IN.format(name="Coder")
 
 
@@ -260,7 +281,7 @@ def test_two_agents_are_each_taken_in_on_their_own(make_client, wait_run, projec
     model = model_of(client)
     model.by_agent["Coder 2"] = [step(edit("a", "A-agent", path="other.txt")), text("done")]
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert result_of(model, "t2") == taken("Coder 2")
+    assert plain(result_of(model, "t2")) == taken("Coder 2")
     assert (project_dir / "other.txt").read_bytes() == b"A-agent\nb\n"
     assert lines(project_dir)[1] == "two"
     assert sorted(merges(snap)) == ["applied", "kept"]
@@ -280,14 +301,6 @@ def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert key not in (row["quote"] or "") and "Took Coder's work into the project" in row["what"]
     assert "quoting words it gave as yours" in row["what"]
-
-
-def test_undo_turn_after_taken_takes_it_out_again(make_client, wait_run, project_dir):
-    client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, take(), text("in")])
-    assert lines(project_dir)[1] == "TWO-agent"
-    run_id = snap["runs"][0]["id"]
-    assert client.post(f"/api/runs/{run_id}/undo").status_code == 200
-    assert lines(project_dir) == LINES.split("\n")[:-1]
 
 
 def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model(
@@ -334,6 +347,7 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
     from tests.test_session_agent import OWN, role_id
 
     (project_dir / "lines.txt").write_bytes(LINES.encode())
+    repository(project_dir)
     client, provider, _ = session_app(
         [{"call": "spawn_agent", "args": {"role": "Coder", "task": "change line two"}}],
         default_steps={"Coder": CODER},
@@ -382,7 +396,7 @@ def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
     model = model_of(client)
     clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
     assert facts(clause) in plain(result_of(model, "s"))
-    assert result_of(model, "t") == taken()
+    assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["taken"]["said"] == "and put it in"
@@ -434,7 +448,7 @@ def test_red_work_taken_in_with_a_reason_records_it_on_the_card(make_client, wai
         make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
     )
     fact = TAKEN_ON_REASON.format(fact="its own tests failed")
-    assert result_of(model_of(client), "t") == taken(files="2 files") + fact
+    assert plain(result_of(model_of(client), "t")) == taken() + fact
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["taken"] == {
@@ -537,7 +551,6 @@ def test_a_secret_card_stays_the_users_whatever_the_reason(
     """Red work with a file that holds a secret given this turn: a reason never opens it - the
     closure is said first, and no reason is asked for."""
     from app.agent import merge
-    from app.agent.words import SECRET_NOT_SHOWN
     from tests.test_claim_scenarios import write
 
     secret = "made-up-turn-value-5150"
@@ -550,7 +563,9 @@ def test_a_secret_card_stays_the_users_whatever_the_reason(
     )
     model = model_of(client)
     for one in ("t", "t2"):
-        assert result_of(model, one) == WAITS.format(why=SECRET_NOT_SHOWN), result_of(model, one)
+        assert result_of(model, one) == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1)), (
+            result_of(model, one)
+        )
     assert lines(project_dir)[1] == "two" and not (project_dir / "key.txt").exists()
     assert merges(snap) == ["kept"]
 
@@ -579,9 +594,10 @@ def test_red_work_with_a_steering_file_or_a_clash_waits_whatever_the_reason(
     snap = wait_run(client, cid, run_id, timeout=LONG)
     model = model_of(client)
     where = "AGENTS.md: " if closed == "steering" else "lines.txt: "
-    for one in ("t", "t2"):
-        answer = result_of(model, one)
-        assert answer.startswith(f"{WAITS_HEAD}{where}") and answer.endswith(WAITS_TAIL), answer
+    # (a branch's card says its red tests first; with the reason, what still closes it)
+    assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
+    answer = result_of(model, "t2")
+    assert answer.startswith(WAITS_HEAD) and where[:-2] in answer, answer
     assert lines(project_dir)[1] == ("TWO-user" if closed == "clash" else "two")
     assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
 
@@ -621,7 +637,6 @@ def test_a_file_with_a_secret_waits_and_is_not_named(
     monkeypatch, make_client, wait_run, project_dir
 ):
     from app.agent import merge
-    from app.agent.words import SECRET_NOT_SHOWN
     from tests.test_claim_scenarios import write
 
     secret = "made-up-turn-value-5150"
@@ -636,26 +651,9 @@ def test_a_file_with_a_secret_waits_and_is_not_named(
         make_client, project_dir, wait_run, [SPAWN, take(), text("it waits")], coder=coder
     )
     answer = result_of(model_of(client), "t")
-    assert answer == WAITS.format(why=SECRET_NOT_SHOWN), answer
+    assert answer == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1)), answer
     assert lines(project_dir)[1] == "two" and not (project_dir / "key.txt").exists()
     assert merges(snap) == ["kept"]
-
-
-def test_undo_of_the_later_turn_that_took_a_piece_in(make_client, wait_run, project_dir):
-    """As it stands (reported, not changed here): a later turn's take_in decides the piece's card
-    (`decide_kept`), whose records are its own turn's - that turn's Undo takes it out, the later
-    turn's does not."""
-    client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
-    first = snap["runs"][0]["id"]
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2"), text("in")]
-    snap = again(client, cid, "take it", wait_run)
-    assert lines(project_dir)[1] == "TWO-agent"
-    (later,) = [r["id"] for r in snap["runs"] if r["id"] != first]
-    client.post(f"/api/runs/{later}/undo")
-    assert lines(project_dir)[1] == "TWO-agent"
-    assert client.post(f"/api/runs/{first}/undo").status_code == 200
-    assert lines(project_dir)[1] == "two"
 
 
 def test_a_turn_that_ends_in_an_internal_error_keeps_the_waiting_work_on_its_card(

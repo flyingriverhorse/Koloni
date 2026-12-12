@@ -1199,13 +1199,11 @@ FOLDER_PROPERTY = {
 # spawn_agent's own git branch, offered to the Orchestrator of a project on one.
 ON_BRANCH_PROPERTY = {
     "type": "string",
-    "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
-    "its whole team - on a git branch of its own, koloni/<name>, made from the project's branch "
-    "as it is now. Its work is committed there and merged into the project's branch when done "
-    "(by itself at Full auto where its check lets it - its tests pass or it has none of its "
-    "own - else on the user's card). Give it for a big "
-    "job, or one of several teams working at once, and always when the user asks for a branch; "
-    "leave it out for a small job. Left out: it works in a copy, as usual. Branches named "
+    "description": 'Optional: a short name ("login-form") for the git branch this agent - a '
+    "team's lead: its whole team - works on, koloni/<name>, made from the project's branch as it "
+    "is now. Every agent you open works on a git branch of its own; left out, KOLONİ names it by "
+    "the agent's role. Its work is committed there and waits on a card until it is taken in. "
+    "Name it for a big job, or when the user asks for a branch. Branches named "
     "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "
     "waiting for the user: never delete, rename or switch to them; KOLONİ removes them.",
 }

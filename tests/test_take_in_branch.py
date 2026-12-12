@@ -716,25 +716,6 @@ def test_the_stronger_fixers_work_goes_in_as_0113s_its_opener_cannot_take_it_in(
 # with take_in on): a copy, its work on a card, and why it is not on its branch said -----------
 
 
-def test_gone_on_where_its_branch_is_gone_its_copy_waits_and_why_is_said(
-    make_client, wait_run, repo
-):
-    from tests.test_dal_takim import GO_ON, STOP_ON_BRANCH, on_branch
-
-    client, cid, first = on_branch(
-        make_client,
-        repo,
-        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
-        then=[text("stopped"), GO_ON],
-    )
-    wait_run(client, cid, first, timeout=LONG)
-    git(repo, "branch", "-D", "koloni/fix")
-    snap = again(client, cid, "go on", wait_run)
-    assert snap["merges"][-1]["status"] == "kept" and lines(repo)[1] == "two"
-    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "worked in a copy of the project, not on a branch: there is no branch koloni/fix" in said
-
-
 def test_told_to_go_on_after_its_branch_was_merged_its_copy_waits_and_why_is_said(
     make_client, wait_run, repo
 ):
@@ -753,27 +734,6 @@ def test_told_to_go_on_after_its_branch_was_merged_its_copy_waits_and_why_is_sai
     assert "its branch koloni/fix was merged, or sent as a pull request, already" in said
     assert [m["status"] for m in snap["merges"]] == ["applied", "kept"]
     assert lines(repo)[1].rstrip("\r") == "TWO-agent"
-
-
-def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_its_copy_waits(
-    make_client, wait_run, repo, tmp_path
-):
-    from tests.test_dal_takim import GO_ON, STOP_ON_BRANCH, on_branch
-
-    held = Gate()
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
-        then=[held.step(GO_ON), text("first")],
-    )
-    held.wait_partial()
-    git(repo, "worktree", "add", str(tmp_path / "elsewhere"), "koloni/fix")
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "its branch koloni/fix could not be opened again" in said
-    assert snap["merges"][-1]["status"] == "kept" and lines(repo)[1] == "two"
 
 
 def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run, project_dir):

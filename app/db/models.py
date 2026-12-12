@@ -666,8 +666,8 @@ class Agent(Base):
     queued_on: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Where it changes files, once it has changed one (`app.workspace.copies`): {"state": "own"} in
     # a working copy of its own, "parent" in the copy of the agent it works for; in the
-    # project because that is too big to copy ("too_big") or could not be copied
-    # ("failed"). None: in the project, like the lead.
+    # project because that is too big ("too_big"), git holds no branch ("no_branch") or it could
+    # not be copied ("failed"). None: in the project, like the lead.
     copy: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The last of what was counted of its own tool calls (`app.toolbox.signs`): {"kind", "count",
     # "text"}. Kept once counted; None: nothing was.

@@ -546,6 +546,7 @@ function CopyNote({ state, agent }: { state: ConvState; agent: Agent }) {
   const why: Record<string, string> = {
     too_big: 'This project is too big to copy: it works in the project itself, beside the other agents.',
     failed: 'This project could not be copied: it works in the project itself, beside the other agents.',
+    no_branch: 'Git holds no branch here: it works in the project itself, beside the other agents.',
   }
   return (
     <>

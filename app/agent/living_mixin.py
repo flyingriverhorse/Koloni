@@ -81,7 +81,11 @@ NO_COPY_STOPPED = (
     "its own copy could not be made ({why}): it was not started on the project while nobody "
     "waits for it"
 )
-NO_COPY_WHY = {"too_big": "the project is too big to copy", "failed": "copying it failed"}
+NO_COPY_WHY = {
+    "too_big": "the project is too big to copy",
+    "failed": "copying it failed",
+    "no_branch": "git holds no branch for it here",
+}
 # KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
 DONE_FOUND = "{name} finished: {n} finding{s}"
 DONE_SAID = "{name} {how}"
@@ -126,8 +130,9 @@ class LivingMixin:
         one the API Orchestrator at its own work opened itself (`_background_offered`), in a
         plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, a plan's work, Fix
         it, nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
-        in a place of its own - its own copy, or one that changes nothing. An agent that writes
-        in the project itself shares the place with the next answer: it is waited for."""
+        in a place of its own - its own copy or branch, or one that changes nothing. An agent that
+        writes in the project itself shares the place with the next answer: it is waited for - one
+        that would be on a branch where the turn began with git holding none too (`_git_holds`)."""
         return (
             child is not None
             and child.depth == 1
@@ -137,6 +142,7 @@ class LivingMixin:
             and child.agent_id not in self._candidates
             and child.agent_id not in self._in_recipe
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
+            and (self._git_holds(ctx.run_id) or not self._gets_branch(child))
         )
 
     @staticmethod
@@ -300,19 +306,18 @@ class LivingMixin:
         """An agent that outlives its answer whose own copy could not be made (`_working_copy`)
         never writes in the project while nobody waits for it: with its answer still at work it
         is no longer one that outlives it - waited for as before -; with its answer over it is
-        stopped before its first write, saying why. One on a branch unasked writes nowhere at all
-        (`_no_place_refuses`)."""
+        stopped before its first write, saying why."""
         known = self._ctxs.get(owner)
         if known is None or owner not in self._living.get(known.run_id, ()):
-            return self._no_place_refuses(owner)
+            return
         closing = known.run_id in self._answer_over or known.run_id in self._answer_closing
         if not closing and (opener := self._living_later.get(owner)):
             self._living[known.run_id].discard(owner)
             self._answers_out.setdefault(opener[0], []).append(opener[1])
-            return self._no_place_refuses(owner)
+            return
         with self._factory() as session:
             why = str((session.get_one(Agent, owner).copy or {}).get("state") or "failed")
-        said = NO_COPY_STOPPED.format(why=self._no_place.get(owner) or NO_COPY_WHY.get(why, why))
+        said = NO_COPY_STOPPED.format(why=NO_COPY_WHY.get(why, why))
         self._stopped_one[owner] = said
         self._set_agent(known.cid, owner, error=said)
         raise asyncio.CancelledError

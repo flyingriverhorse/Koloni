@@ -89,15 +89,19 @@ WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked
 NOT_HERE = ("_away_jobs", "_todo_turns", "_branch_runs", "_story_runs", "_closes_story")
 
 
-# What an agent on a branch unasked is told where git holds none (`_no_place_refuses`), and why.
-NO_PLACE_TO_WRITE = (
-    "Not done: this agent works on a git branch of its own, and git holds none here - {why}. "
-    "It changes no file and runs no command; say so to the user, with what would help."
-)
+# Where git holds no branch for an agent the Orchestrator opens, it works in the project itself (the
+# owner, 12 Dec 2026: as their own Claude Code session does in such a folder) - the Orchestrator is
+# told the fact with its report (`_no_place_told`), no more: what to make of it is its judgement.
 NO_PLACE_WHY = {
     "too_big": "the project is too big for a branch of its own",
     "failed": "making its branch failed",
 }
+NO_PLACE_TOLD = (
+    "No git branch here ({why}): {name} works in the project itself - its changes are in the "
+    "project as it writes them, nothing waits on a card."
+)
+# On an on_branch the Orchestrator names where the turn began with git holding none.
+NO_BRANCH_ASK = "leave on_branch out: the agent works in the project itself"
 
 
 class TakeInMixin:
@@ -107,9 +111,9 @@ class TakeInMixin:
         """`_lead_tools_init`'s part for take_in."""
         # Whether each turn's Orchestrator takes work in (`_takes_in`), decided once a turn.
         self._take_in_turns: dict[str, bool] = {}
-        # The agents on a branch of their own unasked (`_gets_branch`); and, of them, why git
-        # holds none for one (`_no_place_said`): it writes nowhere, and is told so.
-        self._unasked_branch: set[str] = set()
+        # The agents the Orchestrator opened on a branch (`_branch_unasked`); and, of them, why git
+        # holds none for one (`_no_place_said`): it works in the project itself.
+        self._branch_only: set[str] = set()
         self._no_place: dict[str, str] = {}
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
@@ -195,6 +199,8 @@ class TakeInMixin:
         nor a CLI that works in the project itself (`only_in_project`: waited for)."""
         return (
             ctx.depth == 1
+            # shortcut: a part's agent keeps its part's copy; S2c starts it in its part of one.
+            and not ctx.part
             and can_change_things(ctx.tools)
             and not only_in_project(ctx.model, ctx.tools)
             and ctx.agent_id not in self._candidates
@@ -207,34 +213,56 @@ class TakeInMixin:
             and self._takes_in(ctx.run_id)
         )
 
-    def _branch_unasked(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_gets_branch`'s agent: its branch named by its role and 6 characters of its id
-        (`koloni/coder-3f2a91`), made with its first change (`_make_copy`)."""
-        self._on_branch[ctx.agent_id] = git.branch_name(
+    def _git_holds(self: "AgentRunner", run_id: str) -> bool:
+        """Whether git could hold a branch as the turn began (`_git_start`): a repository's top
+        folder with a commit, on a branch."""
+        seen = self._git_at.get(run_id)
+        return bool(seen and seen["branch"] and seen["head"])
+
+    def _branch_unasked(self: "AgentRunner", ctx: Ctx, named: str | None = None) -> None:
+        """An agent the Orchestrator opens on a branch: the one it `named`, else its role and 6
+        characters of its id (`koloni/coder-3f2a91`), made with its first change (`_make_copy`)
+        - never a plain copy (`_branch_only`)."""
+        self._on_branch[ctx.agent_id] = named or git.branch_name(
             f"{ctx.name or ctx.role} {ctx.agent_id[:6]}"
         )
-        self._unasked_branch.add(ctx.agent_id)
+        self._branch_only.add(ctx.agent_id)
+
+    def _goes_on_branch(self: "AgentRunner", target: Ctx, earlier: str) -> None:
+        """An agent told to go on (`_branch_again`): on its branch again, or its waiting one's
+        worktree - and, one the Orchestrator opens with none of those, on a new branch, as any it
+        opens (`_branch_unasked`): never a plain copy."""
+        self._branch_only.discard(target.agent_id)  # (a holdout's go-on: its copy, as before)
+        self._branch_again(target, earlier)
+        if target.agent_id not in self._copies and self._gets_branch(target):
+            self._branch_unasked(target, self._on_branch.get(target.agent_id))
 
     def _no_place_said(self: "AgentRunner", owner: str, why: str) -> str:
-        """Why git holds no branch for `owner` (`make_branch`'s refusal) - for one on a branch
-        unasked, kept and raised: it gets no copy in its place, it writes nowhere
-        (`_no_place_refuses`). For one whose Orchestrator named its branch, as before: why, and
-        it works in a copy."""
-        if owner in self._unasked_branch:
+        """Why git holds no branch for `owner` (`make_branch`'s refusal) - for one the
+        Orchestrator opened (`_branch_only`), kept and raised: no plain copy in its place, it works
+        in the project itself (`_made_copy`: "no_branch"). For one going on from an earlier branch,
+        a job's or a story's, as before: why, and it works in a copy."""
+        if owner in self._branch_only:
             self._no_place[owner] = why
             raise git.Refused(why)
         return why
 
-    def _no_place_refuses(self: "AgentRunner", owner: str) -> None:
-        """An agent on a branch unasked that git held none for (`_no_place_said`, or a project too
-        big for one): its change or command refused, saying why and what helps - never in the
-        project, never in a plain copy."""
-        if owner in self._unasked_branch:
-            with self._factory() as session:  # (why its copy is none, as its record says)
-                agent = session.get(Agent, owner)
-                state = str(((agent.copy if agent else None) or {}).get("state") or "failed")
-            why = self._no_place.get(owner) or NO_PLACE_WHY.get(state, state)
-            raise ToolError(NO_PLACE_TO_WRITE.format(why=why))
+    def _no_place_told(self: "AgentRunner", ctx: Ctx, owner: Ctx | None) -> str:
+        """What its opener is told besides its report of an agent the Orchestrator opened that
+        worked in the project itself, git holding no branch for it ("" for any other)."""
+        if (
+            owner is None
+            or owner.agent_id != ctx.agent_id
+            or owner.agent_id not in self._branch_only
+        ):
+            return ""
+        with self._factory() as session:  # (why its copy is none, as its record says)
+            agent = session.get(Agent, owner.agent_id)
+            state = str(((agent.copy if agent else None) or {}).get("state") or "")
+        if state not in ("no_branch", *NO_PLACE_WHY):
+            return ""
+        why = self._no_place.get(owner.agent_id) or NO_PLACE_WHY.get(state, state)
+        return NO_PLACE_TOLD.format(name=ctx.name, why=why)
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
@@ -291,11 +319,8 @@ class TakeInMixin:
         # (A branch's agent that went on from its card ends on a card again, finished or not: its
         # held files and its worktree stay - `_waiting_back`.)
         # (and one that outlived its answer, stopped: nobody else would show its branch)
-        if copy.branch and (
-            status == "completed"
-            or owner.agent_id in self._given_back
-            or self._lives_on(owner.agent_id)
-        ):
+        # (and one stopped with its answer, or ended by an error: its work on its card all the same)
+        if copy.branch:
             return await self._branch_waits(owner, copy, ended, status == "completed")
         if status != "completed" or copy.branch:
             return None

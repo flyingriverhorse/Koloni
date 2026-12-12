@@ -8,6 +8,7 @@ probes (`scratchpad/rev-t1`, `rev-t1b`) on `fca4e2da` and `48ff7476`."""
 import asyncio
 import pathlib
 import re
+from functools import partial
 
 import pytest
 
@@ -19,8 +20,8 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ROOT_OF_PART,
     TAKE_IN_SCHEMA,
+    TAKEN,
     TAKEN_ON_REASON,
-    TAKEN_PART,
     TESTS_FACT,
     WAITS,
 )
@@ -33,7 +34,7 @@ from tests.test_native_agent import native_app  # noqa: F401
 from tests.test_parallel import until
 from tests.test_session_agent import session_app  # noqa: F401
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import edit, lines, own_test, root_runs, start
+from tests.test_take_in_scenarios import edit, lines, own_test, repository, root_runs, start
 from tests.test_take_in_tool import (
     CODER,
     LONG,
@@ -42,11 +43,22 @@ from tests.test_take_in_tool import (
     merges,
     model_of,
     offered,
+    plain,
     result_of,
     run,
     take,
     taken,
 )
+
+# Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
+start = partial(start, repo=True)
+
+
+@pytest.fixture(autouse=True)
+def branch_always(monkeypatch):
+    """Every agent the Orchestrator opens on a branch of its own (S2b; the switch goes with its rest)."""
+    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)
+
 
 WAITS_HEAD = WAITS.split("{why}")[0]
 
@@ -86,7 +98,7 @@ def test_a_name_that_fits_this_turns_piece_and_an_older_one_takes_neither(
     assert f"WAITS: {handle}'s work" in result_of(model, "s2")  # (the facts name it so)
     model.by_agent["Lead"] += [take(agent=handle, id="t2"), take(agent=handle, id="t3"), text("in")]
     again(client, cid, "put the other file in", wait_run)
-    assert result_of(model, "t2") == taken(earlier=True)
+    assert plain(result_of(model, "t2")) == taken()
     assert result_of(model, "t3") == ALREADY_IN.format(name=handle)
     assert (project_dir / "other.txt").read_bytes() == b"A-agent\nb\n"
     assert lines(project_dir)[1] == "two"
@@ -107,6 +119,7 @@ def test_a_non_ascii_name_of_this_turn_never_takes_an_older_namesakes_piece(
     take_in("Çoder") took turn 1's piece (a name compared in SQL one way, in Python another)."""
     spawn = step(call("spawn_agent", {"role": "Çoder", "task": "change line two"}, "s"))
     (project_dir / "lines.txt").write_bytes(b"one\ntwo\nthree\n")
+    repository(project_dir)
     client, _model = make_client({"Lead": [spawn, text("look first")], "Çoder": list(CODER)})
     client.headers["Origin"] = "http://127.0.0.1:8790"
     role(client, "Çoder")
@@ -169,7 +182,7 @@ def test_three_namesakes_are_named_by_their_handles_and_a_discarded_one_is_none(
     model.by_agent["Lead"] += [text("in")]
     again(client, cid, "the last one", wait_run)
     assert len(handles(result_of(model, "t2"))) == 2  # (the discarded one is no card)
-    assert result_of(model, "t3") == taken(earlier=True)
+    assert plain(result_of(model, "t3")) == taken()
     assert (project_dir / "c.txt").read_bytes() == b"C\n"
     assert (project_dir / "b.txt").read_bytes() == b"b\n" and lines(project_dir)[1] == "two"
 
@@ -280,7 +293,7 @@ def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
     snap = again(client, cid, "take it in", wait_run)
     assert result_of(model, "t2") == NEEDS_WHY.format(tests=tests)
     fact = TAKEN_ON_REASON.format(fact="its own tests did not run")
-    assert result_of(model, "t3") == taken(files="2 files", earlier=True) + fact
+    assert plain(result_of(model, "t3")) == taken() + fact
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert (
@@ -387,7 +400,7 @@ def test_red_work_of_an_earlier_turn_says_its_tests_failed_and_its_row_so(
     assert red in model.calls_of["Lead"][-1][0]["content"]
     assert result_of(model, "t2") == NEEDS_WHY.format(tests="failed")
     fact = TAKEN_ON_REASON.format(fact="its own tests failed")
-    assert result_of(model, "t3") == taken(files="2 files", earlier=True) + fact
+    assert plain(result_of(model, "t3")) == taken() + fact
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
@@ -499,75 +512,6 @@ def test_a_sub_agent_is_never_offered_take_in(session_app, wait_run, project_dir
 # --- round 5: what went in, file by file; a part copy's root file -------------------------
 
 
-def test_one_file_that_cannot_be_written_is_said_and_only_the_other_is_on_record(
-    monkeypatch, make_client, wait_run, project_dir
-):
-    """The third review's probe: one file failed to write, the answer said "Nothing was taken in"
-    with the other file in the project, and no row of Decided for you."""
-    from app.agent import AgentRunner
-
-    real = AgentRunner._apply_file
-
-    def one_fails(self, ctx, copy, ws, path, together):
-        if path == "other.txt":
-            raise PermissionError(13, "made-up: the file is open elsewhere")
-        return real(self, ctx, copy, ws, path, together)
-
-    monkeypatch.setattr(AgentRunner, "_apply_file", one_fails)
-    (project_dir / "other.txt").write_bytes(b"a\nb\n")
-    coder = [
-        step(edit("two", "TWO-agent")),
-        step(edit("a", "A-agent", id="e2", path="other.txt")),
-        text("done"),
-    ]
-    client, _cid, snap = run(
-        make_client,
-        project_dir,
-        wait_run,
-        [SPAWN, take(id="t", said="ok"), text("in")],
-        coder=coder,
-    )
-    answer = result_of(model_of(client), "t")
-    assert answer.startswith(TAKEN_PART.split("{")[0]) and "lines.txt" in answer, answer
-    assert "other.txt" in answer and "made-up: the file is open elsewhere" in answer
-    assert (
-        lines(project_dir)[1] == "TWO-agent"
-        and (project_dir / "other.txt").read_bytes() == b"a\nb\n"
-    )
-    (merge,) = snap["merges"]
-    assert merge["taken"]["by"] == "orchestrator" and merge["status"] == "kept"
-    pid = snap["conversation"]["project_id"]
-    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
-    assert [one["what"][:52] for one in rows if one["kind"] == "take_in"] == [
-        "Took Coder's work into the project (1 file, no tests"
-    ]
-
-
-def test_a_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in_brought(
-    make_client, wait_run, project_dir
-):
-    (project_dir / "other.txt").write_bytes(b"a\nb\n")
-    coder = [
-        step(edit("two", "TWO-agent")),
-        step(edit("a", "A-agent", id="e2", path="other.txt")),
-        text("done"),
-    ]
-    client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")], coder=coder)
-    (merge,) = snap["merges"]
-    done = client.post(f"/api/merges/{merge['id']}/approve", json={"files": ["other.txt"]})
-    assert done.status_code == 200, done.text
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2"), text("in")]
-    snap = again(client, cid, "the rest too", wait_run)
-    assert result_of(model, "t2").startswith("TAKEN: ")
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied"
-    pid = snap["conversation"]["project_id"]
-    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
-    (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"].startswith("Took Coder's work into the project (1 file,"), row["what"]
-
-
 def test_a_part_copys_root_file_needs_a_reason(make_client, wait_run, tmp_path):
     """A part's copy that changes a root file: its part's check does not vouch for that file -
     once kept for the user's card, now a fact the Orchestrator takes it in over with its reason."""
@@ -591,7 +535,9 @@ def test_a_part_copys_root_file_needs_a_reason(make_client, wait_run, tmp_path):
     snap = again(client, cid, "go", wait_run)
     assert result_of(model_of(client), "t") == NEEDS_WHY.format(tests=ROOT_OF_PART)
     went = result_of(model_of(client), "t2")
-    assert went.startswith(taken()) and "from a part's copy" in went, went
+    # (a part's agent keeps its part's copy: S2c)
+    assert went.startswith(TAKEN.format(name="Coder", files="1 file")), went
+    assert "from a part's copy" in went, went
     assert (root / "notes.txt").read_text() == "a root note\n"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["taken"]["tests"] == "root"

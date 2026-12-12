@@ -1,18 +1,19 @@
 """Every agent the Orchestrator opens works on a git branch of its own (step 6, S2): in a plain chat
 answer, unasked, `koloni/<role>-<6 of its id>`; where git holds none for it (no repository, HEAD
-on no branch, no commit yet) it changes nothing and is told why - never a plain copy in its place,
-never the project. A candidate's, a recipe's, a job's and a To-do turn's agents keep the copy of
+on no branch, no commit yet) it works in the project itself, as the owner's own Claude Code session
+does in such a folder, and the Orchestrator is told the fact - never a plain copy. A candidate's, a recipe's, a job's and a To-do turn's agents keep the copy of
 their kind (unchanged here)."""
 
 import pytest
 
 from app.agent import take_in_gates
-from app.agent.take_in_mixin import NO_PLACE_TO_WRITE
+from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.db.models import Agent, Merge
 from tests.test_chat_flow import text
+from tests.test_first_commit import hostile  # noqa: F401
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import CHECK, LINES, git, needs_git, repository, start
+from tests.test_take_in_scenarios import git, needs_git, ready, start
 from tests.test_take_in_tool import edit
 
 pytestmark = needs_git
@@ -21,18 +22,11 @@ pytestmark = needs_git
 @pytest.fixture(autouse=True)
 def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
-    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)  # (S2b turns it on for all)
+    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)  # (its rest of S2b turns it on)
 
 
 CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
 LEAD = [step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")), text("done")]
-
-
-def ready(project_dir):
-    """The project as `start` writes it, its first commit made: nothing of the user's uncommitted."""
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    (project_dir / "check.py").write_bytes(CHECK.encode())
-    repository(project_dir)
 
 
 def coder_of(client, cid):
@@ -64,27 +58,35 @@ def test_a_coder_gets_a_branch_unasked(make_client, wait_run, project_dir):
     assert "two" in (project_dir / "lines.txt").read_text()  # (nothing in the project yet)
 
 
-def test_a_project_with_no_repository_lets_no_agent_write_and_says_why(
+def in_the_project(client, cid, run_id, project_dir, wait_run, why):
+    """The Coder wrote in the project itself, nothing waits on a card, and its opener heard why."""
+    snap = wait_run(client, cid, run_id, 30)
+    (edited,) = [t for t in snap["tool_calls"] if t["name"] == "edit_file"]
+    assert edited["status"] == "succeeded", edited
+    assert "TWO-agent" in (project_dir / "lines.txt").read_text()
+    (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    head = NO_PLACE_TOLD.split("{why}")[0]
+    assert head in spawned["result"] and why in spawned["result"], spawned["result"]
+    assert "works in the project itself" in spawned["result"]
+    with client.app.state.session_factory() as session:
+        assert session.query(Merge).filter(Merge.run_id == run_id).count() == 0
+        assert coder_of(client, cid).copy["state"] == "no_branch"
+
+
+def test_a_project_with_no_repository_its_coder_writes_in_it_and_the_orchestrator_hears_why(
     make_client, wait_run, project_dir
 ):
     client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
-    snap = wait_run(client, cid, run_id, 30)
-    (edited,) = [t for t in snap["tool_calls"] if t["name"] == "edit_file"]
-    head = NO_PLACE_TO_WRITE.split("{why}")[0]
-    assert edited["status"] in ("denied", "failed") and head in (edited["result"] or ""), edited
-    assert "two" in (project_dir / "lines.txt").read_text()  # (nor written in the project)
-    with client.app.state.session_factory() as session:
-        assert session.query(Merge).filter(Merge.run_id == run_id).count() == 0
+    in_the_project(client, cid, run_id, project_dir, wait_run, "git repository")
 
 
-def test_a_detached_head_lets_no_agent_write_and_says_why(make_client, wait_run, project_dir):
+def test_a_detached_head_its_coder_writes_in_the_project_and_the_orchestrator_hears_why(
+    make_client, wait_run, project_dir
+):
     ready(project_dir)
     git(project_dir, "checkout", "-q", "--detach")
     client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
-    snap = wait_run(client, cid, run_id, 30)
-    (edited,) = [t for t in snap["tool_calls"] if t["name"] == "edit_file"]
-    assert edited["status"] in ("denied", "failed") and "branch" in (edited["result"] or ""), edited
-    assert "two" in (project_dir / "lines.txt").read_text()
+    in_the_project(client, cid, run_id, project_dir, wait_run, "branch")
 
 
 def test_with_take_in_off_a_coder_keeps_its_plain_copy(
@@ -100,24 +102,29 @@ def test_with_take_in_off_a_coder_keeps_its_plain_copy(
         assert all(not one.branch for one in session.query(Merge).filter(Merge.run_id == run_id))
 
 
-def test_a_stopped_coder_with_unsaved_work_ends_as_a_commit_on_its_branch(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("named", [None, "fix-two"])
+def test_a_whole_answer_stopped_mid_work_leaves_a_commit_and_a_waiting_card(
+    make_client, wait_run, project_dir, named
 ):
-    # (its card after a Stop of the whole answer is S2b's: found from the branch's ref - today an
-    # Orchestrator-named branch gets none either; its work is on the branch, nothing lost)
+    # (the work ends as a commit on its branch AND on a card the user sees - unasked or named)
     from tests.conftest import Gate
 
     held = Gate()
     ready(project_dir)
     coder = [step(edit("two", "TWO-agent")), held.step(text("still at it"))]
-    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=LEAD)
+    spawn = {"role": "Coder", "task": "do it", **({"on_branch": named} if named else {})}
+    lead = [step(call("spawn_agent", spawn, "s")), text("done")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     held.release()
     wait_run(client, cid, run_id, 30)
-    branch = f"koloni/coder-{coder_of(client, cid).id[:6]}"
+    branch = f"koloni/{named}" if named else f"koloni/coder-{coder_of(client, cid).id[:6]}"
     until_true(lambda: "TWO-agent" in git(project_dir, "show", f"{branch}:lines.txt"), 20)
     assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
+    merge = waiting_card(client, run_id)
+    assert merge.branch["name"] == branch and merge.taken.get("waits"), (merge.branch, merge.taken)
+    assert [one["path"] for one in merge.files] == ["lines.txt"], merge.files
 
 
 def test_a_woken_answer_takes_a_living_coders_branch_in(make_client, wait_run, project_dir):
@@ -141,3 +148,38 @@ def test_a_woken_answer_takes_a_living_coders_branch_in(make_client, wait_run, p
     assert woken.woken_by == run_id
     until_true(lambda: "TWO-agent" in (project_dir / "lines.txt").read_text(), 20)
     assert "koloni/coder-" in git(project_dir, "log", "-1", "--format=%s")
+
+
+def test_a_coder_ended_by_an_error_leaves_its_work_on_a_waiting_card(
+    make_client, wait_run, project_dir
+):
+    from app.llm.model_client import ModelUnavailable
+
+    ready(project_dir)
+    coder = [step(edit("two", "TWO-agent")), ModelUnavailable("model server unreachable: refused")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=LEAD)
+    wait_run(client, cid, run_id, 30)
+    merge = waiting_card(client, run_id)
+    assert merge.branch["name"].startswith("koloni/coder-") and merge.taken.get("waits"), (
+        merge.taken
+    )
+    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
+
+
+def test_after_a_repository_is_made_the_next_coder_gets_a_branch(
+    make_client, wait_run, project_dir, hostile
+):
+    lead = [*LEAD, *LEAD]
+    coder = [step(edit("two", "TWO-agent")), text("Done."), step(edit("three", "3")), text("Done.")]
+    client, pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    snap = wait_run(client, cid, run_id, 30)
+    (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert "works in the project itself" in spawned["result"]
+    assert not (project_dir / ".git").exists()  # (KOLONİ makes none by itself)
+    # (the user's click: “Make this a git repository”)
+    assert client.post(f"/api/projects/{pid}/git-start").status_code == 200
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, again.json()["run"]["id"], 30)
+    merge = waiting_card(client, again.json()["run"]["id"])
+    assert merge.branch["name"].startswith("koloni/coder") and merge.taken.get("waits")
+    assert "three" in (project_dir / "lines.txt").read_text()  # (on its card, not in the project)
