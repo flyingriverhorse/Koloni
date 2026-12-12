@@ -653,13 +653,13 @@ class ApprovalsMixin:
             judgement=judged,
             disposable=found,
             why=why or "",
-            park=self._parker(ctx, None),
+            park=self._parker(ctx, None) or self._waits_you(ctx),
         )
         if not allowed:
             with self._factory() as session:  # (☾ Away: parked for the user)
                 row = session.get_one(Command, command_id)
                 was_parked, at = row.status == "parked", row.cwd
-            said = (
+            said = self._waits_said.pop((ctx.run_id, command_id), "") or (
                 parked.said(command, at)
                 if was_parked
                 else refused_by_rule(judged)

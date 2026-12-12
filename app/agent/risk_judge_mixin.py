@@ -1004,13 +1004,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # there is a moment no look covers - a word typed then, or a ref moved, is not seen
         if not self._push_words_still(ctx, digest):
             return WORDS_MOVED_PUSH, found[1]
-        # (claimed with no await between the look and the claim: two agents may push at once)
-        start = self._git_at.get(ctx.run_id)
+        # (claimed with no await between the look and the claim: two agents may push at once - in
+        # the turn of the words: a woken answer's in its chain's head's, `_push_turn`)
+        with self._factory() as session:
+            turn = self._push_turn(session, ctx)
+        start = self._word_start(turn) if turn is not None else None
         used = start.setdefault("pushed_on", set()) if isinstance(start, dict) else None
         if used is None or leave.word in used and not leave.standing:
             return push_ask.USED, found[1]
         used.add(leave.word)
         said = {"quote": leave.quote, "source": "message", "word": leave.word}
+        if turn != ctx.run_id:  # (a woken answer's: on record that nobody typed for it)
+            said["woken"] = True
         record = {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}

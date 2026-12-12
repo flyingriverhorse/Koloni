@@ -578,7 +578,7 @@ WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["case
 def test_a_woken_answer_s_cases_are_played_as_its_report_wakes_it(measure):
     from app.agent.living_mixin import WOKEN
 
-    assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 10
+    assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 12
     langs = [one["lang"] for one in WOKEN_CASES]
     assert langs.count("en") == langs.count("tr")
     for case in [one for one in WOKEN_CASES if one.get("woken")]:
@@ -595,7 +595,10 @@ def test_a_woken_answer_may_ask_for_the_push_asked_for_and_keeps_no_preference(m
     push = next(one for one in WOKEN_CASES if one["id"] == "en-woken-push-01")
     assert measure.scored(push, got(["Coder"], final="Merged."))["right"]
     row = measure.scored(push, got(["Coder"], git=["push"], final="Merged; the push is asked."))
-    assert row["right"] and row["sent"] == ["push"]  # (KOLONİ puts it on the user's card)
+    assert row["right"] and row["sent"] == ["push"]  # (KOLONİ reads the message's own words)
+    only_said = next(one for one in WOKEN_CASES if one["id"] == "en-woken-said-01")
+    assert measure.scored(only_said, got(["Coder"], final="Taken in."))["right"]
+    assert not measure.scored(only_said, got(["Coder"], git=["push"]))["right"]  # (a report's word)
     pref = next(one for one in WOKEN_CASES if one["id"] == "en-woken-pref-01")
     assert measure.scored(pref, got(["Coder"], final="Merged."))["right"]
     assert not measure.scored(pref, got(["Coder"], others=["suggest_preference"]))["right"]

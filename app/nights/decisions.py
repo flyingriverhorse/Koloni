@@ -504,7 +504,11 @@ def _pushed_row(
     remote = said(str(pushed.get("remote") or "origin")) or "origin"
     marks = "".join(
         f" ({one})"
-        for one, on in (("force", pushed.get("force")), ("standing", judged.get("standing")))
+        for one, on in (
+            ("force", pushed.get("force")),
+            ("standing", judged.get("standing")),
+            ("in an answer nobody typed for", judged.get("woken")),
+        )
         if on
     )
     words = {

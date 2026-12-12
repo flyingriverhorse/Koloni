@@ -12,6 +12,7 @@ its next step (`_adopt_notes`). Nothing wakes a new answer by itself.
 import asyncio
 import contextlib
 import logging
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
@@ -22,7 +23,7 @@ from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents
 from app.agent.words import AGENT_TERMINAL
-from app.db.models import Agent, Conversation, Message, Role, Run, now
+from app.db.models import Agent, Command, Conversation, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
@@ -30,7 +31,7 @@ from app.nights import away
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEAD
-from app.teams.team import would_run
+from app.teams.team import quoted, would_run
 from app.todo import backlog
 from app.toolbox import web
 
@@ -49,9 +50,18 @@ WOKEN = (
     "reports. What the user's message asked for and KOLONİ lets you do unasked, do: take work "
     "in where their message asked for it (take_in), send an agent on with new instructions "
     "(message_agent), open the next agent, run the checks. A push or a pull request the user's "
-    "message asked for: go on and ask for it in the normal way - KOLONİ puts it on a card for "
-    "the user now. Keeping a preference or raising the permission level is theirs alone. Say "
-    "plainly what came back and what waits for the user."
+    "message asked for: ask for it in the normal way - it goes where KOLONİ finds their own words "
+    "asking for it, else it waits for them. Nothing that waits for the user holds you: KOLONİ "
+    "says so at once - go on with the rest. Keeping a preference or raising the permission level "
+    "is theirs alone. Say plainly what came back and what waits for the user."
+)
+# How many chains' starts are kept for their woken answers' pushes (`_chain_git`).
+KEPT_CHAINS = 64
+# What a woken answer is told of a card of its own step, at once - not waited on: nobody is there
+# to say yes now (`_waits_you`).
+WAITS_YOU = (
+    "Not run: {what} waits for the user - nobody is here to say yes to it now, and nothing was "
+    "sent or changed. Say in your answer what waits for them, and go on with what does not need it."
 )
 # An answer the user stopped while agents of it work on (`_stopped_says`).
 STOPPED_WORKS_ON = (
@@ -101,6 +111,12 @@ class LivingMixin:
         # A chain's head -> the secrets given in it, kept past its turns' end for a wake still
         # to come (`_keep_chain_secrets`).
         self._chain_secrets: dict[str, dict[str, str]] = {}
+        # (a turn, a command) -> what a woken answer was told of its card at once (`_waits_you`).
+        self._waits_said: dict[tuple[str, str], str] = {}
+        # A chain's head -> the repository as its message's turn began (`_git_at`'s), kept for
+        # the pushes its woken answers rest on its words (`JudgeMixin._push_turn`).
+        # shortcut: the newest `KEPT_CHAINS` heads; an older chain's woken push waits for the user.
+        self._chain_git: dict[str, dict] = {}
 
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
@@ -130,6 +146,11 @@ class LivingMixin:
         with self._factory() as session:  # (on record: what alone may wake an answer, `_wake`)
             session.execute(update(Run).where(Run.id == ctx.run_id).values(outlived=True))
             session.commit()
+            head = chain_of(session, ctx.run_id)[0]
+        if head == ctx.run_id and isinstance(start := self._git_at.get(head), dict):
+            self._chain_git[head] = start
+            while len(self._chain_git) > KEPT_CHAINS:
+                self._chain_git.pop(next(iter(self._chain_git)))
 
         def ended(_done: asyncio.Future) -> None:
             if not work.done():  # (its report never came: its work is still being stopped)
@@ -299,6 +320,32 @@ class LivingMixin:
                 earlier.index_run(session, run_id)
                 session.commit()
         return False
+
+    def _waits_you(self: "AgentRunner", ctx: Ctx) -> Callable[[str], Awaitable[str]] | None:
+        """In a woken answer's own step (the Orchestrator's, nobody typed for it), what a card of a
+        command - a push, a pull request, a line its level asks about, a CLI's own call - does in
+        place of being waited on: closed on record at once, not run ("refused", its words in its
+        output), and the model told it waits for the user (`WAITS_YOU`) - so it goes on, and the
+        next report still wakes an answer. None anywhere else: the card is the user's, waited on.
+        shortcut: not run later by a Run of the user's - the card is a record they read; they ask
+        for it in their next message. File changes, web requests and the Orchestrator's own
+        questions it asks in a woken answer are still waited on (no such way for them yet)."""
+        if ctx.depth:
+            return None
+        with self._factory() as session:
+            run = session.get(Run, ctx.run_id)
+            if run is None or not run.woken or run.by_user:
+                return None
+
+        async def waits(command_id: str) -> str:
+            with self._factory() as session:
+                line = session.get_one(Command, command_id).command
+            said = WAITS_YOU.format(what=quoted(line))
+            self.commands._set(ctx.cid, command_id, status="refused", output=said, ended_at=now())
+            self._waits_said[(ctx.run_id, command_id)] = said
+            return said
+
+        return waits
 
     def _stopped_says(self: "AgentRunner", run_id: str) -> None:
         """An answer the user stopped while agents of it work on: the chat says that its Stop
@@ -656,6 +703,7 @@ class LivingMixin:
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
         self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
+        self._waits_said = {key: said for key, said in self._waits_said.items() if key[0] != run_id}
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:
