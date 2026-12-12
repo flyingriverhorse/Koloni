@@ -1045,14 +1045,6 @@ keeps the card:
 - git reads a settings file of the project out of `.git` - an `include.path` of yours to
   `../.gitconfig`: an agent may write that file unasked, and a `pushInsteadOf` there would send the
   next turn's push elsewhere;
-- a hook a push runs on this machine is there at all - `pre-push` or `reference-transaction` in
-  `.git/hooks` or in the folder `core.hooksPath` names - yours too (husky's, Git LFS's): an unchanged
-  hook can run what an agent wrote. It is looked for again just before the push starts: one made
-  after the look is a card too. No hook is turned off - a push on your word is simply never one
-  that would run a hook; your click on its card runs it as it always has. Between KOLONİ's last
-  look and git's own start (tens of milliseconds) a program already running on your machine could
-  still add a hook or rewrite the address; a command that names `.git` or runs `git config` is a
-  card at every level, so it would take a program Full auto's judge let run;
 - origin is a folder in the project, or a `file:` address (its own hooks would run on this machine);
 - a secret KOLONİ knows - one you gave on a card this turn, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
@@ -1088,10 +1080,18 @@ typed words goes without a card; with any other judge model every push is still 
 "Push it." where you said it, one click. What you must have typed: a sentence of your own that asks for
 this push - a bare "Push it." covers only an ordinary push of the work in hand; a force push, a push to
 `main`, a delete, a tag or a push to another remote needs your sentence to ask for that kind by name.
-What always stays a card: a `pre-push` or `reference-transaction` hook in the repository, a push a CLI
-agent runs in its own shell (Claude Code's Bash), an ask that is pasted or not typed by you on this
-page, a first push to another remote's address (and any after it changed), and anything KOLONİ cannot
-read to facts. Each push that went on your word is a row of [Decided for you](decisions.md), quoting
+What always stays a card: a push a CLI agent runs in its own shell (Claude Code's Bash), an ask that
+is pasted or not typed by you on this page, an address git resolves that changed between KOLONİ's look
+and the push, and anything KOLONİ cannot read to facts.
+
+**What this does not guard against, as your own Claude Code session does not** (since 0.1.14, the owner's
+"simpler"): a push on your word runs with the repository's hooks, as your click on a card always did -
+a `pre-push` hook an agent added runs too; and a push to another remote goes where that remote's
+address points now - an agent that re-pointed it in an earlier answer is not caught: the question
+shows the address and the record keeps it, and your sentence must still name that remote. Both were
+cards before. Between KOLONİ's last look and git's own start (tens of milliseconds) a program already
+running on your machine could still rewrite the address; a command that names `.git` or runs `git
+config` is a card at every level, so it would take a program Full auto's judge let run. Each push that went on your word is a row of [Decided for you](decisions.md), quoting
 the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (12 Dec 2026, on this release's code,
 `scripts/measure_day_push.py`): 168 cases and 29 held out, twice each, 0 wrong yes for both models -
 `sonnet` waited on one case (it quoted two sentences as one) and once gave an answer KOLONİ could not
@@ -1183,7 +1183,7 @@ holds itself: a tag's or a deleted branch's name must stand in your sentence.
 | A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on both keys |
 | A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master, origin's or that remote's default branch, only of a branch the remote holds and not the one its own HEAD names (one that names none: a card), and only where its tip is a commit you have fetched (else a card: "it holds commits you have not fetched"); sent with that tip as git's expected old value (`--force-with-lease=<branch>:<tip>`), so a branch moved since is refused by git, not deleted | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
 | A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on both keys |
-| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main; something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on both keys - once you have run a push card that showed that remote's address: the first push to it, and any after its address changed, is a card that names where it goes ("It goes to the remote "upstream" at https://… (address 3f2a…)"); the address is compared whole, a user name in it included, and shown with a password, a token or a query as `***`; a project keeps its newest 50 such remotes |
+| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main; something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on both keys - the question shows the remote's name and the address git resolves (a password, a token or a query shown as `***`) |
 
 With no judge model measured for the day's question - today - each of these is a card at once, as before,
 and nothing of the repository is read for it. A URL or a path in place of the remote, `:x`, more than one

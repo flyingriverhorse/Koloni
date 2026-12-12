@@ -44,8 +44,6 @@ _FALSE = frozenset({"false", "no", "off", "0"})
 # the remote pushed to (`{}`).
 _NEVER = ("remote.{}.push", "push.pushoption", "remote.{}.receivepack")
 _OFF = ("remote.{}.mirror", "push.followtags")
-# The hooks a push runs on this machine (a name with an ending too: `pre-push.exe` on Windows).
-_PUSH_HOOKS = ("pre-push", "reference-transaction")
 # An address git reaches over a network: a scheme's (not file://), or scp's `host:path`.
 _REMOTE = re.compile(r"(?i)(?!file:)(?:[a-z][a-z0-9+.-]*://|[^/\\:]{2,}:)")
 
@@ -219,22 +217,21 @@ def refused(
     main: bool = False,
     remote: bool = True,
 ) -> str:
-    """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card;
-    "" for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
-    since the turn began (`start`, `at_start`'s - none: a card), a hook a push runs (`_hooked`),
-    origin a folder in the project (its own hooks would run here) or any `file:` address, a
-    refusal of git's (its sentence), and what origin itself says (`_sends`; `force`: a force
-    push's, `forced`'s `word`). `main`: main, master or origin's default branch may be the one
-    it sends (0.1.14: the gate asks the user's words for it by name). Where none, `seen` gets
-    what was looked at - the root, the branch and its commit (`moved` compares them as the
-    command is about to run), and for the day's question (`push_ask`) the remote, whether it is
-    forced or of main, and the subjects of the commits it sends. `remote` False: nothing that
-    reaches origin (`_sends`) - the look made before the user's words are read, so that nothing
-    leaves the machine before its card (0.1.14); the subjects are then those this repository's
-    own refs of origin lack (`subjects_here`, read later: words shown, never a check). Refused
-    too where the environment KOLONİ's commands get names another repository than its own look reads
-    (`_elsewhere`). Blocking: git, each call within `git.SHORT_SECONDS`, and origin asked within
-    `git.PUSH_SECONDS`."""
+    """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card; ""
+    for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
+    since the turn began (`start`, `at_start`'s - none: a card), origin a folder in the project
+    (its own hooks would run here) or any `file:` address, a refusal of git's (its sentence), and
+    what origin itself says (`_sends`; `force`: a force push's, `forced`'s `word`). `main`: main,
+    master or origin's default branch may be the one it sends (0.1.14: the gate asks the user's
+    words for it by name). Where none, `seen` gets what was looked at - the root, the branch and
+    its commit (`moved` compares them as the command is about to run), and for the day's question
+    (`push_ask`) the remote, whether it is forced or of main, and the subjects of the commits it
+    sends. `remote` False: nothing that reaches origin (`_sends`) - the look made before the user's
+    words are read, so that nothing leaves the machine before its card (0.1.14); the subjects are
+    then those this repository's own refs of origin lack (`subjects_here`, read later: words shown,
+    never a check). Refused too where the environment KOLONİ's commands get names another
+    repository than its own look reads (`_elsewhere`). Blocking: git, each call within
+    `git.SHORT_SECONDS`, and origin asked within `git.PUSH_SECONDS`."""
     if not start or not start["url"] or start["config"] is None:
         return "what a push goes by was not read as the turn began"
     if named := _elsewhere():
@@ -253,8 +250,8 @@ def refused(
         url = git.push_address(root)
         if (url, config_digest(root)) != (start["url"], start["config"]):
             return "origin's address or git's config changed in this turn"
-        if _hooked(root, exe):
-            return "a pre-push or reference-transaction hook would run with it"
+        # (the repository's hooks run with the push, as a card's Run and the owner's own session
+        # run them - a pre-push hook an agent added runs too; no look for one)
         if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
             return "origin is a folder in the project, or given by a file: address"
         sent: dict = {}
@@ -282,8 +279,8 @@ def refused_special(
     remote: bool = True,
 ) -> str:
     """Why a push `special` reads stays a card; "" for none - `refused`'s look for its kinds: the
-    turn's start (`start`; git's config the same since, `config_digest`), the environment, a hook,
-    the remote configured by that name with one address to push to (`git.push_address`), nothing
+    turn's start (`start`; git's config the same since, `config_digest`), the environment, the
+    remote configured by that name with one address to push to (`git.push_address`), nothing
     in git's config that sends more (`_sends_more`), not a folder of the project nor a `file:`
     address. A delete: never of main, master or origin's default branch - it sends nothing. A
     tag: held here (`refs/tags/<t>`), an annotated one's own words holding no secret, and the
@@ -560,8 +557,6 @@ def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start
         return why
     if config_digest(root) != start["config"] or remote == "origin" and url != start["url"]:
         return "the remote's address or git's config changed in this turn"
-    if _hooked(root, exe):
-        return "a pre-push or reference-transaction hook would run with it"
     if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
         return "the remote is a folder in the project, or given by a file: address"
     return ""
@@ -590,8 +585,9 @@ def _shown(url: str) -> str:
 
 
 def address_id(url: str) -> str:
-    """Which address a push goes to, whole - its user, password or token in - as a digest: what
-    an approved pair is compared and kept by (`Project.push_remotes`), no secret in it."""
+    """Which address a push goes to, whole - its user, password or token in - as a digest, no
+    secret in it: what `moved` compares as the push is about to start, the same push staying
+    the same push."""
     return hashlib.sha256(url.encode()).hexdigest()
 
 
@@ -628,9 +624,9 @@ def moved(judgement: dict | None, line: str) -> bool:
     shortcut: a bare push (and `origin HEAD`) still reads HEAD as it runs - looked at here, just
     before; a switch by the user's own hand in the moment between is not seen.
     shortcut: between this last look and git's own start (tens of milliseconds) a program already
-    running on the machine could still add a hook or rewrite the address - a command that names
-    `.git` or runs `git config` is a card at every level, so only a program Full auto's judge let
-    run could; hold a lock on the repository's config and hooks across the push if that bites."""
+    running on the machine could still rewrite the address - a command that names `.git` or runs
+    `git config` is a card at every level, so only a program Full auto's judge let run could;
+    hold a lock on the repository's config across the push if that bites."""
     record = judgement or {}
     seen = record.get("push")
     if not isinstance(seen, dict):
@@ -649,8 +645,6 @@ def moved(judgement: dict | None, line: str) -> bool:
         address = git.push_address(root, seen.get("remote") or "origin")
         if "address" in seen and address_id(address) != seen["address"]:
             return True  # (the address git resolves now - a pushInsteadOf set since: elsewhere)
-        if _hooked(root, exe):
-            return True  # (a pre-push hook made since the look: it would run outside every gate)
         return (branch, _tip(root, exe, branch)) != (seen["branch"], seen["tip"])
     except (git.Refused, KeyError, TypeError):
         return True
@@ -812,36 +806,6 @@ def _default(root: Path, exe: str) -> str:
     return _ref(root, exe, "refs/remotes/origin/HEAD", "refs/remotes/origin/")
 
 
-def _hooked(root: Path, exe: str) -> bool:
-    """Whether a push would run a hook on this machine: a file of the folder git runs hooks from
-    (`.git/hooks`, or the one `core.hooksPath` names, wherever it is: `rev-parse --git-path`)
-    named `pre-push` or `reference-transaction`, with an ending or none, but git's samples. Any,
-    the user's own too: an unchanged hook can run what an agent wrote (husky's stubs run
-    `.husky/<name>`, Git LFS's pre-push uploads what `.lfsconfig` names). Refused where git does
-    not say where its hooks are, or the folder cannot be read."""
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "rev-parse",
-        "--git-path",
-        "hooks",
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    if code != 0:
-        raise git.Refused("git did not say where its hooks are")
-    folder = root / out.decode("utf-8", "replace").strip()
-    try:
-        names = os.listdir(folder) if folder.is_dir() else []
-    except OSError as exc:
-        raise git.Refused(f"git's hooks could not be read: {exc.strerror or exc}") from None
-    return any(
-        name.casefold().startswith(_PUSH_HOOKS) and not name.casefold().endswith(".sample")
-        for name in names
-    )
-
-
 def _config(root: Path, exe: str, folder: Path) -> dict[str, list[str]]:
     """git's config as git reads it, in every scope (`config --list --show-origin`): each key's
     values - a key with no value is true. Refused where git does not say it, or reads a file of the
@@ -877,8 +841,8 @@ def _redirects(said: dict[str, list[str]], branch: str) -> str:
     "" for none: no `remote.origin.url` (git would read origin from `.git/remotes` or
     `.git/branches`, whose `Push:` may map it to main), its upstream another branch, a remote
     other than origin for it, a `push.default` that sends more (`matching`), a push map, a mirror,
-    tags, push options, a receive-pack, its submodules (`push.recurseSubmodules`,
-    `submodule.recurse`), or a hook the config sets (`hook.*`)."""
+    tags, push options, a receive-pack, or its submodules (`push.recurseSubmodules`,
+    `submodule.recurse`)."""
     if not said.get("remote.origin.url"):
         return "git's config does not name origin's address"
     at = f"branch.{branch}."
@@ -894,8 +858,7 @@ def _redirects(said: dict[str, list[str]], branch: str) -> str:
 
 def _sends_more(said: dict[str, list[str]], remote: str) -> str:
     """What in git's config makes a push to `remote` send more, or elsewhere, in a sentence; ""
-    for none: a push map, a mirror, tags, push options, a receive-pack, its submodules, or a hook
-    the config sets (`hook.*`)."""
+    for none: a push map, a mirror, tags, push options, a receive-pack, or its submodules."""
     never = [key.format(remote) for key in _NEVER]
     if any(said.get(key) for key in never) or any(
         one.lower() not in _FALSE for key in _OFF for one in said.get(key.format(remote), [])
@@ -905,8 +868,6 @@ def _sends_more(said: dict[str, list[str]], remote: str) -> str:
         one.lower() for one in said.get("submodule.recurse", [])
     } - _FALSE:
         return "git's config pushes submodules too"
-    if any(key.startswith("hook.") for key in said):
-        return "git's config sets hooks of its own"
     return ""
 
 

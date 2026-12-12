@@ -289,7 +289,6 @@ def test_a_name_but_the_branch_checked_out_is_a_card(pushed, word):
         ("remote.origin.receivepack", "git-receive-pack", "sends more"),
         ("push.recurseSubmodules", "on-demand", "submodules"),
         ("submodule.recurse", "true", "submodules"),
-        ("hook.audit.event", "pre-push", "hooks of its own"),
     ],
 )
 def test_gits_config_that_sends_it_elsewhere_or_more_is_a_card(pushed, key, value, why):
@@ -336,29 +335,17 @@ def test_gits_config_changed_in_the_turn_is_a_card(pushed):
     assert "changed in this turn" in refused(pushed, "", start, [])
 
 
-@pytest.mark.parametrize("hook", ["pre-push", "reference-transaction", "pre-push.exe", "PRE-PUSH"])
-@pytest.mark.parametrize("when", ["in the turn", "before it"])
-def test_a_hook_a_push_runs_is_a_card(pushed, hook, when):
-    # (the user's own too: an unchanged hook can run what an agent wrote - husky's stubs, LFS's)
-    start = at_start(pushed) if when == "in the turn" else None
+@pytest.mark.parametrize("hook", ["pre-push", "reference-transaction"])
+def test_a_hook_in_the_repository_runs_with_the_push_as_in_your_own_session(pushed, hook):
+    # (the owner's "sadeleştir", 12 Dec 2026: a hook was a card; a push on your word now runs with
+    # the repository's hooks, as a card's Run always did and as a push in Claude Code does)
     (pushed / ".git" / "hooks" / hook).write_text("#!/bin/sh\nexit 0\n")
-    found = refused(pushed, "", start or at_start(pushed), [])
-    assert "hook would run" in found, (hook, found)
-
-
-@pytest.mark.parametrize("folder", [".husky", ".husky/_"])
-def test_a_hook_in_the_folder_core_hookspath_names_is_a_card_too(pushed, folder):
-    (pushed / folder).mkdir(parents=True)
-    git(pushed, "config", "core.hooksPath", folder)
-    assert refused(pushed, "", at_start(pushed), []) == ""
-    (pushed / folder / "pre-push").write_text('#!/bin/sh\n. "$(dirname "$0")/h"\n')
-    assert "hook would run" in refused(pushed, "", at_start(pushed), [])
-
-
-def test_a_hook_a_push_does_not_run_and_the_samples_are_no_card(pushed):
-    (pushed / ".git" / "hooks" / "post-commit").write_text("#!/bin/sh\nexit 0\n")
-    (pushed / ".git" / "hooks" / "pre-push.sample").write_text("#!/bin/sh\nexit 0\n")
-    assert refused(pushed, "", at_start(pushed), []) == ""
+    seen: dict = {}
+    assert refused(pushed, "", at_start(pushed), [], seen) == ""
+    git(pushed, "config", "core.hooksPath", ".husky")
+    (pushed / ".husky").mkdir()
+    (pushed / ".husky" / "pre-push").write_text("#!/bin/sh\nexit 0\n")
+    assert not push_judge.moved({"kind": "risk", "verdict": "fine", "push": seen}, "git push")
 
 
 @pytest.mark.parametrize("legacy", ["remotes", "branches"])
@@ -725,27 +712,20 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, pushed):
     assert executor.started == []
 
 
-@pytest.mark.parametrize("change", ["origin", "hook"])
-def test_origin_or_a_hook_changed_in_the_turn_is_the_lists_card(
-    judging, wait_run, pushed, change, caplog
-):
+def test_origin_changed_in_the_turn_is_the_lists_card(judging, wait_run, pushed, caplog):
     caplog.set_level(logging.INFO, "app.agent")
 
     async def changed_then_push(_on_delta):
         # (after the turn began: what it goes by was read then)
-        if change == "origin":
-            elsewhere = bare(pushed.parent / "elsewhere.git")
-            git(pushed, "push", "-q", str(elsewhere), "main")
-            git(pushed, "remote", "set-url", "origin", str(elsewhere))
-        else:
-            (pushed / ".git" / "hooks" / "pre-push").write_text("#!/bin/sh\nexit 0\n")
+        elsewhere = bare(pushed.parent / "elsewhere.git")
+        git(pushed, "push", "-q", str(elsewhere), "main")
+        git(pushed, "remote", "set-url", "origin", str(elsewhere))
         return cmd("git push")
 
     client, _lead, judge, executor = judging([changed_then_push, text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed)
     unjudged_card(client, cid, run_id, wait_run, judge, executor, "git push")
-    why = "changed in this turn" if change == "origin" else "hook would run"
-    assert why in caplog.text, caplog.text
+    assert "changed in this turn" in caplog.text, caplog.text
 
 
 def test_a_secret_of_this_machine_in_what_it_sends_is_the_lists_card(
@@ -1230,18 +1210,6 @@ def test_a_branch_that_is_a_symbolic_ref_is_its_card(pushed):
     for word in ("fix-typo", "", "HEAD"):
         said = refused(pushed, word, start, [], main=False)
         assert said, word
-
-
-def test_a_pre_push_hook_added_after_the_look_lapses_the_push(pushed):
-    # (a hook runs on the push, outside every gate: where one would run, the push is its card)
-    seen: dict = {}
-    assert refused(pushed, BRANCH, at_start(pushed), [], seen) == ""
-    record = {"kind": "risk", "verdict": "fine", "push": seen}
-    assert not push_judge.moved(record, "git push")
-    hooks = pushed / ".git" / "hooks"
-    hooks.mkdir(exist_ok=True)
-    (hooks / "pre-push").write_text("#!/bin/sh\nexit 0\n")
-    assert push_judge.moved(record, "git push")
 
 
 def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
