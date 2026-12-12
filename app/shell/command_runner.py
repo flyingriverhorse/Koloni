@@ -674,8 +674,7 @@ class CommandRunner:
         return True
 
     def longest(self, cid: str) -> int | None:
-        """The longest a command may take in conversation `cid` (the app's), in seconds; None:
-        no limit."""
+        """The longest a command may take in conversation `cid` (the app's), seconds; None: none."""
         with self._factory() as session:
             return longest_seconds(session)
 
