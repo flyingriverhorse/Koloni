@@ -841,3 +841,79 @@ def test_a_refused_commit_at_its_end_is_kept_on_a_card_and_never_pushed(
     assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert git(bare, "branch", "--list", "koloni/*") == ""
     assert [m["status"] for m in snap["merges"]] == ["kept"]
+
+
+# --- the fifth look (k-al-dal-2) ---------------------------------------------------------------
+
+
+def test_a_card_made_after_a_refused_scan_never_deletes_a_later_commit(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """Fifth look: a scan refused after KOLONİ's commit made a plain kept card with no tip;
+    its Discard force-deleted a commit added after it appeared."""
+    from pathlib import Path
+
+    from app import git as kgit
+
+    real, armed = kgit.holding, [1]
+
+    def refused_once(*args, **more):
+        if armed:
+            armed.clear()
+            raise kgit.Refused("made-up: git did not answer in time")
+        return real(*args, **more)
+
+    monkeypatch.setattr(kgit, "holding", refused_once)
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    tree = Path(merge["kept_in"])
+    (tree / "late.txt").write_text("after the card\n")
+    committed_by_hand(tree, "late.txt")
+    later = git(tree, "rev-parse", "HEAD")
+    client.post(f"/api/merges/{merge['id']}/reject")
+    assert git(project_dir, "rev-parse", "koloni/two") == later
+
+
+def test_discard_with_its_worktree_gone_still_compares_the_tip(make_client, wait_run, project_dir):
+    """Fifth look: a missing worktree bypassed Discard's look; a moved branch is shown again."""
+    import shutil
+    from pathlib import Path
+
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    shutil.rmtree(Path(merge["kept_in"]).parent, ignore_errors=True)
+    tip = git(project_dir, "rev-parse", "koloni/two")
+    later = git(project_dir, "commit-tree", f"{tip}^{{tree}}", "-p", tip, "-m", "later")
+    git(project_dir, "update-ref", "refs/heads/koloni/two", later)
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
+    assert git(project_dir, "rev-parse", "koloni/two") == later
+
+
+def test_a_secret_given_later_never_goes_into_the_merge_commits_message(
+    make_client, wait_run, project_dir
+):
+    """Fifth look: the squash's message is the stored task line, never scanned."""
+    from tests.test_take_in_scenarios import LINES, repository, start
+
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    repository(project_dir)
+    task = {"role": "Coder", "task": f"use {LATE} for two", "on_branch": "two"}
+    lead = [step(call("spawn_agent", task, "s")), text("waits")]
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=lead, project={"finish_way": "merge"}
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    runner, model, gate = client.app.state.runner, model_of(client), Gate()
+    model.by_agent["Lead"] += [gate.step(text("thinking"))]
+    run2 = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"][
+        "id"
+    ]
+    gate.wait_partial()
+    runner._secrets_given.setdefault(run2, {})["LATE"] = LATE
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    gate.release()
+    wait_run(client, cid, run2, timeout=LONG)
+    assert done.status_code == 200, done.text
+    assert LATE not in subprocess_out(project_dir, "log", "--format=%B", "main")
