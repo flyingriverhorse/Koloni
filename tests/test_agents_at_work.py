@@ -55,7 +55,7 @@ def test_agents_at_work_names_the_turns_agents_and_quotes_their_last_words(
     until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 4)
     told = tool_result(model.calls_of["Lead"][3], "w1")
     head, *rows = told.splitlines()
-    assert head == "2 at work in this turn:"
+    assert head == "2 at work in this chat:"
     coder = next(row for row in rows if row.startswith("- Coder (Coder role): running since "))
     tester = next(row for row in rows if row.startswith("- Tester (Tester role): running since "))
     assert " min), in the background; waits for: unknown; last said: " in coder
@@ -104,9 +104,15 @@ def test_a_sub_agent_that_calls_it_is_refused(make_client, wait_run, project_dir
 # --- who repeats, who moves nothing (0.1.11, step limits slice 2) -------------------------------
 
 
+def _asking(runner, run_id):
+    """The Orchestrator's own context as `agents_at_work` reads it: its turn and its chat."""
+    cid = next(c.cid for c in runner._ctxs.values() if c.run_id == run_id)
+    return SimpleNamespace(run_id=run_id, cid=cid)
+
+
 def coder_line(client, run_id):
     runner = client.app.state.runner
-    _head, line = runner._agents_at_work(SimpleNamespace(run_id=run_id)).splitlines()
+    _head, line = runner._agents_at_work(_asking(runner, run_id)).splitlines()
     return line
 
 
@@ -203,7 +209,7 @@ def test_an_agent_whose_model_writes_with_nothing_moving_is_said_so_too(
     runner = client.app.state.runner
     coder = next(c for c in runner._ctxs.values() if c.run_id == run_id and c.depth).agent_id
     runner._agent_stamps[coder] = models.now() - timedelta(minutes=7, seconds=5)
-    lines = runner._agents_at_work(SimpleNamespace(run_id=run_id)).splitlines()
+    lines = runner._agents_at_work(_asking(runner, run_id)).splitlines()
     assert lines[1].endswith("; nothing moved for 7 min"), lines
     held.release()
     wait_run(client, cid, run_id)
