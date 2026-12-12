@@ -441,9 +441,13 @@ class LoopMixin:
     ) -> None:
         """End every agent of a run that is still open, the way the run itself ended."""
         with self._factory() as session:
-            still_open = session.scalars(
-                select(Agent).where(Agent.run_id == run_id, Agent.status.not_in(AGENT_TERMINAL))
-            ).all()
+            still_open = [  # (not one that outlives its answer: `_outlives`)
+                one
+                for one in session.scalars(
+                    select(Agent).where(Agent.run_id == run_id, Agent.status.not_in(AGENT_TERMINAL))
+                )
+                if not self._lives_on(one.id)
+            ]
             for agent in still_open:
                 waiting_to_start = agent.status == "proposed"
                 agent.status = "rejected" if waiting_to_start else status
@@ -734,6 +738,10 @@ class LoopMixin:
             ):
                 self._nudge(ctx, held)
                 continue
+            # Agents of its answer work on past it (`_outlives`): no end check, nudge or repair
+            # on a project half done - their work is not in yet.
+            if not (ctx.depth or ctx.answering or ctx.discussion) and self._living.get(ctx.run_id):
+                return status, error
             if (
                 status == "completed"
                 and not ctx.depth

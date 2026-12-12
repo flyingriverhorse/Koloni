@@ -17,9 +17,18 @@ const WORKING: ReadonlySet<Agent['status']> = new Set(['queued', 'running', 'wai
 /** The turn at work in the chat - also while it waits for your answer on a card: its agents work on. */
 export const runningTurn = (conv: ConvState): Run | null => activeRun(conv)
 
-/** The agents of the turn at work below its Orchestrator, oldest first. */
-export const agentsAtWork = (conv: ConvState, run: Run): Agent[] =>
-  conv.agents.filter(one => one.run_id === run.id && one.depth > 0 && WORKING.has(one.status))
+/** A turn that ended: its answer is over, an agent of it may work on (0.1.14). */
+const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
+
+/** The agents below the Orchestrator at work, oldest first: the turn's at work (`run`), and those that work on after their
+ *  answer ended - what the user can stop from here. */
+export const agentsAtWork = (conv: ConvState, run: Run | null): Agent[] =>
+  conv.agents.filter(
+    one =>
+      one.depth > 0 &&
+      WORKING.has(one.status) &&
+      (one.run_id === run?.id || conv.runs.some(r => r.id === one.run_id && ENDED.has(r.status))),
+  )
 
 /** The plan its Orchestrator shows (update_plan, or its CLI's own), as it says it. */
 export const leadPlan = (conv: ConvState, run: Run) => {
@@ -38,13 +47,13 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 /**
  * Task 6 (0.1.11): the line over the chat while its turn runs - "3 agents at work · step 3 of 6 · 1 waits for you ·
  * ≈ 0.40 USD": its agents at work, its Orchestrator's step, what waits for you, what it cost so far (where priced).
- * Null where the turn runs with none of the first three, or no turn runs.
+ * With no turn running, the agents that work on after their answer (0.1.14). Null where none of the first three is.
  */
 export function atWorkLine(conv: ConvState, spent: Spent | null): string | null {
   const run = runningTurn(conv)
-  if (!run) return null
   const agents = agentsAtWork(conv, run).length
-  const plan = leadPlan(conv, run)
+  if (!run && !agents) return null
+  const plan = run && leadPlan(conv, run)
   const waits = waitingCards(conv)
   if (!agents && !plan?.length && !waits) return null
   return [

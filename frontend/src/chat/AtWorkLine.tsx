@@ -50,7 +50,7 @@ export function AtWorkLine({ conv }: { conv: ConvState | null }) {
   // (read only while the line shows: a turn with nothing at work asks nothing)
   const spent = useSpent(run && atWorkLine(conv, null) ? run.id : null, tokens)
   const line = conv && atWorkLine(conv, spent)
-  if (!conv || !run || !line) return null
+  if (!conv || !line) return null
   return (
     <div className="at-work">
       <button
@@ -75,17 +75,17 @@ const spentKey = (conv: ConvState, runId: string) =>
 
 function AtWorkPanel({ id, conv }: { id: string; conv: ConvState }) {
   const run = runningTurn(conv)
-  if (!run) return null
   const agents = agentsAtWork(conv, run)
-  const plan = leadPlan(conv, run)
+  const plan = run && leadPlan(conv, run)
+  const where = run ? 'At work in this turn' : 'At work in this chat'
   // (explain_wait: said only where the records say it)
   const waits = (one: Agent) => {
     const why = waitsFor(conv, one)
     return why && ` · waits for ${why}`
   }
   return (
-    <section id={id} className="at-work-panel" aria-label="At work in this turn">
-      <h3 className="kicker">At work in this turn</h3>
+    <section id={id} className="at-work-panel" aria-label={where}>
+      <h3 className="kicker">{where}</h3>
       {agents.length > 0 && (
         <ul className="at-work-agents">
           {agents.map(one => {

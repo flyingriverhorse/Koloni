@@ -266,10 +266,8 @@ def test_busy_counts_an_agent_at_work_after_its_answer(client):
         busy = select(func.count()).select_from(Run).where(busy_runs())
         assert session.scalar(busy) == 1
         assert branch_held(session, project.id) is not None
-        assert (
-            _kept_from_deleting(session, conversation)
-            == "a turn of it is at work or waits to start"
-        )
+        # (named, with what to do: S2 - `test_outlive_scenarios`)
+        assert _kept_from_deleting(session, conversation) == "Coder is still at work: stop it first"
         assert client.get("/api/hold").json()["running"] == 1
         coder.status = "completed"
         session.commit()

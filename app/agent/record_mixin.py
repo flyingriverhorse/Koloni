@@ -499,9 +499,12 @@ class RecordMixin:
             side = run.compare_id is not None
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
+        if self._living.get(run_id):  # (agents of it at work past it: once they end)
+            self._index_due.add(run_id)
         with contextlib.suppress(Exception), self._factory() as session:
-            earlier.index_run(session, run_id)
-            session.commit()
+            if run_id not in self._index_due:
+                earlier.index_run(session, run_id)
+                session.commit()
         self._close_agents(run_id, cid, status, error)
         try:
             self._continuation_note(run_id, cid)

@@ -10,6 +10,7 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
+from app.agent.chain import outlived
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS, typed_of
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
@@ -36,12 +37,14 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 
 @router.post("/{run_id}/cancel", status_code=202, dependencies=[Depends(require_origin)])
 async def cancel_run(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """Stop a turn that has not ended; 409 where it has already finished."""
+    """Stop a turn that has not ended; 409 where it has already finished - saying so where an
+    agent of it works on after its answer (its own Stop, or Stop everything, ends that)."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
     if run.status in TERMINAL:
-        raise HTTPException(409, "run already finished")
+        why = outlived(session, Run.id == run_id)
+        raise HTTPException(409, f"this answer is over; {why}" if why else "run already finished")
     stop(session, request, run)
     return {}
 

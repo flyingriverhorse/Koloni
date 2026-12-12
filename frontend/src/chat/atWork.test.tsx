@@ -48,11 +48,26 @@ test('the line says each part, joined by a dot: agents at work, step, what waits
   )
 })
 
+test('Coder at work with no answer running: its answer ended, it works on - the line says so, its box stops it', async () => {
+  const after = busy({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed'), child('coder'), child('old', 'completed')],
+    commands: [],
+  })
+  expect(atWorkLine(after, { spent: 0.4, currency: 'USD', at_least: false })).toBe('1 agent at work · ≈ 0.40 USD')
+  useApp.setState({ conv: after })
+  render(<AtWorkLine conv={after} />)
+  await userEvent.click(screen.getByRole('button', { name: '1 agent at work' }))
+  const panel = screen.getByRole('region', { name: 'At work in this chat' })
+  expect(panel).toHaveTextContent(/Coder · working · since \d\d:\d\d/)
+  expect(screen.getByRole('button', { name: 'Stop Coder' })).toBeInTheDocument()
+})
+
 test('no plan, no step; no price, no money; nothing at work, no line', () => {
   const one = busy({ agents: [agent('r', 'running'), child('coder'), child('old', 'completed')], live: {} })
   expect(atWorkLine(one, { spent: null, currency: null, at_least: false })).toBe('1 agent at work · 1 waits for you')
   expect(atWorkLine(busy({ agents: [agent('r', 'running')], commands: [], live: {} }), null)).toBeNull()
-  expect(atWorkLine(busy({ runs: [run('r', 'completed')] }), null)).toBeNull()
+  expect(atWorkLine(busy({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] }), null)).toBeNull()
   // (a turn waiting for your answer on a card still has its agents at work: the line stays)
   expect(atWorkLine(busy({ runs: [run('r', 'waiting_approval')], live: {} }), null)).toBe(
     '3 agents at work · 1 waits for you',

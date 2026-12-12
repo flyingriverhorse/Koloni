@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select
 
 from app.agent import candidates_plans
+from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
@@ -434,9 +435,13 @@ class AtWorkMixin:
         named = " ".join(named.split())
         with self._factory() as session:
             found = session.scalar(
-                select(Agent.id).where(
-                    Agent.run_id == ctx.run_id, Agent.depth > 0, Agent.name == named
+                select(Agent.id)
+                .where(
+                    Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                    Agent.depth > 0,
+                    Agent.name == named,
                 )
+                .order_by(Agent.created_at.desc())  # (the newest of that name)
             )
         if found is None:
             raise ToolError(STOP_NONE.format(name=named))
@@ -468,6 +473,7 @@ class AtWorkMixin:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
             cid = session.get_one(Run, agent.run_id).conversation_id if agent else ""
+            opened = agent is not None and by is not None and _opened_by(session, agent, by)
         if agent is None:
             return STOP_NONE.format(name="that")
         mine = (
@@ -476,9 +482,7 @@ class AtWorkMixin:
             and not call.provider_call_id.startswith(PROOF_CALL)
             and agent_id not in self._in_recipe
         )
-        if by is not None and not (
-            mine and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
-        ):
+        if by is not None and not (mine and opened):
             # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
             kolonis = agent_id in self._in_recipe or (
                 call is not None and call.provider_call_id.startswith(PROOF_CALL)
@@ -870,7 +874,11 @@ class AtWorkMixin:
             unread = self._told_lead_unread(run_id)
             self._told_lead.pop(run_id, None)
             self._word.pop(run_id, None)
-            mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
+            mine = {
+                one
+                for one, known in self._ctxs.items()
+                if known.run_id == run_id and not self._lives_on(one)
+            }
             self._listening -= mine
             for agent_id in mine:
                 for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
@@ -930,6 +938,7 @@ class AtWorkMixin:
                     )
                     .order_by(Agent.created_at)
                 )
+                if not self._lives_on(one.id)  # (the answer ends before it: `_outlives`)
             }
 
             def lets_go(holder: str) -> bool:
@@ -955,7 +964,10 @@ class AtWorkMixin:
             closing = [
                 self._ctxs[one[1]].name
                 for one in self._later_work.get(ctx.run_id, ())
-                if not one[3].done() and one[1] not in busy and one[1] in self._ctxs
+                if not one[3].done()
+                and one[1] not in busy
+                and one[1] in self._ctxs
+                and not self._lives_on(one[1])
             ]
             if not busy and not closing:
                 return None
@@ -1041,10 +1053,13 @@ class AtWorkMixin:
 
     def _cancel_later(self: "AgentRunner", run_id: str, agent_id: str | None = None) -> list[tuple]:
         """Stop the sub-agents CLI openers did not wait for - of one opener, or of the whole
-        turn: nothing of them outlives what opened them. Returns them, for `_stopped_later`."""
+        turn: nothing of them outlives what opened them, but one that outlives its answer
+        (`_outlives`: its own Stop, Stop everything, its limit end it). Returns them, for
+        `_stopped_later`."""
         kept, ending = [], []
+        living = self._living.get(run_id, set())
         for one in self._later_work.pop(run_id, []):
-            (ending if agent_id in (None, one[0]) else kept).append(one)
+            (ending if agent_id in (None, one[0]) and one[1] not in living else kept).append(one)
         if kept:
             self._later_work[run_id] = kept
         for one in ending:
@@ -1124,7 +1139,10 @@ class AtWorkMixin:
                 )
 
         later.add_done_callback(settled)
-        self._answers_out.setdefault(ctx.agent_id, []).append(later)
+        if self._outlives(ctx, self._ctxs.get(child_id)):  # (its answer may end before it)
+            self._lives(ctx, child_id, later, work)
+        else:
+            self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
@@ -1403,10 +1421,11 @@ class AtWorkMixin:
         read like orders, and its marks, only where true (`_at_work_marks`). Read from this turn's
         record and from KOLONİ's own counts and clocks of its agents."""
         with self._factory() as session:
+            chain = chain_of(session, ctx.run_id)  # (and those of this message's earlier answers)
             rows = session.scalars(
                 select(Agent)
                 .where(
-                    Agent.run_id == ctx.run_id,
+                    Agent.run_id.in_(chain),
                     Agent.depth > 0,
                     Agent.status.in_((*AT_WORK, "blocked")),
                 )
@@ -1430,7 +1449,7 @@ class AtWorkMixin:
             marks = {one.id: self._at_work_marks(session, one) for one in rows}
         if not rows:
             return AT_WORK_NONE
-        later = {one[1] for one in self._later_work.get(ctx.run_id, ())}
+        later = {one[1] for run_id in chain for one in self._later_work.get(run_id, ())}
         at = now()
         lines = [AT_WORK_HEAD.format(n=len(rows))]
         for one in rows:
@@ -1475,3 +1494,17 @@ def _last_said(words: str | None) -> str:
     shown = OutputMask(()).hide(" ".join(words.split()))
     shown = shown if len(shown) <= SAID_MOST else shown[: SAID_MOST - 1] + "…"
     return f"{injection.NOTE} {quoted(shown)}" if injection.scan(words, "agent") else quoted(shown)
+
+
+def _opened_by(session, agent: Agent, by: Ctx) -> bool:
+    """Whether `by` - an Orchestrator - opened `agent`: in its own turn, or an Orchestrator's agent
+    of an earlier answer of its message's chain (`chain_of`: never another chat's)."""
+    if agent.run_id == by.run_id:
+        return agent.parent_agent_id == by.agent_id
+    opener = session.get(Agent, agent.parent_agent_id or "")
+    return (
+        by.depth == 0
+        and opener is not None
+        and opener.depth == 0
+        and agent.run_id in chain_of(session, by.run_id)
+    )

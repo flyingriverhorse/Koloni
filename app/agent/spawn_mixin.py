@@ -2150,7 +2150,8 @@ class SpawnMixin:
         the turn answered already, the user's no to that paid provider in this turn, a limit, a
         third opening in a night's job (`THIRD_REFUSED`). Nothing here waits (no await): two asked
         for at once cannot both be the last a limit allows."""
-        if ctx.run_id in self._answered:  # (once: Reviewer 4 opened after the last answer)
+        # (once: Reviewer 4 opened after the last answer - not by one that outlives it)
+        if ctx.run_id in self._answered and not self._lives_on(ctx.agent_id):
             raise ToolError(TURN_ANSWERED)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)

@@ -160,6 +160,7 @@ from app.agent.lead_tools_mixin import LeadToolsMixin
 from app.agent.limits_mixin import BUDGET_NEAR as BUDGET_NEAR
 from app.agent.limits_mixin import OVER_LIMIT as OVER_LIMIT
 from app.agent.limits_mixin import LimitsMixin
+from app.agent.living_mixin import LivingMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
 from app.agent.loop_mixin import OVERFLOW as OVERFLOW
 from app.agent.loop_mixin import ROLE_WINDOW_LARGER as ROLE_WINDOW_LARGER
@@ -1077,6 +1078,7 @@ class AgentRunner(
     LeadToolsMixin,
     CandidatesMixin,
     ChatRowsMixin,
+    LivingMixin,
 ):
     """Runs one turn (a Run) per asyncio task: its lead agent and any sub-agents."""
 
@@ -1429,6 +1431,7 @@ class AgentRunner(
         # The agents opened for a step of a recipe, or to run one (a team's lead): in that copy.
         self._in_recipe: set[str] = set()
         self._at_work_init()
+        self._living_init()
         # The spawn calls of KOLONİ's end-of-turn Reviewers - read tools only, no recipe
         # started by them (`ReviewMixin._review_look`).
         self._read_only_calls: set[str] = set()
@@ -1645,6 +1648,7 @@ class AgentRunner(
             *self._noting,
             *self._telling,
             *(one[3] for every in self._later_work.values() for one in every),
+            *self._run_ending,
         ]
         for task in tasks:
             task.cancel()
@@ -2019,150 +2023,6 @@ class AgentRunner(
             for task_id in reviewed:
                 await self._assess(ctx, task_id)
         await self._tell_budget(cid)  # after the assessments: what they cost counts too
-
-    def _forget_turn(self, run_id: str, cid: str | None) -> list[tuple]:
-        """`execute`'s `finally`, however the turn ended: what its agents and the turn held,
-        let go. The sub-agents stopped later, for it to wait for."""
-        mine = [a for a, known in self._ctxs.items() if known.run_id == run_id]
-        for agent_id in mine:
-            # A working copy still there is thrown away: nothing of it is taken.
-            with contextlib.suppress(Exception):
-                self._drop_copy(agent_id)
-            self._native_turn.pop((cid, agent_id), None)  # pyrefly: ignore[no-matching-overload]  # (a None cid finds none) (its copy's place: `_native_place`)
-            self._kept_live.pop(agent_id, None)  # (its card stays: only the turn is over)
-            self._kept_apart.pop(agent_id, None)
-            self._given_back.discard(agent_id)
-            self._told_copy.discard(agent_id)
-            self._below_in_copy.discard(agent_id)
-        for agent_id in mine:
-            # However the turn ended - Stop too, which is not an Exception: what its
-            # agents held is let go, and whoever waited for it goes on.
-            self.claims.release(agent_id)
-            self._seen.pop(agent_id, None)
-            self._lent.pop(agent_id, None)
-            self._held_up.pop(agent_id, None)
-            with contextlib.suppress(Exception):
-                self._claims_changed(self._ctxs[agent_id].root, self._ctxs[agent_id].cid)
-            del self._ctxs[agent_id]
-            self._placed.discard(agent_id)
-            self._slot_lent.discard(agent_id)
-            self._went_on.discard(agent_id)
-            self._asks.pop(agent_id, None)
-            self._out.pop(agent_id, None)
-            self._away.discard(agent_id)
-            self._settling.pop(agent_id, None)
-            self._turns.pop(agent_id, None)
-            self._answering.pop(agent_id, None)
-            self._failed.pop(agent_id, None)
-            self._briefed.pop(agent_id, None)
-            self._handed.pop(agent_id, None)
-            self._schema_reports.pop(agent_id, None)
-            self._summaries.pop(agent_id, None)
-            self._counts.pop(agent_id, None)
-            self._agent_clock_off(agent_id)
-            self._own_counts.pop(agent_id, None)
-            self._stuck.pop(agent_id, None)
-            self._circling.pop(agent_id, None)
-            self._circling_told.discard(agent_id)
-            self._guard_ended.discard(agent_id)
-            self._started_again.discard(agent_id)
-            self._refused_size.discard(agent_id)
-            self._answer_again.discard(agent_id)
-            self._budget_told.discard(agent_id)
-            self._touched.pop(agent_id, None)
-            self._given.pop(agent_id, None)
-            self._looked_up.pop(agent_id, None)
-            self._about.pop(agent_id, None)
-            self._in_recipe.discard(agent_id)
-            self._candidates.discard(agent_id)
-            self._scored.pop(agent_id, None)
-            self._seeded.pop(agent_id, None)
-            self._reviews.pop(agent_id, None)
-            self._before_fix.discard(agent_id)
-            self._leads.pop(agent_id, None)
-            self._leads_gone.pop(agent_id, None)
-            self._halted.discard(agent_id)
-            self._halt_why.pop(agent_id, None)
-            self._told_left.pop(agent_id, None)
-            self._codex_tries.pop(agent_id, None)
-            self._nudges.pop(agent_id, None)
-            self._discuss_later.pop(agent_id, None)
-            self._doors.pop(agent_id, None)
-            self._heard_later.pop(agent_id, None)
-            self._read_first.pop(agent_id, None)
-            self._asked_leads.pop(agent_id, None)
-            self._beside.pop(agent_id, None)
-            self._paid_asked.pop(agent_id, None)
-        self._wish_ends(run_id, cid)  # (its picks, and its Candidates)
-        self._answered.discard(run_id)
-        self._pick_names.pop(run_id, None)
-        self._round_scores.pop(run_id, None)
-        self._picked_rows(run_id, drop=True)  # (a pick's Checked rows: gone with the turn)
-        self._measure_yes.pop(run_id, None)
-        self._measure_asking.pop(run_id, None)
-        self._proofs.pop(run_id, None)
-        self._kept_word.pop(run_id, None)
-        team_requests.ended(self, run_id)
-        # (Cancelled here, waited for last: a second Stop skips none of what follows.)
-        ended_later = self._cancel_later(run_id)
-        self._refused_roles.pop(run_id, None)
-        with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
-            self._closed_not_opened(run_id, cid)
-        self._slots.pop(run_id, None)
-        self._measured.pop(run_id, None)
-        self._checks_said.pop(run_id, None)
-        self._git_at.pop(run_id, None)
-        self._maps.pop(run_id, None)
-        self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
-        for key in [key for key in self._paid_word if key[0] == run_id]:
-            del self._paid_word[key]
-        if (making := self._map_tasks.pop(run_id, None)) is not None:
-            making.cancel()  # (its thread runs on; what it finds is not kept for the turn)
-        self._git_clis.pop(run_id, None)
-        self._git_said.pop(run_id, None)
-        self._secrets_given.pop(run_id, None)
-        self._canaries.pop(run_id, None)
-        for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:
-            del self._secret_asks[call_id]  # (no card of it is answered any more)
-        self._branch_runs.pop(run_id, None)
-        self._story_runs.pop(run_id, None)
-        self._closes_story.pop(run_id, None)
-        self._went_in.discard(run_id)
-        self._closed_red.pop(run_id, None)
-        self._saving.pop(run_id, None)
-        self._away_jobs.pop(run_id, None)
-        self._todo_turns.discard(run_id)
-        self._lead_asked.pop(run_id, None)
-        self._lead_slots.pop(run_id, None)
-        self._lead_spent.pop(run_id, None)
-        self._lead_said.pop(run_id, None)
-        self._asked_again.pop(run_id, None)
-        self._judge_cache.pop(run_id, None)
-        self._judge_refused.pop(run_id, None)
-        self._risk_cache.pop(run_id, None)
-        self._check_rounds.pop(run_id, None)
-        self._away_cut.pop(run_id, None)
-        if (timer := self._away_timers.pop(run_id, None)) is not None:
-            timer.cancel()
-        if (timer := self._progress_timers.pop(run_id, None)) is not None:
-            timer.cancel()
-        self._slow_dropped(run_id)
-        self._worked_below.pop(run_id, None)
-        self._recipe_copy.pop(run_id, None)
-        self._held_back.pop(run_id, None)
-        self._resume_in.pop(run_id, None)
-        self._resumed.pop(run_id, None)
-        self._resumed_from.pop(run_id, None)
-        self._disputed.pop(run_id, None)
-        # However it ended, the places its agents had are the next ones' in line.
-        self.let_in()
-        self._asking.pop(run_id, None)
-        self._mcp_asking.pop(run_id, None)
-        self._mcp_said.pop(run_id, None)
-        for message_id in [m for m, of in self._notes.items() if of == run_id]:
-            del self._notes[message_id]
-        self._over.pop(run_id, None)
-        return ended_later
 
     # --- each sub-agent changes files in a copy of its own -------------------------------
 

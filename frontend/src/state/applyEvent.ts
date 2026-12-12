@@ -203,6 +203,27 @@ function resent(runs: Run[], run: Run): Run[] {
   return moved ? next.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)) : next
 }
 
+/** An agent still at work: one that outlives its answer thinks on after it. */
+const AT_WORK: ReadonlySet<string> = new Set(['queued', 'running', 'waiting', 'blocked'])
+
+/** A turn ended: its Orchestrator and its agents no longer at work stop thinking - not one that works on past its
+ *  answer (0.1.14), nor another turn's. */
+function finished(state: ConvState, run: Run): ConvState {
+  const ends = (id: string) => {
+    const one = state.agents.find(agent => agent.id === id)
+    return !one || (one.run_id === run.id && (one.depth === 0 || !AT_WORK.has(one.status)))
+  }
+  const its = state.thinkingRunId === run.id
+  return {
+    ...state,
+    runs: upsert(state.runs, run),
+    thinkingRunId: its ? null : state.thinkingRunId,
+    thinkingAgentId: its ? null : state.thinkingAgentId,
+    thinkingAgents: state.thinkingAgents.filter(id => !ends(id)),
+    summarisingAgents: state.summarisingAgents.filter(id => !ends(id)),
+  }
+}
+
 /** A turn started, went on, ended; its model thinks. */
 function runEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
@@ -210,14 +231,7 @@ function runEvent(state: ConvState, type: string, payload: unknown): ConvState |
     case 'run.updated':
       return { ...state, runs: resent(state.runs, payload as Run) }
     case 'run.finished':
-      return {
-        ...state,
-        runs: upsert(state.runs, payload as Run),
-        thinkingRunId: null,
-        thinkingAgentId: null,
-        thinkingAgents: [],
-        summarisingAgents: [],
-      }
+      return finished(state, payload as Run)
     case 'run.thinking': {
       const { run_id, agent_id, summarising } = payload as { run_id: string; agent_id?: string; summarising?: boolean }
       if (summarising && agent_id)

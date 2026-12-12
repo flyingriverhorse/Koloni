@@ -142,10 +142,10 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
     session.commit()  # (nothing held open while the turns end)
     # Shielded: given up at the time, the wait must not cancel the turns a second time - in
     # the middle of their own cleanup (a copy's folder, a CLI's processes).
+    # (and every agent at work after its answer ended: `_outlives`)
+    waits = asyncio.gather(*(runner.wait(run_id) for run_id in ids), runner.stop_living())
     with contextlib.suppress(TimeoutError):
-        await asyncio.wait_for(
-            asyncio.shield(asyncio.gather(*(runner.wait(run_id) for run_id in ids))), WAIT_SECONDS
-        )
+        await asyncio.wait_for(asyncio.shield(waits), WAIT_SECONDS)
     return _state(session)
 
 

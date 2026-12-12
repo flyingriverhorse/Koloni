@@ -44,3 +44,21 @@ def busy_runs() -> ColumnElement[bool]:
     agent = aliased(Agent)
     living = select(agent.id).where(agent.run_id == Run.id, agent.status.not_in(AGENT_TERMINAL))
     return or_(Run.status.not_in(TERMINAL), living.exists())
+
+
+# Why a chat or a project is refused while an agent outlived its answer (`outlived`).
+STOP_IT_FIRST = "{name} is still at work: stop it first"
+
+
+def outlived(session: Session, *where: ColumnElement[bool]) -> str | None:
+    """Where an agent works on after its answer ended (`busy_runs`' second half), among the turns
+    `where` picks: what to do first, naming it - its own Stop or Stop everything ends it. None:
+    none does."""
+    found = session.execute(
+        select(Agent.name, Agent.role_name)
+        .join(Run, Run.id == Agent.run_id)
+        .where(Run.status.in_(TERMINAL), Agent.status.not_in(AGENT_TERMINAL), *where)
+        .order_by(Agent.created_at)
+        .limit(1)
+    ).first()
+    return STOP_IT_FIRST.format(name=found[0] or found[1]) if found else None

@@ -13,7 +13,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.agent.chain import busy_runs
+from app.agent.chain import busy_runs, outlived
 from app.api.deps import (
     from_own_page,
     get_session,
@@ -566,6 +566,8 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
         raise HTTPException(404, "project not found")
     cid = conversation.id
     busy = session.scalar(select(Run.id).where(Run.conversation_id == cid, busy_runs()).limit(1))
+    if why := outlived(session, Run.conversation_id == cid):
+        raise HTTPException(409, why)
     if busy or request.app.state.runner.commands.live_outputs(cid):
         raise HTTPException(
             409, "this chat is at work: change its folder once its turn and commands are over"
@@ -669,8 +671,10 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
-    if session.scalar(runs.where(busy_runs()).limit(1)):
+    if session.scalar(runs.where(Run.status.not_in(TERMINAL)).limit(1)):
         return "a turn of it is at work or waits to start"
+    if why := outlived(session, Run.conversation_id == conversation.id):
+        return why
     if _copy_waits(session, runs):
         return "it has changes that are still yours to take in or discard"
     if session.scalar(
