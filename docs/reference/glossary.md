@@ -31,7 +31,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Background agent**
 : An agent the Orchestrator of an API model opened in the background: the Orchestrator goes on at once
-  and reads the agent's report when it comes. See [Agents in the
+  and reads the agent's report when it comes. In a chat you write to, the answer may end before it: the
+  agent works on, and its report comes to your next message's answer. See [Agents in the
   background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Branch (a team's)**

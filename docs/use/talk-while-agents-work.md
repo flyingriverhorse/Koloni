@@ -103,15 +103,35 @@ may not have read it; it is not sent again* (a note, read at once).
 ## Agents in the background
 
 The Orchestrator of an API model can open an agent **in the background**: it starts it and goes on at
-once - talks to you, opens others, messages or stops it. When the agent ends, its report comes to the
-Orchestrator as a note and it takes one step to read it. Until then it says the agent is still at
-work, never what it found. A CLI's Orchestrator always went on like this; it reads its agents'
-reports once all of them are back.
+once - talks to you, opens others, messages or stops it. When the agent ends while the answer still
+runs, its report comes to the Orchestrator as a note and it takes one step to read it. Until then it
+says the agent is still at work, never what it found.
+
+**The answer does not wait for it (0.1.14).** In a chat you write to from the page, the answer ends when
+the Orchestrator has said its piece, and the background agent works on - as a background agent of a
+Claude Code session does:
+
+- The line over the message box says "1 agent at work" with no answer running; open it for the
+  agent's **Stop** and **Message** ([below](#the-line-over-the-chat)).
+- Its copy, the files it holds, its place among the agents at work, and the secrets given in that
+  answer - still hidden from what it reads and writes - stay until it ends.
+- **Stop** on the answer stops the answer only. The agent's own **Stop**, **Stop everything**, the
+  message's token limit (Settings › Limits) and its test key stop it. A restart ends it as
+  interrupted; its work stays on its card.
+- Its report waits for your next message: that answer's Orchestrator reads it first. **Nothing wakes the
+  Orchestrator by itself yet** - an agent that ends while no answer runs is said in the chat, and on
+  your desktop where nobody looks at it.
+- While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
+  this answer are still at work"). Moving or deleting the chat, cancelling the ended answer or making
+  the folder a git repository say who to stop first: "Coder is still at work: stop it first".
+- What still waits for its agents, as before: a recipe's step, a To-do task's, a story's or a ☾ Away
+  job's turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
+  its own), and a CLI's Orchestrator - it reads its agents' reports once all of them are back.
 
 Background agents are held to the chat's limits as any agent: how many work at once, how many a turn
 opens, how deep ([What stops an agent](../agents/step-limits.md)). Their cards come to you as usual, and
 Full auto's judge looks at their commands as at any. Each wake is a step of the Orchestrator's; its
-tokens count to its role's token limit. Stop on the turn stops them all.
+tokens count to its role's token limit.
 
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it
@@ -201,6 +221,10 @@ something that waits for you, one line sits over the chat, under its tabs:
 
 Click the line for **At work in this turn**: each agent, "Coder · working · since 14:02", with its
 **Stop** and **Message**; the Orchestrator's plan, a step a line; and **Open Ready for you**.
+
+With no answer running, the line still shows the agents that work on after their answer ended ("1
+agent at work", what waits for you) and opens **At work in this chat**, each with its **Stop** and
+**Message** ([Agents in the background](#agents-in-the-background)).
 
 ## What the Orchestrator has while its agents work
 
