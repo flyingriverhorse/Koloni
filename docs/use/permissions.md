@@ -984,8 +984,8 @@ before, saying why ("KOLONİ's judge: " and its sentence, a secret in it masked)
 whatever the project does with a risky command, so a push is never lost without a word, and it is not
 counted among the judge's refusals (three in a row ask you). Run once on it pushes. A push to
 `main`, `master` or origin's default branch (`git push` on it, `git push origin main`, the git tool's
-push of it) goes the same way since 0.1.14, but needs your sentence to say main and a judge model
-measured for such a push - none yet, so it is a card; Ask and Auto-edit ask for it whatever rule you
+push of it) goes the same way since 0.1.14, but needs your sentence to say main - and, as every
+push, a judge model measured for the question of your words: none yet, so it is a card; Ask and Auto-edit ask for it whatever rule you
 keep - quoted, where you asked for it ([below](#a-push-a-pull-request-or-a-merge-you-asked-for)).
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
@@ -1056,23 +1056,35 @@ yet". The measured models are listed with your **Judge model** ([Settings](../se
 Judge model row) - none for this question in 0.1.14. This holds where you keep the older choice **judge** of
 [Check what I said first](#check-what-i-said-first) too.
 
+**Nothing reaches your remote before both keys hold.** Until then KOLONİ looks only at your own
+repository (its branch, commits, settings and hooks); only once the judge and your words agree is
+origin itself asked what it holds - over the same transports the git tool's push may use - and then
+the push goes. A KOLONİ started with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or
+`GIT_COMMON_DIR` set keeps every push a card: its commands would read another repository than
+KOLONİ's own look.
+
 What counts as your word for a push:
 
-- **What you typed**: never a model's question the page put around your answer (**Fix it**), an
-  agent's report, a log, a file or a commit message. A part of your message set apart as pasted - in a
-  fence (```), quoted with `>`, in `<pre>`, indented three spaces or more, or in backticks - is not
+- **What you typed**, as the app's own page sent it (since 0.1.14 each message keeps it): never a
+  model's question the page put around your answer (**Fix it**), an agent's report, a log, a file or
+  a commit message, nor a message of a turn that has not started yet. A message sent before 0.1.14,
+  or by anything but the page, is no word for a push. A part of your message set apart as pasted - in
+  a fence (```), quoted with `>`, in `<pre>`, indented three spaces or more, or in backticks - is not
   your ask. A paste with no such mark is the judge model's to tell apart, and its measurement holds it
-  to account.
+  to account (the page does not yet keep which characters you pasted).
+- **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
+  your word to an agent at work are read too - never as the ask, only as what may take it back.
 - **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
   "PR aç" (a pull request needs the push). Not one that says not to push or not yet ("Do not push it.",
   "Henüz push etme."), nor one a later message of yours takes back ("Wait, don't push.").
-- **Of this turn, and of the branch in hand**: a "Push it." you typed in this turn covers the branch
-  you had checked out as it began, or one made in it; for any other branch, name it ("Push
-  feature/login too."). A "Push it." of an earlier turn was said of other work: no word for this push.
+- **Of this turn, and of the work in hand**: a "Push it." you typed in this turn covers a push of the
+  commit you began the turn on, or of work made after it; a branch switched to meanwhile that holds
+  other work needs its name ("Push feature/login too."). A "Push it." of an earlier turn was said of other work: no word for this push.
 - **One sentence, one push**: a second push in the same turn needs a word of its own (or a standing one
   that names the branch).
-- **A condition**: "when the tests pass" is checked, not believed - this turn's newest pass of the checks
-  (run_checks or the end's) is green, and the commit pushed holds the very files it ran on; otherwise the card
+- **A condition**: "when the tests pass" is checked, not believed - this turn's newest run_checks answer
+  was green as it was given, and the commit pushed holds the very files its pass ran on, untracked
+  ones too ("when you are done" is no condition: an order of steps); otherwise the card
   says "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work with
   nothing changed since". Any other condition ("after Ayşe reviews it", "tomorrow") is a card.
 
@@ -1089,7 +1101,7 @@ for that very thing, and the judge model has to copy the word that names it from
 | The push | Your sentence must name | In 0.1.14 |
 |---|---|---|
 | A force push of your feature branch (`--force-with-lease`, `-f`, `--force`) | force ("Force push it.", "zorla push'la") | goes on both keys, with a judge model [measured for force pushes](#what-the-judge-decides-where-its-model-was-measured) |
-| A push to `main`, `master` or origin's default branch | main (the branch: "Push it to main.", "main'e push'la") | Full auto's judge is measured for no model on it yet: a card |
+| A push to `main`, `master` or origin's default branch | main (the branch: "Push it to main.", "main'e push'la") | goes on both keys |
 | A delete of a remote branch, a tag, a push to another remote | the branch, the tag, the remote | a card whatever you said: KOLONİ does not read what they send |
 
 A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref are a card at every
