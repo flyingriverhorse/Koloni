@@ -659,7 +659,7 @@ def test_main_and_what_is_not_plain_stay_the_lists_card_at_full_auto(
 def test_with_no_model_for_your_words_main_is_its_card_at_once(
     judging, wait_run, pushed, monkeypatch, line
 ):
-    # (round 4: with `judge.DAY_MEASURED` empty a push of main goes as before 0.1.14 - its card
+    # (round 4: with a judge model not in `judge.DAY_MEASURED` a push of main goes as before 0.1.14 - its card
     # at once, the judge not asked, nothing read for the day's question)
     from app import git as app_git
 

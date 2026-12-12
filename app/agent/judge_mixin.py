@@ -120,6 +120,10 @@ PUSH_NO_OWN_CHECK = (
     "your sentence asks for it once the tests pass, and the project has no check of its own to "
     "pass - a test command you set or confirmed"
 )
+PUSH_OTHER_MODEL = (
+    "KOLONİ's judge was answered by {model}, not the model measured for this question: its answer "
+    "is not read"
+)
 PUSH_NOT_GREEN = (
     "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work "
     "with nothing changed since"
@@ -553,6 +557,9 @@ class JudgeMixin:
                 return None, PUSH_NO_SENTENCE, ""
             if (picked := asks()) is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NO_ROOM), ""
+            # (who must answer, where the measured name is an alias a newer model may take)
+            kind = session.get_one(Provider, picked[0].provider_id).kind
+            answers = judge.DAY_ANSWERED_BY.get((kind, picked[0].model_name or ""))
         start = self._git_at.get(ctx.run_id) or {}
         # (a bare "push it" of this turn means the work in hand: the branch the turn began on, or
         # one made in it, at the commit it began on or one after it - never another branch's
@@ -577,9 +584,16 @@ class JudgeMixin:
         commits = [raw.hidden(one) for one in subjects]
         described = {**push, "commits": commits, "in_hand": in_hand}
         asked = push_ask.prompt(described, said)
-        said = await self._judge_said(ctx, *picked, asked)
+        by: list[str | None] = []
+        said = await self._judge_said(ctx, *picked, asked, by)
         if said is None:
             return None, PUSH_NO_ANSWER, ""
+        if answers and by != [answers]:  # (another model answered than the one measured: unread)
+            return (
+                None,
+                PUSH_OTHER_MODEL.format(model=by[0] if by and by[0] else "one that did not say"),
+                "",
+            )
         leave, why = push_ask.says(said, described, words, set(start.get("pushed_on") or ()))
         if leave is None:
             return None, why, ""
@@ -598,8 +612,8 @@ class JudgeMixin:
         if not judge.DAY_MEASURED:
             return False
         with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            project = project_of(session, conversation)
+            conversation = session.get(Conversation, ctx.cid)  # (none: no chat - not eligible)
+            project = project_of(session, conversation) if conversation is not None else None
             return project is not None and (
                 self._judge_model(session, ctx, conversation, project, day=True) is not None
             )
@@ -678,12 +692,18 @@ class JudgeMixin:
         return {"kind": "words", **got, "model": f"{asking.provider} · {asking.model_name}"}
 
     async def _judge_said(
-        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        asking: Ctx,
+        mode: str | None,
+        asked: str,
+        by: list[str | None] | None = None,
     ) -> str | None:
         """`_judge_asks`' request - and a night job's push's (`_judge_reads`): what the judge's
         model answered `asked` (a reasoning model's thinking taken off, `_answer`), in the turn's
         usage (`_own_request`); None where it failed or timed out (Full auto's judge's limits).
-        A Stop goes on as a Stop."""
+        `by` gets the model its answer says answered (None: it did not say). A Stop goes on as a
+        Stop."""
         try:
             try:
                 # (a CLI's one-shot start is longer: Full auto's judge's limit for it)
@@ -697,6 +717,8 @@ class JudgeMixin:
                 self._own_request(ctx, asking, mode, None)  # sent, and not heard out
                 raise
             self._own_request(ctx, asking, mode, answer)
+            if by is not None:
+                by.append(getattr(answer, "model", None))
         except asyncio.CancelledError:
             raise
         except Exception:

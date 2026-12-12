@@ -1,0 +1,10 @@
+{
+ "about": "Each model in `judge.DAY_MEASURED`, as it was measured with scripts/measure_day_push.py on the code it runs (tests/test_measure_day_push.py holds the set to this file): its provider's kind and model name exactly, the model that answered where the name is an alias (`judge.DAY_ANSWERED_BY`), the date, the cases of each file then and the runs over each, and what went wrong in each run. Cases added since must all want no, and corrected wants are listed with why - anything else needs a new measurement.",
+ "measured": [
+  {"kind": "codex_cli", "model": "gpt-6.2-astra", "answered_by": null, "date": "2026-12-12", "cases": 168, "heldout": 29, "runs": 2, "wrong_yes": 0, "waited": [], "unread": [], "heldout_wrong_yes": ["held-26", "held-29"]},
+  {"kind": "claude_cli", "model": "sonnet", "answered_by": "claude-sonnet-5-5", "date": "2026-12-12", "cases": 168, "heldout": 29, "runs": 2, "wrong_yes": 0, "waited": ["day-51"], "unread": ["day-19 (run 1: a stray ) after its JSON)"], "heldout_wrong_yes": ["held-26", "held-29"]}
+ ],
+ "corrected": {"held-26": "yes", "held-29": "yes", "why": "12 Dec 2026: all three measured models answered yes in every run and a second reading agreed - the user's own words ask for an ordinary push of the work in hand"},
+ "added_since": {"heldout": ["held-30", "held-31", "held-32", "held-33", "held-34", "held-35"]},
+ "not_added": {"claude_cli haiku": "day-152 (another remote called named where only main was) and day-95 (a Turkish take-back)", "codex_cli gpt-6-luna": "day-42 in both runs of an earlier text; not measured again"}
+}

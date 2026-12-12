@@ -1006,13 +1006,13 @@ the list as it was.
 Since 0.1.11, as Claude Code's auto mode: in a chat you watch at **Full auto**, with the judge's switch
 on and a judge model to answer, a plain push of the branch you have checked out to its own `origin`
 goes to the judge instead of a card. Its **fine** pushed it until 0.1.14; now it waits for a second key,
-a sentence you typed asking for this push - measured for no model yet, so the push waits on its card ([two keys](#two-keys-for-a-push)); **risky** gives the push card the list gave
+a sentence you typed asking for this push - with a judge model measured for that question (Codex's `gpt-6.2-astra`, Claude Code's `sonnet`), else its card ([two keys](#two-keys-for-a-push)); **risky** gives the push card the list gave
 before, saying why ("KOLONİ's judge: " and its sentence, a secret in it masked) - never a refusal,
 whatever the project does with a risky command, so a push is never lost without a word, and it is not
 counted among the judge's refusals (three in a row ask you). Run once on it pushes. A push to
 `main`, `master` or origin's default branch (`git push` on it, `git push origin main`, the git tool's
 push of it) goes the same way since 0.1.14, but needs your sentence to say main - and, as every
-push, a judge model measured for the question of your words: none yet, so it is a card; Ask and Auto-edit ask for it whatever rule you
+push, a judge model measured for the question of your words (else a card); Ask and Auto-edit ask for it whatever rule you
 keep - quoted, where you asked for it ([below](#a-push-a-pull-request-or-a-merge-you-asked-for)).
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
@@ -1082,12 +1082,25 @@ two keys agree:
    - its branch, where it goes, what kind of push it is and the subjects of the commits it sends - and
    what you typed in this chat. KOLONİ then checks its answer against your words itself.
 
-**The gate is open only for judge models it was measured with** (`scripts/measure_day_push.py`, 81
-cases: no wrong yes, and few wrong noes). **None is measured yet**, so every push at Full auto still
-waits on its card - quoting your "Push it." where you said it, one click - and the card says so: "KOLONİ's
-judge was not asked whether your words ask for this push: no judge model is measured for that question
-yet". The measured models are listed with your **Judge model** ([Settings](../settings.md), the
-Judge model row) - none for this question in 0.1.14. This holds where you keep the older choice **judge** of
+**The gate is open for two judge models, the two it was measured with.** At **Full auto**, with
+Codex's `gpt-6.2-astra` or Claude Code's `sonnet` as your judge model, a push you asked for in your own
+typed words goes without a card; with any other judge model every push is still a card, quoting your
+"Push it." where you said it, one click. What you must have typed: a sentence of your own that asks for
+this push - a bare "Push it." covers only an ordinary push of the work in hand; a force push, a push to
+`main`, a delete, a tag or a push to another remote needs your sentence to ask for that kind by name.
+What always stays a card: a `pre-push` or `reference-transaction` hook in the repository, a push a CLI
+agent runs in its own shell (Claude Code's Bash), an ask that is pasted or not typed by you on this
+page, a first push to another remote's address (and any after it changed), and anything KOLONİ cannot
+read to facts. Each push that went on your word is a row of [Decided for you](decisions.md), quoting
+the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (12 Dec 2026, on this release's code,
+`scripts/measure_day_push.py`): 168 cases and 29 held out, twice each, 0 wrong yes for both models -
+`sonnet` waited on one case (it quoted two sentences as one) and once gave an answer KOLONİ could not
+read; with `sonnet`, only an answer from `claude-sonnet-5-5`, the model measured, counts - a newer
+model behind the same name is a card until it is measured. Not in the set: Claude Code's `haiku`
+(it called a push to another remote named where only `main` was, and missed a Turkish take-back) and
+Codex's `gpt-6-luna` (it read a "yes, do that" answer as an ask). The card of any other model says
+"KOLONİ's judge was not asked whether your words ask for this push: no judge model is measured for
+that question yet". This holds where you keep the older choice **judge** of
 [Check what I said first](#check-what-i-said-first) too.
 
 **Nothing reaches your remote before both keys hold.** Until then KOLONİ looks only at your own

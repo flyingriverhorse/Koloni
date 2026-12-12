@@ -20,18 +20,19 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.14
 
-**A push at Full auto goes only on your word - and, in this release, still waits on its card.** A
+**A push at Full auto goes only on your word.** A
 plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
 needs a sentence you typed asking for this very push - "Push it." in the turn that pushes, a sentence
 naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
-question that is built and measured but open for no judge model yet. So a push that went out unasked
-before - or on the older choice **judge** of Check what I said first - now waits on its card; where you
-said "Push it." the card quotes you, one click. A force push, a push to `main`, a delete, a tag or a push
+question open only with a judge model measured for it - Codex's `gpt-6.2-astra` or Claude Code's
+`sonnet`. With any other, a push that went out unasked before - or on the older choice **judge** of
+Check what I said first - now waits on its card; where you said "Push it." the card quotes you, one
+click. A force push, a push to `main`, a delete, a tag or a push
 to another remote needs your sentence to ask for that very push - whether it does is the judge model's
 reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot
 read as one it knows (`git send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub
 push`, …) is a card at every level. The git tool's push of `main` is no longer a card at every level by
-itself: at Full auto it goes the same two keys (a card today), at Ask and Auto-edit it is a card as
+itself: at Full auto it goes the same two keys, at Ask and Auto-edit it is a card as
 before ([two keys](../use/permissions.md#two-keys-for-a-push)).
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
