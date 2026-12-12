@@ -323,9 +323,8 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
       .map(one => one.textContent)
   }
   for (const [old, now] of [
-    // (0.1.11: The app's Agents - most of its rows are How agents work's; Continue's steps, the Project page's)
+    // (0.1.11: The app's Agents - most of its rows are How agents work's)
     ['agents', 'How agents work'],
-    ['continue gives', 'Project › Limits'],
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
     ['commands and secrets', 'When you’re asked › Commands and secrets'],

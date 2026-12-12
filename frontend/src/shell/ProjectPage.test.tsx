@@ -54,7 +54,7 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     within(screen.getByRole('form', { name: 'Project page' }))
       .getAllByRole('heading', { level: 3 })
       .map(one => one.textContent),
-  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Limits', 'Runs without asking'])
+  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
   // (The rules' own headings come under Runs without asking, not under Memory.)
   await userEvent.click(screen.getByRole('button', { name: 'Show the rules' }))
   const outline = within(screen.getByRole('form', { name: 'Project page' }))
