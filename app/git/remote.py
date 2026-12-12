@@ -828,7 +828,7 @@ def _origin_holds(project: Path, git: str, url: str) -> tuple[dict[str, str], se
         "--heads",
         url,
         seconds=core.PUSH_SECONDS,
-        **core.UNASKED_ENV,
+        **{**core.UNASKED_ENV, **core._QUIET},  # (the transports a push may speak, as `sync._ran`)
     )
     if code != 0:
         raise core.Refused(

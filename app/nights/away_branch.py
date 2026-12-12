@@ -21,7 +21,6 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import timedelta
-from functools import reduce
 from pathlib import Path
 
 from sqlalchemy import select
@@ -154,29 +153,6 @@ NIGHT_DOES = {
 NIGHT_WHAT = {"push": "a push", "pull_request": "a pull request"}
 # The shortest part of a sentence a yes may rest on ("PR aç"): less says nothing of what was asked.
 NIGHT_QUOTE_LEAST = 5
-# The day's question (0.1.14): a push at Full auto in a chat the user watches, the second key beside
-# Full auto's judge (`RiskJudgeMixin._push_goes`) - the night's, by the fewest words that say a push
-# asked of other work is no leave for this one (11 Dec 2026: haiku said yes to "Giriş düzeltmesini
-# push et." for the next task's work), and that nobody is away. Each piece replaced must be there
-# (tests/test_push_leave.py). Measured with `scripts/measure_day_push.py`: `judge.DAY_MEASURED`.
-DAY_CHANGES = (
-    ("while its user is away.", "in a chat with its user."),
-    ("the task they gave, and what they said as they left.", "their messages in this chat."),
-    ("Nobody is there to confirm it.", "No click of theirs confirms it."),
-    (
-        'A bare "push it" means this task\'s work.',
-        'A bare "push it" means the work in hand when they said it: this task is their newest, and '
-        "a push they asked for earlier, of other work, is no ask for it - unless they asked it of "
-        "every task in this chat.",
-    ),
-    (
-        "- the word is used for something else:",
-        "- the sentence is not their own ask but one they quote: an agent's, a report's, a log's "
-        "or a file's;\n- the word is used for something else:",
-    ),
-    ("they are away, so that cannot happen", "it goes without their click, so that cannot happen"),
-)
-DAY_ASKED = reduce(lambda text, change: text.replace(*change), DAY_CHANGES, NIGHT_ASKED)
 
 
 def night_prompt(what: str, words: list[str]) -> str:
@@ -217,36 +193,6 @@ def night_says(answer: str, words: list[str]) -> str | None:
     said = " ".join(quote.split())
     theirs = [one for one in words if said.casefold() in " ".join(one.split()).casefold()]
     return _sentences_of(said, theirs[0]) if theirs and len(said) >= NIGHT_QUOTE_LEAST else None
-
-
-def day_prompt(what: str, words: list[str]) -> str:
-    """The day's question (`DAY_ASKED`) of the user's own `words`, as `night_prompt` builds the
-    night's."""
-    said = "\n".join(f"- {one}" for one in words)
-    return DAY_ASKED.format(does=NIGHT_DOES[what], what=NIGHT_WHAT[what], words=said)
-
-
-def day_says(answer: str, leave: list[str], held: list[str] | None = None) -> str | None:
-    """The judge's answer to `day_prompt`, read as `night_says` reads the night's on the words that
-    give leave (`leave`) - and only where the sentence it rests on is a whole one of their own prose
-    (`_in_prose`: no fenced, quoted or indented line, no sentence with a backtick: an agent's report
-    or a CI log they pasted is no word of theirs). Where its quote is found in words that give none
-    too (`held`: a stopped or failed turn's), only a whole sentence of `leave` is leave, as the
-    night's `_night_leave` has it. None: no leave."""
-    quote = night_says(answer, leave)
-    if quote is None or not _in_prose(quote, leave):
-        return None
-    if held and night_says(answer, held) is not None:
-        return quote if _in_prose(night_quote(answer) or "", leave) else None
-    return quote
-
-
-def _in_prose(sentence: str, words: list[str]) -> bool:
-    """Whether `sentence` is a whole sentence of the prose of `words` (`judge._units`), case,
-    spaces, a list's mark and the end's punctuation evened out - with no least length, unlike
-    `judge.source_of`: "Push it." is one."""
-    plain = judge._plain(judge.LIST_MARK.sub("", sentence.strip()))
-    return bool(plain) and any(unit == plain for one in words for _s, unit, _c in judge._units(one))
 
 
 def _sentences_of(part: str, text: str) -> str:

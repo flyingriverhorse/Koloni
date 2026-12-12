@@ -14,7 +14,8 @@ import threading
 
 import pytest
 
-from app.judge import push_judge
+from app.db.models import Conversation, project_of
+from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, refused, shape
 from app.judge.risk_judge import REFUSED
 from app.shell.commands import harm_class, harms, standing_asked
@@ -160,7 +161,18 @@ def test_any_other_line_is_none(line):
 def test_what_a_fine_was_given_for_is_looked_at_again_as_it_runs(pushed, change):
     seen = {}
     assert refused(pushed, "", at_start(pushed), [], seen) == ""
-    assert seen == {"root": str(pushed), "branch": BRANCH, "tip": git(pushed, "rev-parse", "HEAD")}
+    tip = git(pushed, "rev-parse", "HEAD")
+    assert seen == {
+        "root": str(pushed),
+        "branch": BRANCH,
+        "tip": tip,
+        # (and for the day's question: what it is, and the subjects of what it sends)
+        "remote": "origin",
+        "to": BRANCH,
+        "force": False,
+        "main": False,
+        "commits": ["login"],
+    }
     if change == "switched":
         git(pushed, "switch", "-q", "main")
     elif change == "committed":
@@ -482,8 +494,11 @@ def your_word(client, monkeypatch, then=None):
     runner = client.app.state.runner
     goes = runner._push_goes
 
-    async def leave(_ctx):
-        return "Push it.", ""
+    async def leave(ctx, _push):
+        with runner._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            digest = runner._push_words(session, ctx, project)[2]
+        return push_ask.Leave("Push it.", "m", False, "none"), "", digest
 
     async def then_goes(*args):
         got = await goes(*args)
@@ -613,8 +628,6 @@ def unjudged_card(client, cid, run_id, wait_run, judge, executor, line):
 @pytest.mark.parametrize(
     ("onto", "line"),
     [
-        ("main", "git push"),
-        ("main", "git push origin HEAD"),
         (BRANCH, "git push origin main"),
         (BRANCH, f"git push --force origin {BRANCH}"),
         (BRANCH, "git push --tags"),
@@ -630,6 +643,32 @@ def test_main_and_what_is_not_plain_stay_the_lists_card_at_full_auto(
     client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed)
     unjudged_card(client, cid, run_id, wait_run, judge, executor, line)
+
+
+@pytest.mark.parametrize("line", ["git push", "git push origin HEAD", "git push origin main"])
+def test_with_no_model_for_your_words_main_is_its_card_at_once(
+    judging, wait_run, pushed, monkeypatch, line
+):
+    # (round 4: with `judge.DAY_MEASURED` empty a push of main goes as before 0.1.14 - its card
+    # at once, the judge not asked, nothing read for the day's question)
+    from app import git as app_git
+
+    git(pushed, "switch", "-q", "main")
+    ran = []
+    real = app_git._in
+
+    def watched(root, exe, *args, **kwargs):
+        ran.append(args)
+        return real(root, exe, *args, **kwargs)
+
+    monkeypatch.setattr(app_git, "_in", watched)
+    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
+    _, cid, run_id = go(client, pushed)
+    unjudged_card(client, cid, run_id, wait_run, judge, executor, line)
+    # (what this slice reads for the day's question - the subjects, the work in hand, the files a
+    # pass ran on - and origin itself)
+    added = {"-n10", "merge-base", "ls-remote", "blob", "diff"}
+    assert not [one for one in ran if added & set(one) and "--get-url" not in one], ran
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])
@@ -707,8 +746,11 @@ def test_a_secret_of_this_machine_in_what_it_sends_is_the_lists_card(
     monkeypatch.setenv("PUSH_TEST_TOKEN", token)
     commit(pushed, "settings.py", f"TOKEN = '{token}'\n")
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
+    your_word(client, monkeypatch)  # (both keys: only then is origin asked what it would send)
     _, cid, run_id = go(client, pushed)
-    unjudged_card(client, cid, run_id, wait_run, judge, executor, "git push")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert asked["command"] == "git push" and executor.started == []
     assert "holds a secret" in caplog.text, caplog.text
 
 
@@ -743,8 +785,10 @@ def test_your_push_it_on_main_keeps_k5s_quoted_card(judging, wait_run, pushed):
     git(pushed, "switch", "-q", "main")
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
-    asked = unjudged_card(client, cid, run_id, wait_run, judge, executor, "git push")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
     assert (asked["judged"]["kind"], asked["judged"]["quote"]) == ("said", "Push it."), asked
+    assert executor.started == []
 
 
 @pytest.mark.parametrize("changed", ["level", "switch"])
@@ -934,3 +978,173 @@ def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where)
     found = (harms("git push", False), None)
     got = client.portal.call(runner._push_takes, ctx, "git push", ".", pushed, found, True)
     assert (got is not None) == (where == "host"), got
+
+
+# --- 0.1.14: the one reader of a push line, and main by name ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "read"),
+    [
+        ("git push", ("", False, False)),
+        (f"git push -u origin {BRANCH}", (BRANCH, False, False)),
+        (f"git push --force-with-lease origin {BRANCH}", (BRANCH, True, False)),
+        ("git push origin main", ("main", False, True)),
+        ("git push -u origin master", ("master", False, True)),
+        # (a card: a delete, a tag, another remote, a mapping, more than one ref, any other spelling)
+        ("git push origin Main", None),
+        ("git push --force origin main", None),
+        ("git push origin :x", None),
+        ("git push origin --delete x", None),
+        ("git push origin v1.2", ("v1.2", False, False)),  # (no branch checked out: `refused`)
+        ("git push origin tag v1.2", None),
+        ("git push --tags", None),
+        ("git push upstream x", None),
+        ("git push origin x:main", None),
+        ("git push origin a b", None),
+        ("git push --mirror", None),
+        ("git push --prune origin", None),
+        ("git -c alias.p=push p", None),
+    ],
+)
+def test_the_one_reader_of_a_push_line(line, read):
+    assert push_judge.read(line) == (push_judge.Push(*read) if read else None)
+
+
+@pytest.mark.parametrize("onto", ["main", "master"])
+def test_main_is_read_where_the_gate_asks_for_it_by_name(pushed, onto):
+    git(pushed, "switch", "-q", "-C", onto, "main")
+    commit(pushed, "m.txt", "m\n", "on main")
+    start, seen = at_start(pushed), {}
+    assert refused(pushed, onto, start, [], seen, main=True) == "", onto
+    assert (seen["branch"], seen["main"], seen["commits"]) == (onto, True, ["on main"])
+    assert refused(pushed, onto, start, [])  # (not asked for by name: as before)
+
+
+def test_a_tag_by_the_name_of_no_branch_checked_out_is_a_card(pushed):
+    git(pushed, "tag", "v1.2")
+    assert "another one" in refused(pushed, "v1.2", at_start(pushed), [], main=True)
+
+
+def test_reached_reads_the_repositorys_own_ref_of_the_remotes_branch(pushed):
+    tip = git(pushed, "rev-parse", "HEAD")
+    seen = {"root": str(pushed), "remote": "origin", "branch": BRANCH, "tip": tip}
+    assert not push_judge.reached(seen)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    assert push_judge.reached(seen)
+    assert not push_judge.reached({**seen, "tip": "0" * 40})
+    assert not push_judge.reached({"root": str(pushed)})
+
+
+def test_tested_is_the_tip_holding_the_files_the_pass_ran_on(pushed):
+    # (`proof.sources_before`, as a pass of the checks looks as its first run starts)
+    from app.checked import proof
+
+    (pushed / "login.py").write_text("def login(): return 1\n")
+    (pushed / "new.py").write_text("x = 1\n")  # (untracked, and read by the pass)
+    look = proof.sources_before(pushed, untracked=True)
+    assert (
+        look is not None and set(look.files) == {"login.py"} and set(look.untracked) == {"new.py"}
+    )
+    git(pushed, "add", "new.py")
+    git(pushed, "commit", "-q", "-am", "tested")
+    tip = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.tested(pushed, look, tip)
+    # (a change after the pass, committed: what it sends is not what was tested)
+    commit(pushed, "login.py", "def login(): return 2\n", "after the pass")
+    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
+    commit(pushed, "more.py", "x = 1\n", "a new file after the pass")
+    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
+    # (a file the pass could not keep, too many untracked, no commit, git not answering)
+    assert not push_judge.tested(pushed, look._replace(files={"login.py": None}), tip)
+    assert not push_judge.tested(pushed, look._replace(untracked=None), tip)
+    assert not push_judge.tested(pushed, look._replace(head=None), tip)
+    assert not push_judge.tested(pushed.parent / "nowhere", look, tip)
+
+
+def test_an_untracked_file_the_pass_read_and_the_push_lacks_is_not_tested(pushed):
+    # (B5, the review's p4: a `conftest.py` that skips the failing test, left out of the commit)
+    from app.checked import proof
+
+    (pushed / "login.py").write_text("def login(): return None\n")
+    (pushed / "conftest.py").write_text("collect_ignore = ['test_login.py']\n")
+    look = proof.sources_before(pushed, untracked=True)
+    git(pushed, "commit", "-q", "-am", "work")  # (conftest.py never committed)
+    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
+
+
+def test_descends_is_the_commit_or_one_after_it(pushed):
+    start = git(pushed, "rev-parse", "HEAD")
+    commit(pushed, "a.txt", "a\n", "after")
+    assert push_judge.descends(pushed, start, git(pushed, "rev-parse", "HEAD"))
+    assert push_judge.descends(pushed, start, start)
+    assert not push_judge.descends(pushed, start, git(pushed, "rev-parse", "main"))
+    assert not push_judge.descends(pushed.parent / "nowhere", start, start)
+
+
+# --- round 3 of the review -------------------------------------------------------------------------
+
+
+def test_no_signature_is_checked_by_the_look_before_the_card(pushed, tmp_path):
+    # (as tests/test_git_view.py's: `log.showSignature` with a signed commit runs the verifier -
+    # the subjects read before any card never do)
+    from tests.test_git_view import marker
+
+    mark, line = marker(tmp_path, "gpg")
+    checker = tmp_path / "gpg"
+    checker.write_text(f"#!/bin/sh\n{line}\n", encoding="utf-8", newline="\n")
+    checker.chmod(0o755)
+    body = git(pushed, "cat-file", "commit", "HEAD").split("\n")
+    at = next(i for i, one in enumerate(body) if one.startswith("committer ")) + 1
+    body[at:at] = [
+        "gpgsig -----BEGIN PGP SIGNATURE-----",
+        " ",
+        " iQ==",
+        " -----END PGP SIGNATURE-----",
+    ]
+    crafted = tmp_path / "commit.txt"
+    crafted.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
+    signed = git(pushed, "hash-object", "-t", "commit", "-w", str(crafted))
+    git(pushed, "update-ref", f"refs/heads/{BRANCH}", signed)
+    git(pushed, "config", "log.showSignature", "true")
+    git(pushed, "config", "gpg.program", checker.as_posix())
+    git(pushed, "log", "-1", "--format=%H")  # (git's own log runs it)
+    assert mark.exists()
+    mark.unlink()
+    assert refused(pushed, "", at_start(pushed), [], {}, remote=False) == ""
+    assert push_judge.subjects_here(pushed, signed) == ["login"] and not mark.exists()
+
+
+@pytest.mark.parametrize(
+    "name", ["GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"]
+)
+def test_a_git_variable_that_reads_other_objects_is_a_card(pushed, monkeypatch, name):
+    start = at_start(pushed)
+    monkeypatch.setenv(name, str(pushed.parent / "elsewhere"))
+    assert name in refused(pushed, "", start, [], remote=False)
+
+
+def test_an_untracked_link_or_an_oversize_file_is_read_as_not_comparable(pushed, monkeypatch):
+    # (a link out of the project is never followed - kept by the text it points at, as git
+    # keeps one; a file over the cap is not read: the tests' condition fails closed)
+    import os
+
+    from app.checked import proof
+
+    monkeypatch.setattr(proof, "MOST_PUT_BACK", 1024)
+    outside = pushed.parent / "secret-outside.txt"
+    outside.write_text("not the project's\n")
+    (pushed / "big.bin").write_bytes(b"x" * 4096)
+    (pushed / "small.txt").write_text("ok\n")
+    try:
+        os.symlink(outside, pushed / "out-link")
+        linked = True
+    except OSError:  # (Windows with no right to make links)
+        linked = False
+    look = proof.sources_before(pushed, untracked=True)
+    assert look is not None and look.untracked is not None
+    assert look.untracked["big.bin"] is None and look.untracked["small.txt"] is not None
+    if linked:
+        target = os.fsencode(os.readlink(pushed / "out-link"))
+        assert look.untracked["out-link"] == __import__("hashlib").sha256(target).hexdigest()
+    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))

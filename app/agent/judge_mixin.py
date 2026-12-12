@@ -25,11 +25,14 @@ from sqlalchemy import literal_column, select
 
 from app import git, judge
 from app import memory as kept
+from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.agent.push_words import NO_LEAVE
+from app.checked import checks_now
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.db.settings_models import app_settings
-from app.judge import risk_judge
+from app.judge import push_ask, push_judge, risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
@@ -58,7 +61,7 @@ def _names_git(command: str) -> bool:
 # are no leave - stopped (Stop), failed, or cut off by a restart. They are read as any word of the
 # user's (a "don't" there holds back as ever), but a yes or a run never rests on them alone
 # (`_given_leave`; the night's `_judge_reads`).
-NO_LEAVE = ("failed", "cancelled", "interrupted")
+# (`push_words`' own, which the day's push question reads by)
 
 
 def _given_leave(
@@ -109,8 +112,14 @@ def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
 
 
 # Why a push Full auto's judge called fine waits on its card all the same (`_push_leave`): the
-# second key is missing - asked, and no sentence of the user's asks for it...
-PUSH_NO_SENTENCE = "KOLONİ's judge found no sentence of yours asking for this push"
+# second key is missing - asked, and no sentence of the user's asks for it (or why the one it
+# found is none: `push_ask.says`)...
+PUSH_NO_SENTENCE = push_ask.NO_SENTENCE
+# ...their sentence asks for it once the tests pass, and no green run of this work is on record...
+PUSH_NOT_GREEN = (
+    "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work "
+    "with nothing changed since"
+)
 # ...not asked...
 PUSH_NOT_ASKED = "KOLONİ's judge was not asked whether your words ask for this push: {why}"
 DAY_NOT_MEASURED = "no judge model is measured for that question yet"
@@ -119,6 +128,7 @@ DAY_NOT_YOURS = "this turn is not one you started"
 DAY_NO_ROOM = "the turn is past its token limit, or its model's provider has no room"
 # ...or no answer it could read.
 PUSH_NO_ANSWER = "KOLONİ's judge did not answer whether your words ask for this push"
+PUSH_UNREAD = push_ask.UNREAD
 
 
 # Said once in the chat when the check stands aside for the rest of a turn (`_judgement`).
@@ -500,21 +510,28 @@ class JudgeMixin:
             .limit(judge.MOST_MESSAGES)
         ).all()
 
-    async def _push_leave(self: "AgentRunner", ctx: Ctx) -> tuple[str, str]:
+    async def _push_leave(
+        self: "AgentRunner", ctx: Ctx, push: dict
+    ) -> tuple[push_ask.Leave | None, str, str]:
         """A push's second key at Full auto (`RiskJudgeMixin._push_goes`): the sentence of the
-        user's own messages of this chat that asks for this push, as the day's question finds it
-        (`away_branch.day_prompt`, one request of the judge's model as the night's is asked,
-        `_judge_said`) and KOLONİ finds it theirs (`away_branch.day_says`: a whole sentence of their
-        prose, in a turn that gives leave) - ("", why) where there is none: the judge model not
-        measured for the question (`judge.DAY_MEASURED`, `_judge_model`'s `day`), the turn past its
-        token limit or no room on its provider, their words longer than it reads whole (never
-        cut: a "don't" may stand past the cut), no answer it can read, a yes on words not theirs,
-        or their words changed while it read them (`_words_still`) - and first of all a turn that is
-        not the user's own (`Run.by_user`, as `_said_so` reads it: a To-do task's, a recipe's, the
-        Scout's, a job's, one KOLONİ went on with never asks it)."""
+        user's own typed words in this chat that asks for this very push (`push`: what
+        `_push_takes` looked at - its branch, remote, kind and commits), as the day's question
+        finds it (`push_ask.prompt`, one request of the judge's model as the night's is asked,
+        `_judge_said`) and KOLONİ reads its strict answer (`push_ask.says`: a whole sentence of
+        their prose, in a turn that gives leave, not negated nor taken back, bound to this turn
+        and the branch in hand or a standing word naming it, and for a force push or one to main
+        naming that) - with the digest of their words it was asked on (the caller looks at them
+        again after its last look at the repository: `_words_still`). (None, why, "") where there
+        is none: first of all a turn that is not the user's own (`Run.by_user`, as `_said_so`
+        reads it: a To-do task's, a recipe's, the Scout's, a job's, one KOLONİ went on with never
+        asks it), the judge model not measured for the question (`judge.DAY_MEASURED`,
+        `_judge_model`'s `day`), the turn past its token limit or no room on its provider, their
+        words longer than it reads whole (never cut: a "don't" may stand past the cut), no answer
+        or one it cannot read, a yes the reader does not take, or a condition of the tests with
+        no green run of this work since its last change (`_tests_green`)."""
         with self._factory() as session:
             if not session.get_one(Run, ctx.run_id).by_user:
-                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS)
+                return None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), ""
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
             asks = (
@@ -523,24 +540,83 @@ class JudgeMixin:
                 else None
             )
             if project is None or asks is None:
-                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
-            texts, digest, leave = self._words_read(session, ctx, project, gate=True)
-            shown = [raw.hidden(one) for one, _ in self._users_messages(session, ctx.cid)]
-            if sum(len(one) for one in shown if one.strip()) > judge.MOST_CHARS:
-                return "", PUSH_NOT_ASKED.format(why=DAY_TOO_LONG)
-            if not leave:
-                return "", PUSH_NO_SENTENCE
+                return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
+            words, back, digest = self._push_words(session, ctx, project)
+            if sum(len(one) for one in (*(word.text for word in words), *back)) > judge.MOST_CHARS:
+                return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
+            if not any(one.leave for one in words):
+                return None, PUSH_NO_SENTENCE, ""
             if (picked := asks()) is None:
-                return "", PUSH_NOT_ASKED.format(why=DAY_NO_ROOM)
-        words = texts["message"]
-        said = await self._judge_said(ctx, *picked, away_branch.day_prompt("push", words))
+                return None, PUSH_NOT_ASKED.format(why=DAY_NO_ROOM), ""
+        start = self._git_at.get(ctx.run_id) or {}
+        # (a bare "push it" of this turn means the work in hand: the branch the turn began on, or
+        # one made in it, at the commit it began on or one after it - never another branch's
+        # checked out meanwhile; any other the sentence names)
+        root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
+        head = start.get("head") or ""
+        own = branch == start.get("branch") or branch not in start.get("names", [branch])
+        in_hand = (
+            bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
+        )
+        # (the commits' subjects, read only now a model is asked: an agent's words, masked as its
+        # stored messages are)
+        subjects = await asyncio.to_thread(push_judge.subjects_here, root, tip)
+        commits = [raw.hidden(one) for one in subjects]
+        described = {**push, "commits": commits, "in_hand": in_hand}
+        asked = push_ask.prompt(described, [one.text for one in words], back)
+        said = await self._judge_said(ctx, *picked, asked)
         if said is None:
-            return "", PUSH_NO_ANSWER
-        held = [one for one in words if one not in leave]
-        quote = away_branch.day_says(said, leave, held)
-        if quote is None or not self._words_still(ctx, digest, gate=True):
-            return "", PUSH_NO_SENTENCE
-        return quote, ""
+            return None, PUSH_NO_ANSWER, ""
+        leave, why = push_ask.says(said, described, words, set(start.get("pushed_on") or ()))
+        if leave is None:
+            return None, why, ""
+        if leave.condition == "tests" and not await self._tests_green(ctx, push):
+            return None, PUSH_NOT_GREEN, ""
+        return leave, "", digest
+
+    def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether a model may be asked the day's push question in `ctx`'s turn: one measured for
+        it (`judge.DAY_MEASURED`) as `_judge_model`'s `day` picks it. With none, a push goes the
+        way it went before 0.1.14 - nothing more is read, run or asked for it."""
+        if not judge.DAY_MEASURED:
+            return False
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            return project is not None and (
+                self._judge_model(session, ctx, conversation, project, day=True) is not None
+            )
+
+    def _push_words(
+        self: "AgentRunner", session, ctx: Ctx, project: Project
+    ) -> tuple[list[push_ask.Word], list[str], str]:
+        """What the day's question reads (`push_words`: what the user typed, and their words that
+        can only take an ask back) and one digest of it all with the preferences and rules a judge
+        reads (`_words_read`) - looked at again after the last look at the repository
+        (`_push_words_still`)."""
+        also = self._words_read(session, ctx, project, gate=True)[1]
+        words = push_words.typed_words(session, ctx.cid, ctx.run_id)
+        back = push_words.take_back_words(session, ctx.cid)
+        return words, back, push_words.digest(words, back, also)
+
+    def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
+        """Whether what the day's question read is still what it was (`_push_words`): a "don't"
+        typed, answered or told while it read stops the push. False with no project."""
+        with self._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            return project is not None and self._push_words(session, ctx, project)[2] == digest
+
+    async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
+        """Whether the work a push sends was tested green, as Checked has it - never a model's
+        word: this turn's newest run_checks answer, as it was given (`Proof.answered`: its
+        send-back and the Reviewer's hold in), is green, and the commit it sends holds the very
+        files its pass ran on, untracked ones too (`push_judge.tested`, by the pass's look).
+        No such answer this turn, or one with no look: not green."""
+        held = self._proofs.get(ctx.run_id)
+        verdict, look = held.answered if held is not None and held.answered else ("", None)
+        if verdict != checks_now.GREEN or look is None:
+            return False
+        return await asyncio.to_thread(push_judge.tested, Path(push["root"]), look, push["tip"])
 
     async def _judge_asks(
         self: "AgentRunner",

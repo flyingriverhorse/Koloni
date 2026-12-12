@@ -248,6 +248,9 @@ class Proof:
     asked_call: str | None = None
     asked_runs: int = 0
     gated: bool = False
+    # run_checks' newest answer as it gave it (the verdict, send-back and Reviewer's hold in) and
+    # its pass's look: what a push's "when the tests pass" goes by (`JudgeMixin._tests_green`).
+    answered: tuple[str, proof.Before | None] | None = None
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
@@ -1041,9 +1044,8 @@ class ProofMixin:
             run, code, output, ended, said, given["seconds"] or longest or 0, longest
         ), output
 
-    @staticmethod
     async def _sources_now(
-        ctx: Ctx, held: Proof, copy
+        self: "AgentRunner", ctx: Ctx, held: Proof, copy
     ) -> tuple[proof.Before | None, datetime] | None:
         """The project's tracked files as they are as the pass's first run of KOLONİ's starts, and
         when - what changed while its runs went on is said after each (`_changed_said`). Only in
@@ -1052,7 +1054,11 @@ class ProofMixin:
         if copy is not None or held.place is not None:
             return None
         if held.look is None:
-            held.look = (await asyncio.to_thread(proof.sources_before, Path(ctx.folder)), now())
+            loose = self._day_eligible(ctx)  # (untracked files' digests: only for that question)
+            held.look = (
+                await asyncio.to_thread(proof.sources_before, Path(ctx.folder), loose),
+                now(),
+            )
         return held.look
 
     async def _changed_said(

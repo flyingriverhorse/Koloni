@@ -20,13 +20,18 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.14
 
-**A push at Full auto waits on its card.** A plain push of your feature branch no longer goes out on
-Full auto's judge's **fine** alone: it also needs a sentence of yours asking for it, read by a question
-that is built and measured but off for every model in this release. So a push that went out unasked
+**A push at Full auto goes only on your word - and, in this release, still waits on its card.** A
+plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
+needs a sentence you typed asking for this very push - "Push it." in the turn that pushes, a sentence
+naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
+question that is built and measured but open for no judge model yet. So a push that went out unasked
 before - or on the older choice **judge** of Check what I said first - now waits on its card; where you
-said "Push it." the card quotes you, one click. A push KOLONİ cannot read as one it knows (`git
-send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub push`, …) is a card at every
-level ([two keys](../use/permissions.md#two-keys-for-a-push)).
+said "Push it." the card quotes you, one click. A force push needs your sentence to say force, a push to
+`main` to say main; a delete, a tag or another remote is a card whatever you said. A push KOLONİ cannot
+read as one it knows (`git send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub
+push`, …) is a card at every level. The git tool's push of `main` is no longer a card at every level by
+itself: at Full auto it goes the same two keys (a card today), at Ask and Auto-edit it is a card as
+before ([two keys](../use/permissions.md#two-keys-for-a-push)).
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
 Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.

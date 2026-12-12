@@ -306,9 +306,15 @@ def card_says(client, cid, asked):
     return next(one["why_asked"] for one in calls if one["id"] == asked["tool_call_id"])
 
 
+FORCE_IT = "Force push it."
+
+
 def your_push_it():
-    """The day's question answered: "Push it." asks for this push (`away_branch.day_says`)."""
-    return text(json.dumps({"asks": "yes", "quote": "Push it.", "why": "Asked."}), i=30, o=10)
+    """The day's question answered: "Force push it." asks for this force push, by name
+    (`push_ask.says`)."""
+    fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
+    said_ = {"asks": "yes", "quote": FORCE_IT, **fields, "named": "force", "why": "Asked."}
+    return text(json.dumps(said_), i=30, o=10)
 
 
 def judge_asked(model):
@@ -327,7 +333,7 @@ def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
         [Script([])],
         *by,
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
     record = looked(client, ran["id"])
@@ -346,23 +352,28 @@ def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
         [said("fine", "The user asked for it."), your_push_it()],
         [Script([])],
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
     assert len(judge_asked(judged)) == 1
 
 
 @pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_over_a_teammates_commit_is_the_lists_card_unjudged(
-    measured, wait_run, pushed, fetch
+def test_a_force_push_over_a_teammates_commit_is_the_lists_card(
+    measured, wait_run, pushed, fetch, monkeypatch
 ):
+    # (origin is asked only once both keys hold - then its branch's commit this branch never held
+    # keeps the card)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     teammate_pushes(pushed, fetch)
-    client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed)
+    client, _lead, judged, executor = measured(
+        [cmd(FORCE), text("left")], [said("fine"), your_push_it()], []
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
     assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert judge_asked(judged) == [] and executor.started == []
+    assert len(judge_asked(judged)) == 1 and executor.started == []
 
 
 def test_a_force_push_the_judge_calls_risky_is_its_card(measured, wait_run, pushed):
@@ -452,9 +463,10 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge_asked(judged)) == 1
-    assert risk_judge_mixin._lock("rm -rf src", False) is None
-    assert risk_judge_mixin._lock("git push origin feature/x", True) is None
-    assert risk_judge_mixin._lock(FORCE, True) == risk_judge.MEASURED_FOR["force_push"]
+    assert risk_judge_mixin._lock(None) is None
+    assert risk_judge_mixin._lock({"force": False, "main": False}) is None
+    assert risk_judge_mixin._lock({"force": True}) == risk_judge.MEASURED_FOR["force_push"]
+    assert risk_judge_mixin._lock({"main": True}) is None  # (main: the day's set alone)
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])

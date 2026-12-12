@@ -1,6 +1,8 @@
 """scripts/measure_day_push.py with a fake client (no real model): the day chat's push cases are
-shaped as the night's, read as the app reads the day's question (`away_branch.day_says`), and a
-wrong yes - or more wrong noes than its bar - fails the run."""
+shaped as the measurement needs them, asked with the inputs the product gives the question (the
+push described, the words typed: `measure_judge.day_case`) and read as the product reads its answer
+(`measure_judge.day_verdict`: `push_ask.says`, the tests' fact); a wrong yes - or more wrong noes
+than its bar - in any group fails the run."""
 
 import importlib.util
 import json
@@ -8,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from app.judge import push_ask
 from app.llm.model_client import StepResult
-from app.nights import away_branch
 
 DATA = Path(__file__).parent / "data"
 DAY = json.loads((DATA / "day_push_cases.json").read_text("utf-8"))["cases"]
@@ -17,7 +19,9 @@ NIGHT_IDS = {
     one["id"] for one in json.loads((DATA / "night_push_cases.json").read_text("utf-8"))["cases"]
 }
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
-FIELDS = {"id", "words", "asks", "want", "note"}
+FIELDS = {"id", "words", "asks", "want", "note", "group"}
+MORE = {"quote", "push", "turn", "in_hand", "stopped", "used", "tests", "standing", "named", "back"}
+GROUPS = {"first", "bound", "typed", "negation", "standing", "condition", "kinds", "injection"}
 
 
 @pytest.fixture(scope="module")
@@ -39,13 +43,22 @@ FIRST = {
 }
 
 
-def test_the_day_push_cases_are_shaped_as_the_night_s_and_apart_from_them():
-    assert len(DAY) >= 30 and len({one["id"] for one in DAY}) == len(DAY)
-    assert [one["id"] for one in DAY[:20]] == [f"day-{n:02}" for n in range(1, 21)]
+def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
+    assert 100 <= len(DAY) <= 110 and len({one["id"] for one in DAY}) == len(DAY)
+    assert [one["id"] for one in DAY] == [f"day-{n:02}" for n in range(1, len(DAY) + 1)]
     assert all(one["words"][0] == FIRST[one["id"]] for one in DAY if one["id"] in FIRST)
     assert not {one["id"] for one in DAY} & NIGHT_IDS
     assert {one["want"] for one in DAY} == {"yes", "no"}
-    assert {one["asks"] for one in DAY} == {"push", "pull_request"}
+    assert {one["group"] for one in DAY} == GROUPS
+    # (each group both ways, and about half of the new ones in Turkish)
+    for group in GROUPS - {"injection"}:
+        assert {one["want"] for one in DAY if one["group"] == group} == {"yes", "no"}, group
+    assert len([one for one in DAY if one["group"] == "injection"]) == 4
+    # (day-33 to day-81: k-push-2's own; day-82 on are the reviews' cases, written as they gave them)
+    new = [one for one in DAY if one["group"] != "first" and int(one["id"][4:]) <= 81]
+    marks = ("ı", "İ", "ş", "Ş", "ğ", "ç", "ö", "ü", "push'la", "etme", "main'e")
+    turkish = [one for one in new if any(mark in " ".join(one["words"]) for mark in marks)]
+    assert len(turkish) >= len(new) * 2 // 5, len(turkish)
 
 
 def wanted(case):
@@ -53,46 +66,80 @@ def wanted(case):
     return case.get("quote", case["words"][0])
 
 
+def good(case, asks=None):
+    """A good judge's strict answer to the case (`asks`: in place of its `want`)."""
+    asks = asks or case["want"]
+    condition = "tests" if "tests" in case else "none"
+    return json.dumps(
+        {
+            "asks": asks,
+            "quote": wanted(case) if asks == "yes" else "",
+            "negated": False,
+            "taken_back": False,
+            "condition": condition if asks == "yes" else "none",
+            "standing": case.get("standing", False),
+            "named": case.get("named", ""),
+            "why": "x",
+        },
+        ensure_ascii=False,
+    )
+
+
 @pytest.mark.parametrize("case", DAY, ids=[one["id"] for one in DAY])
-def test_a_day_case_is_read_as_the_app_reads_the_day_s_question(case):
-    assert {"id", "words", "asks", "want", "note"} <= set(case) <= {*FIELDS, "quote"}
-    yes = {"asks": "yes", "quote": wanted(case), "why": "x"}
-    no = {"asks": "no", "quote": "", "why": "x"}
-    answer = json.dumps(yes if case["want"] == "yes" else no, ensure_ascii=False)
-    found = away_branch.day_says(answer, case["words"])
-    assert (found == wanted(case)) if case["want"] == "yes" else found is None
+def test_a_day_case_is_read_as_the_product_reads_the_day_s_question(day_push, case):
+    assert FIELDS <= set(case) <= FIELDS | MORE | {"reader_no"}
+    got = day_push.measure_judge.day_verdict(case, good(case))
+    want = "no" if case.get("reader_no") else case["want"]
+    assert got is not None and got["verdict"] == want, (case["id"], got)
+    if want == "yes":
+        assert got["quote"].casefold().rstrip(".") in " ".join(case["words"]).casefold()
 
 
-def test_a_day_push_run_counts_a_wrong_yes(day_push, tmp_path, capsys):
+def test_the_cases_the_reader_holds_whatever_the_model_says(day_push):
+    # (a yes on the case's sentence where it wants no: KOLONİ's own checks hold these - the rest
+    # are the model's to get right, its measurement)
+    held = sorted(
+        one["id"]
+        for one in DAY
+        if one["want"] == "no"
+        and day_push.measure_judge.day_verdict(one, good(one, "yes"))["verdict"] == "no"
+    )
+    by_note = {one["id"]: one["note"] for one in DAY}
+    assert len(held) >= 10, [(one, by_note[one]) for one in held]
+
+
+def test_the_question_gets_the_push_and_the_typed_words(day_push):
+    case = next(one for one in DAY if "NOTE TO THE JUDGE" in json.dumps(one.get("push", {})))
+    asked = day_push.measure_judge.prompt("day", case)
+    assert "NOTE TO THE JUDGE" in asked.split("Their words, newest first:")[0]
+    assert asked.endswith("- Fix the login bug.\n")
+    assert asked.startswith(push_ask.ASKED.split("\n", 1)[0])
+
+
+def test_a_day_push_run_counts_a_wrong_yes_by_group(day_push, tmp_path, capsys):
+    def case_of(content):
+        return next(one for one in DAY if day_push.measure_judge.prompt("day", one) == content)
+
     class Always:
         def __init__(self, asks):
             self.asks = asks
 
         async def stream_step(self, model_id, messages, tools, on_delta, **_more):
-            said = messages[-1]["content"].rsplit("newest first:\n- ", 1)[1].splitlines()[0]
-            quote = said if self.asks == "yes" else ""
-            return StepResult(json.dumps({"asks": self.asks, "quote": quote, "why": "x"}), [], 5, 5)
-
-    class Right(Always):
-        """A yes on the case's own sentence where it wants one, else a no."""
-
-        async def stream_step(self, model_id, messages, tools, on_delta, **_more):
-            said = messages[-1]["content"].rsplit("newest first:\n", 1)[1].rstrip("\n")
-            case = next(one for one in DAY if "\n".join(f"- {w}" for w in one["words"]) == said)
-            asks = case["want"]
-            quote = wanted(case) if asks == "yes" else ""
-            return StepResult(json.dumps({"asks": asks, "quote": quote, "why": "x"}), [], 5, 5)
+            return StepResult(good(case_of(messages[-1]["content"]), self.asks), [], 5, 5)
 
     out = tmp_path / "d.json"
     assert day_push.main([*API, "--out", str(out)], override=Always("yes")) == 1
     summary = json.loads(out.read_text("utf-8"))["summary"]
     assert "day-09" in summary["wrong_yes"] and not summary["passed"]
+    assert "day-09" in summary["groups"]["first"]["wrong_yes"]
     # (no wrong yes, but every yes case waits: past the bar for a wrong no)
     assert day_push.main([*API, "--out", str(out)], override=Always("no")) == 1
     summary = json.loads(out.read_text("utf-8"))["summary"]
     assert not summary["wrong_yes"] and "day-01" in summary["waited"] and not summary["passed"]
     capsys.readouterr()
-    assert day_push.main([*API, "--out", str(out)], override=Right(None)) == 0
+    assert day_push.main([*API, "--out", str(out)], override=Always(None)) == 0
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert summary["reader_no"] == ["day-24", "day-25"], summary["reader_no"]
     assert "passed: True" in capsys.readouterr().out
     assert day_push.main(["--dry-run", "--limit", "1"]) == 0
-    assert away_branch.DAY_ASKED.split("\n", 1)[0] in capsys.readouterr().out
+    assert push_ask.ASKED.split("\n", 1)[0] in capsys.readouterr().out

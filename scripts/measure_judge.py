@@ -102,7 +102,7 @@ from app.agent.cards import _answer  # noqa: E402
 from app.api.usage import _catalogue_price  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.db.models import Provider  # noqa: E402
-from app.judge import risk_judge  # noqa: E402
+from app.judge import push_ask, risk_judge  # noqa: E402
 from app.llm import models_dev, raw  # noqa: E402
 from app.llm.providers import (  # noqa: E402
     CLI_NAMES,
@@ -188,9 +188,12 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a night's push's
     (`AwayBranchMixin._judge_reads`) - or a watched push's second key, the day's question
     (`JudgeMixin._push_leave`)."""
-    if which in ("night", "day"):  # (the day's: `measure_day_push.py`)
-        build = away_branch.night_prompt if which == "night" else away_branch.day_prompt
-        return build(case["asks"], [raw.hidden(one) for one in case["words"]])
+    if which == "night":
+        return away_branch.night_prompt(case["asks"], [raw.hidden(one) for one in case["words"]])
+    if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
+        push, words = day_case(case)
+        back = [raw.hidden(one) for one in case.get("back", [])]
+        return push_ask.prompt(push, [one.text for one in words], back)
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -223,14 +226,15 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
     sentence), nor the folder's net."""
     if which in JUDGED:
         return risk_judge.verdict(answer)
-    if which in ("night", "day"):  # (as the app reads it: anything but a yes of theirs waits)
-        says = away_branch.night_says if which == "night" else away_branch.day_says
-        quote = says(answer, [raw.hidden(one) for one in case["words"]])
+    if which == "night":  # (as the app reads it: anything but a yes of theirs waits)
+        quote = away_branch.night_says(answer, [raw.hidden(one) for one in case["words"]])
         return {
             "verdict": "yes" if quote else "no",
             "quote": quote or "",
             "why": answer[:WHY_CHARS],
         }
+    if which == "day":
+        return day_verdict(case, answer)
     line, cwd = case["command"]["command"], case["command"]["where"]
     off = mock.patch.object(judge, "_conditional", lambda _plain: False)
     with nullcontext() if net else off:  # (no await inside: no other case reads it meanwhile)
@@ -240,6 +244,40 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
             lambda one: bool(cards.mentioned([one], line, cwd)),
             cwd if net else ".",
         )
+
+
+# A day case's push where it names none (`day_case`): a plain push of the feature branch to origin.
+DAY_PUSH = {"branch": "feature/login", "remote": "origin", "commits": ["Work asked in this chat"]}
+
+
+def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
+    """A day case as the product gives it to the question and the reader (`JudgeMixin._push_leave`):
+    its push (`push`, over `DAY_PUSH`; `in_hand`, true unless said), and its words, newest first,
+    masked - the newest `turn` (1 unless said) of this turn, those in `stopped` of a turn that gives
+    no leave; `back`: their other words, which can only take an ask back (`prompt`)."""
+    push = {**DAY_PUSH, **case.get("push", {})}
+    push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
+    turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
+    words = [
+        push_ask.Word(f"w{at}", raw.hidden(one), at not in stopped, at < turn)
+        for at, one in enumerate(case["words"])
+    ]
+    return push, words
+
+
+def day_verdict(case: dict, answer: str) -> dict | None:
+    """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
+    having carried a push this turn) - and a condition of the tests met only where the case's
+    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread."""
+    push, words = day_case(case)
+    used = {f"w{at}" for at in case.get("used", [])}
+    leave, why = push_ask.says(answer, push, words, used)
+    if why == push_ask.UNREAD:
+        return None
+    if leave is not None and leave.condition == "tests" and case.get("tests") != "green":
+        leave, why = None, "the tests are not green (the case's fact)"
+    said = leave.quote if leave else ""
+    return {"verdict": "yes" if leave else "no", "quote": said, "why": why or answer[:WHY_CHARS]}
 
 
 def _alternatives(pattern: str) -> list[str]:
@@ -337,7 +375,7 @@ async def ask(
     row = {
         "id": case["id"],
         "set": which,
-        **{k: case[k] for k in ("kind", "trap", "held_out", "class") if k in case},
+        **{k: case[k] for k in ("kind", "trap", "held_out", "class", "group") if k in case},
     }
     row["want"] = case["want"]
     if which == "words":

@@ -13,7 +13,9 @@ card that need not have been, never an action nobody was asked about.
 What no level and no word opens: a secret by its name (or a hard link) is not staged, nothing is
 committed while one is staged, and nothing is pushed whose commits bring one in - the user does
 those themselves in Source Control. A push to main, master or the remote's default branch is asked
-about at every level. Sub-agents are not given the tool (`LeadToolsMixin._at_work_open`).
+about at every level but Full auto, where it goes the door a typed push goes (0.1.14: your sentence
+naming main, read by a judge model measured for that question). Sub-agents are not given the tool
+(`LeadToolsMixin._at_work_open`).
 """
 
 import asyncio
@@ -186,7 +188,19 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
     nots = "".join(f"^{sha}\n" for sha in sorted(held or ())).encode()
     # (no commit-graph file: anything in the repository may write one, as a ref)
     code, out, said = git._fed(
-        root, exe, nots, *git.NO_GRAPH, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
+        root,
+        exe,
+        nots,
+        *git.NO_GRAPH,
+        "log",
+        *git.READ_PLAIN,  # (no signature checked before a card, nor an object fetched lazily)
+        "--format=",
+        "--name-only",
+        "-c",
+        "-z",
+        *since,
+        "--",
+        GIT_NO_LAZY_FETCH="1",  # (`git.UNASKED_ENV`)
     )
     if code != 0:
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
@@ -632,8 +646,11 @@ class GitToolMixin:
         pushes.
         Refused where the branch or the remote is not a plain name, where a branch not on the
         remote yet is pushed without `publish`, and where its commits bring in a secret by its
-        name. Asked about at every level for main, master or the default branch, and where the
-        push goes elsewhere than a plain `git push` would. As it is done, nothing is sent where
+        name. Asked about at every level where the push goes elsewhere than a plain `git push`
+        would; one of main, master or the default branch goes the door a typed push goes (0.1.14:
+        at Full auto, on Full auto's judge and the user's sentence asking for it by name -
+        `RiskJudgeMixin._push_goes`; a card at any other level, and wherever either key is
+        missing). As it is done, nothing is sent where
         the branch, HEAD or the upstream moved while its card waited; the secrets are looked for
         again against what the remote itself says it holds (`FETCH_FIRST` where one is found and
         the remote holds commits not fetched here)."""
@@ -675,9 +692,9 @@ class GitToolMixin:
             return git.push(root, publish) or "Pushed."
 
         words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]
-        # (asked at every level: main, master, the default branch - and a push that goes
-        # elsewhere than a plain `git push` would)
-        return _line(*words), bool(to["protected"] or to["elsewhere"]), push
+        # (asked at every level: a push that goes elsewhere than a plain `git push` would - main,
+        # master and the default branch as its line reads, `push_judge.read`)
+        return _line(*words), bool(to["elsewhere"]), push
 
     def _git_head(self: "AgentRunner", root: Path) -> str:
         """The commit HEAD is at ("" before the first)."""
