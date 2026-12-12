@@ -9,6 +9,7 @@ import pytest
 from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.living_mixin import WAITS_YOU
 from app.db.models import Command, Conversation
+from app.judge import push_ask
 from app.nights import decisions
 from tests.conftest import Gate
 from tests.fakes import Script
@@ -82,6 +83,15 @@ def told(model, call_id="g1"):
 
     until_true(lambda: bool(said()), 30)
     return said()
+
+
+def day_asked(judge_model):
+    """`asked_of` once the woken answer has asked the day's question: a chat settled before its
+    judge was asked (a failure on Linux CI read it too soon)."""
+    from tests.test_outlive_scenarios import until_true
+
+    until_true(lambda: asked_of(judge_model)[1], 30)
+    return asked_of(judge_model)
 
 
 def commands_of(client, run_id):
@@ -165,12 +175,16 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
         ],
     )
     runner = client.app.state.runner
-
-    async def green(_ctx, _push):
-        return True
-
-    monkeypatch.setattr(runner, "_own_checks", lambda _ctx: {"pytest -q"})
-    monkeypatch.setattr(runner, "_tests_green", green)
+    # (the chain's tests as run_checks found them: the judge model reads the condition from it)
+    passed = {
+        "kind": "tests",
+        "state": "passed",
+        "command": "pytest -q",
+        "counts": None,
+        "own": True,
+    }
+    fact = push_ask.tests_fact({"verdict": "green", "rows": [passed]}, "", False)
+    monkeypatch.setattr(runner, "_tests_fact", lambda _s, _ctx, _sends: fact)
     gate.release()
     settled(client, cid, 30)
     woken = woken_one(client, cid, 30)
@@ -185,8 +199,8 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
     assert "on your word: 'Add a CSV export, and push it when the tests pass.'" in logged.what
     assert "an answer nobody typed for" in logged.what, logged.what
     # (the head's message is "this turn's" for the question; the woken run has none of its own)
-    (_risk, (asked,)) = asked_of(judge_model)
-    assert "[may ask] [began this work] " + words in asked, asked
+    (_risk, (asked,)) = day_asked(judge_model)
+    assert "[may ask] [began this work] " + words in asked and f"tests: {fact}" in asked, asked
     assert run_id != woken.id
 
 
@@ -215,7 +229,7 @@ def test_a_later_dont_push_yet_is_in_the_timeline_and_the_push_waits(
     gate.release()
     settled(client, cid, 30)
     assert not origin_has(pushed) and proposed(client, cid) == []
-    (_risk, (asked,)) = asked_of(judge_model)
+    (_risk, (asked,)) = day_asked(judge_model)
     assert asked.index("Add a CSV export and push it.") < asked.index("Don't push yet."), asked
     (result,) = told(model)
     assert "waits for the user" in result
@@ -308,7 +322,7 @@ def test_a_woken_push_question_says_so_and_marks_only_the_head(measured, day_on,
     settled(client, cid, 30)
     # (the later turn's "Push it." was for its own work: no yes of this chain's)
     assert not origin_has(pushed)
-    (_risk, (asked,)) = asked_of(judge_model)
+    (_risk, (asked,)) = day_asked(judge_model)
     assert push_ask.WOKEN_FACT in asked
     assert f"{push_ask.MAY_ASK}{push_ask.HEAD} {head}" in asked, asked
     assert f"{push_ask.MAY_ASK} Push it." in asked, asked

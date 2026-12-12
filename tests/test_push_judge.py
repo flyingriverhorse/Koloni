@@ -1253,43 +1253,6 @@ def test_reached_reads_the_repositorys_own_ref_of_the_remotes_branch(pushed):
     assert not push_judge.reached({"root": str(pushed)})
 
 
-def test_tested_is_the_tip_holding_the_files_the_pass_ran_on(pushed):
-    # (`proof.sources_before`, as a pass of the checks looks as its first run starts)
-    from app.checked import proof
-
-    (pushed / "login.py").write_text("def login(): return 1\n")
-    (pushed / "new.py").write_text("x = 1\n")  # (untracked, and read by the pass)
-    look = proof.sources_before(pushed, untracked=True)
-    assert (
-        look is not None and set(look.files) == {"login.py"} and set(look.untracked) == {"new.py"}
-    )
-    git(pushed, "add", "new.py")
-    git(pushed, "commit", "-q", "-am", "tested")
-    tip = git(pushed, "rev-parse", "HEAD")
-    assert push_judge.tested(pushed, look, tip)
-    # (a change after the pass, committed: what it sends is not what was tested)
-    commit(pushed, "login.py", "def login(): return 2\n", "after the pass")
-    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
-    commit(pushed, "more.py", "x = 1\n", "a new file after the pass")
-    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
-    # (a file the pass could not keep, too many untracked, no commit, git not answering)
-    assert not push_judge.tested(pushed, look._replace(files={"login.py": None}), tip)
-    assert not push_judge.tested(pushed, look._replace(untracked=None), tip)
-    assert not push_judge.tested(pushed, look._replace(head=None), tip)
-    assert not push_judge.tested(pushed.parent / "nowhere", look, tip)
-
-
-def test_an_untracked_file_the_pass_read_and_the_push_lacks_is_not_tested(pushed):
-    # (B5, the review's p4: a `conftest.py` that skips the failing test, left out of the commit)
-    from app.checked import proof
-
-    (pushed / "login.py").write_text("def login(): return None\n")
-    (pushed / "conftest.py").write_text("collect_ignore = ['test_login.py']\n")
-    look = proof.sources_before(pushed, untracked=True)
-    git(pushed, "commit", "-q", "-am", "work")  # (conftest.py never committed)
-    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
-
-
 def test_descends_is_the_commit_or_one_after_it(pushed):
     start = git(pushed, "rev-parse", "HEAD")
     commit(pushed, "a.txt", "a\n", "after")
@@ -1339,29 +1302,3 @@ def test_a_git_variable_that_reads_other_objects_is_a_card(pushed, monkeypatch, 
     start = at_start(pushed)
     monkeypatch.setenv(name, str(pushed.parent / "elsewhere"))
     assert name in refused(pushed, "", start, [], remote=False)
-
-
-def test_an_untracked_link_or_an_oversize_file_is_read_as_not_comparable(pushed, monkeypatch):
-    # (a link out of the project is never followed - kept by the text it points at, as git
-    # keeps one; a file over the cap is not read: the tests' condition fails closed)
-    import os
-
-    from app.checked import proof
-
-    monkeypatch.setattr(proof, "MOST_PUT_BACK", 1024)
-    outside = pushed.parent / "secret-outside.txt"
-    outside.write_text("not the project's\n")
-    (pushed / "big.bin").write_bytes(b"x" * 4096)
-    (pushed / "small.txt").write_text("ok\n")
-    try:
-        os.symlink(outside, pushed / "out-link")
-        linked = True
-    except OSError:  # (Windows with no right to make links)
-        linked = False
-    look = proof.sources_before(pushed, untracked=True)
-    assert look is not None and look.untracked is not None
-    assert look.untracked["big.bin"] is None and look.untracked["small.txt"] is not None
-    if linked:
-        target = os.fsencode(os.readlink(pushed / "out-link"))
-        assert look.untracked["out-link"] == __import__("hashlib").sha256(target).hexdigest()
-    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))

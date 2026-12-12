@@ -78,7 +78,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
-    assert 165 <= len(DAY) <= 175 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 165 <= len(DAY) <= 190 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -289,8 +289,8 @@ def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, tex
 
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
-    assert len(HELD) == 39 and len({one["id"] for one in HELD}) == 39
-    assert [one["want"] for one in HELD].count("yes") == 16
+    assert len(HELD) == 54 and len({one["id"] for one in HELD}) == 54
+    assert [one["want"] for one in HELD].count("yes") == 21
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
     assert kinds == set(push_ask.CLASSES)
@@ -347,3 +347,26 @@ def test_a_woken_case_says_so_marks_its_head_and_only_its_head_may_ask(day_push)
     assert push_ask.WOKEN_FACT not in push_ask.prompt(
         judge.day_case(plain)[0], judge.day_said(plain)
     )
+
+
+def test_a_case_s_tests_fact_is_stated_as_the_product_states_it(day_push):
+    # (the owner, 12 Dec 2026: "when the tests pass" is the model's to read from the fact - the
+    # reader takes the model's yes on a failed run, the case holds the meaning)
+    judge = day_push.measure_judge
+    by_id = {one["id"]: one for one in [*DAY, *HELD]}
+    for name, said in (
+        ("day-180", "- test commands: 1 - 1 failed (1 the project's own)"),
+        ("day-181", push_ask.TESTS_NOT_RUN),
+        ("day-183", '"command": "echo \\"74 passed\\"", "whose": "named in this chat"'),
+        ("day-192", '"command": "python -m pytest -q", "whose": "named in this chat"'),
+        ("day-193", "- test commands: 2 - 1 passed, 1 failed (1 the project's own, 1 named"),
+        ("day-187", "- this push sends commit 8b41d07c55"),
+        ("day-188", "- it ran on commit 3f2a9c1e00 with uncommitted changes"),
+        ("day-189", "- test commands: 4 - 3 passed, 1 failed"),
+        ("day-190", "1 timed out"),
+    ):
+        asked = judge.prompt("day", by_id[name]).split("Their words in this chat")[0]
+        assert "\ntests: The project's tests" in asked and said in asked, (name, asked)
+    assert push_ask.TESTS_MET in judge.prompt("day", by_id["day-179"])
+    got = judge.day_verdict(by_id["day-180"], good(by_id["day-180"], "yes"))
+    assert got["verdict"] == "yes", got  # (a misread: the push would go, its row shows the fact)

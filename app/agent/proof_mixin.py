@@ -248,9 +248,9 @@ class Proof:
     asked_call: str | None = None
     asked_runs: int = 0
     gated: bool = False
-    # run_checks' newest answer as it gave it (the verdict, send-back and Reviewer's hold in) and
-    # its pass's look: what a push's "when the tests pass" goes by (`JudgeMixin._tests_green`).
-    answered: tuple[str, proof.Before | None] | None = None
+    # run_checks' newest answer as it gave it - its verdict, rows, Reviewer's word, tests deleted
+    # and loosened - and its pass's look: what the day's push question states (`_tests_fact`).
+    answered: tuple | None = None
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
     whole: bool = False
@@ -1063,11 +1063,7 @@ class ProofMixin:
         if copy is not None or held.place is not None:
             return None
         if held.look is None:
-            loose = self._day_eligible(ctx)  # (untracked files' digests: only for that question)
-            held.look = (
-                await asyncio.to_thread(proof.sources_before, Path(ctx.folder), loose),
-                now(),
-            )
+            held.look = (await asyncio.to_thread(proof.sources_before, Path(ctx.folder)), now())
         return held.look
 
     async def _changed_said(
