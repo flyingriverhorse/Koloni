@@ -384,6 +384,7 @@ function Said({ task }: { task: Pick<BacklogTask, 'detail' | 'criteria'> }) {
 
 /** Where a task stands in a run of the backlog (K-symphony), in a few words; null: its status says it. */
 function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
+  if (task.status === 'blocked' && task.stuck) return `stuck: ${task.stuck}`
   if (task.status === 'doing') return task.waiting ? 'waiting for you' : 'running'
   // Its work not in the project yet (B-78): nothing to call done before it is taken in or thrown away.
   if (task.status === 'review' && task.not_in)
@@ -397,7 +398,7 @@ function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
 function stateTag(task: BacklogTask): [string, string] {
   if (task.status === 'review' && task.not_in) return ['needs you · Take in', ' tag-warn']
   if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['running', ' tag-accent']
-  if (task.status === 'blocked') return ['blocked', ' tag-del']
+  if (task.status === 'blocked') return [task.stuck ? 'stuck' : 'blocked', ' tag-del']
   if (task.status === 'done') return ['done', ' tag-ok']
   return [STATUS_WORD[task.status], '']
 }

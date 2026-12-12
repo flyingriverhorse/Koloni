@@ -12,7 +12,7 @@ from alembic import command
 from sqlalchemy import select
 
 from app.db import models
-from app.db.models import BacklogTask, Run
+from app.db.models import Agent, BacklogTask, Run
 from app.nights import away
 from app.teams import handoff
 from app.todo import backlog, stories
@@ -133,6 +133,32 @@ def test_a_task_marked_doing_holds_no_go_away(client, project_dir):
         session.get_one(BacklogTask, mine).status = "doing"
         session.commit()
         assert away.busy(session, pid) is None and away.busy(session, pid, waiting=True) is None
+
+
+def test_doing_on_a_nights_job_keeps_its_chat(client, project_dir):
+    """A job of an earlier night keeps its own chat (`away.job_of`): marked doing elsewhere, it is not
+    moved into that chat - an ordinary answer there is no job's turn."""
+    pid, (job,) = setup(client, project_dir, "job")
+    night_task(client, pid, job)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        backlog.change_task(session, pid, {"task_id": job, "status": "doing"}, chat=cid)
+        session.commit()
+        assert away.job_of(session, cid) is None
+    (row,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert (row["status"], row["conversation_id"]) == ("doing", None)
+
+
+def test_an_agent_at_work_past_its_answer_holds_go_away(client, project_dir):
+    pid, _ = setup(client, project_dir)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        session.add(Agent(run_id=run.id, role_name="Coder", name="Coder", tools=[], depth=1))
+        session.commit()
+        assert away.busy(session, pid, waiting=True) == "Coder is still at work"
 
 
 def test_read_backlog_lists_what_a_task_waits_for(client, project_dir):

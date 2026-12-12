@@ -46,7 +46,7 @@ export function taskStands(task: BacklogTask, push = false): [Stands, string] {
   if (push) return ['yours', 'push waits for you']
   if (task.status === 'review') return ['yours', task.not_in ? 'waits for Take in' : 'done?']
   if (task.status === 'doing') return task.waiting ? ['yours', 'waits for you'] : ['running', 'at work']
-  if (task.status === 'blocked') return ['stuck', 'blocked']
+  if (task.status === 'blocked') return ['stuck', task.stuck ? 'stuck' : 'blocked']
   if (task.status === 'proposed') return ['proposed', 'proposed']
   return ['queued', 'to do']
 }

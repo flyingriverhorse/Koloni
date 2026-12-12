@@ -1,8 +1,8 @@
 # To-do
 
 To-do holds a project's tasks, in your order: a **story** holds the **tasks** and **bugs** that go on
-together (see [Stories](#goals-and-stories)). Ticked tasks run in a chat you give them to, one by one;
-you decide when each is done (see [Working through To-do](#working-through-to-do)).
+together (see [Stories](#goals-and-stories)). Nothing on it starts by itself: you tell the
+Orchestrator which tasks to work on, and you decide when each is done (see [Working through To-do](#working-through-to-do)).
 
 Since 0.1.10 To-do is a tab of the [Work](../use/ready.md#the-page) page, beside **Ready for you** -
 what was done and what waits for your word - so the morning's report, the decisions that wait and your
@@ -117,7 +117,7 @@ Orchestrator**, with **Add**.
 Each **story** is a card, in the stories' order: its name, how many of its tasks are done ("3 / 4"), a
 [cell](../use/ready.md#the-cells) for each task in a row of honeycomb, and its tasks, each with its cell
 and how it stands - *done*, *at work*, *done?*, *waits for Take in*, *push waits for you*, *stuck*,
-*queued*, *to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
+*to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
 mean is said under the cards. (Since 0.1.10 there is no goal level over the stories. A goal made before
 stays in the database, and its stories stand at the top like any other.)
 
@@ -193,8 +193,8 @@ turns go on from. Each note is one line - a **decision**, a **file**, a **result
 *The strip over a chat a story works in, and its notebook opened from it.*
 
 Every turn of the job is given the notebook, quoted as data, not instructions - each line saying whose it
-is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word: each task's first message
-and its fix round carry it, and so do the Orchestrator's instructions in a turn of yours in the story's
+is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word: a night's job's first message
+carries it, and so do the Orchestrator's instructions in a turn of yours in the story's
 (or the task's) topic, as the notebook stood when that turn began. Any agent of the turn reads it with
 `read_notes`; in place of the notebook of the turn before, which a turn of a plain chat is given. Once
 the job is over - its task done, its story closed - a turn in its topic is a plain chat's again. What a
@@ -239,12 +239,13 @@ they are gone: a task an older version left queued or doing simply sits on the l
 
 ### A story's branch
 
-In a project that is a git repository, a story's tasks run on the story's own branch
+(From before 0.1.14, when a story's tasks ran by themselves: a branch such a story left still closes so.)
+In a project that is a git repository, a story's tasks ran on the story's own branch
 (`koloni/<its name>-<4 characters of its id>`), one after another - each turn in a worktree of it, so nothing of the story is in your project until you close
 it. **Close the story** runs KOLONİ's check on the branch - the tests its tasks wrote: it passes, the branch
 is merged into yours, or sent as a pull request where the project's finished work goes so
 ([Branches](../use/workspace.md#branches)); it fails, the branch waits and the story's last task
-is stuck with why - **Fix it** goes on on the branch, then close it again. Close the story is your word to run that
+is stuck with why - close it again once the branch is fixed. Close the story is your word to run that
 check at any level - but at **Full auto** a test line that is not yours and that Full auto's judge finds risky runs
 only on a card of its own, which Close the story cannot show: it is not run, the branch waits and the story stays
 open, saying why - make it your own test command on the project map (Project page › Tests and git), then close the

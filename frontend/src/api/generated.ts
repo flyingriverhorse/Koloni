@@ -6696,6 +6696,8 @@ export interface components {
             story_id?: string | null;
             /** Story Title */
             story_title?: string | null;
+            /** Stuck */
+            stuck?: string | null;
             /** Title */
             title: string;
             /**

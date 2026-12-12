@@ -454,8 +454,8 @@ def _cut_over(session: Session, working: list[BacklogTask], runner, at: datetime
 def busy(session: Session, project_id: str, waiting: bool = False) -> str | None:
     """Why no task of the backlog starts now - a task's own turn is still at work (a job of an
     earlier night, its Try again), or the project works while the user is away (`backlog.away`) -
-    or None: what a night waits for. A task's doing alone holds nothing: the Orchestrator marks
-    it, and starts nothing by it.
+    or an agent of the project at work past its answer's end - or None: what a night waits for. A
+    task's doing alone holds nothing: the Orchestrator marks it, and starts nothing by it.
     `waiting`: a task whose turn waits for the user's word (a yes, an answer) is not at work,
     unless another agent of that turn still works - else an earlier night's job waiting for an
     approval would hold a new night off for good."""
@@ -507,7 +507,14 @@ def busy(session: Session, project_id: str, waiting: bool = False) -> str | None
             ):
                 at_work = title
                 break
-    return f"the conversation of {at_work!r} is at work" if at_work else None
+    if at_work:
+        return f"the conversation of {at_work!r} is at work"
+    # (an agent at work past its answer's end, in a chat of the project: what To-do work is now)
+    from app.agent.chain import outliving  # (here: `app.agent` imports this module)
+
+    chats = select(Conversation.id).where(Conversation.project_id == project_id)
+    late = outliving(session, Run.conversation_id.in_(chats))
+    return f"{late} is still at work" if late else None
 
 
 def go_on(session: Session, project_id: str, runner, at: datetime | None = None) -> bool:

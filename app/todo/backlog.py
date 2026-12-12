@@ -710,6 +710,7 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
                 f"Done when: {quoted(task.criteria) if task.criteria else 'none'}",
                 f"Its conversation: {task.conversation_id or 'none yet'}",
                 f"Waits for the tasks: {', '.join(task.after) or 'none'}",
+                *([f"Stuck: {quoted(task.stuck)}"] if task.stuck else []),
                 f"Assessment: {quoted(task.assessment) if task.assessment else 'none'}",
                 *([f"Done by {done['by']}: {quoted(done['evidence'])}"] if done else []),
                 "A change waiting for the user: "
@@ -966,8 +967,8 @@ def _apply(
     po = {**(task.po or {}), **({"reworded": True} if set(change) & set(SIZES) else {})}
     if "status" in change:
         po["done"] = done if change["status"] == "done" else None
-        if change["status"] == "doing" and chat:
-            task.conversation_id = chat
+        if change["status"] == "doing" and chat and task.away_run_id is None:
+            task.conversation_id = chat  # (a night's job keeps its own chat: `away.job_of`)
     task.po = {key: value for key, value in po.items() if value is not None}
     if "status" in change:
         earlier.index_task(session, task, now())
