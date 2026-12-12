@@ -587,7 +587,7 @@ class JudgeMixin:
             own = await asyncio.to_thread(self._own_checks, ctx)
             if not own:
                 return None, PUSH_NO_OWN_CHECK, ""
-            if not await self._tests_green(ctx, push, own):
+            if not await self._tests_green(ctx, push):
                 return None, PUSH_NOT_GREEN, ""
         return leave, "", digest
 
@@ -633,11 +633,12 @@ class JudgeMixin:
                 {one.command for one in proof.test_runs(project) if one.yours} if project else set()
             )
 
-    async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict, own: set[str]) -> bool:
+    async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
         """Whether the work a push sends was tested green, as Checked has it - never a model's
         word: this turn's newest run_checks answer, as it was given (`Proof.answered`: its
-        send-back and the Reviewer's hold in), is green, its pass ran one of the project's own
-        checks (`own`, `_own_checks`) and it passed - and the commit it sends holds the very files
+        send-back and the Reviewer's hold in), is green, its pass ran the project's own check -
+        a row the user's own run made (`own`: set or confirmed by them, never a model's line of
+        the same words) - and each such row passed, and the commit it sends holds the very files
         its pass ran on, untracked ones too (`push_judge.tested`, by the pass's look). No such
         answer this turn, or one with no look: not green."""
         held = self._proofs.get(ctx.run_id)
@@ -645,9 +646,7 @@ class JudgeMixin:
         if held is None or verdict != checks_now.GREEN or look is None:
             return False
         # (one of the project's own checks ran in the pass, and each of them passed)
-        states = {
-            one["state"] for one in held.rows if one["kind"] == "tests" and one["command"] in own
-        }
+        states = {one["state"] for one in held.rows if one["kind"] == "tests" and one.get("own")}
         if states != {"passed"}:
             return False
         # (a tag's tests are of the commit it points at: `sends`)

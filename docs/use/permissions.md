@@ -1131,12 +1131,17 @@ What counts as your word for a push:
   condition: an order of steps); otherwise the card says "your sentence asks for it once the tests
   pass, and KOLONİ has no green run of this work with nothing changed since" - or, where the project
   has no check of its own, says so. Any other condition ("after Ayşe reviews it", "tomorrow") is a card.
-- **What leaves is what was looked at**: a push on your word is run by KOLONİ as the commit it looked
-  at, by its sha, to its ref (`git push origin <sha>:refs/heads/<branch>`; a tag by its own object,
-  `<object>:refs/tags/<tag>`; a force push leased on what the remote held; a delete with the tip it
-  saw as git's expected old value) - never by a name that may point elsewhere by then; a symbolic ref
-  for the branch or the tag is a card. The record keeps the agent's line and what ran. `-u` sets no
-  upstream this way.
+- **What leaves is what was looked at**: a push on your word is run by KOLONİ's own git, as a list of
+  arguments with no shell in between - the commit it looked at, by its sha, to its ref (`git push
+  origin <sha>:refs/heads/<branch>`; a tag by the object it read once, `<object>:refs/tags/<tag>`; a
+  force push leased on what the remote held; a delete with the tip it saw as git's expected old
+  value) - never by a name that may point elsewhere by then. Each branch, tag and remote name in it
+  is a plain one git itself accepts (`git check-ref-format`), else a card; a symbolic ref for the
+  branch or the tag is a card; the address git would push to is read again just before, and one
+  changed since (a `pushInsteadOf` set meanwhile) is a card. The record keeps the agent's line and
+  what ran. `-u` sets no upstream this way. A push a CLI runs in its own shell (Claude Code's Bash)
+  is never one on your word - KOLONİ cannot run it in its place - and stays a card; the git tool's
+  push runs pinned the same way.
 
 **A standing word** - "Push feature/login whenever its tests pass.", "feature/login dalını her seferinde
 push'la." - covers the later pushes of that branch to `origin` in this chat, until you take it back

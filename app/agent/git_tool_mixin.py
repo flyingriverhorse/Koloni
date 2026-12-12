@@ -36,7 +36,7 @@ from app import git
 from app.agent.away_mixin import branch_held
 from app.agent.ctx import Ctx
 from app.db.models import Command, Conversation, Project, now
-from app.judge import injection
+from app.judge import injection, push_judge
 from app.llm import raw
 from app.nights import parked
 from app.shell import git_looks
@@ -338,7 +338,25 @@ class GitToolMixin:
         allowed, command_id, said = await self._git_gate(ctx, call_id, action, line, always)
         if not allowed:
             return "denied", said
+        # (a push on the user's word: KOLONİ's own git runs what was looked at, by its sha)
+        run = self._git_pinned(root, command_id) or run
         return await self._git_done(ctx, call_id, action, line, command_id, run)
+
+    def _git_pinned(self: "AgentRunner", root: Path, command_id: str) -> Callable[[], str] | None:
+        """The pinned push a command's record lets run (`push_judge.pinned`: both keys held), as
+        the git tool's run; None for any other."""
+        with self._factory() as session:
+            pin = push_judge.pinned(session.get_one(Command, command_id).judged)
+        if pin is None:
+            return None
+
+        def push() -> str:
+            code, said = push_judge.run_pinned(root, pin)
+            if code:
+                raise git.Refused(f"git push failed: {said}")
+            return said or "Pushed."
+
+        return push
 
     async def _git_looked(self: "AgentRunner", root: Path, action: str, args: dict) -> str | None:
         """What a look at the repository tells (status, log, the stash list), or None for an

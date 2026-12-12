@@ -173,6 +173,8 @@ def test_what_a_fine_was_given_for_is_looked_at_again_as_it_runs(pushed, change)
         "main": False,
         "commits": ["login"],
         "at_remote": "",  # (origin's own commit of the branch: none - a force push's lease)
+        # (the address git resolves, whole, as a digest: read again as it runs - `moved`)
+        "address": push_judge.address_id(str(pushed.parent / "origin.git")),
     }
     if change == "switched":
         git(pushed, "switch", "-q", "main")
@@ -523,9 +525,12 @@ def test_fine_and_your_word_push_the_feature_branch_unasked(
     your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed)
     (ran,) = wait_run(client, cid, run_id)["commands"]
-    # (what was looked at leaves, by its sha: the line as the record shows it, not as it ran)
-    assert ran["status"] == "exited" and executor.started[0][0] == pinned_of(pushed), ran
-    assert ran["command"] == line
+    # (what was looked at leaves, by its sha, run by KOLONİ's own git - no shell: the line as the
+    # record shows it, and what ran beside it)
+    assert ran["status"] == "exited" and executor.started == [] and ran["command"] == line, ran
+    assert git(pushed.parent / "origin.git", "rev-parse", BRANCH) == git(
+        pushed, "rev-parse", "HEAD"
+    )
     judged = ran["judged"]
     assert (judged["kind"], judged["verdict"], judged["quote"]) == ("risk", "fine", "Push it.")
     with client.app.state.session_factory() as session:  # (the record keeps what ran too)
@@ -849,25 +854,25 @@ def test_a_job_while_away_never_puts_a_push_to_the_judge(judging, wait_run, push
     assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
 
 
-def test_claude_codes_push_of_the_feature_branch_runs_through_the_judge(
+def test_claude_codes_own_push_is_its_card_never_on_your_word(
     claude_app,  # noqa: F811
     wait_run,
     pushed,
     monkeypatch,
 ):
+    # (the re-check of 12 Dec: a CLI's own shell runs its push by name - KOLONİ cannot run what was
+    # looked at in its place, so such a push never goes on the user's word: its card, as before)
     client, cli, default = claude_app(
-        [{"tool": "Bash", "input": {"command": "git push"}, "result": ""}, {"say": "pushed"}],
+        [{"tool": "Bash", "input": {"command": "git push"}, "result": ""}, {"say": "left"}],
         default_steps=[said("fine", "Asked for.")],
     )
     judged_by_local(client, cli)
     your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed, provider=cli)
-    snap = wait_run(client, cid, run_id, 30)
-    (ran,) = snap["commands"]
-    assert ran["status"] != "proposed" and ran["origin"] == "cli", ran
-    assert (ran["judged"]["kind"], ran["judged"]["verdict"]) == ("risk", "fine")
-    assert len(default.calls) == 1
-    assert claude_app.record()["asked"][0]["behavior"] == "allow"
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert asked["command"] == "git push" and asked["origin"] == "cli", asked
+    assert asked["judged"] is None and default.calls == []
 
 
 @pytest.mark.parametrize(
@@ -943,25 +948,6 @@ def test_a_branch_moved_between_the_fine_and_the_run_is_the_lists_card(
     wait_run(client, cid, run_id)
     assert asked["command"] == "git push" and asked["judged"] is None, asked
     assert len(judge.calls) == 1 and executor.started == []
-
-
-def test_claude_codes_push_that_moved_before_it_ran_is_the_lists_card(
-    claude_app,  # noqa: F811
-    wait_run,
-    pushed,
-    monkeypatch,
-):
-    client, cli, default = claude_app(
-        [{"tool": "Bash", "input": {"command": "git push"}, "result": ""}, {"say": "left"}],
-        default_steps=[said("fine", "Asked for.")],
-    )
-    judged_by_local(client, cli)
-    your_word(client, monkeypatch, lambda: git(pushed, "switch", "-q", "main"))
-    _, cid, run_id = go(client, pushed, provider=cli)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id, 30)
-    assert asked["command"] == "git push" and asked["origin"] == "cli", asked
-    assert asked["judged"] is None and len(default.calls) == 1
 
 
 @pytest.mark.parametrize("where", ["host", "docker"])
@@ -1046,6 +1032,18 @@ def pinned_of(pushed, to=BRANCH, force=False, remote="origin"):
         text=True,
     ).stdout.strip()
     return f"git push --force-with-lease=refs/heads/{to}:{held} {remote} {sha}:refs/heads/{to}"
+
+
+def sent_on_word(pushed, to=BRANCH, remote="origin"):
+    """Whether KOLONİ's own git sent the commit looked at (HEAD's) to `to` on `remote`'s bare
+    repository - a push on your word runs no command of the agent's (`push_judge.run_pinned`)."""
+    there = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", f"refs/heads/{to}"],
+        cwd=pushed.parent / f"{remote}.git",
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return there == git(pushed, "rev-parse", "HEAD")
 
 
 def special(line):
@@ -1162,16 +1160,13 @@ def test_a_delete_on_your_word_is_sent_with_the_tip_looked_at(pushed):
     read = special("git push origin --delete old")
     assert push_judge.refused_special(pushed, read, at_start(pushed), [], seen) == ""
     tip = git(pushed, "rev-parse", BRANCH)
-    record = {"verdict": "fine", "push": seen}
-    line = push_judge.pinned("git push origin --delete old", record)
-    assert line == f"git push --force-with-lease=old:{tip} origin --delete old"
-    assert push_judge.pinned(
-        "git push origin --delete old", {"verdict": "risky", "push": seen}
-    ) == ("git push origin --delete old")
+    args = push_judge.pinned({"verdict": "fine", "push": seen})
+    assert args == (f"--force-with-lease=old:{tip}", "origin", "--delete", "old")
+    assert push_judge.pinned({"verdict": "risky", "push": seen}) is None
     commit(pushed, "late.py", "x = 2\n", "a teammate's, after the look")
     git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
-    moved = subprocess.run(line.split(), cwd=pushed, capture_output=True, text=True)
-    assert moved.returncode != 0 and "stale info" in moved.stderr, moved.stderr
+    code, said = push_judge.run_pinned(pushed, args)
+    assert code != 0 and "stale info" in said, said
     assert "old" in git(pushed.parent / "origin.git", "branch", "--list", "old")
 
 
@@ -1181,11 +1176,11 @@ def test_a_push_on_your_word_sends_the_commit_looked_at_not_the_branch_s_name(pu
     seen: dict = {}
     assert refused(pushed, BRANCH, at_start(pushed), [], seen) == ""
     looked = git(pushed, "rev-parse", "HEAD")
-    line = push_judge.pinned(f"git push -u origin {BRANCH}", {"verdict": "fine", "push": seen})
-    assert line == f"git push origin {looked}:refs/heads/{BRANCH}"
+    args = push_judge.pinned({"verdict": "fine", "push": seen})
+    assert args == ("origin", f"{looked}:refs/heads/{BRANCH}")
     commit(pushed, "after.py", f"KEY = '{SECRET}'\n", "added after the look")
-    done = subprocess.run(line.split(), cwd=pushed, capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
+    code, said = push_judge.run_pinned(pushed, args)
+    assert code == 0, said
     assert git(pushed.parent / "origin.git", "rev-parse", BRANCH) == looked
 
 
@@ -1196,29 +1191,23 @@ def test_a_force_push_on_your_word_is_leased_on_what_origin_held(pushed):
     seen: dict = {}
     assert refused(pushed, BRANCH, at_start(pushed), [], seen, force=True) == ""
     tip = git(pushed, "rev-parse", "HEAD")
-    line = push_judge.pinned(f"git push -f origin {BRANCH}", {"verdict": "fine", "push": seen})
-    assert (
-        line
-        == f"git push --force-with-lease=refs/heads/{BRANCH}:{held} origin {tip}:refs/heads/{BRANCH}"
-    )
-    done = subprocess.run(line.split(), cwd=pushed, capture_output=True, text=True)
-    assert done.returncode == 0 and git(pushed.parent / "origin.git", "rev-parse", BRANCH) == tip
+    args = push_judge.pinned({"verdict": "fine", "push": seen})
+    lease = f"--force-with-lease=refs/heads/{BRANCH}:{held}"
+    assert args == (lease, "origin", f"{tip}:refs/heads/{BRANCH}")
+    code, said = push_judge.run_pinned(pushed, args)
+    assert code == 0 and git(pushed.parent / "origin.git", "rev-parse", BRANCH) == tip, said
 
 
 def test_a_tag_on_your_word_sends_the_tag_object_looked_at(pushed):
     git(pushed, "tag", "-a", "v1.0", "-m", "the first")
     seen: dict = {}
-    assert (
-        push_judge.refused_special(
-            pushed, special("git push origin tag v1.0"), at_start(pushed), [], seen
-        )
-        == ""
-    )
+    read = special("git push origin tag v1.0")
+    assert push_judge.refused_special(pushed, read, at_start(pushed), [], seen) == ""
     obj = git(pushed, "rev-parse", "refs/tags/v1.0")
-    line = push_judge.pinned("git push origin tag v1.0", {"verdict": "fine", "push": seen})
-    assert line == f"git push origin {obj}:refs/tags/v1.0"
-    done = subprocess.run(line.split(), cwd=pushed, capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
+    args = push_judge.pinned({"verdict": "fine", "push": seen})
+    assert args == ("origin", f"{obj}:refs/tags/v1.0")
+    code, said = push_judge.run_pinned(pushed, args)
+    assert code == 0, said
     assert git(pushed.parent / "origin.git", "rev-parse", "refs/tags/v1.0") == obj
 
 
