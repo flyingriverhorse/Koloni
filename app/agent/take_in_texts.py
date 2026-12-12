@@ -177,6 +177,21 @@ HELD_BACK = (
 )
 # ...a card whose branch moved where no test ran: its tests are not known for what it holds now.
 NOT_ON_THIS_TIP = "not run: its branch moved since its card was made"
+# ...on Discard of a waiting branch whose worktree holds what its card does not show.
+DISCARD_HOLDS = (
+    "its worktree {folder} holds what this card does not show - Discard again deletes it"
+)
+# ...a card that held files back for a secret given in its turn, after a restart: KOLONİ no
+# longer has the secret's value to look for it elsewhere on the branch - never the model's then
+# (VALUES_GONE) and, said once on the card, the user's click goes on (VALUES_GONE_CARD).
+VALUES_GONE = (
+    "it held back {n} file(s) for a secret whose value KOLONİ no longer has: the user merges it "
+    "from its card"
+)
+VALUES_GONE_CARD = (
+    "{files} held back for a secret whose value KOLONİ no longer has (it restarted since): only "
+    "they stay out, by name - nothing else is looked at for it. Press again to go on"
+)
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # ...and where its project's work goes as a pull request, or which way is not chosen yet: never

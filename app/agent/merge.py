@@ -462,7 +462,7 @@ def _branch_files(
         # (From the snapshot it began from - the user's uncommitted work is not the branch's.)
         diffs = git.branch_diffs(
             copy.project,
-            copy.branch or "",
+            look.get("tip") or copy.branch or "",  # (the commit the look pinned: never moved)
             [path for path, _ in listed[:MOST_BRANCH_DIFFS]],
             at=look.get("since") or copy.snapshot_sha,
         )

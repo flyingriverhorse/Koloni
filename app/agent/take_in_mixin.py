@@ -29,10 +29,12 @@ from app import git
 from app.agent import card_closed, take_in_gates, waiting
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _few, _kept_as, _secret_forms, unchosen
+from app.agent.story_branch_mixin import branch_there
 from app.agent.take_in_texts import (
     ALREADY_IN,
     AT_WORK,
     CONFLICTED,
+    DISCARD_HOLDS,
     HELD_BACK,
     IN_THE_WAY,
     MARKED,
@@ -49,10 +51,13 @@ from app.agent.take_in_texts import (
     TAKEN_EARLIER,
     TAKEN_PART,
     UNCHECKED,
+    VALUES_GONE,
+    VALUES_GONE_CARD,
     WAITS,
     WAY_THEIRS,
     WORKTREE_KEPT,
 )
+from app.agent.waiting import held_name as held_name
 from app.agent.words import AGENT_TERMINAL, OPEN, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.checked import proof_before
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
@@ -83,6 +88,54 @@ class TakeInMixin:
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
+        # The secrets given while a waiting branch's agent worked, by its branch: known as long as
+        # its work can still leave its worktree (a go-on, a later turn) - until its card is merged
+        # or discarded. In memory alone: a restart forgets them (`_values_gone`).
+        self._work_secrets: dict[str, set[str]] = {}
+
+    def _secrets_for(self: "AgentRunner", run_id: str, copy: copies.Copy):
+        """A branch copy's `Copy.secrets`: those given in its turn, and those given while its
+        agent worked on that branch before (`_work_secrets`)."""
+        branch = copy.branch or ""
+        return lambda: [*self.given_spellings(run_id), *self._work_secrets.get(branch, ())]
+
+    def _held_before(self: "AgentRunner", branch: str) -> dict[str, str]:
+        """What the cards of `branch` held back, by path and why (`state["held"]`), since it was
+        last merged or turned down: a go-on withdraws a card, never what it held."""
+        with self._factory() as session:
+            rows = session.scalars(
+                select(Merge)
+                .where(Merge.branch["name"].as_string() == branch)
+                .order_by(Merge.created_at)
+            ).all()
+            held: dict[str, str] = {}
+            for merge in rows:
+                if merge.status in ("applied", "rejected"):
+                    held = {}
+                held.update((merge.branch or {}).get("held") or {})
+            return held
+
+    def _values_gone(self: "AgentRunner", state: dict) -> str | None:
+        """Why a waiting branch's card cannot be checked for its turn's secrets any more: it held
+        files back for one, and KOLONİ no longer has its value (it restarted since)."""
+        held = [path for path, why in (state.get("held") or {}).items() if why == SECRET_IN_COPY]
+        if not held or state.get("name") in self._work_secrets:
+            return None
+        return VALUES_GONE_CARD.format(files=waiting.paths_said(held))
+
+    def _gone_said(self: "AgentRunner", state: dict, unasked: bool) -> str | None:
+        """Why a card whose turn's secrets KOLONİ no longer has (`_values_gone`) is not merged or
+        sent on this word: never on take_in's (`VALUES_GONE`); on the user's, said once on the card
+        ("gone_shown") - their next click goes on, as 0.1.13's asks before a push do."""
+        if not (gone := self._values_gone(state)):
+            return None
+        if unasked:
+            held = [p for p, why in (state.get("held") or {}).items() if why == SECRET_IN_COPY]
+            return VALUES_GONE.format(n=len(held))
+        if state.get("gone_shown") == gone:
+            return None
+        state["gone_shown"] = gone
+        return gone
 
     def _take_in_forget(self: "AgentRunner", run_id: str) -> None:
         """`_lead_tools_forget`'s part: the turn is over."""
@@ -156,10 +209,14 @@ class TakeInMixin:
         (`_keep_copy`, as `_into_project` does) - the work ends on a card. A branch's: as
         `_branch_waits` keeps it. None: on its way in, as before - where it changed nothing a card
         would offer or could not be read."""
-        if asked or status != "completed" or not self._held_for_lead(owner, copy):
+        if asked or not self._held_for_lead(owner, copy):
             return None
-        if copy.branch:
-            return await self._branch_waits(owner, copy, ended)
+        # (A branch's agent that went on from its card ends on a card again, finished or not: its
+        # held files and its worktree stay - `_waiting_back`.)
+        if copy.branch and (status == "completed" or owner.agent_id in self._given_back):
+            return await self._branch_waits(owner, copy, ended, status == "completed")
+        if status != "completed" or copy.branch:
+            return None
         check, root = _stopped_check(), False
         try:
             files: dict[str, dict] = {}
@@ -232,7 +289,7 @@ class TakeInMixin:
         )
 
     async def _branch_waits(
-        self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended
+        self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended, finished: bool = True
     ) -> str | None:
         """`_waits_aside`'s step for a finished branch: committed, looked at, and - a secret given
         this turn on it - dropped (`_branch_ready`, one step a Stop does not split); its tests run
@@ -252,7 +309,7 @@ class TakeInMixin:
         files, state, why = ready
         check = _stopped_check()
         try:
-            owns, check = await self._own_check(owner, copy, None)
+            owns, check = await self._own_check(owner, copy, None) if finished else ([], check)
             if check and owns:
                 await self._check(owner, copy, {}, check, {}, None, owns)
         except asyncio.CancelledError:  # (Stop: kept as it stands, its check cut short)
@@ -291,7 +348,13 @@ class TakeInMixin:
             else None
         )
         first = self._first_line(owner, copy)
+        branch = copy.branch or ""
+        self._work_secrets.setdefault(branch, set()).update(self.given_spellings(owner.run_id))
+        # (What its earlier cards held back stays held: KOLONİ's commit never takes it.)
+        carried = self._held_before(branch)
+        copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
+        held = {path: carried.get(path, why) for path, why in held.items()}
         look = await self._branch_look(copy)
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
@@ -315,7 +378,7 @@ class TakeInMixin:
             "config": (self._git_at_start.get(owner.run_id) or {}).get("all"),
             # (What `_commit_line` held back, by path and why - never a secret's value: it stays
             # held at every later look of this card, whatever the branch holds then.)
-            "held": held,
+            "held": {**carried, **held},
             **said_too,
         }
         why = PR_THEIRS if way == "pull_request" else WAY_THEIRS if ask_way else None
@@ -372,7 +435,7 @@ class TakeInMixin:
             mode, project_id = conversation.permission_mode, conversation.project_id
             busy = session.get_one(Agent, ctx.agent_id).status not in AGENT_TERMINAL
         way = self._way_now(state, said)
-        copy.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
+        copy.secrets = self._secrets_for(ctx.run_id, copy)
         unasked = not said.get("click")
         pr = await self._pr_now(copy) if way == "pull_request" else None  # (outside the lock)
         # (take_in leaves a steering file to the user at every level, as `waiting.held_why` does
@@ -400,6 +463,7 @@ class TakeInMixin:
                 if busy or ctx.agent_id in self._copies
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
+            why = why or self._gone_said(state, unasked)
             if pr is not None:
                 why = why or _pr_held(state, pr, look, secret)
             elif not (
@@ -548,32 +612,32 @@ class TakeInMixin:
             merge.branch, merge.commit = state, done
             session.commit()
         held = copies.place(runtime, copy.name)
+        copies.forget(runtime, copy.name)  # (a folder kept is no card at the next start)
         if not holds:
-            copies.forget(runtime, copy.name)
             with contextlib.suppress(OSError, ValueError):
                 copies.remove(runtime, copy.name)
+        # (Deleted only at the tip that was merged, in one step - `drop_branch`'s `at` - and only
+        # with its worktree gone; else left to git.)
         record = {"branch": copy.branch or "", "tip": look["tip"]}
-        tip = await asyncio.to_thread(tip_now, copy.project, copy.branch or "")
-        # (Deleted only at the tip that was merged, and with its worktree gone; else left to git.)
-        how = "merged" if tip == look["tip"] and not holds else "kept"
-        self._kept_branch_gone(ctx, copy.project, held, record, how)
+        self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
+        self._work_secrets.pop(copy.branch or "", None)
         how = "merged" if done["state"] == "committed" else "sent"
         _applied, payloads = self._kept_closed(ctx, merge_id, how, files, list(files), False)
         self._kept_said(ctx, payloads)
         return True
 
     def _shown_again(
-        self: "AgentRunner", ctx: Ctx, merge_id: str, files: dict, state: dict, moved: bool
+        self: "AgentRunner", ctx: Ctx, merge_id: str, files: dict | None, state: dict, moved: bool
     ) -> None:
         """A waiting branch's card, not merged, as the branch is now (`_merge_waiting`): its files,
         what it says, and - its tip moved - its check marked of an earlier state."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            merge.files, merge.branch = list(files.values()), state
+            merge.branch = state
+            if files is not None:
+                merge.files = list(files.values())
             if moved:  # (its tests were not of what it holds now: `ceiling` closes it for take_in)
-                merge.check = (
-                    {**merge.check, "stale": True} if merge.check else _not_known(NOT_ON_THIS_TIP)
-                )
+                merge.check = _not_known(NOT_ON_THIS_TIP)
             session.commit()
             run_id, payload = merge.run_id, merge_out(merge)
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
@@ -600,7 +664,9 @@ class TakeInMixin:
         except git.Refused:
             return
         if marked:
-            words = RESOLVE_WORDS.format(into=into, branch=copy.branch, files=_few(marked))
+            words = RESOLVE_WORDS.format(
+                into=into, branch=copy.branch, files=waiting.paths_said(marked)
+            )
             if at is None and owner in self._ctxs:
                 self._nudge(self._ctxs[owner], words)
             else:
@@ -654,9 +720,10 @@ class TakeInMixin:
                 return False
         if target.agent_id != earlier:
             self._set_agent(target.cid, target.agent_id, copy={**where, "state": "own"})
-        copy.secrets = lambda run_id=target.run_id: self.given_spellings(run_id)
+        copy.secrets = self._secrets_for(target.run_id, copy)
         self._copies[target.agent_id] = copy
-        self._given_back.add(target.agent_id)  # (stopped, it is kept again: `_keep_given_back`)
+        # (Its end, finished or stopped, keeps its work on a card again: `_waits_aside`.)
+        self._given_back.add(target.agent_id)
         self._bring_up(target.agent_id, copy, into)
         return True
 
@@ -699,22 +766,50 @@ class TakeInMixin:
             if not (said.get("click") or said.get("take_in")):
                 return False
             return await self._merge_waiting(ctx, merge_id, copy, said)
+        return await self._discard_waiting(ctx, merge_id, copy)
+
+    async def _discard_waiting(
+        self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy
+    ) -> bool | None:
+        """Discard - and Undo - of a waiting branch: deleted only as its card shows it. Where its
+        tip moved since (read from the ref, whatever branch the project is on), or its worktree
+        holds what the card does not show (`git.unsaved`: a file written after it, said once
+        - "unsaved_shown"), not discarded: the card is shown again (`git.Refused`) and the next
+        Discard deletes what it shows. Where git cannot say where the branch is, refused. None:
+        Discard goes on as any kept card's (the branch, at the tip the card names)."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             state, mode = dict(merge.branch or {}), session.get_one(Conversation, ctx.cid)
             held = {**(state.get("held") or {})}
-        async with self._way_in(copy.project):
-            look = await self._branch_look(copy)
-        if look["tip"] is None or look["tip"] == state.get("tip"):
-            return None  # (git could not look: what is deleted is the branch the card names)
-        files = await asyncio.to_thread(_branch_files, copy, look, mode.permission_mode, held)
-        _held_back(files, held)
-        moved = card_closed.MOVED.format(
-            branch=copy.branch, old=str(state.get("tip"))[:7], new=str(look["tip"])[:7]
-        )
-        state.update({key: look[key] for key in ("conflicts", "dirty", "tip")}, note=moved)
-        self._shown_again(ctx, merge_id, files, state, True)
-        raise git.Refused(moved)
+        branch = copy.branch or ""
+        tip = await asyncio.to_thread(tip_now, copy.project, branch)
+        if tip is None and await asyncio.to_thread(branch_there, str(copy.project), branch):
+            raise git.Refused(f"git does not say where {branch} is now: nothing was discarded")
+        holds = await asyncio.to_thread(git.unsaved, copy.root)
+        if tip in (None, state.get("tip")) and (not holds or holds == state.get("unsaved_shown")):
+            self._work_secrets.pop(branch, None)
+            return None
+        if tip not in (None, state.get("tip")):
+            why = card_closed.MOVED.format(
+                branch=branch, old=str(state.get("tip"))[:7], new=str(tip)[:7]
+            )
+            async with self._way_in(copy.project):
+                look = await self._branch_look(copy)
+            if look["tip"] == tip:  # (else git could not look: the card's files stay as they are)
+                files = await asyncio.to_thread(
+                    _branch_files, copy, look, mode.permission_mode, held
+                )
+                _held_back(files, held)
+                state.update({key: look[key] for key in ("conflicts", "dirty")})
+                with self._factory() as session:
+                    session.get_one(Merge, merge_id).files = list(files.values())
+                    session.commit()
+            state.update(tip=tip, note=why)
+        else:
+            state["unsaved_shown"] = holds
+            why = state["note"] = f"{DISCARD_HOLDS.format(folder=copy.root)}: {holds}"
+        self._shown_again(ctx, merge_id, None, state, tip != state.get("tip"))
+        raise git.Refused(why)
 
     def _take_in_level(self: "AgentRunner", ctx: Ctx) -> str:
         with self._factory() as session:
@@ -994,9 +1089,14 @@ def _held_back(files: dict[str, dict], held: dict[str, str]) -> str | None:
     """Why a waiting branch is not merged or sent at any word: a path its card held back when it
     was made (`held`: a secret given in its turn, the project's own file there) that the branch
     holds now - shown refused on the card, with why it was held."""
-    back = sorted(path for path in held if path in files and files[path]["state"] != "refused")
+    keys = {waiting.path_key(path): why for path, why in held.items()}
+    back = sorted(
+        path
+        for path, one in files.items()
+        if waiting.path_key(path) in keys and one["state"] != "refused"
+    )
     for path in back:
-        files[path].update(state="refused", note=held[path], diff=None)
+        files[path].update(state="refused", note=keys[waiting.path_key(path)], diff=None)
     return HELD_BACK.format(files=waiting.paths_said(back)) if back else None
 
 

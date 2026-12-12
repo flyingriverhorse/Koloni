@@ -6,6 +6,7 @@ file's three sides. Part of `app.git`.
 
 import contextlib
 import os
+import re
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -725,6 +726,8 @@ def branch_diffs(
     `branch_look` lists them. Refused as `repository`."""
     git, _folder = core.repository(project)
     off = core._no_filters(project, git, core.SHORT_SECONDS)
+    # (`branch` may be the commit it was pinned to by the look: diffed as that, never moved)
+    ref = branch if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", branch) else f"refs/heads/{branch}"
     found = {}
     for path in paths:
         if is_secret(path):
@@ -738,7 +741,7 @@ def branch_diffs(
             "--no-ext-diff",
             "--no-textconv",
             "--ignore-submodules=all",
-            f"{at}..refs/heads/{branch}" if at else f"HEAD...refs/heads/{branch}",
+            f"{at}..{ref}" if at else f"HEAD...{ref}",
             "--",
             path,
             seconds=core.SHORT_SECONDS,
@@ -804,9 +807,9 @@ def merge_branch(
     Looked at again first, as `branch_look` does, and Refused, with why, with nothing changed:
     the project is not on `into` (the branch the card named), or - `start` - no longer holds
     that commit; something is staged (it would go into the commit); a file git would write over
-    unasked (`_in_the_way`). Nothing is forced, reset or aborted: where git stops half way on a
-    conflict met since, or the commit fails, what it wrote stays for the user, and the refusal
-    says so.
+    unasked (`_in_the_way`). Where git stops half way on a conflict met since, what it wrote
+    stays for the user, and the refusal says so; where the commit fails, KOLONİ takes its own
+    squash back out (`_squash_back`) and the refusal says so.
     shortcut: a file the user makes in the milliseconds between that look and git's write is
     still written over (git takes an untracked one for its own); hold the files if ever seen."""
     git, folder, now = core._on_a_branch(project)
@@ -852,7 +855,8 @@ def merge_branch(
             **off,
         )
         if code != 0:
-            # (Said as it is: git may have refused before writing anything.)
+            # (Said as it is: git may have refused before writing anything. A squash that stopped
+            # half way on a clash met since stays for the user, as 0.1.13's did.)
             wrote = (folder / "SQUASH_MSG").exists() or core._in(
                 project, git, "diff", "--cached", "--quiet", "--no-ext-diff"
             )[0] != 0
@@ -860,12 +864,16 @@ def merge_branch(
                 f"git merge --squash failed{core.HALF_SAID if wrote else ''}: "
                 f"{core._text(out, said)[-core.TAIL :]}"
             )
-        if core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0:
-            # The squash's own paths alone: what the user stages meanwhile stays out of it.
+        # The squash's own paths alone, as git names them (raw bytes, NUL-ended): what the user
+        # stages meanwhile stays out of KOLONİ's commit.
+        code, staged, said = core._in(
+            project, git, *core.UNASKED, "diff", "--cached", "--name-only", "-z", "--no-renames"
+        )
+        if code == 0 and staged:
             code, out, said = core._fed(
                 project,
                 git,
-                core._nul(sorted(touched)),
+                staged,
                 *core.UNASKED,
                 *own,
                 "commit",
@@ -881,12 +889,39 @@ def merge_branch(
                 **off,
                 GIT_LITERAL_PATHSPECS="1",
             )
-            if code != 0:
-                raise core.Refused(
-                    f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
-                )
+        if code != 0:
+            raise core.Refused(
+                f"git commit failed{_squash_back(project, git, own, off)}: "
+                f"{core._text(out, said)[-core.TAIL :]}"
+            )
     _code, out, _said = core._in(project, git, "rev-parse", "HEAD")
     return out.decode("ascii", "replace").strip()
+
+
+# Said of a squash KOLONİ took back out (`_squash_back`).
+SQUASH_TAKEN_BACK = " - KOLONİ took its squash back out: your project is as it was"
+
+
+def _squash_back(project: Path, git: str, own: tuple, off: dict) -> str:
+    """`merge_branch`'s squash taken back out where its commit failed: `git reset
+    --merge`. Before it the index was HEAD (nothing staged - looked at first) and nothing of the
+    user's was where the squash writes (`_in_the_way`), so what that puts back is the squash's
+    alone: the index, and only the files whose staged entry differs from HEAD - a file the user
+    edits and did not stage is kept (git refuses rather than write over it), and SQUASH_MSG goes.
+    What is said after the reason: that it was taken back, or - git would not - `HALF_SAID`."""
+    code, _out, _said = core._in(
+        project,
+        git,
+        *core.UNASKED,
+        *own,
+        "reset",
+        "-q",
+        "--merge",
+        seconds=core.COMMIT_SECONDS,
+        **core.UNASKED_ENV,
+        **off,
+    )
+    return SQUASH_TAKEN_BACK if code == 0 else core.HALF_SAID
 
 
 def drop_branch(
@@ -896,8 +931,10 @@ def drop_branch(
     no_hooks: Path,
     force: bool = False,
     keep: bool = False,
+    at: str | None = None,
 ) -> None:
-    """A branch's worktree folder is gone: git's record of it goes, and the branch - only where
+    """A branch's worktree folder is gone: git's record of it goes, and the branch - `at`: only
+    while it is still at that commit, in one step (`update-ref -d <ref> <at>`); else only where
     it is merged, but for `force` (the user turned it down); never where the user said `keep`
     ("Keep this branch after merging"). Never a branch not KOLONİ's own
     (`BRANCH_PREFIX`), and git's record only once the folder is gone: its files are deleted by
@@ -915,7 +952,14 @@ def drop_branch(
             core._in(project, git, *hooks, "worktree", "remove", str(tree))  # (git's record only)
         if keep:
             return
-        code, out, said = core._in(project, git, *hooks, "branch", "-D" if force else "-d", branch)
+        if at:  # (compare and delete: a commit made on it since keeps it)
+            code, out, said = core._in(
+                project, git, *hooks, "update-ref", "-d", f"refs/heads/{branch}", at
+            )
+        else:
+            code, out, said = core._in(
+                project, git, *hooks, "branch", "-D" if force else "-d", branch
+            )
     if code != 0:
         raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
 

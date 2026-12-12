@@ -282,7 +282,7 @@ from app.agent.summary import _summarised as _summarised
 from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
-from app.agent.take_in_mixin import waiting_branch
+from app.agent.take_in_mixin import held_name, waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -2522,7 +2522,7 @@ class AgentRunner(
                 try:
                     made, state = await self._made_copy(ctx, owner, name, left)
                     if made is not None:
-                        made.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
+                        made.secrets = self._secrets_for(ctx.run_id, made)
                         made.made_at = started
                     # (No await from the copy made to here: what goes in later finds it.)
                     self._copies[owner] = made
@@ -3783,7 +3783,11 @@ class AgentRunner(
             }
         )
         # Not committed: a secret KOLONİ checks (a job's: by name too), BRANCH_THEIRS's new file.
-        held = {path: SECRET_IN_COPY for path in changed if _secret_in(copy, path, True)} | {
+        held = {
+            path: SECRET_IN_COPY
+            for path in changed
+            if _secret_in(copy, path, True) or held_name(path, copy.secret_held)  # (`_held_before`)
+        } | {
             path: BRANCH_THEIRS
             for path, kind, state in found
             if kind == "new" and state == "conflict"

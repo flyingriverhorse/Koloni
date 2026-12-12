@@ -1152,7 +1152,8 @@ def test_the_squash_commits_its_own_paths_and_never_what_the_user_staged_meanwhi
 
     def staging_meanwhile(folder, exe, *args, **more):
         done = real(folder, exe, *args, **more)
-        if "--squash" in args:  # (the user stages a file of their own right after the squash)
+        if "--name-only" in args and "--cached" in args:  # (the user stages a file of their own
+            # once KOLONİ has read what its squash staged)
             (project_dir / "mine.txt").write_bytes(b"the user's\n")
             git(project_dir, "add", "mine.txt")
         return done
@@ -1162,3 +1163,239 @@ def test_the_squash_commits_its_own_paths_and_never_what_the_user_staged_meanwhi
     sha = kgit.merge_branch(project_dir, tip, "Merge", project_dir.parent / "nh", "main")
     assert git(project_dir, "show", "--name-only", "--format=", sha) == "f.txt"
     assert git(project_dir, "diff", "--cached", "--name-only") == "mine.txt"
+
+
+# --- the second review (rev-d2b): a secret given while the agent worked lives with its work ----
+
+
+def secret_card(make_client, wait_run, project_dir, more_coder=(), notes=False):
+    """A branch card whose worktree holds `cfg.txt`, held back for a secret given in its turn
+    (and `notes.txt`, where the project has its own, with `notes`)."""
+    from tests.test_claim_scenarios import write
+
+    held = Gate()
+    coder = [
+        step(edit("two", "TWO-agent")),
+        *([step(write("notes.txt", "the agent's notes\n", "w1"))] if notes else []),
+        step(write("cfg.txt", f"token = {TOKEN}\n", "w2")),
+        held.step(text("done")),
+        *more_coder,
+    ]
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("waits")], coder=coder)
+    held.wait_partial()
+    if notes:
+        (project_dir / "notes.txt").write_text("the user's own\n")
+    client.app.state.runner._secrets_given.setdefault(run_id, {})["TOKEN"] = TOKEN
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    client.app.state.runner._secrets_given.pop(run_id, None)  # (the turn is over: forgotten)
+    return client, cid, run_id, merge
+
+
+def tip_holds_token(project_dir, ref="koloni/two"):
+    return bool(subprocess_out(project_dir, "grep", "-I", "-c", TOKEN, ref).strip())
+
+
+def subprocess_out(folder, *args):
+    import subprocess
+
+    done = subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True)
+    return done.stdout
+
+
+def test_after_a_go_on_the_held_file_stays_held_and_take_in_never_brings_it(
+    make_client, wait_run, project_dir
+):
+    """rev-d2b g1: the go-on's card showed cfg.txt "ready"; take_in MERGED the token into main."""
+    more = [step(edit("three", "THREE-agent", id="e2")), text("done again")]
+    client, cid, _run, _merge = secret_card(make_client, wait_run, project_dir, more)
+    model = model_of(client)
+    go_on = step(call("message_agent", {"to": "Coder", "message": "line three too"}, "m"))
+    model.by_agent["Lead"] += [go_on, text("ok")]
+    snap = again(client, cid, "line three too", wait_run)
+    (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert {f["path"]: f["state"] for f in card["files"]}["cfg.txt"] == "refused"
+    assert not tip_holds_token(project_dir)
+    model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
+    again(client, cid, "take it in", wait_run)
+    assert not (project_dir / "cfg.txt").exists()
+    assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
+
+
+def test_the_secret_copied_to_another_file_after_the_turn_is_still_caught(
+    make_client, wait_run, project_dir
+):
+    """rev-d2b g3: the content under another name merged on the second click."""
+    from pathlib import Path
+
+    client, cid, _run, merge = secret_card(make_client, wait_run, project_dir)
+    tree = Path(merge["kept_in"])
+    (tree / "settings.txt").write_text((tree / "cfg.txt").read_text())
+    committed_by_hand(tree, "settings.txt")
+    before = untouched(project_dir)
+    one = client.post(f"/api/merges/{merge['id']}/approve")
+    assert one.status_code == 409 and "moved since" in one.text
+    two = client.post(f"/api/merges/{merge['id']}/approve")
+    assert two.status_code == 409 and "secret" in two.text, two.text
+    assert untouched(project_dir) == before
+
+
+def test_a_stop_during_a_go_on_keeps_the_worktree_its_held_files_and_a_card(
+    make_client, wait_run, project_dir
+):
+    """rev-d2b h4 / p8: the Stop committed cfg.txt onto the branch and removed the worktree with
+    notes.txt, and left no card - also after a restart."""
+    from pathlib import Path
+
+    gate = Gate()
+    more = [step(edit("three", "THREE-agent", id="e2")), gate.step(text("done again"))]
+    client, cid, _run, merge = secret_card(make_client, wait_run, project_dir, more, notes=True)
+    tree = Path(merge["kept_in"])
+    model = model_of(client)
+    go_on = step(call("message_agent", {"to": "Coder", "message": "line three too"}, "m"))
+    model.by_agent["Lead"] += [go_on, text("ok")]
+    run2 = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
+        "run"
+    ]["id"]
+    gate.wait_partial()
+    assert client.post(f"/api/runs/{run2}/cancel").status_code in (200, 202)
+    gate.release()
+    wait_run(client, cid, run2, timeout=LONG)
+    assert (tree / "notes.txt").read_text() == "the agent's notes\n"
+    assert TOKEN in (tree / "cfg.txt").read_text()
+    assert not tip_holds_token(project_dir)
+    client.__exit__(None, None, None)
+    client, _model = make_client({})
+    client.headers["Origin"] = ORIGIN
+    kept = [m for m in snap_of(client, cid)["merges"] if m["status"] == "kept"]
+    assert kept, "no card"
+
+
+def test_after_a_restart_a_held_secret_is_never_take_ins_and_the_click_is_told_once(
+    make_client, wait_run, project_dir
+):
+    from app.agent.take_in_texts import VALUES_GONE
+
+    client, cid, _run, merge = secret_card(make_client, wait_run, project_dir)
+    client.__exit__(None, None, None)
+    client, model = make_client({"Lead": [take(said="merge", id="tg"), text("x")]})
+    client.headers["Origin"] = ORIGIN
+    again(client, cid, "merge it", wait_run)
+    assert result_of(model, "tg") == WAITS.format(why=VALUES_GONE.format(n=1))
+    one = client.post(f"/api/merges/{merge['id']}/approve")
+    assert one.status_code == 409 and "cfg.txt" in one.text and "no longer has" in one.text
+    two = client.post(f"/api/merges/{merge['id']}/approve")
+    assert two.status_code == 200, two.text
+    assert line(project_dir) == "TWO-agent" and not (project_dir / "cfg.txt").exists()
+
+
+@pytest.mark.parametrize("how", ["discard", "undo"])
+def test_on_no_branch_a_moved_branch_is_not_deleted(how, make_client, wait_run, project_dir):
+    """rev-d2b g4 / g4b / h2: with the project on a detached HEAD, Discard and Undo deleted a
+    moved branch with -D right after Undo's list said "it stays"."""
+    client, _cid, run_id, merge, sha = moved_card(make_client, wait_run, project_dir)
+    git(project_dir, "checkout", "-q", "--detach")
+    if how == "discard":
+        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
+    else:
+        assert client.post(f"/api/runs/{run_id}/undo").status_code == 200
+    assert git(project_dir, "rev-parse", "koloni/two") == sha
+
+
+def test_discard_of_a_worktree_holding_more_than_its_card_is_said_first(
+    make_client, wait_run, project_dir
+):
+    from pathlib import Path
+
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    tree = Path(merge["kept_in"])
+    (tree / "late.txt").write_text("written after the card\n")
+    one = client.post(f"/api/merges/{merge['id']}/reject")
+    assert one.status_code == 409 and "Discard again" in one.text
+    assert (tree / "late.txt").exists()
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    assert branches(project_dir) == ""
+
+
+def test_a_merged_branchs_kept_worktree_is_no_card_after_a_restart(
+    make_client, wait_run, project_dir
+):
+    """rev-d2b g6: a plain card showed the merged file again."""
+    from pathlib import Path
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    tree = Path(merge["kept_in"])
+    (tree / "late.txt").write_text("written after the card\n")
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    client.__exit__(None, None, None)
+    client, _model = make_client({})
+    client.headers["Origin"] = ORIGIN
+    assert [m["status"] for m in snap_of(client, cid)["merges"]] == ["applied"]
+    assert (tree / "late.txt").exists()
+
+
+def test_a_file_both_sides_deleted_merges_and_a_failed_commit_leaves_nothing(
+    monkeypatch, project_dir
+):
+    """rev-d2b raw a1 / h1: the pathspecs came from before the squash - a file both sides
+    deleted failed the commit and left the squash staged."""
+    from app import git as kgit
+    from app.git import merge as gm
+    from tests.test_take_in_scenarios import repository
+
+    (project_dir / "old.txt").write_bytes(b"old\n")
+    (project_dir / "keep.txt").write_bytes(b"k\n")
+    repository(project_dir)
+    git(project_dir, "checkout", "-q", "-b", "koloni/side")
+    git(project_dir, "rm", "-q", "old.txt")
+    (project_dir / "keep.txt").write_bytes(b"K\n")
+    git(project_dir, "commit", "-q", "-am", "side")
+    git(project_dir, "checkout", "-q", "main")
+    git(project_dir, "rm", "-q", "old.txt")
+    git(project_dir, "commit", "-q", "-m", "the user deletes it too")
+    tip = git(project_dir, "rev-parse", "koloni/side")
+    real = gm.core._fed
+
+    def commit_fails(folder, exe, stdin, *args, **more):
+        if "commit" in args:
+            return 1, b"", b"made-up: the commit failed"
+        return real(folder, exe, stdin, *args, **more)
+
+    monkeypatch.setattr(gm.core, "_fed", commit_fails)
+    with pytest.raises(kgit.Refused, match="took its squash back out"):
+        kgit.merge_branch(project_dir, tip, "Merge", project_dir.parent / "nh", "main")
+    assert git(project_dir, "status", "--porcelain") == ""
+    assert not (project_dir / ".git" / "SQUASH_MSG").exists()
+    monkeypatch.undo()
+    sha = kgit.merge_branch(project_dir, tip, "Merge", project_dir.parent / "nh", "main")
+    assert git(project_dir, "show", "--name-only", "--format=", sha) == "keep.txt"
+
+
+def test_a_check_not_known_reads_not_run_never_none():
+    from app.agent import waiting
+    from app.agent.take_in_texts import NOT_ON_THIS_TIP, STOPPED_BEFORE_TESTS
+
+    legacy = {"command": "", "state": "not_run", "note": STOPPED_BEFORE_TESTS}
+    assert waiting.tests_of(legacy) == STOPPED_BEFORE_TESTS
+    moved = {"command": "", "state": "not_run", "note": NOT_ON_THIS_TIP, "not_known": True}
+    assert waiting.tests_of(moved) == NOT_ON_THIS_TIP
+
+
+def test_a_card_diff_is_of_the_pinned_commit(project_dir):
+    from app import git as kgit
+    from tests.test_take_in_scenarios import repository
+
+    (project_dir / "f.txt").write_bytes(b"a\n")
+    repository(project_dir)
+    git(project_dir, "checkout", "-q", "-b", "koloni/side")
+    (project_dir / "f.txt").write_bytes(b"B\n")
+    git(project_dir, "commit", "-q", "-am", "side")
+    pinned = git(project_dir, "rev-parse", "HEAD")
+    (project_dir / "f.txt").write_bytes(b"C-later\n")
+    git(project_dir, "commit", "-q", "-am", "later")
+    git(project_dir, "checkout", "-q", "main")
+    diff = kgit.branch_diffs(project_dir, pinned, ["f.txt"])["f.txt"]
+    assert "+B" in diff and "C-later" not in diff

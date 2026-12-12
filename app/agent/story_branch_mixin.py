@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent import candidates_plans
 from app.agent.ctx import Ctx, announce
-from app.agent.merge import _few, _secret_forms
+from app.agent.merge import _secret_forms
 from app.agent.risk_judge_mixin import NO_CARD_HERE
+from app.agent.waiting import paths_said
 from app.db.models import Agent, BacklogTask, Message, Run, Story, now
 from app.nights import away_branch
 from app.teams.team import only_in_project, quoted
@@ -296,6 +297,7 @@ class StoryBranchMixin:
                 self.settings.runtime_root / "no-hooks",
                 force=decision in ("reject", "merged") or not on_branch["tip"],
                 keep=keep,
+                at=on_branch["tip"] if decision == "merged" else None,  # (compare and delete)
             )
         except git.Refused:
             return
@@ -370,12 +372,12 @@ class StoryBranchMixin:
         blocked = (
             look["note"]
             or look["half"]
-            or (BRANCH_SECRET.format(files=_few(secret)) if secret else None)
+            or (BRANCH_SECRET.format(files=paths_said(secret)) if secret else None)
         )
-        special = look.get("special") and BRANCH_SPECIAL.format(files=_few(look["special"]))
+        special = look.get("special") and BRANCH_SPECIAL.format(files=paths_said(look["special"]))
         yours, said_too = self._branch_notes(copy, look, project_id)
         # (What the share changes of what the user had not committed when it began.)
-        over = look.get("over") and BRANCH_OVER_YOURS.format(files=_few(look["over"]))
+        over = look.get("over") and BRANCH_OVER_YOURS.format(files=paths_said(look["over"]))
         asks = bool(
             look["drift"]
             or special

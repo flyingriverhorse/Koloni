@@ -230,11 +230,14 @@ marks - the project is left as it was and the card says why. Where the branch mo
 nothing is merged on that click: the card shows it as it is now - its tests marked as not of what it holds -, and
 the next click merges what it shows. Where git cannot look at all (your project on no branch, mid-rebase), nothing
 is merged and the card stays as it was. A file the card held back when it was made (a secret you gave in that turn,
-your own file there) is never merged or sent from that card, even once it is on the branch. After a merge the
+your own file there) is never merged or sent from that card, even once it is on the branch - nor after the agent
+went on, and a secret you gave while it worked is looked for in all of its branch until the card is decided. After
+KOLONİ restarts it no longer has that secret's value: the Orchestrator cannot take such a card in, and your Merge
+first says which files stay out - by name only. After a merge the
 branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
 not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
-worktree and the branch - not where the branch moved since the card: the card shows it again, and the next
-**Discard** deletes what it shows; **Undo turn** of the turn it was made in does the same, and names the branch.
+worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not
+show: the card says so, and the next **Discard** deletes what it shows; **Undo turn** of the turn it was made in does the same, and names the branch.
 
 The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else

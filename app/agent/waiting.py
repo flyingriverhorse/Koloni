@@ -3,6 +3,8 @@ say it (`take_in_texts`): the facts under its report (`facts_line`), each later 
 work still waiting (`waiting_line`), and why take_in leaves a piece on its card (`held_why`).
 Plain data in, text out: the records are read where they are kept (`take_in_mixin`)."""
 
+import unicodedata
+
 from app.agent.merge import _few
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
@@ -45,8 +47,8 @@ def tests_of(check: dict | None) -> str:
     """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
     (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
     or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
-    if check is not None and check.get("not_known"):  # (never "none": `take_in_mixin`)
-        return check.get("note") or STOPPED_BEFORE_TESTS
+    if check is not None and (check.get("not_known") or check.get("note") == STOPPED_BEFORE_TESTS):
+        return check.get("note") or STOPPED_BEFORE_TESTS  # (never "none": `take_in_mixin`)
     if check is None or check.get("ran_none") or not check.get("command"):
         return "none"
     if check.get("stale"):
@@ -68,10 +70,24 @@ def paths_said(paths: list[str]) -> str:
     return _few(shown)
 
 
+def path_key(path: str) -> str:
+    """A path as git names it, compared: `\\` as `/`, no `./`, NFC, casefolded - one held back
+    is held under every spelling of it."""
+    named = unicodedata.normalize("NFC", path.replace("\\", "/"))
+    while named.startswith("./"):
+        named = named[2:]
+    return named.casefold()
+
+
+def held_name(path: str, held) -> bool:
+    """Whether `path` is one of `held` (paths), however either is spelt (`path_key`)."""
+    return path_key(path) in {path_key(one) for one in held}
+
+
 def clashes_of(files: list[dict]) -> str:
     """The files the project changed too where the two clash; "none"."""
     clash = [one["path"] for one in files if one["state"] == "conflict"]
-    return _few(clash) if clash else "none"
+    return paths_said(clash) if clash else "none"
 
 
 def facts_line(
@@ -89,7 +105,7 @@ def facts_line(
         files=files_said(files),
         place=place(branch),
         tests=tests_of(check),
-        clashes=_few(clash) if clash else clashes_of(files),
+        clashes=paths_said(clash) if clash else clashes_of(files),
         may=may,
     )
 
@@ -113,7 +129,7 @@ def waiting_line(
         files=files_said(files),
         place=place(branch),
         tests=tests_of(check),
-        clashes=_few(clash) if clash else clashes_of(files),
+        clashes=paths_said(clash) if clash else clashes_of(files),
         may=may,
     )
 
