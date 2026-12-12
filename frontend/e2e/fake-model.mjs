@@ -842,8 +842,9 @@ function nextStep(all, tools = [], model = '') {
       return say('Edited lines.txt and wrote its test.')
     }
     // Two Coders on one file (file claims). The first writes notes.txt and stays at work
-    // for a while; the second wants the same file a moment later: it waits, is told to
-    // look again once the first is done, reads the file and then adds its own line.
+    // for a while; the second wants the same file a moment later: it waits - and is told, once the
+    // first's change waits on its card (0.1.14), that it is not in the project. Sent on by the
+    // Orchestrator after the take-in, it reads the file and then adds its own line.
     if (messages.some(m => m.role === 'user' && /notes\.txt/.test(String(m.content)))) {
       const adds = messages.some(m => m.role === 'user' && /^Add to notes\.txt/.test(String(m.content)))
       if (!adds) {
@@ -851,7 +852,10 @@ function nextStep(all, tools = [], model = '') {
           ? toolCall('c60', 'write_file', { path: 'notes.txt', content: 'first\n' })
           : say('Wrote notes.txt.')
       }
-      if (last.role === 'user') return toolCall('c61', 'write_file', { path: 'notes.txt', content: 'second\n' })
+      if (last.role === 'user')
+        return /^Message from Lead/.test(String(last.content))
+          ? toolCall('c62', 'read_file', { path: 'notes.txt' })
+          : toolCall('c61', 'write_file', { path: 'notes.txt', content: 'second\n' })
       const came = String(last.content)
       if (came.startsWith('conflict')) return toolCall('c62', 'read_file', { path: 'notes.txt' })
       if (came.startsWith('     1\t')) {
@@ -903,13 +907,23 @@ function nextStep(all, tools = [], model = '') {
       String(last.content).startsWith('created role') ? 'Plan: hand the docs to the Documenter.' : 'Plan: no new role.',
     )
   }
-  // Two Coders on one file (19a), opened in the background: the Orchestrator is woken at the first one's end - its
-  // card holds the file the second waits for - and takes it in; then the second's, when it is back.
+  // Two Coders on one file (19a), opened in the background: woken at the first one's end, the Orchestrator takes
+  // its card in; the second, told the first's change was not in the project yet, is sent on with message_agent -
+  // and its card is taken in when it is back.
   const shares = messages.findLastIndex(m => m.role === 'user' && /share a file/i.test(String(m.content)))
   if (shares >= 0 && messages.length - 1 > shares) {
     const take = takeInWaiting(messages)
     if (take) return take
-    const taken = messages.slice(shares).filter(m => m.role === 'tool' && /^TAKEN/.test(String(m.content))).length
+    const turn = messages.slice(shares)
+    const taken = turn.filter(m => m.role === 'tool' && /^TAKEN/.test(String(m.content))).length
+    const told = turn.some(m => /waits to be taken in and is not in the project/.test(String(m.content)))
+    const sent = turn.some(m => m.tool_calls?.some(c => c.function.name === 'message_agent'))
+    if (taken && told && !sent) {
+      return toolCall('c66', 'message_agent', {
+        to: 'Coder 2',
+        message: "Coder's change to notes.txt is in the project now: add your line.",
+      })
+    }
     return say(taken >= 2 ? 'Both coders are done.' : taken ? 'Coder is in; Coder 2 is at work.' : 'Both are at work.')
   }
   if (last.role === 'user') {

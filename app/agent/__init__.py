@@ -2569,7 +2569,6 @@ class AgentRunner(
         its kept cards - waiting, being decided, or turned down - are taken out of what it
         has seen, and told to it (`_told_of_copy`)."""
         copy, kept_id = self._kept_live.pop(owner, (None, None))
-        self._cards_hold.pop(owner, None)  # (at work again: what it holds is its own as before)
         payload = update = None
         with self._factory() as session:
             kept = list(
@@ -2612,6 +2611,7 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
+            self._card_back(kept_id)  # (its files its own again, as at work)
             self._bring_up(owner, copy, update)  # (its branch's clash: brought up to date)
             return copy
         if paths:
@@ -2874,10 +2874,12 @@ class AgentRunner(
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
-            decided = await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
+            return await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
         finally:
             self._deciding.discard(merge_id)
-        return self._card_let_go(merge_id, decided)  # (the files its card held, free)
+            self._card_let_go(
+                merge_id
+            )  # (each file its card holds no more, free - however it ended)
 
     async def _kept_taken(
         self,

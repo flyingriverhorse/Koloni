@@ -213,15 +213,14 @@ card by card, and the temporary copy is removed every time. See
 Two agents do not change one file at a time: the first to change it holds it until its work is over, and
 another that wants it waits ("waits for Coder · notes.txt" on its box), then reads it again before its
 change. Since 0.1.14, in a chat turn you started, a finished agent's work waits on its card, not in the
-project - so the file stays held while that card waits: the agent that waits for it goes on only once the
-card is decided (taken in by the Orchestrator's `take_in` or your **Take in**, or discarded), and then
-reads the file with the first one's change in it - an Orchestrator of an API model that opened them in the
-background is woken for it, once a card. Where it would wait for nothing - the Orchestrator cannot take the
-card in meanwhile, because it waits for that very agent, has answered and waits for its agents, or was woken
-for the card and answered without taking it in - the agent is told so and goes on without the file:
-"Coder's change to notes.txt waits to be taken in and is not in the project, and it is not taken in while
-you wait. Nothing was changed." An Orchestrator that changes such a file itself is told to take the card in
-first. The turn's end, Stop too, lets every file go; the card stays.
+project - so each file the card offers stays held, for that card, until that file is taken in (by the
+Orchestrator's `take_in` or your **Take in** - some of the card's files free those alone) or discarded.
+Nobody waits on a card: an agent that wants such a file - also one already waiting for it when the first
+one's work went onto its card - is told at once, and goes on: "Coder's change to notes.txt waits to be
+taken in and is not in the project; the Orchestrator or the user takes it in. Nothing was changed." The
+Orchestrator reads that in its report, and can take the first card in and send the agent on
+(`message_agent`) - it then reads the file with the change in it. The turn's end, Stop too, lets every file
+go; the card stays.
 
 ## Branches
 

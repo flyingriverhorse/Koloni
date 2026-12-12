@@ -66,13 +66,12 @@ const folder = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').
  * How an agent at work's copy reaches the project's branch: you take it in where the chat asks; in a chat turn you
  * started (0.1.14), it waits on its card when it finishes - the Orchestrator's take_in or your Take in puts it in;
  * a To-do task's or ☾ Away job's turn takes it in by itself when it finishes.
- * shortcut: a recipe's turn is one you started too, and its copy goes in by itself where the chat does not ask;
- * read the turn's recipe here if that line is missed.
+ * A turn where a team's recipe ran (`teams`) keeps that way too: its copy goes in by itself where the chat does not ask.
  */
 function wayIn(state: ConvState, agent: Agent, asks: boolean, trunk: string) {
   const run = state.runs.find(r => r.id === agent.run_id)
   if (asks) return `goes into ${trunk} when you take it in`
-  return run?.by_user && !run.task_id && !run.unattended
+  return run?.by_user && !run.task_id && !run.unattended && !run.teams?.length
     ? `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
     : `goes into ${trunk} when it finishes`
 }

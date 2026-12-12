@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
-import type { GitStatus as Git, Merge } from '../api/types'
+import type { GitStatus as Git, Merge, Run } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { useApp } from '../state/store'
 import { agent, conversation, convState, fileChange, run } from '../test-fixtures'
@@ -119,6 +119,11 @@ test('each copy says how it stands in words, and how it gets back to the project
   )
   const task = { ...unasked, runs: [run('r', 'running', { task_id: 't' })] }
   expect(gitRows(git(), task)[0].small).toBe(
+    '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
+  )
+  // (and so does a turn where a team's recipe ran)
+  const recipe = { ...unasked, runs: [run('r', 'running', { teams: [{} as NonNullable<Run['teams']>[number]] })] }
+  expect(gitRows(git(), recipe)[0].small).toBe(
     '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
   )
 })

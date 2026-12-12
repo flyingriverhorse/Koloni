@@ -634,14 +634,6 @@ class AtWorkMixin:
             return await self._cli_call(ctx, call_id, request)
         return await self._run_call(ctx, call_id, request)
 
-    @contextlib.asynccontextmanager
-    async def _unparked(self: "AgentRunner", ctx: Ctx):
-        """Its wait over, however it ends, the Orchestrator is not parked (`_cards_parked`)."""
-        try:
-            yield
-        finally:
-            self._cards_parked.discard(ctx.agent_id)
-
     async def _held_for_work(self: "AgentRunner", ctx: Ctx, listens: bool = True) -> str | None:
         """The Orchestrator answered with agents of its turn still at work (a team's group just
         opened, one opened by a CLI that did not wait): it waits for them as for its own
@@ -649,29 +641,16 @@ class AtWorkMixin:
         `listens`: a word of the user's into the turn wakes it too - to answer it, told who is
         still at work (not at its step limit: there it is held to the end, no step more).
         shortcut: looked at every HOLD_LOOK seconds, not woken by their ends; an agent left
-        at work on record by a bug holds the turn till Stop.
-        0.1.14: an agent that waits for files a card of the turn holds wakes it, once a card, to
-        take the card in (`_cards_waited`); answered again, those it was woken for go on without
-        it (`_cards_end`) - all of them where it has no step left (`listens` False)."""
-        if listens and (card := self._cards_waited(ctx.run_id)) is not None:
-            return card
-        self._cards_end(ctx.run_id, every=not listens)
+        at work on record by a bug holds the turn till Stop."""
         said = self._still_at_work(ctx)
         if said is None:
             return None
-        card = None
-        if not listens:  # (no step left to take a card in: a wait on a card's file is refused)
-            self._cards_parked.add(ctx.agent_id)
-        async with self._handing_over(ctx), self._unparked(ctx):
+        async with self._handing_over(ctx):
             while self._still_at_work(ctx) is not None and not (listens and self._word_in(ctx)):
-                if listens and (card := self._cards_waited(ctx.run_id)) is not None:
-                    break
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._word_comes(ctx), HOLD_LOOK)
             if listens and self._word_in(ctx):  # (before its wait ends: it takes no place)
                 self._listening.add(ctx.agent_id)  # (its next step answers the word)
-        if listens and (card := card or self._cards_waited(ctx.run_id)) is not None:
-            return card
         if ctx.agent_id in self._listening and (now := self._still_at_work(ctx)) is not None:
             return STILL_AT_WORK.format(what=now)
         return HELD_FOR_WORK.format(what=said)

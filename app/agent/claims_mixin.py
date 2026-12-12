@@ -9,10 +9,11 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
+from app.agent.words import OPEN
 from app.db.models import Agent, Conversation, Merge, Run
 from app.teams.team import quoted
 from app.workspace import Workspace
-from app.workspace.claims import Wait, place
+from app.workspace.claims import Key, Wait, place
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -23,24 +24,19 @@ NEVER_ENDS = (
     "never end. Nothing was changed. Go on with what does not need this file; if this "
     "change is still to be made when you are done, say so in your report."
 )
-# 0.1.14: the holder's work is over and waits on its card for take_in, which nobody can call
-# while this agent waits (`_card_bound`): the file stays the card's, and the agent goes on.
+# 0.1.14: the holder's change waits on its card, not in the project: such a file is never waited
+# for (`_card_of`) - the agent that wants it is told at once, and goes on.
 CARD_HOLDS = (
-    "{name}'s change to {path} waits to be taken in and is not in the project, and it is not "
-    "taken in while you wait. Nothing was changed. Go on with what does not need this file; if "
+    "{name}'s change to {path} waits to be taken in and is not in the project; the Orchestrator "
+    "or the user takes it in. Nothing was changed. Go on with what does not need this file; if "
     "this change is still to be made when you are done, say so in your report."
 )
-# The same to the Orchestrator itself, which would wait for its own take_in.
-CARD_YOURS = (
-    "{name}'s change to {path} waits on its card and is not in the project. Nothing was changed. "
-    "take_in puts it in first, where its facts say you may; else leave this file as it is."
-)
-# What the Orchestrator's held answer is woken with where an agent waits for such a card's files.
-CARD_WAITED = (
-    "Not the end yet: {what} - a change that waits on its card, not in the project. Where its "
-    "facts say you may, take_in puts it in and they go on with it; answer without it and they "
-    "go on without it."
-)
+
+
+def _key(folder: str, path: str) -> Key | None:
+    """A card's file as the claims table knows it."""
+    found = place(folder, path)
+    return found[0] if found else None
 
 
 class ClaimsMixin:
@@ -150,102 +146,77 @@ class ClaimsMixin:
     def _release(self: "AgentRunner", agent_id: str) -> None:
         """An agent's work is over: the files it held are free, or are again the agent's
         it took them from, and the agents that waited for them are woken in their order.
-        The project's conversations are told if that changes who holds what. Not while its
-        work waits on its card for take_in (`_cards_hold`): its files are not in the project
-        yet - they are free once the card is decided (`_card_let_go`) or the turn is over."""
-        if agent_id in self._cards_hold:
+        The project's conversations are told if that changes who holds what. Not a file whose
+        change waits on its card (`_card_of`) - free once its card has it no more -, nor any
+        while its card is being made (`_card_keeping`)."""
+        if agent_id in self._card_keeping:
             return
-        self.claims.release(agent_id)
+        keep = frozenset(key for (agent, key) in self._card_of if agent == agent_id)
+        self.claims.release(agent_id, keep=keep)
         known = self._ctxs.get(agent_id)
         if known is not None:
             self._claims_changed(known.root, known.cid)
 
-    # --- 0.1.14: a file stays with work that waits on its card --------------------------
+    # --- 0.1.14: a file stays with the card its change waits on ---------------------------
 
-    def _hold_for_card(self: "AgentRunner", owner: Ctx) -> None:
-        """A finished agent's plain copy waits on its card for its Orchestrator's take_in: the
-        files it holds stay held - "this file has a change not in the project yet" - until the
-        card is decided or the turn is over. Called before it is kept (`_kept_for_lead`)."""
-        if owner.parent_id is not None:
-            self._cards_hold[owner.agent_id] = (owner.parent_id, owner.run_id)
-            self._cards_offered.discard(owner.agent_id)  # (a go-on's card is new to its lead)
+    def _hold_for_card(self: "AgentRunner", owner: Ctx, merge_id: str | None, files: list) -> None:
+        """A finished agent's plain copy is kept on its card for take_in (`_kept_for_lead`, which
+        marks it `_card_keeping` meanwhile): each file the card offers stays held, for that card -
+        "this file has a change not in the project yet" -, its other files are free, and whoever
+        waits for one of the card's files is told at once (`CARD_HOLDS`)."""
+        self._card_keeping.discard(owner.agent_id)
+        found = [place(owner.folder, one["path"]) for one in files if one["state"] in OPEN]
+        keys = {one[0] for one in found if one} if merge_id else set()
+        for key in keys:
+            self._card_of[(owner.agent_id, key)] = (merge_id or "", owner.run_id, owner.folder)
+        self._release(owner.agent_id)  # (but the card's)
+        for wait in self.claims.turn_away(owner.agent_id, keys):
+            # (at work again on record at once: the turn's end counts it - `_still_at_work`)
+            if (waiter := self._ctxs.get(wait.agent)) is not None:
+                self._set_agent(waiter.cid, wait.agent, status="running", waiting_for=None)
 
-    def _lead_free(self: "AgentRunner", owner: str) -> bool:
-        """Whether the Orchestrator that can take `owner`'s card in has steps to come while an
-        agent waits for the card's files: it waits for no agent but those it went on beside
-        (background) - its answer's hold wakes it for them (`_cards_waited`)."""
-        lead, _run_id = self._cards_hold[owner]
-        return all(one in self._went_on for one in self.claims.awaited(lead) if one != owner)
+    def _card_let_go(self: "AgentRunner", merge_id: str) -> None:
+        """Whatever came of a card (taken in - all or some of it -, discarded, turned down,
+        shown again): each file it held whose change waits on it no more is free - unless its
+        agent is at work again, which holds it as its own; a file still on it stays held."""
+        held = [(one, at) for one, at in self._card_of.items() if at[0] == merge_id]
+        if not held:
+            return
+        with self._factory() as session:
+            merge = session.get(Merge, merge_id)
+            waits = merge is not None and merge.status == "interrupted" and bool(merge.kept_in)
+            files = list(merge.files) if merge is not None and waits else []
+        for (owner, key), (_id, _run, folder) in held:
+            if any(one["state"] in OPEN and _key(folder, one["path"]) == key for one in files):
+                continue
+            del self._card_of[(owner, key)]
+            if owner not in self._copies:  # (at work again: its own, as before)
+                self.claims.hand_on(owner, which=lambda one, key=key: one == key)
+        known = self._ctxs.get(held[0][0][0])
+        if known is not None:
+            self._claims_changed(known.root, known.cid)
 
-    def _card_bound(self: "AgentRunner", owner: str, force: bool = False) -> None:
-        """The bound of a wait for a card's files: where its Orchestrator cannot take the card
-        in before the waiters are done (it waits for them, or was woken for it and answered
-        without taking it in; `force`: it has no step left), each is told so and goes on
-        (`CARD_HOLDS`) - the card would hold them, and the turn, without end."""
-        if owner in self._cards_hold and (force or not self._lead_free(owner)):
-            known = self._ctxs.get(owner)
-            for wait in self.claims.turn_away(owner):
-                # (at work again on record at once: the turn's end counts it - `_still_at_work`)
-                if (waiter := self._ctxs.get(wait.agent)) is not None:
-                    self._set_agent(waiter.cid, wait.agent, status="running", waiting_for=None)
-                if known is not None:
-                    self._claims_changed(known.root, known.cid)
-
-    def _cards_waited(self: "AgentRunner", run_id: str) -> str | None:
-        """The Orchestrator's answer is held for its agents (`_held_for_work`): agents that wait
-        for files a card of its turn holds, which it was not woken for yet - marked, and what it
-        is told then (`CARD_WAITED`), so that it can take the card in; None: none."""
-        said = []
-        for owner, (_lead, of_run) in self._cards_hold.items():
-            waits = self.claims.waiters(owner) if of_run == run_id else []
-            if waits and owner not in self._cards_offered:
-                self._cards_offered.add(owner)
-                name = self._name_of(owner)
-                said += [f"{self._name_of(w.agent)} waits for {w.path} ({name}'s)" for w in waits]
-        return CARD_WAITED.format(what="; ".join(said)) if said else None
-
-    def _cards_end(self: "AgentRunner", run_id: str, every: bool = False) -> None:
-        """The Orchestrator answered again: whoever waits for a card of its turn it was woken for
-        (`_cards_waited`) - or for any card of it, `every`, where it has no step left - is told
-        so and goes on (`_card_bound`)."""
-        for owner, (_lead, of_run) in list(self._cards_hold.items()):
-            if of_run == run_id and (every or owner in self._cards_offered):
-                self._card_bound(owner, force=True)
-
-    def _card_let_go(self: "AgentRunner", merge_id: str, decided: bool) -> bool:
-        """A kept card is decided (taken in, by take_in or the click; discarded; turned down):
-        the files its agent held for it are free, and whoever waited goes on. `decided`, as
-        given."""
-        if decided:
-            with self._factory() as session:
-                owner = session.scalar(select(Merge.agent_id).where(Merge.id == merge_id))
-            if owner is not None and self._cards_hold.pop(owner, None) is not None:
-                self._cards_offered.discard(owner)
-                self._release(owner)
-        return decided
+    def _card_back(self: "AgentRunner", merge_id: str | None) -> None:
+        """Its card withdrawn - its agent goes on with the copy (`_give_back`): its files are
+        the agent's again, as at work."""
+        for one in [one for one, at in self._card_of.items() if at[0] == merge_id]:
+            del self._card_of[one]
 
     def _no_wait(self: "AgentRunner", ctx: Ctx, holder: str, path: str) -> str | None:
         """Why an agent does not begin to wait for a file `holder` holds: the wait would never
-        end - the holder waits, by whatever way round, for this agent; or its work waits on a
-        card that nobody can decide while this agent waits (`_lead_free`). None: it waits."""
+        end - the holder waits, by whatever way round, for this agent; or the holder's change to
+        it waits on its card (`CARD_HOLDS`). None: it waits - only for an agent still at work."""
         chain = self.claims.cycle(ctx.agent_id, holder)
         if chain is not None:
             return self._never_ends(chain, path)
-        if holder not in self._cards_hold:
-            return None
         found = place(ctx.folder, path)
-        said = {"name": self._name_of(holder), "path": found[1] if found else path}
-        lead = self._cards_hold[holder][0]
-        if ctx.agent_id == lead:  # (its own decision: it cannot wait for it)
-            return CARD_YOURS.format(**said)
-        # (An Orchestrator parked till its agents are back is woken by none: `_cards_parked`.)
-        if lead in self._cards_parked or not self._lead_free(holder):
-            return CARD_HOLDS.format(**said)
+        if found and (holder, found[0]) in self._card_of:
+            return CARD_HOLDS.format(name=self._name_of(holder), path=found[1])
         return None
 
     def _not_waited(self: "AgentRunner", wait: Wait, path: str) -> str:
         """Why a wait ended without the file: "refused" (it would never end), or "kept" - its
-        holder's work waits on its card (`_card_bound`)."""
+        holder's change to it waits on its card (`_hold_for_card`)."""
         if wait.state == "kept":
             return CARD_HOLDS.format(name=self._name_of(wait.holder), path=wait.path)
         return self._never_ends(wait.through, path)
