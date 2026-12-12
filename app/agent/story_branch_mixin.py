@@ -36,6 +36,12 @@ BRANCH_SECRET_GONE = (
     "go on as if they were in the project."
 )
 EARLIER_TURNS_TOO = ", with the work of its earlier turns on it"
+# A kept card of a branch with no commit on record of what it showed (made before it was kept):
+# its branch is not deleted.
+BRANCH_STAYS = (
+    "{branch} stays in git: its card did not record which commit it showed, so KOLONİ deleted "
+    "nothing - delete it with git once you have looked"
+)
 # A story's tasks go on on its branch, one after another; it goes in at Close the story.
 STORY_BRANCH = "it is its story's branch: it goes in when the user closes the story"
 # ...where KOLONİ's check of it, at Close the story, did not pass - or the branch holds a secret:
@@ -287,12 +293,14 @@ class StoryBranchMixin:
         for its morning row (`away_branch.row`)."""
         if on_branch is None:
             return
-        # (A card with no tip on record never deletes the branch: nothing to compare. Forced, it
-        # goes only at that tip, in one step - a commit made since keeps it.)
-        tip = on_branch["tip"]
-        keep = on_branch["branch"] in self._keep_branches or not tip
+        # (Deleted only at the commit its card shows - "shown", in one step: a commit made since
+        # keeps it. A card with none on record - written before it was kept - never deletes it,
+        # and says where it stays.)
+        shown = on_branch.get("shown")
+        keep = on_branch["branch"] in self._keep_branches or not shown
         self._keep_branches.discard(on_branch["branch"])
         force = decision in ("reject", "merged") or bool(on_branch.get("card"))
+        force = force or not on_branch["tip"]  # (all taken in, no go-on on record: 0.1.13's)
         try:
             git.drop_branch(
                 project,
@@ -301,9 +309,12 @@ class StoryBranchMixin:
                 self.settings.runtime_root / "no-hooks",
                 force=force,
                 keep=keep,
-                at=tip if force else None,
+                at=shown if force else None,
             )
         except git.Refused:
+            return
+        if not shown and on_branch["branch"] not in self._keep_branches:
+            self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
             return
         with self._factory() as session:
             record = session.get_one(Agent, ctx.agent_id).copy or {}

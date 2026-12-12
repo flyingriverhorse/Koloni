@@ -2839,6 +2839,12 @@ class AgentRunner(
                     )
                 if check is not None and merge.check is None:
                     merge.check = check
+            if copy.branch:  # (the commit its card shows: Discard deletes the branch at it alone)
+                agent = session.get_one(Agent, owner)
+                agent.copy = {
+                    **(agent.copy or {}),
+                    "shown": git.branch_tip(copy.project, copy.branch)[0],
+                }
             session.commit()
             for one in shown:
                 self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(one))

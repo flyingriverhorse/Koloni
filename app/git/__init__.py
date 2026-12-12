@@ -651,6 +651,7 @@ from app.git.merge import (  # noqa: E402, F401
     blob_at,
     branch_diffs,
     branch_look,
+    branch_tip,
     drop_branch,
     merge_base,
     merge_branch,

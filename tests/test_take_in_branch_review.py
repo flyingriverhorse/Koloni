@@ -917,3 +917,33 @@ def test_a_secret_given_later_never_goes_into_the_merge_commits_message(
     wait_run(client, cid, run2, timeout=LONG)
     assert done.status_code == 200, done.text
     assert LATE not in subprocess_out(project_dir, "log", "--format=%B", "main")
+
+
+def test_a_kept_branch_card_with_no_commit_on_record_keeps_its_branch_and_says_where(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """k-al-dal-3: a card from before the commit it shows was recorded (a 0.1.13 row) never
+    deletes its branch, and the chat says where it stays (never "gone")."""
+    from app import git as kgit
+    from app.agent.story_branch_mixin import BRANCH_STAYS
+    from app.db.models import Agent
+
+    real, armed = kgit.holding, [1]
+
+    def refused_once(*args, **more):
+        if armed:
+            armed.clear()
+            raise kgit.Refused("made-up: git did not answer in time")
+        return real(*args, **more)
+
+    monkeypatch.setattr(kgit, "holding", refused_once)
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    with client.app.state.session_factory() as session:
+        agent = session.get_one(Agent, merge["agent_id"])
+        agent.copy = {key: one for key, one in (agent.copy or {}).items() if key != "shown"}
+        session.commit()
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    assert "koloni/two" in branches(project_dir)
+    said = [m["content"] for m in snap_of(client, cid)["messages"] if m["role"] == "koloni"]
+    assert BRANCH_STAYS.format(branch="koloni/two") in said

@@ -310,7 +310,7 @@ class TakeInMixin:
             tip = tip_now(copy.project, copy.branch or "")
             with self._factory() as session:
                 record = session.get_one(Agent, owner.agent_id).copy or {}
-            self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": tip})
+            self._set_agent(owner.cid, owner.agent_id, copy={**record, "shown": tip})
             self._keep_copy(owner.agent_id, why)
             return KEPT.format(name=owner.name, why=why, folder=copy.root)
         if not isinstance(ready, tuple):  # (None, or dropped with a secret given this turn)
@@ -644,7 +644,7 @@ class TakeInMixin:
                 copies.remove(runtime, copy.name)
         # (Deleted only at the tip that was merged, in one step - `drop_branch`'s `at` - and only
         # with its worktree gone; else left to git.)
-        record = {"branch": copy.branch or "", "tip": look["tip"]}
+        record = {"branch": copy.branch or "", "tip": look["tip"], "shown": look["tip"]}
         self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
         how = "merged" if done["state"] == "committed" else "sent"
         _applied, payloads = self._kept_closed(ctx, merge_id, how, files, list(files), False)
@@ -1089,6 +1089,7 @@ def waiting_branch(merge: Merge) -> dict | None:
         "tip": state.get("tip"),
         "snapshot": snapshot if isinstance(snapshot, str) else None,
         "card": True,  # (its Discard deletes the branch only at the tip its card shows)
+        "shown": state.get("tip"),
     }
 
 
@@ -1178,19 +1179,8 @@ def tip_now(project: Path, branch: str) -> str | None:
 
 
 def _tip_known(project: Path, branch: str) -> tuple[str | None, bool]:
-    """The commit a branch is at now, and whether git said: (None, True) only where git says it
-    is not there (`rev-parse --verify -q`: exit 1, nothing written) - any other failure is not
-    knowing, never "absent"."""
-    try:
-        exe, _folder = git.repository(project)
-        code, out, said = git._in(
-            project, exe, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"
-        )
-    except (git.Refused, OSError):
-        return None, False
-    if code == 0:
-        return out.decode("ascii", "replace").strip(), True
-    return None, code == 1 and not out.strip() and not said.strip()
+    """`git.branch_tip`: the commit a branch is at now, and whether git said."""
+    return git.branch_tip(project, branch)
 
 
 def _unsaved_names(tree: Path) -> list[str]:
