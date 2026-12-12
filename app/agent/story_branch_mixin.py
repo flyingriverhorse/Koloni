@@ -287,22 +287,21 @@ class StoryBranchMixin:
         for its morning row (`away_branch.row`)."""
         if on_branch is None:
             return
-        # (A waiting branch's card with no tip on it never deletes the branch: nothing to compare.)
-        keep = on_branch["branch"] in self._keep_branches or (
-            bool(on_branch.get("card")) and not on_branch["tip"]
-        )
+        # (A card with no tip on record never deletes the branch: nothing to compare. Forced, it
+        # goes only at that tip, in one step - a commit made since keeps it.)
+        tip = on_branch["tip"]
+        keep = on_branch["branch"] in self._keep_branches or not tip
         self._keep_branches.discard(on_branch["branch"])
+        force = decision in ("reject", "merged") or bool(on_branch.get("card"))
         try:
             git.drop_branch(
                 project,
                 held / copies.TREE,
                 on_branch["branch"],
                 self.settings.runtime_root / "no-hooks",
-                force=decision in ("reject", "merged") or not on_branch["tip"],
+                force=force,
                 keep=keep,
-                # (compare and delete: a merged branch at the tip merged, a waiting one at the tip
-                # its card shows - `waiting_branch`'s "card")
-                at=on_branch["tip"] if decision == "merged" or on_branch.get("card") else None,
+                at=tip if force else None,
             )
         except git.Refused:
             return

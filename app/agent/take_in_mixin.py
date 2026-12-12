@@ -303,6 +303,14 @@ class TakeInMixin:
 
             ended()
             why = f"its branch {copy.branch} could not be committed: {exc}"
+            # (Its card records the tip it shows - a refusal may come after the commit: its
+            # Discard deletes the branch only at that tip, never a commit made since.)
+            # shortcut: read on the event loop - an await here would let a Stop (held by
+            # `to_its_end`) land before the card is made; one quick rev-parse.
+            tip = tip_now(copy.project, copy.branch or "")
+            with self._factory() as session:
+                record = session.get_one(Agent, owner.agent_id).copy or {}
+            self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": tip})
             self._keep_copy(owner.agent_id, why)
             return KEPT.format(name=owner.name, why=why, folder=copy.root)
         if not isinstance(ready, tuple):  # (None, or dropped with a secret given this turn)
@@ -499,7 +507,7 @@ class TakeInMixin:
                             git.merge_branch,
                             copy.project,
                             merged,
-                            f"Merge {copy.branch}: {state.get('line') or copy.branch}",
+                            _merge_line(ctx, copy, state),
                             self.settings.runtime_root / "no-hooks",
                             state.get("into") or "",
                             copy.start[1] if unasked and copy.start else None,
@@ -619,7 +627,7 @@ class TakeInMixin:
             for one in files.values():
                 if one["state"] == "ready":
                     one["state"], one["note"] = "applied", None
-            line = f"Merge {copy.branch}: {state.get('line') or copy.branch}"
+            line = _merge_line(ctx, copy, state)
             done = {"state": "committed", "message": line, "sha": done, "holds": holds}
         done["notes"] = await self._keep_branch(copy, said, look["tip"])
         holds = await asyncio.to_thread(git.unsaved, copy.root)  # (None: nothing but commits)
@@ -777,13 +785,34 @@ class TakeInMixin:
             return None  # (not a waiting branch's card)
         try:
             copy = _as_branch(copies.kept(root, runtime, name, tree, recorded, part), record)
-        except (OSError, ValueError):
+        except (OSError, ValueError):  # (its folder unread: the branch is still compared)
+            if decision != "approve":
+                await self._discard_unread(ctx, merge_id, root, record)
             return None if decision != "approve" else False
         if decision == "approve":
             if not (said.get("click") or said.get("take_in")):
                 return False
             return await self._merge_waiting(ctx, merge_id, copy, said)
         return await self._discard_waiting(ctx, merge_id, copy)
+
+    async def _discard_unread(
+        self: "AgentRunner", ctx: Ctx, merge_id: str, root: Path, record: dict
+    ) -> None:
+        """Discard of a waiting branch whose worktree cannot be read (gone): what it held is
+        not to be looked at, but its branch is - not where git does not say where it is, nor
+        where it moved from the tip its card shows: the card is shown again (`git.Refused`)."""
+        branch = record["branch"]
+        tip, known = await asyncio.to_thread(_tip_known, root, branch)
+        if not known:
+            raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
+        if tip in (None, record["tip"]):
+            return
+        with self._factory() as session:
+            state = dict(session.get_one(Merge, merge_id).branch or {})
+        why = card_closed.MOVED.format(branch=branch, old=str(record["tip"])[:7], new=str(tip)[:7])
+        state.update(tip=tip, note=why)
+        self._shown_again(ctx, merge_id, None, state, True)
+        raise git.Refused(why)
 
     async def _discard_waiting(
         self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy
@@ -1084,6 +1113,15 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str]) -> str | None
         state["config_shown"] = pr["config"]
         return PR_CONFIG
     return None
+
+
+def _merge_line(ctx: Ctx, copy: copies.Copy, state: dict) -> str:
+    """The squash's commit message: its task line - looked for, with the values its files are
+    (`_secret_forms`: a secret given since its card was made too); holding one, the plain form."""
+    line = state.get("line") or copy.branch or ""
+    if any(form in line.encode("utf-8") for form in _secret_forms(copy)):
+        line = f"Take in {ctx.name}'s work"
+    return f"Merge {copy.branch}: {line}"
 
 
 def _users_why(state: dict) -> str | None:

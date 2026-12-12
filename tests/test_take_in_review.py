@@ -131,7 +131,11 @@ def test_a_handle_matches_whole_or_not_at_all(make_client, wait_run, project_dir
     client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("look first")])
     card = snap["merges"][0]["id"]
     model = model_of(client)
-    tries = [f"Coder #{card[:3]}", f"Coder #{card[:6].upper()}", f"Tester #{card[:6]}", "#abcdef"]
+    # (Each try differs from the real handle whatever the random id: a wrong case only where its
+    # first six hold a letter - an id of digits has none -, a foreign handle never its own.)
+    wrong_case = [f"Coder #{card[:6].upper()}"] if card[:6].upper() != card[:6] else []
+    foreign = "#abcdef" if card[:6] != "abcdef" else "#fedcba"
+    tries = [f"Coder #{card[:3]}", *wrong_case, f"Tester #{card[:6]}", foreign]
     model.by_agent["Lead"] += [take(agent=one, id=f"t{i}") for i, one in enumerate(tries)]
     model.by_agent["Lead"] += [text("nothing")]
     again(client, cid, "take it?", wait_run)
