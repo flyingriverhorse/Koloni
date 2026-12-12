@@ -901,6 +901,22 @@ def merge_branch(
     return out.decode("ascii", "replace").strip()
 
 
+def branch_tip(project: Path, branch: str) -> tuple[str | None, bool]:
+    """The commit `branch` is at now, and whether git said: (None, True) only where git says it
+    is not there (`rev-parse --verify -q`: exit 1, nothing written) - any other failure is not
+    knowing, never "absent"."""
+    try:
+        git, _folder = core.repository(project)
+        code, out, said = core._in(
+            project, git, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"
+        )
+    except (core.Refused, OSError):
+        return None, False
+    if code == 0:
+        return out.decode("ascii", "replace").strip(), True
+    return None, code == 1 and not out.strip() and not said.strip()
+
+
 def drop_branch(
     project: Path,
     tree: Path,

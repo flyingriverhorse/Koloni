@@ -101,3 +101,12 @@ def gone_said(merge) -> str:
     named = (merge.branch or {}).get("name") if (merge.taken or {}).get("waits") else None
     gone = "the folder its files were kept in is gone"
     return f"{gone}; its branch {named} is still in git" if named else gone
+
+
+def shown_on(agent, copy) -> None:
+    """A branch copy kept over a restart (`recover_copies`): the commit its card shows, on its
+    agent's record ("shown") where none is - its Discard deletes the branch at it alone."""
+    if copy is not None and copy.branch and "shown" not in (agent.copy or {}):
+        from app import git
+
+        agent.copy = {**(agent.copy or {}), "shown": git.branch_tip(copy.project, copy.branch)[0]}

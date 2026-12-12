@@ -26,7 +26,7 @@ from sqlalchemy.orm import object_session
 
 from app import git
 from app.agent.ctx import TERMINAL, Ctx
-from app.agent.not_applied import gone_said
+from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
     ASKED_AT_EVERY_LEVEL,
@@ -870,6 +870,7 @@ def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
         "start": (start[0], start[1]),
         "tip": record.get("tip"),
         "snapshot": snapshot if isinstance(snapshot, str) else None,
+        "shown": record.get("shown"),  # (the commit its card shows: `_keep_copy`, a restart's)
     }
 
 
@@ -932,6 +933,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             found = kept_on_record(session, folder, line, "interrupted by a restart", always=noted)
             if found is None:
                 return False
+            shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
             if copy is not None and fresh is not None:
                 _show_kept(found, fresh)
             elif tree is None and folder == held and "tree" not in (agent.copy or {}):
