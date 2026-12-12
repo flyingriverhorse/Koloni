@@ -329,6 +329,24 @@ const TASK_92 = 'Count the lines of hello.py (talk 92)'
 const held92 = messages =>
   String(messages[0].content).includes('Coder sub-agent') && messages.some(m => String(m.content) === TASK_92)
 
+// 0.1.14 (92, S3): a background Coder that ends after the answer - its report wakes a new answer of the Orchestrator's,
+// which says what came back; "and hold it": that woken answer's step is held till it is stopped.
+const WAKE_92 = /^wake me (when it is done|and hold it)$/
+const TASK_92B = 'Count the words of hello.py (wake 92)'
+const wakeAsked = messages => messages.findLastIndex(m => m.role === 'user' && WAKE_92.test(String(m.content)))
+const woke92 = messages => wakeAsked(messages) >= 0 && /^Message from Coder \(/.test(String(messages.at(-1)?.content))
+const wokeHeld92 = messages => woke92(messages) && /hold it$/.test(String(messages[wakeAsked(messages)].content))
+
+function wake92(messages) {
+  if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
+  const asked = wakeAsked(messages)
+  if (asked < 0) return null
+  if (woke92(messages)) return say('Coder counted the words of hello.py: 3.')
+  if (!messages.slice(asked).some(m => m.tool_calls?.length))
+    return toolCall(`c92w${asked}`, 'spawn_agent', { role: 'Coder', task: TASK_92B, background: true })
+  return say('Coder is at work on it.')
+}
+
 function talk92(messages) {
   if (held92(messages)) return say('Counted.')
   if (!messages.some(m => m.role === 'user' && String(m.content) === TALK_92)) return null
@@ -778,7 +796,7 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'user') return toolCall('c5', 'read_file', { path: 'hello.py' })
     return say('Looks fine.')
   }
-  const talk = talk92(messages)
+  const talk = talk92(messages) ?? wake92(messages)
   if (talk) return talk
   // The Coder writes a file and reports. Gone on with in a later turn of the topic, it is
   // sent what it did then and the lead's new message: it changes what it wrote, and says
@@ -1531,7 +1549,20 @@ http
         messages.some(m => m.role === 'user' && / at great length$/.test(String(m.content))) &&
         String(messages.at(-1).content).startsWith('applied')
       // (92: the Coder's step is held till it is stopped - its request then goes, and nothing is written to it)
-      const wait = held92(messages) ? 120000 : great ? 25000 : long ? 7000 : slow ? 1500 : speaking ? 900 : 0
+      // (92, S3: the Coder ends after the answer that opened it; a woken answer "held" waits for its Stop)
+      const after92 = messages.some(m => String(m.content) === TASK_92B)
+      const wait =
+        held92(messages) || wokeHeld92(messages)
+          ? 120000
+          : great
+            ? 25000
+            : long
+              ? 7000
+              : slow || after92
+                ? 1500
+                : speaking
+                  ? 900
+                  : 0
       setTimeout(() => res.destroyed || sse(res, told(nextStep(messages, tools, model))), wait)
     })
   })

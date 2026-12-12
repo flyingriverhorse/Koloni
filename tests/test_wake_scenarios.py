@@ -208,3 +208,117 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     )
     left = asyncio.run(runner._push_leave(lead, {}))
     assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), "")
+
+
+SECRET = "s3cr3t-value-9f2"
+
+
+def test_a_secret_given_in_the_head_is_masked_in_the_woken_answer(
+    make_client, wait_run, project_dir
+):
+    hold, last, gate = Gate(), Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                hold.step(text("at work")),
+                last.step(text("x")),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    runner = client.app.state.runner
+    runner._secrets_given.setdefault(run_id, {})["DEPLOY_KEY"] = SECRET  # (as a card gives it)
+    hold.release()
+    wait_run(client, cid, run_id)
+    gate.release()
+    last.wait_partial()  # (the woken answer at work)
+    (woken,) = woken_runs(client, cid)
+    assert SECRET in runner.given_spellings(woken.id)
+    assert runner.commands.secrets(woken.id)["DEPLOY_KEY"] == SECRET
+    last.release()
+    snap = settled(client, cid)
+    assert runs_of(snap)[-1] == ("completed", True, False)
+    assert runner.given_spellings(woken.id) == []
+
+
+def test_over_the_months_budget_nothing_wakes_and_the_chat_says_why(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from app.api import usage
+
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    monkeypatch.setattr(usage, "over_budget", lambda session, conversation: "its monthly budget")
+    gate.release()
+    until(
+        client,
+        cid,
+        lambda s: any(
+            "reports wait: over its monthly budget" in str(m["content"]).lower()
+            for m in s["messages"]
+        ),
+    )
+    assert woken_runs(client, cid) == []
+    gone(client, run_id)
+
+
+def test_a_restart_wakes_nothing(settings_env, project_dir):
+    from app.config import load_settings
+    from app.main import create_app
+    from tests.fakes import ScriptedModel
+    from tests.keyed import TestClient
+
+    gate = Gate()
+    model = ScriptedModel({"Lead": LEAD, "Coder": [gate.step(text("A done"))]})
+    client = TestClient(
+        create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
+    )
+    client.__enter__()
+    try:
+        cid, run_id = begin(client, project_dir, mode="full_auto")
+        until(client, cid, lambda s: s["runs"][0]["status"] == "completed")
+    finally:
+        client.__exit__(None, None, None)
+        gate.release()
+    again = ScriptedModel({"Lead": [text("never")]})
+    client = TestClient(
+        create_app(load_settings(settings_env), model=again), base_url="http://127.0.0.1:8790"
+    )
+    client.__enter__()
+    try:
+        time.sleep(scaled(0.5))
+        snap = client.get(f"/api/conversations/{cid}").json()
+        assert [r["woken"] for r in snap["runs"]] == [False] and again.calls_of.get("Lead") in (
+            None,
+            [],
+        )
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_a_report_of_a_todo_turns_agent_wakes_nothing(client):
+    from tests.test_woken_chain import _agent, _chat, _turns
+
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        (todo,) = _turns(session, cid, ["todo"])
+        lead, coder = _agent(session, todo, depth=0), _agent(session, todo)
+        session.add(
+            Message(
+                conversation_id=cid,
+                run_id=todo,
+                agent_id=lead.id,
+                from_agent_id=coder.id,
+                role="agent",
+                content="A done",
+            )
+        )
+        session.commit()
+    client.portal.call(_wake, client.app.state.runner, cid)
+    assert woken_runs(client, cid) == []
+
+
+async def _wake(runner, cid):
+    runner._wake(cid)

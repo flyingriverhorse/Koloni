@@ -24,16 +24,20 @@ def chain_of(session: Session, run_id: str) -> list[str]:
     run = session.get(Run, run_id)
     if run is None:
         return [run_id]
-    woke = dict(
-        session.execute(
+    woke: dict[str, str] = {
+        one: by
+        for one, by in session.execute(
             select(Run.id, Run.woken_by)
             .where(Run.conversation_id == run.conversation_id, Run.woken_by.is_not(None))
             .order_by(Run.created_at, literal_column("runs.rowid"))
-        ).all()
-    )
+        )
+        if by is not None
+    }
     head = _root(woke, run_id)
     found = session.get(Run, head) if head else None
-    if found is None or found.conversation_id != run.conversation_id or not found.by_user:
+    if head is None or found is None or found.conversation_id != run.conversation_id:
+        return [run_id]
+    if not found.by_user:
         return [run_id]
     return [head, *(one for one in woke if _root(woke, one) == head)]
 

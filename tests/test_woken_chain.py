@@ -294,3 +294,41 @@ def test_the_chain_is_who_woke_it_not_where_it_stands(client):
         assert chain_of(session, woken.id) == chain_of(session, a) == [a, woken.id, again.id]
         assert chain_of(session, b) == [b]  # (never its head: it woke nothing)
         assert chain_of(session, stray.id) == [stray.id]  # (another chat's turn: no head)
+
+
+def test_send_now_into_a_woken_answer_keeps_what_the_chain_spent(client):
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1 = _turns(session, cid, ["you", "woken"])
+        _agent(session, a, 900)
+        _agent(session, w1, 50)
+        before = AgentRunner._turn_spent(session, w1)[0]
+        _users_own_message(
+            None, session.get_one(Conversation, cid), session.get_one(Run, w1), "and", own=True
+        )
+        session.flush()
+        assert before == AgentRunner._turn_spent(session, w1)[0] == 950
+
+
+def test_a_woken_answer_keeps_no_preference(client, project_dir):
+    from app.toolbox.tools import ToolError
+    from app.toolbox.tools_at_work import NOT_THEIRS
+
+    runner = client.app.state.runner
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        cid = _chat(session, session.get_one(Project, pid))
+        a, w1 = _turns(session, cid, ["you", "woken"])
+        session.commit()
+    ctx = Ctx(
+        run_id=w1,
+        cid=cid,
+        root=str(project_dir),
+        agent_id="l",
+        role="Orchestrator",
+        tools=(),
+        depth=0,
+    )
+    quote = "From now on, answers stay short and plain."
+    with pytest.raises(ToolError, match=NOT_THEIRS[:30]):
+        runner._suggest_preference(ctx, {"quote": quote, "standing": True, "scope": "project"})

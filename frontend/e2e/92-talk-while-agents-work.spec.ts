@@ -67,3 +67,38 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
   const snap = await (await page.request.get(`/api/conversations/${id}`)).json()
   expect(snap.runs).toHaveLength(3) // (each message its own answer)
 })
+
+// 0.1.14 (S3): a background Coder that ends after the answer wakes a new answer of the Orchestrator's - no message of
+// yours above it, "after Coder's report" in its place; it is still there after a reload, and a woken answer is stopped
+// like any answer.
+test('92: a finished Coder’s report wakes an answer, and a woken answer is stopped like any', async ({ page }) => {
+  await setProject(page, { spawn_approval: 'never' })
+  const id = await openFreshConversation(page)
+  const patched = await page.request.patch(`/api/conversations/${id}`, {
+    data: { permission_mode: 'full_auto' },
+    headers: OWN,
+  })
+  expect(patched.ok()).toBe(true)
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const box = page.getByRole('textbox', { name: 'Message', exact: true })
+  await box.fill('wake me when it is done')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByText('Coder is at work on it.')).toBeVisible()
+  await expect(chat.getByText('Coder counted the words of hello.py: 3.')).toBeVisible({ timeout: 15_000 })
+  await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  await page.reload()
+  await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  await expect(chat.getByText('Coder counted the words of hello.py: 3.')).toBeVisible()
+
+  // A woken answer that keeps working: Stop on the chat stops it, as any answer.
+  await box.fill('wake me and hold it')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByText('after Coder’s report')).toHaveCount(2, { timeout: 15_000 })
+  await chat.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect
+    .poll(async () => {
+      const snap = await (await page.request.get(`/api/conversations/${id}`)).json()
+      return snap.runs.at(-1).woken && snap.runs.at(-1).status
+    })
+    .toBe('cancelled')
+})

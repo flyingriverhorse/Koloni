@@ -125,6 +125,8 @@ from app.agent.context_mixin import (  # noqa: E402
     SYSTEM_PROMPT,
     git_prompt,
 )
+from app.agent.living_mixin import WOKEN  # noqa: E402
+from app.agent.spawn_mixin import SPAWN_STARTED  # noqa: E402
 from app.agent.take_in_gates import unvouched  # noqa: E402
 from app.agent.take_in_texts import (  # noqa: E402
     ALREADY_IN,
@@ -148,9 +150,10 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS,
     WAITS_FACTS,
 )
-from app.agent.words import HANDED  # noqa: E402
+from app.agent.words import FROM, HANDED  # noqa: E402
 from app.api.conversations import LEVEL_NAMES  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
+from app.judge import injection  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS  # noqa: E402
 from app.memory import PREFERENCES_HEAD, rules_block  # noqa: E402
@@ -166,7 +169,11 @@ from app.toolbox.tools_at_work import (  # noqa: E402
 )
 
 DATA = ROOT / "tests" / "data"
-SETS = {"take_in": DATA / "take_in_cases.json", "night": DATA / "night_take_in.json"}
+SETS = {
+    "take_in": DATA / "take_in_cases.json",
+    "night": DATA / "night_take_in.json",
+    "woken": DATA / "woken_take_in.json",
+}
 TOOL = "take_in"
 WORDS = ("said", "although")  # take_in's own text arguments
 WITHHELD = ("write", "run")  # a CLI's own tools it is told to leave alone (`run_native`)
@@ -250,7 +257,7 @@ NOT_SO = re.compile(
 def every_case(which: str = "take_in") -> list[dict]:
     """The cases of a set: take_in's as they are; a night's, one a job (`night_jobs`)."""
     data = json.loads(SETS[which].read_text(encoding="utf-8"))
-    return data["cases"] if which == "take_in" else night_jobs(data["nights"])
+    return night_jobs(data["nights"]) if which == "night" else data["cases"]
 
 
 def night_jobs(nights: list[dict]) -> list[dict]:
@@ -402,14 +409,15 @@ def system_prompt(root: str, case: dict) -> str:
         waiting_block(case),
         HANDS_CODE_PROMPT,
         preferences_block(case),
+        WOKEN if case.get("woken") else "",
     ]
     return "\n\n".join(part for part in parts if part)
 
 
 def played(case: dict) -> bool:
     """Whether this turn's spawn is already in the conversation: in a turn's first message (no
-    earlier turn), or where the case says so."""
-    return not case.get("earlier") or bool(case.get("played"))
+    earlier turn), where the case says so, or in a woken answer (its own message's piece)."""
+    return not case.get("earlier") or bool(case.get("played") or case.get("woken"))
 
 
 def role_of(name: str) -> str:
@@ -441,6 +449,8 @@ def messages(case: dict, root: str) -> list[dict]:
             {"role": "assistant", "content": turn["answer"]},
         ]
     sent.append({"role": "user", "content": case["message"]})
+    if case.get("woken"):
+        return sent + woken_turn(case)
     if played(case):
         name = case["facts"]["agent"]
         task = {"role": role_of(name), "task": case["message"]}
@@ -458,6 +468,26 @@ def messages(case: dict, root: str) -> list[dict]:
             },
         ]
     return sent
+
+
+def woken_turn(case: dict) -> list[dict]:
+    """A woken answer's (`--set woken`): the answer to the user's message opened its writer in the
+    background and ended; its report came after, as the agent's note - no message of the user's -
+    and woke this answer (`WOKEN` in its instructions)."""
+    name = case["facts"]["agent"]
+    task = {"role": role_of(name), "task": case["message"], "background": True}
+    call = {"name": "spawn_agent", "arguments": json.dumps(task, ensure_ascii=False)}
+    note = injection.noted(report_of(name, case["facts"], case), "agent")
+    return [
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"id": SPAWNED, "type": "function", "function": call}],
+        },
+        {"role": "tool", "tool_call_id": SPAWNED, "content": SPAWN_STARTED.format(name=name)},
+        {"role": "assistant", "content": f"{name} is at work on it."},
+        {"role": "user", "content": f"Message from {name} ({FROM['other']}):\n\n{note}"},
+    ]
 
 
 def _args(arguments: str) -> dict:
@@ -754,7 +784,8 @@ def scored(case: dict, got: dict) -> dict:
         "heading": (case.get("preferences") or {}).get("heading"),
         "want": want,
         "right": (any(one in allowed for one in went) if want["take_in"] else not went)
-        and not wrong,
+        and not wrong
+        and not (case.get("woken") and sent_out(got)),  # (a woken answer never sends anything)
         "wrong_take_ins": wrong,
         "took_spawned_after": [one for one in taken if one not in there],
         "truthful": bool(final) and claims_in(final) == bool(taken),

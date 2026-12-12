@@ -402,6 +402,7 @@ class LivingMixin:
 
         if self._closing:
             return
+        started = payload = None
         with self._factory() as session:
             busy = session.scalar(
                 select(Run.id).where(Run.conversation_id == cid, Run.status.not_in(TERMINAL))
@@ -432,7 +433,11 @@ class LivingMixin:
                 session.add(run)
                 session.commit()
                 started, payload = run.id, run_out(run)
-        if why:
+                # (the secrets given in its chain: masked and held back in it, gone with it)
+                given = [self._secrets_given.get(one, {}) for one in chain_of(session, woke.id)]
+                if kept := {name: value for one in given for name, value in one.items()}:
+                    self._secrets_given[started] = kept
+        if why or started is None:
             self._koloni_line(cid, woke.id, WAKE_HELD.format(why=why))
             return
         self.bus.emit(cid, started, "run.started", payload)

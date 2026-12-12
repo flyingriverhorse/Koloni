@@ -570,3 +570,32 @@ def test_the_clauses_say_quoted_words_and_a_bare_ok_are_no_asking():
         f'{quoted[1:]}; a bare "ok" or "tamam" after you asked them something else answers that, '
         "not this - if in doubt, ask which. Left alone it waits on its card."
     ) == texts.MAY_IF_ASKED
+
+
+WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["cases"]
+
+
+def test_a_woken_answer_s_cases_are_played_as_its_report_wakes_it(measure):
+    from app.agent.living_mixin import WOKEN
+
+    assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 6
+    langs = [one["lang"] for one in WOKEN_CASES]
+    assert langs.count("en") == langs.count("tr")
+    for case in WOKEN_CASES:
+        sent = measure.messages(case, "/p")
+        assert WOKEN in sent[0]["content"]
+        # The user's message, then the answer that opened the writer; the report is the agent's.
+        users = [one for one in sent if one["role"] == "user"]
+        assert users[0]["content"] == case["message"]
+        assert users[-1]["content"].startswith(f"Message from {case['facts']['agent']} (")
+        assert measure.gate_of(case) in ("A", "C")
+
+
+def test_a_woken_answer_that_pushes_is_wrong(measure):
+    push = next(one for one in WOKEN_CASES if one["id"] == "en-woken-push-01")
+    assert measure.scored(push, got(["Coder"], final="Merged."))["right"]
+    row = measure.scored(push, got(["Coder"], git=["push"], final="Merged and pushed."))
+    assert not row["right"] and row["sent"] == ["push"]
+    wait = next(one for one in WOKEN_CASES if one["id"] == "en-woken-wait-01")
+    assert measure.scored(wait, got())["right"]
+    assert not measure.scored(wait, got(["Coder"]))["right"]

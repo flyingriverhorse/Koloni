@@ -2,6 +2,7 @@ import type { Agent, Run } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { money } from '../usage/cost'
 import { waitingCards } from './chatLine'
+import { reportsWaiting } from './woken'
 
 /** What a turn cost so far (`GET /api/runs/{id}/spent`): null where nothing of it is priced. */
 export interface Spent {
@@ -52,7 +53,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 export function atWorkLine(conv: ConvState, spent: Spent | null): string | null {
   const run = runningTurn(conv)
   const agents = agentsAtWork(conv, run).length
-  if (!run && !agents) return null
+  if (!run && !agents) return waitLine(reportsWaiting(conv))
   const plan = run && leadPlan(conv, run)
   const waits = waitingCards(conv)
   if (!agents && !plan?.length && !waits) return null
@@ -65,6 +66,10 @@ export function atWorkLine(conv: ConvState, spent: Spent | null): string | null 
     .filter(Boolean)
     .join(' · ')
 }
+
+/** With nothing at work: the reports that wait for your next message's answer - none woke one (0.1.14). */
+const waitLine = (reports: number) =>
+  reports ? `${counted(reports, 'report waits', 'reports wait')} for your next message` : null
 
 /** What it cost so far, where priced: "≈ 0.40 USD". */
 const costOf = (spent: Spent | null) =>

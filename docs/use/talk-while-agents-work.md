@@ -120,9 +120,22 @@ Claude Code session does:
   any later answer in the chat - its `agents_at_work` lists the chat's agents still at work, and
   `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work stays on its
   card. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
-- Its report waits for your next message: that answer's Orchestrator reads it first. **Nothing wakes the
-  Orchestrator by itself yet**: an agent that ends while no answer runs leaves the line over the message
-  box, its work waits on its card, and a notice goes to your desktop where nobody looks at the chat.
+- When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
+  "after Coder's report" where your message would stand. That answer reads the report and may do only
+  what can be undone: take the work in where your message asked for it (`take_in`, with the clause and
+  test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
+  and say plainly what came back. It is never your word: it does not push, open a pull request, keep a
+  preference or raise the permission level - it asks, and you decide in your next message. **Stop** stops
+  a woken answer as any answer.
+- An answer at work reads a report at its next step; reports that come together wake one answer; your own
+  message goes first and reads the report itself.
+- What stops a chain of woken answers is measured, never counted: the token limit for one message
+  (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
+  included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
+  "Reports wait: over …" and the report waits for your next message. **With no limit set, nothing but your
+  provider's own limit stops a chain.** Nothing wakes while **Stop everything** holds (**Resume** wakes it)
+  or as KOLONİ closes. After a restart nothing wakes by itself: the line over the message box says how many
+  reports wait for your next message.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
