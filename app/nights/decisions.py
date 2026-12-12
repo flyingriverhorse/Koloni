@@ -42,7 +42,7 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.turn_models import NotedDecision
-from app.judge import injection, no_room, whole
+from app.judge import injection, no_room, push_judge, whole
 from app.nights import not_done
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
@@ -394,11 +394,10 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     for command_id, line, judged, at, cid, title, status, run_id, code in found:
         judged = judged or {}
         kind = "risk" if judged.get("kind") == "risk" else "words"
-        # (a push that went on the judge's "fine" and a sentence of yours, and went: its row)
-        if _pushed_on_your_word(judged, code):
-            rows.append(
-                (utc(at), None, partial(_pushed_row, command_id, judged, utc(at), cid, title))
-            )
+        # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
+        if _pushed_on_your_word(judged, status):
+            build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
+            rows.append((utc(at), None, build))
             continue
         if kind == "risk" and judged.get("verdict") == "fine":
             fine += 1
@@ -453,35 +452,76 @@ def _command(
 
 
 # A push Full auto's judge called fine that went on the second key, the user's own sentence
-# (`RiskJudgeMixin._push_goes`): the branch, and that sentence - none of it to OK or undo.
-PUSHED_ON = "Pushed {branch} to origin - on your word: '{quote}'"
+# (`RiskJudgeMixin._push_goes`): the branch, the remote, and that sentence - none of it to OK or
+# undo; and one whose command then failed, timed out or was stopped - it may have left all the same.
+PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
+PUSH_ENDED_ON = (
+    "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
+)
+PUSH_REACHED = "; {remote} holds what it sent"
+PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
+# The statuses of a command that ran (`Command.status`), and how a row says one that ended badly.
+_RAN = {
+    "exited": "",
+    "timed_out": "timed out",
+    "killed": "was stopped",
+    "interrupted": "was cut off",
+}
 
 
-def _pushed_on_your_word(judged: dict, code: int | None) -> bool:
+def _pushed_on_your_word(judged: dict, status: str | None) -> bool:
     """Whether a command's record is a push that went on the judge's "fine" and a sentence of the
-    user's (`quote`, beside what it looked at, `push`) and exited 0."""
+    user's (`quote`, beside what it looked at, `push`) and ran - whatever its end."""
     return (
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
         and isinstance(judged.get("push"), dict)
         and bool(judged.get("quote"))
-        and code == 0
+        and status in _RAN
     )
 
 
-def _pushed_row(command_id: str, judged: dict, at: datetime, cid: str, title: str) -> Decision:
-    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted."""
-    branch = said(str(judged["push"].get("branch") or "")) or "the branch"
+def _pushed_row(
+    command_id: str,
+    judged: dict,
+    at: datetime,
+    chat: tuple[str, str],
+    end: tuple[str, int | None],
+) -> Decision:
+    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted,
+    and what of it was forced or a standing word's. One whose command did not exit 0 says so, and
+    whether the repository's own ref of the remote's branch holds the commit it sent
+    (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
+    pushed, (status, code) = judged["push"], end
+    branch = said(str(pushed.get("branch") or "")) or "the branch"
+    remote = said(str(pushed.get("remote") or "origin")) or "origin"
+    marks = "".join(
+        f" ({one})"
+        for one, on in (("force", pushed.get("force")), ("standing", judged.get("standing")))
+        if on
+    )
+    words = {
+        "branch": branch,
+        "remote": remote,
+        "marks": marks,
+        "quote": said(str(judged["quote"])) or "",
+    }
+    if status == "exited" and code == 0:
+        what = PUSHED_ON.format(**words)
+    else:
+        ended = _RAN[status] or f"failed (exit {code})"
+        reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
+        what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
     return Decision(
         id=f"command:{command_id}",
         at=at,
         kind="command",
         who="your_words",
-        what=PUSHED_ON.format(branch=branch, quote=said(str(judged["quote"])) or ""),
+        what=what,
         quote=None,
         why=None,
-        conversation_id=cid,
-        chat=said(title),
+        conversation_id=chat[0],
+        chat=said(chat[1]),
         link=DecisionLink(kind="command", id=command_id),
         undo="none",
         undo_reason="it was pushed",

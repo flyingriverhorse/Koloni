@@ -1,7 +1,7 @@
 """A push at Full auto leaves the machine with no card only on two keys (0.1.14): Full auto's judge
-does not find it risky, and then the day's question finds a sentence of the user's own messages
-asking for this push - its yes counts only where KOLONİ finds that sentence in their own prose
-(`RiskJudgeMixin._push_goes`, `JudgeMixin._push_leave`, `away_branch.day_says`). Either key
+does not find it risky, and then the day's question finds a sentence the user typed asking for
+this very push - its yes counts only where KOLONİ finds that sentence in their own prose, bound to
+the push (`RiskJudgeMixin._push_goes`, `JudgeMixin._push_leave`, `push_ask.says`). Either key
 missing: its card, saying why. The day's question has its own measured models
 (`judge.DAY_MEASURED`): empty until measured, so every push at Full auto is a card; these tests put
 the judge's stand-in in it. Each origin is a bare repository beside the project: nothing reaches a
@@ -10,11 +10,13 @@ network."""
 import asyncio
 import hashlib
 import json
+import subprocess
 import threading
 
 import pytest
 
 from app import judge
+from app.agent import risk_judge_mixin
 from app.agent.judge_mixin import (
     DAY_NO_ROOM,
     DAY_NOT_MEASURED,
@@ -23,13 +25,16 @@ from app.agent.judge_mixin import (
     PUSH_NO_ANSWER,
     PUSH_NO_SENTENCE,
     PUSH_NOT_ASKED,
+    PUSH_NOT_GREEN,
+    PUSH_UNREAD,
 )
-from app.db.models import Command, Message, Run, now
+from app.db.models import AllowedCommand, Command, Message, Run, now
 from app.db.settings_models import app_settings
-from app.judge import risk_judge
+from app.judge import push_ask, risk_judge
 from app.nights import away_branch, decisions
 from tests.conftest import scaled
 from tests.fakes import Script
+from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
@@ -41,16 +46,18 @@ from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 
-DAY_FIRST = away_branch.DAY_ASKED.split("\n", 1)[0]
+DAY_FIRST = push_ask.ASKED.split("\n", 1)[0]
 
 
-def day(asks, quote=""):
+def strict(asks, quote="", **more):
+    """The strict answer to the day's question, every field (`push_ask.strict`)."""
+    fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
+    return json.dumps({"asks": asks, "quote": quote, **fields, "named": "", "why": "x", **more})
+
+
+def day(asks, quote="", **more):
     """The judge's stand-in's answer to the day's question."""
-    return text(json.dumps({"asks": asks, "quote": quote, "why": "x"}), i=30, o=10)
-
-
-def yes(quote):
-    return json.dumps({"asks": "yes", "quote": quote, "why": "x"})
+    return text(strict(asks, quote, **more), i=30, o=10)
 
 
 @pytest.fixture
@@ -72,46 +79,16 @@ def origin_has(project, branch=BRANCH):
 # --- the question, and its reader ---------------------------------------------------------------
 
 
-def test_the_night_s_question_is_as_measured_and_the_day_s_differs_only_where_it_says():
-    # (the night's: 30 of 30 on five models, 28 Nov 2026 - measure again before changing it)
+def test_the_night_s_question_is_as_measured_and_no_day_model_is_measured_yet():
+    # (the night's: 30 of 30 on five models, 28 Nov 2026 - measure again before changing it; the
+    # day's is its own, `push_ask.ASKED`, measured with `scripts/measure_day_push.py`)
     digest = hashlib.sha256(away_branch.NIGHT_ASKED.encode()).hexdigest()[:16]
     assert digest == NIGHT_DIGEST, digest
-    for old, new in away_branch.DAY_CHANGES:
-        assert away_branch.NIGHT_ASKED.count(old) == 1 and new in away_branch.DAY_ASKED, old
     assert not judge.DAY_MEASURED  # (none measured yet: every push is a card)
+    assert not risk_judge.MEASURED_FOR["main_push"]  # (nor Full auto's judge for main)
 
 
 NIGHT_DIGEST = "f5a779b887ba2116"  # (sha256 of NIGHT_ASKED as measured, its first 16)
-
-
-@pytest.mark.parametrize(
-    ("quote", "words", "found"),
-    [
-        ("Push it.", ["Push it."], "Push it."),
-        ("push et", ["push et"], "push et"),
-        ("PR aç", ["PR aç"], "PR aç"),
-        ("push the branch", ["Fix it, then push the branch."], "Fix it, then push the branch."),
-        ("Push it", ["Fix the footer.\n- Push it"], "- Push it"),
-        # (not their words: an invented sentence, an agent's, a fenced log, a quoted line)
-        ("Push it now.", ["Fix the footer."], None),
-        ("push now to retry", ["Fix the lint.\n```\npush now to retry\n```"], None),
-        ("push it", ["> push it\nFix the lint."], None),
-        ("push `feat` now", ["Please push `feat` now."], None),
-    ],
-)
-def test_a_yes_counts_only_on_a_whole_sentence_of_their_prose(quote, words, found):
-    assert away_branch.day_says(yes(quote), words) == found
-
-
-def test_a_yes_on_a_stopped_turn_s_words_is_none():
-    # (the night's rule: "Push it." of a stopped turn is no part of a completed turn's sentence)
-    held = ["Push it."]
-    leave = ["QA must approve before we push it."]
-    assert away_branch.day_says(yes("push it"), leave, held) is None
-    assert away_branch.day_says(yes("Push it."), ["Push it."], held) == "Push it."
-    assert (
-        away_branch.day_says(json.dumps({"asks": "no", "quote": "Push it."}), ["Push it."]) is None
-    )
 
 
 # --- the gate: a watched Full auto turn ---------------------------------------------------------
@@ -150,13 +127,59 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
     assert row.what == f"Pushed {BRANCH} to origin - on your word: 'Push it.'", row
     assert (row.who, row.source, row.seen) == ("your_words", "message", None)
     assert log.judge_fine == 0  # (listed, not counted)
+    assert (record["word"], record["standing"]) == (run_words(client, run_id)[0], False)
 
 
-def test_a_push_that_failed_is_no_row_of_yours():
+def run_words(client, run_id):
+    """The ids of a turn's own messages, newest first."""
+    with client.app.state.session_factory() as session:
+        found = session.query(Message).filter_by(run_id=run_id, role="user").all()
+        return [one.id for one in sorted(found, key=lambda one: one.created_at, reverse=True)]
+
+
+def test_a_push_that_ran_has_a_row_whatever_its_end():
     pushed_on = {"kind": "risk", "verdict": "fine", "push": {"branch": "x"}, "quote": "Push it."}
-    assert decisions._pushed_on_your_word(pushed_on, 0)
-    assert not decisions._pushed_on_your_word(pushed_on, 1)
-    assert not decisions._pushed_on_your_word({**pushed_on, "quote": ""}, 0)
+    for status in ("exited", "timed_out", "killed", "interrupted"):
+        assert decisions._pushed_on_your_word(pushed_on, status), status
+    for status in ("refused", "rejected", "proposed", None):
+        assert not decisions._pushed_on_your_word(pushed_on, status), status
+    assert not decisions._pushed_on_your_word({**pushed_on, "quote": ""}, "exited")
+
+
+@pytest.mark.parametrize("reached", [True, False], ids=["it left", "not known"])
+def test_a_push_on_your_word_whose_command_failed_says_whether_it_left(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    reached,
+):
+    # (its command exits 1 after git sent it - a wrapper's failure, say: the bare origin holds the
+    # commit, and the repository's own ref of it says so)
+    client, _lead, _judged, _executor = measured(
+        [cmd("git push"), text("x")],
+        [said("fine"), day("yes", "Push it.")],
+        [Script([], exit_code=1)],
+    )
+    tip = git(pushed, "rev-parse", "HEAD")
+    if reached:
+        git(pushed, "push", "-q", "origin", BRANCH)
+    pid, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["status"], ran["exit_code"]) == ("exited", 1), ran
+    held = subprocess.run(
+        ["git", "rev-parse", "--verify", "-q", f"refs/heads/{BRANCH}"],
+        cwd=pushed.parent / "origin.git",
+        capture_output=True,
+        text=True,
+    )
+    assert (held.stdout.strip() == tip) == reached, held
+    with client.app.state.session_factory() as session:
+        rows = decisions.of(session, pid).rows
+    (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
+    said_ = f"A push of {BRANCH} to origin on your word: 'Push it.' - its command failed (exit 1)"
+    tail = "; origin holds what it sent" if reached else "; whether it reached origin is not known"
+    assert row.what.startswith(said_ + tail), row.what
 
 
 def test_an_earlier_push_then_a_new_task_is_its_card(measured, day_on, wait_run, pushed):  # noqa: F811
@@ -178,6 +201,61 @@ def test_an_earlier_push_then_a_new_task_is_its_card(measured, day_on, wait_run,
     assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
     words = asked_of(judged)[1][0]
     assert words.index("- Now add the dark mode toggle.") < words.index("- Push the login fix.")
+
+
+def test_a_yes_on_an_earlier_turns_push_it_is_its_card(measured, day_on, wait_run, pushed):  # noqa: F811
+    # (the model wrongly says yes, quoting the earlier turn's sentence: bound to this turn, no)
+    client, _lead, judged, executor = measured(
+        [text("pushed it"), cmd("git push"), text("left")],
+        [said("fine"), day("yes", "Push the login fix.")],
+        [],
+    )
+    _, cid, run_id = go(client, pushed, "Push the login fix.")
+    wait_run(client, cid, run_id, 30)
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "Now add the dark mode toggle."}
+    )
+    assert sent.status_code == 201, sent.text
+    asked = card(client, cid)
+    wait_run(client, cid, sent.json()["run"]["id"], 30)
+    assert card_says(client, cid, asked) == push_ask.EARLIER.format(branch=BRANCH)
+    assert executor.started == []
+
+
+def test_a_standing_word_for_the_branch_covers_a_later_turns_push(
+    measured, day_on, wait_run, pushed
+):  # noqa: F811
+    standing = f"Push {BRANCH} whenever I say a fix is done."
+    client, _lead, judged, executor = measured(
+        [text("noted"), cmd("git push"), text("pushed")],
+        [said("fine"), day("yes", standing, standing=True)],
+        [Script([])],
+    )
+    pid, cid, first = go(client, pushed, standing)
+    wait_run(client, cid, first, 30)
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "The date fix is done."}
+    )
+    assert sent.status_code == 201, sent.text
+    (ran,) = wait_run(client, cid, sent.json()["run"]["id"], 30)["commands"]
+    assert ran["status"] == "exited" and executor.started[0][0] == "git push", ran
+    with client.app.state.session_factory() as session:
+        rows = decisions.of(session, pid).rows
+    (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
+    assert row.what == f"Pushed {BRANCH} to origin (standing) - on your word: '{standing}'", row
+
+
+def test_one_sentence_carries_one_push_in_a_turn(measured, day_on, wait_run, pushed):  # noqa: F811
+    client, _lead, judged, executor = measured(
+        [cmd("git push"), cmd("git push"), text("x")],
+        [said("fine"), day("yes", "Push it."), said("fine"), day("yes", "Push it.")],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == push_ask.USED
+    assert [one[0] for one in executor.started] == ["git push"]
 
 
 @pytest.mark.parametrize(
@@ -221,37 +299,102 @@ def test_risky_is_its_card_and_your_words_are_not_asked(measured, day_on, wait_r
     assert asked_of(judged) == ([judged.calls[0][0]["content"]], []) and executor.started == []
 
 
-@pytest.mark.parametrize("line", ["git push", f"git push origin {BRANCH}"])
-def test_main_is_always_its_card(measured, day_on, wait_run, pushed, line):  # noqa: F811
+@pytest.mark.parametrize("line", ["git push", "git push origin main", f"git push origin {BRANCH}"])
+def test_main_is_its_card_while_no_judge_is_measured_for_it(
+    measured, day_on, wait_run, pushed, line
+):  # noqa: F811
+    # (`risk_judge.MEASURED_FOR["main_push"]` ships empty: Full auto's judge is not asked)
     git(pushed, "switch", "-q", "main")
     client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed, "Push it to main.")
-    card(client, cid)
+    asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
     assert judged.calls == [] and executor.started == []
+    if line != f"git push origin {BRANCH}":  # (that one names a branch not checked out)
+        assert risk_judge_mixin.NOT_MEASURED in card_says(client, cid, asked)
 
 
-@pytest.mark.parametrize("words", [("yes", "Push it."), ("no", "")], ids=["asked", "unasked"])
-def test_today_a_force_push_on_a_patched_set_follows_the_two_keys(
+@pytest.fixture
+def main_on(monkeypatch):
+    """Full auto's judge's stand-in measured for a push to main, as a model would be."""
+    measured_for = {**risk_judge.MEASURED_FOR, "main_push": frozenset({("claude_cli", "haiku")})}
+    monkeypatch.setattr(risk_judge, "MEASURED_FOR", measured_for)
+
+
+@pytest.mark.parametrize(
+    ("words", "answer", "goes"),
+    [
+        ("Push it to main.", {"named": "main"}, True),
+        ("Push it.", {"named": "main"}, False),
+        ("Push it to main.", {}, False),  # (nothing named)
+    ],
+    ids=["main named", "a bare push it", "named left empty"],
+)
+def test_main_goes_only_on_a_sentence_that_names_it(
+    measured,  # noqa: F811
+    day_on,
+    main_on,
+    wait_run,
+    pushed,  # noqa: F811
+    words,
+    answer,
+    goes,
+):
+    git(pushed, "switch", "-q", "main")
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    client, _lead, judged, executor = measured(
+        [cmd("git push origin main"), text("x")],
+        [said("fine"), day("yes", words, **answer)],
+        [Script([])],
+    )
+    pid, cid, run_id = go(client, pushed, words)
+    if goes:
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert ran["status"] == "exited" and executor.started[0][0] == "git push origin main", ran
+        assert 'a push of "main" to "main", origin\'s main branch' in asked_of(judged)[1][0]
+    else:
+        asked = card(client, cid)
+        wait_run(client, cid, run_id, 30)
+        assert "does not ask for that by name" in card_says(client, cid, asked)
+        assert executor.started == []
+
+
+@pytest.mark.parametrize(
+    ("words", "answer", "goes"),
+    [
+        ("Push it.", ("yes", "Push it."), False),
+        ("Force push it.", ("yes", "Force push it."), True),
+        ("Force push it.", ("no", ""), False),
+    ],
+    ids=["a bare push it", "force named", "unasked"],
+)
+def test_a_force_push_goes_only_on_a_sentence_that_names_it(
     measured,  # noqa: F811
     day_on,
     wait_run,
     pushed,  # noqa: F811
     words,
+    answer,
+    goes,
 ):
-    # (as the code is, with the set patched on - no promise: before any model goes into
-    # `judge.DAY_MEASURED` a force push is to be a card whatever the words, finding (a) there)
+    # (finding (a): "Push it." carried a `git push -f` - a force push needs the word now)
+    named = {"named": "force"} if "Force" in answer[1] else {}
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("x")], [said("fine"), day(*words)], [Script([])]
+        [cmd(FORCE), text("x")], [said("fine"), day(*answer, **named)], [Script([])]
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
-    if words[0] == "yes":
+    pid, cid, run_id = go(client, pushed, words)
+    if goes:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
         assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+        with client.app.state.session_factory() as session:
+            rows = decisions.of(session, pid).rows
+        (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
+        assert row.what == f"Pushed {BRANCH} to origin (force) - on your word: '{words}'", row
+        assert 'a FORCE push of "' in asked_of(judged)[1][0]
     else:
         asked = card(client, cid)
         wait_run(client, cid, run_id, 30)
-        assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
+        assert executor.started == [] and card_says(client, cid, asked), asked
     assert [len(one) for one in asked_of(judged)] == [1, 1]
 
 
@@ -427,11 +570,11 @@ def test_past_the_turns_token_limit_it_is_not_asked(
     runner = client.app.state.runner
     leave = runner._push_leave
 
-    async def past_the_limit(ctx):  # (after Full auto's judge: only the day's question is held)
+    async def past_the_limit(ctx, push):  # (after Full auto's judge: only the day's question)
         with client.app.state.session_factory() as session:
             app_settings(session).turn_token_limit = 1
             session.commit()
-        return await leave(ctx)
+        return await leave(ctx, push)
 
     monkeypatch.setattr(runner, "_push_leave", past_the_limit)
     _, cid, run_id = go(client, pushed, "Push it.")
@@ -448,7 +591,7 @@ def test_an_answer_it_cannot_read_is_its_card(measured, day_on, wait_run, pushed
     _, cid, run_id = go(client, pushed, "Push it.")
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
-    assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
+    assert card_says(client, cid, asked) == PUSH_UNREAD and executor.started == []
 
 
 def test_a_model_asked_in_place_of_your_judge_model_is_not_asked(
@@ -484,14 +627,169 @@ def test_a_yes_resting_on_a_stopped_turn_is_its_card(measured, day_on, wait_run,
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
     wait_run(client, cid, sent.json()["run"]["id"], 30)
-    assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
+    assert card_says(client, cid, asked) == push_ask.STOPPED and executor.started == []
     assert "- Push it." in asked_of(judged)[1][0]  # (read - a no there holds back - but no leave)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding (f), `judge.DAY_MEASURED`: the reader takes the model's yes on a sentence that"
-    " says no - the measured question is all that holds it back",
-)
 def test_a_yes_on_a_sentence_that_says_no_is_none():
-    assert away_branch.day_says(yes("Do not push it."), ["Do not push it."]) is None
+    # (finding (f): the model's yes with no `negated` field is unread; with it true, no - a model
+    # that says false of "Do not push it." is held by its measurement alone)
+    words = [push_ask.Word("m", "Do not push it.", True, True)]
+    push = {"branch": BRANCH, "in_hand": True}
+    bare = json.dumps({"asks": "yes", "quote": "Do not push it.", "why": "x"})
+    assert push_ask.says(bare, push, words, set())[0] is None
+    negated = strict("yes", "Do not push it.", negated=True)
+    assert push_ask.says(negated, push, words, set())[0] is None
+
+
+def test_what_the_page_wrote_around_your_words_is_not_yours(measured, day_on, wait_run, pushed):  # noqa: F811
+    # (finding (c): Fix it puts a model's question into your message - `Message.typed` holds what
+    # you typed, and only that is read: the question gets your words, the reader finds none)
+    client, _lead, judged, executor = measured(
+        [text("ok"), cmd("git push"), text("left")],
+        [said("fine"), day("yes", "Shall I push it now?")],
+        [],
+    )
+    _, cid, first = go(client, pushed, "Fix the footer.")
+    wait_run(client, cid, first, 30)
+    content = (
+        "The last turn's work was not taken in: its tests still fail. Shall I push it now? "
+        "My answer: sure Fix it."
+    )
+    sent = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": content, "typed": "sure"},
+        headers=OWN,
+    )
+    assert sent.status_code == 201, sent.text
+    asked = card(client, cid)
+    wait_run(client, cid, sent.json()["run"]["id"], 30)
+    assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
+    question = asked_of(judged)[1][0]
+    assert "- sure\n" in question and "Shall I push it now?" not in question
+
+
+@pytest.mark.parametrize("green", [True, False], ids=["green", "not known"])
+def test_when_the_tests_pass_is_checked_not_believed(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    green,
+):
+    # (finding (b): the model says the sentence holds the tests' condition; KOLONİ checks Checked's
+    # record of this turn - here none, or a stand-in for a green pass, `_tests_green`'s own test)
+    words = "Push it when the tests pass."
+
+    async def tests_green(_ctx, _push):
+        return True
+
+    client, _lead, judged, executor = measured(
+        [cmd("git push"), text("x")],
+        [said("fine"), day("yes", words, condition="tests")],
+        [Script([])],
+    )
+    if green:
+        monkeypatch.setattr(client.app.state.runner, "_tests_green", tests_green)
+    _, cid, run_id = go(client, pushed, words)
+    if green:
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert ran["status"] == "exited", ran
+    else:
+        asked = card(client, cid)
+        wait_run(client, cid, run_id, 30)
+        assert card_says(client, cid, asked) == PUSH_NOT_GREEN and executor.started == []
+
+
+def test_a_dont_sent_while_it_was_read_stops_the_push(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (finding (d): the words are looked at after the last look at the repository)
+    client, _lead, judged, executor = measured(
+        [cmd("git push"), text("x")], [said("fine"), day("yes", "Push it.")], []
+    )
+    runner = client.app.state.runner
+    takes = runner._push_takes
+    looks = []
+
+    async def looked(ctx, *args, **kwargs):
+        looks.append(1)
+        if len(looks) == 2:  # (the last look - and a "don't" typed meanwhile)
+            with client.app.state.session_factory() as session:
+                (first,) = session.query(Message).filter_by(run_id=ctx.run_id, role="user").all()
+                first.content = "Push it. Wait, don't."
+                session.commit()
+        return await takes(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", looked)
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == risk_judge_mixin.WORDS_MOVED_PUSH
+    assert executor.started == [] and len(looks) == 2
+
+
+@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
+    measured,  # noqa: F811
+    day_on,
+    main_on,
+    wait_run,
+    pushed,  # noqa: F811
+    mode,
+):
+    # (it was asked at every level; now main goes on both keys at Full auto - and at Auto-edit,
+    # even with an "Always run" rule for git push, it is a card)
+    git(pushed, "switch", "-q", "main")
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    push = step(call("git", {"action": "push", "publish": True}, "g1"))
+    words = "Push it to main."
+    answer = day("yes", words, named="main")
+    client, _lead, judged, _executor = measured([push, text("done")], [said("fine"), answer], [])
+    pid, cid, run_id = go(client, pushed, words, mode=mode)
+    if mode == "full_auto":
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert (ran["command"], ran["status"]) == ("git push -u origin main", "exited"), ran
+        tip = git(pushed, "rev-parse", "HEAD")
+        assert git(pushed.parent / "origin.git", "rev-parse", "main") == tip
+    else:
+        with client.app.state.session_factory() as session:
+            session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))
+            session.commit()
+        asked = card(client, cid)
+        wait_run(client, cid, run_id, 30)
+        assert asked["command"] == "git push -u origin main" and judged.calls == []
+
+
+def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: F811
+    # (`_tests_green`: this turn's newest pass of the checks green, on the work itself, nothing
+    # changed since on or off the record, and nothing uncommitted now - a model's word never)
+    from types import SimpleNamespace
+
+    from app.agent.proof_mixin import NO_CHANGE_SEEN, Proof
+
+    client, *_ = measured([], [], [])
+    runner, ctx, push = (
+        client.app.state.runner,
+        SimpleNamespace(run_id="r-green"),
+        {"root": str(pushed)},
+    )
+
+    def green(**more):
+        rows = [{"kind": "tests", "state": "passed", "text": "ok"}]
+        runner._proofs[ctx.run_id] = Proof(**{"rows": rows, "seen": NO_CHANGE_SEEN, **more})
+        return client.portal.call(runner._tests_green, ctx, push)
+
+    assert not client.portal.call(runner._tests_green, ctx, push)  # (no pass: not known)
+    assert green()
+    assert not green(rows=[{"kind": "tests", "state": "failed", "text": "x"}])
+    assert not green(seen=None)
+    assert not green(unrecorded="python gen.py")
+    assert not green(place=SimpleNamespace(root=pushed))
+    (pushed / "login.py").write_text("changed after the pass\n")
+    assert not green()

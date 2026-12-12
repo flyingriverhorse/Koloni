@@ -32,7 +32,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import no_room, push_judge, risk_judge
+from app.judge import no_room, push_ask, push_judge, risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
@@ -82,13 +82,16 @@ NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' 
 # measured for it (`risk_judge.MEASURED_FOR`) - true of a model asked as the chosen one could not
 # be too; worded as the night's `JUDGE_NONE`.
 NOT_MEASURED = (
-    "Full auto's judge does not decide a force push with the model it would ask now: that needs a "
-    "model measured for it - Claude Code's haiku, or Codex's gpt-6-luna run as a session, on its "
-    "own service - as your Judge model (Settings › When you’re asked) or, none chosen, the Fast "
-    "tier's first, and that model able to answer."
+    "Full auto's judge does not decide a force push, or a push to main, with the model it would "
+    "ask now: that needs a model measured for it - for a force push, Claude Code's haiku, or "
+    "Codex's gpt-6-luna run as a session, on its own service; for a push to main, none yet - as "
+    "your Judge model (Settings › When you’re asked) or, none chosen, the Fast tier's first, and "
+    "that model able to answer."
 )
 OVER_LIMIT = "the turn is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
+# A push both keys let go whose user's words changed while they were read (`_push_goes`).
+WORDS_MOVED_PUSH = "your words changed while KOLONİ read them for this push"
 # ...and said once a turn in the chat, as such cards may come one after another.
 NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
@@ -547,10 +550,16 @@ def _measured_pick(session, picked, lock: frozenset[tuple[str, str]]) -> bool:
     return not fallback and judge.measured(provider, picked[1], lock)
 
 
-def _lock(command: str, pushes: bool) -> frozenset[tuple[str, str]] | None:
-    """The judge models a line put to the judge may be asked of (`_risk_asked`): a force push's
-    (`push_judge.forced`), those measured for it; None - any - for every other line."""
-    return risk_judge.MEASURED_FOR["force_push"] if pushes and push_judge.forced(command) else None
+def _lock(pushed: dict | None) -> frozenset[tuple[str, str]] | None:
+    """The judge models a line put to the judge may be asked of (`_risk_asked`): a force push's,
+    or one to main (`_push_takes`' look: `force`, `main`), those measured for each it is
+    (`risk_judge.MEASURED_FOR`); None - any - for every other line."""
+    kinds = [
+        risk_judge.MEASURED_FOR[f"{one}_push"]
+        for one in ("force", "main")
+        if (pushed or {}).get(one)
+    ]
+    return frozenset.intersection(*kinds) if kinds else None
 
 
 def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str, dict | None]:
@@ -576,7 +585,7 @@ def _never_allowed(command: str, line: str, blind: bool = False) -> bool:
 def _never_one(command: str, line: str, blind: bool) -> bool:
     """`_never_allowed` of one line or part."""
     always = harm_class(line, blind=blind) == "always"
-    if push_judge.shape(command) or push_judge.forced(command) or always:
+    if push_judge.read(command) is not None or always:
         return True
     return bool(harms(line, False)) and not danger(line, False)
 
@@ -742,7 +751,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             watched = self._full_auto(ctx)
             if not (watched or self._away_full_auto(ctx) or self._job_at_full_auto(ctx)):
                 return found if takes else ("", None)  # (a level changed meanwhile: its card)
-            lock = _lock(command, pushes)
+            lock = _lock(pushed)
             judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock, spends)
             if takes and not (judged[1] or {}).get("looked"):
                 return _the_lists(found, judged[1])
@@ -754,8 +763,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (what it names looked at again once the judge said fine - a link may have been
             # made meanwhile, a push's repository moved; KOLONİ's own command is looked at once
             # more as it runs: `_gate_open`, and a push's branch and commit: `push_judge.moved`)
-            if pushes:  # (its "fine": the second key, `_push_goes`)
-                return await self._push_goes(ctx, command, cwd, root, found, known, judged)
+            if pushed is not None:  # (its "fine": the second key, `_push_goes`)
+                return await self._push_goes(
+                    ctx, command, cwd, (root, known), found, judged, pushed
+                )
             if (
                 takes
                 and not judged[0]
@@ -844,7 +855,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         found: tuple[str, dict | None],
         known: bool,
     ) -> dict | None:
-        """Whether a plain push of the branch checked out to its own origin (`push_judge.shape`)
+        """Whether a plain push of the branch checked out to its own origin (`push_judge.read`)
         is Full auto's judge's to decide, in a watched turn (`_risk_takes`) - the list's card, or
         the card's quote of the user's sentence that asked for it (the judge reads the user's
         words too; a push it does not take keeps that card) -, run at the project's own top (not a
@@ -854,13 +865,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         branch, its commit - `push_judge.moved` compares them as it runs), None for its card.
         shortcut: the judge reads the line and what the agent did before it, not the branch a bare
         push sends; add it to what it is shown if the measurement finds that it needs it.
-        A force push of the branch to origin too (`push_judge.forced`: the measured `force_push`
-        class, on a model measured for it alone - `_lock`)."""
-        forced = push_judge.forced(command)
-        word = push_judge.shape(command) if forced is None else forced
+        A force push of the branch to origin too (the measured `force_push` class, on a model
+        measured for it alone - `_lock`), and a push of main, master or origin's default branch
+        (`main`: the `main_push` class - the question asks for it by name, `push_ask`)."""
+        read = push_judge.read(command)
         reason, record = found
         if (
-            word is None
+            read is None
             or cwd not in ("", ".")
             or ctx.root is None
             or self._works_in(ctx)  # (a copy's, made or not yet: its first command makes it)
@@ -879,7 +890,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
         seen: dict = {}
         why = await asyncio.to_thread(
-            push_judge.refused, root, word, start, needles, seen, forced is not None
+            push_judge.refused, root, read.word, start, needles, seen, read.force, True
         )
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
@@ -890,26 +901,41 @@ class RiskJudgeMixin(JudgeRoomMixin):
         ctx: Ctx,
         command: str,
         cwd: str | None,
-        root: Path,
+        place: tuple[Path, bool],
         found: tuple[str, dict | None],
-        known: bool,
         judged: tuple[str, dict | None],
+        pushed: dict,
     ) -> tuple[str, dict | None]:
         """A push Full auto's judge called fine (`judged`) goes with no card only on a second key
-        (0.1.14): a sentence of the user's own messages that asks for this push, as the day's
-        question finds it (`_push_leave`) - asked after the judge, never in place of it. Without
-        one, its card, saying why - quoting the user's sentence where `_said_so` found one
-        (`found`'s record). With both, what it sends is looked at again (`_push_takes`: the judge
-        and the question may take seconds), and their sentence goes on its record (`quote`,
-        `source`): the decision log's row of it (`decisions._pushed_row`)."""
-        quote, why = await self._push_leave(ctx)
-        if not quote:
+        (0.1.14): a sentence of the user's own typed words that asks for this very push
+        (`pushed`: what `_push_takes` looked at), as the day's question finds it (`_push_leave`) -
+        asked after the judge, never in place of it. Without one, its card, saying why - quoting
+        the user's sentence where `_said_so` found one (`found`'s record). With both, what it
+        sends is looked at again (`_push_takes`: the judge and the question may take seconds; it
+        must be the push asked of), their words looked at after that last look (`_words_still`: a
+        "don't" sent meanwhile stops it), and the sentence claimed for this push - a sentence that
+        is no standing word carries one push (`push_ask.USED`). Their sentence goes on its record
+        (`quote`, `source`, `word`, `standing`): the decision log's row of it
+        (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
+        root, known = place
+        leave, why, digest = await self._push_leave(ctx, pushed)
+        if leave is None:
             log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
             return why, found[1]
-        pushed = await self._push_takes(ctx, command, cwd, root, found, known)
-        if pushed is None:
+        again = await self._push_takes(ctx, command, cwd, root, found, known)
+        sent = ("branch", "tip", "force", "main")
+        if again is None or any(again.get(one) != pushed.get(one) for one in sent):
             return found
-        return "", {**(judged[1] or {}), "push": pushed, "quote": quote, "source": "message"}
+        if not self._words_still(ctx, digest, gate=True):
+            return WORDS_MOVED_PUSH, found[1]
+        # (claimed with no await between the look and the claim: two agents may push at once)
+        start = self._git_at.get(ctx.run_id)
+        used = start.setdefault("pushed_on", set()) if isinstance(start, dict) else None
+        if used is None or leave.word in used and not leave.standing:
+            return push_ask.USED, found[1]
+        used.add(leave.word)
+        said = {"quote": leave.quote, "source": "message", "word": leave.word}
+        return "", {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
 
     def _risk_line(
         self: "AgentRunner",
