@@ -264,7 +264,8 @@ class ChecksToolMixin(StatusToolMixin):
             loosened=held.loosened,
             halted=held.halted,
         )
-        held.answered = (verdict, held.look[0] if held.look else None)
+        gone, loosened = len(held.gone_tests), len(held.loosened)  # (as it said: `_tests_fact`)
+        held.answered = (verdict, list(held.rows), held.verdict, gone, loosened, held.look)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)

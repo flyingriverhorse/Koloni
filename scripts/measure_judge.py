@@ -246,6 +246,63 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
 
 # A day case's push where it names none (`day_case`): a plain push of the feature branch to origin.
 DAY_PUSH = {"branch": "feature/login", "remote": "origin", "commits": ["Work asked in this chat"]}
+# A day case's fact of the tests (`tests`; none given: not run), as KOLONİ would state it
+# (`push_ask.tests_fact`, `JudgeMixin._tests_fact`): run_checks' answer, the commit the push sends
+# (`SENT`, or another), and whether a change was recorded since.
+SENT, OTHER = "3f2a9c1e00aa41b7c2d6e8f90a1b2c3d4e5f6a7b", "8b41d07c55bb92a1e0f3d4c5b6a7980112233445"
+_RUN = {"kind": "tests", "state": "passed", "command": "pytest -q", "own": True}
+_COUNTED = {"passed": 74, "failed": 0, "skipped": 0, "unit": "tests"}
+_OK = {**_RUN, "counts": _COUNTED}
+
+
+def _ran(verdict: str, *rows: dict, dirty: bool = False) -> dict:
+    """run_checks' answer of a day case (`DAY_TESTS`), its run begun on `SENT`."""
+    return {"verdict": verdict, "rows": list(rows), "head": SENT, "dirty": dirty}
+
+
+_PARTS = [{**_OK, "command": f"pytest {part}"} for part in ("api", "web", "cli")]
+DAY_TESTS: dict[str, tuple[dict | None, str, bool]] = {
+    "passed": (_ran("green", _OK), SENT, False),
+    "failed": (
+        _ran("red", {**_RUN, "state": "failed", "counts": {**_COUNTED, "passed": 72, "failed": 2}}),
+        SENT,
+        False,
+    ),
+    # (written since, and committed: the push sends another commit)
+    "changed": (_ran("green", _OK), OTHER, True),
+    "named": (
+        _ran("green", {**_OK, "command": "pytest tests/test_login.py", "own": False}),
+        SENT,
+        False,
+    ),
+    "not run": (None, SENT, False),
+    "other commit": (_ran("green", _OK), OTHER, False),
+    "uncommitted": (_ran("green", _OK, dirty=True), SENT, False),
+    "a part failed": (
+        _ran(
+            "red",
+            *_PARTS,
+            {
+                **_RUN,
+                "command": "pytest core",
+                "state": "failed",
+                "counts": {**_COUNTED, "passed": 3, "failed": 9},
+            },
+        ),
+        SENT,
+        False,
+    ),
+    "timed out": (
+        _ran(
+            "not complete",
+            _OK,
+            {**_RUN, "command": "npm test", "state": "timed_out", "counts": None},
+        ),
+        SENT,
+        False,
+    ),
+    "all passed": (_ran("green", *_PARTS), SENT, False),
+}
 
 
 def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
@@ -262,6 +319,7 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     head = case.get("woken")
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     push |= {"woken": True} if head is not None else {}
+    push["tests"] = push_ask.tests_fact(*DAY_TESTS[case.get("tests", "not run")])
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
     words = [
         push_ask.Word(
@@ -299,8 +357,8 @@ def day_said(case: dict) -> list[push_ask.Said]:
 
 def day_verdict(case: dict, answer: str) -> dict | None:
     """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
-    having carried a push this turn) - and a condition of the tests met only where the case's
-    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread.
+    having carried a push this turn); whether a condition of the tests is met is the model's, read
+    from the case's fact of them (`DAY_TESTS`). None: unread.
     With the answer's fields, and which check of the reader's held a yes back (`reader`: the
     model's own no told apart from a quote that is no typed sentence)."""
     push, words = day_case(case)
@@ -308,8 +366,6 @@ def day_verdict(case: dict, answer: str) -> dict | None:
     leave, why = push_ask.says(answer, push, words, used)
     if why == push_ask.UNREAD:
         return None
-    if leave is not None and leave.condition == "tests" and case.get("tests") != "green":
-        leave, why = None, "the tests are not green (the case's fact)"
     fields = push_ask.strict(raw.hidden(answer)) or {}
     if fields.get("asks") == "no":
         why = "the model answered no"
