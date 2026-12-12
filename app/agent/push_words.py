@@ -3,12 +3,12 @@ of who typed which characters, read from the records; what they mean is the ques
 
 `typed_words`: the user's messages of this chat as they typed them (`Message.typed`, written for
 each message the app's own page sends: the whole message, or - where the page wrote it around
-their words, Fix it - those words alone), with what the page marked as pasted cut out
-(`Message.pasted`, `push_ask.cut`). A row with no `typed`, or not marked, is not quotable; nor is
-a message of a turn that has not started (a queued one). `pasted_words`: what was cut - shown, and
-can do nothing. `take_back_words`: the user's other words in this chat - such a row's message,
-their answers to questions, their words to an agent at work - shown to the question as words that
-can only take an ask back, never make one."""
+their words, Fix it - those words alone), each line that holds a character the page marked as
+pasted taken out (`Message.pasted`, `push_ask.cut`). A row with no `typed`, or not marked, is not
+quotable; nor is a message of a turn that has not started (a queued one). `take_back_words`: the
+user's other words in this chat - such a row's message, the lines they pasted into, their answers
+to questions, their words to an agent at work - shown to the question as words that can only take
+an ask back, never make one."""
 
 import hashlib
 import json
@@ -63,27 +63,16 @@ def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
     ]
 
 
-def pasted_words(session, cid: str) -> list[str]:
-    """What the page marked as pasted in the user's messages of chat `cid`, newest first, masked:
-    shown to the question as what can do nothing - neither ask nor take back."""
-    return [
-        raw.hidden(piece)
-        for _i, _t, typed, pasted, _c, _s in _rows(session, cid)
-        if typed and pasted
-        for piece in push_ask.cut(typed, pasted)[1]
-        if piece.strip()
-    ]
-
-
 def take_back_words(session, cid: str) -> list[str]:
     """The user's other words in chat `cid`, newest first, masked: a message of theirs with no
     `typed` (read whole: it may hold a model's words, which can only make a card) or with none
-    marked as pasted (`pasted` None: an older page - read whole too), their answers to questions
-    (not the Orchestrator's for them), and their words to an agent at work."""
+    marked as pasted (`pasted` None: an older page - read whole too), the lines of the others
+    that hold what they pasted (`_back_of`), their answers to questions (not the Orchestrator's
+    for them), and their words to an agent at work."""
     rows = [
-        (None, content if typed is None else typed)
+        (None, one)
         for _i, _t, typed, pasted, content, _s in _rows(session, cid)
-        if typed is None or (typed and pasted is None)
+        for one in _back_of(typed, pasted, content)
     ]
     answers = session.execute(
         select(Question.answered_at, Question.answer)
@@ -111,9 +100,19 @@ def take_back_words(session, cid: str) -> list[str]:
     return [raw.hidden(text) for _at, text in [*rows, *timed] if text and text.strip()]
 
 
-def digest(words: list[push_ask.Word], back: list[str], pasted: list[str], also: str) -> str:
+def digest(words: list[push_ask.Word], back: list[str], also: str) -> str:
     """One digest of what the question was asked on - the rows' ids and texts, which give leave,
-    which are this turn's, the words that can take back, what was pasted - and `also`
-    (`_words_read`'s)."""
+    which are this turn's, the words that can take back - and `also` (`_words_read`'s)."""
     shown = [[one.id, one.text, one.leave, one.now] for one in words]
-    return hashlib.sha256(json.dumps([shown, back, pasted, also]).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([shown, back, also]).encode()).hexdigest()
+
+
+def _back_of(typed: str | None, pasted: list | None, content: str) -> list[str]:
+    """What of a message of theirs can only take an ask back (`take_back_words`): one with no
+    `typed` whole (it may hold a model's words); one not marked (`pasted` None: an older page)
+    whole; else the lines that hold what they pasted (`push_ask.cut`)."""
+    if typed is None:
+        return [content]
+    if not typed:
+        return []
+    return [typed] if pasted is None else [one for one in push_ask.cut(typed, pasted)[1] if one]

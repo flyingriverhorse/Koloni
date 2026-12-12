@@ -91,6 +91,16 @@ OVER_LIMIT = "the turn is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
 # A push both keys let go whose user's words changed while they were read (`_push_goes`).
 WORDS_MOVED_PUSH = "your words changed while KOLONİ read them for this push"
+# A push to another remote whose address no card the user ran showed (`_remote_seen`), on its card.
+UNSEEN_REMOTE = (
+    'It goes to the remote "{remote}" at {url} (address {mark}) - a push there goes on your word '
+    "only once you have run one on its card."
+)
+# A Run on it finds the pair it showed by this; a project keeps 50 pairs; its digest's characters.
+UNSEEN_MARK = re.compile(
+    r'It goes to the remote "(?P<remote>[^"]+)" at .* \(address (?P<mark>\w+)\)'
+)
+MOST_REMOTES, MARK = 50, 12
 # ...and said once a turn in the chat, as such cards may come one after another.
 NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
@@ -738,6 +748,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             pushed = (
                 None if takes else await self._push_takes(ctx, command, cwd, root, found, known)
             )
+            if pushed is not None and "unseen" in pushed:  # (its card, naming where it goes)
+                return f"{found[0]} {UNSEEN_REMOTE.format(**pushed['unseen'])}", found[1]
             pushes = pushed is not None
             takes = takes or pushes
             if found != ("", None) and not takes:
@@ -889,6 +901,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             if project is None or project.exec_location != "host":
                 return None
+            # (read for another remote's push alone: with no model for your words, none is)
+            approved = list(project.push_remotes or []) if special else []
         start = (self._git_at.get(ctx.run_id) or {}).get("push")
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
@@ -913,7 +927,37 @@ class RiskJudgeMixin(JudgeRoomMixin):
             )
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
-        return None if why else seen
+            return None
+        return self._remote_seen(ctx, seen, approved) if special else seen
+
+    def _remote_seen(self: "AgentRunner", ctx: Ctx, seen: dict, approved: list) -> dict:
+        """A push to another remote (`_push_takes`): as looked at where the user ran a card that
+        showed this pair - its name, its address whole (`Project.push_remotes`: trust on first
+        use) -, else {"unseen": the pair}, kept for a Run on its card (`_remote_approved`)."""
+        name, url, whole = seen["remote"], seen["url"], seen["address"]
+        if name == "origin" or any(one[0] == name and one[-1] == whole for one in approved):
+            return seen
+        # (the card names the address and carries its own mark of it: a Run binds to that card)
+        mark = whole[:MARK]
+        held = self._git_at.get(ctx.run_id)
+        if isinstance(held, dict):
+            held.setdefault("remotes_asked", {})[(name, mark)] = [name, url, whole]
+        return {"unseen": {"remote": name, "url": url, "mark": mark}}
+
+    def _remote_approved(self: "AgentRunner", session, row: Command, project_id: str) -> None:
+        """The user's Run on a card that named another remote's address (`_remote_seen`): the pair
+        that very card showed (its own words' mark, `UNSEEN_MARK`) kept, the newest `MOST_REMOTES`;
+        a later push there may go on their word. Not committed."""
+        asked_on = session.get(ToolCall, row.tool_call_id) if row.tool_call_id else None
+        shown = UNSEEN_MARK.search((asked_on.why_asked or "") if asked_on else "")
+        held = self._git_at.get(row.run_id)
+        asked = held.get("remotes_asked", {}) if isinstance(held, dict) else {}
+        pair = asked.get((shown["remote"], shown["mark"])) if shown else None
+        project = session.get(Project, project_id)
+        if pair is None or project is None:
+            return
+        kept = [one for one in project.push_remotes if one[0] != pair[0] or one[-1] != pair[-1]]
+        project.push_remotes = [*kept, pair][-MOST_REMOTES:]
 
     async def _push_goes(
         self: "AgentRunner",
@@ -943,7 +987,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
             log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
             return why, found[1]
         again = await self._push_takes(ctx, command, cwd, root, found, known, remote=True)
-        sent = ("branch", "tip", "force", "main", "remote", "url", "to", "tag", "delete", "sends")
+        sent = (
+            "branch",
+            "tip",
+            "force",
+            "main",
+            "remote",
+            "address",
+            "to",
+            "tag",
+            "delete",
+            "sends",
+        )
         if again is None or any(again.get(one) != pushed.get(one) for one in sent):
             return found
         # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own start
@@ -1419,15 +1474,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
         with self._factory() as session:
             row = session.get(Command, command_id)
             record = row.judged if row is not None else None
-            if row is None or not risk_judge.kept(record):
-                return
-            key = (row.command.strip(), row.cwd or "", record["program"], record.get("root", ""))
-            self._risk_cache.setdefault(row.run_id, {})[key] = "approved"
-            project_id = session.scalar(
+            project_id = row and session.scalar(
                 select(Conversation.project_id)
                 .join(Run, Run.conversation_id == Conversation.id)
                 .where(Run.id == row.run_id)
             )
+            if row is not None and project_id is not None:
+                self._remote_approved(session, row, project_id)
+                session.commit()
+            if row is None or not risk_judge.kept(record):
+                return
+            key = (row.command.strip(), row.cwd or "", record["program"], record.get("root", ""))
+            self._risk_cache.setdefault(row.run_id, {})[key] = "approved"
             if not remember or project_id is None:
                 return
             command, cwd, digest = key[:3]

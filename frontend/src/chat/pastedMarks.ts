@@ -12,7 +12,8 @@ import { type ChangeEvent, useRef, useState } from 'react'
 
 export type Range = [number, number]
 
-/** What typing does (`InputEvent.inputType`; none where the browser gives none): every other insert is pasted. */
+/** What typing does (`InputEvent.inputType`): every other insert is pasted - one with no `inputType` too (a value a script
+ *  set: fail closed). */
 const TYPED = new Set([
   'insertText',
   'insertCompositionText',
@@ -23,9 +24,17 @@ const TYPED = new Set([
 ])
 
 export const typedInput = (inputType: string | undefined) =>
-  !inputType || TYPED.has(inputType) || inputType.startsWith('delete')
+  !!inputType && (TYPED.has(inputType) || inputType.startsWith('delete'))
 
-/** Where `was` and `now` differ, in code points: the common start `at`, and where the edit ends in each. */
+/** A box's value with CRLF and a lone CR made LF - before any offset is measured: the server reads the same string. */
+export const lf = (text: string) => text.replace(/\r\n?/g, '\n')
+
+/**
+ * Where `was` and `now` differ, in code points: the common start `at`, and where the edit ends in each.
+ * shortcut: read from the values alone - typed X beside a pasted X, the typed copy deleted, reads as the pasted one
+ * gone (the same characters: the paste counts as typed) - and identical characters beside a paste can lose its mark;
+ * read the edit's own place (`selectionStart`) if that bites.
+ */
 function edit(was: string[], now: string[]) {
   let at = 0
   while (at < was.length && at < now.length && was[at] === now[at]) at++
@@ -102,7 +111,7 @@ export function usePastedBox() {
     onPaste: () => void (pasting.current = true),
     onKeyDown: () => void (pasting.current = false),
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const value = event.target.value
+      const value = lf(event.target.value)
       const typed = !pasting.current && typedInput((event.nativeEvent as InputEvent).inputType)
       pasting.current = false
       setBox(was => ({ value, ranges: shifted(was.value, value, was.ranges, !typed) }))

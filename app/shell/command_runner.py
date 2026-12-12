@@ -886,7 +886,10 @@ class CommandRunner:
             given = self.secrets(run_id)
             running = await self._executors(location, project, apps.hide_secrets).start(
                 command_id,
-                planned.command,
+                # (a delete on your word: with the tip looked at as its expected old value)
+                push_judge.leased(planned.command, judgement)
+                if gate and not asks
+                else planned.command,
                 planned.cwd_path,
                 copy=ws.root if in_copy else None,
                 links=ws.links if in_copy else None,

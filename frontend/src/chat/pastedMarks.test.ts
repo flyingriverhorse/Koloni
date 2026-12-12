@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { useApp } from '../state/store'
-import { type Range, sentRanges, shifted, typedInput } from './pastedMarks'
+import { lf, type Range, sentRanges, shifted, typedInput } from './pastedMarks'
 
 // The page's half of one fixture the server's test cuts too (tests/test_pasted_words.py).
 const FIXTURE = JSON.parse(
@@ -12,21 +12,15 @@ test.each(FIXTURE.cases)('the page sends what was pasted in code points: $note',
   let value = ''
   let marks: Range[] = []
   for (const [typed, next] of steps) {
-    marks = shifted(value, next, marks, !typed)
-    value = next
+    marks = shifted(value, lf(next), marks, !typed) // (as the box keeps it: `setDraft`)
+    value = lf(next)
   }
   expect(value.trim()).toBe(content)
   expect(sentRanges(value, marks)).toEqual(pasted)
 })
 
 test('typing, composing, autocorrect and deleting are typed; a paste, a drop, a yank, an undo or redo are not', () => {
-  for (const one of [
-    'insertText',
-    'insertCompositionText',
-    'insertReplacementText',
-    'deleteContentBackward',
-    undefined,
-  ])
+  for (const one of ['insertText', 'insertCompositionText', 'insertReplacementText', 'deleteContentBackward'])
     expect(typedInput(one)).toBe(true)
   for (const one of [
     'insertFromPaste',
@@ -34,6 +28,7 @@ test('typing, composing, autocorrect and deleting are typed; a paste, a drop, a 
     'insertFromDrop',
     'insertFromYank',
     'historyRedo',
+    undefined, // (a value a script set: fail closed - the review of 12 Dec)
   ])
     expect(typedInput(one)).toBe(false)
 })

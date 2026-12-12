@@ -1165,6 +1165,8 @@ def _pasted(body: MessageIn, own: bool) -> list[list[int]] | None:
     """Which of `Message.typed` the user pasted, as the page marked it over the words it sent as
     theirs (`typed`, else `content`; `push_ask.ranges`). None from no page, unmarked, or marked
     so it cannot be read: for the push question all of it is pasted (`push_words`)."""
+    # shortcut: `own` - the page's key, kept in its localStorage - is the one wall between the
+    # page's own marks and anything else on the machine that can read that key (older than them)
     if not own or body.pasted is None:
         return None
     return push_ask.ranges(body.content if body.typed is None else body.typed, body.pasted)
