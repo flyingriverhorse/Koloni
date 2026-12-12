@@ -51,7 +51,7 @@ SECRET_FILES = re.compile(
     r"|application_default_credentials\.json|service-account.*\.json|\.?credentials(\..*)?"
     r"|secrets?(\..*)?|id_(rsa|dsa|ecdsa|ed25519)(\..*)?"
     r"|.*\.(pem|key|p12|pfx|jks|keystore|ppk|kdbx|asc|gpg|keytab)",
-    re.IGNORECASE,
+    re.IGNORECASE | re.DOTALL,  # (`.` takes a line break too: a POSIX name may hold one)
 )
 SECRET_DIRS = frozenset(
     {

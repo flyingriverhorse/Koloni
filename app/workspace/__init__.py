@@ -198,7 +198,7 @@ CLI_NEVER = {
     },  # (brain, cli.log: the note, agy's)
 }
 # Any other login, token or account file, or a session's or history's record, by its name.
-CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*")
+CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*", re.DOTALL)
 CLI_NEVER_WHY = "it is a CLI's login or a record of its past conversations"
 
 

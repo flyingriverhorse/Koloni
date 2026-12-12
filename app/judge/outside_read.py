@@ -51,7 +51,7 @@ JUDGED = {"plain": READS, "app_data": frozenset({"read_file", "list_dir"})}
 # Outlook's mail stores, pip's settings (an index's login).
 OUTSIDE_SECRETS = re.compile(
     r"ssh_host_.*_key|token|.*\.ovpn|.*\.psafe3|keys\.txt|hosts\.ya?ml|.*\.[po]st|pip\.ini",
-    re.IGNORECASE,
+    re.IGNORECASE | re.DOTALL,  # (`.` takes a line break too: a POSIX name may hold one)
 )
 # In a home folder, the roots where programs keep their data (with any folder right in the home
 # whose name starts with a dot, counted from the home), the deepest that holds a place counted
