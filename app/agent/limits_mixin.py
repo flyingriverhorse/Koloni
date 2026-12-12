@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import false, func, select
 
 from app.agent.cards import _at_a_step_limit, _goes_on, _steps_of_chain
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _NobodyToAsk, _Slow, _Transcript
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -264,10 +265,12 @@ class LimitsMixin:
     @staticmethod
     def _turn_spent(session, run_id: str) -> tuple[int, bool]:
         """What a turn is on record as having spent - its agents, and what KOLONİ asked
-        itself for them (`OwnRequest`) - and whether any of that was cut short."""
+        itself for them (`OwnRequest`), with the rest of its message's chain (`chain_of`) - and
+        whether any of that was cut short."""
+        runs = chain_of(session, run_id)
         spent = [
             session.execute(
-                select(func.sum(tokens), func.max(of.cut_short)).where(of.run_id == run_id)
+                select(func.sum(tokens), func.max(of.cut_short)).where(of.run_id.in_(runs))
             ).one()
             for tokens, of in ((SPENT, Agent), (ASKED, OwnRequest))
         ]

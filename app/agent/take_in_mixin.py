@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 
 from app import git
 from app.agent import card_closed, take_in_gates, waiting
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, unchosen
 from app.agent.take_in_texts import (
@@ -142,18 +143,18 @@ class TakeInMixin:
 
     def _takes_in(self: "AgentRunner", run_id: str) -> bool:
         """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list): a
-        plain chat turn the user started from the app's own page (`Run.by_user`) - whatever its
-        provider - not a ☾ Away job's, a To-do task's or a story's, nor one on a branch of its own
-        (`NOT_HERE`); a recipe's is held apart where it runs (`_recipe_copy`). Decided once a turn,
-        as its tools are first built."""
+        plain chat turn the user started from the app's own page (`Run.by_user`), or an answer its
+        work woke after it (`chain_of`) - whatever its provider - not a ☾ Away job's, a To-do
+        task's or a story's, nor one on a branch of its own (`NOT_HERE`); a recipe's is held apart
+        where it runs (`_recipe_copy`). Decided once a turn, as its tools are first built."""
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         if not take_in_gates.ON or any(run_id in getattr(self, one) for one in NOT_HERE):
             held = False
         else:
             with self._factory() as session:
-                run = session.get(Run, run_id)
-                held = run is not None and run.by_user
+                head = session.get(Run, chain_of(session, run_id)[0])
+                held = head is not None and head.by_user
         self._take_in_turns[run_id] = held
         return held
 
@@ -908,32 +909,33 @@ class TakeInMixin:
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
         whole); else by its agent's name where that name fits one takeable card of the chat and no
-        other agent of this turn bears it - ALREADY IN where this turn's agent of that name went in
-        by take_in, a refusal that lists the handles where it fits more than one, else nothing
-        waits by that name. Names are compared casefolded, in Python."""
+        other agent of this turn's chain (`chain_of`) bears it - ALREADY IN where the chain's agent
+        of that name went in by take_in, a refusal that lists the handles where it fits more than
+        one, else nothing waits by that name. Names are compared casefolded, in Python."""
         match = HANDLE.match(named)
         name, handle = (match.group(1), match.group(2)) if match else (named, None)
         key = name.casefold()
         nothing = None, WAITS.format(why=NOTHING_WAITS.format(name=named))
         with self._factory() as session:
+            chain = chain_of(session, ctx.run_id)
             cards = [(m, a) for m, a in _waiting(session, ctx.cid) if _is(a, key)]
             if handle is not None:
                 one = [m.id for m, _a in cards if m.id[:HANDLE_LEN] == handle]
                 if len(one) == 1:
                     return one[0], ""
-                went = _went_in(session, ctx.run_id, key, handle)
+                went = _went_in(session, chain, key, handle)
                 return (None, ALREADY_IN.format(name=named)) if went else nothing
             mine = [
                 a
                 for a in session.scalars(
-                    select(Agent).where(Agent.run_id == ctx.run_id, Agent.depth > 0)
+                    select(Agent).where(Agent.run_id.in_(chain), Agent.depth > 0)
                 )
                 if _is(a, key)
             ]
             others = [a for a in mine if a.id not in {card.agent_id for card, _a in cards}]
             if len(cards) == 1 and not others:
                 return cards[0][0].id, ""
-            if (others or not cards) and _went_in(session, ctx.run_id, key):
+            if (others or not cards) and _went_in(session, chain, key):
                 return None, ALREADY_IN.format(name=named)
             if cards:
                 listed = ", ".join(_handle_of(m, a) for m, a in cards)
@@ -955,7 +957,8 @@ class TakeInMixin:
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             agent = session.get_one(Agent, merge.agent_id)
-            same, tests = merge.run_id == ctx.run_id, waiting.tests_of(merge.check)
+            same = merge.run_id in chain_of(session, ctx.run_id)
+            tests = waiting.tests_of(merge.check)
             files, name, kept_why = list(merge.files), agent.name, (merge.taken or {}).get("why")
             branch = waiting_branch(merge)
         if why := self._closed_why(ctx, same, tests):
@@ -1046,11 +1049,13 @@ class TakeInMixin:
         if (made := self._waiting_lists.get(ctx.run_id)) is not None:
             return made
         level = session.get_one(Conversation, ctx.cid).permission_mode
-        lines = []
+        lines, chain = [], chain_of(session, ctx.run_id)
         for merge, agent in _waiting(session, ctx.cid):
             if merge.run_id == ctx.run_id:
                 continue
-            _open, may = take_in_gates.ceiling(level, False, waiting.tests_of(merge.check))
+            # (an earlier answer of this message's chain: the message's clause, not a later turn's)
+            same = merge.run_id in chain
+            _open, may = take_in_gates.ceiling(level, same, waiting.tests_of(merge.check))
             if (merge.taken or {}).get("why"):
                 may = take_in_gates.WAITS_FOR_USER
             state = merge.branch or {}
@@ -1246,16 +1251,16 @@ def _waiting(session, cid: str) -> list[tuple[Merge, Agent]]:
     return [(merge, agent) for merge, agent in found if (merge.taken or {}).get("waits")]
 
 
-def _went_in(session, run_id: str, key: str, handle: str | None = None) -> bool:
-    """Whether the Orchestrator took in, earlier in this turn, the work of an agent of that name
-    (casefolded) - of that card, where a handle names it."""
+def _went_in(session, chain: list[str], key: str, handle: str | None = None) -> bool:
+    """Whether the Orchestrator took in, earlier in this turn's chain, the work of an agent of
+    that name (casefolded) - of that card, where a handle names it."""
     found = session.execute(
         select(Merge.id, Merge.taken, Agent)
         .join(Agent, Agent.id == Merge.agent_id)
         .where(func.json_type(Merge.taken) == "object", Merge.status == "applied")
     ).all()
     return any(
-        (taken or {}).get("run") == run_id
+        (taken or {}).get("run") in chain
         and _is(agent, key)
         and (handle is None or merge_id[:HANDLE_LEN] == handle)
         for merge_id, taken, agent in found

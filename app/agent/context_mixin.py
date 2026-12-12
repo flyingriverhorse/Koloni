@@ -951,11 +951,13 @@ class ContextMixin:
         """An Orchestrator's older part summarised after its turn (`_idle_after`, `compact_now`), in
         a place of its own on its provider: the Orchestrator is counted at work while it holds it.
         Whatever goes wrong is logged, and returned, and leaves the next turn to compact as
-        before."""
+        before. Its place is its own only where its turn holds none (an agent of it may outlive the
+        turn): never one put over another's, nor taken away from another."""
+        own = asyncio.Semaphore(1)
         try:
             await ready.wait()
             self._ctxs[ctx.agent_id] = ctx
-            self._slots[ctx.run_id] = asyncio.Semaphore(1)
+            self._slots.setdefault(ctx.run_id, own)
             if summary is not None:
                 self._summaries[ctx.agent_id] = summary
             async with self._working(ctx, shown=False):
@@ -974,7 +976,8 @@ class ContextMixin:
             self._idle.pop(ctx.agent_id, None)
             self._ctxs.pop(ctx.agent_id, None)
             self._summaries.pop(ctx.agent_id, None)
-            self._slots.pop(ctx.run_id, None)
+            if self._slots.get(ctx.run_id) is own:
+                del self._slots[ctx.run_id]
 
     def compacting(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent's older part is being summarised right now: an Orchestrator's after its

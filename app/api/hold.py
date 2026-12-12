@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL, announce
+from app.agent.chain import busy_runs
 from app.api.deps import get_session, require_own_origin
 from app.api.runs import stop
 from app.db.models import AwayRun, BacklogTask, Conversation, Flag, Project, Run, now
@@ -84,16 +85,12 @@ def _state(session: Session) -> dict:
         ]
         # ...and those it stopped that have not ended yet (a CLI's that takes its time).
         stopping = session.scalar(
-            select(func.count())
-            .select_from(Run)
-            .where(Run.created_at <= since, Run.status.not_in(TERMINAL))
+            select(func.count()).select_from(Run).where(Run.created_at <= since, busy_runs())
         )
     return {
         "held": since is not None,
         "since": since,
-        "running": session.scalar(
-            select(func.count()).select_from(Run).where(Run.status.not_in(TERMINAL))
-        ),
+        "running": session.scalar(select(func.count()).select_from(Run).where(busy_runs())),
         # (the projects with To-do tasks waiting in a chat's queue - they wait for Resume.)
         "backlogs": sorted(
             {

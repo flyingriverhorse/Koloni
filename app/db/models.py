@@ -264,6 +264,8 @@ class Run(Base):
     # names is opened though it is off or out of the team. Not a trigger's, a plan's, a
     # task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Its agents' reports started it, no message: part of the message before it (`app.agent.chain`).
+    woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A plan turn: set from the conversation's plan_first as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # What it planned: {text, status: proposed|approved|rejected, model_id, strongest, why}.
@@ -458,9 +460,8 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent, or "cli" - a CLI agent in native mode
     # did it with a tool of its own and KOLONİ wrote it down afterwards.
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is: where KOLONİ
-    # keeps its bytes. Its shas are of those bytes; `after_content` is its text, or a line
-    # that says what it is.
+    # A file the user attached, saved into the project as it is: where KOLONİ keeps its bytes. Its
+    # shas are of those bytes; `after_content` is its text, or a line that says what it is.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 
@@ -1356,8 +1357,7 @@ class Team(Base):
     lead_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether the Lead may pick this team itself, where it decides a chat's teams.
     lead_may_pick: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # The recipe it runs by where a chat picks none; one of KOLONİ's, not a
-    # folder's.
+    # The recipe it runs by where a chat picks none; one of KOLONİ's, not a folder's.
     default_recipe_id: Mapped[str | None] = mapped_column(
         ForeignKey("recipes.id", ondelete="SET NULL"), default=None
     )

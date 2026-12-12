@@ -12421,6 +12421,11 @@ export interface components {
             trigger_name: string | null;
             /** Unattended */
             unattended: boolean;
+            /**
+             * Woken
+             * @default false
+             */
+            woken: boolean;
         };
         /**
          * RunSpentOut
