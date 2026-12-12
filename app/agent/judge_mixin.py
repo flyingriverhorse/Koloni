@@ -549,13 +549,18 @@ class JudgeMixin:
             if (picked := asks()) is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NO_ROOM), ""
         start = self._git_at.get(ctx.run_id) or {}
-        # (a bare "push it" of this turn means the work in hand: a tip that is the commit the turn
-        # began on, or one after it - never another branch's checked out meanwhile; any other
-        # the sentence names)
-        root, tip = Path(push["root"]), push["tip"]
+        # (a bare "push it" of this turn means the work in hand: the branch the turn began on, or
+        # one made in it, at the commit it began on or one after it - never another branch's
+        # checked out meanwhile; any other the sentence names)
+        root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
         head = start.get("head") or ""
-        in_hand = bool(head) and await asyncio.to_thread(push_judge.descends, root, head, tip)
-        described = {**push, "in_hand": in_hand}
+        own = branch == start.get("branch") or branch not in start.get("names", [branch])
+        in_hand = (
+            bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
+        )
+        # (the commits' subjects are an agent's words: masked as its stored messages are)
+        commits = [raw.hidden(one) for one in push.get("commits") or []]
+        described = {**push, "commits": commits, "in_hand": in_hand}
         asked = push_ask.prompt(described, [one.text for one in words], back)
         said = await self._judge_said(ctx, *picked, asked)
         if said is None:

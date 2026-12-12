@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from collections import Counter
 from collections.abc import Collection, Iterable
 from datetime import datetime
@@ -695,14 +696,24 @@ MOST_UNTRACKED = 200
 
 
 def _digest_kept(path: Path) -> str | None:
-    """A file's digest as `Before.untracked` keeps it; None: too big or not read."""
+    """A file's digest as `Before.untracked` keeps it: a regular file's bytes, read no further than
+    `MOST_PUT_BACK`; a link by the text it points at (as git keeps one - never followed); None
+    for anything else - over the size, a pipe, a device, not read - which is not comparable."""
     try:
-        return (
-            hashlib.sha256(path.read_bytes()).hexdigest()
-            if path.stat().st_size <= MOST_PUT_BACK
-            else None
-        )
-    except OSError:
+        seen = path.lstat()
+        if stat.S_ISLNK(seen.st_mode):
+            return hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
+        if not stat.S_ISREG(seen.st_mode) or seen.st_size > MOST_PUT_BACK:
+            return None
+        # (opened as it is, never through a link nor waiting on a pipe put there since the look -
+        # and read no further than the cap: it may grow meanwhile)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags | getattr(os, "O_BINARY", 0)), "rb") as file:
+            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                return None
+            data = file.read(MOST_PUT_BACK + 1)
+        return hashlib.sha256(data).hexdigest() if len(data) <= MOST_PUT_BACK else None
+    except (OSError, ValueError):
         return None
 
 

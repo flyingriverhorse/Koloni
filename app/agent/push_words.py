@@ -11,7 +11,7 @@ in this chat - such a row's message, their answers to questions, their words to 
 import hashlib
 import json
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 
 from app import judge
 from app.db.models import Message, Question, Run
@@ -20,9 +20,14 @@ from app.llm import raw
 
 # How a turn ended where its words are no leave (`judge_mixin.NO_LEAVE`, kept here as it is).
 NO_LEAVE = ("failed", "cancelled", "interrupted")
-# The words to an agent at work begin so (`questions_mixin.USER_TOLD`, KOLONİ's own note of them:
-# kept equal by tests/test_push_ask.py).
-TOLD = "The user tells you while you work - their own word: "
+# The user's words told while agents work begin so - to an agent, to the Orchestrator of one, or
+# about one (`questions_mixin.USER_TOLD`, `LEAD_TOLD`, `words.LEAD_TOLD_ABOUT`: KOLONİ's own notes
+# of them, kept equal by tests/test_push_leave.py).
+TOLD = (
+    "The user tells you while you work - their own word: ",
+    "KOLONİ: the user told ",
+    "KOLONİ: the user's word to you about ",
+)
 
 
 def _rows(session, cid: str) -> list:
@@ -76,7 +81,7 @@ def take_back_words(session, cid: str) -> list[str]:
             Message.conversation_id == cid,
             Message.role == "agent",
             Message.from_agent_id.is_(None),
-            Message.content.startswith(TOLD),
+            or_(*(Message.content.startswith(one) for one in TOLD)),
         )
         .order_by(Message.created_at.desc())
         .limit(judge.MOST_MESSAGES)

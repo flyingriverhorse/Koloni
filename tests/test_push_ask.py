@@ -314,3 +314,9 @@ def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_tha
     assert "These can only take an ask back, never make one" in asked
     assert asked.endswith("- No, don't push.\n")
     assert push_ask.prompt(PUSH, ["Push it."]).endswith("- Push it.\n")
+
+
+def test_an_underscore_joins_a_word_too():
+    # (round 3: "no_force" names no force)
+    got = answer(quote="Push it with no_force.", named="force")
+    assert said(got, push={**PUSH, "force": True}, words=now("Push it with no_force."))[0] is None

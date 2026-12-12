@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from app import git
+from app.executors import host
 from app.judge.risk_judge import _PLAIN
 from app.nights.away_branch import config_digest
 from app.shell.read_edges import chained
@@ -288,6 +289,8 @@ def tested(root: Path, before, tip: str) -> bool:
             "--name-only",
             "-z",
             "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
             before.head,
             tip,
             "--",
@@ -602,11 +605,21 @@ def _sends(
     return ""
 
 
+# What sends git to another repository, or other objects, than the look reads (`git._ELSEWHERE`,
+# which the look drops and a command keeps, and these, which both keep).
+_ELSEWHERE = git._ELSEWHERE | {
+    "GIT_NAMESPACE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+}
+
+
 def _elsewhere() -> str:
-    """The variables of this process's environment - which every command KOLONİ runs gets
-    (`host.command_env`) - that send git to another repository than the one `git.repository`'s
-    look reads (`git._ELSEWHERE`: the look drops them, the command keeps them); "" for none."""
-    return ", ".join(sorted(key for key in os.environ if key.upper() in git._ELSEWHERE))
+    """The variables of the environment a push runs with that send git elsewhere (`_ELSEWHERE`);
+    "" for none. That environment is this process's (`host.command_env` takes away only KOLONİ's
+    own and the secrets not passed - never a `GIT_` one; a line that sets one of its own is no
+    push `read` takes)."""
+    return ", ".join(sorted(key for key in host.command_env() if key.upper() in _ELSEWHERE))
 
 
 def _subjects_here(root: Path, exe: str, tip: str) -> list[str]:
@@ -617,6 +630,7 @@ def _subjects_here(root: Path, exe: str, tip: str) -> list[str]:
         exe,
         *git.UNASKED,
         "log",
+        *git.READ_PLAIN,  # (no signature checked: `log.showSignature` runs a verifier)
         "-n10",
         "--format=%s",
         tip,
@@ -637,6 +651,7 @@ def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:
         exe,
         *git.UNASKED,
         "log",
+        *git.READ_PLAIN,
         "-n10",
         "--format=%s",
         f"^{base}",

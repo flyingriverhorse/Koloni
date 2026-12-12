@@ -332,5 +332,5 @@ def _names_kind(kind: str, named: str, sentence: str, fields: dict) -> bool:
 
 
 def _token(word: str, text: str) -> bool:
-    """Whether `word` stands in `text` with no letter or digit joined to it on either side."""
-    return re.search(rf"(?<![^\W_]){re.escape(word)}(?![^\W_])", text) is not None
+    """Whether `word` stands in `text` with no letter, digit or `_` joined to it on either side."""
+    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None

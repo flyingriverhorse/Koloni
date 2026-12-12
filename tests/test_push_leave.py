@@ -885,10 +885,12 @@ def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed)
     # (B3 d: a question's answer and a word told to an agent are shown to the question, never
     # quotable as the ask)
     from app.agent import push_words
-    from app.agent.questions_mixin import USER_TOLD
+    from app.agent.questions_mixin import LEAD_TOLD, USER_TOLD
+    from app.agent.words import LEAD_TOLD_ABOUT
     from app.db.models import Agent, Question
 
-    assert USER_TOLD.startswith(push_words.TOLD)
+    for note in (USER_TOLD, LEAD_TOLD, LEAD_TOLD_ABOUT):  # (round 3: the Orchestrator's too)
+        assert any(note.startswith(one) for one in push_words.TOLD), note
     client, *_ = measured([text("ok")], [], [])
     _, cid, run_id = go(client, pushed, "Fix it and push it.")
     with client.app.state.session_factory() as session:
@@ -958,3 +960,52 @@ def test_a_push_let_go_has_its_row_before_its_end():
         assert decisions._pushed_on_your_word(pushed_on, status), status
     for status in ("refused", "rejected", "proposed", "parked"):
         assert not decisions._pushed_on_your_word(pushed_on, status), status
+
+
+def test_a_branch_there_before_the_turn_is_no_work_in_hand_though_it_descends(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (round 3: `later` holds the turn's start commit and more - but was there before the turn,
+    # never the branch it began on: a bare "Push it." is not of it)
+    git(pushed, "branch", "later", BRANCH)
+    client, _lead, judged, executor = measured(
+        [cmd("git push -u origin later"), text("x")], [said("fine"), day("yes", "Push it.")], []
+    )
+    runner = client.app.state.runner
+    real = runner._push_takes
+
+    async def switched(ctx, *args, **kwargs):
+        git(pushed, "switch", "-q", "later")
+        git(pushed, "commit", "-q", "--allow-empty", "-m", "more")
+        monkeypatch.setattr(runner, "_push_takes", real)
+        return await real(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", switched)
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == push_ask.NOT_IN_HAND.format(branch="later")
+    assert executor.started == []
+
+
+def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  # noqa: F811
+    from app.agent import push_words
+    from app.agent.words import LEAD_TOLD_ABOUT
+    from app.db.models import Agent
+
+    client, *_ = measured([text("ok")], [], [])
+    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    told = LEAD_TOLD_ABOUT.format(name="Coder", words="«don't push»")
+    with client.app.state.session_factory() as session:
+        agent = session.query(Agent).filter_by(run_id=run_id).first()
+        session.add(
+            Message(
+                conversation_id=cid, run_id=run_id, role="agent", agent_id=agent.id, content=told
+            )
+        )
+        session.commit()
+        assert push_words.take_back_words(session, cid) == [told]

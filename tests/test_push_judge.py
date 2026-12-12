@@ -1069,3 +1069,73 @@ def test_descends_is_the_commit_or_one_after_it(pushed):
     assert push_judge.descends(pushed, start, start)
     assert not push_judge.descends(pushed, start, git(pushed, "rev-parse", "main"))
     assert not push_judge.descends(pushed.parent / "nowhere", start, start)
+
+
+# --- round 3 of the review -------------------------------------------------------------------------
+
+
+def test_no_signature_is_checked_by_the_look_before_the_card(pushed, tmp_path):
+    # (as tests/test_git_view.py's: `log.showSignature` with a signed commit runs the verifier -
+    # the subjects read before any card never do)
+    from tests.test_git_view import marker
+
+    mark, line = marker(tmp_path, "gpg")
+    checker = tmp_path / "gpg"
+    checker.write_text(f"#!/bin/sh\n{line}\n", encoding="utf-8", newline="\n")
+    checker.chmod(0o755)
+    body = git(pushed, "cat-file", "commit", "HEAD").split("\n")
+    at = next(i for i, one in enumerate(body) if one.startswith("committer ")) + 1
+    body[at:at] = [
+        "gpgsig -----BEGIN PGP SIGNATURE-----",
+        " ",
+        " iQ==",
+        " -----END PGP SIGNATURE-----",
+    ]
+    crafted = tmp_path / "commit.txt"
+    crafted.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
+    signed = git(pushed, "hash-object", "-t", "commit", "-w", str(crafted))
+    git(pushed, "update-ref", f"refs/heads/{BRANCH}", signed)
+    git(pushed, "config", "log.showSignature", "true")
+    git(pushed, "config", "gpg.program", checker.as_posix())
+    git(pushed, "log", "-1", "--format=%H")  # (git's own log runs it)
+    assert mark.exists()
+    mark.unlink()
+    seen = {}
+    start = at_start(pushed)
+    assert refused(pushed, "", start, [], seen, remote=False) == ""
+    assert seen["commits"] == ["login"] and not mark.exists()
+
+
+@pytest.mark.parametrize(
+    "name", ["GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"]
+)
+def test_a_git_variable_that_reads_other_objects_is_a_card(pushed, monkeypatch, name):
+    start = at_start(pushed)
+    monkeypatch.setenv(name, str(pushed.parent / "elsewhere"))
+    assert name in refused(pushed, "", start, [], remote=False)
+
+
+def test_an_untracked_link_or_an_oversize_file_is_read_as_not_comparable(pushed, monkeypatch):
+    # (a link out of the project is never followed - kept by the text it points at, as git
+    # keeps one; a file over the cap is not read: the tests' condition fails closed)
+    import os
+
+    from app.checked import proof
+
+    monkeypatch.setattr(proof, "MOST_PUT_BACK", 1024)
+    outside = pushed.parent / "secret-outside.txt"
+    outside.write_text("not the project's\n")
+    (pushed / "big.bin").write_bytes(b"x" * 4096)
+    (pushed / "small.txt").write_text("ok\n")
+    try:
+        os.symlink(outside, pushed / "out-link")
+        linked = True
+    except OSError:  # (Windows with no right to make links)
+        linked = False
+    look = proof.sources_before(pushed)
+    assert look is not None and look.untracked is not None
+    assert look.untracked["big.bin"] is None and look.untracked["small.txt"] is not None
+    if linked:
+        target = os.fsencode(os.readlink(pushed / "out-link"))
+        assert look.untracked["out-link"] == __import__("hashlib").sha256(target).hexdigest()
+    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
