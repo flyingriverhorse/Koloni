@@ -300,18 +300,19 @@ class LivingMixin:
         """An agent that outlives its answer whose own copy could not be made (`_working_copy`)
         never writes in the project while nobody waits for it: with its answer still at work it
         is no longer one that outlives it - waited for as before -; with its answer over it is
-        stopped before its first write, saying why."""
+        stopped before its first write, saying why. One on a branch unasked writes nowhere at all
+        (`_no_place_refuses`)."""
         known = self._ctxs.get(owner)
         if known is None or owner not in self._living.get(known.run_id, ()):
-            return
+            return self._no_place_refuses(owner)
         closing = known.run_id in self._answer_over or known.run_id in self._answer_closing
         if not closing and (opener := self._living_later.get(owner)):
             self._living[known.run_id].discard(owner)
             self._answers_out.setdefault(opener[0], []).append(opener[1])
-            return
+            return self._no_place_refuses(owner)
         with self._factory() as session:
             why = str((session.get_one(Agent, owner).copy or {}).get("state") or "failed")
-        said = NO_COPY_STOPPED.format(why=NO_COPY_WHY.get(why, why))
+        said = NO_COPY_STOPPED.format(why=self._no_place.get(owner) or NO_COPY_WHY.get(why, why))
         self._stopped_one[owner] = said
         self._set_agent(known.cid, owner, error=said)
         raise asyncio.CancelledError

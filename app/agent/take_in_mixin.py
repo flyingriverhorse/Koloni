@@ -69,6 +69,8 @@ from app.agent.words import AGENT_TERMINAL, OPEN, SECRET_IN_COPY, SECRET_NOT_SHO
 from app.checked import proof_before
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.shapes.serialize import merge_out, message_out
+from app.teams.roles import can_change_things
+from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
 from app.workspace import copies
 from app.workspace.claims import Key
@@ -87,6 +89,17 @@ WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked
 NOT_HERE = ("_away_jobs", "_todo_turns", "_branch_runs", "_story_runs", "_closes_story")
 
 
+# What an agent on a branch unasked is told where git holds none (`_no_place_refuses`), and why.
+NO_PLACE_TO_WRITE = (
+    "Not done: this agent works on a git branch of its own, and git holds none here - {why}. "
+    "It changes no file and runs no command; say so to the user, with what would help."
+)
+NO_PLACE_WHY = {
+    "too_big": "the project is too big for a branch of its own",
+    "failed": "making its branch failed",
+}
+
+
 class TakeInMixin:
     """The Orchestrator's take_in, of `AgentRunner`."""
 
@@ -94,6 +107,10 @@ class TakeInMixin:
         """`_lead_tools_init`'s part for take_in."""
         # Whether each turn's Orchestrator takes work in (`_takes_in`), decided once a turn.
         self._take_in_turns: dict[str, bool] = {}
+        # The agents on a branch of their own unasked (`_gets_branch`); and, of them, why git
+        # holds none for one (`_no_place_said`): it writes nowhere, and is told so.
+        self._unasked_branch: set[str] = set()
+        self._no_place: dict[str, str] = {}
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
@@ -169,6 +186,55 @@ class TakeInMixin:
                 held = head is not None and head.by_user
         self._take_in_turns[run_id] = held
         return held
+
+    def _gets_branch(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
+        6): one that may change things, opened by the Orchestrator of a turn that takes work in
+        itself (`_takes_in`: a plain chat answer of the user's or a woken one) - not a candidate's,
+        a recipe's, a job's or a story's turn's nor Fix it's (each still has a copy of its kind),
+        nor a CLI that works in the project itself (`only_in_project`: waited for)."""
+        return (
+            ctx.depth == 1
+            and can_change_things(ctx.tools)
+            and not only_in_project(ctx.model, ctx.tools)
+            and ctx.agent_id not in self._candidates
+            and ctx.agent_id not in self._in_recipe
+            and not any(
+                ctx.run_id in held
+                for held in (self._recipe_copy, self._away_jobs, self._resumed, self._branch_runs)
+            )
+            and take_in_gates.BRANCH_ALWAYS
+            and self._takes_in(ctx.run_id)
+        )
+
+    def _branch_unasked(self: "AgentRunner", ctx: Ctx) -> None:
+        """`_gets_branch`'s agent: its branch named by its role and 6 characters of its id
+        (`koloni/coder-3f2a91`), made with its first change (`_make_copy`)."""
+        self._on_branch[ctx.agent_id] = git.branch_name(
+            f"{ctx.name or ctx.role} {ctx.agent_id[:6]}"
+        )
+        self._unasked_branch.add(ctx.agent_id)
+
+    def _no_place_said(self: "AgentRunner", owner: str, why: str) -> str:
+        """Why git holds no branch for `owner` (`make_branch`'s refusal) - for one on a branch
+        unasked, kept and raised: it gets no copy in its place, it writes nowhere
+        (`_no_place_refuses`). For one whose Orchestrator named its branch, as before: why, and
+        it works in a copy."""
+        if owner in self._unasked_branch:
+            self._no_place[owner] = why
+            raise git.Refused(why)
+        return why
+
+    def _no_place_refuses(self: "AgentRunner", owner: str) -> None:
+        """An agent on a branch unasked that git held none for (`_no_place_said`, or a project too
+        big for one): its change or command refused, saying why and what helps - never in the
+        project, never in a plain copy."""
+        if owner in self._unasked_branch:
+            with self._factory() as session:  # (why its copy is none, as its record says)
+                agent = session.get(Agent, owner)
+                state = str(((agent.copy if agent else None) or {}).get("state") or "failed")
+            why = self._no_place.get(owner) or NO_PLACE_WHY.get(state, state)
+            raise ToolError(NO_PLACE_TO_WRITE.format(why=why))
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes

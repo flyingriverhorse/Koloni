@@ -2154,7 +2154,7 @@ class AgentRunner(
                         made.not_taken = tuple(left.get("not_taken") or ())
                     return made
                 except git.Refused as exc:
-                    self._no_branch[owner] = str(exc)
+                    self._no_branch[owner] = self._no_place_said(owner, str(exc))
             return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked, part)
 
         return make

@@ -1676,6 +1676,8 @@ class SpawnMixin:
             # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
             # so no branch, unsaid; refuse on_branch for it here if that is ever used.
             self._on_branch[child.agent_id] = on_branch
+        elif self._gets_branch(child):  # (step 6: every agent the Orchestrator opens is on one)
+            self._branch_unasked(child)
         if opened is not None:
             opened.set()
         if put is not None:
