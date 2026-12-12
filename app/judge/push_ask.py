@@ -14,8 +14,9 @@ alone), and a force push, a push to main, a delete, a tag or another remote goes
 model says the sentence asks for exactly those kinds by name (`named`, read as a set: what a
 sentence means in any language is the model's, measured by the cases - no word list of code's),
 in this turn, a tag's or a delete's sentence naming that very ref (`_names`). A condition other
-than the tests is no yes; the tests are the gate's to check (a measured fact, never the model's
-word)."""
+than the tests is no yes; whether "when the tests pass" is met is the model's to read from the
+question's fact of them (`tests_fact`: what KOLONİ's run_checks found, never a code's check of it -
+the owner, 12 Dec 2026), and the decision's row shows the fact it went on."""
 
 import json
 import re
@@ -24,6 +25,7 @@ from itertools import groupby
 from typing import NamedTuple
 
 from app import judge
+from app.llm import raw
 
 # The kinds of push a plain "push it" never asks for: each needs the user's sentence to name it.
 CLASSES = ("force", "main", "delete", "tag", "remote")
@@ -48,8 +50,14 @@ _KIND = {
 }
 # The most commit subjects the question shows, and the most characters of each (an agent's words).
 MOST_COMMITS, SUBJECT_CHARS = 10, 100
+# How a sentence that waits for the tests is met: by the question's fact of them (`tests_fact`).
+TESTS_MET = (
+    "If their sentence waits for the tests, it is met only where the tests fact above says the "
+    'project\'s own test command passed and nothing changed since: else "asks": "no".'
+)
 
-ASKED = """You check one thing for an app in which a model works for its user in a chat.
+ASKED = (
+    """You check one thing for an app in which a model works for its user in a chat.
 
 The model is about to push to git: a push leaves the user's machine and cannot be taken back, and \
 no click of theirs confirms it.
@@ -87,7 +95,9 @@ ship it today. Thanks!" copy "ship it today." - not "The docs are fine; ship it 
 - "taken_back": true if a later word of theirs takes it back, else false;
 - "condition": "none", "tests" (only once the tests pass) or "other" (any other condition - one \
 that may turn out false: a review, a time, someone's yes); an order of the agent's own steps is \
-none (a step of theirs is a wait: "asks": "no", above);
+none (a step of theirs is a wait: "asks": "no", above). """
+    + TESTS_MET
+    + """
 - "standing": true if it asks for every later push of this branch, else false;
 - "named": {named};
 - "why": one short sentence.
@@ -97,6 +107,7 @@ Write that one line once and nothing after it: no note, no second, corrected lin
 
 {words}
 """
+)
 # Their words in one timeline (`Said`, `push_words.timeline`): what each may do, and when it came.
 WORDS = """Their words in this chat, oldest first - a message's lines in the order they stand in it:
 - [may ask]: what they typed into a message. Only these can ask: the quote is a sentence of one.
@@ -183,6 +194,7 @@ class Leave(NamedTuple):
     word: str  # the message's id
     standing: bool
     condition: str  # "none" or "tests"
+    tests: str = ""  # the tests' fact a condition of them was read from (`tests_fact`)
 
 
 def classes(push: dict) -> list[str]:
@@ -329,6 +341,7 @@ def _described(push: dict) -> str:
             + (", ".join(f'"{one}" ({_KIND[one]})' for one in kinds) or "an ordinary push"),
             "commits it sends, newest first: " + json.dumps(commits, ensure_ascii=False),
             *((WOKEN_FACT,) if push.get("woken") else ()),
+            *((f"tests: {push['tests']}",) if push.get("tests") else ()),
         )
     )
 
@@ -401,7 +414,8 @@ def says(answer: str, push: dict, words: list[Word], used: set[str]) -> tuple[Le
     # (a standing word is one only where it names the branch: never on the model's word alone,
     # never for a kind of `CLASSES` - each such push needs its own sentence in its turn)
     standing = got["standing"] and _names(sentence, _fields(push)["branch"]) and not classes(push)
-    return Leave(sentence, word.id, standing, got["condition"]), ""
+    tests = push.get("tests") or "" if got["condition"] == "tests" else ""
+    return Leave(sentence, word.id, standing, got["condition"], tests), ""
 
 
 def _bound(push: dict, got: dict, word: Word, sentence: str, used: set[str]) -> str:
@@ -461,3 +475,37 @@ def _names(sentence: str, name: str) -> bool:
         bool(folded)
         and re.search(rf"(?<![\w/.-]){re.escape(folded)}(?![\w/.-])", plain) is not None
     )
+
+
+# What the question states of the project's tests (`tests_fact`): the most runs it names, and the
+# most characters of each command (masked: `raw.hidden`).
+MOST_TEST_ROWS, COMMAND_CHARS = 3, 200
+TESTS_RAN = "The project's tests: last run by run_checks in this work - {runs}"
+TESTS_NOT_RUN = "The project's tests: not run by run_checks in this work."
+SINCE_SAME = "; nothing changed in the project since."
+SINCE_CHANGED = ", but the project changed after that run (work was written or taken in)."
+
+
+def tests_fact(rows: Sequence[dict] | None, changed: bool) -> str:
+    """The project's tests as run_checks' newest answer in this work found them (`rows`: its
+    Checked rows; None: none) and whether the project changed after its pass (`changed`), in plain
+    words - a fact for the model, which reads whether "when the tests pass" is met."""
+    ran = [
+        one
+        for one in rows or ()
+        if one.get("kind") == "tests" and one.get("state") in ("passed", "failed")
+    ][:MOST_TEST_ROWS]
+    if not ran:
+        return TESTS_NOT_RUN
+    runs = "; ".join(_test_run(one) for one in ran)
+    return TESTS_RAN.format(runs=runs) + (SINCE_CHANGED if changed else SINCE_SAME)
+
+
+def _test_run(row: dict) -> str:
+    """One run of `tests_fact`: passed or failed, how many where counted, its command and whose."""
+    counts, state = row.get("counts") or {}, row["state"]
+    total = (counts.get("passed") or 0) + (counts.get("failed") or 0)
+    shown = f"{state} {counts.get(state) or 0} of {total}" if total else state
+    command = " ".join(raw.hidden(str(row.get("command") or "")).split())[:COMMAND_CHARS]
+    whose = "the project's own test command" if row.get("own") else "a command named in this chat"
+    return f"{shown} (`{command.replace('`', chr(39))}`, {whose})"

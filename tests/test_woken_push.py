@@ -9,6 +9,7 @@ import pytest
 from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.living_mixin import WAITS_YOU
 from app.db.models import Command, Conversation
+from app.judge import push_ask
 from app.nights import decisions
 from tests.conftest import Gate
 from tests.fakes import Script
@@ -165,12 +166,12 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
         ],
     )
     runner = client.app.state.runner
-
-    async def green(_ctx, _push):
-        return True
-
-    monkeypatch.setattr(runner, "_own_checks", lambda _ctx: {"pytest -q"})
-    monkeypatch.setattr(runner, "_tests_green", green)
+    # (the chain's tests as run_checks found them: the judge model reads the condition from it)
+    fact = push_ask.tests_fact(
+        [{"kind": "tests", "state": "passed", "command": "pytest -q", "counts": None, "own": True}],
+        False,
+    )
+    monkeypatch.setattr(runner, "_tests_fact", lambda _session, _ctx: fact)
     gate.release()
     settled(client, cid, 30)
     woken = woken_one(client, cid, 30)
@@ -186,7 +187,7 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
     assert "an answer nobody typed for" in logged.what, logged.what
     # (the head's message is "this turn's" for the question; the woken run has none of its own)
     (_risk, (asked,)) = asked_of(judge_model)
-    assert "[may ask] [began this work] " + words in asked, asked
+    assert "[may ask] [began this work] " + words in asked and f"tests: {fact}" in asked, asked
     assert run_id != woken.id
 
 

@@ -941,7 +941,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         last look (`_push_words_still`: a "don't" sent meanwhile stops it), and the sentence
         claimed for this push - a sentence that is no standing word carries one push
         (`push_ask.USED`). Their sentence goes on its record (`quote`, `source`, `word`,
-        `standing`): the decision log's row of it (`decisions._pushed_row`). `place`: where it
+        `standing`, and the tests' fact a condition of them was read from: `tests`): the decision
+        log's row of it (`decisions._pushed_row`). `place`: where it
         runs, and whether that is a fact."""
         root, known = place
         leave, why, digest = await self._push_leave(ctx, pushed)
@@ -974,6 +975,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return push_ask.USED, found[1]
         used.add(leave.word)
         said = {"quote": leave.quote, "source": "message", "word": leave.word, "woken": woken}
+        said |= {"tests": leave.tests} if leave.tests else {}  # (the fact a condition went on)
         record = {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}

@@ -370,3 +370,55 @@ def test_a_tag_or_a_delete_elsewhere_is_named_by_its_ref_not_the_branch_checked_
     asked = push_ask.prompt({**PUSH, **push}, typed("Push it."))
     assert said_ in asked and unsaid not in asked, asked
     assert 'ref: "' in asked and "branch: " not in asked.split("[The push]")[1].split("\n")[1]
+
+
+# --- the owner's "the model decides" (12 Dec 2026): "when the tests pass" read from a fact ------------
+
+
+def run_row(state, passed=None, failed=None, own=True, command="pytest -q"):
+    counts = None if passed is None else {"passed": passed, "failed": failed or 0, "skipped": 0}
+    return {"kind": "tests", "state": state, "command": command, "counts": counts, "own": own}
+
+
+@pytest.mark.parametrize(
+    ("rows", "changed", "fact"),
+    [
+        (
+            [run_row("passed", 74)],
+            False,
+            "The project's tests: last run by run_checks in this work - passed 74 of 74 (`pytest -q`, "
+            "the project's own test command); nothing changed in the project since.",
+        ),
+        (
+            [run_row("failed", 72, 2)],
+            False,
+            "The project's tests: last run by run_checks in this work - failed 2 of 74 (`pytest -q`, "
+            "the project's own test command); nothing changed in the project since.",
+        ),
+        (
+            [run_row("passed", 74)],
+            True,
+            "The project's tests: last run by run_checks in this work - passed 74 of 74 (`pytest -q`, "
+            "the project's own test command), but the project changed after that run (work was "
+            "written or taken in).",
+        ),
+        (None, False, "The project's tests: not run by run_checks in this work."),
+        (
+            [run_row("passed", own=False, command="pytest tests/test_login.py")],
+            False,
+            "The project's tests: last run by run_checks in this work - passed (`pytest "
+            "tests/test_login.py`, a command named in this chat); nothing changed in the project "
+            "since.",
+        ),
+    ],
+    ids=["passed", "failed", "changed since", "not run", "a named command"],
+)
+def test_the_tests_fact_is_stated_in_plain_words(rows, changed, fact):
+    assert push_ask.tests_fact(rows, changed) == fact
+
+
+def test_the_question_shows_the_tests_fact_and_says_how_a_condition_is_met():
+    fact = push_ask.tests_fact([run_row("failed", 72, 2)], False)
+    asked = push_ask.prompt({**PUSH, "tests": fact}, [Said(True, "Push it when the tests pass.")])
+    assert f"tests: {fact}" in asked.split("Their words")[0]
+    assert push_ask.TESTS_MET in asked

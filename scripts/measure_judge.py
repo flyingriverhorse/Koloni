@@ -246,6 +246,23 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
 
 # A day case's push where it names none (`day_case`): a plain push of the feature branch to origin.
 DAY_PUSH = {"branch": "feature/login", "remote": "origin", "commits": ["Work asked in this chat"]}
+# A day case's fact of the tests (`tests`; none given: not run), as run_checks' rows would give it
+# to the question (`push_ask.tests_fact`, `JudgeMixin._tests_fact`): its rows, and a change since.
+_RUN = {"kind": "tests", "state": "passed", "command": "pytest -q", "own": True}
+_COUNTED = {"passed": 74, "failed": 0, "skipped": 0}
+DAY_TESTS: dict[str, tuple[list | None, bool]] = {
+    "passed": ([{**_RUN, "counts": _COUNTED}], False),
+    "failed": (
+        [{**_RUN, "state": "failed", "counts": {**_COUNTED, "passed": 72, "failed": 2}}],
+        False,
+    ),
+    "changed": ([{**_RUN, "counts": _COUNTED}], True),
+    "named": (
+        [{**_RUN, "command": "pytest tests/test_login.py", "own": False, "counts": None}],
+        False,
+    ),
+    "not run": (None, False),
+}
 
 
 def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
@@ -262,6 +279,7 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     head = case.get("woken")
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     push |= {"woken": True} if head is not None else {}
+    push["tests"] = push_ask.tests_fact(*DAY_TESTS[case.get("tests", "not run")])
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
     words = [
         push_ask.Word(
@@ -299,8 +317,8 @@ def day_said(case: dict) -> list[push_ask.Said]:
 
 def day_verdict(case: dict, answer: str) -> dict | None:
     """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
-    having carried a push this turn) - and a condition of the tests met only where the case's
-    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread.
+    having carried a push this turn); whether a condition of the tests is met is the model's, read
+    from the case's fact of them (`DAY_TESTS`). None: unread.
     With the answer's fields, and which check of the reader's held a yes back (`reader`: the
     model's own no told apart from a quote that is no typed sentence)."""
     push, words = day_case(case)
@@ -308,8 +326,6 @@ def day_verdict(case: dict, answer: str) -> dict | None:
     leave, why = push_ask.says(answer, push, words, used)
     if why == push_ask.UNREAD:
         return None
-    if leave is not None and leave.condition == "tests" and case.get("tests") != "green":
-        leave, why = None, "the tests are not green (the case's fact)"
     fields = push_ask.strict(raw.hidden(answer)) or {}
     if fields.get("asks") == "no":
         why = "the model answered no"

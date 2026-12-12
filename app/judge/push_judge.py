@@ -681,48 +681,6 @@ def _ref_sha(root: Path, exe: str, ref: str) -> str:
     return out.decode("ascii", "replace").strip() if code == 0 else ""
 
 
-def tested(root: Path, before, tip: str) -> bool:
-    """Whether the commit a push sends (`tip`) holds the very files a pass of the checks ran on
-    (`before`: its `proof.Before` - the commit it ran at, the tracked files changed then by their
-    bytes, and the untracked ones by their digests): every file the two commits differ in one of
-    those, its bytes at `tip` those the pass read - an untracked file the pass read (a
-    `conftest.py` that skips a test) that the commit lacks is no pass of it. False for any other,
-    a file the pass could not keep, too many untracked files, or git not answering.
-    shortcut: bytes as read from the disk - a checkout that converts line endings makes a changed
-    file differ, and the push waits on its card; compare git's own blob of it if that is met."""
-    files, loose = before.files, before.untracked
-    if not before.head or loose is None or None in (*files.values(), *loose.values()):
-        return False
-    try:
-        exe, _folder = git.repository(root)
-        code, out, _said = git._in(
-            root,
-            exe,
-            *git.UNASKED,
-            "diff",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-            before.head,
-            tip,
-            "--",
-            seconds=git.SHORT_SECONDS,
-            **git.UNASKED_ENV,
-        )
-        changed = {one for one in out.decode("utf-8").split("\0") if one}
-        if code != 0 or changed - set(files) - set(loose):
-            return False
-        blobs = {path: _blob(root, exe, f"{tip}:{path}") for path in (*files, *loose)}
-    except (git.Refused, UnicodeDecodeError):
-        return False
-    held = {path: hashlib.sha256(one).hexdigest() for path, one in blobs.items() if one is not None}
-    return all(blobs[path] == data for path, data in files.items()) and all(
-        held.get(path) == digest for path, digest in loose.items()
-    )
-
-
 def descends(root: Path, start: str, tip: str) -> bool:
     """Whether `tip` is the commit `start` or one after it (`merge-base --is-ancestor`); False
     where it is not, or git does not answer."""
@@ -742,21 +700,6 @@ def descends(root: Path, start: str, tip: str) -> bool:
     except git.Refused:
         return False
     return code == 0
-
-
-def _blob(root: Path, exe: str, spec: str) -> bytes | None:
-    """The bytes of a file in a commit (`<commit>:<path>`); None where git has none."""
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "cat-file",
-        "blob",
-        spec,
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    return out if code == 0 else None
 
 
 def _branch(root: Path, exe: str, default: str, main: bool = False) -> str:

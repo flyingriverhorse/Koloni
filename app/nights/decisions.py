@@ -512,6 +512,8 @@ def _waited(command_id: str, line: str, at: datetime, chat: tuple[str, str]) -> 
 # undo; one whose command then failed, timed out or was stopped - it may have left all the same -
 # and one let go whose command never said how it ended (its start never reported: a CLI's).
 PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
+# A push whose sentence waited for the tests: the fact of them its judge model read it against.
+PUSH_ON_TESTS = " - read against: {tests}"
 PUSH_ENDED_ON = (
     "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
 )
@@ -549,8 +551,9 @@ def _pushed_row(
     end: tuple[str, int | None],
 ) -> Decision:
     """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted,
-    and what of it was forced or a standing word's. One whose command did not exit 0 says so, and
-    whether the repository's own ref of the remote's branch holds the commit it sent
+    what of it was forced or a standing word's, and for a sentence that waited for the tests the
+    fact of them its judge model read (`push_ask.tests_fact`). One whose command did not exit 0
+    says so, and whether the repository's own ref of the remote's branch holds the commit it sent
     (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
     pushed, (status, code) = judged["push"], end
     branch = said(str(pushed.get("branch") or "")) or "the branch"
@@ -583,6 +586,8 @@ def _pushed_row(
         )
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
+    if judged.get("tests"):  # (a sentence that waited for the tests: the fact the model read)
+        what += PUSH_ON_TESTS.format(tests=said(str(judged["tests"])))
     return Decision(
         id=f"command:{command_id}",
         at=at,

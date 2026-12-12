@@ -25,10 +25,8 @@ from app.agent.judge_mixin import (
     DAY_NOT_YOURS,
     DAY_TOO_LONG,
     PUSH_NO_ANSWER,
-    PUSH_NO_OWN_CHECK,
     PUSH_NO_SENTENCE,
     PUSH_NOT_ASKED,
-    PUSH_NOT_GREEN,
     PUSH_OTHER_MODEL,
     PUSH_UNREAD,
 )
@@ -777,43 +775,45 @@ def test_what_the_page_wrote_around_your_words_is_not_yours(measured, day_on, wa
     assert "[may ask] sure\n" in question and "Shall I push it now?" not in question
 
 
-@pytest.mark.parametrize("green", [True, False, None], ids=["green", "not known", "no own check"])
-def test_when_the_tests_pass_is_checked_not_believed(
+@pytest.mark.parametrize("asks", ["yes", "no"])
+def test_when_the_tests_pass_is_the_judge_model_s_reading_of_the_tests_fact(
     measured,  # noqa: F811
     day_on,
     wait_run,
     pushed,  # noqa: F811
     monkeypatch,
-    green,
+    asks,
 ):
-    # (finding (b): the model says the sentence holds the tests' condition; KOLONİ checks Checked's
-    # record of this turn - here none, or a stand-in for a green pass, `_tests_green`'s own test)
+    # (the owner, 12 Dec 2026 - "the model decides, as you do": KOLONİ states what run_checks found
+    # and the judge model reads the condition from it; no code compares a run with the commit)
     words = "Push it when the tests pass."
-
-    async def tests_green(_ctx, _push):
-        return True
-
+    fact = push_ask.tests_fact(
+        [{"kind": "tests", "state": "failed", "command": "pytest -q", "counts": None, "own": True}],
+        False,
+    )
+    answer = day(
+        asks, words if asks == "yes" else "", condition="tests" if asks == "yes" else "none"
+    )
     client, _lead, judged, executor = measured(
-        [cmd("git push"), text("x")],
-        [said("fine"), day("yes", words, condition="tests")],
-        [Script([])],
+        [cmd("git push"), text("x")], [said("fine"), answer], []
     )
-    runner = client.app.state.runner
-    # (the project's own check - a command the user set or confirmed: none, a card of its own)
-    monkeypatch.setattr(
-        runner, "_own_checks", lambda _ctx: set() if green is None else {"pytest -q"}
-    )
-    if green:
-        monkeypatch.setattr(runner, "_tests_green", tests_green)
-    _, cid, run_id = go(client, pushed, words)
-    if green:
-        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert ran["status"] == "exited", ran
-    else:
+    monkeypatch.setattr(client.app.state.runner, "_tests_fact", lambda _session, _ctx: fact)
+    pid, cid, run_id = go(client, pushed, words)
+    if asks == "no":
         asked = card(client, cid)
         wait_run(client, cid, run_id, 30)
-        want = PUSH_NO_OWN_CHECK if green is None else PUSH_NOT_GREEN
-        assert card_says(client, cid, asked) == want and executor.started == []
+        assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and not sent_on_word(pushed)
+        return
+    # (a model that misreads it: the push goes - and its row shows the fact it went on)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    assert f"tests: {fact}" in asked_of(judged)[1][0]
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Command, ran["id"]).judged["tests"] == fact
+        (row,) = [
+            one for one in decisions.of(session, pid).rows if one.id == f"command:{ran['id']}"
+        ]
+    assert fact in row.what, row.what
 
 
 def test_a_dont_sent_while_it_was_read_stops_the_push(
@@ -923,63 +923,6 @@ def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
     asked = card(client, cid)
     wait_run(client, cid, sent.json()["run"]["id"], 30)
     assert asked["command"] == "git push -u origin main" and judged.calls == []
-
-
-def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: F811
-    # (`_tests_green`: this turn's newest run_checks answer as it was given, green, and the commit
-    # pushed holds the very files its pass ran on - untracked ones too; a model's word never)
-    from types import SimpleNamespace
-
-    from app.agent.proof_mixin import Proof
-    from app.checked import checks_now, proof
-
-    client, *_ = measured([], [], [])
-    runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-green")
-    (pushed / "login.py").write_text("def login(): return 1\n")
-    look = proof.sources_before(pushed, untracked=True)
-    git(pushed, "commit", "-q", "-am", "tested")
-    push = {"root": str(pushed), "tip": git(pushed, "rev-parse", "HEAD")}
-
-    ran = [{**proof.row("tests", "passed", "12 passed", command="pytest -q"), "own": True}]
-
-    def green(answered, rows=ran):
-        runner._proofs[ctx.run_id] = Proof(answered=answered, rows=rows)
-        return client.portal.call(runner._tests_green, ctx, push)
-
-    assert not client.portal.call(runner._tests_green, ctx, push)  # (no pass: not known)
-    # (the review: a pass of a command a model named for this turn is no pass of the project's
-    # own check)
-    # (and one a model named with the very words of the user's own: its row is not theirs)
-    named = [{**proof.row("tests", "passed", "12 passed", command="pytest -q"), "own": False}]
-    assert not green((checks_now.GREEN, look), named)
-    assert green((checks_now.GREEN, look))
-    assert not green((checks_now.RED, look))  # (its send-back, a Reviewer's hold: as it said)
-    assert not green((checks_now.GREEN, None))
-    git(pushed, "commit", "-q", "--allow-empty", "-m", "nothing changed")
-    push["tip"] = git(pushed, "rev-parse", "HEAD")
-    assert green((checks_now.GREEN, look))  # (a commit of nothing since: what was tested)
-    (pushed / "login.py").write_text("def login(): return 2\n")
-    git(pushed, "commit", "-q", "-am", "changed after the pass")
-    push["tip"] = git(pushed, "rev-parse", "HEAD")
-    assert not green((checks_now.GREEN, look))
-
-
-def test_a_tag_s_tests_are_its_own_commit_s(measured, pushed, monkeypatch):  # noqa: F811
-    # (the review: "when the tests pass" on a tag checked HEAD's commit, not the tag's)
-    from types import SimpleNamespace
-
-    from app.agent.proof_mixin import Proof
-    from app.checked import checks_now, proof
-
-    client, *_ = measured([], [], [])
-    runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-tag")
-    ran = [{**proof.row("tests", "passed", "12 passed", command="pytest -q"), "own": True}]
-    runner._proofs[ctx.run_id] = Proof(answered=(checks_now.GREEN, object()), rows=ran)
-    asked = []
-    monkeypatch.setattr(push_judge, "tested", lambda _root, _look, tip: asked.append(tip) or True)
-    push = {"root": str(pushed), "tip": "head-commit", "tag": "v1", "sends": "tag-commit"}
-    assert client.portal.call(runner._tests_green, ctx, push)
-    assert asked == ["tag-commit"]
 
 
 def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811
@@ -1154,31 +1097,6 @@ def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  
     assert said == [push_ask.Said(True, "Fix it and push it."), push_ask.Said(False, told)], said
 
 
-def test_with_no_model_for_your_words_no_untracked_file_is_opened(measured, pushed, monkeypatch):  # noqa: F811
-    # (round 4: the untracked files' digests are taken only where a model may be asked the day's
-    # question - with a judge model not measured for it (the stand-in, Claude Code's haiku), a
-    # pass's look opens none, and "when the tests pass" is not met by such a look)
-    from types import SimpleNamespace
-
-    from app.agent.proof_mixin import Proof
-    from app.checked import proof
-
-    (pushed / "loose.py").write_text("x = 1\n")
-    opened = []
-    monkeypatch.setattr(proof, "_digest_kept", lambda path: opened.append(path))
-    client, *_ = measured([], [], [])
-    runner = client.app.state.runner
-    pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    ctx = SimpleNamespace(folder=str(pushed), cid=cid, run_id="r-look")
-    look, _at = client.portal.call(runner._sources_now, ctx, Proof(), None)
-    assert look is not None and look.untracked is None and opened == []
-    assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
-    monkeypatch.setattr(runner, "_day_eligible", lambda _ctx: True)
-    look, _at = client.portal.call(runner._sources_now, ctx, Proof(), None)
-    assert look.untracked == {"loose.py": None} and len(opened) == 1
-
-
 @pytest.mark.parametrize(
     ("line", "words", "named", "row"),
     [
@@ -1320,3 +1238,28 @@ def test_the_git_tool_s_push_to_another_remote_goes_the_typed_push_s_door(
         asked = card(client, cid)
         assert asked["command"] == f"git push upstream {BRANCH}" and judged.calls == [], asked
         assert git(upstream, "rev-parse", BRANCH) != head
+
+
+def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
+    # (`_tests_fact`: the rows run_checks answered with, and a change made after its pass began)
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from app.agent import AgentRunner
+    from app.agent.proof_mixin import Proof
+    from app.checked import proof
+
+    seen = datetime(2026, 12, 12, tzinfo=UTC)
+    later: list = [None]
+    monkeypatch.setattr(proof, "last_change", lambda _s, _r, also=(): later[0])
+    runner = SimpleNamespace(_proofs={}, _checked_scope=lambda _s, _r: ())
+    ctx = SimpleNamespace(run_id="r1")
+    fact = lambda: AgentRunner._tests_fact(runner, None, ctx)  # noqa: E731
+    assert fact() == push_ask.TESTS_NOT_RUN
+    row = {"kind": "tests", "state": "passed", "command": "pytest -q", "counts": None, "own": True}
+    runner._proofs["r1"] = Proof(seen=seen, answered=[row])
+    assert fact() == push_ask.tests_fact([row], False)
+    later[0] = seen + timedelta(seconds=1)
+    assert fact() == push_ask.tests_fact([row], True) != push_ask.tests_fact([row], False)
+    later[0] = seen - timedelta(seconds=1)
+    assert fact() == push_ask.tests_fact([row], False)
