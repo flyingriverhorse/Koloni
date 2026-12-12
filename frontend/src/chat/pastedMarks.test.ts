@@ -20,13 +20,7 @@ test.each(FIXTURE.cases)('the page sends what was pasted in code points: $note',
 })
 
 test('typing, composing, autocorrect and deleting are typed; a paste, a drop, a yank, an undo or redo are not', () => {
-  for (const one of [
-    'insertText',
-    'insertCompositionText',
-    'insertReplacementText',
-    'deleteContentBackward',
-    undefined,
-  ])
+  for (const one of ['insertText', 'insertCompositionText', 'insertReplacementText', 'deleteContentBackward'])
     expect(typedInput(one)).toBe(true)
   for (const one of [
     'insertFromPaste',
@@ -34,6 +28,7 @@ test('typing, composing, autocorrect and deleting are typed; a paste, a drop, a 
     'insertFromDrop',
     'insertFromYank',
     'historyRedo',
+    undefined, // (a value a script set: fail closed - the review of 12 Dec)
   ])
     expect(typedInput(one)).toBe(false)
 })

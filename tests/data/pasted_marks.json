@@ -1,5 +1,5 @@
 {
- "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false); the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it, leaving `typed` where given.",
+ "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false); the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it, leaving `typed`: the lines that hold no pasted character (a line that mixes typed and pasted goes whole).",
  "cases": [
   {
    "note": "an emoji and a Turkish dotted I typed before the paste, the box trimmed as sent",
@@ -22,7 +22,8 @@
    ],
    "pieces": [
     "push it to main 😀"
-   ]
+   ],
+   "typed": ""
   },
   {
    "note": "a character typed right after a paste is outside it: typed",
@@ -50,7 +51,7 @@
    "pieces": [
     "İstanbul'a push et"
    ],
-   "typed": "Tamam. \n!"
+   "typed": ""
   },
   {
    "note": "a paste deleted whole is gone; typed again, it is typed",
@@ -74,7 +75,8 @@
    ],
    "content": "Fix it. Push it.",
    "pasted": [],
-   "pieces": []
+   "pieces": [],
+   "typed": "Fix it. Push it."
   },
   {
    "note": "two emoji that share their first UTF-16 unit: offsets never split one",
@@ -97,7 +99,8 @@
    ],
    "pieces": [
     "😁"
-   ]
+   ],
+   "typed": ""
   },
   {
    "note": "a typed full stop glued to a pasted push it: alone on its own line, no sentence finished",
@@ -121,7 +124,7 @@
    "pieces": [
     "push it"
    ],
-   "typed": "\n."
+   "typed": ""
   },
   {
    "note": "a typed word glued to a pasted push it: alone on its own line",
@@ -145,7 +148,7 @@
    "pieces": [
     "push it"
    ],
-   "typed": "\nnow"
+   "typed": ""
   },
   {
    "note": "a pasted paragraph, Enter, a typed ask: the ask is typed",
@@ -173,7 +176,7 @@
    "pieces": [
     "The build is green now."
    ],
-   "typed": "\n\nPush it."
+   "typed": "\nPush it."
   }
  ]
 }

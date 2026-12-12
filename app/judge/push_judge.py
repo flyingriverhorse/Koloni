@@ -297,29 +297,22 @@ def refused_special(
         if why := _remote_why(root, exe, folder, push.remote, url, start):
             return why
         head = _ref(root, exe, "HEAD", "refs/heads/")
-        held = {*PROTECTED, start["default"].casefold(), _default(root, exe).casefold()}
+        # (main, master, origin's default - and the default of the remote pushed to, as this
+        # repository last heard it)
+        theirs = _ref(root, exe, f"refs/remotes/{push.remote}/HEAD", f"refs/remotes/{push.remote}/")
+        held = {*PROTECTED, start["default"], _default(root, exe), theirs}
+        held = {one.casefold() for one in held} - {""}
         sent: dict = {}
-        if push.delete and push.word.casefold() in held:
-            return "it deletes main, master or origin's default branch"
-        if push.delete:
-            sends = ""  # (a delete sends nothing)
-        elif push.tag:
-            sends = _tag_commit(root, exe, push.tag, needles)
-        else:
-            branch = _branch(root, exe, start["default"], push.main)
-            sends = _tip(root, exe, branch)
-            if not (branch and sends) or push.word != branch:
-                return "it pushes main, master, origin's default branch, no branch or another one"
+        sends = _special_sends(root, exe, push, start, needles, held)
         # (the remote asked only once both keys hold - `refused`'s `remote`)
         ref = push.tag or push.word
         why = (
             _sends(root, exe, url, ref, sends, start["default"], needles, push.force, sent)
             if remote and sends
+            else _deleted(root, exe, url, push)
+            if remote and push.delete
             else ""
         )
-        if remote and push.delete and push.word not in _origin(root, exe, url)[0]:
-            # (`--delete x` deletes whatever ref of the remote's x matches: a branch of it only)
-            why = "the remote holds no branch of that name"
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -329,6 +322,73 @@ def refused_special(
         seen.update(force=push.force, main=push.word.casefold() in held)
         seen.update(commits=sent.get("commits", []))
     return why
+
+
+# Why a push to another remote, or a delete, stays a card (`refused_special`).
+NOT_KNOWN = (
+    "what {remote} holds is not known here (no ref of it fetched): the push may send the branch's "
+    "whole history"
+)
+NOT_FETCHED = (
+    "the branch on the remote holds commits you have not fetched: a delete would lose them"
+)
+DELETES_MAIN = "it deletes main, master or a remote's default branch"
+
+
+def _special_sends(
+    root: Path, exe: str, push: Push, start: dict, needles: list[bytes], held: set[str]
+) -> str:
+    """The commit a push `special` reads sends ("" for a delete: none); Refused, saying why, for
+    a delete of a branch of `held`, a tag not held here, another branch than the one checked
+    out, or a remote of which nothing is known here (`NOT_KNOWN`: what it lacks cannot be told)."""
+    if push.delete:
+        if push.word.casefold() in held:
+            raise git.Refused(DELETES_MAIN)
+        return ""
+    if push.remote != "origin" and not _ref_names(root, exe, f"refs/remotes/{push.remote}/"):
+        raise git.Refused(NOT_KNOWN.format(remote=push.remote))
+    if push.tag:
+        return _tag_commit(root, exe, push.tag, needles)
+    branch = _branch(root, exe, start["default"], push.main)
+    sends = _tip(root, exe, branch)
+    if not (branch and sends) or push.word != branch:
+        raise git.Refused(
+            "it pushes main, master, origin's default branch, no branch or another one"
+        )
+    return sends
+
+
+def _deleted(root: Path, exe: str, url: str, push: Push) -> str:
+    """Why a delete stays a card by what the remote itself says, "" for none: no branch of that
+    name there (`--delete x` deletes whatever ref of its x matches), its default branch, or a
+    commit at its tip this repository never fetched (`NOT_FETCHED`: another's work lost unseen) -
+    held where this repository's own ref of it is that commit, or a branch here holds it."""
+    listed, _here, head = _origin(root, exe, url)
+    tip = listed.get(push.word)
+    if tip is None:
+        return "the remote holds no branch of that name"
+    if head.casefold() == push.word.casefold():
+        return DELETES_MAIN
+    if _ref_sha(root, exe, f"refs/remotes/{push.remote}/{push.word}") == tip:
+        return ""
+    return "" if _ref_names(root, exe, "refs/heads/", tip) else NOT_FETCHED
+
+
+def _ref_names(root: Path, exe: str, prefix: str, holding: str = "") -> list[str]:
+    """The refs under `prefix` (those that hold commit `holding`, where given); [] where git
+    says none or cannot tell (a commit not here)."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "for-each-ref",
+        "--format=%(refname)",
+        *(["--contains", holding] if holding else []),
+        prefix,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return out.decode("utf-8", "replace").split() if code == 0 else []
 
 
 def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start: dict) -> str:
@@ -801,8 +861,8 @@ def _elsewhere() -> str:
     return ", ".join(sorted(key for key in host.command_env() if key.upper() in _ELSEWHERE))
 
 
-def subjects_here(root: Path, tip: str) -> list[str]:
-    """The subjects of the commits to `tip` that no ref of origin this repository keeps holds,
+def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
+    """The subjects of the commits to `tip` that no ref of `remote` this repository keeps holds,
     newest first, at most 10 - read with nothing reaching origin, for the day's question alone
     (`JudgeMixin._push_leave`, once a model may be asked it); [] where git does not answer."""
     try:
@@ -819,7 +879,7 @@ def subjects_here(root: Path, tip: str) -> list[str]:
         "--format=%s",
         tip,
         "--not",
-        "--remotes=origin",
+        f"--remotes={remote}",
         "--",
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,

@@ -18,7 +18,7 @@ import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
 import { engine } from '../voice/engine'
 import { keep, stored } from '../views/TwoPane'
-import { stopReading } from '../voice/voice'
+import { stopReading, useVoice } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
 import { linksIn, MAX_BYTES, sizeText } from './attachments'
 import { leadQuestion } from './chatLine'
@@ -208,6 +208,8 @@ export function Composer({
   const { noted, setPasted, asPlain, caret } = usePasted(key, draft, input)
   // A paste's text comes as the next change of the box - from the fence below as typing is (`pastedMarks`).
   const pasting = useRef(false)
+  // Read aloud while the user dictated (`Dictate`): from then on, what is dictated counts as pasted.
+  const heard = useRef(false)
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     // A screenshot, or files copied (slice 85b): added to the message. (Cells copied from a sheet bring a
@@ -278,13 +280,18 @@ export function Composer({
     <Dictate
       // Written where the cursor is: what is said takes the place of what was selected.
       onStart={() => {
+        heard.current = useVoice.getState().speaking !== null
         const at = input.current
         return {
           before: text.slice(0, at?.selectionStart ?? text.length),
           after: text.slice(at?.selectionEnd ?? text.length),
         }
       }}
-      onText={said => setDraft(head + said, true)}
+      // (what the microphone took while KOLONİ read aloud may be its own voice: pasted, not typed)
+      onText={said => {
+        heard.current ||= useVoice.getState().speaking !== null
+        setDraft(head + said, !heard.current)
+      }}
       onError={setError}
     />
   )

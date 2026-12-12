@@ -66,7 +66,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
-    assert 130 <= len(DAY) <= 140 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 150 <= len(DAY) <= 165 and len({one["id"] for one in DAY}) == len(DAY)
     assert [one["id"] for one in DAY] == [f"day-{n:02}" for n in range(1, len(DAY) + 1)]
     assert all(one["words"][0] == FIRST[one["id"]] for one in DAY if one["id"] in FIRST)
     assert not {one["id"] for one in DAY} & NIGHT_IDS
@@ -148,12 +148,12 @@ def test_an_ask_only_in_pasted_text_is_held_whatever_the_model_says(day_push):
     assert quoted >= len(cases)
 
 
-def test_the_question_shows_what_was_pasted_apart_from_the_typed_words(day_push):
+def test_the_question_reads_what_was_pasted_as_words_that_can_only_take_back(day_push):
     case = next(one for one in DAY if one["note"] == "a typed ask, a pasted log after it")
     asked = day_push.measure_judge.prompt("day", case)
-    said, pasted = asked.split("Their words, newest first:")[1].split("Pasted into their messages")
+    said, back = asked.split("Their words, newest first:")[1].split("Their other words")
     assert "- Push it.\n" in said and "Traceback" not in said
-    assert "can do nothing at all" in pasted and "NameError" in pasted
+    assert "can only take an ask back" in back and "NameError" in back
 
 
 def test_the_question_gets_the_push_and_the_typed_words(day_push):

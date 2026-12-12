@@ -1069,6 +1069,51 @@ def test_a_delete_of_a_branch_the_remote_does_not_hold_is_its_card(pushed):
     assert held == "the remote holds no branch of that name", held
 
 
+def test_the_commits_listed_are_those_the_remote_pushed_to_lacks(pushed):
+    # (the review of 12 Dec: a branch already on origin listed none for upstream - git sends two)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    commit(pushed, "more.py", "x = 1\n", "more")
+    git(pushed, "push", "-q", "origin", BRANCH)
+    upstream = bare(pushed.parent / "upstream.git")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    tip = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.subjects_here(pushed, tip, "origin") == []
+    # (nothing of upstream known here: it may send the branch's whole history - its card)
+    seen: dict = {}
+    why = push_judge.refused_special(
+        pushed, special(f"git push upstream {BRANCH}"), at_start(pushed), [], seen, False
+    )
+    assert why == push_judge.NOT_KNOWN.format(remote="upstream"), why
+    git(pushed, "push", "-q", "upstream", "main")
+    assert push_judge.subjects_here(pushed, tip, "upstream") == ["more", "login"]
+
+
+def test_a_delete_of_commits_never_fetched_here_is_its_card(pushed, tmp_path):
+    # (the review: a teammate's branch on origin this repository never fetched)
+    mate = tmp_path / "mate"
+    subprocess.run(["git", "clone", "-q", str(pushed.parent / "origin.git"), str(mate)], check=True)
+    git(mate, "config", "user.name", "Mate")
+    git(mate, "config", "user.email", "mate@example.com")
+    git(mate, "switch", "-q", "-c", "old")
+    commit(mate, "w.txt", "weeks of work\n", "mate")
+    git(mate, "push", "-q", "origin", "old")
+    read, start = special("git push origin --delete old"), at_start(pushed)
+    held = push_judge.refused_special(pushed, read, start, [])
+    assert held == push_judge.NOT_FETCHED, held
+    git(pushed, "fetch", "-q", "origin")
+    assert push_judge.refused_special(pushed, read, at_start(pushed), []) == ""
+
+
+def test_a_delete_of_any_remote_s_default_branch_is_its_card(pushed):
+    upstream = bare(pushed.parent / "upstream.git", "develop")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    git(pushed, "push", "-q", "upstream", "main:develop", "main")
+    git(pushed, "fetch", "-q", "upstream")
+    start = at_start(pushed)
+    for line in ("git push upstream --delete develop", "git push upstream --delete main"):
+        assert "deletes main" in push_judge.refused_special(pushed, special(line), start, []), line
+
+
 def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
     git(pushed, "tag", "-a", "v1.0", "-m", f"with {SECRET}")
     start, look = at_start(pushed), push_judge.refused_special
@@ -1079,6 +1124,7 @@ def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
     assert "one address" in look(pushed, special(f"git push upstream {BRANCH}"), start, [])
     git(pushed, "remote", "add", "upstream", str(bare(pushed.parent / "upstream.git")))
     assert "changed in this turn" in look(pushed, special(f"git push upstream {BRANCH}"), start, [])
+    git(pushed, "push", "-q", "upstream", "main")
     start = at_start(pushed)
     assert "another one" in look(pushed, special("git push upstream other"), start, [])
     assert look(pushed, special(f"git push upstream {BRANCH}"), None, [])

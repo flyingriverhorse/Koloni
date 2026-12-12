@@ -88,12 +88,11 @@ class Project(Base):
     # yet - the first finished branch of a project with a GitHub remote asks.
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
     git_start: Mapped[str | None] = mapped_column(Text, default=None)  # what first_commit said
-    # The titles of the Scout's proposals the user turned down: no longer read or written since
-    # 0.1.14 (the Scout's request after a turn is gone; no migration).
+    # The Scout's proposals turned down, and how notes went by themselves: unused since 0.1.14.
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
-    # How the notes made by themselves went after the last turn, until 0.1.14: {"run_id", "noted",
-    # "skipped", "note"}. No longer written nor read since 0.1.14.
     last_auto: Mapped[dict | None] = mapped_column(JSON, default=None)
+    # [name, address] of each remote but origin a push card the user ran showed (`push_remotes`).
+    push_remotes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The other projects of this KOLONİ whose memory and earlier turns `recall` also
     # looks in, read only (`memory.linked`); ids. Nothing of theirs is given at a start.
     memory_links: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")

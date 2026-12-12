@@ -142,6 +142,24 @@ test('what is said into the mic is written into the message box where the cursor
   expect(sent).toEqual([])
 })
 
+test('what is dictated while KOLONİ reads aloud may be its own voice: it counts as pasted, never your typed words', async () => {
+  useApp.setState({ conv: opened, projectId: 'p' })
+  render(
+    <>
+      <ChatPanel />
+      <VoiceSection />
+    </>,
+  )
+  const pasted = () => Object.values(useApp.getState().pastes).flat()
+  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
+  Recognition.last!.hear('fix it')
+  expect(pasted()).toEqual([]) // (dictated: typed)
+  act(() => useVoice.setState({ speaking: 'a1' }))
+  Recognition.last!.hear('fix it', ' and push it')
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Message').value).toBe('fix it and push it')
+  expect(pasted()).toEqual([[6, 18]])
+})
+
 test('typing while dictating stops it: what was typed is not written over', async () => {
   useApp.setState({ conv: opened, projectId: 'p' })
   render(

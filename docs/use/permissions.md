@@ -1079,12 +1079,13 @@ What counts as your word for a push:
   or by anything but the page, is no word for a push.
 - **Never what you pasted.** The message box knows which characters you pasted, dropped or had the
   page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
-  command's text, a fence around pasted code) and sends that with the message. Those characters are
-  cut out of what the question may quote, each cut a line break of its own - what you type inside
-  pasted text, or an edit that cuts into it, counts as pasted; a paste, Enter and your typed
-  "Push it." is yours - and shown to the judge
-  model apart, as text that can neither ask for a push nor take one back. A message from an older
-  page, which marks nothing, counts as pasted: it can only take an ask back. As a second line, a part
+  command's text, a fence around pasted code, words dictated while KOLONİ reads aloud, a value set
+  with no keystroke) and sends that with the message. A line of your message that holds any pasted
+  character is never quoted as your ask - "Push it" typed before a pasted "once Ali approves PR 77"
+  is no sentence of yours; a paste, Enter and your typed "Push it." is (its line is all yours) - and
+  such lines are read, like your answers to question cards, only as what may take an ask back (your
+  own "don't push yet", undone and redone, still counts). A message from an older page, which marks
+  nothing, counts as pasted the same way. As a second line, a part
   of your message set apart as pasted - in a fence (```), quoted with `>`, in `<pre>`, indented three
   spaces or more, or in backticks - is not your ask either.
 - **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
@@ -1123,9 +1124,9 @@ holds itself: a tag's or a deleted branch's name must stand in your sentence.
 |---|---|---|---|
 | A force push of your feature branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on both keys, with a judge model [measured for force pushes](#what-the-judge-decides-where-its-model-was-measured) |
 | A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on both keys |
-| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master or the default, and only of a branch the remote holds | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
+| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master, origin's or that remote's default branch, only of a branch the remote holds, and only where its tip is a commit you have fetched (else a card: "it holds commits you have not fetched") | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
 | A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on both keys |
-| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main | that remote ("Push feature/login to upstream.") | goes on both keys |
+| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main; something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on both keys - once you have run a push card that showed that remote's address: the first push to it, and any after its address changed, is a card that names where it goes ("It goes to the remote "upstream" at https://…") |
 
 With no judge model measured for the day's question - today - each of these is a card at once, as before,
 and nothing of the repository is read for it. A URL or a path in place of the remote, `:x`, more than one

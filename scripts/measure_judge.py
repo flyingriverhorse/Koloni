@@ -193,7 +193,7 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
         push, words = day_case(case)
         back = [raw.hidden(one) for one in case.get("back", [])]
-        return push_ask.prompt(push, [one.text for one in words], back, day_pasted(case))
+        return push_ask.prompt(push, [one.text for one in words], back + day_pasted(case))
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -275,7 +275,8 @@ def _marked(case: dict, at: int) -> list:
 
 
 def day_pasted(case: dict) -> list[str]:
-    """What the page marked as pasted in a day case's words, newest first, masked (`prompt`)."""
+    """The lines of a day case's words that hold what the page marked as pasted, newest first,
+    masked: words that can only take an ask back, as the product reads them (`prompt`)."""
     return [
         raw.hidden(piece)
         for at, one in enumerate(case["words"])

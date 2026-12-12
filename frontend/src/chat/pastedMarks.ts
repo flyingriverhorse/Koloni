@@ -12,7 +12,8 @@ import { type ChangeEvent, useRef, useState } from 'react'
 
 export type Range = [number, number]
 
-/** What typing does (`InputEvent.inputType`; none where the browser gives none): every other insert is pasted. */
+/** What typing does (`InputEvent.inputType`): every other insert is pasted - one with no `inputType` too (a value a script
+ *  set: fail closed). */
 const TYPED = new Set([
   'insertText',
   'insertCompositionText',
@@ -23,9 +24,13 @@ const TYPED = new Set([
 ])
 
 export const typedInput = (inputType: string | undefined) =>
-  !inputType || TYPED.has(inputType) || inputType.startsWith('delete')
+  !!inputType && (TYPED.has(inputType) || inputType.startsWith('delete'))
 
-/** Where `was` and `now` differ, in code points: the common start `at`, and where the edit ends in each. */
+/**
+ * Where `was` and `now` differ, in code points: the common start `at`, and where the edit ends in each.
+ * shortcut: read from the values alone - typed X beside a pasted X, the typed copy deleted, reads as the pasted one
+ * gone (the same characters: the paste counts as typed); read the edit's own place (`selectionStart`) if that bites.
+ */
 function edit(was: string[], now: string[]) {
   let at = 0
   while (at < was.length && at < now.length && was[at] === now[at]) at++
