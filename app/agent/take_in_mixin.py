@@ -94,6 +94,8 @@ class TakeInMixin:
         # (`_hold_for_card`); and those whose waiters the Orchestrator was woken for.
         self._cards_hold: dict[str, tuple[str, str]] = {}
         self._cards_offered: set[str] = set()
+        # Orchestrators waiting for their agents, nothing to wake them for a card (`_each_back`).
+        self._cards_parked: set[str] = set()
 
     def _held_before(
         self: "AgentRunner", branch: str, project_id: str

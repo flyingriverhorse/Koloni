@@ -108,7 +108,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
         what,
         state: 'kept',
         tone: 'wait',
-        small: 'in its copy · nothing was taken · goes in only if you take it in',
+        small: 'in its copy · nothing was taken · goes in only once it is taken in',
         act: { label: 'Look', agentId: key, copy: false },
       })
     else if (stands === 'at work') {

@@ -109,7 +109,7 @@ test('each copy says how it stands in words, and how it gets back to the project
       'works in its own copy · goes into main when you take it in · then offered for a commit on main',
       'Take in…',
     ],
-    ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only if you take it in', 'Look'],
+    ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],
   ])
   // A chat that does not ask (0.1.14): in a turn you started it waits on its card when it finishes - the
   // Orchestrator or you take it in; a To-do task's turn takes it in by itself.

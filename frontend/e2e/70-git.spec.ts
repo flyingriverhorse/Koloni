@@ -115,7 +115,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(row(/^Coder · working/)).toContainText('1 file so far')
   await expect(row(/^Coder · /)).toContainText('goes into main when you take it in')
   await expect(row(/^Coder 2 · /)).toContainText('kept')
-  await expect(row(/^Coder 2 · /)).toContainText('goes in only if you take it in')
+  await expect(row(/^Coder 2 · /)).toContainText('goes in only once it is taken in')
   await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Look' })).toBeVisible()
   await expect(row('Branch spike')).toContainText('not joined')
   await expect(row('Branch spike')).toContainText('1 commit ahead of main')

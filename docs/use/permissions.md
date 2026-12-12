@@ -492,7 +492,7 @@ get a card, at any level. You decide once, when their work comes back:
   not run or ran on an older state, a part's copy changing a root file. (Its **Take in** of the
   sides you chose does not run the agent's own test on them: "The test is not run on a kept
   copy".) While the work waits, the files it changed stay its own: another agent that wants one
-  waits for the card to be decided, the Orchestrator is woken for it - or, where nothing can
+  waits for the card to be decided (an API Orchestrator is woken for it) - or, where nothing can
   decide it meanwhile, is told the change is not in the project and goes on without the file
   ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you asked is the
   Orchestrator's reading, not KOLONİ's: Claude Code haiku took nothing in against a stated wish

@@ -787,6 +787,21 @@ async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list, e
         return True
     runner._cards_end(ctx.run_id, every=not each)
     waiting = [*out, *late]
+    runner._cards_parked.add(ctx.agent_id)  # (a wait on a card's file begun now: refused)
+    try:
+        await _wait_back(runner, ctx, waiting, each)
+    finally:
+        runner._cards_parked.discard(ctx.agent_id)
+    runner._answers_out.setdefault(ctx.agent_id, []).extend(one for one in out if not one.done())
+    runner._asks_late.setdefault(ctx.run_id, []).extend(one for one in late if not one.done())
+    card = runner._cards_waited(ctx.run_id) if each else None
+    if card is not None:
+        runner._nudge(ctx, card)  # (with the note of the agent whose card it is)
+    return card is not None or ctx.agent_id in runner._listening or _notes_for(runner, ctx)
+
+
+async def _wait_back(runner: "AgentRunner", ctx: "Ctx", waiting: list, each: bool) -> None:
+    """`_each_back`'s wait: until one is back (`each`) or all are, or a word of the user's."""
     async with runner._handing_over(ctx):
         while waiting and not (each and _notes_for(runner, ctx)) and not runner._word_in(ctx):
             word = runner._word_comes(ctx)
@@ -813,12 +828,6 @@ async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list, e
                 runner._cards_end(ctx.run_id, every=True)
         if runner._word_in(ctx):  # (before its wait ends: answering, it waits for no place)
             runner._listening.add(ctx.agent_id)
-    runner._answers_out.setdefault(ctx.agent_id, []).extend(one for one in out if not one.done())
-    runner._asks_late.setdefault(ctx.run_id, []).extend(one for one in late if not one.done())
-    card = runner._cards_waited(ctx.run_id) if each else None
-    if card is not None:
-        runner._nudge(ctx, card)  # (with the note of the agent whose card it is)
-    return card is not None or ctx.agent_id in runner._listening or _notes_for(runner, ctx)
 
 
 def _notes_for(runner: "AgentRunner", ctx: "Ctx") -> bool:

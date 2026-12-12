@@ -159,7 +159,7 @@ files it changed stay its own (see [Two agents and one file](#two-agents-and-one
   side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
   before you choose: **Take in** runs it on what you chose first - but not on a kept card (0.1.14: every
   card of a chat turn you started), which says "The test is not run on a kept copy: its dependency folders
-  are no longer linked." and takes what you chose without it.
+  are no longer linked."
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
   level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
@@ -215,11 +215,13 @@ another that wants it waits ("waits for Coder · notes.txt" on its box), then re
 change. Since 0.1.14, in a chat turn you started, a finished agent's work waits on its card, not in the
 project - so the file stays held while that card waits: the agent that waits for it goes on only once the
 card is decided (taken in by the Orchestrator's `take_in` or your **Take in**, or discarded), and then
-reads the file with the first one's change in it. Where it would wait for nothing - the Orchestrator cannot
-take the card in meanwhile, because it waits for that very agent, or it was woken for the card and answered
-without taking it in - the agent is told so and goes on without the file: "Coder's change to notes.txt
-waits to be taken in and is not in the project, and it is not taken in while you wait. Nothing was changed."
-The turn's end, Stop too, lets every file go; the card stays.
+reads the file with the first one's change in it - an Orchestrator of an API model that opened them in the
+background is woken for it, once a card. Where it would wait for nothing - the Orchestrator cannot take the
+card in meanwhile, because it waits for that very agent, has answered and waits for its agents, or was woken
+for the card and answered without taking it in - the agent is told so and goes on without the file:
+"Coder's change to notes.txt waits to be taken in and is not in the project, and it is not taken in while
+you wait. Nothing was changed." An Orchestrator that changes such a file itself is told to take the card in
+first. The turn's end, Stop too, lets every file go; the card stays.
 
 ## Branches
 

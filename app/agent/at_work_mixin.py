@@ -634,6 +634,14 @@ class AtWorkMixin:
             return await self._cli_call(ctx, call_id, request)
         return await self._run_call(ctx, call_id, request)
 
+    @contextlib.asynccontextmanager
+    async def _unparked(self: "AgentRunner", ctx: Ctx):
+        """Its wait over, however it ends, the Orchestrator is not parked (`_cards_parked`)."""
+        try:
+            yield
+        finally:
+            self._cards_parked.discard(ctx.agent_id)
+
     async def _held_for_work(self: "AgentRunner", ctx: Ctx, listens: bool = True) -> str | None:
         """The Orchestrator answered with agents of its turn still at work (a team's group just
         opened, one opened by a CLI that did not wait): it waits for them as for its own
@@ -652,7 +660,9 @@ class AtWorkMixin:
         if said is None:
             return None
         card = None
-        async with self._handing_over(ctx):
+        if not listens:  # (no step left to take a card in: a wait on a card's file is refused)
+            self._cards_parked.add(ctx.agent_id)
+        async with self._handing_over(ctx), self._unparked(ctx):
             while self._still_at_work(ctx) is not None and not (listens and self._word_in(ctx)):
                 if listens and (card := self._cards_waited(ctx.run_id)) is not None:
                     break
@@ -959,8 +969,6 @@ class AtWorkMixin:
                     self.claims.cycle(ctx.agent_id, key) is None
                     and any(lets_go(wait.holder) for wait in self.claims.waiting(key))
                 )
-                # (one whose waits just ended - `_cards_end` - goes on: not yet on record)
-                or not self.claims.waiting(key)
             }
             # And one a CLI opener did not wait for, ended on record but its call not
             # over yet - its step's row is moved on (`_after_step`) only then.

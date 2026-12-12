@@ -30,6 +30,11 @@ CARD_HOLDS = (
     "taken in while you wait. Nothing was changed. Go on with what does not need this file; if "
     "this change is still to be made when you are done, say so in your report."
 )
+# The same to the Orchestrator itself, which would wait for its own take_in.
+CARD_YOURS = (
+    "{name}'s change to {path} waits on its card and is not in the project. Nothing was changed. "
+    "take_in puts it in first, where its facts say you may; else leave this file as it is."
+)
 # What the Orchestrator's held answer is woken with where an agent waits for such a card's files.
 CARD_WAITED = (
     "Not the end yet: {what} - a change that waits on its card, not in the project. Where its "
@@ -179,8 +184,12 @@ class ClaimsMixin:
         (`CARD_HOLDS`) - the card would hold them, and the turn, without end."""
         if owner in self._cards_hold and (force or not self._lead_free(owner)):
             known = self._ctxs.get(owner)
-            if self.claims.turn_away(owner) and known is not None:
-                self._claims_changed(known.root, known.cid)
+            for wait in self.claims.turn_away(owner):
+                # (at work again on record at once: the turn's end counts it - `_still_at_work`)
+                if (waiter := self._ctxs.get(wait.agent)) is not None:
+                    self._set_agent(waiter.cid, wait.agent, status="running", waiting_for=None)
+                if known is not None:
+                    self._claims_changed(known.root, known.cid)
 
     def _cards_waited(self: "AgentRunner", run_id: str) -> str | None:
         """The Orchestrator's answer is held for its agents (`_held_for_work`): agents that wait
@@ -222,9 +231,16 @@ class ClaimsMixin:
         chain = self.claims.cycle(ctx.agent_id, holder)
         if chain is not None:
             return self._never_ends(chain, path)
-        if holder in self._cards_hold and not self._lead_free(holder):
-            found = place(ctx.folder, path)
-            return CARD_HOLDS.format(name=self._name_of(holder), path=found[1] if found else path)
+        if holder not in self._cards_hold:
+            return None
+        found = place(ctx.folder, path)
+        said = {"name": self._name_of(holder), "path": found[1] if found else path}
+        lead = self._cards_hold[holder][0]
+        if ctx.agent_id == lead:  # (its own decision: it cannot wait for it)
+            return CARD_YOURS.format(**said)
+        # (An Orchestrator parked till its agents are back is woken by none: `_cards_parked`.)
+        if lead in self._cards_parked or not self._lead_free(holder):
+            return CARD_HOLDS.format(**said)
         return None
 
     def _not_waited(self: "AgentRunner", wait: Wait, path: str) -> str:

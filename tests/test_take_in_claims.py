@@ -4,7 +4,7 @@ project yet") until its card is decided or the turn is over. The bound: where it
 cannot take the card in while an agent waits for the file - it waits for that agent, or was woken
 for it and answered without it - the agent is told the truth and goes on, never held without end."""
 
-from app.agent.claims_mixin import CARD_HOLDS, CARD_WAITED
+from app.agent.claims_mixin import CARD_HOLDS, CARD_WAITED, CARD_YOURS
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
@@ -196,6 +196,68 @@ def test_stop_while_an_agent_waits_for_a_cards_file_lets_everything_go(
     assert snap["claims"] == []
     assert all(a["status"] != "blocked" and not a.get("waiting_for") for a in snap["agents"])
     assert "kept" in [m["status"] for m in snap["merges"]]
+
+
+def test_a_wait_begun_once_the_orchestrator_is_parked_for_its_agents_is_refused_at_once(
+    make_client, wait_run, project_dir
+):
+    """The card is kept first; the Orchestrator, woken for it, answers and waits for the second -
+    which only then wants the file: nothing would wake anyone, so it is told at once."""
+    second = Gate()
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
+                text("both at work"),
+                text("A is back, I leave it"),
+                text("done"),
+                text("done again"),
+            ],
+            "Coder": [step(write("shared.txt", "one")), text("A done")],
+            "Coder 2": [second.step(step(write("shared.txt", "two"))), text("B gave up")],
+        },
+    )
+    second.wait_partial()
+    until(
+        client,
+        cid,
+        lambda s: (
+            [m["status"] for m in s["merges"]] == ["kept"]
+            and len(model.calls_of["Lead"]) >= 3
+            and agent(s, "Lead")["status"] == "waiting"
+        ),
+        timeout=LONG,
+    )
+    second.release()
+    snap = ended(client, cid, run_id, wait_run)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert calls(snap, "Coder 2", "write_file") == [("failed", HOLDS)]
+    assert snap["claims"] == []
+
+
+def test_the_orchestrator_writing_its_agents_waiting_file_is_told_to_take_it_in_first(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
+                step(write("shared.txt", "lead", "w2")),
+                text("done"),
+            ],
+            "Coder": [step(write("shared.txt", "one")), text("A done")],
+        },
+        lead_work="itself",
+    )
+    snap = ended(client, cid, run_id, wait_run)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    yours = "error: " + CARD_YOURS.format(name="Coder", path="shared.txt")
+    assert calls(snap, "Lead", "write_file") == [("failed", yours)]
+    assert shared(project_dir) is None and [m["status"] for m in snap["merges"]] == ["kept"]
 
 
 def ended(client, cid, run_id, wait_run):
