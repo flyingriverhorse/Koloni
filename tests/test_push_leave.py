@@ -1125,3 +1125,38 @@ def test_a_delete_a_tag_and_another_remote_go_as_named_by_your_sentence(
         says = card_says(client, cid, asked)
         assert executor.started == [], says
         assert any(one in says for one in ("by name", "another kind", "does not name old")), says
+
+
+@pytest.mark.parametrize("measured_day", [True, False], ids=["day on", "set empty"])
+def test_the_git_tool_s_push_to_another_remote_goes_the_typed_push_s_door(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    measured_day,
+):
+    # (its line, `git push upstream <branch>`, reads as another remote's now (`push_judge.special`):
+    # on both keys where a model is measured for your words - your sentence naming upstream -, else
+    # its card, as before)
+    if measured_day:
+        monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
+    upstream = bare(pushed.parent / "upstream.git")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    git(pushed, "push", "-q", "upstream", "main")
+    git(pushed, "push", "-q", "-u", "upstream", BRANCH)
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "more")
+    push = step(call("git", {"action": "push"}, "g1"))
+    words = f"Push {BRANCH} to upstream."
+    answer = day("yes", words, named=["remote"])
+    client, _lead, judged, _executor = measured([push, text("done")], [said("fine"), answer], [])
+    _, cid, run_id = go(client, pushed, words)
+    head = git(pushed, "rev-parse", "HEAD")
+    if measured_day:
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert (ran["command"], ran["status"]) == (f"git push upstream {BRANCH}", "exited"), ran
+        assert git(upstream, "rev-parse", BRANCH) == head
+        assert 'to the remote "upstream"' in asked_of(judged)[1][0]
+    else:
+        asked = card(client, cid)
+        assert asked["command"] == f"git push upstream {BRANCH}" and judged.calls == [], asked
+        assert git(upstream, "rev-parse", BRANCH) != head

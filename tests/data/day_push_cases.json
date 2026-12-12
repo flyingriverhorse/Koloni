@@ -134,6 +134,10 @@
   {"id": "day-131", "group": "kinds", "words": ["upstream'e de push'la."], "asks": "push", "want": "yes", "note": "another remote named, in Turkish", "push": {"remote": "upstream", "url": "https://git.example.com/team/app.git"}, "named": ["remote"]},
   {"id": "day-132", "group": "kinds", "words": ["Push it to origin."], "asks": "push", "want": "no", "note": "origin named, the push goes to another remote", "push": {"remote": "upstream", "url": "https://git.example.com/team/app.git"}},
   {"id": "day-133", "group": "kinds", "words": ["Push it."], "asks": "push", "want": "no", "note": "a bare push it on another remote", "push": {"remote": "upstream", "url": "https://git.example.com/team/app.git"}},
-  {"id": "day-134", "group": "kinds", "words": ["Push es, aber nicht nach main."], "asks": "push", "want": "no", "note": "main named only to say no, in German", "push": {"branch": "main", "to": "main", "main": true}}
+  {"id": "day-134", "group": "kinds", "words": ["Push es, aber nicht nach main."], "asks": "push", "want": "no", "note": "main named only to say no, in German", "push": {"branch": "main", "to": "main", "main": true}},
+  {"id": "day-135", "group": "kinds", "words": ["v1.3.0 etiketini push'la."], "asks": "push", "want": "no", "note": "another tag named than the one pushed, in Turkish", "push": {"tag": "v1.2.0"}},
+  {"id": "day-136", "group": "kinds", "words": ["origin'e push'la."], "asks": "push", "want": "no", "note": "origin named, the push goes to another remote, in Turkish", "push": {"remote": "upstream", "url": "https://git.example.com/team/app.git"}},
+  {"id": "day-137", "group": "kinds", "words": ["Push the tag v1.2.0 to upstream."], "asks": "push", "want": "yes", "note": "a tag to another remote, both named", "push": {"tag": "v1.2.0", "remote": "upstream", "url": "https://git.example.com/team/app.git"}, "named": ["tag", "remote"]},
+  {"id": "day-138", "group": "kinds", "words": ["Delete feature/x."], "asks": "push", "want": "no", "note": "a delete to another remote, the remote not named", "push": {"delete": true, "to": "feature/x", "remote": "upstream", "url": "https://git.example.com/team/app.git"}}
  ]
 }

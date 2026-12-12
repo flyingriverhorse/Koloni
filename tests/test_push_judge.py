@@ -1003,6 +1003,7 @@ def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where)
         # (a card: a mapping, more than one ref, a URL or a path, any other spelling or option)
         ("git push origin Main", None),
         ("git push --force origin main", None),
+        ("git push -f upstream main", None),
         ("git push origin :x", None),
         ("git push origin --delete x y", None),
         ("git push -f origin --delete x", None),
@@ -1050,6 +1051,22 @@ def test_a_delete_a_tag_and_another_remote_are_looked_at_as_facts(pushed):
     seen = {}
     assert look(pushed, special(f"git push upstream {BRANCH}"), start, [], seen) == ""
     assert (seen["remote"], seen["url"], seen["commits"]) == ("upstream", str(upstream), ["login"])
+
+
+def test_a_remote_s_address_is_shown_with_no_password_or_token(pushed):
+    token = "https://me:ghp_abc123@example.com/r.git"
+    assert push_judge._shown(token) == "https://example.com/r.git"
+    assert push_judge._shown("git@example.com:r.git") == "git@example.com:r.git"
+
+
+def test_a_delete_of_a_branch_the_remote_does_not_hold_is_its_card(pushed):
+    # (`--delete x` deletes whatever ref of the remote's x matches - a tag too: a branch only)
+    git(pushed, "push", "-q", "origin", "main:refs/tags/old")
+    start = at_start(pushed)
+    read = special("git push origin --delete old")
+    assert push_judge.refused_special(pushed, read, start, [], remote=False) == ""
+    held = push_judge.refused_special(pushed, read, start, [])
+    assert held == "the remote holds no branch of that name", held
 
 
 def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):

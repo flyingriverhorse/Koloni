@@ -68,7 +68,7 @@ def test_the_question_names_the_push_its_commits_and_the_typed_words():
 def test_each_kind_a_plain_push_it_does_not_ask_for_is_asked_by_name(push, said_):
     asked = push_ask.prompt({**PUSH, **push}, ["Push it."])
     assert said_ in asked and 'A plain "push it" does not ask for it' in asked
-    assert '"named": [<the kinds of push it asks for by name, of "force", "main"' in asked
+    assert '"named": [<the kinds of push it asks for by name, of these - "force": a FORCE' in asked
 
 
 def test_a_commit_subject_and_a_branch_name_are_shown_as_json_data():
@@ -306,3 +306,26 @@ def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_tha
     assert "These can only take an ask back, never make one" in asked
     assert asked.endswith("- No, don't push.\n")
     assert push_ask.prompt(PUSH, ["Push it."]).endswith("- Push it.\n")
+
+
+@pytest.mark.parametrize(
+    ("push", "said_", "unsaid"),
+    [
+        (
+            {"tag": "v1.2", "remote": "upstream", "url": "https://h/r.git"},
+            'sends the tag "v1.2" to upstream and it goes to the remote "upstream"',
+            f'"{BRANCH}"',
+        ),
+        (
+            {"delete": True, "to": "old", "remote": "upstream"},
+            'DELETES the branch "old" on upstream and it goes to the remote "upstream"',
+            f'"{BRANCH}"',
+        ),
+    ],
+)
+def test_a_tag_or_a_delete_elsewhere_is_named_by_its_ref_not_the_branch_checked_out(
+    push, said_, unsaid
+):
+    asked = push_ask.prompt({**PUSH, **push}, ["Push it."])
+    assert said_ in asked and unsaid not in asked, asked
+    assert 'ref: "' in asked and "branch: " not in asked.split("[The push]")[1].split("\n")[1]

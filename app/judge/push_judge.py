@@ -18,6 +18,7 @@ import os
 import re
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import urlsplit, urlunsplit
 
 from app import git
 from app.executors import host
@@ -77,10 +78,9 @@ def shape(line: str) -> str | None:
 # (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
 # what this repository made or took in, never a teammate's commit fetched but never merged). A
 # plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
-# branch's delete (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the
-# list's: fewer than five cases each, and `refused` reads none of them - a delete's target is no
-# branch checked out, what tags send is not looked at for a secret, and only origin's address is
-# on record as the turn began (`at_start`).
+# branch's delete, a tag and a second remote are no class of the judge's: `special` reads them and
+# they go the day's question's two keys (`refused_special`); `:x`, `--tags` and `--mirror` stay
+# the list's.
 _FORCES = frozenset({"--force", "-f", "--force-with-lease"})
 
 
@@ -167,7 +167,10 @@ def special(line: str) -> Push | None:
         return None
     if "delete" in says:
         return Push(ref, False, main, remote, "", True) if says == ["delete"] else None
-    return Push(ref, "force" in says, main, remote) if remote != "origin" else None
+    # (a force push of main, master: a card wherever it goes, as `forced` reads origin's)
+    if remote == "origin" or main and "force" in says:
+        return None
+    return Push(ref, "force" in says, main, remote)
 
 
 def _a_branch(word: str) -> bool:
@@ -314,11 +317,14 @@ def refused_special(
             if remote and sends
             else ""
         )
+        if remote and push.delete and push.word not in _origin(root, exe, url)[0]:
+            # (`--delete x` deletes whatever ref of the remote's x matches: a branch of it only)
+            why = "the remote holds no branch of that name"
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
     if not why and seen is not None:
-        seen.update(root=str(root), branch=head, tip=tip, remote=push.remote, url=url)
+        seen.update(root=str(root), branch=head, tip=tip, remote=push.remote, url=_shown(url))
         seen.update(to=push.word or push.tag, tag=push.tag, delete=push.delete, sends=sends)
         seen.update(force=push.force, main=push.word.casefold() in held)
         seen.update(commits=sent.get("commits", []))
@@ -340,6 +346,15 @@ def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start
     if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
         return "the remote is a folder in the project, or given by a file: address"
     return ""
+
+
+def _shown(url: str) -> str:
+    """A remote's address as the question and the record show it: a user name and password or a
+    token before its host taken off (`https://user:token@host/r.git`)."""
+    parts = urlsplit(url)
+    if parts.scheme and "@" in parts.netloc:
+        return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]))
+    return url
 
 
 def _tag_commit(root: Path, exe: str, tag: str, needles: list[bytes]) -> str:

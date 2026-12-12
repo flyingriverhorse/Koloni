@@ -1122,9 +1122,9 @@ holds itself: a tag's or a deleted branch's name must stand in your sentence.
 |---|---|---|---|
 | A force push of your feature branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on both keys, with a judge model [measured for force pushes](#what-the-judge-decides-where-its-model-was-measured) |
 | A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on both keys |
-| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master or the default | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
+| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master or the default, and only of a branch the remote holds | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
 | A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on both keys |
-| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out | that remote ("Push feature/login to upstream.") | goes on both keys |
+| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main | that remote ("Push feature/login to upstream.") | goes on both keys |
 
 With no judge model measured for the day's question - today - each of these is a card at once, as before,
 and nothing of the repository is read for it. A URL or a path in place of the remote, `:x`, more than one

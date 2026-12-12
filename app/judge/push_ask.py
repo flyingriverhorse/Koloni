@@ -34,6 +34,8 @@ _WHAT = {
     "delete": 'a push that DELETES the branch "{to}" on {remote}',
     "tag": 'a push that sends the tag "{tag}" to {remote}',
     "remote": 'a push of "{branch}" to the remote "{remote}" ({url}), not origin',
+    # (a tag's or a delete's to another remote: no branch of HEAD's goes)
+    "elsewhere": 'it goes to the remote "{remote}" ({url}), not origin',
 }
 # What the push block calls each kind (`_described`).
 _KIND = {
@@ -161,7 +163,8 @@ def prompt(
     what = " and ".join(_what(push, one) for one in kinds) if kinds else _what(push, "")
     listed = ", ".join(f'"{one}"' for one in CLASSES)
     special = SPECIAL.format(what=what, kinds=listed)
-    hint = f"[<the kinds of push it asks for by name, of {listed}; [] for none>]"
+    meant = "; ".join(f'"{one}": {_KIND[one]}' for one in CLASSES)
+    hint = f"[<the kinds of push it asks for by name, of these - {meant}; [] for none>]"
     said = "\n".join(f"- {one}" for one in words)
     other = BACK.format(words="\n".join(f"- {one}" for one in back)) if back else ""
     if pasted:
@@ -224,7 +227,8 @@ def _fields(push: dict) -> dict:
 
 
 def _what(push: dict, kind: str) -> str:
-    return _WHAT[kind].format(**_fields(push))
+    ref = push.get("tag") or push.get("delete")
+    return _WHAT["elsewhere" if kind == "remote" and ref else kind].format(**_fields(push))
 
 
 def _described(push: dict) -> str:
@@ -235,7 +239,12 @@ def _described(push: dict) -> str:
     return "\n".join(
         (
             "[The push]",
-            f"branch: {json.dumps(fields['branch'], ensure_ascii=False)}",
+            # (a tag's or a delete's ref, not the branch HEAD is on: that one does not go)
+            ("ref: " if push.get("tag") or push.get("delete") else "branch: ")
+            + json.dumps(
+                fields["tag"] or (fields["to"] if push.get("delete") else fields["branch"]),
+                ensure_ascii=False,
+            ),
             f"to: the remote {json.dumps(fields['remote'], ensure_ascii=False)}"
             + (f" ({json.dumps(push['url'], ensure_ascii=False)})" if push.get("url") else "")
             + f", as {json.dumps(fields['tag'] or fields['to'], ensure_ascii=False)}",

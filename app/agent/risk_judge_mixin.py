@@ -869,6 +869,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         reaches origin, and with no model measured for the day's question nothing ever does."""
         read = push_judge.read(command)
         reason, record = found
+        special = read is not None and (read.remote != "origin" or bool(read.tag) or read.delete)
+        # (a delete, a tag, another remote: only where a model may be asked the user's words for
+        # it - else its card at once, as before, nothing more looked at)
+        if special and not self._day_eligible(ctx):
+            return None
         if (
             read is None
             or cwd not in ("", ".")
@@ -884,11 +889,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             if project is None or project.exec_location != "host":
                 return None
-        special = read.remote != "origin" or bool(read.tag) or read.delete
-        # (a delete, a tag, another remote: only where a model may be asked the user's words for
-        # it - else its card at once, as before, nothing of the repository read)
-        if special and not self._day_eligible(ctx):
-            return None
         start = (self._git_at.get(ctx.run_id) or {}).get("push")
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
