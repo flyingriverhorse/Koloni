@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { useApp } from '../state/store'
-import { type Range, sentRanges, shifted, typedInput } from './pastedMarks'
+import { lf, type Range, sentRanges, shifted, typedInput } from './pastedMarks'
 
 // The page's half of one fixture the server's test cuts too (tests/test_pasted_words.py).
 const FIXTURE = JSON.parse(
@@ -12,8 +12,8 @@ test.each(FIXTURE.cases)('the page sends what was pasted in code points: $note',
   let value = ''
   let marks: Range[] = []
   for (const [typed, next] of steps) {
-    marks = shifted(value, next, marks, !typed)
-    value = next
+    marks = shifted(value, lf(next), marks, !typed) // (as the box keeps it: `setDraft`)
+    value = lf(next)
   }
   expect(value.trim()).toBe(content)
   expect(sentRanges(value, marks)).toEqual(pasted)

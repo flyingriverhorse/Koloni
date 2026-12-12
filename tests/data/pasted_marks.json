@@ -1,5 +1,5 @@
 {
- "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false); the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it, leaving `typed`: the lines that hold no pasted character (a line that mixes typed and pasted goes whole).",
+ "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false), CRLF and a lone CR made LF as the box makes them; the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it, leaving `typed`: the lines that hold no pasted character (a line that mixes typed and pasted goes whole).",
  "cases": [
   {
    "note": "an emoji and a Turkish dotted I typed before the paste, the box trimmed as sent",
@@ -177,6 +177,54 @@
     "The build is green now."
    ],
    "typed": "\nPush it."
+  },
+  {
+   "note": "a CRLF typed: the box keeps LF, as the server measures it",
+   "steps": [
+    [
+     true,
+     "Push it.\r\n"
+    ],
+    [
+     false,
+     "Push it.\r\nLOG"
+    ]
+   ],
+   "content": "Push it.\nLOG",
+   "pasted": [
+    [
+     9,
+     12
+    ]
+   ],
+   "pieces": [
+    "LOG"
+   ],
+   "typed": "Push it.\n"
+  },
+  {
+   "note": "a lone CR typed: the box keeps LF, as the server measures it",
+   "steps": [
+    [
+     true,
+     "ok\r"
+    ],
+    [
+     false,
+     "ok\rpush it"
+    ]
+   ],
+   "content": "ok\npush it",
+   "pasted": [
+    [
+     3,
+     10
+    ]
+   ],
+   "pieces": [
+    "push it"
+   ],
+   "typed": "ok\n"
   }
  ]
 }

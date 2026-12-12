@@ -1121,7 +1121,11 @@ def test_a_delete_a_tag_and_another_remote_go_as_named_by_your_sentence(
     pid, cid, run_id = go(client, pushed, words)
     if row:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert ran["status"] == "exited" and executor.started[0][0] == line, ran
+        assert ran["status"] == "exited", ran
+        # (a delete runs with the tip it looked at as git's expected old value: moved, refused)
+        tip = git(pushed, "rev-parse", BRANCH)
+        leased = f"git push --force-with-lease=old:{tip} origin --delete old"
+        assert executor.started[0][0] == (leased if "--delete" in line else line), executor.started
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (found,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -1154,6 +1158,17 @@ def approved_remotes(client, pid):
         return session.get_one(Project, pid).push_remotes
 
 
+def unseen_of(name, url):
+    """What the card of a push to a remote no Run approved says, its address's mark in."""
+    mark = push_judge.address_id(url)[: risk_judge_mixin.MARK]
+    return risk_judge_mixin.UNSEEN_REMOTE.format(remote=name, url=url, mark=mark)
+
+
+def pair_of(name, url):
+    """The pair a Run on that card keeps: the name, the address as shown, its whole digest."""
+    return [name, url, push_judge.address_id(url)]
+
+
 def test_a_push_to_another_remote_goes_on_your_word_only_where_you_ran_one_there(
     measured,  # noqa: F811
     day_on,
@@ -1169,18 +1184,24 @@ def test_a_push_to_another_remote_goes_on_your_word_only_where_you_ran_one_there
     line, words = f"git push upstream {BRANCH}", f"Push {BRANCH} to upstream."
     client, _lead, judged, executor = measured(
         [cmd(line), text("x"), cmd(line), text("y")],
-        # (the risk judge is asked in the first turn only: its "fine" on this line is kept)
+        # (the first turn's card names the address before any judge is asked: the risk judge and
+        # the day's question are both asked in the second turn)
         [said("fine"), day("yes", words, named=["remote"])],
         [Script([]), Script([])],
     )
     pid, cid, run_id = go(client, pushed, words)
     asked = proposed(client, cid)
-    unseen = risk_judge_mixin.UNSEEN_REMOTE.format(remote="upstream", url=str(upstream))
-    assert unseen in card_says(client, cid, asked) and asked_of(judged)[1] == []
+    assert unseen_of("upstream", str(upstream)) in card_says(client, cid, asked)
+    assert asked_of(judged) == ([], [])
+    # (at most `MOST_REMOTES` pairs a project keeps: the oldest go)
+    older = [[f"r{at}", f"https://h/{at}.git", f"{at:064x}"] for at in range(50)]
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).push_remotes = older
+        session.commit()
     sent = client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN)
     assert sent.status_code == 200, sent.text
     wait_run(client, cid, run_id, 30)
-    assert approved_remotes(client, pid) == [["upstream", str(upstream)]]
+    assert approved_remotes(client, pid) == [*older[1:], pair_of("upstream", str(upstream))]
     body = {"content": words, "pasted": []}
     again = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN).json()
     (_first, ran) = wait_run(client, cid, again["run"]["id"], 30)["commands"]
@@ -1207,14 +1228,14 @@ def test_a_remote_pointed_elsewhere_since_your_run_is_its_card_again(
     pid, cid, run_id = go(client, pushed, "Hello.")
     wait_run(client, cid, run_id, 30)
     with client.app.state.session_factory() as session:
-        session.get_one(Project, pid).push_remotes = [["upstream", str(upstream)]]
+        session.get_one(Project, pid).push_remotes = [pair_of("upstream", str(upstream))]
         session.commit()
     body = {"content": words, "pasted": []}
     sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
     assert sent.status_code == 201, sent.text
     asked = proposed(client, cid)
-    unseen = risk_judge_mixin.UNSEEN_REMOTE.format(remote="upstream", url=str(elsewhere))
-    assert unseen in card_says(client, cid, asked) and executor.started == []
+    assert unseen_of("upstream", str(elsewhere)) in card_says(client, cid, asked)
+    assert executor.started == []
 
 
 @pytest.mark.parametrize("measured_day", [True, False], ids=["day on", "set empty"])
@@ -1244,13 +1265,12 @@ def test_the_git_tool_s_push_to_another_remote_goes_the_typed_push_s_door(
     if measured_day:
         # (no Run there yet: its card names the address; your Run pushes and keeps the pair)
         asked = proposed(client, cid)
-        unseen = risk_judge_mixin.UNSEEN_REMOTE.format(remote="upstream", url=str(upstream))
-        assert unseen in card_says(client, cid, asked), card_says(client, cid, asked)
+        assert unseen_of("upstream", str(upstream)) in card_says(client, cid, asked)
         sent = client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN)
         assert sent.status_code == 200, sent.text
         wait_run(client, cid, run_id, 30)
         assert git(upstream, "rev-parse", BRANCH) == head
-        assert approved_remotes(client, pid) == [["upstream", str(upstream)]]
+        assert approved_remotes(client, pid) == [pair_of("upstream", str(upstream))]
     else:
         asked = card(client, cid)
         assert asked["command"] == f"git push upstream {BRANCH}" and judged.calls == [], asked

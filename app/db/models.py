@@ -91,7 +91,7 @@ class Project(Base):
     # The Scout's proposals turned down, and how notes went by themselves: unused since 0.1.14.
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
     last_auto: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # [name, address] of each remote but origin a push card the user ran showed (`push_remotes`).
+    # [name, address shown, its digest] of each other remote a push card the user ran showed.
     push_remotes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The other projects of this KOLONİ whose memory and earlier turns `recall` also
     # looks in, read only (`memory.linked`); ids. Nothing of theirs is given at a start.

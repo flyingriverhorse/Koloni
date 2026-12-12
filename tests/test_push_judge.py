@@ -1053,10 +1053,19 @@ def test_a_delete_a_tag_and_another_remote_are_looked_at_as_facts(pushed):
     assert (seen["remote"], seen["url"], seen["commits"]) == ("upstream", str(upstream), ["login"])
 
 
-def test_a_remote_s_address_is_shown_with_no_password_or_token(pushed):
-    token = "https://me:ghp_abc123@example.com/r.git"
-    assert push_judge._shown(token) == "https://example.com/r.git"
-    assert push_judge._shown("git@example.com:r.git") == "git@example.com:r.git"
+def test_a_remote_s_address_is_shown_with_no_secret_and_compared_whole():
+    # (the review of 12 Dec: shown and kept, a password or a token is hidden - never a user name;
+    # compared, the address whole: two users' `~/repo` are two addresses)
+    shown, hid = push_judge._shown, push_judge.HIDDEN
+    assert shown("https://me:ghp_abc123@example.com/r.git") == f"https://me:{hid}@example.com/r.git"
+    assert shown("https://ghp_abc123@example.com/r.git") == f"https://{hid}@example.com/r.git"
+    assert shown("https://example.com/r.git?token=abc") == f"https://example.com/r.git?{hid}"
+    assert shown("ssh://me@example.com/~/repo") == "ssh://me@example.com/~/repo"
+    assert shown("git@example.com:r.git") == "git@example.com:r.git"
+    ids = {push_judge.address_id(one) for one in ("ssh://a@h/~/repo", "ssh://b@h/~/repo")}
+    assert len(ids) == 2
+    kept = push_judge.address_id("https://me:ghp_abc123@example.com/r.git")
+    assert "ghp_abc123" not in kept and len(kept) == 64
 
 
 def test_a_delete_of_a_branch_the_remote_does_not_hold_is_its_card(pushed):
@@ -1112,6 +1121,38 @@ def test_a_delete_of_any_remote_s_default_branch_is_its_card(pushed):
     start = at_start(pushed)
     for line in ("git push upstream --delete develop", "git push upstream --delete main"):
         assert "deletes main" in push_judge.refused_special(pushed, special(line), start, []), line
+    # (whatever the remote's HEAD names - `release` on a third remote; one it names none of: a card)
+    third = bare(pushed.parent / "third.git", "release")
+    git(pushed, "remote", "add", "third", str(third))
+    git(pushed, "push", "-q", "third", "main:release", f"{BRANCH}:other")
+    git(pushed, "fetch", "-q", "third")
+    start = at_start(pushed)
+    assert "deletes main" in push_judge.refused_special(
+        pushed, special("git push third --delete release"), start, []
+    )
+    git(third, "symbolic-ref", "HEAD", "refs/heads/gone")
+    said = push_judge.refused_special(pushed, special("git push third --delete other"), start, [])
+    assert said == "the remote does not say its default branch", said
+
+
+def test_a_delete_on_your_word_is_sent_with_the_tip_looked_at(pushed):
+    # (git's own expected old value: a tip moved between the look and the delete is refused)
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
+    seen: dict = {}
+    read = special("git push origin --delete old")
+    assert push_judge.refused_special(pushed, read, at_start(pushed), [], seen) == ""
+    tip = git(pushed, "rev-parse", BRANCH)
+    record = {"verdict": "fine", "push": seen}
+    line = push_judge.leased("git push origin --delete old", record)
+    assert line == f"git push --force-with-lease=old:{tip} origin --delete old"
+    assert push_judge.leased(
+        "git push origin --delete old", {"verdict": "risky", "push": seen}
+    ) == ("git push origin --delete old")
+    commit(pushed, "late.py", "x = 2\n", "a teammate's, after the look")
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
+    moved = subprocess.run(line.split(), cwd=pushed, capture_output=True, text=True)
+    assert moved.returncode != 0 and "stale info" in moved.stderr, moved.stderr
+    assert "old" in git(pushed.parent / "origin.git", "branch", "--list", "old")
 
 
 def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):

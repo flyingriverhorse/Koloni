@@ -107,7 +107,7 @@ import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
-import { movedDraft, type Range, shifted } from '../chat/pastedMarks'
+import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -737,8 +737,9 @@ export const useApp = create<AppStore>()((set, get) => {
 
     setDraft(key, text, typed = false) {
       set(s => {
-        const marks = shifted(s.drafts[key] ?? '', text, s.pastes[key] ?? [], !typed)
-        return { drafts: { ...s.drafts, [key]: text }, pastes: { ...s.pastes, [key]: marks } }
+        const value = lf(text) // (the line breaks the server measures: `pastedMarks.lf`)
+        const marks = shifted(s.drafts[key] ?? '', value, s.pastes[key] ?? [], !typed)
+        return { drafts: { ...s.drafts, [key]: value }, pastes: { ...s.pastes, [key]: marks } }
       })
     },
 

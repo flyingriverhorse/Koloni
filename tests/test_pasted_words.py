@@ -159,6 +159,13 @@ def test_marks_from_no_page_are_not_kept(make_client, project_dir):
         ("Don't push A - push B instead.", [[11, 12], [20, 21]], "", [None]),
         ("LOG line\nPush it.", [[0, 8]], "\nPush it.", ["LOG line"]),
         ("Fix it.\nLOG\nmore LOG\nPush it.", [[8, 20]], "Fix it.\n\n\nPush it.", ["LOG\nmore LOG"]),
+        # (a line is what every reader calls one: CRLF, CR, VT, FF, NEL, U+2028, U+2029)
+        ("Push it.\r\nLOG", [[10, 13]], "Push it.\n", ["LOG"]),
+        ("Push it.\rLOG", [[9, 12]], "Push it.\n", ["LOG"]),
+        ("LOG\u2028Push it.", [[0, 3]], "\nPush it.", ["LOG"]),
+        ("LOG\u2029Push it.\x0bok\x0cok\x85ok", [[0, 3]], "\nPush it.\nok\nok\nok", ["LOG"]),
+        # (a pasted line break alone marks both lines it parts)
+        ("Push it.\nok", [[8, 9]], "\n", ["Push it.\nok"]),
     ],
 )
 def test_a_line_that_mixes_typed_and_pasted_is_pasted_whole(text, marked, typed, pieces):

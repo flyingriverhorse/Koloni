@@ -93,9 +93,14 @@ NOT_ASKED = "it could not be asked: {why}"
 WORDS_MOVED_PUSH = "your words changed while KOLONİ read them for this push"
 # A push to another remote whose address no card the user ran showed (`_remote_seen`), on its card.
 UNSEEN_REMOTE = (
-    'It goes to the remote "{remote}" at {url} - a push there goes on your word only once you '
-    "have run one on its card."
+    'It goes to the remote "{remote}" at {url} (address {mark}) - a push there goes on your word '
+    "only once you have run one on its card."
 )
+# A Run on it finds the pair it showed by this; a project keeps 50 pairs; its digest's characters.
+UNSEEN_MARK = re.compile(
+    r'It goes to the remote "(?P<remote>[^"]+)" at .* \(address (?P<mark>\w+)\)'
+)
+MOST_REMOTES, MARK = 50, 12
 # ...and said once a turn in the chat, as such cards may come one after another.
 NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
@@ -896,7 +901,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             if project is None or project.exec_location != "host":
                 return None
-            approved = list(project.push_remotes or [])
+            # (read for another remote's push alone: with no model for your words, none is)
+            approved = list(project.push_remotes or []) if special else []
         start = (self._git_at.get(ctx.run_id) or {}).get("push")
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
@@ -922,33 +928,36 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
             return None
-        return self._remote_seen(ctx, command, seen, approved) if special else seen
+        return self._remote_seen(ctx, seen, approved) if special else seen
 
-    def _remote_seen(
-        self: "AgentRunner", ctx: Ctx, command: str, seen: dict, approved: list
-    ) -> dict:
-        """A push `push_judge.special` reads, to another remote (`_push_takes`): as looked at
-        where the user ran a card that showed this very pair - the remote's name and its address
-        as git resolves it, compared whole (`Project.push_remotes`: trust on first use) - else
-        {"unseen": the pair}, its card naming it, the pair kept for the user's Run on it
-        (`_remote_approved`). Origin: as looked at."""
-        pair = [seen["remote"], seen["url"]]
-        if seen["remote"] == "origin" or pair in approved:
+    def _remote_seen(self: "AgentRunner", ctx: Ctx, seen: dict, approved: list) -> dict:
+        """A push to another remote (`_push_takes`): as looked at where the user ran a card that
+        showed this pair - its name, its address whole (`Project.push_remotes`: trust on first
+        use) -, else {"unseen": the pair}, kept for a Run on its card (`_remote_approved`)."""
+        name, url, whole = seen["remote"], seen["url"], seen["address"]
+        if name == "origin" or any(one[0] == name and one[-1] == whole for one in approved):
             return seen
+        # (the card names the address and carries its own mark of it: a Run binds to that card)
+        mark = whole[:MARK]
         held = self._git_at.get(ctx.run_id)
         if isinstance(held, dict):
-            held.setdefault("remotes_asked", {})[command.strip()] = pair
-        return {"unseen": {"remote": pair[0], "url": pair[1]}}
+            held.setdefault("remotes_asked", {})[(name, mark)] = [name, url, whole]
+        return {"unseen": {"remote": name, "url": url, "mark": mark}}
 
     def _remote_approved(self: "AgentRunner", session, row: Command, project_id: str) -> None:
-        """The user's Run on a card that named another remote's address (`_remote_seen`): that
-        pair kept for the project - a later push there may go on their word. Not committed."""
+        """The user's Run on a card that named another remote's address (`_remote_seen`): the pair
+        that very card showed (its own words' mark, `UNSEEN_MARK`) kept, the newest `MOST_REMOTES`;
+        a later push there may go on their word. Not committed."""
+        asked_on = session.get(ToolCall, row.tool_call_id) if row.tool_call_id else None
+        shown = UNSEEN_MARK.search((asked_on.why_asked or "") if asked_on else "")
         held = self._git_at.get(row.run_id)
         asked = held.get("remotes_asked", {}) if isinstance(held, dict) else {}
-        pair = asked.pop(row.command.strip(), None)
+        pair = asked.get((shown["remote"], shown["mark"])) if shown else None
         project = session.get(Project, project_id)
-        if pair is not None and project is not None and pair not in project.push_remotes:
-            project.push_remotes = [*project.push_remotes, pair]
+        if pair is None or project is None:
+            return
+        kept = [one for one in project.push_remotes if one[0] != pair[0] or one[-1] != pair[-1]]
+        project.push_remotes = [*kept, pair][-MOST_REMOTES:]
 
     async def _push_goes(
         self: "AgentRunner",
@@ -978,7 +987,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
             log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
             return why, found[1]
         again = await self._push_takes(ctx, command, cwd, root, found, known, remote=True)
-        sent = ("branch", "tip", "force", "main", "remote", "url", "to", "tag", "delete", "sends")
+        sent = (
+            "branch",
+            "tip",
+            "force",
+            "main",
+            "remote",
+            "address",
+            "to",
+            "tag",
+            "delete",
+            "sends",
+        )
         if again is None or any(again.get(one) != pushed.get(one) for one in sent):
             return found
         # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own start

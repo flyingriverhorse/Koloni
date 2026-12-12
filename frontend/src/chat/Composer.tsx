@@ -209,6 +209,8 @@ export function Composer({
   // A paste's text comes as the next change of the box - from the fence below as typing is (`pastedMarks`).
   const pasting = useRef(false)
   // Read aloud while the user dictated (`Dictate`): from then on, what is dictated counts as pasted.
+  // shortcut: looked at as dictation starts and as each piece is heard - a reading that plays and ends wholly between two
+  // pieces is not seen; follow `useVoice`'s `speaking` through the dictation if that bites.
   const heard = useRef(false)
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {

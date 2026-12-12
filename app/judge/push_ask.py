@@ -186,23 +186,39 @@ def ranges(source: str, given: object) -> list[list[int]] | None:
     return [one for one in kept if one[0] < one[1]]
 
 
+# What ends a line for `cut`, as every reader calls one: CRLF, LF, CR, VT, FF, NEL, U+2028, U+2029.
+LINE_BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x85\u2028\u2029]")
+
+
 def cut(text: str, pasted: Sequence[Sequence[int]]) -> tuple[str, list[str]]:
     """`text` (`Message.typed`) as the question may quote it: each line that holds no pasted
-    character (`ranges`'), every other line empty - a typed piece that shares its line with a
-    paste is no whole sentence of theirs ("Push it" + a pasted " once Ali approves"), and a typed
-    line never joins a pasted one -, and the lines taken out, each run of them one piece (words
-    that can only take an ask back: `push_words.take_back_words`)."""
-    kept, pieces, at, run = [], [], 0, []
-    for line in text.split("\n"):
-        end = at + len(line)
-        if any(start < end and stop > at for start, stop in pasted):
-            kept.append("")
+    character (`ranges`'), every other line empty, joined by LF - a typed piece that shares its
+    line with a paste is no whole sentence of theirs ("Push it" + a pasted " once Ali approves"),
+    a typed line never joins a pasted one, and a pasted line break marks both lines it parts -,
+    and the lines taken out, each run of them one piece (words that can only take an ask back:
+    `push_words.take_back_words`)."""
+    starts, ends, breaks = [0], [], []
+    for found in LINE_BREAK.finditer(text):
+        ends.append(found.start())
+        starts.append(found.end())
+        breaks.append(found.span())
+    ends.append(len(text))
+    hit = [
+        any(a < end and b > start for a, b in pasted)
+        for start, end in zip(starts, ends, strict=True)
+    ]
+    for at, (start, end) in enumerate(breaks):
+        if any(a < end and b > start for a, b in pasted):
+            hit[at] = hit[at + 1] = True
+    lines = [text[start:end] for start, end in zip(starts, ends, strict=True)]
+    kept, pieces, run = [], [], []
+    for line, marked in zip(lines, hit, strict=True):
+        kept.append("" if marked else line)
+        if marked:
             run.append(line)
-        else:
-            kept.append(line)
-            pieces += ["\n".join(run)] if run else []
+        elif run:
+            pieces.append("\n".join(run))
             run = []
-        at = end + 1
     return "\n".join(kept), [*pieces, *(["\n".join(run)] if run else [])]
 
 

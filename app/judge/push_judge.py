@@ -23,6 +23,7 @@ from urllib.parse import urlsplit, urlunsplit
 from app import git
 from app.executors import host
 from app.judge.risk_judge import _PLAIN
+from app.llm import raw
 from app.nights.away_branch import config_digest
 from app.shell.read_edges import chained
 
@@ -309,7 +310,7 @@ def refused_special(
         why = (
             _sends(root, exe, url, ref, sends, start["default"], needles, push.force, sent)
             if remote and sends
-            else _deleted(root, exe, url, push)
+            else _deleted(root, exe, url, push, sent)
             if remote and push.delete
             else ""
         )
@@ -318,6 +319,7 @@ def refused_special(
         return str(exc) or "git did not answer"
     if not why and seen is not None:
         seen.update(root=str(root), branch=head, tip=tip, remote=push.remote, url=_shown(url))
+        seen.update(address=address_id(url), lease=sent.get("lease", ""))
         seen.update(to=push.word or push.tag, tag=push.tag, delete=push.delete, sends=sends)
         seen.update(force=push.force, main=push.word.casefold() in held)
         seen.update(commits=sent.get("commits", []))
@@ -358,20 +360,37 @@ def _special_sends(
     return sends
 
 
-def _deleted(root: Path, exe: str, url: str, push: Push) -> str:
+def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
     """Why a delete stays a card by what the remote itself says, "" for none: no branch of that
-    name there (`--delete x` deletes whatever ref of its x matches), its default branch, or a
-    commit at its tip this repository never fetched (`NOT_FETCHED`: another's work lost unseen) -
-    held where this repository's own ref of it is that commit, or a branch here holds it."""
+    name there (`--delete x` deletes whatever ref of its x matches), no default branch it names,
+    or that one (whatever its name: `release` too), or a commit at its tip this repository never
+    fetched (`NOT_FETCHED`: another's work lost unseen) - held where this repository's own ref of
+    it is that commit, or a branch here holds it. Where none, `sent` gets that tip as the delete's
+    expected old value (`leased`)."""
     listed, _here, head = _origin(root, exe, url)
     tip = listed.get(push.word)
     if tip is None:
         return "the remote holds no branch of that name"
-    if head.casefold() == push.word.casefold():
-        return DELETES_MAIN
-    if _ref_sha(root, exe, f"refs/remotes/{push.remote}/{push.word}") == tip:
-        return ""
-    return "" if _ref_names(root, exe, "refs/heads/", tip) else NOT_FETCHED
+    if not head or head.casefold() == push.word.casefold():
+        return DELETES_MAIN if head else "the remote does not say its default branch"
+    mine = _ref_sha(root, exe, f"refs/remotes/{push.remote}/{push.word}") == tip
+    if not (mine or _ref_names(root, exe, "refs/heads/", tip)):
+        return NOT_FETCHED
+    sent["lease"] = tip
+    return ""
+
+
+def leased(line: str, judgement: dict | None) -> str:
+    """The line a delete that goes on your word runs (`CommandRunner`): with the tip the look saw
+    as git's expected old value (`git push --force-with-lease=<b>:<tip> <remote> --delete <b>`) -
+    a tip moved since is refused by git, never deleted unseen. Any other line as it is."""
+    record = judgement or {}
+    found = record.get("push")
+    push: dict = found if isinstance(found, dict) else {}
+    if not (record.get("verdict") == "fine" and push.get("delete") and push.get("lease")):
+        return line
+    branch, remote = push["to"], push["remote"]
+    return f"git push --force-with-lease={branch}:{push['lease']} {remote} --delete {branch}"
 
 
 def _ref_names(root: Path, exe: str, prefix: str, holding: str = "") -> list[str]:
@@ -408,13 +427,32 @@ def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start
     return ""
 
 
+# What stands in a shown address for a password, a token or a query's values (`_shown`).
+HIDDEN = "***"
+
+
 def _shown(url: str) -> str:
-    """A remote's address as the question and the record show it: a user name and password or a
-    token before its host taken off (`https://user:token@host/r.git`)."""
+    """A remote's address as the question, the card and the record show it: a password, or a
+    token in the user's place (`https://ghp_…@host`), and a query, replaced by `HIDDEN` - a
+    user name, an scp-style one (`me@host:repo`) too, kept; masked as KOLONİ masks a secret it
+    knows (`raw.hidden`: a token in the path). Compared never by this: `address_id`."""
+    if "://" not in url:  # (a path, `C:\\x` too, or scp's `user@host:repo`: as it is)
+        return raw.hidden(url)
     parts = urlsplit(url)
     if parts.scheme and "@" in parts.netloc:
-        return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]))
-    return url
+        user, _at, host = parts.netloc.rpartition("@")
+        name, colon, _password = user.partition(":")
+        user = f"{name}:{HIDDEN}" if colon else HIDDEN if parts.scheme.startswith("http") else name
+        parts = parts._replace(netloc=f"{user}@{host}")
+    if parts.query:
+        parts = parts._replace(query=HIDDEN)
+    return raw.hidden(urlunsplit(parts))
+
+
+def address_id(url: str) -> str:
+    """Which address a push goes to, whole - its user, password or token in - as a digest: what
+    an approved pair is compared and kept by (`Project.push_remotes`), no secret in it."""
+    return hashlib.sha256(url.encode()).hexdigest()
 
 
 def _tag_commit(root: Path, exe: str, tag: str, needles: list[bytes]) -> str:
