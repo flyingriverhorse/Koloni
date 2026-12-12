@@ -1308,6 +1308,8 @@ class ProofMixin:
         ):
             # (a turn that changed nothing at all - what still failed, said again)
             return self._still_failing(session, run_id) if lead and project and not found else []
+        if self._living.get(run_id):  # (no end check on a project half done: `_loop_steps`)
+            return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK)]
         waiting = self._waiting_rows(session, found)
         # (What the gate used where it ran: the recipe's row may have run again since.)
         checks = (

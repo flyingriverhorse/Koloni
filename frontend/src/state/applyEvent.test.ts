@@ -184,6 +184,15 @@ test('a finished run leaves its agent that works on thinking - not its Orchestra
   expect(s.thinkingRunId).toBeNull()
 })
 
+test('an agent that ends thinks no more: one stopped after its answer, which no turn ends', () => {
+  let s = { ...applyEvent(base(), 1, 'run.started', run), agents: [agentOf('coder', 1)] }
+  s = applyEvent(s, null, 'run.thinking', { run_id: 'r', agent_id: 'coder' })
+  s = applyEvent(s, 2, 'agent.updated', { ...agentOf('coder', 1), status: 'waiting' })
+  expect(s.thinkingAgents).toEqual(['coder'])
+  s = applyEvent(s, 3, 'agent.updated', { ...agentOf('coder', 1), status: 'cancelled' })
+  expect(s.thinkingAgents).toEqual([])
+})
+
 test('activeRun is the running run; a queued run is not active', () => {
   let s = applyEvent(base(), 1, 'run.started', run)
   s = applyEvent(s, 2, 'run.started', { ...run, id: 'q', status: 'queued' })

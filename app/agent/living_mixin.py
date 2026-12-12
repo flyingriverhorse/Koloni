@@ -19,9 +19,10 @@ from sqlalchemy.orm import aliased
 
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import TERMINAL, Ctx
+from app.agent.merge import _recover_agents
 from app.db.models import Agent, Message, Run
 from app.memory import earlier
-from app.shapes.serialize import message_out
+from app.shapes.serialize import agent_out, message_out
 from app.teams import team_requests
 
 if TYPE_CHECKING:
@@ -152,6 +153,25 @@ class LivingMixin:
         if ending:
             await self._stopped_later(ending)
 
+    def settle_left(self: "AgentRunner", *where) -> int:
+        """Agents on record at work whose turn ended and whom nothing of KOLONİ works any more
+        (a turn settled with no task left, `runs.stop`): ended as a restart ends them
+        (`merge._recover_agents`), of those `where` picks. How many."""
+        with self._factory() as session:
+            found = _recover_agents(
+                session,
+                Agent.id.not_in(list(self._ctxs)),
+                Agent.run_id.in_(select(Run.id).where(Run.status.in_(TERMINAL))),
+                *where,
+            )
+            session.commit()
+            told = [
+                (session.get_one(Run, one.run_id).conversation_id, agent_out(one)) for one in found
+            ]
+        for cid, payload in told:
+            self.bus.emit(cid, payload["run_id"], "agent.updated", payload)
+        return len(told)
+
     def _over_living(self: "AgentRunner", run_id: str, why: str | int) -> None:
         """`_over_budget`'s part: the turn's limit or its canary stops its agents that outlived
         its answer too - KOLONİ's stop, failed with why."""
@@ -185,6 +205,9 @@ class LivingMixin:
                         Run.conversation_id == ctx.cid,
                         Run.id != ctx.run_id,
                         Run.status.in_(TERMINAL),
+                        or_(Run.by_user, Run.woken),  # (a plain chat answer's: never a job's,
+                        Run.task_id.is_(None),  # a To-do task's, a plan's or its work's)
+                        Run.plan_turn.is_(False),
                         Agent.depth == 0,
                         or_(
                             Message.created_at > Run.ended_at,
@@ -222,7 +245,7 @@ class LivingMixin:
         mine = [
             a
             for a, known in self._ctxs.items()
-            if known.run_id == run_id and not (living and known.depth)
+            if known.run_id == run_id and not (living and self._lives_on(a))
         ]
         for agent_id in mine:
             # A working copy still there is thrown away: nothing of it is taken.

@@ -224,6 +224,13 @@ function finished(state: ConvState, run: Run): ConvState {
   }
 }
 
+/** An agent's record changed: one that ended thinks no more - one stopped after its answer, which no turn's end clears. */
+function updated(state: ConvState, agent: Agent): ConvState {
+  const agents = upsert(state.agents, agent)
+  if (AT_WORK.has(agent.status) || agent.status === 'proposed') return { ...state, agents }
+  return { ...state, agents, thinkingAgents: without(state.thinkingAgents, agent.id) }
+}
+
 /** A turn started, went on, ended; its model thinks. */
 function runEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
@@ -260,7 +267,7 @@ function agentEvent(state: ConvState, id: number | null, type: string, payload: 
   switch (type) {
     case 'agent.created':
     case 'agent.updated':
-      return { ...state, agents: upsert(state.agents, payload as Agent) }
+      return updated(state, payload as Agent)
     case 'channel.created':
       return { ...state, channelMessages: upsert(state.channelMessages, payload as ChannelMessage) }
     case 'discussion.created':

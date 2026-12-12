@@ -146,6 +146,7 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
     waits = asyncio.gather(*(runner.wait(run_id) for run_id in ids), runner.stop_living())
     with contextlib.suppress(TimeoutError):
         await asyncio.wait_for(asyncio.shield(waits), WAIT_SECONDS)
+    runner.settle_left()  # (one on record at work that nothing works any more: ended)
     return _state(session)
 
 

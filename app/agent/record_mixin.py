@@ -111,6 +111,8 @@ class RecordMixin:
                 .where(ToolCall.id.in_(only) if only is not None else true())
                 .order_by(ToolCall.seq)
             ).all()
+            if agent_id is None:  # (the run's: not one that outlives its answer, `_outlives`)
+                open_calls = [c for c in open_calls if not self._lives_on(c.agent_id or "")]
             asked = [c for c in open_calls if c.name in asks_open.QUESTIONS]
             answered = asks_open.heard(session, asked)  # (before their records change)
             for call in open_calls:

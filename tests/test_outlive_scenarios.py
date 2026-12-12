@@ -330,3 +330,162 @@ def test_a_restart_closes_the_living_agent(client):
     with factory() as session:
         assert session.get_one(Agent, coder.id).status == "interrupted"
         assert session.get_one(Run, mine).status == "completed"  # (its answer as it ended)
+
+
+def test_a_report_as_the_answer_ends_is_read_in_one_step_more(make_client, wait_run, project_dir):
+    hold, gate = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                hold.step(text("Coder is at work on it")),
+                text("A is done, here it is"),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    gate.release()  # (it ends while its Orchestrator gives what would be its last answer)
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    hold.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(model.calls_of["Lead"]) == 3 and said_in(model.calls_of["Lead"][2], "A done") == 1
+    gone(client, run_id)
+
+
+SECRET = "s3cr3t-value-9f2"
+
+
+def test_the_secrets_given_in_its_answer_stay_masked_after_it(make_client, wait_run, project_dir):
+    hold, gate = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), hold.step(text("Coder is at work on it"))],
+            "Coder": [gate.step(text(f"A done; the key read {SECRET}"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    runner = client.app.state.runner
+    # (as a card gives one in the answer, and its canary is planted - by hand: those flows are
+    # theirs; what is asked here is how long the values live)
+    runner._secrets_given.setdefault(run_id, {})["DEPLOY_KEY"] = SECRET
+    runner._canaries[run_id] = "canary-7d1e-planted"
+    hold.release()
+    snap = wait_run(client, cid, run_id)
+    assert statuses(snap) == {"Lead": "completed", "Coder": "running"}
+    spelled = runner.given_spellings(run_id)
+    assert SECRET in spelled and "canary-7d1e-planted" in spelled
+    assert runner.commands.secrets(run_id)["DEPLOY_KEY"] == SECRET
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    assert runner.given_spellings(run_id) == []
+    assert "DEPLOY_KEY" not in runner.commands.secrets(run_id)
+    with client.app.state.session_factory() as session:
+        (note,) = [
+            one.content
+            for one in session.query(Message).filter(Message.role == "agent").all()
+            if "A done" in one.content
+        ]
+    assert SECRET not in note, note  # (its report, after its answer: masked as in it)
+
+
+def test_a_living_coders_command_card_waits_after_its_answer(make_client, wait_run, project_dir):
+    from tests.test_agent_commands import cmd
+
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [cmd("rm -rf build", id="k9"), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="ask")
+    coder = coder_of(until(client, cid, lambda s: statuses(s).get("Coder") == "proposed"))
+    opened = client.post(f"/api/agents/{coder['id']}/approve", headers=ORIGIN)
+    assert opened.status_code < 300, opened.text
+    snap = until(
+        client,
+        cid,
+        lambda s: (
+            s["runs"][0]["status"] in ("completed", "failed")
+            and any(c["status"] == "proposed" for c in s["commands"])
+        ),
+        timeout=20,
+    )
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
+    (asked,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
+    assert asked["status"] in ("pending", "running")  # (its answer's end cut nothing of it)
+    rejected = client.post(f"/api/commands/{card['id']}/reject", headers=ORIGIN)
+    assert rejected.json()["status"] == "rejected"
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+
+
+def test_recall_finds_a_late_report(make_client, wait_run, project_dir):
+    from sqlalchemy import text as sql
+
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir)
+    factory = client.app.state.session_factory
+    said = sql("SELECT said FROM said_in_turns WHERE run_id = :run")
+    with factory() as session:
+        assert session.execute(said, {"run": run_id}).all() == []  # (indexed once: at its end)
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    with factory() as session:
+        found = [row[0] for row in session.execute(said, {"run": run_id})]
+    assert any("A done" in one for one in found), found
+
+
+def test_a_todo_turns_leftover_note_is_not_adopted(client):
+    runner = client.app.state.runner
+    factory = client.app.state.session_factory
+    with factory() as session:
+        cid = _chat(session)
+        mine, todo, now_run = _turns(session, cid, ["you", "todo", "you"])
+        notes = {}
+        for run_id in (mine, todo):
+            session.get_one(Run, run_id).ended_at = now() - timedelta(seconds=5)
+            lead, coder = _agent(session, run_id, depth=0), _agent(session, run_id)
+            note = Message(
+                conversation_id=cid,
+                run_id=run_id,
+                agent_id=lead.id,
+                from_agent_id=coder.id,
+                role="agent",
+                content=f"report of {run_id}",
+            )
+            session.add(note)
+            session.flush()
+            notes[run_id] = note.id
+        session.get_one(Run, now_run).status = "running"
+        new = _agent(session, now_run, depth=0).id
+        session.commit()
+    ctx = Ctx(
+        run_id=now_run, cid=cid, root=".", agent_id=new, role="Orchestrator", tools=(), depth=0
+    )
+    runner._adopt_notes(ctx)
+    with factory() as session:
+        assert session.get_one(Message, notes[mine]).run_id == now_run
+        assert session.get_one(Message, notes[todo]).run_id == todo  # (a To-do turn's: its own)
+
+
+def test_an_agent_left_at_work_with_nothing_working_it_is_ended_by_its_stop(client):
+    factory = client.app.state.session_factory
+    with factory() as session:
+        cid = _chat(session)
+        mine, other = _turns(session, cid, ["you", "you"])
+        left = _agent(session, mine, status="running")
+        also = _agent(session, other, status="waiting")
+        session.commit()
+    assert client.post(f"/api/agents/{left.id}/stop", headers=ORIGIN).status_code == 204
+    assert client.post("/api/hold", headers=ORIGIN).status_code == 200
+    with factory() as session:
+        assert session.get_one(Agent, left.id).status == "interrupted"
+        assert session.get_one(Agent, also.id).status == "interrupted"
+    assert client.get("/api/hold").json()["running"] == 0
+    assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200

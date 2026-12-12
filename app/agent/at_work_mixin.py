@@ -498,6 +498,8 @@ class AtWorkMixin:
             work is not None and (work.done() or work.cancelling())
         ):
             return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
+        if work is None and by is None and self.settle_left(Agent.id == agent_id):
+            return None  # (nothing of KOLONİ worked it any more: ended, as a restart ends it)
         if not mine:
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
@@ -1057,9 +1059,9 @@ class AtWorkMixin:
         (`_outlives`: its own Stop, Stop everything, its limit end it). Returns them, for
         `_stopped_later`."""
         kept, ending = [], []
-        living = self._living.get(run_id, set())
         for one in self._later_work.pop(run_id, []):
-            (ending if agent_id in (None, one[0]) and one[1] not in living else kept).append(one)
+            ends = agent_id in (None, one[0]) and not self._lives_on(one[1])
+            (ending if ends else kept).append(one)
         if kept:
             self._later_work[run_id] = kept
         for one in ending:

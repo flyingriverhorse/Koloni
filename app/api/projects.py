@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import announce, branch_held
-from app.agent.chain import busy_runs
+from app.agent.chain import busy_runs, outlived
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
 from app.checked import test_found
@@ -191,6 +191,11 @@ def make_git_start(project_id: str, request: Request, session: Session = Depends
     finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
     the first commit takes only the folder's own files into a new repository."""
     project = _project(session, project_id)
+    of_it = Run.conversation_id.in_(
+        select(Conversation.id).where(Conversation.project_id == project.id)
+    )
+    if why := outlived(session, of_it):
+        raise HTTPException(409, why)
     if session.scalar(
         select(Run.id)
         .join(Conversation, Conversation.id == Run.conversation_id)
