@@ -92,7 +92,8 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** An agent stopped at the end of the steps it was given (K-devam-butce): "stopped after the N steps it was given". */
+/** An agent stopped at the end of the steps it was given (K-devam-butce): "stopped after the N steps it was given" -
+ *  an old record's: no agent counts steps since 0.1.14. */
 export const atGivenSteps = (error: string | null) => error?.startsWith('stopped after the ') ?? false
 
 /** An agent's error is a step limit's: the app's, its role's ("stopped at its role's limit of N steps"), or its budget's. */
@@ -102,8 +103,8 @@ export const atAStepLimit = (error: string | null) =>
   atGivenSteps(error)
 
 /**
- * K-devam-butce: a kept card whose agent stopped at a step limit while its turn still runs: Continue gives it more
- * steps, and it goes on in its kept copy. (After the turn: a message to the Lead opens it again.)
+ * K-devam-butce: a kept card whose agent stopped at a step limit while its turn still runs. Since 0.1.14 no agent stops
+ * at one and the page offers no Continue: nothing calls this but MergeCard's tests (left for their slice to drop).
  */
 export const canContinue = (state: Pick<ConvState, 'agents' | 'runs'>, merge: Merge) => {
   const agent = state.agents.find(a => a.id === merge.agent_id)

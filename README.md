@@ -72,7 +72,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
   best goes on; where no score tells them apart, or an Evolve has no measure command, the built-in Judge
   reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
-  turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [Step limits](docs/agents/step-limits.md)
+  turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: **Send now** puts your message into the turn at work and the
   Orchestrator answers it there; it can open agents in the background and stop one; **Stop** on one
   agent stops it alone, its work kept for Take in. A line over the chat says who is at work, the

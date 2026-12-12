@@ -143,11 +143,10 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 : KOLONİ stopped while your message was queued, so it never reached the Orchestrator. Press **Send**
   under it to send it now, as your newest message.
 
-**"Stopped at its step limit."**
-: An agent used all its steps for this job. A sub-agent's limit is Settings › Limits and money ›
-  More limits › **Steps an agent may take**, with more for a coordinator's recipe. The Orchestrator has none unless
-  you set one on the **Lead** role. Send a message to go on, or split big work into smaller
-  messages. See [Step limits](agents/step-limits.md).
+**"Stopped at its step limit."** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
+: An agent of a chat from before 0.1.14 stopped at a step limit - none stops so since: the step limit is gone, and
+  such a card is a past record no one can answer. Send a message to go on with it. What holds an agent now is the
+  tokens and money you set, its loop guard and its clocks: see [What stops an agent](agents/step-limits.md).
 
 **"stopped going round in circles: …"**
 : An agent repeated a call with the same result 10 times in a row, the same call failed the same
@@ -156,35 +155,13 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in a turn you
   started, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
   in a new message what to do differently. See
-  [Step limits](agents/step-limits.md#when-an-agent-goes-round-in-circles).
+  [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **"stopped: nothing of its work moved for 10 minutes"**
 : A sub-agent changed no file, passed no failing command, opened no agent and got nothing new from a call for 10
   minutes (in a job while you're away, for Settings' **Stuck after this many minutes with no progress**), twice - it
   was told once in between. It fails, and its Orchestrator is told and goes on; no card asks you. See
-  [Step limits](agents/step-limits.md#when-an-agent-moves-nothing).
-
-**"{name} came to its limit of {taken} steps before its work was done."**
-: A sub-agent with nothing kept reached the app's step limit, and its card asks: **Continue (+{n}
-  steps)** or **Stop here**. At Full auto the Orchestrator answers it once for each agent in a turn. See
-  [Step limits](agents/step-limits.md#a-sub-agent-with-nothing-kept).
-
-**"stopped at its role's limit of {limit} steps"**
-: A sub-agent reached the step limit set on its role. While the turn still runs, its kept work's card
-  offers **Continue (+{n} steps)**; {n} is the Project page's **Limits › Continue gives this
-  many more steps** (each project's). Without kept work there is no card. Only you give more past a role's limit: the
-  Orchestrator's go on is refused there, at **Full auto** and while you're away too. The role's limit counts the agent's earlier steps, in
-  later turns too: after the turn, raise **At most this many steps** under **Safety stops for one
-  agent** in the role's form (Agents page), then ask the Orchestrator to go on. A CLI working with its
-  own tools takes no steps KOLONİ can count, so this limit does not hold it.
-
-**"Stopped after the {n} steps it was given"**
-: An agent reached the end of the steps it was given by a Continue, or by the Orchestrator's call at
-  Full auto. {n} is the job's whole count, the steps it had taken plus those given: after a Continue of
-  25 at 25 steps it reads 50. No
-  Continue / Stop here card comes for it again in this turn. If it changed files, its kept work's card
-  has **Continue** while the turn runs; otherwise ask for more in your next message. See
-  [Step limits](agents/step-limits.md#going-on-by-message).
+  [What stops an agent](agents/step-limits.md#when-an-agent-moves-nothing).
 
 **"could not work: Codex kept trying its own tools, which are off when it runs one step at a time (in a discussion, or on a Codex version not measured with KOLONİ)."**
 : Or "could not review: …" for a reviewer. Codex runs one step at a time when it speaks in a discussion,
@@ -192,7 +169,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   "not measured; running the old way"). There its own tools are off, and Codex sometimes tries them.
   KOLONİ tells it to use KOLONİ's tools and tries the step again. A step that asks for any of KOLONİ's
   tools starts the count anew. The third such step in a row (one that tried Codex's own tools and asked
-  for none of KOLONİ's) ends the agent. Each step tried again counts toward its step limit. On a version
+  for none of KOLONİ's) ends the agent. On a version
   not measured, update Codex, or set **How it runs** to **Native** to let it use its own tools. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 

@@ -130,7 +130,6 @@ test('the role editor shows the levels of the model picked for the role, before 
     enabled: true,
     teams: [],
     pick_from: null,
-    max_steps: null,
     max_tokens: null,
     effort: null,
     max_effort: null,

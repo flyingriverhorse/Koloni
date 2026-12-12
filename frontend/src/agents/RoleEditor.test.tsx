@@ -26,7 +26,6 @@ const role = (over: Partial<Role>): Role => ({
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: null,
   max_effort: null,
@@ -124,7 +123,6 @@ test('edits are saved with the role’s tools as they are', async () => {
     tier_max: null,
     kind: 'build',
     pick_from: null,
-    max_steps: null,
     max_tokens: null,
     effort: null,
     max_effort: null,
@@ -341,7 +339,6 @@ test('a new role starts empty and is created', async () => {
     tier_max: null,
     kind: 'build',
     pick_from: null,
-    max_steps: null,
     max_tokens: null,
     effort: null,
     max_effort: null,
@@ -633,46 +630,35 @@ test('a role’s list is shown as it is kept: a provider no longer in the guide 
   expect(screen.getByLabelText('Local')).not.toBeChecked()
 })
 
-test('a role’s limits on steps and tokens are whole numbers above zero, or empty for none - and say whom they do not hold', async () => {
+test('a role’s limit on tokens is a whole number above zero, or empty for none - and says whom it does not hold', async () => {
   const h = handlers()
-  render(<AgentsPage roles={[role({ max_steps: 8 })]} {...h} />)
+  render(<AgentsPage roles={[role({ max_tokens: 8000 })]} {...h} />)
   await edit('Reviewer', 'Edit model')
   // Folded, closed, at the end: one short line under its title, the rest behind ⓘ.
   const fold = screen.getByText('Safety stops for one agent')
   expect(fold.closest('details')).not.toHaveAttribute('open')
   await userEvent.click(fold)
-  expect(screen.getByText('Stops one runaway agent of this role. Empty: KOLONİ’s own step limit.')).toBeVisible()
-  expect(screen.getByLabelText('At most this many steps')).toHaveAccessibleDescription(
-    /added up over its task and each time it is told to go on.*reaches an agent already open the next time it is told to go on/,
-  )
-  const steps = screen.getByLabelText('At most this many steps')
+  expect(screen.getByText('Stops one runaway agent of this role. Empty: no limit.')).toBeVisible()
+  // (no count of steps since 0.1.14)
+  expect(screen.queryByLabelText('At most this many steps')).toBeNull()
   const tokens = screen.getByLabelText('At most this many tokens')
-  expect(steps).toHaveValue('8')
-  expect(tokens).toHaveValue('')
-  // a session's messages are counted; only a CLI at work with its own tools is not held - and that is said in sight
-  const unheld = screen.getByText(
-    /A CLI working with its own tools \(native\) takes no steps KOLONİ can count: this limit does not hold it/,
-  )
-  expect(unheld.closest('.hint')).toBeNull()
-  expect(
-    screen.getByText(
-      /A change to the limit reaches an agent already open the next time it is told to go on\..*KOLONİ’s own step limit still holds\..*For a CLI session each message it\s+writes is a step\./s,
-    ),
-  ).toBeInTheDocument()
+  expect(tokens).toHaveValue('8000')
   expect(screen.getByText(/an agent carried on for a later\s+message starts again from zero/)).toBeInTheDocument()
   const tokenNote = screen.getByText(
     /A model that reports nothing is not held by this\. A CLI \(a session, or its own tools\)\s+reports when it ends/,
   )
   expect(tokenNote.closest('.hint')).toBeNull()
 
+  await userEvent.clear(tokens)
   await userEvent.type(tokens, '0')
   expect(tokens).toHaveAttribute('aria-invalid', 'true')
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   await userEvent.clear(tokens)
   await userEvent.type(tokens, '50000')
-  await userEvent.clear(steps)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(h.onSave).toHaveBeenCalledWith('r1', expect.objectContaining({ max_steps: null, max_tokens: 50000 }))
+  const sent = h.onSave.mock.calls[0][1]
+  expect(sent).toEqual(expect.objectContaining({ max_tokens: 50000 }))
+  expect(sent).not.toHaveProperty('max_steps')
 })
 
 test('changing one tool keeps the memory tools a role already has, and the backlog’s no tile shows', async () => {

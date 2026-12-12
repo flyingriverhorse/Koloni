@@ -24,6 +24,7 @@ const CHANGES = 'Ask for changes'
  */
 const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Allow', 'Allow this?'],
+  // (the step limit's card, gone since 0.1.14: an old chat's, shown as a past record)
   [option => option.startsWith('Continue (+'), 'Go on past its step limit?'],
   [option => option === 'Go on', 'Go on with the recipe?'],
   [option => option === 'Try again' || option === 'Skip', 'A recipe step did not finish'],

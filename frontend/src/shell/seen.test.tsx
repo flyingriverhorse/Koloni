@@ -263,7 +263,7 @@ test('a question is told as one, by who asks; what else waits keeps its words', 
   // a sub-agent that begins to ask, while the Orchestrator still does
   rerender(<Toasts board={at([asking(), asking({ name: 'Coder' })])} shownId={null} onOpen={() => {}} />)
   expect(live).toHaveTextContent('Coder asks you · Docs')
-  // KOLONİ's own card about an agent (its step limit, leave for a tool): the agent asks nothing
+  // KOLONİ's own card about an agent (leave for a tool): the agent asks nothing
   rerender(
     <Toasts
       board={at([asking(), asking({ name: 'Coder' }), asking({ name: 'Researcher', own_questions: 0 })])}

@@ -99,13 +99,25 @@ repository**, which does the same when you press it ([Source Control](../use/sou
 0.1.14's migrations only add columns (who took an agent's work in; what KOLONİ said when it made a
 project's folder a git repository): nothing kept is changed.
 
+**No step limits.** No agent stops after a count of steps any more: Settings › Limits and money › More
+limits › **Steps an agent may take**, a role's **At most this many steps**, the Project page's **Limits**
+(**Continue gives this many more steps**) and the "Go on past its step limit?" card with **Continue (+N
+steps)** are gone - a count of steps never held spend (a turn stopped at a role's step limit having done
+nothing had still sent 399 thousand tokens). What you set in tokens and money holds as before - the
+token limit for a message, a role's **At most this many tokens**, the monthly budget, a night's money -
+and so do the loop guard and the clocks of work that moves nothing. An agent that waited on a step
+limit's card as you upgrade is ended by the restart, as any agent at work then; old cards stay in their
+chats as past records, and a value you had set stays in the database, read by nothing. A script that
+reads or sets `/api/steps` gets a 404; `max_steps` sent with a role, and `continue_steps` with a project,
+are ignored ([What stops an agent](../agents/step-limits.md)).
+
 **The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
-are gone; a chip you hid in this browser shows again ([step limits](../agents/step-limits.md)).
+are gone; a chip you hid in this browser shows again ([what stops an agent](../agents/step-limits.md)).
 
 **A silent Orchestrator model is said, not asked about.** After 5 minutes with no word, a line in the
 chat says so; the **Keep waiting** / **Stop and pick another model** card is gone. Press **Stop** to end
 the turn. A card of that kind still open as you upgrade is closed by the restart
-([step limits](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
+([what stops an agent](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
 
 **No day's summary at a set hour.** Settings › Notifications › **Send the day's summary at** is gone: no
 desktop notification of the day comes any more. Read the day on Usage › **Today** instead. A time you set
@@ -429,7 +441,7 @@ adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps 
   classes stay cards (see [What the judge decides where its model was
   measured](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)).
 - **A sub-agent that goes round in circles, or moves nothing for 10 minutes (in a job while you're away, Stuck
-  after's minutes), is stopped.** It is told once, then stopped (an agent at a recipe's step is only told); its Orchestrator is told and goes on (see [Step limits](../agents/step-limits.md#when-an-agent-moves-nothing)).
+  after's minutes), is stopped.** It is told once, then stopped (an agent at a recipe's step is only told); its Orchestrator is told and goes on (see [What stops an agent](../agents/step-limits.md#when-an-agent-moves-nothing)).
 - **A model name cannot start with `-`.** One already saved stays, but agents are not offered it and nothing starts
   with it: remove it on the Models page and add it under its right name (see
   [Providers](../models/providers.md)).
@@ -692,4 +704,4 @@ Nothing to do.
 - A project that already had **Project notes** keeps them off for the Orchestrator: switch them on once
   on the Agents page, the **Lead** role, **Knowledge** tab. See [Project notes](../knowledge.md#project-notes).
 - The Orchestrator no longer stops at a fixed count of steps. A limit of your own goes on the **Lead**
-  role. See [Step limits](../agents/step-limits.md#the-orchestrator-no-step-count).
+  role. See [What stops an agent](../agents/step-limits.md#the-orchestrator-no-step-count).

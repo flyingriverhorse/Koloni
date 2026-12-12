@@ -16,7 +16,6 @@ import { SpawnApproval } from './agents/SpawnApproval'
 import { staysOn } from './agents/staysOn'
 import { keptNote, turnTeams } from './agents/teamRun'
 import { CanvasView } from './canvas/CanvasView'
-import { canContinue } from './changes/copies'
 import { DiscussionWindow } from './discussion/DiscussionWindow'
 import { ChangeActions } from './changes/ChangeActions'
 import { MergeCard } from './changes/MergeCard'
@@ -532,11 +531,6 @@ export function App() {
             also={agent.depth === 0 ? keptNote(turnTeams(conv, merge.run_id), conv.fileChanges, merge.run_id) : ''}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
             onCommit={(message, hooks) => useApp.getState().commitMerge(merge.id, message, hooks)}
-            onContinue={
-              project && canContinue(conv, merge)
-                ? { steps: project.continue_steps, run: () => useApp.getState().continueMerge(merge.id) }
-                : undefined
-            }
           />
         ),
         renderQuestion: question => (

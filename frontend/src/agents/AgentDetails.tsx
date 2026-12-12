@@ -6,7 +6,6 @@ import { useAsk } from '../memory/useAsk'
 import { AUTO_MODEL, autoPicked } from '../shell/modelName'
 import { cached, percentFull, spent } from '../shell/tokens'
 import type { AgentLive, ConvState } from '../state/applyEvent'
-import { useApp } from '../state/store'
 import { AT_WORK, titleOf } from './agentStatus'
 import { AgentSteps, stepsOf } from './AgentSteps'
 import { Fold, many } from './agentParts'
@@ -157,10 +156,8 @@ function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
   )
 }
 
-/** How full its context is, and its model steps against its limit. */
+/** How full its context is. */
 function Usage({ state, agent }: { state: ConvState; agent: Agent }) {
-  // (Its role's step limit as it stands now; the app's 25 holds each job in any case.)
-  const roleSteps = useApp(s => s.roles.find(r => r.name === agent.role_name)?.max_steps)
   // What its last step sent, of its model's window, where both are known - or what its CLI says it holds while it works (89j).
   const said = state.live[agent.id]?.context ?? null
   const tokensKnown = agent.input_tokens !== null || agent.output_tokens !== null
@@ -170,17 +167,6 @@ function Usage({ state, agent }: { state: ConvState; agent: Agent }) {
         <>
           <dt>Context</dt>
           <ContextLine agent={agent} said={said} tokensKnown={tokensKnown} />
-        </>
-      )}
-      {agent.steps_given > 0 && (
-        // K-devam-butce: its model steps so far, over the limit it had and what it was given on top. The app's limit
-        // is in no payload: 25, its default, here.
-        // shortcut: a limit changed in Settings › Limits and money, or a coordinator's extra steps, is not shown; send it if missed.
-        // shortcut: a go on after a stop at the app's 25 (no role limit) runs on a fresh 25 that is not counted in
-        // steps_given (B-83's rule); put it on the record if the sum is seen to mislead.
-        <>
-          <dt>Steps</dt>
-          <dd>{`${state.messages.filter(m => m.agent_id === agent.id && m.role === 'assistant' && !m.discussion_id).length} / ${Math.min(25, roleSteps ?? 25)} + ${agent.steps_given}`}</dd>
         </>
       )}
     </>

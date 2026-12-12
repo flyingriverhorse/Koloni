@@ -51,8 +51,7 @@ export interface RoleValues {
   kind: string
   /** The providers (ids) that may be picked for a sub-agent of this role; null: all in the team guide, empty: none. */
   pick_from: string[] | null
-  /** How far one agent of this role may go; null: no limit of the role's. */
-  max_steps: number | null
+  /** How many tokens one agent of this role may use; null: no limit of the role's. */
   max_tokens: number | null
   /** Its agents' reasoning level, and the most one asked for a task may get; null: the model's own, no most. */
   effort: Effort | null
@@ -131,7 +130,6 @@ export const EMPTY: RoleValues = {
   tier_max: null,
   kind: 'build',
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: null,
   max_effort: null,

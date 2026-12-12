@@ -478,8 +478,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   ): Promise<void>
   /** K-dal-takim D2: an agent puts a branch's conflicts together in its worktree; the card asks again. Throws ApiError. */
   resolveMerge(mergeId: string): Promise<void>
-  /** K-devam-butce: Continue on a stopped agent's kept card - more steps, and it goes on in its copy. Throws ApiError. */
-  continueMerge(mergeId: string): Promise<void>
   /** Commit the files that were taken from an agent, they alone, with this message. Throws ApiError. */
   commitMerge(mergeId: string, message: string, hooks?: 'with' | 'without'): Promise<void>
   /** Create or decline a role an agent asked for; or let a path outside the project be opened once, for its folder, or not. Throws ApiError. */
@@ -1918,11 +1916,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async resolveMerge(mergeId) {
       await api.post(`/merges/${mergeId}/resolve`)
-    },
-
-    async continueMerge(mergeId) {
-      await api.post(`/merges/${mergeId}/continue`)
-      // (The card is withdrawn, and the agent's steps come, as events.)
     },
 
     async commitMerge(mergeId, message, hooks) {

@@ -10,8 +10,6 @@ export interface ProjectSettingsValues {
   docker_network?: boolean
   /** The secret variables commands are given all the same: sent only when changed, with the three above. */
   pass_env?: string
-  /** K-devam-butce: the steps a stopped agent gets on top when told to go on with none left. */
-  continue_steps?: number
   /** K-evrim: the command that scores a candidate's work - the last line of its output, 0–100; empty: none. */
   measure_command?: string
   /** S1b: forget the test command KOLONİ found and saved, and its look; found again at the next change. */

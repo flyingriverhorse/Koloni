@@ -65,7 +65,6 @@ const role = (id: string, name: string) => ({
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   mcp: [],
   locked_tools: [],

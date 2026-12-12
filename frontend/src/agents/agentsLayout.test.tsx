@@ -31,7 +31,6 @@ const role = (over: Partial<Role>): Role => ({
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: 'low',
   max_effort: 'high',

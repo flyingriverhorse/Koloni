@@ -241,14 +241,7 @@ for (const theme of ['light', 'dark'] as const)
     // (The chat stays as it is behind it; Settings is not opened.)
     await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
     await expect(page.getByRole('form', { name: 'How agents work' })).toHaveCount(0)
-    for (const group of [
-      'Commands',
-      'Tests and git',
-      'New chats here start with',
-      'Memory',
-      'Limits',
-      'Runs without asking',
-    ])
+    for (const group of ['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
       await expect(form.getByRole('heading', { name: group, exact: true })).toBeVisible()
     await expect(form.getByRole('table', { name: 'Parts of this folder' })).toBeVisible()
     await expect(region.getByRole('region', { name: 'Delete project' })).toBeVisible()

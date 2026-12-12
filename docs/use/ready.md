@@ -96,8 +96,8 @@ Some ways in open a tab of their own:
   first -, in one list. Each row starts with its cell and says what it is - **Push**, **Parked
   command**, **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
   **Ready to take in** and so on - and whose: a chat's row names its agent, "Coder asks" for its own
-  question or request, "for Coder" on KOLONİ's own card about it, such as its step limit or its work
-  waiting for **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
+  question or request, "for Coder" on KOLONİ's own card about it, such as its work waiting for
+  **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
   The buttons over the list show one kind at a time: **All**, **Chats**, **To-do**, **Memory**,
   **Last night** and **Other folders**. When new To-do tasks are proposed, **Approve all** approves
   them one by one.
@@ -188,7 +188,7 @@ On the canvas the same card is a box titled **Ready for you**. **Open the list �
 | **Read a secret file?** (or **Read this computer's settings?**) | **Allow once**, **Reject** | Reading a `.env` file, a key or a similar file, or a CLI's own settings folder. |
 | **Add a folder to this chat?** | **Add to this chat**, **This time**, **Reject** | An agent asks for another folder. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of that turn's commands; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
-| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. And, whatever your settings say, before a role KOLONİ stopped twice in the turn is opened again ([Step limits](../agents/step-limits.md#a-role-stopped-twice-in-a-turn)). |
+| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. And, whatever your settings say, before a role KOLONİ stopped twice in the turn is opened again ([What stops an agent](../agents/step-limits.md#a-role-stopped-twice-in-a-turn)). |
 | **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
@@ -197,7 +197,6 @@ On the canvas the same card is a box titled **Ready for you**. **Open the list �
 | **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later turns: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds the turn. |
 | **☾ Go away now?** | **Go away**, **Change** | The Orchestrator put work on To-do and offers to go away; nothing starts before Go away. |
 | **Decided for you** (on Work's Ready for you tab; a chat with no folder: **Decided for you while you were away**) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on a turn's **Not done this turn: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the turn's [Not done this turn](permissions.md#not-done-this-turn)), every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)), or [Check what I said first](permissions.md#check-what-i-said-first) ran a command without a card, or did not run it, on a line of yours (**OK**). See [Decisions](decisions.md). |
-| **Go on past its step limit?** | **Continue (+*N* steps)**, **Stop here** | An agent came to its step limit before its work was done. See [Step limits](../agents/step-limits.md). |
 
 See [Permission levels](permissions.md) for when each card is asked.
 

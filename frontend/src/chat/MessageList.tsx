@@ -48,7 +48,7 @@ import { Minis } from './Attach'
 import { linksIn } from './attachments'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { WAITS_FOR_A_PLACE } from '../changes/changeLabel'
-import { canContinue, hasCard, pendingMerge } from '../changes/copies'
+import { hasCard, pendingMerge } from '../changes/copies'
 import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
 import { UndoCard } from '../changes/UndoCard'
@@ -299,7 +299,6 @@ export function SubtreeRequests({
   on: Handlers
   known: Known
 }) {
-  const continueSteps = useApp(s => s.projects.find(p => p.id === state.conversation.project_id)?.continue_steps)
   const teams = useApp(s => s.teams)
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
@@ -434,11 +433,6 @@ export function SubtreeRequests({
             unfinished={inside.get(m.agent_id)?.status === 'failed'}
             onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
             onCommit={(message, hooks) => on.onCommitMerge(m.id, message, hooks)}
-            onContinue={
-              continueSteps != null && canContinue(state, m)
-                ? { steps: continueSteps, run: () => useApp.getState().continueMerge(m.id) }
-                : undefined
-            }
           />
         ))}
       {/* Settled, and not all of it reached the project: said here, in a turn nobody watched too. */}
@@ -567,7 +561,6 @@ type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Pro
 
 /** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
 export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProps & { row: Waiting }): ReactNode {
-  const continueSteps = useApp(s => s.projects.find(p => p.id === state.conversation.project_id)?.continue_steps)
   const teams = useApp(s => s.teams)
   const nameOf = (agentId: string | null) =>
     agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent', teams)
@@ -627,7 +620,7 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
         />
       )
     default:
-      return turnCard(state, row, on, onDecidePlan, continueSteps)
+      return turnCard(state, row, on, onDecidePlan)
   }
 }
 
@@ -639,7 +632,6 @@ function turnCard(
   row: TurnWaiting,
   on: Handlers,
   onDecidePlan: WaitingProps['onDecidePlan'],
-  continueSteps: number | null | undefined,
 ): ReactNode {
   switch (row.what) {
     case 'plan':
@@ -651,11 +643,6 @@ function turnCard(
           {...mergeSaid(state, row.item)}
           onDecide={(...said) => on.onDecideMerge(row.item.id, ...said)}
           onCommit={(message, hooks) => on.onCommitMerge(row.item.id, message, hooks)}
-          onContinue={
-            continueSteps != null && canContinue(state, row.item)
-              ? { steps: continueSteps, run: () => useApp.getState().continueMerge(row.item.id) }
-              : undefined
-          }
         />
       )
     case 'night':

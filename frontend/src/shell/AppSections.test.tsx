@@ -357,27 +357,27 @@ test('one Save sends the section’s settings, then its rows kept by their own e
   await choose(/^Limits and money/)
   await vi.waitFor(() => expect(screen.getByLabelText('Stuck after this many minutes with no progress')).toBeEnabled())
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
-  await userEvent.clear(screen.getByLabelText('Steps an agent may take'))
-  await userEvent.type(screen.getByLabelText('Steps an agent may take'), '40')
   await userEvent.clear(screen.getByLabelText('Stuck after this many minutes with no progress'))
   await userEvent.type(screen.getByLabelText('Stuck after this many minutes with no progress'), '45')
+  await userEvent.clear(screen.getByLabelText('An unattended turn runs at most (hours)'))
+  await userEvent.type(screen.getByLabelText('An unattended turn runs at most (hours)'), '9')
   expect(screen.getByRole('status')).toHaveTextContent(
-    '3 changes not saved: Tokens a message’s work may take, Stuck after this many minutes with no progress, Steps an agent may take',
+    '3 changes not saved: Tokens a message’s work may take, Stuck after this many minutes with no progress, An unattended turn runs at most (hours)',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // The PATCH went, then the first row's own save - refused: said, and what was not reached is still there.
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ turn_token_limit: 5000 })
   expect(await screen.findByRole('alert')).toHaveTextContent('the server is busy')
-  expect(put).not.toHaveBeenCalledWith('/steps', expect.anything())
+  expect(put).not.toHaveBeenCalledWith('/unattended', { turn_hours: 9 })
   expect(screen.getByRole('status')).toHaveTextContent(
-    '2 changes not saved: Stuck after this many minutes with no progress, Steps an agent may take',
+    '2 changes not saved: Stuck after this many minutes with no progress, An unattended turn runs at most (hours)',
   )
   refuse = false
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // Only what was left: no PATCH again, the token limit not sent back.
   expect(onSave).toHaveBeenCalledTimes(1)
-  expect(put).toHaveBeenLastCalledWith('/steps', { max_steps: 40 })
   expect(put).toHaveBeenCalledWith('/unattended', { stuck_minutes: 45 })
+  expect(put).toHaveBeenLastCalledWith('/unattended', { turn_hours: 9 })
   await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/))
 })
 

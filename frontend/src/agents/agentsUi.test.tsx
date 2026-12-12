@@ -25,7 +25,6 @@ const role = (over: Partial<Role>): Role => ({
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: null,
   max_effort: null,
@@ -55,9 +54,9 @@ const tester = role({
   name: 'Tester',
   kind: 'check',
   tools: ['read_file', 'run_command'],
-  max_steps: 40,
   mcp: ['github'],
   skills: ['tidy'],
+  max_tokens: 4000,
   teams: ['t1'],
   knows: [{ knowledge_id: 'k1', mode: 'map' }] as Role['knows'],
 })
@@ -129,7 +128,7 @@ test('a new role from a copy: its fields, tools and limits, then its servers, sk
   expect(within(form).getByLabelText('Name')).toHaveValue('Tester copy')
   expect(within(form).getByLabelText('What it does')).toHaveValue('Writes code')
   expect(within(form).getByLabelText('Category')).toHaveValue('check')
-  expect(within(form).getByLabelText('At most this many steps')).toHaveValue('40')
+  expect(within(form).getByLabelText('At most this many tokens')).toHaveValue('4000')
   // its folded safety stops say they are set
   expect(within(form).getByText('Safety stops for one agent').closest('summary')).toHaveTextContent(
     'Safety stops for one agent · set',
@@ -137,7 +136,7 @@ test('a new role from a copy: its fields, tools and limits, then its servers, sk
   await userEvent.click(within(form).getByRole('button', { name: 'Create role' }))
   const sent = h.onCreate.mock.calls[0][0]
   expect(sent).toEqual(
-    expect.objectContaining({ name: 'Tester copy', tools: ['read_file', 'run_command'], max_steps: 40 }),
+    expect.objectContaining({ name: 'Tester copy', tools: ['read_file', 'run_command'], max_tokens: 4000 }),
   )
   expect(sent.teams).toBeUndefined()
   await vi.waitFor(() => expect(useKnowledge).toHaveBeenCalledWith('k1', 'new', 'map'))

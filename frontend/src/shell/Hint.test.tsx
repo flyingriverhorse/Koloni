@@ -70,7 +70,6 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  continue_steps: 25,
   measure_command: null,
   tests_found: {},
   test_commands: {},

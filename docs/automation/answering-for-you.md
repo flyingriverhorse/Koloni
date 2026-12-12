@@ -30,8 +30,7 @@ Only:
 
 - an agent's question to you;
 - a recipe's "Ask me";
-- opening a sub-agent on its role's own model, while that provider has room;
-- going on or stopping at a sub-agent's [step limit](../agents/step-limits.md), where that card comes.
+- opening a sub-agent on its role's own model, while that provider has room.
 
 ## What always waits for you
 
@@ -60,13 +59,13 @@ opens Ready for you with **Decided for you** in view. See
 away** box, with the same **OK** and **Change →**.
 
 At **Full auto** the Orchestrator also answers questions in a chat you watch, at once, and some of
-KOLONİ's own cards, such as an agent's Continue / Stop here card at its
-[step limit](../agents/step-limits.md#who-answers-the-card); those answers are in the same list.
+KOLONİ's own cards - a recipe's "Who checks?", kept work before a recipe starts again, an expert's
+"Add this to the guide?"; those answers are in the same list.
 So does a command that [Check what I said first](../use/permissions.md#check-what-i-said-first) ran
 without a card, or did not run, on a line of yours: "Coder ran … without asking" or "KOLONİ did not run
 … for Coder", with that line, until you press **OK**.
-Full auto alone does not let it open a sub-agent for you; of KOLONİ's own cards only the step limit's
-is decided while you're away. An Orchestrator on a CLI answers at Full auto only where **When you're away** is set
+Full auto alone does not let it open a sub-agent for you, and none of KOLONİ's own cards is decided
+while you're away. An Orchestrator on a CLI answers at Full auto only where **When you're away** is set
 to **The Orchestrator answers what it safely can**.
 
 A decision the Orchestrator took without a card - a library, an approach - it can note for you with
