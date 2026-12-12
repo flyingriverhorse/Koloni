@@ -489,7 +489,12 @@ get a card, at any level. You decide once, when their work comes back:
   its card, and each later turn's Orchestrator is told it still waits. An agent told to go on
   gets its copy back and the card is withdrawn until it is done. Always your card, whatever it
   reads: a clash with your own change, a secret, a steering file or a lockfile, tests that did
-  not run or ran on an older state, a part's copy changing a root file. Whether you asked is the
+  not run or ran on an older state, a part's copy changing a root file. (Its **Take in** of the
+  sides you chose does not run the agent's own test on them: "The test is not run on a kept
+  copy".) While the work waits, the files it changed stay its own: another agent that wants one
+  waits for the card to be decided, the Orchestrator is woken for it - or, where nothing can
+  decide it meanwhile, is told the change is not in the project and goes on without the file
+  ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you asked is the
   Orchestrator's reading, not KOLONİ's: Claude Code haiku took nothing in against a stated wish
   in two runs of 80 cases; Codex gpt-6-luna sometimes did (a wish KOLONİ had only noted, a "merge
   it" inside a quoted block). A take-in shows on its card - **Taken in by the Orchestrator** and

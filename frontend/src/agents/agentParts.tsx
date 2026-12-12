@@ -551,7 +551,8 @@ function CopyNote({ state, agent }: { state: ConvState; agent: Agent }) {
     <>
       {copy && (
         <p className="muted provider-note">
-          {why[agent.copy?.state ?? ''] ?? `It ${copy}: the project gets its changes when its work is over.`}
+          {why[agent.copy?.state ?? ''] ??
+            `It ${copy}: the project gets its changes once they are taken in, after its work is over.`}
         </p>
       )}
       {working && (

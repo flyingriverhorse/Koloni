@@ -111,9 +111,14 @@ test('each copy says how it stands in words, and how it gets back to the project
     ],
     ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only if you take it in', 'Look'],
   ])
-  // A chat that does not ask: in by itself when it finishes.
+  // A chat that does not ask (0.1.14): in a turn you started it waits on its card when it finishes - the
+  // Orchestrator or you take it in; a To-do task's turn takes it in by itself.
   const unasked = { ...state, conversation: { ...conversation, permission_mode: 'full_auto' as const } }
   expect(gitRows(git(), unasked)[0].small).toBe(
+    '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
+  )
+  const task = { ...unasked, runs: [run('r', 'running', { task_id: 't' })] }
+  expect(gitRows(git(), task)[0].small).toBe(
     '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
   )
 })

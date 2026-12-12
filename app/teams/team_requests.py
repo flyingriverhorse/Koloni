@@ -777,7 +777,15 @@ async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list, e
     came, then it waits for the rest again (they are put back); a CLI's once all are: each wake is
     a run of its CLI. Either wakes too for a word of the user's into the turn, to answer it.
     shortcut: a CLI Orchestrator wakes once for all; per child if a live turn shows it waiting
-    too long."""
+    too long. 0.1.14: an API model's wakes too, once a card, where an agent waits for files a
+    card of its turn holds (`_cards_waited`); waking again, those it was woken for go on
+    without that card (`_cards_end`)."""
+    if each and (card := runner._cards_waited(ctx.run_id)) is not None:
+        runner._nudge(ctx, card)
+        runner._answers_out.setdefault(ctx.agent_id, []).extend(out)
+        runner._asks_late.setdefault(ctx.run_id, []).extend(late)
+        return True
+    runner._cards_end(ctx.run_id, every=not each)
     waiting = [*out, *late]
     async with runner._handing_over(ctx):
         while waiting and not (each and _notes_for(runner, ctx)) and not runner._word_in(ctx):
@@ -801,11 +809,16 @@ async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list, e
                         ctx.agent_id,
                         one.exception(),
                     )
+            if not each:  # (one back may have left a card others wait for: none comes now)
+                runner._cards_end(ctx.run_id, every=True)
         if runner._word_in(ctx):  # (before its wait ends: answering, it waits for no place)
             runner._listening.add(ctx.agent_id)
     runner._answers_out.setdefault(ctx.agent_id, []).extend(one for one in out if not one.done())
     runner._asks_late.setdefault(ctx.run_id, []).extend(one for one in late if not one.done())
-    return ctx.agent_id in runner._listening or _notes_for(runner, ctx)
+    card = runner._cards_waited(ctx.run_id) if each else None
+    if card is not None:
+        runner._nudge(ctx, card)  # (with the note of the agent whose card it is)
+    return card is not None or ctx.agent_id in runner._listening or _notes_for(runner, ctx)
 
 
 def _notes_for(runner: "AgentRunner", ctx: "Ctx") -> bool:

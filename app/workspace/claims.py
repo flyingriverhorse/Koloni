@@ -186,6 +186,24 @@ class Claims:
         self._queue.setdefault(key, []).append(wait)
         return wait
 
+    def turn_away(self, holder: str) -> list[Wait]:
+        """End every wait for a file `holder` holds, as "kept": its work waits on a card that
+        nobody can decide while they wait (0.1.14). The file stays held; each is told."""
+        ended = self.waiters(holder)
+        for wait in ended:
+            self.leave(wait)
+            wait.state = "kept"
+            wait._tell()
+        return ended
+
+    def waiters(self, holder: str) -> list[Wait]:
+        """The waits for files `holder` holds now, in the order they came."""
+        return [w for queue in self._queue.values() for w in queue if w.holder == holder]
+
+    def awaited(self, agent: str) -> list[str]:
+        """The agents `agent` waits to hear back from now (`awaiting`)."""
+        return list(self._out.get(agent, {}))
+
     def leave(self, wait: Wait) -> None:
         """Stop waiting (the turn was stopped). One that holds the file by now keeps it."""
         queue = self._queue.get(wait.key, [])

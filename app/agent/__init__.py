@@ -742,12 +742,7 @@ READ_FIRST = (
 )
 # Without a wait: whoever changed the file since it was read was done before: nobody is named.
 NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then make your change"
-# A wait that would never end is not begun. {chain}: "you", or the agents in between.
-NEVER_ENDS = (
-    "{name} holds {path} and is waiting for {chain}, so waiting for the file would "
-    "never end. Nothing was changed. Go on with what does not need this file; if this "
-    "change is still to be made when you are done, say so in your report."
-)
+# (A wait that would never end is not begun: `claims_mixin.NEVER_ENDS`.)
 
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
@@ -2574,6 +2569,7 @@ class AgentRunner(
         its kept cards - waiting, being decided, or turned down - are taken out of what it
         has seen, and told to it (`_told_of_copy`)."""
         copy, kept_id = self._kept_live.pop(owner, (None, None))
+        self._cards_hold.pop(owner, None)  # (at work again: what it holds is its own as before)
         payload = update = None
         with self._factory() as session:
             kept = list(
@@ -2878,9 +2874,10 @@ class AgentRunner(
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
-            return await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
+            decided = await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
         finally:
             self._deciding.discard(merge_id)
+        return self._card_let_go(merge_id, decided)  # (the files its card held, free)
 
     async def _kept_taken(
         self,
@@ -5363,9 +5360,8 @@ class AgentRunner(
         if holder is None:
             self._claims_changed(ctx.root, ctx.cid)
             return None
-        chain = self.claims.cycle(ctx.agent_id, holder)
-        if chain is not None:
-            raise ToolError(self._never_ends(chain, path))
+        if (no := self._no_wait(ctx, holder, path)) is not None:
+            raise ToolError(no)  # (it would never end, or the holder's work waits on its card)
         below = self._ctxs.get(holder)
         if below is not None and self._is_above(ctx.agent_id, below):
             # Only a CLI that went on beside its sub-agent gets here (`_run_from_cli`): its
@@ -5442,20 +5438,9 @@ class AgentRunner(
                 waiting_for=None,
             )
             await self._settle(ctx, queued=False)
-        if wait.state == "refused":
-            raise ToolError(self._never_ends(wait.through, path))
+        if wait.state != "held":  # ("refused": it would never end; "kept": `_card_bound`)
+            raise ToolError(self._not_waited(wait, path))
         return self._told_of(ctx, waited_for)
-
-    def _never_ends(self, chain: tuple[str, ...], path: str) -> str:
-        """Why a file is not waited for: `chain` leads from its holder back to the agent
-        that asked, each waiting for the next."""
-        between = [self._name_of(agent_id) for agent_id in chain[1:-1]]
-        found = place(self._ctxs[chain[-1]].folder, path) if chain[-1] in self._ctxs else None
-        return NEVER_ENDS.format(
-            name=self._name_of(chain[0]),
-            path=found[1] if found else path,
-            chain=", which is waiting for ".join([*between, "you"]),
-        )
 
     def _record_calls(
         self,
