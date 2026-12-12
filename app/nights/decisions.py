@@ -945,7 +945,7 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     words = taken.get("said")
     how = "quoting words it gave as yours" if words else "on its own judgement"
     n = f"{files} file{'' if files == 1 else 's'}"
-    red = RED_SAID.get(taken.get("tests"))
+    red = RED_SAID.get(taken.get("tests") or "")
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),
