@@ -509,7 +509,11 @@ class AtWorkMixin:
         work.cancel()
         if by is None and failed is None:
             self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
-            if (opener := self._ctxs.get(agent.parent_agent_id or "")) is not None:
+            # (its answer ended: a note its next answer reads - `_adopt_notes`)
+            opener = self._ctxs.get(agent.parent_agent_id or "") or self._leads_after.get(
+                agent.run_id
+            )
+            if opener is not None:
                 self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
         return None
 
