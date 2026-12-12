@@ -159,10 +159,60 @@ NOT_ALONE = "a file of it changed or could not be taken as it was: its card show
 # answer of a take-in whose work was made in an earlier turn - its Undo is that turn's.
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
 UNCHECKED = "its own tests did not vouch for it ({tests}): only the user's card takes it in"
-BRANCH_WAITS = (
-    "a branch's work does not go in by take_in: KOLONİ merges it as before - by itself at Full "
-    "auto where nothing asks, else on its card"
+# k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
+# what its branch is merged into, which its own agent puts right on its branch; its agent at work
+# again; the user's uncommitted files in the way.
+CONFLICTED = (
+    "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
+    "then take it in"
 )
+AT_WORK = "{name} is at work again: its work waits until it is done"
+IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
+MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
+# k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
+# project's own file there) that is on the branch since - never merged or pushed from that card.
+HELD_BACK = (
+    "{files} was held back from this card when it was made and is on the branch now: "
+    "never merged or sent from this card - take it off the branch, or Discard"
+)
+# ...a card whose branch moved where no test ran: its tests are not known for what it holds now.
+NOT_ON_THIS_TIP = "not run: its branch moved since its card was made"
+# ...on Discard of a waiting branch whose worktree holds what its card does not show.
+DISCARD_HOLDS = (
+    "its worktree {folder} holds what this card does not show - Discard again deletes it"
+)
+# ...a card that held anything back (a secret given in its turn, the project's own file there) is
+# the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
+# (HELD_CARD) - a secret's value lives only in the turn it was given in.
+HELD_THEIRS = (
+    "its card held back {n} file(s) - for a secret, or the project's own file there: the user "
+    "merges it from its card"
+)
+# ...and where a secret was given while its agent worked, though no file of it was held back.
+SECRET_THEIRS = (
+    "a secret was given while its agent worked, and KOLONİ no longer has its value to look for "
+    "it: the user merges it from its card"
+)
+SECRET_CARD = (
+    "A secret was given while this card's agent worked: after its turn KOLONİ does not look for "
+    "it on the branch. Press again to go on"
+)
+HELD_CARD = (
+    "This card held back {n} file(s) - for a secret given in its turn, or your own file there: "
+    "only they stay out, by name; KOLONİ does not look for that secret elsewhere on the branch "
+    "after its turn. Press again to go on"
+)
+# ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
+WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
+# ...and where its project's work goes as a pull request, or which way is not chosen yet: never
+# take_in's - a push leaves the machine, and the way is the user's (the owner, 12 Dec 2026).
+PR_THEIRS = "a pull request is the user's to open, from its card"
+WAY_THEIRS = (
+    "which way its work goes - merged here or sent as a pull request - is the user's to choose, "
+    "on its card"
+)
+# The fourth review: work stopped before its own tests were known - not run, never "none".
+STOPPED_BEFORE_TESTS = "not run: stopped before its tests ran"
 ROOT_OF_PART = (
     "a copy of one part changes a file at the project's root, which that part's check does not "
     "vouch for"

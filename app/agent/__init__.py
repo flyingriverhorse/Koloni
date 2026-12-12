@@ -278,6 +278,7 @@ from app.agent.summary import _summarised as _summarised
 from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
+from app.agent.take_in_mixin import held_name, paths_said, waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -2364,12 +2365,14 @@ class AgentRunner(
         request) it goes on in a copy, and why is kept for its opener (`_no_branch`) and told to
         it, as where git refuses the branch now (gone, another of its name, checked out
         elsewhere: `_run_child`); turned down (Discard deleted it), or of a record with no start
-        (made before starts were kept), in a copy, unsaid, as before.
-        shortcut: a branch's worktree kept over a restart or an error (a kept card) is not taken
-        back - git refuses the branch while it is checked out there, and the agent gets a copy;
-        give it back as `_give_back` does a copy's if that is missed."""
+        (made before starts were kept), in a copy, unsaid, as before. Its branch waiting on its
+        card: it goes on in that worktree (`_waiting_back`).
+        shortcut: a branch's worktree kept over a restart or an error (a plain kept card) is not
+        taken back - git refuses the branch while it is checked out there: the agent gets a copy."""
         if self._copy_owner(target) != target.agent_id:
             return  # (it works in its opener's copy: a branch is its owner's)
+        if self._waiting_back(target, earlier):
+            return
         with self._factory() as session:
             record = session.get_one(Agent, earlier).copy or {}
             # (`left_on`: its branch not opened again last time, and still there to try.)
@@ -2571,7 +2574,7 @@ class AgentRunner(
         its kept cards - waiting, being decided, or turned down - are taken out of what it
         has seen, and told to it (`_told_of_copy`)."""
         copy, kept_id = self._kept_live.pop(owner, (None, None))
-        payload = None
+        payload = update = None
         with self._factory() as session:
             kept = list(
                 session.scalars(
@@ -2601,6 +2604,7 @@ class AgentRunner(
                     pass
                 else:
                     # Withdrawn, not turned down: no files, so no card and no "not applied".
+                    update = (mine.branch or {}).get("conflicts") and mine.branch["into"]
                     mine.status, mine.files, mine.kept_in = "discarded", [], None
                     mine.check, mine.decided_at = None, now()
                     session.commit()
@@ -2612,6 +2616,7 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
+            self._bring_up(owner, copy, update)  # (its branch's clash: brought up to date)
             return copy
         if paths:
             folder = self._ctxs[owner].folder
@@ -2840,7 +2845,12 @@ class AgentRunner(
         self._release(owner)
 
     async def decide_kept(
-        self, merge_id: str, decision: str, choices: dict | None = None, only: list | None = None
+        self,
+        merge_id: str,
+        decision: str,
+        choices: dict | None = None,
+        only: list | None = None,
+        said: dict | None = None,
     ) -> bool:
         """The user's decision on a working copy that was kept (its merge is "interrupted"): its
         turn is over, so only files and their records move - no agent, no file held. Apply takes
@@ -2855,12 +2865,14 @@ class AgentRunner(
         only to discard. One with nothing to say what it was made from is taken as its card
         showed it: against the project alone (`copies.kept`). `git.Refused` where `only` names
         some files of a branch's copy kept over a crash (`_whole_branch`). `choices`: whose side
-        is taken of each file that clashes (`_join`); `only`: Apply takes those alone."""
+        is taken of each file that clashes (`_join`); `only`: Apply takes those alone. A waiting
+        branch's Apply is its one step (`_merge_waiting`; `said`: whether the user clicked, and
+        their "Keep this branch") - `git.Refused`, with why, where it is not merged."""
         if merge_id in self._deciding:
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
-            return await self._decide_kept(merge_id, decision, choices or {}, only)
+            return await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
         finally:
             self._deciding.discard(merge_id)
 
@@ -2907,8 +2919,11 @@ class AgentRunner(
                 merge.check = {**merge.check, "stale": _is_stale(merge.check, files)}
             changes = []
             if not left:
-                # (A Discard after a Take in of some of it: what was taken is the card's.)
-                taken = any(one["state"] == "applied" for one in files.values())
+                # (A Discard after a Take in of some of it: what was taken is the card's. "sent":
+                # a waiting branch sent as a pull request - its files went nowhere here.)
+                taken = decision == "sent" or any(
+                    one["state"] == "applied" for one in files.values()
+                )
                 merge.status = (
                     "applied" if taken else "rejected" if decision == "reject" else "discarded"
                 )
@@ -2932,8 +2947,12 @@ class AgentRunner(
                     # other's; put the folder on the record if that is ever seen.
                     closed = closed.where(FileChange.path.in_(list(files) + asked))
                 changes = session.scalars(closed).all()
-                for change in changes:
-                    change.status = "rejected" if decision == "reject" else "discarded"
+                for change in changes:  # ("merged": a waiting branch's, `_merge_waiting`)
+                    change.status = {
+                        "reject": "rejected",
+                        "merged": "merged",
+                        "sent": "merged",
+                    }.get(decision, "discarded")
                     change.decided_at = now()
             session.commit()
             applied = merge.status == "applied"
@@ -2943,7 +2962,12 @@ class AgentRunner(
         return applied, payloads
 
     async def _decide_kept(
-        self, merge_id: str, decision: str, choices: dict[str, str], only: list[str] | None
+        self,
+        merge_id: str,
+        decision: str,
+        choices: dict[str, str],
+        only: list[str] | None,
+        said: dict,
     ) -> bool:
         # shortcut: compared and written on the event loop, as a live card's Apply is;
         # hand it to a thread if a large kept copy is felt.
@@ -2974,11 +2998,15 @@ class AgentRunner(
             unattended = run.unattended
             files = {one["path"]: dict(one) for one in merge.files}
             tree, recorded, part = _kept_as(session, agent.id, copies.place(runtime, name))
-            on_branch = _kept_branch(session, agent.id, copies.place(runtime, name))
+            waits = waiting_branch(merge)  # (its own record, not the agent's: a go-on rewrites it)
+            on_branch = waits or _kept_branch(session, agent.id, copies.place(runtime, name))
             times = _last_changes(session, _line_on_record(session, agent.id))
         _whole_branch(only, on_branch)
         # What Apply was asked for: the folder goes only when all of that was taken.
         asked = [path for path, one in files.items() if one["state"] in OPEN]
+        kept = (Path(root), name, tree, recorded, part, waits)  # (None: no waiting branch's)
+        if (done := await self._waiting_decided(ctx, merge_id, decision, said, kept)) is not None:
+            return done  # (a waiting branch: its one step; Discard of a moved one, refused)
         copy = None
         if decision == "approve":
             if not asked:
@@ -3430,18 +3458,7 @@ class AgentRunner(
         secret, `_pr_asks` says, or git's config moved this turn. The worktree goes after, and the
         branch where merged, sent as a pull request or turned down - unless the user kept it."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
-        task = ctx.task
-        if task is None:  # (the Orchestrator's whole turn on a branch: what the user asked of it)
-            with self._factory() as session:
-                task = session.scalar(
-                    select(Message.content)
-                    .where(Message.run_id == ctx.run_id, Message.role == "user")
-                    .order_by(Message.created_at)
-                    .limit(1)
-                )
-        first = ((task or "").strip().splitlines() or [branch])[0]
-        # (no secret KOLONİ checks, nor a mention, goes into its commit's message or title)
-        first = away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
+        first = self._first_line(ctx, copy)
         try:
             held = await self._commit_line(ctx, copy, first)
             look = await self._branch_look(copy)
@@ -3548,43 +3565,21 @@ class AgentRunner(
                         files=_few(secret)
                     )
                     return await self._branch_kept(ctx, copy, look, held_why)
-                blocked = (
-                    look["note"]
-                    or look["half"]
-                    or (BRANCH_SECRET.format(files=_few(secret)) if secret else None)
+                blocked, noted, asks_too, said_too = self._merge_asks(
+                    copy, look, files, secret, project_id
                 )
-                special = look.get("special") and BRANCH_SPECIAL.format(files=_few(look["special"]))
-                yours, said_too = self._branch_notes(copy, look, project_id)
-                # (What the share changes of what the user had not committed when it began.)
-                over = look.get("over") and BRANCH_OVER_YOURS.format(files=_few(look["over"]))
                 state = {
                     **{key: look[key] for key in ("name", "into", "conflicts", "dirty")},
-                    "note": went
-                    or failed
-                    or blocked
-                    or yours
-                    or look["drift"]
-                    or special
-                    or over
-                    or pr_asks,
+                    "note": went or failed or blocked or noted or pr_asks,
                     "resolve": bool(look["conflicts"]) and way == "merge" and ctx.depth > 0,
                     "way": "pull_request" if way == "pull_request" else None,
                     "ask_way": ask_way,
                     "pr_off": pr_off,
                     **said_too,
                 }
-                # Unasked, not where a file waits for the user's word as at Take in, nor where
-                # the project moved off what the branch was made from, nor where the branch
-                # changes how git reads the tree or holds what is no file (`git.branch_look`) -
-                # nor where the card asks which way finished work goes, nor where the work changes
-                # what the user had not committed when it began.
-                asks = merge_id is None and (
-                    ask_way
-                    or look["drift"]
-                    or special
-                    or over
-                    or any(one["note"] for one in files.values() if one["state"] == "ready")
-                )
+                # Unasked, not where the card asks which way finished work goes, nor where
+                # `_merge_asks` says a merge with nobody asked waits.
+                asks = merge_id is None and (ask_way or asks_too)
                 if decision == "approve" and way == "pull_request":
                     # Nothing of the user's tree is touched: what clashes, or is in the way, is
                     # the pull request's to show. What leaves the machine is held as ever.
@@ -3757,7 +3752,11 @@ class AgentRunner(
             }
         )
         # Not committed: a secret KOLONİ checks (a job's: by name too), BRANCH_THEIRS's new file.
-        held = {path: SECRET_IN_COPY for path in changed if _secret_in(copy, path, True)} | {
+        held = {
+            path: SECRET_IN_COPY
+            for path in changed
+            if _secret_in(copy, path, True) or held_name(path, copy.secret_held)  # (`_held_before`)
+        } | {
             path: BRANCH_THEIRS
             for path, kind, state in found
             if kind == "new" and state == "conflict"
@@ -4057,7 +4056,8 @@ class AgentRunner(
         apart from what stands in the way, whose Take in is in it ("taken_in", `_taken_in`), that
         it began from the user's last commit ("started", `FROM_HEAD`) and what of theirs its
         snapshot left out ("not_taken", `NOT_IN_BRANCH`: the first `NAMED_LEFT` of them)."""
-        yours = BRANCH_ON_YOURS.format(files=_few(look["yours"])) if look.get("yours") else None
+        said = paths_said(look.get("yours") or [])
+        yours = BRANCH_ON_YOURS.format(files=said) if look.get("yours") else None
         left = list(copy.not_taken)
         more = len(left) - NAMED_LEFT
         return yours, {

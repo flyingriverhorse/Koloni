@@ -16,7 +16,8 @@ from app.agent import candidates_plans
 from app.agent.ctx import Ctx, announce
 from app.agent.merge import _secret_forms
 from app.agent.risk_judge_mixin import NO_CARD_HERE
-from app.db.models import Agent, BacklogTask, Run, Story, now
+from app.agent.waiting import paths_said
+from app.db.models import Agent, BacklogTask, Message, Run, Story, now
 from app.nights import away_branch
 from app.teams.team import only_in_project, quoted
 from app.todo import backlog, stories
@@ -280,18 +281,28 @@ class StoryBranchMixin:
         """A kept branch copy's folder is gone (`_decide_kept`): git's record of its worktree
         goes, its git lock taken off first, and its branch (`git.drop_branch`): forced where the
         user turned it down, or took all of it in and no go-on is on record to open it again
-        (`tip`); else only where git finds it merged. Where git will not, the branch stays, as
-        unmerged work does. A night's job's branch that went is marked on its record, for its
-        morning row (`away_branch.row`)."""
+        (`tip`), or squash-merged it (`_merge_waiting`: "merged" - unless the user kept it,
+        `_keep_branch`); else only where git finds it merged. Where git will not, the branch
+        stays, as unmerged work does. A night's job's branch that went is marked on its record,
+        for its morning row (`away_branch.row`)."""
         if on_branch is None:
             return
+        # (A waiting branch's card with no tip on it never deletes the branch: nothing to compare.)
+        keep = on_branch["branch"] in self._keep_branches or (
+            bool(on_branch.get("card")) and not on_branch["tip"]
+        )
+        self._keep_branches.discard(on_branch["branch"])
         try:
             git.drop_branch(
                 project,
                 held / copies.TREE,
                 on_branch["branch"],
                 self.settings.runtime_root / "no-hooks",
-                force=decision == "reject" or not on_branch["tip"],
+                force=decision in ("reject", "merged") or not on_branch["tip"],
+                keep=keep,
+                # (compare and delete: a merged branch at the tip merged, a waiting one at the tip
+                # its card shows - `waiting_branch`'s "card")
+                at=on_branch["tip"] if decision == "merged" or on_branch.get("card") else None,
             )
         except git.Refused:
             return
@@ -326,6 +337,59 @@ class StoryBranchMixin:
             branch=copy.branch,
             earlier=(EARLIER_TURNS_TOO if record.get("tip") else ""),
         )
+
+    def _first_line(self: "AgentRunner", ctx: Ctx, copy: copies.Copy) -> str:
+        """A branch's task line, for its commit and its merge's (`_merge_branch`, a waiting
+        branch's step): its agent's task - the Orchestrator's whole turn on a branch: what the
+        user asked of it - first line, no secret KOLONİ checks nor a mention in it, cut."""
+        from app.agent import COMMIT_LINE  # (it imports this)
+
+        task = ctx.task
+        if task is None:
+            with self._factory() as session:
+                task = session.scalar(
+                    select(Message.content)
+                    .where(Message.run_id == ctx.run_id, Message.role == "user")
+                    .order_by(Message.created_at)
+                    .limit(1)
+                )
+        first = ((task or "").strip().splitlines() or [copy.branch or ""])[0]
+        return away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
+
+    def _merge_asks(
+        self: "AgentRunner",
+        copy: copies.Copy,
+        look: dict,
+        files: dict[str, dict],
+        secret: list[str],
+        project_id: str,
+    ) -> tuple[str | None, str | None, bool, dict]:
+        """What a branch's card says beside git's look (`_merge_branch`, `_merge_waiting`): what
+        blocks its merge at any word - git did not say, a squash left half way, a secret KOLONİ
+        knows in what it would bring (`secret`) -, the card's note else - the user's uncommitted
+        work under it, the project moved off what the branch was made from, a change of how git
+        reads the tree or of what is no file (`git.branch_look`), a change over what the user had
+        not committed when it began -, whether a merge with nobody asked waits (those but the
+        first, or a file that waits for the user's word as at Take in), and the card's other
+        notes (`_branch_notes`)."""
+        from app.agent import BRANCH_OVER_YOURS, BRANCH_SECRET, BRANCH_SPECIAL  # (imports this)
+
+        blocked = (
+            look["note"]
+            or look["half"]
+            or (BRANCH_SECRET.format(files=paths_said(secret)) if secret else None)
+        )
+        special = look.get("special") and BRANCH_SPECIAL.format(files=paths_said(look["special"]))
+        yours, said_too = self._branch_notes(copy, look, project_id)
+        # (What the share changes of what the user had not committed when it began.)
+        over = look.get("over") and BRANCH_OVER_YOURS.format(files=paths_said(look["over"]))
+        asks = bool(
+            look["drift"]
+            or special
+            or over
+            or any(one["note"] for one in files.values() if one["state"] == "ready")
+        )
+        return blocked, yours or look["drift"] or special or over or None, asks, said_too
 
     async def _said_gone(self: "AgentRunner", ctx: Ctx, copy: copies.Copy) -> None:
         """Stop - or the app closing - while a branch's way in is under way (its card, its

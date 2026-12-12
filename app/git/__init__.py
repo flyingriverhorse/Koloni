@@ -317,11 +317,13 @@ NO_GRAPH = ("-c", "core.commitGraph=false")
 UNASKED_ENV = {"GIT_NO_LAZY_FETCH": "1"}
 
 
-def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> set[str]:
-    """The filter drivers git's settings name with one of `keys`, read only, nothing run.
-    `keys` is a regex's alternatives (`clean|process`). Each name as it is (`-z`: a name may hold
-    any character but a NUL, an empty one too). Refused where git cannot list them: only its "none"
-    (exit 1) is none."""
+def _drivers(
+    project: Path, git: str, seconds: float, keys: str = "[^.]*", kind: str = "filter"
+) -> set[str]:
+    """The filter drivers git's settings name with one of `keys`, read only, nothing run - or, of
+    `kind` "merge", the merge drivers (`keys` "driver"). `keys` is a regex's alternatives
+    (`clean|process`). Each name as it is (`-z`: a name may hold any character but a NUL, an empty
+    one too). Refused where git cannot list them: only its "none" (exit 1) is none."""
     code, out, said = _in(
         project,
         git,
@@ -330,21 +332,24 @@ def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> se
         "--name-only",
         "-z",
         "--get-regexp",
-        rf"^filter\..*\.({keys})$",
+        rf"^{kind}\..*\.({keys})$",
         seconds=seconds,
         **UNASKED_ENV,
     )
     if code not in (0, 1):
-        raise Refused(f"git's filter settings could not be read: {_text(out, said)[-TAIL:]}")
+        raise Refused(f"git's {kind} settings could not be read: {_text(out, said)[-TAIL:]}")
     names = out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else []
-    return {name[len("filter.") :].rpartition(".")[0] for name in names}
+    return {name[len(kind) + 1 :].rpartition(".")[0] for name in names}
 
 
 def _no_filters(
-    project: Path, git: str, seconds: float, keep: Iterable[str] = ()
+    project: Path, git: str, seconds: float, keep: Iterable[str] = (), merges: bool = False
 ) -> dict[str, str]:
     """Settings, as environment variables, that turn off every filter driver the repository names.
-    The drivers in `keep` are left on. A look git takes by itself (status, diff) then runs no
+    The drivers in `keep` are left on. `merges`: every merge driver too (blank: git runs nothing,
+    and a file whose attributes pick one counts as a clash) - for each merge KOLONİ runs on what an
+    agent made (the squash, `merge-tree`'s look, `merge_in`): a branch's `.gitattributes` picks
+    one, the user's config names its program. A look git takes by itself (status, diff) then runs no
     program of the repository's, as a file it finds changed would otherwise go through its clean
     filter. Listing the drivers runs nothing. Not for the user's own commit (`commit`): that keeps
     the repository's filters.
@@ -354,6 +359,11 @@ def _no_filters(
     # (Not `-c`: that is cut at the first "=", and a driver's name may hold one.)
     pairs = [(f"filter.{name}.{key}", "") for name in names for key in FILTER_KEYS]
     pairs += [(f"filter.{name}.required", "false") for name in names]
+    if merges:
+        pairs += [
+            (f"merge.{name}.driver", "")
+            for name in _drivers(project, git, seconds, "driver", "merge")
+        ]
     return {
         "GIT_CONFIG_COUNT": str(len(pairs)),
         **{f"GIT_CONFIG_KEY_{n}": key for n, (key, _value) in enumerate(pairs)},

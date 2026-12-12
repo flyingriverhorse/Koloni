@@ -3,6 +3,10 @@ say it (`take_in_texts`): the facts under its report (`facts_line`), each later 
 work still waiting (`waiting_line`), and why take_in leaves a piece on its card (`held_why`).
 Plain data in, text out: the records are read where they are kept (`take_in_mixin`)."""
 
+import hashlib
+import re
+import unicodedata
+
 from app.agent.merge import _few
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
@@ -10,6 +14,7 @@ from app.agent.take_in_texts import (
     FILES_ONE,
     IN_COPY,
     ON_BRANCH,
+    STOPPED_BEFORE_TESTS,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
@@ -22,7 +27,9 @@ TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
+NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
 STALE = "stale: its files changed since they ran"
+HELD_KEY = re.compile(r"#[0-9a-f]{32}")  # (a held path as its card keeps it: `held_key`)
 
 
 def counted(files: list[dict]) -> list[dict]:
@@ -43,6 +50,8 @@ def tests_of(check: dict | None) -> str:
     """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
     (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
     or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
+    if check is not None and (check.get("not_known") or check.get("note") == STOPPED_BEFORE_TESTS):
+        return check.get("note") or STOPPED_BEFORE_TESTS  # (never "none": `take_in_mixin`)
     if check is None or check.get("ran_none") or not check.get("command"):
         return "none"
     if check.get("stale"):
@@ -54,28 +63,76 @@ def tests_of(check: dict | None) -> str:
     return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"
 
 
+def paths_said(paths: list[str]) -> str:
+    """Paths as a model is told them in KOLONİ's own sentence: each on one line, masked, no
+    control character, cut at `NAME_MOST` - the first of them (`_few`)."""
+    shown = []
+    for path in paths:
+        one = "".join(ch for ch in masking.masked(" ".join(path.split())) if ch.isprintable())
+        shown.append(one if len(one) <= NAME_MOST else one[: NAME_MOST - 1] + "…")
+    return _few(shown)
+
+
+def path_key(path: str) -> str:
+    """A path as git names it, compared: `\\` as `/`, no `./`, NFC, casefolded, each part without
+    the dots and spaces Windows drops at its end (`cfg.txt.` is `cfg.txt` there) - one held back
+    is held under every spelling of it."""
+    named = unicodedata.normalize("NFC", path.replace("\\", "/"))
+    while named.startswith("./"):
+        named = named[2:]
+    return "/".join(part.rstrip(" .") or part for part in named.split("/")).casefold()
+
+
+def held_key(path: str) -> str:
+    """A path held back, as its card keeps it: a hash of its `path_key` - a name may hold a
+    secret's value, which no row keeps. One that is a key already is itself."""
+    if HELD_KEY.fullmatch(path):
+        return path
+    return "#" + hashlib.sha256(path_key(path).encode("utf-8", "surrogatepass")).hexdigest()[:32]
+
+
+def held_name(path: str, held) -> bool:
+    """Whether `path` is one of `held` (paths, or their `held_key`s), however either is spelt."""
+    return held_key(path) in {held_key(one) for one in held}
+
+
 def clashes_of(files: list[dict]) -> str:
     """The files the project changed too where the two clash; "none"."""
     clash = [one["path"] for one in files if one["state"] == "conflict"]
-    return _few(clash) if clash else "none"
+    return paths_said(clash) if clash else "none"
 
 
-def facts_line(name: str, files: list[dict], branch: str | None, check: dict | None, may: str):
-    """`WAITS_FACTS`: under the agent's report, where its work waits."""
+def facts_line(
+    name: str,
+    files: list[dict],
+    branch: str | None,
+    check: dict | None,
+    may: str,
+    clash: list[str] | None = None,
+):
+    """`WAITS_FACTS`: under the agent's report, where its work waits. `clash`: of a branch, the
+    files git does not put together with the project's."""
     return WAITS_FACTS.format(
         name=name,
         files=files_said(files),
         place=place(branch),
         tests=tests_of(check),
-        clashes=clashes_of(files),
+        clashes=paths_said(clash) if clash else clashes_of(files),
         may=may,
     )
 
 
 def waiting_line(
-    name: str, task: str | None, files: list[dict], branch: str | None, check: dict | None, may: str
+    name: str,
+    task: str | None,
+    files: list[dict],
+    branch: str | None,
+    check: dict | None,
+    may: str,
+    clash: list[str] | None = None,
 ) -> str:
-    """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold."""
+    """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold
+    (`clash`: as `facts_line`'s)."""
     first = masking.masked(" ".join((task or "").split()))
     task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
     return WAITING_LINE.format(
@@ -84,7 +141,7 @@ def waiting_line(
         files=files_said(files),
         place=place(branch),
         tests=tests_of(check),
-        clashes=clashes_of(files),
+        clashes=paths_said(clash) if clash else clashes_of(files),
         may=may,
     )
 
@@ -110,7 +167,7 @@ def held_why(files: list[dict]) -> str | None:
             continue
         why = one.get("note") or (MEANWHILE if one["state"] == "conflict" else one["state"])
         by.setdefault(why, []).append(one["path"])
-    told = [f"{_few(paths)}: {why}" for why, paths in by.items()]
+    told = [f"{paths_said(paths)}: {why}" for why, paths in by.items()]
     told += [SECRET_NOT_SHOWN] if hidden else []
     return "; ".join(told) or None
 

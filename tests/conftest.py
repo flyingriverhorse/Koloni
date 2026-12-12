@@ -390,7 +390,13 @@ TAKE_IN_EVERY = (
     "test_story_branch",
     "test_undo_turn_scenarios",
 )
-TAKE_IN_ON = ("test_take_in_tool", "test_take_in_review", *TAKE_IN_EVERY)
+TAKE_IN_ON = (
+    "test_take_in_tool",
+    "test_take_in_review",
+    "test_take_in_branch",
+    "test_take_in_branch_review",
+    *TAKE_IN_EVERY,
+)
 
 
 def _no_take_in(monkeypatch):

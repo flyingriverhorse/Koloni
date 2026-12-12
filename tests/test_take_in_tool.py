@@ -7,7 +7,6 @@ import re
 from app.agent import take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
-    BRANCH_WAITS,
     FILES_ONE,
     IN_COPY,
     MAY_FULL_AUTO,
@@ -467,20 +466,6 @@ def branch_gone(project_dir):
     from tests.test_take_in_scenarios import git
 
     return git(project_dir, "branch", "--list", "koloni/two") == ""
-
-
-@needs_git
-def test_a_branch_goes_as_in_0113_and_take_in_says_so(make_client, wait_run, project_dir):
-    """KOLONİ has no card of a branch that stays answerable after its turn (round 5: "how do you
-    do it here?" - a branch holds nothing open): in a turn the user started a branch goes as
-    0.1.13's - merged by itself at Full auto where nothing asks - and take_in answers WAITS."""
-    client, _pid, cid, run_id = branched(make_client, project_dir, [take(), text("merged")])
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert result_of(model_of(client), "t") == WAITS.format(why=BRANCH_WAITS)
-    assert lines(project_dir)[1].rstrip("\r") == "TWO-agent"  # (git's own line ends on Windows)
-    assert merges(snap) == ["applied"] and snap["merges"][0]["taken"] is None
-    assert branch_gone(project_dir)
 
 
 def test_a_file_with_a_secret_waits_and_is_not_named(

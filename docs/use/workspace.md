@@ -213,11 +213,45 @@ the tests the team wrote run on the branch as before a sub-agent's work is added
 At **Full auto**, where the way is **Merge**, a finished branch whose tests pass, or that has no test of its own, is
 merged by KOLONİ with no card, the branch is deleted, and the Orchestrator is told so - an agent's report written
 before the merge may still say "not merged". At the other levels it waits on its card: to look at a chat's branch
-before it goes in, use **Ask before changes** or **Auto-edit files** for that chat.
+before it goes in, use **Ask before changes** or **Auto-edit files** for that chat. In a chat turn you start from the page it
+always waits on its card instead, and holds nothing open ([below](#a-finished-branch-waits-on-its-card-0114)).
 
-A team's branch is not taken in by the Orchestrator's `take_in` (0.1.14): it goes as above, in every
-turn - merged by KOLONİ at Full auto where nothing asks, else on its card - and `take_in` says so
-([Sub-agents](permissions.md#sub-agents)).
+### A finished branch waits on its card (0.1.14)
+
+In a chat turn you start from the page, a finished branch is not merged by itself at any level - and it holds
+nothing open: KOLONİ commits it, runs its tests, and leaves it on its card; the turn ends. The card stays after
+the turn, after a Stop and after KOLONİ restarts, and **Merge** works whenever you press it - an hour later too.
+What is merged is the branch as it is at that moment, as one commit by KOLONİ, and only into the branch the card
+names ("Merge koloni/login-form into main?"): where your project is on another branch now, nothing is merged
+(the card says so); switch back, then **Merge**. A waiting branch does not keep you from switching the project's
+branch on the git map (a copy's kept card still does). Nothing is merged while its agent is at work again, while
+something clashes or your uncommitted changes are in the way, or while the branch still holds git's conflict
+marks - the project is left as it was and the card says why. Where the branch moved since the card was shown,
+nothing is merged on that click: the card shows it as it is now - its tests marked as not of what it holds -, and
+the next click merges what it shows. Where git cannot look at all (your project on no branch, mid-rebase), nothing
+is merged and the card stays as it was. A file the card held back when it was made (a secret you gave in that turn,
+your own file there) is never merged or sent from that card, even once it is on the branch - nor after the agent
+went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
+yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
+after its turn KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only in its
+turn, as before 0.1.14). After a merge the
+branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
+not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
+worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not
+show: the card says so, and the next **Discard** deletes what it shows; **Undo turn** of the turn it was made in does the same, and names the branch.
+
+The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
+([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
+waits for your word. Where the branch does not merge cleanly, `take_in` says so and what to do: the
+Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
+puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
+nothing in it touched - its card is withdrawn until it is done.
+
+Where the project's finished work goes as a pull request - or the way is not chosen yet and origin is on
+GitHub - the branch waits on the same card, with **Open pull request** (and the way to choose, where it asks).
+A pull request leaves your machine: only your click opens one, with every question 0.1.13's card asks first
+(your commits origin lacks, git's config changed in the turn) said on the card once, and opened on your next
+click. `take_in` never pushes, never opens a pull request and never chooses the way.
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a

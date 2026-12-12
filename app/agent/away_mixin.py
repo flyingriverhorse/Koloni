@@ -23,6 +23,7 @@ from app.agent.risk_judge_mixin import (
     _no_local_code,
     named_files,
 )
+from app.agent.take_in_mixin import waiting_branch
 from app.agent.words import AGENT_TERMINAL
 from app.api.usage import over_budget
 from app.db.away_models import Parked
@@ -111,22 +112,30 @@ def branch_held(
             if found
             else "a turn of the project is running — wait for it to end"
         )
-    merge = session.execute(
-        select(Merge.status, Agent.name, Agent.role_name)
-        .join(Agent, Agent.id == Merge.agent_id)
-        .where(
-            Merge.run_id.in_(runs),
-            or_(
-                Merge.status == "pending",
-                and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-            ),
-        )
-        .order_by(Merge.created_at.desc())
-        .limit(1)
-    ).first()
+    # (Not a finished branch waiting on its card: its merge goes only into the branch it names
+    # and says so - it holds nothing, the project's branch neither: `waiting_branch`.)
+    merge = next(
+        (
+            (one, agent)
+            for one, agent in session.execute(
+                select(Merge, Agent)
+                .join(Agent, Agent.id == Merge.agent_id)
+                .where(
+                    Merge.run_id.in_(runs),
+                    or_(
+                        Merge.status == "pending",
+                        and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
+                    ),
+                )
+                .order_by(Merge.created_at.desc())
+            ).tuples()
+            if waiting_branch(one) is None
+        ),
+        None,
+    )
     if merge:
-        whose = title_of(merge.name or merge.role_name)
-        held = "finished work waits" if merge.status == "pending" else "work is kept in its copy"
+        whose = title_of(merge[1].name or merge[1].role_name)
+        held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
         return whose, f"{whose}'s {held} — Take in or Discard it first"
     return None
 

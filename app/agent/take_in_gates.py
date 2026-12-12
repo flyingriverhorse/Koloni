@@ -13,8 +13,7 @@ The situations (`gate`), each with its measured clause (`ceiling`):
 - "B" - a later chat message's release (a piece of an earlier turn);
 - "C" - the user's up-front word: the same turn below Full auto, or work whose tests failed.
 What KOLONİ closes whatever the model says: tests that did not vouch for the work (not run, or
-stale: changed since they ran) - as 0.1.13's own take-in held it for the user's card - and a
-branch's work after the turn it finished in (`branch`)."""
+stale: changed since they ran) - as 0.1.13's own take-in held it for the user's card."""
 
 from app.agent.take_in_texts import (
     MAY_FULL_AUTO,

@@ -93,3 +93,11 @@ def not_applied(ctx: Ctx, files: dict, why: str | None) -> str:
         told.append(SECRET_NOT_SHOWN + (f" ({held} files)" if held > 1 else ""))
     said = NOT_APPLIED.format(name=ctx.name, files="; ".join(told))
     return " ".join(filter(None, [f"{said}: {why}." if why else f"{said}.", kept_lines]))
+
+
+def gone_said(merge) -> str:
+    """Why a card whose kept folder is gone is closed: that - and of a waiting branch, whose
+    work git keeps on its branch, where it is."""
+    named = (merge.branch or {}).get("name") if (merge.taken or {}).get("waits") else None
+    gone = "the folder its files were kept in is gone"
+    return f"{gone}; its branch {named} is still in git" if named else gone

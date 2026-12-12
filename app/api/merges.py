@@ -71,13 +71,16 @@ async def _decide_kept(
     request: Request,
     session: Session,
     only: list[str] | None = None,
+    said: dict | None = None,
 ) -> None:
     # A copy kept over a restart: no agent task waits, the decision is carried out here.
     """Carry out a decision on a copy kept over a restart: no agent task waits, so it is
     carried out here; 409 where nothing of it can be decided so."""
     try:
-        done = await request.app.state.runner.decide_kept(merge.id, decision, choices, only)
-    except git.Refused as exc:  # (some files of a branch's copy: its card does not say so)
+        done = await request.app.state.runner.decide_kept(
+            merge.id, decision, choices, only, {**(said or {}), "click": True}
+        )
+    except git.Refused as exc:  # (some files of a branch's copy; a waiting branch not merged)
         raise HTTPException(409, str(exc)) from None
     if not done:
         raise HTTPException(409, "nothing of these changes can be decided like this")
@@ -161,11 +164,11 @@ async def _decide(
     ):
         raise HTTPException(409, "no agent can resolve conflicts on these changes")
     decided = merge.decided_at
-    if merge.status == "interrupted":
-        await _decide_kept(merge, decision, choices, request, session, only)
+    said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
+    if merge.status == "interrupted":  # (the user's click: only here, `click`)
+        await _decide_kept(merge, decision, choices, request, session, only, said)
         as_seen(after=True)
         return _taken_in(request, session, merge, decision)
-    said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
     if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
         if merge.status == "pending" and (merge.check or {}).get("state") == "running":
             # Nothing is asked while its check runs: the card asks again with the result.
