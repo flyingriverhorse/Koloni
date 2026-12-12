@@ -25,7 +25,7 @@ test.afterEach(async ({ request }) => {
   await request.delete(`/api/projects/${project.id}/map/test?path=./`, { headers: OWN })
 })
 
-test('the same line changed on both sides is asked about, the Coder’s own test runs from the card on what would be taken, and that is applied', async ({
+test('the same line changed on both sides is asked about, the kept card says the Coder’s own test is not run on it, and what you chose is applied', async ({
   page,
 }) => {
   // (the Coder stays at work a while after each of its two writes)
@@ -76,30 +76,31 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(clash.locator('.diff-add')).toContainText('TWO-agent')
   await expect(clash.getByText('newer')).toHaveCount(1)
   await expect(clash.getByText(/^The project's file: /)).toContainText('newer')
-  // Nothing is chosen for you: without your word nothing is applied, and the check does not run - Take in runs it on
-  // what you chose first (slice 3b: there is no "Run the test" button).
+  // Nothing is chosen for you: without your word nothing is applied, and the check does not run (no "Run the test"
+  // button). 0.1.14: the card is kept, and says its test is not run on it - Take in does not run it either.
   const check = chat.getByRole('group', { name: 'Test' })
   await expect(check.getByText('not run', { exact: true })).toBeVisible()
   await expect(chat.getByRole('button', { name: 'Take in', exact: true })).toBeDisabled()
   await expect(check.getByRole('button', { name: /Run the test/ })).toHaveCount(0)
   await expect(chat.getByRole('group', { name: 'Changed on both sides' })).toContainText(
-    'until then nothing is taken in, and Take in runs its test on what you chose first.',
+    'Say whose side is taken of this file: until then nothing is taken in. Nothing is chosen for you',
   )
+  await expect(check).toContainText('The test is not run on a kept copy: its dependency folders are no longer linked.')
   await shot(page, '30-clash-asked')
 
   await clash.getByRole('radio', { name: "Take Coder's lines" }).check()
-  // Take in: its own test runs in the copy first, on the two sides together (it asks for both lines), and passes.
+  // Take in: what you chose goes in, its own test not run.
   await chat.getByRole('button', { name: 'Take in', exact: true }).click()
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
-  // Its own test ran on what you chose before it was taken in, and passed (slice 3b: Take in runs it first).
+  // Decided: the card is gone - the turn was over already (DONE). (No commit is offered: the setting is off.)
+  await expect(chat.getByText("Coder's changes did not reach the project")).toHaveCount(0, { timeout: 15_000 })
+  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(chat.getByRole('group', { name: "Commit of Coder's changes" })).toHaveCount(0)
+  // Its own test was not run on what you chose: the card's record says so.
   const { merges } = await (await page.request.get(`/api/conversations/${cid}`)).json()
-  expect(merges.map((one: { check: { state: string } | null }) => one.check?.state)).toEqual(['passed'])
+  expect(merges.map((one: { check: { state: string } | null }) => one.check?.state)).toEqual(['not_run'])
   // The Coder's line where they clashed; the user's own change elsewhere is kept - and the Coder's test is in.
   expect(readFileSync(LINES, 'utf8')).toBe(
     text(NUMBERS.map(line => ({ two: 'TWO-agent', six: 'SIX-user' })[line] ?? line)),
   )
   expect(readFileSync(OWN_TEST, 'utf8')).toContain("assert 'TWO-agent' in said and 'SIX-user' in said")
-  // Decided: the card is gone. (No commit is offered: the setting is off.)
-  await expect(chat.getByText("Coder's changes did not reach the project")).toHaveCount(0)
-  await expect(chat.getByRole('group', { name: "Commit of Coder's changes" })).toHaveCount(0)
 })
