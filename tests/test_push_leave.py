@@ -24,6 +24,7 @@ from app.agent.judge_mixin import (
     DAY_NOT_YOURS,
     DAY_TOO_LONG,
     PUSH_NO_ANSWER,
+    PUSH_NO_OWN_CHECK,
     PUSH_NO_SENTENCE,
     PUSH_NOT_ASKED,
     PUSH_NOT_GREEN,
@@ -48,6 +49,7 @@ from tests.test_push_judge import (  # noqa: F401  (a fixture)
     card,
     card_says,
     git,
+    pinned_of,
     pushed,
 )
 from tests.test_spawn import call, step
@@ -122,7 +124,7 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
     )
     pid, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == "git push", ran
+    assert ran["status"] == "exited" and executor.started[0][0] == pinned_of(pushed), ran
     with client.app.state.session_factory() as session:
         record = session.get_one(Command, ran["id"]).judged
         log = decisions.of(session, pid)
@@ -253,7 +255,7 @@ def test_a_standing_word_for_the_branch_covers_a_later_turns_push(
     )
     assert sent.status_code == 201, sent.text
     (ran,) = wait_run(client, cid, sent.json()["run"]["id"], 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == "git push", ran
+    assert ran["status"] == "exited" and executor.started[0][0] == pinned_of(pushed), ran
     with client.app.state.session_factory() as session:
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -270,7 +272,7 @@ def test_one_sentence_carries_one_push_in_a_turn(measured, day_on, wait_run, pus
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
     assert card_says(client, cid, asked) == push_ask.USED
-    assert [one[0] for one in executor.started] == ["git push"]
+    assert [one[0] for one in executor.started] == [pinned_of(pushed)]
 
 
 @pytest.mark.parametrize(
@@ -418,7 +420,9 @@ def test_main_goes_only_on_a_sentence_that_names_it(
     pid, cid, run_id = go(client, pushed, words)
     if goes:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert ran["status"] == "exited" and executor.started[0][0] == "git push origin main", ran
+        assert ran["status"] == "exited" and executor.started[0][0] == pinned_of(pushed, "main"), (
+            ran
+        )
         assert 'a push of "main" to "main", origin\'s main branch' in asked_of(judged)[1][0]
     else:
         asked = card(client, cid)
@@ -453,7 +457,9 @@ def test_a_force_push_goes_only_on_a_sentence_that_names_it(
     pid, cid, run_id = go(client, pushed, words)
     if goes:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+        assert ran["status"] == "exited" and executor.started[0][0] == pinned_of(
+            pushed, force=True
+        ), ran
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -572,7 +578,7 @@ def test_the_older_check_s_push_goes_on_both_keys(measured, day_on, wait_run, pu
     )
     pid, cid, run_id = begin(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == line, ran
+    assert ran["status"] == "exited" and executor.started[0][0] == pinned_of(pushed), ran
     with client.app.state.session_factory() as session:
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -739,7 +745,7 @@ def test_what_the_page_wrote_around_your_words_is_not_yours(measured, day_on, wa
     assert "[may ask] sure\n" in question and "Shall I push it now?" not in question
 
 
-@pytest.mark.parametrize("green", [True, False], ids=["green", "not known"])
+@pytest.mark.parametrize("green", [True, False, None], ids=["green", "not known", "no own check"])
 def test_when_the_tests_pass_is_checked_not_believed(
     measured,  # noqa: F811
     day_on,
@@ -752,16 +758,21 @@ def test_when_the_tests_pass_is_checked_not_believed(
     # record of this turn - here none, or a stand-in for a green pass, `_tests_green`'s own test)
     words = "Push it when the tests pass."
 
-    async def tests_green(_ctx, _push):
-        return True
+    async def tests_green(_ctx, _push, own):
+        return own == {"pytest -q"}
 
     client, _lead, judged, executor = measured(
         [cmd("git push"), text("x")],
         [said("fine"), day("yes", words, condition="tests")],
         [Script([])],
     )
+    runner = client.app.state.runner
+    # (the project's own check - a command the user set or confirmed: none, a card of its own)
+    monkeypatch.setattr(
+        runner, "_own_checks", lambda _ctx: set() if green is None else {"pytest -q"}
+    )
     if green:
-        monkeypatch.setattr(client.app.state.runner, "_tests_green", tests_green)
+        monkeypatch.setattr(runner, "_tests_green", tests_green)
     _, cid, run_id = go(client, pushed, words)
     if green:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
@@ -769,7 +780,8 @@ def test_when_the_tests_pass_is_checked_not_believed(
     else:
         asked = card(client, cid)
         wait_run(client, cid, run_id, 30)
-        assert card_says(client, cid, asked) == PUSH_NOT_GREEN and executor.started == []
+        want = PUSH_NO_OWN_CHECK if green is None else PUSH_NOT_GREEN
+        assert card_says(client, cid, asked) == want and executor.started == []
 
 
 def test_a_dont_sent_while_it_was_read_stops_the_push(
@@ -865,11 +877,18 @@ def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: 
     git(pushed, "commit", "-q", "-am", "tested")
     push = {"root": str(pushed), "tip": git(pushed, "rev-parse", "HEAD")}
 
-    def green(answered):
-        runner._proofs[ctx.run_id] = Proof(answered=answered)
-        return client.portal.call(runner._tests_green, ctx, push)
+    own = {"pytest -q"}
+    ran = [proof.row("tests", "passed", "12 passed", command="pytest -q")]
 
-    assert not client.portal.call(runner._tests_green, ctx, push)  # (no pass: not known)
+    def green(answered, rows=ran):
+        runner._proofs[ctx.run_id] = Proof(answered=answered, rows=rows)
+        return client.portal.call(runner._tests_green, ctx, push, own)
+
+    assert not client.portal.call(runner._tests_green, ctx, push, own)  # (no pass: not known)
+    # (the review: a pass of a command a model named for this turn is no pass of the project's
+    # own check)
+    named = [proof.row("tests", "passed", "1 passed", command="pytest tests/test_login.py")]
+    assert not green((checks_now.GREEN, look), named)
     assert green((checks_now.GREEN, look))
     assert not green((checks_now.RED, look))  # (its send-back, a Reviewer's hold: as it said)
     assert not green((checks_now.GREEN, None))
@@ -887,21 +906,23 @@ def test_a_tag_s_tests_are_its_own_commit_s(measured, pushed, monkeypatch):  # n
     from types import SimpleNamespace
 
     from app.agent.proof_mixin import Proof
-    from app.checked import checks_now
+    from app.checked import checks_now, proof
 
     client, *_ = measured([], [], [])
     runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-tag")
-    runner._proofs[ctx.run_id] = Proof(answered=(checks_now.GREEN, object()))
+    ran = [proof.row("tests", "passed", "12 passed", command="pytest -q")]
+    runner._proofs[ctx.run_id] = Proof(answered=(checks_now.GREEN, object()), rows=ran)
     asked = []
     monkeypatch.setattr(push_judge, "tested", lambda _root, _look, tip: asked.append(tip) or True)
     push = {"root": str(pushed), "tip": "head-commit", "tag": "v1", "sends": "tag-commit"}
-    assert client.portal.call(runner._tests_green, ctx, push)
+    assert client.portal.call(runner._tests_green, ctx, push, {"pytest -q"})
     assert asked == ["tag-commit"]
 
 
 def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811
     # (B3: a row with no `typed` - one written before 0.1.14, or by no page - is shown only as
-    # words that may take an ask back; a message of a turn not started yet is not read)
+    # words that may take an ask back; a message of a turn not started yet is not quotable - it can
+    # only take an ask back, at its place in time: the last security look)
     from app.agent import push_words
 
     client, *_ = measured([text("ok")], [], [])
@@ -926,7 +947,10 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
         )
         session.commit()
         assert push_words.typed_words(session, cid, run_id) == []
-        assert push_words.timeline(session, cid) == [push_ask.Said(False, "Push it.")]
+        assert push_words.timeline(session, cid) == [
+            push_ask.Said(False, "Push it."),
+            push_ask.Said(False, "Push x."),
+        ]
 
 
 def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed):  # noqa: F811
@@ -1135,9 +1159,14 @@ def test_a_delete_a_tag_and_another_remote_go_as_named_by_your_sentence(
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
         assert ran["status"] == "exited", ran
         # (a delete runs with the tip it looked at as git's expected old value: moved, refused)
+        # (what was looked at leaves: a delete with its tip as git's expected old value, a tag by
+        # its object)
         tip = git(pushed, "rev-parse", BRANCH)
         leased = f"git push --force-with-lease=old:{tip} origin --delete old"
-        assert executor.started[0][0] == (leased if "--delete" in line else line), executor.started
+        tagged = f"git push origin {git(pushed, 'rev-parse', 'refs/tags/v1.0')}:refs/tags/v1.0"
+        assert executor.started[0][0] == (leased if "--delete" in line else tagged), (
+            executor.started
+        )
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (found,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -1217,7 +1246,8 @@ def test_a_push_to_another_remote_goes_on_your_word_only_where_you_ran_one_there
     body = {"content": words, "pasted": []}
     again = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN).json()
     (_first, ran) = wait_run(client, cid, again["run"]["id"], 30)["commands"]
-    assert ran["status"] == "exited" and [one[0] for one in executor.started] == [line, line]
+    sent_as = pinned_of(pushed, remote="upstream")
+    assert ran["status"] == "exited" and [one[0] for one in executor.started] == [line, sent_as]
     assert 'to the remote "upstream"' in asked_of(judged)[1][0]
 
 

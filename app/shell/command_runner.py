@@ -886,8 +886,8 @@ class CommandRunner:
             given = self.secrets(run_id)
             running = await self._executors(location, project, apps.hide_secrets).start(
                 command_id,
-                # (a delete on your word: with the tip looked at as its expected old value)
-                push_judge.leased(planned.command, judgement)
+                # (a push on your word: what was looked at, by its sha - `push_judge.pinned`)
+                push_judge.pinned(planned.command, judgement)
                 if gate and not asks
                 else planned.command,
                 planned.cwd_path,

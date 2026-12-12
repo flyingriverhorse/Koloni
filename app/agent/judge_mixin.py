@@ -29,7 +29,7 @@ from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.push_words import NO_LEAVE
-from app.checked import checks_now
+from app.checked import checks_now, proof
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.db.settings_models import app_settings
 from app.judge import push_ask, push_judge, risk_judge
@@ -116,6 +116,10 @@ def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
 # found is none: `push_ask.says`)...
 PUSH_NO_SENTENCE = push_ask.NO_SENTENCE
 # ...their sentence asks for it once the tests pass, and no green run of this work is on record...
+PUSH_NO_OWN_CHECK = (
+    "your sentence asks for it once the tests pass, and the project has no check of its own to "
+    "pass - a test command you set or confirmed"
+)
 PUSH_NOT_GREEN = (
     "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work "
     "with nothing changed since"
@@ -542,8 +546,8 @@ class JudgeMixin:
             )
             if project is None or asks is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
-            words, said, digest = self._push_words(session, ctx, project)
-            if sum(len(one.text) for one in said) > judge.MOST_CHARS:
+            words, said, digest, short = self._push_words(session, ctx, project)
+            if short:  # (their newest words alone past what it reads: never cut inside them)
                 return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
             if not any(one.leave for one in words):
                 return None, PUSH_NO_SENTENCE, ""
@@ -579,8 +583,12 @@ class JudgeMixin:
         leave, why = push_ask.says(said, described, words, set(start.get("pushed_on") or ()))
         if leave is None:
             return None, why, ""
-        if leave.condition == "tests" and not await self._tests_green(ctx, push):
-            return None, PUSH_NOT_GREEN, ""
+        if leave.condition == "tests":
+            own = await asyncio.to_thread(self._own_checks, ctx)
+            if not own:
+                return None, PUSH_NO_OWN_CHECK, ""
+            if not await self._tests_green(ctx, push, own):
+                return None, PUSH_NOT_GREEN, ""
         return leave, "", digest
 
     def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -598,33 +606,49 @@ class JudgeMixin:
 
     def _push_words(
         self: "AgentRunner", session, ctx: Ctx, project: Project
-    ) -> tuple[list[push_ask.Word], list[push_ask.Said], str]:
+    ) -> tuple[list[push_ask.Word], list[push_ask.Said], str, bool]:
         """What the day's question reads (`push_words`: what the user typed, the words a yes may
         rest on, and all their words in one timeline - what they typed, which may ask, and what
         can only take an ask back, what they pasted among them) and one digest of it
         all with the preferences and rules a judge reads (`_words_read`) - looked at again after
         the last look at the repository (`_push_words_still`)."""
         also = self._words_read(session, ctx, project, gate=True)[1]
-        words = push_words.typed_words(session, ctx.cid, ctx.run_id)
-        said = push_words.timeline(session, ctx.cid)
-        return words, said, push_words.digest(words, said, also)
+        words, said, short = push_words.read(session, ctx.cid, ctx.run_id)
+        return words, said, push_words.digest(words, said, also), short
 
     def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Whether what the day's question read is still what it was (`_push_words`): a "don't"
         typed, answered or told while it read stops the push. False with no project."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            return project is not None and self._push_words(session, ctx, project)[-1] == digest
+            return project is not None and self._push_words(session, ctx, project)[2] == digest
 
-    async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
+    def _own_checks(self: "AgentRunner", ctx: Ctx) -> set[str]:
+        """The project's own checks: the test commands the user set or confirmed for it (on the
+        map, or a CI line they approved: `proof.TestRun.yours`) - never one a model named for
+        this turn. Blocking."""
+        with self._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            return (
+                {one.command for one in proof.test_runs(project) if one.yours} if project else set()
+            )
+
+    async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict, own: set[str]) -> bool:
         """Whether the work a push sends was tested green, as Checked has it - never a model's
         word: this turn's newest run_checks answer, as it was given (`Proof.answered`: its
-        send-back and the Reviewer's hold in), is green, and the commit it sends holds the very
-        files its pass ran on, untracked ones too (`push_judge.tested`, by the pass's look).
-        No such answer this turn, or one with no look: not green."""
+        send-back and the Reviewer's hold in), is green, its pass ran one of the project's own
+        checks (`own`, `_own_checks`) and it passed - and the commit it sends holds the very files
+        its pass ran on, untracked ones too (`push_judge.tested`, by the pass's look). No such
+        answer this turn, or one with no look: not green."""
         held = self._proofs.get(ctx.run_id)
         verdict, look = held.answered if held is not None and held.answered else ("", None)
-        if verdict != checks_now.GREEN or look is None:
+        if held is None or verdict != checks_now.GREEN or look is None:
+            return False
+        # (one of the project's own checks ran in the pass, and each of them passed)
+        states = {
+            one["state"] for one in held.rows if one["kind"] == "tests" and one["command"] in own
+        }
+        if states != {"passed"}:
             return False
         # (a tag's tests are of the commit it points at: `sends`)
         tip = (push.get("sends") or "") if push.get("tag") else push["tip"]

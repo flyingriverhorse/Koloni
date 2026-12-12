@@ -34,7 +34,8 @@ TOLD = (
 
 def _rows(session, cid: str) -> list:
     """The user's own messages in chat `cid`, newest first, at most `judge.MOST_MESSAGES`: those
-    whose turn the app's own page started (`Run.by_user`) and has started (not queued)."""
+    whose turn the app's own page started (`Run.by_user`; queued too), and those KOLONİ started
+    with their words in (`Message.typed`: Fix it's reply by its own route, an approved plan's)."""
     return session.execute(
         select(
             Message.id,
@@ -44,42 +45,82 @@ def _rows(session, cid: str) -> list:
             Message.content,
             Run.status,
             Message.created_at,
+            Run.by_user,
         )
         .join(Run, Run.id == Message.run_id)
         .where(
             Message.conversation_id == cid,
             Message.role == "user",
             Message.agent_id.is_(None),
-            Run.by_user.is_(True),
-            Run.status != "queued",
+            or_(Run.by_user.is_(True), Message.typed.is_not(None)),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
         .limit(judge.MOST_MESSAGES)
     ).all()
 
 
-def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
-    """The messages a yes may rest on: what the user typed, its pasted parts cut out, masked,
-    each with whether its turn gives leave and is `run_id`'s. A row with no `typed` (one written
-    before 0.1.14, or by no page) or none marked (`pasted` None: an older page) is not one."""
-    return [
+def read(session, cid: str, run_id: str) -> tuple[list[push_ask.Word], list[push_ask.Said], bool]:
+    """What the question reads of chat `cid` (`JudgeMixin._push_words`): the messages a yes may
+    rest on (`typed_words`), all their words in one timeline (`timeline`) - both of ONE window,
+    the newest of all their words merged by time and cut by count and by characters
+    (`judge.MOST_MESSAGES`, `MOST_CHARS`): nothing later than an ask it shows is ever missing, an
+    ask older than it does not exist - and whether their newest words alone were too long."""
+    items = [
+        (at, id_, _parts_of(typed, pasted, content, bool(by_user) and status != "queued"), row)
+        for row in _rows(session, cid)
+        for id_, _t, typed, pasted, content, status, at, by_user in [row]
+    ]
+    items += [
+        (at, id_, [push_ask.Said(False, text or "")], None)
+        for at, id_, text in _others(session, cid)
+    ]
+    kept, size, short = [], 0, False
+    for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
+        chars = sum(len(part.text) for part in item[2] if part.text.strip())
+        if not chars:
+            continue
+        if len(kept) == judge.MOST_MESSAGES or size + chars > judge.MOST_CHARS:
+            short = not kept
+            break
+        kept.append(item)
+        size += chars
+    words = [
         push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, turn == run_id)
-        for id_, turn, typed, pasted, _content, status, _at in _rows(session, cid)
+        for *_k, row in kept
+        if row is not None and row[7] and row[5] != "queued"
+        for id_, turn, typed, pasted, _c, status, _at, _b in [row]
         if (text := _typed_of(typed, pasted)).strip()
     ]
+    said = [
+        push_ask.Said(part.asks, raw.hidden(part.text))
+        for _at, _id, parts, _row in reversed(kept)
+        for part in parts
+        if part.text.strip()
+    ]
+    return words, said, short
+
+
+def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
+    """The messages a yes may rest on, newest first (`read`'s window): what the user typed, its
+    pasted lines taken out, masked, each with whether its turn gives leave and is `run_id`'s. A
+    row with no `typed` (one written before 0.1.14, or by no page), none marked (`pasted` None:
+    an older page), queued or of a turn KOLONİ started is not one."""
+    return read(session, cid, run_id)[0]
 
 
 def timeline(session, cid: str) -> list[push_ask.Said]:
-    """The user's words in chat `cid`, oldest first, masked, each where it came (`push_ask.Said`):
-    what they typed of each message (`typed_words`' lines), which may ask, and their words that
-    can only take an ask back - a message of theirs not quotable, the lines they pasted, each in
-    the order it stands in its message (`_parts_of`), their answers to questions (not the
-    Orchestrator's for them), and their words to an agent at work."""
-    rows = [
-        (at, id_, part)
-        for id_, _t, typed, pasted, content, _s, at in _rows(session, cid)
-        for part in _parts_of(typed, pasted, content)
-    ]
+    """The user's words in chat `cid`, oldest first, masked, each where it came (`push_ask.Said`;
+    `read`'s window): what they typed of each message, which may ask, and their words that can
+    only take an ask back - a message of theirs not quotable (queued, of a turn KOLONİ started,
+    not marked), the lines they pasted, each in the order it stands in its message
+    (`_parts_of`), their answers to questions (not the Orchestrator's for them), and their words
+    to an agent at work."""
+    return read(session, cid, "")[1]
+
+
+def _others(session, cid: str) -> list:
+    """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
+    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, text)."""
     answers = session.execute(
         select(Question.answered_at, Question.id, Question.answer)
         .join(Run, Run.id == Question.run_id)
@@ -102,13 +143,7 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
         .order_by(Message.created_at.desc())
         .limit(judge.MOST_MESSAGES)
     ).all()
-    rows += [(at, id_, push_ask.Said(False, text or "")) for at, id_, text in [*answers, *told]]
-    # (by time, then id; the sort is stable: a message's lines stay in the order they stand in it)
-    return [
-        push_ask.Said(part.asks, raw.hidden(part.text))
-        for _at, _id, part in sorted(rows, key=lambda one: (one[0], one[1]))
-        if part.text.strip()
-    ]
+    return [*answers, *told]
 
 
 def digest(words: list[push_ask.Word], said: list[push_ask.Said], also: str) -> str:
@@ -118,16 +153,20 @@ def digest(words: list[push_ask.Word], said: list[push_ask.Said], also: str) -> 
     return hashlib.sha256(json.dumps([shown, said, also]).encode()).hexdigest()
 
 
-def _parts_of(typed: str | None, pasted: list | None, content: str) -> list[push_ask.Said]:
-    """A message of theirs in the timeline (`timeline`): one with no `typed` whole, which can only
+def _parts_of(
+    typed: str | None, pasted: list | None, content: str, may: bool = True
+) -> list[push_ask.Said]:
+    """A message of theirs in the timeline (`read`): one with no `typed` whole, which can only
     take an ask back (it may hold a model's words); one not marked (`pasted` None: an older page)
-    whole too; else its typed lines, which may ask, and the lines that hold what they pasted, in
-    the order they stand (`push_ask.parts`)."""
+    whole too; else its typed lines, which may ask - but where not `may` (queued, of a turn
+    KOLONİ started) - and the lines that hold what they pasted, in the order they stand
+    (`push_ask.parts`)."""
     if typed is None:
         return [push_ask.Said(False, content)]
     if not typed:
         return []
-    return [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted)
+    parts = [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted)
+    return parts if may else [push_ask.Said(False, one.text) for one in parts]
 
 
 def _typed_of(typed: str | None, pasted: list | None) -> str:

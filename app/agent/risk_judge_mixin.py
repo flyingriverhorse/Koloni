@@ -1012,7 +1012,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return push_ask.USED, found[1]
         used.add(leave.word)
         said = {"quote": leave.quote, "source": "message", "word": leave.word}
-        return "", {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
+        record = {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
+        # (the record keeps the agent's line and what runs: what was looked at, by its sha)
+        return "", {**record, "ran_as": push_judge.pinned(command, record)}
 
     def _risk_line(
         self: "AgentRunner",

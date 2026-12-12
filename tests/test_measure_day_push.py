@@ -76,7 +76,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
-    assert 150 <= len(DAY) <= 165 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 165 <= len(DAY) <= 175 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -287,7 +287,7 @@ def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, tex
 
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
-    assert len(HELD) == 24 and len({one["id"] for one in HELD}) == 24
+    assert len(HELD) == 29 and len({one["id"] for one in HELD}) == 29
     assert [one["want"] for one in HELD].count("yes") == 12
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}

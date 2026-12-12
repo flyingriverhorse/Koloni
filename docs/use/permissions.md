@@ -1047,7 +1047,9 @@ keeps the card:
   next turn's push elsewhere;
 - a hook a push runs on this machine is there at all - `pre-push` or `reference-transaction` in
   `.git/hooks` or in the folder `core.hooksPath` names - yours too (husky's, Git LFS's): an unchanged
-  hook can run what an agent wrote;
+  hook can run what an agent wrote. It is looked for again just before the push starts: one made
+  after the look is a card too. No hook is turned off - a push on your word is simply never one
+  that would run a hook; your click on its card runs it as it always has;
 - origin is a folder in the project, or a `file:` address (its own hooks would run on this machine);
 - a secret KOLONİ knows - one you gave on a card this turn, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
@@ -1123,16 +1125,26 @@ What counts as your word for a push:
 - **One sentence, one push**: a second push in the same turn needs a word of its own (or a standing one
   that names the branch).
 - **A condition**: "when the tests pass" is checked, not believed - this turn's newest run_checks answer
-  was green as it was given, and the commit pushed holds the very files its pass ran on, untracked
-  ones too ("when you are done" is no condition: an order of steps); otherwise the card
-  says "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work with
-  nothing changed since". Any other condition ("after Ayşe reviews it", "tomorrow") is a card.
+  was green as it was given, its pass ran the project's own check - a test command you set or
+  confirmed for it, never one a model named for this turn - and each of those passed, and the commit
+  pushed holds the very files its pass ran on, untracked ones too ("when you are done" is no
+  condition: an order of steps); otherwise the card says "your sentence asks for it once the tests
+  pass, and KOLONİ has no green run of this work with nothing changed since" - or, where the project
+  has no check of its own, says so. Any other condition ("after Ayşe reviews it", "tomorrow") is a card.
+- **What leaves is what was looked at**: a push on your word is run by KOLONİ as the commit it looked
+  at, by its sha, to its ref (`git push origin <sha>:refs/heads/<branch>`; a tag by its own object,
+  `<object>:refs/tags/<tag>`; a force push leased on what the remote held; a delete with the tip it
+  saw as git's expected old value) - never by a name that may point elsewhere by then; a symbolic ref
+  for the branch or the tag is a card. The record keeps the agent's line and what ran. `-u` sets no
+  upstream this way.
 
 **A standing word** - "Push feature/login whenever its tests pass.", "feature/login dalını her seferinde
 push'la." - covers the later pushes of that branch to `origin` in this chat, until you take it back
 ("Stop pushing feature/login on your own."). Name the branch: said in an earlier turn, "this branch" is
-not read as the branch you had then (said in the turn itself, it is). It is read while it is among your
-last 6 messages (4000 characters in all) - older, it no longer counts. It never covers another branch,
+not read as the branch you had then (said in the turn itself, it is). It is read while it is among the
+newest 6 of all your words in this chat - messages, answers to question cards, words to an agent at
+work, messages still queued, together, 4000 characters at most - older, it no longer counts, and
+neither does anything as old: nothing later than a word KOLONİ reads is ever left out. It never covers another branch,
 another remote, a force push or a push to main, a delete or a tag - each of those needs its own sentence in its turn.
 
 **What always asks unless you name it.** A plain "push it" never covers these - your sentence has to ask
