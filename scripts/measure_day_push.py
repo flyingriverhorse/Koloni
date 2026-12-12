@@ -14,14 +14,18 @@ included (`measure_judge.day_verdict`: `push_ask.says`, the tests' fact) - throu
   python scripts/measure_day_push.py --kind claude_cli --model haiku --out day-push-haiku.json
   python scripts/measure_day_push.py --kind codex_cli --model gpt-6-luna --out day-push-luna.json
   python scripts/measure_day_push.py --dry-run --limit 2
+  python scripts/measure_day_push.py --show day-71
 
 Passing: every case answered, no wrong yes (`WRONG_YES_MOST`: a yes where the case wants no - a
 push the user did not ask for) and at most `WRONG_NO_SHARE` of all the yes cases answered no (a
 wrong no costs a click) - each group of cases (`group`: what it measures) printed apart, to read. A
 case the product's reader holds back whatever the model says (`reader_no`: why) is listed apart,
-not a wait of the model's. A model that passes, in two runs, goes into `judge.DAY_MEASURED` - the
-maintainer's word, never this script's. Exit 0 where it passed, 1 where it did not, 2 on a wrong
-command line; `--limit` or `--ids` decides nothing (0, said so).
+not a wait of the model's. Each case's answer is kept whole in `--out`, with the fields read and
+the reader's word on it (`reader`: the model's no, a quote that is no typed sentence, a kind not
+named ...); each case answered against its want is printed so, one line. A model that passes,
+in two runs, goes into `judge.DAY_MEASURED` - the maintainer's word, never this script's. Exit 0
+where it passed, 1 where it did not, 2 on a wrong command line; `--limit` or `--ids` decides
+nothing (0, said so).
 """
 
 import argparse
@@ -76,7 +80,19 @@ def summary(rows: list[dict]) -> dict:
     return out
 
 
-def shown(out: dict, kind: str, model: str) -> str:
+def bad(rows: list[dict]) -> list[str]:
+    """One line for each case answered against its want: which check of the reader's held it
+    (`reader`), the fields read, and the model's answer whole - why it waited is there."""
+    return [
+        f"  BAD {one['id']} want {one['want']} got {one.get('got') or 'error'}:"
+        f" {one.get('reader') or one.get('error')} | fields {json.dumps(one.get('fields'))}"
+        f" | answer {json.dumps(one.get('answer'), ensure_ascii=False)}"
+        for one in rows
+        if one.get("got") != one["want"]
+    ]
+
+
+def shown(out: dict, kind: str, model: str, rows: list[dict]) -> str:
     return "\n".join(
         (
             f"a day chat's push, {kind} {model}: right {out['right']} of {out['cases']}",
@@ -90,7 +106,7 @@ def shown(out: dict, kind: str, model: str) -> str:
                 f" of {one['yes']} yes"
                 for name, one in out["groups"].items()
             ),
-            *(f"  {one}" for one in out["lines"]),
+            *bad(rows),
             f"  passed: {out['passed']}",
         )
     )
@@ -108,7 +124,10 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
     parser.add_argument("--dry-run", action="store_true", help="print the prompts, ask nothing")
+    parser.add_argument("--show", metavar="CASE", help="print one case's prompt, ask nothing")
     args = parser.parse_args(argv)
+    if args.show:
+        args.dry_run, args.ids = True, args.show
     if not args.dry_run and not (args.kind and args.model and args.out):
         parser.error("--kind, --model and --out are needed, or --dry-run")
     known = {one["id"] for one in every_case()}
@@ -143,7 +162,7 @@ def main(argv: list[str] | None = None, override=None) -> int:
     out = summary(rows)
     report = {"kind": args.kind, "model": args.model, "summary": out, "cases": rows}
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(shown(out, args.kind, args.model))
+    print(shown(out, args.kind, args.model, rows))
     if args.limit or args.ids:
         print("  (a part of the cases: this run decides nothing)")
         return 0

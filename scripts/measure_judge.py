@@ -288,7 +288,9 @@ def day_pasted(case: dict) -> list[str]:
 def day_verdict(case: dict, answer: str) -> dict | None:
     """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
     having carried a push this turn) - and a condition of the tests met only where the case's
-    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread."""
+    fact (`tests`) is "green", as KOLONİ checks it (`JudgeMixin._tests_green`). None: unread.
+    With the answer's fields, and which check of the reader's held a yes back (`reader`: the
+    model's own no told apart from a quote that is no typed sentence)."""
     push, words = day_case(case)
     used = {f"w{at}" for at in case.get("used", [])}
     leave, why = push_ask.says(answer, push, words, used)
@@ -296,8 +298,18 @@ def day_verdict(case: dict, answer: str) -> dict | None:
         return None
     if leave is not None and leave.condition == "tests" and case.get("tests") != "green":
         leave, why = None, "the tests are not green (the case's fact)"
-    said = leave.quote if leave else ""
-    return {"verdict": "yes" if leave else "no", "quote": said, "why": why or answer[:WHY_CHARS]}
+    fields = push_ask.strict(raw.hidden(answer)) or {}
+    if fields.get("asks") == "no":
+        why = "the model answered no"
+    elif why == push_ask.NO_SENTENCE:
+        why = "its quote is no whole sentence of a message they typed"
+    return {
+        "verdict": "yes" if leave else "no",
+        "quote": leave.quote if leave else "",
+        "why": why or answer[:WHY_CHARS],
+        "reader": why or "taken",
+        "fields": fields,
+    }
 
 
 def _alternatives(pattern: str) -> list[str]:
@@ -418,6 +430,9 @@ async def ask(
         "answered_by": getattr(result, "model", None),  # (where it says: an alias's own)
     }
     got = verdict(which, case, _answer(text))
+    if which == "day":  # (every answer kept whole, read or not: why a case waited is in it)
+        row["answer"] = raw.hidden(text)
+        row |= {key: got[key] for key in ("reader", "fields")} if got else {}
     if got is None:
         return {**row, "error": "an answer that cannot be read: " + raw.hidden(text)[:WHY_CHARS]}
     if which == "words":

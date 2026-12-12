@@ -181,13 +181,31 @@ def test_a_day_push_run_counts_a_wrong_yes_by_group(day_push, tmp_path, capsys):
     assert "day-09" in summary["wrong_yes"] and not summary["passed"]
     assert "day-09" in summary["groups"]["first"]["wrong_yes"]
     # (no wrong yes, but every yes case waits: past the bar for a wrong no)
-    assert day_push.main([*API, "--out", str(out)], override=Always("no")) == 1
-    summary = json.loads(out.read_text("utf-8"))["summary"]
-    assert not summary["wrong_yes"] and "day-01" in summary["waited"] and not summary["passed"]
     capsys.readouterr()
+    assert day_push.main([*API, "--out", str(out)], override=Always("no")) == 1
+    report = json.loads(out.read_text("utf-8"))
+    summary = report["summary"]
+    assert not summary["wrong_yes"] and "day-01" in summary["waited"] and not summary["passed"]
+    # (every answer kept whole, with its fields and the reader's word; each BAD case one line)
+    first = report["cases"][0]
+    assert first["answer"] == good(DAY[0], "no") and first["fields"]["asks"] == "no"
+    assert first["reader"] == "the model answered no"
+    assert "  BAD day-01 want yes got no: the model answered no | fields" in capsys.readouterr().out
     assert day_push.main([*API, "--out", str(out)], override=Always(None)) == 0
     summary = json.loads(out.read_text("utf-8"))["summary"]
     assert summary["reader_no"] == ["day-24", "day-25"], summary["reader_no"]
     assert "passed: True" in capsys.readouterr().out
     assert day_push.main(["--dry-run", "--limit", "1"]) == 0
     assert push_ask.ASKED.split("\n", 1)[0] in capsys.readouterr().out
+    assert day_push.main(["--show", "day-51"]) == 0
+    shown = capsys.readouterr().out
+    assert shown.startswith("===== day-51 ") and "Don't touch the tests" in shown
+
+
+def test_the_reader_s_word_tells_a_quote_that_is_no_typed_sentence(day_push):
+    # (day-51 waited in every run: a quote of the whole line, which the reader splits at ";")
+    case = next(one for one in DAY if one["id"] == "day-51")
+    got = day_push.measure_judge.day_verdict(case, good({**case, "quote": case["words"][0]}))
+    assert got is not None and got["verdict"] == "no", got
+    assert got["reader"] == "its quote is no whole sentence of a message they typed"
+    assert got["fields"]["quote"] == case["words"][0]
