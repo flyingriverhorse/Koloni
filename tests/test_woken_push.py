@@ -167,11 +167,15 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
     )
     runner = client.app.state.runner
     # (the chain's tests as run_checks found them: the judge model reads the condition from it)
-    fact = push_ask.tests_fact(
-        [{"kind": "tests", "state": "passed", "command": "pytest -q", "counts": None, "own": True}],
-        False,
-    )
-    monkeypatch.setattr(runner, "_tests_fact", lambda _session, _ctx: fact)
+    passed = {
+        "kind": "tests",
+        "state": "passed",
+        "command": "pytest -q",
+        "counts": None,
+        "own": True,
+    }
+    fact = push_ask.tests_fact({"verdict": "green", "rows": [passed]}, "", False)
+    monkeypatch.setattr(runner, "_tests_fact", lambda _s, _ctx, _sends: fact)
     gate.release()
     settled(client, cid, 30)
     woken = woken_one(client, cid, 30)

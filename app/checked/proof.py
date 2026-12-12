@@ -662,10 +662,13 @@ MOST_PUT_BACK = 2 * 1024 * 1024
 
 class Before(NamedTuple):
     """The project as KOLONİ's own run found it: its commit, and each tracked file git listed as
-    changed then, by its bytes (None: gone, or too big to keep)."""
+    changed then, by its bytes (None: gone, or too big to keep) - and whether git listed an
+    untracked file it did not ignore (a fact the day's push question states: `push_ask.tests_fact`).
+    """
 
     head: str | None
     files: dict[str, bytes | None]
+    untracked: bool = False
 
 
 def sources_before(folder: Path) -> Before | None:
@@ -683,7 +686,8 @@ def sources_before(folder: Path) -> Before | None:
             kept[one["path"]] = path.read_bytes() if path.stat().st_size <= MOST_PUT_BACK else None
         except OSError:
             kept[one["path"]] = None
-    return Before((git.where(folder) or {}).get("head"), kept)
+    loose = any(one["status"] == "?" for one in listed)
+    return Before((git.where(folder) or {}).get("head"), kept, loose)
 
 
 def _digest(path: Path) -> str:

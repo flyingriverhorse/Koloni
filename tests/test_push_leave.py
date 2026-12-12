@@ -56,6 +56,8 @@ from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
+# (every push on your word keeps the tests' fact its judge model was shown: here none was run)
+NOT_RUN = decisions.PUSH_ON_TESTS.format(tests=push_ask.TESTS_NOT_RUN)
 
 DAY_FIRST = push_ask.ASKED.split("\n", 1)[0]
 
@@ -137,7 +139,7 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
         BRANCH,
     )
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
-    assert row.what == f"Pushed {BRANCH} to origin - on your word: 'Push it.'", row
+    assert row.what == f"Pushed {BRANCH} to origin - on your word: 'Push it.'" + NOT_RUN, row
     assert (row.who, row.source, row.seen) == ("your_words", "message", None)
     assert log.judge_fine == 0  # (listed, not counted)
     assert (record["word"], record["standing"]) == (run_words(client, run_id)[0], False)
@@ -291,7 +293,9 @@ def test_a_standing_word_for_the_branch_covers_a_later_turns_push(
     with client.app.state.session_factory() as session:
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
-    assert row.what == f"Pushed {BRANCH} to origin (standing) - on your word: '{standing}'", row
+    assert (
+        row.what == f"Pushed {BRANCH} to origin (standing) - on your word: '{standing}'" + NOT_RUN
+    ), row
 
 
 def test_one_sentence_carries_one_push_in_a_turn(measured, day_on, wait_run, pushed):  # noqa: F811
@@ -493,7 +497,9 @@ def test_a_force_push_goes_only_on_a_sentence_that_names_it(
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
-        assert row.what == f"Pushed {BRANCH} to origin (force) - on your word: '{words}'", row
+        assert (
+            row.what == f"Pushed {BRANCH} to origin (force) - on your word: '{words}'" + NOT_RUN
+        ), row
         assert 'a FORCE push of "' in asked_of(judged)[1][0]
     else:
         asked = card(client, cid)
@@ -612,7 +618,7 @@ def test_the_older_check_s_push_goes_on_both_keys(measured, day_on, wait_run, pu
     with client.app.state.session_factory() as session:
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
-    assert row.what == f"Pushed {BRANCH} to origin - on your word: '{words}'", row
+    assert row.what == f"Pushed {BRANCH} to origin - on your word: '{words}'" + NOT_RUN, row
 
 
 def test_the_older_check_still_runs_a_command_that_is_no_push(judging, wait_run, pushed):  # noqa: F811
@@ -787,17 +793,21 @@ def test_when_the_tests_pass_is_the_judge_model_s_reading_of_the_tests_fact(
     # (the owner, 12 Dec 2026 - "the model decides, as you do": KOLONİ states what run_checks found
     # and the judge model reads the condition from it; no code compares a run with the commit)
     words = "Push it when the tests pass."
-    fact = push_ask.tests_fact(
-        [{"kind": "tests", "state": "failed", "command": "pytest -q", "counts": None, "own": True}],
-        False,
-    )
+    failed = {
+        "kind": "tests",
+        "state": "failed",
+        "command": "pytest -q",
+        "counts": None,
+        "own": True,
+    }
+    fact = push_ask.tests_fact({"verdict": "red", "rows": [failed]}, "", False)
     answer = day(
         asks, words if asks == "yes" else "", condition="tests" if asks == "yes" else "none"
     )
     client, _lead, judged, executor = measured(
         [cmd("git push"), text("x")], [said("fine"), answer], []
     )
-    monkeypatch.setattr(client.app.state.runner, "_tests_fact", lambda _session, _ctx: fact)
+    monkeypatch.setattr(client.app.state.runner, "_tests_fact", lambda _s, _ctx, _sends: fact)
     pid, cid, run_id = go(client, pushed, words)
     if asks == "no":
         asked = card(client, cid)
@@ -813,7 +823,7 @@ def test_when_the_tests_pass_is_the_judge_model_s_reading_of_the_tests_fact(
         (row,) = [
             one for one in decisions.of(session, pid).rows if one.id == f"command:{ran['id']}"
         ]
-    assert fact in row.what, row.what
+    assert push_ask.tests_said(fact) in row.what, row.what
 
 
 def test_a_dont_sent_while_it_was_read_stops_the_push(
@@ -1158,7 +1168,7 @@ def test_a_delete_a_tag_and_another_remote_go_as_named_by_your_sentence(
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (found,) = [one for one in rows if one.id == f"command:{ran['id']}"]
-        assert found.what == f"{row} - on your word: '{words}'", found
+        assert found.what == f"{row} - on your word: '{words}'" + NOT_RUN, found
         asked = asked_of(judged)[1][0]
         assert any(
             one in asked for one in ('DELETES the branch "old" on origin', 'sends the tag "v1.0"')
@@ -1241,7 +1251,8 @@ def test_the_git_tool_s_push_to_another_remote_goes_the_typed_push_s_door(
 
 
 def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
-    # (`_tests_fact`: the rows run_checks answered with, and a change made after its pass began)
+    # (`_tests_fact`: run_checks' answer as it gave it - kept, so a later pass's state is not read
+    # for it - and a change recorded after its pass began)
     from datetime import UTC, datetime, timedelta
     from types import SimpleNamespace
 
@@ -1254,12 +1265,66 @@ def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
     monkeypatch.setattr(proof, "last_change", lambda _s, _r, also=(): later[0])
     runner = SimpleNamespace(_proofs={}, _checked_scope=lambda _s, _r: ())
     ctx = SimpleNamespace(run_id="r1")
-    fact = lambda: AgentRunner._tests_fact(runner, None, ctx)  # noqa: E731
+    fact = lambda: AgentRunner._tests_fact(runner, None, ctx, "c" * 40)  # noqa: E731
     assert fact() == push_ask.TESTS_NOT_RUN
     row = {"kind": "tests", "state": "passed", "command": "pytest -q", "counts": None, "own": True}
-    runner._proofs["r1"] = Proof(seen=seen, answered=[row])
-    assert fact() == push_ask.tests_fact([row], False)
+    look = (proof.Before("a" * 40, {}, True), seen)
+    runner._proofs["r1"] = Proof(seen=seen, answered=("red", [row], "HOLD", 1, 0, look))
+    ran = {"verdict": "red", "rows": [row], "held": True, "gone": 1, "loosened": 0}
+    ran |= {"head": "a" * 40, "dirty": True}
+    assert fact() == push_ask.tests_fact(ran, "c" * 40, False)
     later[0] = seen + timedelta(seconds=1)
-    assert fact() == push_ask.tests_fact([row], True) != push_ask.tests_fact([row], False)
+    assert (
+        fact()
+        == push_ask.tests_fact(ran, "c" * 40, True)
+        != push_ask.tests_fact(ran, "c" * 40, False)
+    )
     later[0] = seen - timedelta(seconds=1)
-    assert fact() == push_ask.tests_fact([row], False)
+    runner._proofs["r1"].answered = ("green", [row], None, 0, 0, None)  # (no look: unknown)
+    ran = {"verdict": "green", "rows": [row], "held": False, "gone": 0, "loosened": 0}
+    assert fact() == push_ask.tests_fact({**ran, "head": None, "dirty": None}, "c" * 40, False)
+
+
+def test_a_push_on_your_word_is_shown_and_keeps_kolonis_record_of_the_tests(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (the real path: run_checks runs a test command in the project, its answer is kept with git's
+    # state as its run began; the day's question states it, and a push on an unconditional
+    # "Push it." keeps it on its record and its row too)
+    from tests.conftest import set_settings
+    from tests.test_agent_writes import write
+    from tests.test_proof_end_scenarios import PASS
+
+    head = git(pushed, "rev-parse", "HEAD")
+    checks = step(call("run_checks", {}, "k"))
+    client, _lead, judged, _executor = measured(
+        [write("new.py", "x = 1\n"), checks, cmd("git push"), text("x")],
+        [said("fine"), day("yes", "Push it.")],
+        [PASS, PASS],
+    )
+    # (the project's own test command, as the user sets it on its page)
+    pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
+    set_settings(client, pid, check_command="python check.py")
+    same, cid, run_id = go(client, pushed, "Push it.")
+    assert same == pid
+    commands = wait_run(client, cid, run_id, 30)["commands"]
+    (ran,) = [one for one in commands if one["command"] == "git push"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    asked = asked_of(judged)[1][0].split("Their words")[0]
+    for line in (
+        f"- it ran on commit {head[:10]} with uncommitted changes (the run saw files that are in "
+        "no commit)",
+        f"- this push sends commit {head[:10]}",
+        "- since that run KOLONİ recorded no change in this chat",
+    ):
+        assert line in asked, asked
+    assert '"command": "python check.py", "whose": "the project\'s own"' in asked, asked
+    with client.app.state.session_factory() as session:
+        fact = session.get_one(Command, ran["id"]).judged["tests"]
+        (row,) = [
+            one for one in decisions.of(session, pid).rows if one.id == f"command:{ran['id']}"
+        ]
+    assert f"tests: {fact}" in asked and "the tests as KOLONİ had them then" in row.what, row.what

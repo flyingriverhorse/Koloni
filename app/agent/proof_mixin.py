@@ -248,9 +248,9 @@ class Proof:
     asked_call: str | None = None
     asked_runs: int = 0
     gated: bool = False
-    # run_checks' newest answer's rows: what the day's push question states of the tests
-    # (`JudgeMixin._tests_fact`).
-    answered: list[proof.Row] | None = None
+    # run_checks' newest answer as it gave it - its verdict, rows, Reviewer's word, tests deleted
+    # and loosened - and its pass's look: what the day's push question states (`_tests_fact`).
+    answered: tuple | None = None
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
     whole: bool = False

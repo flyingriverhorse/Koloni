@@ -502,8 +502,10 @@ get a card, at any level. You decide once, when their work comes back:
   although its tests did not pass. The reason is the model's words: masked
   and cut like a quote, shown as text, never read as an order. A word of yours that asked for the
   work only once the tests pass does not cover red work. Work taken in this way still counts as
-  red: it moves no test count, and a push you tied to passing tests is read against KOLONİ's own
-  test result, which does not say passed (see [A condition](#two-keys-for-a-push)).
+  red: it moves no test count. A push you tied to passing tests is read against KOLONİ's record of
+  the newest run_checks (see [A condition](#two-keys-for-a-push)): one from before the work came in
+  says changes were recorded since and names the commit it ran on, not the one sent; only a later
+  run_checks that passed on the commit the push sends meets your sentence.
 - Always your card, whatever the Orchestrator reads or gives as a reason: a clash with your own
   change, a secret, a file the card held back, a steering file or a lockfile, a pull request's
   project. (Its **Take in** of the sides you chose does not run the agent's own test on them:
@@ -1141,14 +1143,19 @@ What counts as your word for a push:
 - **One sentence, one push**: a second push in the same turn needs a word of its own (or a standing one
   that names the branch).
 - **A condition**: "when the tests pass" is the judge model's to read, as you would read it in your
-  own session. KOLONİ states the fact in its question, from its own record: what this work's newest
-  run_checks answer found ("The project's tests: last run by run_checks in this work - passed 74 of 74
-  (`pytest -q`, the project's own test command); nothing changed in the project since."), or that it
-  failed, that a change was written or taken in after that run, that it ran only a command named in
-  the chat, or that the tests were not run in this work; in an answer an agent's report started, that
-  answer's. Your sentence is met only where the project's own test command passed and nothing changed
-  since. KOLONİ does not check the model's reading: one that misreads it lets the push go, and its row
-  in Decided for you shows the fact it went on ("... - read against: The project's tests: ...").
+  own session. With every push on your word KOLONİ states, from its own record, what this work's
+  newest run_checks answer had (in an answer an agent's report started, that answer's): its verdict
+  as Checked showed it; how many test commands ran and how each ended - passed (by its exit code),
+  failed, timed out, not run -, the project's own or named in the chat; tests deleted or loosened and
+  a Reviewer's hold, where there were; the commit its run began on and whether that run saw
+  uncommitted changes (unknown where KOLONİ could not read it - in a copy, or on an agent's run); the
+  commit this push sends; and whether KOLONİ recorded a change in this chat since. The commands
+  themselves, and what their output printed, go to the model as data, never in KOLONİ's sentences.
+  Your sentence is met only where every test command passed, the project's own among them, on the
+  commit the push sends, with no uncommitted changes in that run - so have the agent commit before
+  it runs the checks. KOLONİ states these, never compares them: a model that misreads them lets the
+  push go, and its row in Decided for you shows what it was told ("… - the tests as KOLONİ had them
+  then: its verdict, as the Checked section shows it: green; test commands: 1 - 1 passed …").
   "When you are done" is no condition: an order of steps. Any other condition ("after Ayşe reviews
   it", "tomorrow") is a card.
 - **What leaves is what was looked at**: a push on your word is run by KOLONİ's own git, as a list of

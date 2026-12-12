@@ -555,7 +555,6 @@ class JudgeMixin:
             # (who must answer, where the measured name is an alias a newer model may take)
             kind = session.get_one(Provider, picked[0].provider_id).kind
             answers = judge.DAY_ANSWERED_BY.get((kind, picked[0].model_name or ""))
-            tests = self._tests_fact(session, ctx)
         start = self._word_start(turn) or {}
         # (a bare "push it" of this turn means the work in hand: the branch the turn began on, or
         # one made in it, at the commit it began on or one after it - never another branch's
@@ -584,6 +583,8 @@ class JudgeMixin:
             else []
         )
         commits = [raw.hidden(one) for one in subjects]
+        with self._factory() as session:
+            tests = self._tests_fact(session, ctx, sends)
         described = {**push, "commits": commits, "in_hand": in_hand, "woken": woken, "tests": tests}
         asked = push_ask.prompt(described, said)
         by: list[str | None] = []
@@ -601,20 +602,34 @@ class JudgeMixin:
             return None, why, ""
         return leave, "", digest
 
-    def _tests_fact(self: "AgentRunner", session, ctx: Ctx) -> str:
-        """The project's tests as the day's question states them (`push_ask.tests_fact`): the
-        rows of this turn's newest run_checks answer (`Proof.answered`; in a woken answer, that
-        answer's, over its chain's work), and whether a change was made or taken in after its pass
-        began (`proof.last_change` of what run_checks checks now - `_checked_scope` - past
+    def _tests_fact(self: "AgentRunner", session, ctx: Ctx, sends: str) -> str:
+        """The project's tests as the day's question states them (`push_ask.tests_fact`): this
+        turn's newest run_checks answer as it gave it (`Proof.answered`; in a woken answer, that
+        answer's, over its chain's work) - its verdict, all its rows, the Reviewer's hold, tests
+        deleted and loosened, and git's state as its pass's first run of KOLONİ's began (its
+        look: unknown where none was taken - in a copy, or on runs of an agent's) -, the commit
+        the push sends (`sends`), and whether a change was recorded after its pass began
+        (`proof.last_change` of what run_checks checks now - `_checked_scope` - past
         `Proof.seen`)."""
         held = self._proofs.get(ctx.run_id)
         if held is None or held.answered is None:
-            return push_ask.tests_fact(None, False)
+            return push_ask.tests_fact(None, sends, False)
+        verdict, rows, review, gone, loosened, look = held.answered
+        before = look[0] if look else None
         later = proof.last_change(
             session, ctx.run_id, also=self._checked_scope(session, ctx.run_id)
         )
+        ran = {
+            "verdict": verdict,
+            "rows": [dict(one) for one in rows],
+            "held": review == "HOLD",
+            "gone": gone,
+            "loosened": loosened,
+            "head": before.head if before else None,
+            "dirty": bool(before.files) or before.untracked if before else None,
+        }
         changed = later is not None and held.seen is not None and later > held.seen
-        return push_ask.tests_fact([dict(one) for one in held.answered], changed)
+        return push_ask.tests_fact(ran, sends, changed)
 
     def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a model may be asked the day's push question in `ctx`'s turn: one measured for
