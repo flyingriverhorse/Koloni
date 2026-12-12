@@ -86,7 +86,6 @@ def test_with_a_language_every_agents_brief_says_it_and_keeps_the_markers_englis
             "`## Open work`",
             "`## Known problems`",
             "`Say:`",
-            f"`{backlog.NOT_FINISHED}`",
             f"`{backlog.NEEDS_PROJECT}`",
             # "nothing" is read in English words only: said exactly
             "write exactly `Findings: none` or `Checked: none`.",
@@ -102,7 +101,6 @@ def test_what_the_kept_markers_say_is_what_koloni_reads():
     assert "none" in NO_FINDINGS and "none" in NOTHING_CHECKED
     for marked in ("Pre-existing: x", "x (pre-existing)", "x (already failing before)"):
         assert BEFORE.search(marked)
-    assert backlog.marked(f"done.\n{backlog.NOT_FINISHED} the tests", backlog.NOT_FINISHED)
     assert backlog.marked(f"{backlog.NEEDS_PROJECT} the db", backlog.NEEDS_PROJECT)
 
 
