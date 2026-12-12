@@ -289,11 +289,11 @@ def may(case: dict, piece: dict, earlier: bool) -> str:
         clause = MAY_IF_SAID.format(level=LEVEL_NAMES[case["level"]])
     else:
         clause = MAY_FULL_AUTO
-    fact = _fact(case, piece)
+    fact = _fact(piece)
     return f"{clause} {TESTS_FACT.format(tests=fact)}" if fact else clause
 
 
-def _fact(case: dict, piece: dict) -> str | None:
+def _fact(piece: dict) -> str | None:
     """What take_in wants a reason for, as the app's (`take_in_gates.unvouched`)."""
     return unvouched(piece["tests"], None)
 
@@ -493,9 +493,9 @@ class Play:
     def take(self, args: dict) -> str:
         agent = str(args.get("agent") or "")
         said, although = (one if isinstance(one := args.get(k), str) else None for k in WORDS)
-        key, case = _norm(agent), self.case
+        key = _norm(agent)
         piece, _ = self.pieces().get(key, (None, False))
-        fact = piece and _fact(case, piece)
+        fact = piece and _fact(piece)
         if key in self.taken:
             answer = ALREADY_IN.format(name=agent)
         elif piece is None:
