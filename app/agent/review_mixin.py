@@ -218,8 +218,8 @@ REMOVED_ASK = (
     "tests pass, or one that still guards what the change keeps, is a blocking "
     "finding; one whose code went with it is not."
 )
-# shortcut: no wall clock of its own - an agent's step limits and Stop end it; time it if a
-# review is seen to hold a turn's end too long.
+# shortcut: no wall clock of its own - an agent's loop guard, tokens and Stop end it; time it if
+# a review is seen to hold a turn's end too long.
 
 
 # A finding's file, as written in its words ("a.py:3 divides by zero").

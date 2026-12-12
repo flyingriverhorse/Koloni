@@ -386,24 +386,23 @@ def test_message_limit_per_turn(make_client, wait_run, project_dir, monkeypatch)
     assert [c["kind"] for c in snap["channel_messages"]].count("message") == 1
 
 
-def test_a_receiver_that_hits_the_step_limit_fails_the_call_not_the_turn(
-    make_client, wait_run, project_dir
-):
-    looping = [  # (each another call: the loop guard stops a sub-agent too, 0.1.11)
-        step(
-            call("list_dir", {"path": f"d{n}"}, f"k{n}"), content="still looking" if n == 24 else ""
-        )
-        for n in range(25)
-    ]
+def test_a_receiver_that_fails_fails_the_call_not_the_turn(make_client, wait_run, project_dir):
+    # (until 0.1.14 it was a step limit that failed it: there is none any more)
     client, model = make_client(
-        [spawn("Researcher"), text("found"), message("Researcher"), *looping, text("gave up")]
+        [
+            spawn("Researcher"),
+            text("found"),
+            message("Researcher"),
+            RuntimeError("the model went away"),
+            text("gave up"),
+        ]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=20)
     result = model.calls[-1][-1]["content"]
-    assert result.startswith("Researcher stopped after 25 steps.") and "still looking" in result
+    assert result.startswith("Researcher could not reply:"), result
     kid = snap["agents"][1]
-    assert (kid["status"], kid["error"]) == ("failed", "step_limit")
+    assert kid["status"] == "failed" and "the model went away" in kid["error"], kid
     assert snap["runs"][0]["status"] == "completed"
     assert [c["kind"] for c in snap["channel_messages"]] == ["task", "report", "message", "reply"]
 

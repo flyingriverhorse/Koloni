@@ -13,11 +13,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
-
 from app.agent.ctx import Ctx
 from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
-from app.db.models import Agent, Conversation, Message, Project, Provider
+from app.db.models import Conversation, Project, Provider
 from app.judge import whole
 from app.judge.masking import masked
 from app.judge.strict import whole_object
@@ -278,43 +276,6 @@ def _role_asked(request: ToolCallRequest) -> str:
     except (ValueError, AttributeError):
         return ""
     return " ".join(role.split()).casefold() if isinstance(role, str) else ""
-
-
-def _at_a_step_limit(error: str | None) -> bool:
-    """Whether an agent's error is a step limit's: the app's, its role's (ROLE_STEPS), or
-    the end of a budget it was given (GIVEN_LIMIT)."""
-    return error == "step_limit" or bool(
-        error
-        and error.startswith("stopped at its role's limit of")
-        and "step" in error
-        or error
-        and error.startswith("stopped after the ")
-    )
-
-
-def _steps_of_chain(session, agent_id: str | None) -> int:
-    """The model steps an agent and the earlier ones it goes on from (`continues_id`)
-    took, as their records have them - one assistant message a step, a CLI session's
-    messages too. What its role's limit counts across turns (`_role_before`).
-    shortcut: a step cut short (a 429, a Stop) leaves a message too, and so does a turn an
-    agent took to answer another (`message_agent` "answer"), and both are counted here,
-    where `_steps_used` within a turn counted neither - a message says nothing of the turn
-    it was written in; keep each agent's count on its record if that is ever felt."""
-    steps, seen = 0, set()
-    while agent_id and agent_id not in seen:
-        seen.add(agent_id)
-        steps += (
-            session.scalar(
-                select(func.count(Message.id)).where(
-                    Message.agent_id == agent_id,
-                    Message.role == "assistant",
-                    Message.discussion_id.is_(None),
-                )
-            )
-            or 0
-        )
-        agent_id = session.scalar(select(Agent.continues_id).where(Agent.id == agent_id))
-    return steps
 
 
 def _goes_on(ctx: Ctx) -> bool:

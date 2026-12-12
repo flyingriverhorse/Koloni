@@ -94,59 +94,9 @@ ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran 
 # it reads, and it may look in the project's memory. It writes nothing, there either.
 ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
 
-# A role's own step limit is the user's safety stop - only the user lifts it (their
-# Continue on its kept card, a raised limit), never an agent's go on, at any level.
-NO_STEPS_LEFT = (
-    "{name} is at its role's limit of {limit} steps{given}; more steps are the user's to give: "
-    "ask them to {how}. Nothing was sent to it."
-)
-# (Continue only where its kept work's card has one: while its turn is open, `continue_kept`.)
-HOW_CONTINUE = (
-    "press Continue on its kept work's card, or to raise the limit in the role's settings"
-)
-HOW_RAISE = "raise the limit in the role's settings"
-# What the one going on with an agent hears of the more steps it had once in this turn.
-GIVEN_ONCE = ", and KOLONİ gave it {steps} more once in this turn already"
-CONTINUE_WORDS = (
-    "KOLONİ: you were given {steps} more steps: go on with your task where you "
-    "left off, in your copy as it stands."
-)
-# The card of an agent that came to its step limit in a turn that is not a night's job
-# (`_more_steps`): Continue gives it `continue_steps` more within its job, Stop ends it there.
-STEPS_ASKED = (
-    "{name} came to its limit of {taken} steps before its work was done. Continue gives "
-    "it {steps} more to go on where it is; Stop here ends it, with what it did so far."
-)
-STEPS_CONTINUE = "Continue (+{steps} steps)"
-# (Not "Stop", which `_ask_user` keeps from the Orchestrator: at Full auto it may end it too.)
+# The loop guard's card's Stop (`_circling_goes_on`). (Not "Stop", which `_ask_user` keeps from
+# the Orchestrator.)
 STEPS_STOP = "Stop here"
-# What its opener is told of one that stopped at a step limit - so its part is
-# handed on, not taken for done.
-LEFT_UNDONE = (
-    "\n\nIts part is not done. Hand what is left to another agent, tell it to go on "
-    "with message_agent, or say in your answer what is left undone."
-)
-# ...where the user ended it on its card: their decision, not to be gone round.
-USER_STOPPED_HERE = (
-    "\n\nIts part is not done, and the user chose Stop here on its card: do not "
-    "tell it to go on. Hand what is left to another agent, or say in your answer "
-    "what is left undone."
-)
-NO_GO_ON = (
-    "{name} is not told to go on: the user chose Stop here on its card at its step limit "
-    "in this turn. Hand what is left to another agent, or say what is left undone."
-)
-# ...where it had its more steps once in this turn (a Continue, or a go on): more is the user's.
-GIVEN_UNDONE = (
-    "\n\nIts part is not done, and it had more steps once in this turn already: do "
-    "not tell it to go on. Hand what is left to another agent, or say in your answer "
-    "what is left undone - more steps for it are the user's to give."
-)
-NO_MORE_GO_ON = (
-    "{name} is not told to go on: it stopped at its step limit, and had {steps} more "
-    "steps once in this turn already - more are the user's to give, in their next "
-    "message. Hand what is left to another agent, or say what is left undone."
-)
 
 TEAM_STOPPED = "the user stopped this team"
 

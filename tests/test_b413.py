@@ -3,7 +3,8 @@ Orchestrator ended on `step_limit` after the work was in the project): it had th
 B-398's 8 for each led team - 49 - and spent them on its own work no count per team covers, with
 no Continue card at depth 0. The Orchestrator now counts no steps of its own, anywhere: its loop
 guard stops it (the same failure `signs.STOP_AT` times, `signs.IDLE_STOP` calls in a row that
-bring nothing new), and a limit the user set - its role's, a trigger's - still holds. In a turn
+bring nothing new), and the tokens and money the user set still hold (no agent counts steps
+since 0.1.14). In a turn
 the user started the guard asks on a card; elsewhere it ends with why, and a To-do run goes on."""
 
 import asyncio
@@ -32,7 +33,7 @@ from tests.test_claim_scenarios import write
 from tests.test_lead_decides import fire, lead_timers
 from tests.test_parallel import SPAWN_BOTH, until
 from tests.test_recipe_run_scenarios import answer, asked
-from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
 
@@ -120,21 +121,6 @@ def test_a_session_orchestrator_of_three_led_teams_takes_60_steps_and_ends(
         cid, run_id = three_teams(client, project_dir)
         snap = wait_run(client, cid, run_id, timeout=30)
     assert (snap["runs"][0]["status"], cli.looked) == ("completed", 60), snap["runs"][0]["error"]
-
-
-def test_a_limit_the_user_set_on_the_lead_role_still_holds(make_client, wait_run, project_dir):
-    client, model = make_client([*looks(10), text("never said")])
-    client.headers["Origin"] = OWN["Origin"]
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Lead')}", json={"max_steps": 6}).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (snap["runs"][0]["error"], len(model.calls)) == (
-        "stopped at its role's limit of 6 steps",
-        6,
-    )
 
 
 # --- going round in circles ----------------------------------------------------------------------

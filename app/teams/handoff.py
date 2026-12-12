@@ -86,7 +86,8 @@ _TOLD = {
     "reverted": "taken in, then undone by the user",
 }
 NOT_TAKEN = "not taken in"
-# KOLONİ's own codes on an agent's or a turn's error, in words (`app.nights.away` says them too).
+# KOLONİ's own codes on an agent's or a turn's error, in words (`app.nights.away` says them too):
+# an old record's - no agent stops at a step limit since 0.1.14.
 ENDED = {"step_limit": "stopped at its step limit"}
 # KOLONİ's own reads and writes, and Claude Code's as KOLONİ records them (`AgentRunner._note`:
 # its server is "claude").

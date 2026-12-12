@@ -634,22 +634,21 @@ class AtWorkMixin:
             return await self._cli_call(ctx, call_id, request)
         return await self._run_call(ctx, call_id, request)
 
-    async def _held_for_work(self: "AgentRunner", ctx: Ctx, listens: bool = True) -> str | None:
+    async def _held_for_work(self: "AgentRunner", ctx: Ctx) -> str | None:
         """The Orchestrator answered with agents of its turn still at work (a team's group just
         opened, one opened by a CLI that did not wait): it waits for them as for its own
-        sub-agents, its place free, and what it is told then is returned. None: none was.
-        `listens`: a word of the user's into the turn wakes it too - to answer it, told who is
-        still at work (not at its step limit: there it is held to the end, no step more).
+        sub-agents, its place free, and what it is told then is returned. None: none was. A
+        word of the user's into the turn wakes it too - to answer it, told who is still at work.
         shortcut: looked at every HOLD_LOOK seconds, not woken by their ends; an agent left
         at work on record by a bug holds the turn till Stop."""
         said = self._still_at_work(ctx)
         if said is None:
             return None
         async with self._handing_over(ctx):
-            while self._still_at_work(ctx) is not None and not (listens and self._word_in(ctx)):
+            while self._still_at_work(ctx) is not None and not self._word_in(ctx):
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._word_comes(ctx), HOLD_LOOK)
-            if listens and self._word_in(ctx):  # (before its wait ends: it takes no place)
+            if self._word_in(ctx):  # (before its wait ends: it takes no place)
                 self._listening.add(ctx.agent_id)  # (its next step answers the word)
         if ctx.agent_id in self._listening and (now := self._still_at_work(ctx)) is not None:
             return STILL_AT_WORK.format(what=now)
@@ -831,7 +830,7 @@ class AtWorkMixin:
         """`_loop`: its steps for a word that came as its loop ended. Where it only answered
         (no call), what was checked at its end stands; any call goes on as its loop does."""
         calls = self._calls_of(ctx)
-        status, error = await self._steps_held(ctx, info)
+        status, error = await self._steps(ctx, info)
         self._listening.discard(ctx.agent_id)
         if status != "completed" or self._calls_of(ctx) == calls:
             return status, error

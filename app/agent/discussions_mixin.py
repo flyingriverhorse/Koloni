@@ -36,6 +36,7 @@ from app.shapes.serialize import discussion_out, discussion_post_out
 from app.teams import candidates_apart
 from app.teams.discussion import (
     NOT_BETWEEN,
+    SPEECH_OVER,
     SPEECH_STEPS,
     WHY,
     fit,
@@ -754,7 +755,7 @@ class DiscussionsMixin:
                 .order_by(literal_column("messages.rowid").desc())
             ).first()
         if status != "completed":
-            if error == "step_limit":
+            if error == SPEECH_OVER:
                 return False, "it did not get to the point"
             return False, self._told(turn.agent_id, error)
         return True, (words or "").strip()

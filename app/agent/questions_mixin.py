@@ -62,14 +62,14 @@ log = logging.getLogger("app.agent")
 DELEGABLE = frozenset({"ask_user", "ask_me", "spawn"})
 # KOLONİ's own cards the Orchestrator answers at Full auto: "Who checks?" of a recipe
 # ("checker"), a "card" - kept work before a recipe starts again, an expert's "Add this to the
-# guide?" - and a sub-agent's Continue / Stop here at its step limit ("steps").
-FULL_AUTO_CARDS = frozenset({"card", "checker", "steps"})
+# guide?".
+FULL_AUTO_CARDS = frozenset({"card", "checker"})
 # The Orchestrator's own ask_user, in a job whose night runs (else the user's).
 OWN = "own"
-# ☾ Away: the kinds its one rule decides (`_decide_after`) - at Full auto or not: those, the
-# step limit's card and the Orchestrator's own question in a job (`OWN`). "card" and "checker" are
+# ☾ Away: the kinds its one rule decides (`_decide_after`) - at Full auto or not: those and the
+# Orchestrator's own question in a job (`OWN`). "card" and "checker" are
 # never decided while away nor after the minutes.
-DECIDES = DELEGABLE | {"steps", OWN}
+DECIDES = DELEGABLE | {OWN}
 # A question whose answer the user types is not decided for them until this long after their
 # last keystroke (`AwayMixin.typing`).
 TYPING_HOLD_SECONDS = 120.0

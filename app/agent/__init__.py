@@ -101,7 +101,6 @@ from app.agent.candidates_pick import BEST_SO_FAR as BEST_SO_FAR
 from app.agent.candidates_pick import PICK_CARD as PICK_CARD
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import (
-    _at_a_step_limit,
     _cant_card,
     _handed,
     _links_in_copy,
@@ -324,7 +323,6 @@ from app.agent.words import (
     TESTS_TAIL_LINES,
     UNCHECKED,
 )
-from app.agent.words import CONTINUE_WORDS as CONTINUE_WORDS
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
 from app.agent.words import MAX_WHAT as MAX_WHAT
 from app.agent.words import NOT_HEARD as NOT_HEARD
@@ -695,9 +693,6 @@ NO_PLAN_ON = (
     "run commands without asking, and cannot be started with them off. Choose another model "
     "for this conversation, give a model the strongest tier, or turn Plan first off."
 )
-# An agent given more steps once a turn - what the chat shows
-# (`GIVEN_ONCE`: words).
-STEPS_GIVEN = "{name} gets {steps} more steps ({whose})."
 # Seen live (five teams given, Quality never opened, nobody told): a team the user gave the
 # chat that a turn did not open - to the Orchestrator once before its end, and to the user.
 UNOPENED = "{team} was not opened: open {what} with spawn_agent, or say why not"
@@ -1248,9 +1243,6 @@ class AgentRunner(
         # The agents whose model is writing a summary of them at a step right now (`_compact`):
         # a correction of theirs meanwhile would be written over (`compacting`).
         self._summarising: set[str] = set()
-        # agent id -> the steps it has left, counting the one it is about to take, of the
-        # nearest limit on them (None: none but the job's own) - for its wrap-up note
-        self._steps_left: dict[str, int | None] = {}
         # The agents woken after their answer to read what came, told at their next step
         # to give that answer whole again (`ANSWER_AGAIN`)
         self._answer_again: set[str] = set()
@@ -1552,19 +1544,6 @@ class AgentRunner(
         # The questions whose Change is on its way to the agent, and the agents a `steer` is on
         # its way to (one at a time; ids of both are uuids, never the same).
         self._changing: set[str] = set()
-        # ...and the steps it took, which it goes on from, told (`_loop`).
-        self._steps_used: dict[str, int] = {}
-        # ...and the steps of its own work in the turns on a message it ended, which
-        # its role's limit counts too (the app's own limit counts each job on its own).
-        self._role_taken: dict[str, int] = {}
-        # An agent -> the budget of steps its job at hand runs on, given on top
-        # of its limits (`_give_steps`); and the agents the Lead gave one in this turn (once) -
-        # by the turn and the agent's name: gone on with from an earlier turn, it is a new
-        # agent of that name each time (`_go_on`).
-        self._given_steps: dict[str, int] = {}
-        self._budgeted: dict[tuple[str, str], int] = {}
-        # (turn, agent's name) the user ended with Stop here at its step limit - no go on.
-        self._stopped_here: set[tuple[str, str]] = set()
         # (turn, question id) of KOLONİ's cards answered by KOLONİ itself (`_close_cards`).
         self._closed_cards: set[tuple[str, str]] = set()
         # An agent at wait_for_team -> (turn, its team id, the team id it waits on); (turn,
@@ -2093,10 +2072,7 @@ class AgentRunner(
             self._guard_ended.discard(agent_id)
             self._started_again.discard(agent_id)
             self._refused_size.discard(agent_id)
-            self._steps_left.pop(agent_id, None)
             self._answer_again.discard(agent_id)
-            self._role_taken.pop(agent_id, None)
-            self._given_steps.pop(agent_id, None)
             self._budget_told.discard(agent_id)
             self._touched.pop(agent_id, None)
             self._given.pop(agent_id, None)
@@ -2142,9 +2118,6 @@ class AgentRunner(
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
-        for key in [key for key in self._budgeted if key[0] == run_id]:
-            del self._budgeted[key]
-        self._stopped_here = {key for key in self._stopped_here if key[0] != run_id}
         self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
@@ -3304,23 +3277,6 @@ class AgentRunner(
         if stays:  # (the user is told too, whether its opener passes it on or not)
             self._koloni_line(ctx.cid, ctx.run_id, stays)
         return "\n\n".join(filter(None, [left_out, stays]))
-
-    async def _kept_card_comes(self, ctx: Ctx) -> bool:
-        """Whether an agent that stops now gets a kept card with Continue on it (`_take_in`,
-        `_keep_stopped`): a copy of its own, not on a branch, holding something the project lacks
-        that git does not ignore - or a copy that cannot be read (kept whole)."""
-        copy = self._copies.get(ctx.agent_id)
-        if copy is None or copy.branch is not None:
-            return False
-        with self._factory() as session:
-            times = _last_changes(session, self._line_of(ctx.agent_id))
-        try:
-            fresh = await asyncio.to_thread(
-                _kept_files, copy, False, times, dict(copy.base), dict(copy.names)
-            )
-        except Exception:
-            return True
-        return any(not copy.ignored(path) for path in fresh)
 
     async def _keep_stopped(self, owner: str, copy: copies.Copy) -> list[str] | None:
         """Keep the copy of an agent that did not finish for the user's Take in - looked at once,
@@ -7895,106 +7851,6 @@ class AgentRunner(
                 return None
             status, told = await self._reply_turn(ctx, child, "continue", GO_ON_WORDS, koloni=True)
         return status == "succeeded", told
-
-    def _give_steps(self, child: Ctx, whose: str, taken: int = 0, steps: int | None = None) -> int:
-        """A stopped agent given more steps (the user's Continue; the Orchestrator's answer on its
-        steps card at Full auto or while the user is away, within its role's limit - never past it)
-        gets the project's `continue_steps` (no project: the app's step limit) as the budget of its
-        next job, on top of its limits (`_step_limit`, `_hold_to_role`); on its record, added up,
-        and said in the chat as KOLONİ's word to the Orchestrator. `whose`: whose call it was.
-        `taken`: the steps its job took so far, where it goes on within that job (`_more_steps`) -
-        its budget is on top of them. `steps`: fewer, where its role has less.
-        shortcut: a go on after a stop at the app's limit alone (no role limit) runs on a fresh
-        app's limit (`_loop`) - once a turn (`_go_on_gate`) - and is not added up here; count it if
-        the record's sum is seen to mislead.
-        shortcut: given on top of `taken`, its stop's record (`GIVEN_LIMIT`) names the whole job's
-        steps, not the steps given (`steps_given`); keep them apart if that is seen to mislead."""
-        with self._factory() as session:
-            # (A plain chat's agent has no project: the app's limit.)
-            project = self._project(session, child.cid)
-            if steps is None:
-                steps = project.continue_steps if project else self._app_steps()
-            given = session.get_one(Agent, child.agent_id).steps_given + steps
-        self._given_steps[child.agent_id] = taken + steps
-        self._set_agent(child.cid, child.agent_id, steps_given=given)
-        lead = self._lead_of(child.run_id)
-        if lead is not None:
-            self._send(
-                lead,
-                lead,
-                STEPS_GIVEN.format(name=child.name, steps=steps, whose=whose),
-                delivered=True,
-                koloni=True,
-            )
-        return steps
-
-    async def continue_kept(self, merge_id: str) -> str | None:
-        """The user's Continue on the kept card of an agent that stopped at a step limit: it gets
-        the budget (`_give_steps`) and goes on as the Orchestrator's go on has it (`_reply_turn`) -
-        in its kept copy, the card withdrawn, where none of it went in yet; else in a new copy, the
-        card kept (`_give_back`). Why not, or None once it is on its way; what comes of it arrives
-        as events, and is left for the Orchestrator as the agent's note, as what a CLI opener did
-        not wait for is (`_run_later`): read at its next step, or waited for at its end
-        (`team_requests.woken`); a Stop ends it with the rest (`drop`, `_cancel_later`).
-        shortcut: only while its turn is open. After the turn the card offers no Continue: a message
-        to the Orchestrator opens it again (`_go_on`); open it under a turn of its own if that is
-        felt."""
-        with self._factory() as session:
-            merge = session.get(Merge, merge_id)
-            if merge is None or merge.status != "interrupted" or not merge.kept_in:
-                return "these changes are no longer kept"
-            agent = session.get_one(Agent, merge.agent_id)
-            stopped = agent.status == "failed" and _at_a_step_limit(agent.error)
-            run_id, child = agent.run_id, self._ctxs.get(agent.id)
-        lead = self._lead_of(run_id)
-        if not stopped:
-            return "it did not stop at a step limit"
-        if child is None or lead is None or run_id not in self._tasks:
-            return "its turn is over: tell the Orchestrator in a new message to go on with it"
-        if merge_id in self._deciding or self._turn_of(child.agent_id).locked():
-            return "it is being decided, or the agent is taking a turn: try again in a moment"
-        later = asyncio.ensure_future(self._continued_later(lead, child))
-
-        def settled(done: asyncio.Future) -> None:
-            if not done.cancelled() and done.exception() is not None:  # (retrieved: it is said)
-                log.warning(
-                    "agent %s: what came of %s's Continue was not left for it: %r",
-                    lead.agent_id,
-                    child.name,
-                    done.exception(),
-                )
-
-        later.add_done_callback(settled)
-        self._answers_out.setdefault(lead.agent_id, []).append(later)
-        self._later_work.setdefault(run_id, []).append(
-            (lead.agent_id, child.agent_id, child.cid, later)
-        )
-        return None
-
-    async def _continued_later(self, lead: Ctx, child: Ctx) -> tuple[str, str, str]:
-        """The user's Continue carried out (`continue_kept`): the agent's turn is held first
-        (nothing else turns it meanwhile), the budget is its (`_give_steps`), and it goes on;
-        what came of it is left for the Orchestrator as the agent's note - (who, what, the note's
-        id), as `team_requests.woken` reads it. The Orchestrator keeps its place and goes on with
-        its own step meanwhile; the agent takes a place as any does (`_working`).
-        shortcut: `_reply_turn` has the Orchestrator down as waiting for the agent
-        (`Claims.awaiting`) while it is not; a file the Orchestrator holds that the agent then
-        asks for reads as a wait on each other. Give `_reply_turn` a sender that waits for
-        nothing if that is seen."""
-        async with self._turn_of(child.agent_id):
-            try:
-                steps = self._give_steps(child, "the user's Continue")
-                _status, said = await self._reply_turn(
-                    lead, child, "continue", CONTINUE_WORDS.format(steps=steps), koloni=True
-                )
-            finally:
-                self._given_steps.pop(child.agent_id, None)  # (an error before its job: none left)
-        opener = self._ctxs.get(lead.agent_id, lead)
-        return (
-            child.name,
-            said,
-            self._send(replace(lead, agent_id=child.agent_id), opener, said, delivered=False),
-        )
 
     def _busy_in_copy(self, lead: Ctx) -> bool:
         """Whether an agent still works in the turn's recipe copy: it is not taken in under it."""

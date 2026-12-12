@@ -427,7 +427,7 @@ def test_what_is_one_tier_up_is_said_from_the_model_the_agent_ran_on(
     tiered(team, client)
     role_tier(client, "Reviewer", "strongest")  # on Local, which answers it
     assert (
-        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 1}).status_code
+        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 1}).status_code
         == 200
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")

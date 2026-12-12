@@ -27,7 +27,7 @@ from tests.test_recipe_run_scenarios import (
     one_step,
     row,
 )
-from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_spawn import begin, call, spawn, step
 
 
 def hit(seconds=None, words="model server returned 429: slow down"):
@@ -124,9 +124,9 @@ def test_reconnect_has_the_same_agent_go_on_once_signed_in(make_client, wait_run
     )
 
 
-def reconnect_at_the_last_step(make_client, project_dir, after, lower_to=None):
-    """B-325: a Coder whose role lets it take three steps takes two, and its third is refused by
-    its provider (signed out); then - its role's limit lowered to `lower_to`, or left - Reconnect."""
+def reconnect_at_the_last_step(make_client, project_dir, after):
+    """B-325: a Coder takes two steps, and its third is refused by its provider (signed out); then
+    Reconnect."""
     looks = [step(call("list_dir", {}, f"l{n}")) for n in range(2)]
     client, model = make_client(
         {
@@ -138,29 +138,16 @@ def reconnect_at_the_last_step(make_client, project_dir, after, lower_to=None):
             ],
         }
     )
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 3}, headers=OWN
-        ).status_code
-        == 200
-    )
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
     card = asked(until(client, cid, asked))
     assert card["options"] == ["Reconnect", "Skip", "Stop"]
-    if lower_to is not None:
-        assert (
-            client.patch(
-                f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": lower_to}, headers=OWN
-            ).status_code
-            == 200
-        )
     answer(client, card, "Reconnect")
     return client, model, cid, run_id, card
 
 
-def test_a_step_its_provider_refused_is_no_step_of_its_roles_limit(
+def test_after_reconnect_a_step_its_provider_refused_is_taken_and_it_finishes(
     make_client, wait_run, project_dir
 ):
     client, model, cid, run_id, _card = reconnect_at_the_last_step(
@@ -170,37 +157,6 @@ def test_a_step_its_provider_refused_is_no_step_of_its_roles_limit(
     assert len(model.calls_of["Coder"]) == 4  # the 401 did not take its third
     status, said = by_call(snap)[0]
     assert status == "succeeded" and said.startswith("Coder went on and finished."), said
-
-
-def test_reconnect_with_no_step_of_its_role_left_says_so_and_not_the_card_again(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, run_id, card = reconnect_at_the_last_step(
-        make_client, project_dir, [text("never said")], lower_to=2
-    )
-
-    def coder(snap):
-        return [a for a in snap["agents"] if a["depth"]][0]
-
-    # (its row said why its provider refused it till Reconnect)
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            coder(s)["status"] == "failed" and not coder(s)["error"].startswith("model server")
-        ),
-        timeout=10,
-    )
-    assert (coder(snap)["error"], coder(snap)["failure"]) == (
-        "stopped at its role's limit of 2 steps",
-        None,
-    )
-    assert len(model.calls_of["Coder"]) == 3
-    again = asked(snap)
-    assert again is None or "Reconnect" not in again["options"], again
-    if again is not None:
-        answer(client, again, "Stop")
-    wait_run(client, cid, run_id)
 
 
 def test_a_long_window_is_not_waited_for_nor_tried_again(make_client, wait_run, project_dir):

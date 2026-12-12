@@ -623,9 +623,6 @@ def test_child_failure_does_not_end_the_parent(make_client, wait_run, project_di
     )
 
 
-# (test_child_step_limit: B-397 asks the user first - tests/test_b397.py)
-
-
 def test_parent_waits_then_resumes(make_client, wait_run, project_dir, gate):
     client, _ = make_client([spawn("Reviewer"), gate.step(text("fine")), text("l")])
     cid, run_id = begin(client, project_dir)
@@ -1270,22 +1267,3 @@ def test_an_answer_with_no_call_of_koloni_s_is_no_try(make_client, wait_run, pro
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["error"] == FAILED  # (told, and with no call of KOLONİ's)
     assert model.calls_of["Coder"][1][-1]["content"] == "Reviewer replied:\n\nIt looked fine."
-
-
-def test_tries_cost_steps_and_a_streak_ends_at_the_step_limit(make_client, wait_run, project_dir):
-    client, _model = make_client([tried(), tried(), step(call("list_dir", {})), tried(), tried()])
-    # (B-413: the Orchestrator's step limit is only one the user set - its role's)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 4},
-            headers={"Origin": "http://127.0.0.1:8790"},
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == (
-        "failed",
-        "stopped at its role's limit of 4 steps",
-    )

@@ -15,7 +15,7 @@ from tests.test_chat_flow import text
 from tests.test_judge_scenarios import begin as judged_begin
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_parallel import now_snap, statuses, until
-from tests.test_spawn import begin, call, role_id, step
+from tests.test_spawn import begin, call, step
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -128,42 +128,6 @@ def test_background_children_obey_the_chats_limits(make_client, wait_run, projec
     assert statuses(snap) == {"Lead": "completed", "Coder": "completed", "Tester": "completed"}
     slots = client.app.state.runner._slots.get(run_id)
     assert slots is None or slots._value == 1
-
-
-def test_lead_steps_count_to_its_role_limit(make_client, wait_run, project_dir):
-    gates = [Gate(), Gate(), Gate()]
-    client, model = make_client(
-        {
-            "Lead": [
-                step(*(bg(role, "work", f"s{n}") for n, role in enumerate(("Coder", "Tester"))))
-            ]
-            + [step(bg("Researcher", "look", "s9")), text("asked")]
-            + [text(f"read {n}") for n in range(5)],
-            "Coder": [gates[0].step(text("A done"))],
-            "Tester": [gates[1].step(text("B done"))],
-            "Researcher": [gates[2].step(text("C done"))],
-        }
-    )
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}", json={"max_steps": 4}, headers=ORIGIN
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=3)
-    for gate in gates:
-        gate.wait_partial()
-    until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
-    gates[0].release()
-    until(client, cid, lambda s: len(model.calls_of["Lead"]) == 4)  # its last step
-    gates[1].release()
-    gates[2].release()
-    snap = wait_run(client, cid, run_id)
-    lead = next(x for x in snap["agents"] if x["name"] == "Lead")
-    assert lead["error"] == "stopped at its role's limit of 4 steps", lead["error"]
-    assert len(model.calls_of["Lead"]) == 4  # no step past its limit, each end a step
-    # Its children were waited for: none was cut by the turn's end.
-    assert {statuses(snap)[n] for n in ("Coder", "Tester", "Researcher")} == {"completed"}
 
 
 def test_stop_ends_background_children_and_no_lead_step_follows(make_client, wait_run, project_dir):

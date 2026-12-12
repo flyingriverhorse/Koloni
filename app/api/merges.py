@@ -215,17 +215,6 @@ async def reject(merge_id: str, request: Request, session: Session = Depends(get
     return await _decide(merge_id, "reject", request, session)
 
 
-@router.post("/{merge_id}/continue", status_code=202)
-async def go_on(merge_id: str, request: Request, session: Session = Depends(get_session)):
-    """Continue on the kept card of an agent that stopped at a step limit - it
-    gets the project's `continue_steps` more and goes on in its kept copy; the card is
-    withdrawn as it does (events say so). 409 with why it cannot."""
-    if session.get(Merge, merge_id) is None:
-        raise HTTPException(404, "merge not found")
-    if why := await request.app.state.runner.continue_kept(merge_id):
-        raise HTTPException(409, why)
-
-
 @router.post("/{merge_id}/resolve", response_model=MergeOut)
 async def resolve(merge_id: str, request: Request, session: Session = Depends(get_session)):
     """An agent puts the files a branch clashes on together, in the branch's

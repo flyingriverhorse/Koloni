@@ -110,7 +110,7 @@ def test_a_project_change_tells_no_chat(client, project_dir, monkeypatch):
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     client.post(f"/api/projects/{pid}/conversations")
-    for change in ({"continue_steps": 5}, {"measure_command": "score"}, {"pass_env": "X"}):
+    for change in ({"measure_command": "score"}, {"pass_env": "X"}):
         assert client.patch(f"/api/projects/{pid}", json=change, headers=OWN).status_code == 200
     # (a chat's page shows nothing of these: the app's settings tell every chat, `settings.changed`)
     assert told == []

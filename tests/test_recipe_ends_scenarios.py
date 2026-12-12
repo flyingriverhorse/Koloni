@@ -752,30 +752,6 @@ def test_in_manual_a_thanks_is_no_work_a_team_has_to_do(make_client, wait_run, p
     assert len(model.calls_of["Lead"]) == 1 and snap["conversation"]["teams"][0]["state"] is None
 
 
-def test_told_to_go_on_the_lead_goes_on_within_the_steps_it_had(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # B-83/B-90's review: each time it was told, it had a fresh step limit.
-    from app.agent import AgentRunner
-
-    monkeypatch.setattr(AgentRunner, "_step_limit", lambda self, ctx: 3)
-    as_picked(monkeypatch)
-    client, model = make_client(
-        {
-            "Lead": [
-                step(write("a.txt", "a\n")),
-                text("me"),
-                step(write("b.txt", "b\n", id="w2")),
-                text("never"),
-            ]
-        }
-    )
-    cid, run_id = product(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert len(model.calls_of["Lead"]) == 3
-    assert snap["runs"][0]["status"] == "failed" and "step" in snap["runs"][0]["error"]
-
-
 def test_in_manual_a_team_whose_role_was_opened_ran(make_client, wait_run, project_dir):
     client, model = make_client(
         {

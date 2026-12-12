@@ -29,11 +29,9 @@ from app.agent.candidates_mixin import OTHER_CANDIDATE_MODEL as OTHER_CANDIDATE_
 from app.agent.candidates_mixin import RECIPE_CANDIDATE_MODEL as RECIPE_CANDIDATE_MODEL
 from app.agent.cards import (
     _asked_about,
-    _at_a_step_limit,
     _in_its_chat,
     _needs_its_tools,
     _role_asked,
-    _steps_of_chain,
     _then,
     _unasked,
 )
@@ -53,11 +51,8 @@ from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     BRANCH_NOT_IN_RECIPE,
-    GIVEN_ONCE,
-    HOW_RAISE,
     MAX_WHAT,
     MAX_WHY,
-    NO_STEPS_LEFT,
     NOT_WORK,
     OUTRUN,
     OUTRUN_TOLD,
@@ -1980,14 +1975,14 @@ class SpawnMixin:
     ) -> tuple[str, str]:
         """Go on with an agent that ended in an earlier turn of the topic: open a new agent of that
         name in this turn, which starts with what the earlier one did and said, give it the message,
-        and return its report - after the words that it was stopped last time (at a step limit, or
-        by KOLONİ for going round or moving nothing: `_stopped_before`), where it was and has now
+        and return its report - after the words that it was stopped last time (by KOLONİ, for going
+        round or moving nothing: `_stopped_before`), where it was and has now
         run. This is opening an agent, and goes the way `_spawn` goes from here (`_propose`,
         `_see_through`): the same limits, the same card, the same gate where nobody is watching.
         What it may do is what its role may do now, never more than the agent opening it; where it
         runs is where the earlier one ran only if this agent could give it that model today, and
         otherwise where its role runs now. ToolError, among them: its role is gone, or shut to this
-        turn, or has no steps left (`NO_STEPS_LEFT`) - a stop last time is no refusal."""
+        turn - a stop last time is no refusal."""
         with self._factory() as session:
             role = find_role(session, earlier.role)
             if role is None:
@@ -2030,23 +2025,9 @@ class SpawnMixin:
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
-            # Reopened after a stop at its step limit - or KOLONİ's, going round or moving
-            # nothing - the Orchestrator is told so with its result.
+            # Reopened after KOLONİ's stop - going round or moving nothing - the Orchestrator
+            # is told so with its result.
             stopped = self._stopped_before(earlier.name, past)
-            # Its steps in the turns before count against its role's limit here as in
-            # a turn (`_role_before`); with none left, more are the user's alone
-            # (`_go_on_gate`).
-            taken = _steps_of_chain(session, earlier.agent_id)
-        if role.max_steps is not None and taken >= role.max_steps:
-            once = self._budgeted.get((ctx.run_id, earlier.name.casefold()))
-            raise ToolError(
-                NO_STEPS_LEFT.format(
-                    name=earlier.name,
-                    limit=role.max_steps,
-                    given=GIVEN_ONCE.format(steps=once) if once is not None else "",
-                    how=HOW_RAISE,
-                )
-            )  # (its turn is over: its card offers no Continue)
         await self._recipe_copy_ready(ctx)
         child, asks = self._propose(
             ctx,
@@ -2526,18 +2507,12 @@ class SpawnMixin:
             if (child.agent_id in self._halted)
             else None
         )
-        if error == "step_limit":
-            result = (
-                f"{child.name} stopped after {self._app_steps() + self._recipe_steps(child)} steps."
-            )
-        elif halted == OUTRUN:
+        if halted == OUTRUN:
             result = f"{child.name} was stopped: {OUTRUN_TOLD}."
         else:
             result = f"{child.name} failed: {self._told(child.agent_id, error)}"
         if report:
             result += f"\n\nWhat it said last:\n{report}"
-        if _at_a_step_limit(error):
-            result += self._left_undone(child)
         result += counted
         if left_out:
             result += f"\n\n{left_out}"

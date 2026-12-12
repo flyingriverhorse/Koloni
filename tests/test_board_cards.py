@@ -1,7 +1,5 @@
 """Slice 60b's review round: what a card of the Board says of a conversation's last turn."""
 
-from dataclasses import replace
-
 from tests.conftest import Gate
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
@@ -108,21 +106,34 @@ def test_a_card_says_a_change_to_approve_apart_from_a_question(make_client, wait
 def test_koloni_s_own_card_for_an_agent_waits_but_is_not_the_agent_asking(
     make_client, wait_run, project_dir
 ):
-    """Review of B-204: KOLONİ's card about an agent (`leave`: its step limit here) is counted
-    as what waits, apart from the agent's own questions - its note in the corner keeps "waits
-    for you", only an agent's own question "asks you" (frontend/src/shell/Toasts.tsx)."""
+    """Review of B-204: KOLONİ's card about an agent (`leave`) is counted as what waits, apart from
+    the agent's own questions - its note in the corner keeps "waits for you", only an agent's own
+    question "asks you" (frontend/src/shell/Toasts.tsx). (The card is put on record here as
+    KOLONİ puts one - its step limit's card did it until 0.1.14.)"""
+    from app.db.models import Agent, Question
+
+    gate = Gate()
     client, _model = make_client(
         {
             "Lead": [spawn("Researcher", "Look around"), text("done")],
-            "Researcher": [step(call("list_dir", {}, f"k{n}")) for n in range(3)] + [text("found")],
+            "Researcher": [gate.step(text("found"))],
         }
     )
-    runner = client.app.state.runner
-    runner.settings = replace(runner.settings, max_steps=2)
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = talk(client, pid, permission_mode="ask")
     run_id = go(client, cid)
+    gate.wait_partial()
+    with client.app.state.session_factory() as session:
+        researcher = session.query(Agent).filter_by(run_id=run_id, name="Researcher").one()
+        card = Question(
+            run_id=run_id, agent_id=researcher.id, question="Go on?", options=["Yes"], leave=True
+        )
+        session.add(card)
+        session.commit()
+        card_id, researcher_id = card.id, researcher.id
+    runner = client.app.state.runner
+    runner._asks[researcher_id] = 1  # (held as asking, as `_ask_user` holds it)
 
     def asking():
         return [
@@ -131,17 +142,12 @@ def test_koloni_s_own_card_for_an_agent_waits_but_is_not_the_agent_asking(
             if a["status"] == "waiting_approval"
         ]
 
-    # (the card is on record a moment before its agent is held as asking: both are waited for)
-    snap = until(
-        client,
-        cid,
-        lambda s: any(q["status"] == "pending" for q in s["questions"]) and asking(),
-        timeout=20,
-    )
-    (card,) = snap["questions"]
-    assert card["leave"] and [
-        (a["name"], a["questions"], a["own_questions"]) for a in asking()
-    ] == [("Researcher", 1, 0)], (card, asking())
-    said = client.post(f"/api/questions/{card['id']}/answer", json={"answer": "Stop here"})
-    assert said.status_code == 200, said.text
+    assert [(a["name"], a["questions"], a["own_questions"]) for a in asking()] == [
+        ("Researcher", 1, 0)
+    ], asking()
+    with client.app.state.session_factory() as session:
+        session.get_one(Question, card_id).status = "answered"
+        session.commit()
+    runner._asks.pop(researcher_id)
+    gate.release()
     wait_run(client, cid, run_id)

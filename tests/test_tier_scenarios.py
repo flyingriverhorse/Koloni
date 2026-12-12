@@ -178,7 +178,7 @@ def test_the_opener_of_an_agent_that_could_not_finish_hears_what_is_one_tier_up(
     )
     tiered(team, client)
     assert (
-        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 2}).status_code
+        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 10}).status_code
         == 200
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")

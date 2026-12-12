@@ -1,5 +1,5 @@
 """Routes for one agent: its raw CLI lines, working copy, approvals, Tell, Stop and summary.
-Also the user's global agent settings (compaction, step limit, unattended limits, test load,
+Also the user's global agent settings (compaction, unattended limits, test load,
 experimental features, answer language) and the answers to an agent's tool-call cards."""
 
 import asyncio
@@ -19,7 +19,6 @@ from app.agent import (
     _line_on_record,
     compact_at,
 )
-from app.agent.limits_mixin import STEPS_FLAG, app_steps
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.checked import proof
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
@@ -35,7 +34,6 @@ from app.shapes.schemas import (
     HandedOut,
     RawOut,
     SecretIn,
-    StepLimit,
     SummaryIn,
     TestLoad,
     ToolCallDecision,
@@ -281,24 +279,6 @@ def set_compaction(body: Compaction, session: Session = Depends(get_session)):
         session.add(Flag(name=COMPACT_FLAG, value=str(body.compact_at)))
     else:
         row.value = str(body.compact_at)
-    session.commit()
-    return body
-
-
-@router.get("/steps", response_model=StepLimit)
-def steps(request: Request, session: Session = Depends(get_session)):
-    """The most steps one agent takes on a job: the user's setting, else the configured default."""
-    return {"max_steps": app_steps(session, request.app.state.settings.max_steps)}
-
-
-@router.put("/steps", response_model=StepLimit, dependencies=[Depends(require_own_origin)])
-def set_steps(body: StepLimit, session: Session = Depends(get_session)):
-    """The most steps one agent takes on a job, in every project - the user's to say."""
-    row = session.get(Flag, STEPS_FLAG)
-    if row is None:
-        session.add(Flag(name=STEPS_FLAG, value=str(body.max_steps)))
-    else:
-        row.value = str(body.max_steps)
     session.commit()
     return body
 

@@ -1059,50 +1059,6 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
     assert "Lead" in looked  # (after the hold: before it, the hold came first)
 
 
-def test_the_leads_stop_at_its_step_limit_waits_for_an_agent_still_at_work_with_no_step_more(
-    make_client, wait_run, project_dir
-):
-    # B-382 (live): a session Lead spent its 25 steps waiting on two teams; the turn ended at its
-    # limit and cancelled the Web app Coder. Its stop waits for them as its answer does (B-376).
-    from app.db.models import Agent
-    from tests.test_spawn import call, step
-
-    gate = Gate()
-    looks = [step(call("list_dir", {"path": "."}, f"l{n}")) for n in range(3)]
-    client, model = make_client({"Lead": [gate.step(looks[0]), *looks[1:], text("done")]})
-    runner = client.app.state.runner
-    # (B-413: the Orchestrator's step limit is only one the user set - its role's)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 2},
-            headers={"Origin": "http://127.0.0.1:8790"},
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir)
-    gate.wait_partial()
-    with runner._factory() as session:
-        coder = Agent(
-            run_id=run_id, role_name="Coder", name="Coder", tools=[], depth=1, status="running"
-        )
-        session.add(coder)
-        session.commit()
-        coder_id = coder.id
-    gate.release()
-    snap = until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
-    assert snap["runs"][0]["status"] == "running"  # (held: the turn has not ended)
-    with runner._factory() as session:
-        session.get_one(Agent, coder_id).status = "completed"
-        session.commit()
-    snap = wait_run(client, cid, run_id)
-    assert statuses(snap)["Coder"] == "completed"
-    assert next(a for a in snap["agents"] if a["name"] == "Lead")["error"] == (
-        "stopped at its role's limit of 2 steps"
-    )
-    assert len(model.calls_of["Lead"]) == 2  # (no step past its limit)
-
-
 def test_a_blocked_agent_whose_waits_lead_back_to_the_lead_does_not_hold_its_answer(
     make_client, wait_run, project_dir
 ):
