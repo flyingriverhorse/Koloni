@@ -97,9 +97,7 @@ UNSEEN_REMOTE = (
     "only once you have run one on its card."
 )
 # A Run on it finds the pair it showed by this; a project keeps 50 pairs; its digest's characters.
-UNSEEN_MARK = re.compile(
-    r'It goes to the remote "(?P<remote>[^"]+)" at .* \(address (?P<mark>\w+)\)'
-)
+UNSEEN_MARK = re.compile(r'It goes to the remote "(?P<remote>[^"]+)" at .* \(address (?P<mark>\w+)')
 MOST_REMOTES, MARK = 50, 12
 # ...and said once a turn in the chat, as such cards may come one after another.
 NOT_ASKED_LINE = (
@@ -689,6 +687,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool = True,
         shell: str | None = None,
         spends: bool = True,
+        cli: bool = False,
     ) -> tuple[str, dict | None]:
         """Full auto's judge: why `command` (run in `cwd` of `root`, the project or the copy it
         works in) waits for the user on a card though KOLONİ found no reason of its own - asked
@@ -745,9 +744,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         try:
             # (the list's own card stays one where the look at it fails: below)
             takes = self._risk_takes(ctx, command, cwd, root, found, known, shell)
-            pushed = (
-                None if takes else await self._push_takes(ctx, command, cwd, root, found, known)
-            )
+            # (a CLI's own shell runs its push by name - KOLONİ cannot pin it: never on a word)
+            skip = takes or cli
+            pushed = None if skip else await self._push_takes(ctx, command, cwd, root, found, known)
             if pushed is not None and "unseen" in pushed:  # (its card, naming where it goes)
                 return f"{found[0]} {UNSEEN_REMOTE.format(**pushed['unseen'])}", found[1]
             pushes = pushed is not None
@@ -1012,7 +1011,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return push_ask.USED, found[1]
         used.add(leave.word)
         said = {"quote": leave.quote, "source": "message", "word": leave.word}
-        return "", {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
+        record = {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
+        pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
+        return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}
 
     def _risk_line(
         self: "AgentRunner",

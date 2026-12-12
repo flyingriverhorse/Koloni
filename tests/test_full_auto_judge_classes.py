@@ -32,7 +32,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_push_judge import commit, git, pushed  # noqa: F401  (a fixture)
+from tests.test_push_judge import commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -335,7 +335,7 @@ def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
     )
     _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     record = looked(client, ran["id"])
     assert (record["verdict"], record["looked"]) == ("fine", True)
     assert record["push"]["branch"] == BRANCH and len(judge_asked(judged)) == 1
@@ -354,7 +354,7 @@ def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
     )
     _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     assert len(judge_asked(judged)) == 1
 
 

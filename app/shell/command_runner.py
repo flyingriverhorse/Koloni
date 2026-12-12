@@ -884,17 +884,20 @@ class CommandRunner:
             # shortcut: a command that keeps running keeps what it was given after the
             # turn; stop such a one at the turn's end if a secret is ever given to a server.
             given = self.secrets(run_id)
-            running = await self._executors(location, project, apps.hide_secrets).start(
-                command_id,
-                # (a delete on your word: with the tip looked at as its expected old value)
-                push_judge.leased(planned.command, judgement)
-                if gate and not asks
-                else planned.command,
-                planned.cwd_path,
-                copy=ws.root if in_copy else None,
-                links=ws.links if in_copy else None,
-                secrets=given,
-                env=env,
+            pin = push_judge.pinned(judgement) if gate and not asks else None  # (KOLONİ runs it)
+            start = self._executors(location, project, apps.hide_secrets).start
+            running = (
+                push_judge.PinnedPush(ws.root, pin)
+                if pin
+                else await start(
+                    command_id,
+                    planned.command,
+                    planned.cwd_path,
+                    copy=ws.root if in_copy else None,
+                    links=ws.links if in_copy else None,
+                    secrets=given,
+                    env=env,
+                )
             )
         except StartError as exc:
             # The reason stays on the record, so the user sees it and not only the model.
@@ -906,12 +909,10 @@ class CommandRunner:
         self._set(cid, command_id, status="running", started_at=now())
         self._live[command_id] = (cid, "")
         self._heard[command_id] = time.monotonic()
-        # (The command gets this machine's environment, `KOLONI_*` and the secret variables
-        # the user did not pass aside: what of it is a secret is hidden in what it prints. In
-        # Docker it gets none; hiding is harmless.)
+        # (It gets this machine's environment, `KOLONI_*` and the secret variables the user did
+        # not pass aside: a secret is hidden in what it prints. In Docker none; hiding is harmless.)
         self._masks[command_id] = OutputMask([*secret_values(os.environ), *given.values()])
-        # Which were held back, by name: the model is told, and that the user can
-        # pass one. (Not one the user gave this turn on a card: it has that.)
+        # Held back by name, told the model - and that the user can pass one (not one of a card).
         held = (
             [name for name in held_back(os.environ, project.pass_env) if name.upper() not in given]
             if location == "host"

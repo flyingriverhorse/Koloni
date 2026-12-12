@@ -1175,7 +1175,8 @@ def _pasted(body: MessageIn, own: bool) -> list[list[int]] | None:
     theirs (`typed`, else `content`; `push_ask.ranges`). None from no page, unmarked, or marked
     so it cannot be read: for the push question all of it is pasted (`push_words`)."""
     # shortcut: `own` - the page's key, kept in its localStorage - is the one wall between the
-    # page's own marks and anything else on the machine that can read that key (older than them)
+    # page's own requests and anything else on the machine that can read that key (older than the
+    # gate): such a program can type as the user can, and run a card as the user can
     if not own or body.pasted is None:
         return None
     return push_ask.ranges(body.content if body.typed is None else body.typed, body.pasted)

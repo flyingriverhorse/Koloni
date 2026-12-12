@@ -24,6 +24,7 @@ from app.agent.judge_mixin import (
     DAY_NOT_YOURS,
     DAY_TOO_LONG,
     PUSH_NO_ANSWER,
+    PUSH_NO_OWN_CHECK,
     PUSH_NO_SENTENCE,
     PUSH_NOT_ASKED,
     PUSH_NOT_GREEN,
@@ -49,6 +50,7 @@ from tests.test_push_judge import (  # noqa: F401  (a fixture)
     card_says,
     git,
     pushed,
+    sent_on_word,
 )
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -122,7 +124,7 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
     )
     pid, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == "git push", ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     with client.app.state.session_factory() as session:
         record = session.get_one(Command, ran["id"]).judged
         log = decisions.of(session, pid)
@@ -162,14 +164,14 @@ def test_a_push_on_your_word_whose_command_failed_says_whether_it_left(
     wait_run,
     pushed,  # noqa: F811
     reached,
+    monkeypatch,
 ):
-    # (its command exits 1 after git sent it - a wrapper's failure, say: the bare origin holds the
-    # commit, and the repository's own ref of it says so)
+    # (its git exits 1 after it sent it - a hook-less failure on the way back, say: the bare origin
+    # holds the commit, and the repository's own ref of it says so)
     client, _lead, _judged, _executor = measured(
-        [cmd("git push"), text("x")],
-        [said("fine"), day("yes", "Push it.")],
-        [Script([], exit_code=1)],
+        [cmd("git push"), text("x")], [said("fine"), day("yes", "Push it.")], []
     )
+    monkeypatch.setattr(push_judge, "run_pinned", lambda _root, _args: (1, "error: it broke"))
     tip = git(pushed, "rev-parse", "HEAD")
     if reached:
         git(pushed, "push", "-q", "origin", BRANCH)
@@ -253,7 +255,7 @@ def test_a_standing_word_for_the_branch_covers_a_later_turns_push(
     )
     assert sent.status_code == 201, sent.text
     (ran,) = wait_run(client, cid, sent.json()["run"]["id"], 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == "git push", ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     with client.app.state.session_factory() as session:
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -270,7 +272,7 @@ def test_one_sentence_carries_one_push_in_a_turn(measured, day_on, wait_run, pus
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
     assert card_says(client, cid, asked) == push_ask.USED
-    assert [one[0] for one in executor.started] == ["git push"]
+    assert executor.started == [] and sent_on_word(pushed)
 
 
 @pytest.mark.parametrize(
@@ -418,7 +420,9 @@ def test_main_goes_only_on_a_sentence_that_names_it(
     pid, cid, run_id = go(client, pushed, words)
     if goes:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert ran["status"] == "exited" and executor.started[0][0] == "git push origin main", ran
+        assert (
+            ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed, "main")
+        ), ran
         assert 'a push of "main" to "main", origin\'s main branch' in asked_of(judged)[1][0]
     else:
         asked = card(client, cid)
@@ -453,7 +457,7 @@ def test_a_force_push_goes_only_on_a_sentence_that_names_it(
     pid, cid, run_id = go(client, pushed, words)
     if goes:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+        assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -572,7 +576,7 @@ def test_the_older_check_s_push_goes_on_both_keys(measured, day_on, wait_run, pu
     )
     pid, cid, run_id = begin(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == line, ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     with client.app.state.session_factory() as session:
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -739,7 +743,7 @@ def test_what_the_page_wrote_around_your_words_is_not_yours(measured, day_on, wa
     assert "[may ask] sure\n" in question and "Shall I push it now?" not in question
 
 
-@pytest.mark.parametrize("green", [True, False], ids=["green", "not known"])
+@pytest.mark.parametrize("green", [True, False, None], ids=["green", "not known", "no own check"])
 def test_when_the_tests_pass_is_checked_not_believed(
     measured,  # noqa: F811
     day_on,
@@ -760,8 +764,13 @@ def test_when_the_tests_pass_is_checked_not_believed(
         [said("fine"), day("yes", words, condition="tests")],
         [Script([])],
     )
+    runner = client.app.state.runner
+    # (the project's own check - a command the user set or confirmed: none, a card of its own)
+    monkeypatch.setattr(
+        runner, "_own_checks", lambda _ctx: set() if green is None else {"pytest -q"}
+    )
     if green:
-        monkeypatch.setattr(client.app.state.runner, "_tests_green", tests_green)
+        monkeypatch.setattr(runner, "_tests_green", tests_green)
     _, cid, run_id = go(client, pushed, words)
     if green:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
@@ -769,7 +778,8 @@ def test_when_the_tests_pass_is_checked_not_believed(
     else:
         asked = card(client, cid)
         wait_run(client, cid, run_id, 30)
-        assert card_says(client, cid, asked) == PUSH_NOT_GREEN and executor.started == []
+        want = PUSH_NO_OWN_CHECK if green is None else PUSH_NOT_GREEN
+        assert card_says(client, cid, asked) == want and executor.started == []
 
 
 def test_a_dont_sent_while_it_was_read_stops_the_push(
@@ -809,10 +819,16 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     day_on,
     wait_run,
     pushed,  # noqa: F811
+    monkeypatch,
 ):
-    # (it was asked at every level; at Full auto main now goes on both keys)
+    # (it was asked at every level; at Full auto main now goes on both keys - and the git tool runs
+    # the same pinned argv the command's door runs, the commit looked at: the re-check of 12 Dec)
     git(pushed, "switch", "-q", "main")
     git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    ran_pinned, real = [], push_judge.run_pinned
+    monkeypatch.setattr(
+        push_judge, "run_pinned", lambda root, args: ran_pinned.append(args) or real(root, args)
+    )
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
     words = "Push it to main."
     answer = day("yes", words, named=["main"])
@@ -823,6 +839,31 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     assert git(pushed.parent / "origin.git", "rev-parse", "main") == git(
         pushed, "rev-parse", "HEAD"
     )
+    assert ran_pinned == [("origin", f"{git(pushed, 'rev-parse', 'HEAD')}:refs/heads/main")]
+
+
+def test_the_git_tool_s_pinned_push_looks_again_against_the_remote_s_own_word(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (the third look: a tracking ref moved with `git update-ref` hides `.env` from the first look -
+    # the pinned push looks again against what origin itself holds, as the git tool's push does)
+    git(pushed, "switch", "-q", "main")
+    (pushed / ".env").write_text("TOKEN=x\n")
+    git(pushed, "add", "-f", ".env")
+    git(pushed, "commit", "-q", "-m", "on main")
+    git(pushed, "update-ref", "refs/remotes/origin/main", "HEAD")
+    before = git(pushed.parent / "origin.git", "rev-parse", "main")
+    push = step(call("git", {"action": "push", "publish": True}, "g1"))
+    words = "Push it to main."
+    answer = day("yes", words, named=["main"])
+    client, _lead, _judged, _executor = measured([push, text("done")], [said("fine"), answer], [])
+    _, cid, run_id = go(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ".env" in (ran["output"] or ""), ran
+    assert git(pushed.parent / "origin.git", "rev-parse", "main") == before
 
 
 def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
@@ -865,11 +906,18 @@ def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: 
     git(pushed, "commit", "-q", "-am", "tested")
     push = {"root": str(pushed), "tip": git(pushed, "rev-parse", "HEAD")}
 
-    def green(answered):
-        runner._proofs[ctx.run_id] = Proof(answered=answered)
+    ran = [{**proof.row("tests", "passed", "12 passed", command="pytest -q"), "own": True}]
+
+    def green(answered, rows=ran):
+        runner._proofs[ctx.run_id] = Proof(answered=answered, rows=rows)
         return client.portal.call(runner._tests_green, ctx, push)
 
     assert not client.portal.call(runner._tests_green, ctx, push)  # (no pass: not known)
+    # (the review: a pass of a command a model named for this turn is no pass of the project's
+    # own check)
+    # (and one a model named with the very words of the user's own: its row is not theirs)
+    named = [{**proof.row("tests", "passed", "12 passed", command="pytest -q"), "own": False}]
+    assert not green((checks_now.GREEN, look), named)
     assert green((checks_now.GREEN, look))
     assert not green((checks_now.RED, look))  # (its send-back, a Reviewer's hold: as it said)
     assert not green((checks_now.GREEN, None))
@@ -887,11 +935,12 @@ def test_a_tag_s_tests_are_its_own_commit_s(measured, pushed, monkeypatch):  # n
     from types import SimpleNamespace
 
     from app.agent.proof_mixin import Proof
-    from app.checked import checks_now
+    from app.checked import checks_now, proof
 
     client, *_ = measured([], [], [])
     runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-tag")
-    runner._proofs[ctx.run_id] = Proof(answered=(checks_now.GREEN, object()))
+    ran = [{**proof.row("tests", "passed", "12 passed", command="pytest -q"), "own": True}]
+    runner._proofs[ctx.run_id] = Proof(answered=(checks_now.GREEN, object()), rows=ran)
     asked = []
     monkeypatch.setattr(push_judge, "tested", lambda _root, _look, tip: asked.append(tip) or True)
     push = {"root": str(pushed), "tip": "head-commit", "tag": "v1", "sends": "tag-commit"}
@@ -901,7 +950,8 @@ def test_a_tag_s_tests_are_its_own_commit_s(measured, pushed, monkeypatch):  # n
 
 def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811
     # (B3: a row with no `typed` - one written before 0.1.14, or by no page - is shown only as
-    # words that may take an ask back; a message of a turn not started yet is not read)
+    # words that may take an ask back; a message of a turn not started yet is not quotable - it can
+    # only take an ask back, at its place in time: the last security look)
     from app.agent import push_words
 
     client, *_ = measured([text("ok")], [], [])
@@ -926,7 +976,10 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
         )
         session.commit()
         assert push_words.typed_words(session, cid, run_id) == []
-        assert push_words.timeline(session, cid) == [push_ask.Said(False, "Push it.")]
+        assert push_words.timeline(session, cid) == [
+            push_ask.Said(False, "Push it."),
+            push_ask.Said(False, "Push x."),
+        ]
 
 
 def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed):  # noqa: F811
@@ -1134,10 +1187,20 @@ def test_a_delete_a_tag_and_another_remote_go_as_named_by_your_sentence(
     if row:
         (ran,) = wait_run(client, cid, run_id, 30)["commands"]
         assert ran["status"] == "exited", ran
-        # (a delete runs with the tip it looked at as git's expected old value: moved, refused)
+        # (what was looked at leaves, run by KOLONİ's own git: a delete with its tip as git's
+        # expected old value, a tag by its object - and the record says so)
         tip = git(pushed, "rev-parse", BRANCH)
+        obj = git(pushed, "rev-parse", "refs/tags/v1.0")
         leased = f"git push --force-with-lease=old:{tip} origin --delete old"
-        assert executor.started[0][0] == (leased if "--delete" in line else line), executor.started
+        tagged = f"git push origin {obj}:refs/tags/v1.0"
+        with client.app.state.session_factory() as session:
+            ran_as = session.get_one(Command, ran["id"]).judged["ran_as"]
+        assert executor.started == [] and ran_as == (leased if "--delete" in line else tagged)
+        origin = pushed.parent / "origin.git"
+        if "--delete" in line:
+            assert not git(origin, "branch", "--list", "old")
+        else:
+            assert git(origin, "rev-parse", "refs/tags/v1.0") == obj
         with client.app.state.session_factory() as session:
             rows = decisions.of(session, pid).rows
         (found,) = [one for one in rows if one.id == f"command:{ran['id']}"]
@@ -1217,7 +1280,8 @@ def test_a_push_to_another_remote_goes_on_your_word_only_where_you_ran_one_there
     body = {"content": words, "pasted": []}
     again = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN).json()
     (_first, ran) = wait_run(client, cid, again["run"]["id"], 30)["commands"]
-    assert ran["status"] == "exited" and [one[0] for one in executor.started] == [line, line]
+    assert ran["status"] == "exited" and [one[0] for one in executor.started] == [line]
+    assert sent_on_word(pushed, remote="upstream")
     assert 'to the remote "upstream"' in asked_of(judged)[1][0]
 
 

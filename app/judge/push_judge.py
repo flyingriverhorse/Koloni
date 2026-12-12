@@ -13,6 +13,7 @@ turn" Allow share), `at_start` records what a push depends on as the turn begins
 (`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
 Anything it cannot confirm as plain stays a card (fails closed)."""
 
+import asyncio
 import hashlib
 import os
 import re
@@ -244,6 +245,9 @@ def refused(
         tip = _tip(root, exe, branch)
         if not (branch and tip) or word not in ("", "HEAD", branch):
             return "it pushes main, master, origin's default branch, no branch or another one"
+        _plain_name(root, exe, f"refs/heads/{branch}")
+        if _symbolic(root, exe, f"refs/heads/{branch}"):
+            return SYMBOLIC.format(ref=f"refs/heads/{branch}")
         if why := _redirects(_config(root, exe, folder), branch):
             return why
         url = git.push_address(root)
@@ -264,6 +268,7 @@ def refused(
         return str(exc) or "git did not answer"
     if not why and seen is not None:
         seen.update(root=str(root), branch=branch, tip=tip, remote="origin", to=branch)
+        seen.update(at_remote=sent.get("at_remote", ""), address=address_id(url))
         seen.update(force=force, main=branch.casefold() in held, commits=sent.get("commits", []))
     return why
 
@@ -304,7 +309,7 @@ def refused_special(
         held = {*PROTECTED, start["default"], _default(root, exe), theirs}
         held = {one.casefold() for one in held} - {""}
         sent: dict = {}
-        sends = _special_sends(root, exe, push, start, needles, held)
+        sends, obj = _special_sends(root, exe, push, start, needles, held)
         # (the remote asked only once both keys hold - `refused`'s `remote`)
         ref = push.tag or push.word
         why = (
@@ -321,6 +326,7 @@ def refused_special(
         seen.update(root=str(root), branch=head, tip=tip, remote=push.remote, url=_shown(url))
         seen.update(address=address_id(url), lease=sent.get("lease", ""))
         seen.update(to=push.word or push.tag, tag=push.tag, delete=push.delete, sends=sends)
+        seen.update(at_remote=sent.get("at_remote", ""), object=obj)
         seen.update(force=push.force, main=push.word.casefold() in held)
         seen.update(commits=sent.get("commits", []))
     return why
@@ -339,16 +345,20 @@ DELETES_MAIN = "it deletes main, master or a remote's default branch"
 
 def _special_sends(
     root: Path, exe: str, push: Push, start: dict, needles: list[bytes], held: set[str]
-) -> str:
+) -> tuple[str, str]:
     """The commit a push `special` reads sends ("" for a delete: none); Refused, saying why, for
     a delete of a branch of `held`, a tag not held here, another branch than the one checked
     out, or a remote of which nothing is known here (`NOT_KNOWN`: what it lacks cannot be told)."""
+    ref = f"refs/tags/{push.tag}" if push.tag else f"refs/heads/{push.word}"
+    _plain_name(root, exe, ref)
     if push.delete:
         if push.word.casefold() in held:
             raise git.Refused(DELETES_MAIN)
-        return ""
+        return "", ""
     if push.remote != "origin" and not _ref_names(root, exe, f"refs/remotes/{push.remote}/"):
         raise git.Refused(NOT_KNOWN.format(remote=push.remote))
+    if _symbolic(root, exe, ref):  # (a tag that names a branch: git would push that branch)
+        raise git.Refused(SYMBOLIC.format(ref=ref))
     if push.tag:
         return _tag_commit(root, exe, push.tag, needles)
     branch = _branch(root, exe, start["default"], push.main)
@@ -357,7 +367,7 @@ def _special_sends(
         raise git.Refused(
             "it pushes main, master, origin's default branch, no branch or another one"
         )
-    return sends
+    return sends, ""
 
 
 def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
@@ -366,7 +376,7 @@ def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
     or that one (whatever its name: `release` too), or a commit at its tip this repository never
     fetched (`NOT_FETCHED`: another's work lost unseen) - held where this repository's own ref of
     it is that commit, or a branch here holds it. Where none, `sent` gets that tip as the delete's
-    expected old value (`leased`)."""
+    expected old value (`pinned`)."""
     listed, _here, head = _origin(root, exe, url)
     tip = listed.get(push.word)
     if tip is None:
@@ -380,17 +390,147 @@ def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
     return ""
 
 
-def leased(line: str, judgement: dict | None) -> str:
-    """The line a delete that goes on your word runs (`CommandRunner`): with the tip the look saw
-    as git's expected old value (`git push --force-with-lease=<b>:<tip> <remote> --delete <b>`) -
-    a tip moved since is refused by git, never deleted unseen. Any other line as it is."""
+def pinned(judgement: dict | None) -> tuple[str, ...] | None:
+    """What a push that goes on your word runs, as git's arguments after `push` - KOLONİ runs it
+    itself, no shell (`run_pinned`): what was looked at leaves, never what a name points at by
+    then - the commit looked at to its branch (`<remote> <sha>:refs/heads/<branch>`; forced,
+    leased on what the remote held: `--force-with-lease`), a tag's own object to its tag
+    (`<object>:refs/tags/<tag>`), a delete with the tip looked at as git's expected old value.
+    None for any other record (not a push both keys let go). Every name in it passed
+    `_plain_name` as it was looked at.
+    shortcut: `-u` sets no upstream with a commit for its source - a push on your word leaves
+    the branch's upstream as it was."""
     record = judgement or {}
     found = record.get("push")
     push: dict = found if isinstance(found, dict) else {}
-    if not (record.get("verdict") == "fine" and push.get("delete") and push.get("lease")):
-        return line
-    branch, remote = push["to"], push["remote"]
-    return f"git push --force-with-lease={branch}:{push['lease']} {remote} --delete {branch}"
+    if record.get("verdict") != "fine" or not push.get("tip"):
+        return None
+    remote, to = push.get("remote") or "origin", push.get("to") or push["branch"]
+    if push.get("delete"):
+        lease = push.get("lease")
+        return (f"--force-with-lease={to}:{lease}", remote, "--delete", to) if lease else None
+    if push.get("tag"):
+        return (remote, f"{push['object']}:refs/tags/{push['tag']}")
+    sha = push.get("sends") or push["tip"]
+    spec = f"{sha}:refs/heads/{to}"
+    if push.get("force"):
+        return (f"--force-with-lease=refs/heads/{to}:{push.get('at_remote', '')}", remote, spec)
+    return (remote, spec)
+
+
+# What a pinned push that did not end well says (`run_pinned`, `PinnedPush`): it may have gone.
+NOT_KNOWN_SENT = "sent - not known whether it reached the remote: {why}"
+# ...and what it says as it starts: a Stop cannot end it.
+PINNED_SAID = (
+    "KOLONİ's own git runs this push (a Stop does not end it once it started): git push {}\n"
+)
+
+
+def run_pinned(root: Path, args: tuple[str, ...]) -> tuple[int, str]:
+    """A pinned push (`pinned`), run by KOLONİ as git's argv - no shell - as the git tool runs
+    its own (`git.PUSH_OWN`: the transports it may speak, nothing more sent; no fsmonitor; its
+    quiet environment; its network calls' bound, `git.SYNC_SECONDS`): the exit code, and what git
+    said with any address's password taken out. Timed out, git not started, or anything else gone
+    wrong in KOLONİ: 1, and that it is not known whether it reached the remote
+    (`NOT_KNOWN_SENT`)."""
+    try:
+        exe, _folder = git.repository(root)
+        code, out, said = git._in(
+            root,
+            exe,
+            *git.PUSH_OWN,
+            "push",
+            *args,
+            seconds=git.SYNC_SECONDS,
+            **{**git.UNASKED_ENV, **git._QUIET},
+        )
+    except git.Refused as exc:
+        return 1, NOT_KNOWN_SENT.format(why=str(exc) or "git did not answer")
+    except Exception as exc:  # (KOLONİ's own error: the row says it - the push may have gone)
+        return 1, NOT_KNOWN_SENT.format(why=f"{type(exc).__name__}: {exc}")
+    return code, git._IN_AN_ADDRESS.sub("//***@", git._text(out, said))
+
+
+class PinnedPush:
+    """A pinned push as a command's run is read (`CommandRunner`, `RunningCommand`): KOLONİ's own
+    git (`run_pinned`) in a thread - its first line says so, and that a Stop cannot end it -, its
+    words once it ends; one that timed out or failed in KOLONİ says it is not known whether it
+    reached the remote (exit 1: the decision's row says "failed", and what the repository's own
+    ref of the remote shows, `reached`).
+    shortcut: a Stop does not end git's thread - it runs to its end (`git.SYNC_SECONDS`); its row
+    says it was stopped, its output that git went on; run it as a killable process if that
+    bites."""
+
+    def __init__(self, root: Path, args: tuple[str, ...]):
+        self._args = args
+        self._done = asyncio.ensure_future(asyncio.to_thread(run_pinned, root, args))
+
+    async def __aiter__(self):
+        yield PINNED_SAID.format(" ".join(self._args))
+        yield (await self._done)[1]
+
+    async def wait(self) -> int:
+        return (await self._done)[0]
+
+    async def kill(self) -> None:
+        return None
+
+    async def close(self) -> None:
+        return None
+
+    def start_failure(self, code: int, output: str) -> str | None:
+        return None
+
+
+# A ref a pinned push names (`_plain_name`): a branch or a tag by a plain name of its own.
+_PLAIN_REF = re.compile(r"refs/(heads|tags)/[A-Za-z0-9][A-Za-z0-9._/-]*")
+NOT_PLAIN_NAME = "{name} is no plain name git accepts: KOLONİ does not run it"
+
+
+def _plain_name(root: Path, exe: str, ref: str) -> None:
+    """Refused where `ref` is not a plain name (`_PLAIN_REF`) git itself accepts
+    (`git check-ref-format`): every name a pinned push carries passes here as it is looked at."""
+    code, _out, _said = git._in(
+        root, exe, "check-ref-format", ref, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV
+    )
+    if not _PLAIN_REF.fullmatch(ref) or ".." in ref or ref.endswith((".", "/", ".lock")) or code:
+        raise git.Refused(NOT_PLAIN_NAME.format(name=ref))
+
+
+SYMBOLIC = "{ref} is a symbolic ref: git would push what it names"
+
+
+def _symbolic(root: Path, exe: str, ref: str) -> bool:
+    """Whether `ref` is a symbolic ref (`git symbolic-ref -q`: it names another)."""
+    code, _out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "symbolic-ref",
+        "-q",
+        ref,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return code == 0
+
+
+def _object(root: Path, exe: str, ref: str) -> str:
+    """The object `ref` names, not peeled (an annotated tag's own); Refused for none."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "rev-parse",
+        "--verify",
+        "-q",
+        ref,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code != 0 or not out.strip():
+        raise git.Refused(f"{ref} could not be read")
+    return out.decode("ascii", "replace").strip()
 
 
 def _ref_names(root: Path, exe: str, prefix: str, holding: str = "") -> list[str]:
@@ -455,26 +595,28 @@ def address_id(url: str) -> str:
     return hashlib.sha256(url.encode()).hexdigest()
 
 
-def _tag_commit(root: Path, exe: str, tag: str, needles: list[bytes]) -> str:
-    """The commit tag `tag` is of, held here; Refused for none, or where an annotated tag's own
-    words hold a secret (`needles`)."""
-    ref = f"refs/tags/{tag}"
-    found = _ref_sha(root, exe, ref)
-    if not found:
-        raise git.Refused(f"the tag {tag} is not held here")
+def _tag_commit(root: Path, exe: str, tag: str, needles: list[bytes]) -> tuple[str, str]:
+    """The commit tag `tag` is of, and the tag's own object, read once - what is listed,
+    scanned and sent (`pinned`) is of that one object; Refused for none, or where an annotated
+    tag's own words hold a secret (`needles`)."""
+    try:
+        obj = _object(root, exe, f"refs/tags/{tag}")
+    except git.Refused:
+        raise git.Refused(f"the tag {tag} is not held here") from None
+    found = _ref_sha(root, exe, obj)
     code, out, _said = git._in(
         root,
         exe,
         *git.UNASKED,
         "cat-file",
         "-p",
-        ref,
+        obj,
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    if code != 0 or any(one in out for one in needles):
+    if not found or code != 0 or any(one in out for one in needles):
         raise git.Refused("the tag's own words could not be read, or hold a secret")
-    return found
+    return found, obj
 
 
 def moved(judgement: dict | None, line: str) -> bool:
@@ -484,7 +626,11 @@ def moved(judgement: dict | None, line: str) -> bool:
     no such record is its card too (fails closed), and so is a record or a repository that cannot
     be read; False for any other record. Blocking.
     shortcut: a bare push (and `origin HEAD`) still reads HEAD as it runs - looked at here, just
-    before; a switch by the user's own hand in the moment between is not seen."""
+    before; a switch by the user's own hand in the moment between is not seen.
+    shortcut: between this last look and git's own start (tens of milliseconds) a program already
+    running on the machine could still add a hook or rewrite the address - a command that names
+    `.git` or runs `git config` is a card at every level, so only a program Full auto's judge let
+    run could; hold a lock on the repository's config and hooks across the push if that bites."""
     record = judgement or {}
     seen = record.get("push")
     if not isinstance(seen, dict):
@@ -498,8 +644,13 @@ def moved(judgement: dict | None, line: str) -> bool:
         exe, _folder = git.repository(root)
         branch = _ref(root, exe, "HEAD", "refs/heads/")
         tag = seen.get("tag")
-        if tag and _ref_sha(root, exe, f"refs/tags/{tag}") != seen.get("sends"):
-            return True  # (a tag moved: it would send another commit than was looked at)
+        if tag and _object(root, exe, f"refs/tags/{tag}") != seen.get("object"):
+            return True  # (a tag moved: it would send another object than was looked at)
+        address = git.push_address(root, seen.get("remote") or "origin")
+        if "address" in seen and address_id(address) != seen["address"]:
+            return True  # (the address git resolves now - a pushInsteadOf set since: elsewhere)
+        if _hooked(root, exe):
+            return True  # (a pre-push hook made since the look: it would run outside every gate)
         return (branch, _tip(root, exe, branch)) != (seen["branch"], seen["tip"])
     except (git.Refused, KeyError, TypeError):
         return True
@@ -875,10 +1026,13 @@ def _sends(
     )
     if code != 0 or not out.strip().isdigit() or int(out) > MOST_COMMITS:
         return f"it sends more than {MOST_COMMITS} commits, or they could not be counted"
+    # shortcut: the secrets looked for are those given in this turn and the standing set
+    # (`needles`) - one known only to another turn or chat is not; widen it if one is missed
     if git.held_since(root, base, tip, needles):
         return "a commit it sends holds a secret"
     if sent is not None:
         sent["commits"] = _subjects(root, exe, base, tip)
+        sent["at_remote"] = listed.get(branch, "")  # (a force push's expected old value)
     return ""
 
 
