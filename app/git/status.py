@@ -659,6 +659,34 @@ def changes(project: Path) -> list[dict] | None:
     return sorted(found, key=lambda one: one["path"])
 
 
+def uncommitted(project: Path) -> bool | None:
+    """Whether anything in the working tree is not in HEAD's commit, as git's own status says it:
+    a tracked change, staged or not, an untracked file (an ignored one is not) and a submodule
+    changed or at another commit - a secret-named file too, unlike `changes`: only whether the
+    answer is empty leaves here, no name. KOLONİ's own scratch and strays in `.koloni/` are no
+    change, as `changes` has it. None where git does not answer in time (`changes`' look)."""
+    try:
+        git, until = core._looking(project)
+        off = core._no_filters(project, git, core._left(until))
+        listed = core._said(
+            project,
+            git,
+            until,
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules=none",
+            **off,
+        )
+    except core.Refused:
+        return None
+    if listed is None:
+        return None
+    paths = [one[3:] for one in listed.split("\0") if len(one) >= 4]
+    return any(not in_scratch(one) and not stray_in_koloni(one) for one in paths)
+
+
 # What one file's diff compares (`diff`'s `side`): the folder against HEAD, what is staged against
 # HEAD (what the next commit would change in it), or the folder against what is staged.
 SIDES = {"head": ["HEAD"], "staged": ["--cached"], "worktree": []}

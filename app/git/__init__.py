@@ -772,6 +772,7 @@ from app.git.status import (  # noqa: E402, F401
     summary,
     switch,
     turn_note,
+    uncommitted,
     unsaved,
     where,
 )

@@ -626,7 +626,7 @@ class JudgeMixin:
             "gone": gone,
             "loosened": loosened,
             "head": before.head if before else None,
-            "dirty": bool(before.files) or before.untracked if before else None,
+            "dirty": before.dirty if before else None,
         }
         changed = later is not None and held.seen is not None and later > held.seen
         return push_ask.tests_fact(ran, sends, changed)

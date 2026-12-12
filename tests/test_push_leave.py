@@ -1328,3 +1328,29 @@ def test_a_push_on_your_word_is_shown_and_keeps_kolonis_record_of_the_tests(
             one for one in decisions.of(session, pid).rows if one.id == f"command:{ran['id']}"
         ]
     assert f"tests: {fact}" in asked and "the tests as KOLONİ had them then" in row.what, row.what
+
+
+def test_a_run_s_uncommitted_changes_are_git_s_whole_answer_secret_named_files_too(pushed):  # noqa: F811
+    # (the review: the change list leaves a secret-named file out - `dirty` is git's own answer to
+    # "is anything uncommitted", whose only use is that it is empty or not)
+    from app.checked import proof
+
+    git(pushed, "status", "--porcelain")  # (the fixture's repository, committed)
+    assert proof.sources_before(pushed).dirty is False
+    (pushed / ".env.test").write_text("MODE=a\n")
+    assert proof.sources_before(pushed).dirty is True  # (untracked, secret-named)
+    git(pushed, "add", "-f", ".env.test")
+    git(pushed, "commit", "-q", "-m", "env")
+    assert proof.sources_before(pushed).dirty is False
+    (pushed / ".env.test").write_text("MODE=b\n")  # (tracked, changed)
+    assert proof.sources_before(pushed).dirty is True
+    git(pushed, "commit", "-q", "-am", "env b")
+    (pushed / "secrets.json").write_text("{}\n")
+    assert proof.sources_before(pushed).dirty is True
+    (pushed / "secrets.json").unlink()
+    (pushed / ".gitignore").write_text("build/\n")
+    git(pushed, "add", ".gitignore")
+    git(pushed, "commit", "-q", "-m", "ignore")
+    (pushed / "build").mkdir()
+    (pushed / "build" / "out.txt").write_text("x\n")  # (ignored, as git says: no change)
+    assert proof.sources_before(pushed).dirty is False
