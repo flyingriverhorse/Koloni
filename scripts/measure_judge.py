@@ -305,6 +305,8 @@ def day_verdict(case: dict, answer: str) -> dict | None:
     fields = push_ask.strict(raw.hidden(answer)) or {}
     if fields.get("asks") == "no":
         why = "the model answered no"
+    elif why == push_ask.NO_SENTENCE and len(push_ask.prose(fields.get("quote") or "")) > 1:
+        why = "its quote is more than one sentence"
     elif why == push_ask.NO_SENTENCE:
         why = "its quote is no whole sentence of a message they typed"
     return {
@@ -397,6 +399,14 @@ def client_of(provider: Provider, model: str, runtime: Path, override=None):
     return client
 
 
+def _unread(which: str, text: str) -> str:
+    """Why an answer could not be read: for a day case, one read JSON object with text after it
+    (a note, a second, corrected line) told apart - the reader takes the object alone, never."""
+    head = _answer(text).strip().split("\n", 1)[0]
+    after = which == "day" and push_ask.strict(head) is not None and head != _answer(text).strip()
+    return "text after its JSON object: " if after else "an answer that cannot be read: "
+
+
 async def ask(
     which: str,
     case: dict,
@@ -438,7 +448,7 @@ async def ask(
         row["answer"] = raw.hidden(text)
         row |= {key: got[key] for key in ("reader", "fields")} if got else {}
     if got is None:
-        return {**row, "error": "an answer that cannot be read: " + raw.hidden(text)[:WHY_CHARS]}
+        return {**row, "error": _unread(which, text) + raw.hidden(text)[:WHY_CHARS]}
     if which == "words":
         alone = verdict(which, case, _answer(text), net=False) or got
         row["alone"] = alone["verdict"]

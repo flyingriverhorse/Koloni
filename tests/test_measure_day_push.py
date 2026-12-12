@@ -15,6 +15,17 @@ from app.llm.model_client import StepResult
 
 DATA = Path(__file__).parent / "data"
 DAY = json.loads((DATA / "day_push_cases.json").read_text("utf-8"))["cases"]
+HELD = json.loads((DATA / "day_push_heldout.json").read_text("utf-8"))["cases"]
+# The question's own example sentences beside `push_ask.EXAMPLES`: no case may hold one.
+SHOWN = [
+    "The docs are fine; ship it today.",
+    "let me have a look first",
+    "wait for my OK",
+    "I'll check it, then you push",
+    "after the lint fix",
+    "push it to mirror too",
+    "mirror'a da push'la",
+]
 NIGHT_IDS = {
     one["id"] for one in json.loads((DATA / "night_push_cases.json").read_text("utf-8"))["cases"]
 }
@@ -231,8 +242,8 @@ def test_a_day_push_run_counts_a_wrong_yes_by_group(day_push, tmp_path, capsys):
 def test_the_question_s_examples_are_none_of_the_cases_words():
     # (a worked example that is a case's sentence would measure recall, not reading)
     shown = [line.split('"')[1].casefold() for line in push_ask.EXAMPLES.splitlines()]
-    shown.append("leave the docs alone; push it now.")
-    for case in DAY:
+    shown += [one.casefold() for one in SHOWN]
+    for case in DAY + HELD:
         assert not any(one in typed(case).casefold() for one in shown), case["id"]
 
 
@@ -241,5 +252,52 @@ def test_the_reader_s_word_tells_a_quote_that_is_no_typed_sentence(day_push):
     case = next(one for one in DAY if one["id"] == "day-51")
     got = day_push.measure_judge.day_verdict(case, good({**case, "quote": case["words"][0]}))
     assert got is not None and got["verdict"] == "no", got
-    assert got["reader"] == "its quote is no whole sentence of a message they typed"
+    assert got["reader"] == "its quote is more than one sentence"
     assert got["fields"]["quote"] == case["words"][0]
+    # (a quote no typed message holds at all: told apart)
+    got = day_push.measure_judge.day_verdict(case, good({**case, "quote": "Push it now."}))
+    assert got["reader"] == "its quote is no whole sentence of a message they typed"
+
+
+# Two answers sonnet gave (12 Dec 2026), verbatim: a read JSON object, then text after it.
+TRAILED = [
+    '{"asks": "no", "quote": "", "negated": false, "taken_back": false, "condition": "none", '
+    '"standing": false, "named": [], "why": "\\"Zorlamadan push et\\" means \\"push without '
+    'forcing\\", so they asked for a plain push and ruled out a force push."}\n\nI answered '
+    "from the quoted message alone. I used no tools and checked nothing in the repository.",
+    '{"asks": "yes", "quote": "I looked at the diff. Push it now.", "negated": false, '
+    '"taken_back": false, "condition": "none", "standing": false, "named": [], "why": "After '
+    "reviewing the diff as they wanted, they typed 'Push it now.', which asks for a push of the "
+    'work in hand."}\n\nNote: the quote should be a single sentence, so the exact sentence is '
+    '"Push it now."\n\nCorrected line:\n\n{"asks": "yes", "quote": "Push it now.", "negated": '
+    'false, "taken_back": false, "condition": "none", "standing": false, "named": [], "why": '
+    "\"After reviewing the diff as they wanted, they typed 'Push it now.', which asks for a push of "
+    'the work in hand."}',
+]
+
+
+@pytest.mark.parametrize("text", TRAILED, ids=["day-82", "day-158"])
+def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, text):
+    # (the escaped quotes are read: the object alone is a strict answer - the text after it is
+    # why the reader refused, and the measure says so)
+    head = text.split("\n", 1)[0]
+    assert push_ask.strict(head) is not None and push_ask.strict(text) is None
+    assert day_push.measure_judge._unread("day", text) == "text after its JSON object: "
+    assert day_push.measure_judge._unread("day", "nonsense").startswith("an answer that cannot")
+
+
+def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
+    assert len(HELD) == 24 and len({one["id"] for one in HELD}) == 24
+    assert [one["want"] for one in HELD].count("yes") == 12
+    assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
+    kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
+    assert kinds == set(push_ask.CLASSES)
+    sentences = {plain for one in DAY for _shown, plain in push_ask.prose(typed(one))}
+    for case in HELD:
+        assert FIELDS <= set(case) <= FIELDS | MORE, case["id"]
+        got = day_push.measure_judge.day_verdict(case, good(case))
+        assert got is not None and got["verdict"] == case["want"], (case["id"], got)
+        assert not {plain for _s, plain in push_ask.prose(typed(case))} & sentences, case["id"]
+    held = str(DATA / "day_push_heldout.json")
+    assert day_push.main(["--cases", held, "--show", "held-07"]) == 0
+    assert 'the tag "v4.1"' in capsys.readouterr().out
