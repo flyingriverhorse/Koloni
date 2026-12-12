@@ -113,12 +113,6 @@ MAY_IF_ASKED = (
     + '; a bare "ok" or "tamam" after you asked them something else answers that, not this - if '
     "in doubt, ask which. Left alone it waits on its card."
 )
-# In a ☾ Away job, tests not failed: going away was the user's leave.
-MAY_AWAY = (
-    "The user went away and left this work to you: you may take it in. take_in puts it in; left "
-    "alone it waits on its card."
-)
-
 # Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
 WAITING_HEAD = (
@@ -170,19 +164,6 @@ ALREADY_IN = (
 RECIPE_WAITS = (
     "WAITS: the recipe's work is not in the project - {files} {place}; its checks: {tests}. "
     '{may} Its name for take_in is "the recipe"; on Ready for you, the user can take it in too.'
-)
-
-# A ☾ Away job's own words, in place of `backlog.AWAY_JOB` (whose "nothing of it goes into the
-# project meanwhile" take_in ends): {branch} the job's branch, {into} the branch the project is on.
-NIGHT_JOB = (
-    "The user is away (☾ Away): this is a task of their To-do list, worked through while they are "
-    "away, on a branch of its own, {branch}. Going away was their leave for its work to go in: "
-    'when the work is done and its tests pass, call take_in("this turn") - KOLONİ puts the job\'s '
-    "work, its agents' too, into {into} as one commit, and the next job starts from there. Work "
-    "whose tests fail is not taken in: it waits for the user. Push or open a pull request only "
-    "where the user's word for tonight or the task asks for it. What needs the user's word waits "
-    "for them, and this job waits with it while the next one goes on: decide what you can "
-    "yourself, and end with a short report."
 )
 
 # T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons, no decision

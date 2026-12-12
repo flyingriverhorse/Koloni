@@ -1113,7 +1113,8 @@ function TodoNotes() {
           story gets a topic of its own. A task runs at its chat’s level, on its chat’s model, and asks on cards there.
           A task that waits for others (⋯, Waits for) starts once they are done. When its work ends, the chat asks
           “Done?”. The Hive keeper and the Scout can propose tasks and changes; they wait under Waiting for your word.
-          Going away? ☾ Away works through the tasks you tick, each in a copy of its own, until you are back.
+          Going away? ☾ Away on a chat’s line works through the tasks you tick, each in a copy of its own, until you are
+          back.
         </Hint>
       </div>
       <div id="backlog-rules" className="muted memory-hint">
@@ -1204,7 +1205,7 @@ export function BacklogPage({
           The To-do list could not be read: {error}
         </div>
       )}
-      <TodoBar filter={view.filter} onFilter={view.setFilter} projectId={projectId} />
+      <TodoBar filter={view.filter} onFilter={view.setFilter} />
       <AddTask onAdd={onAdd} {...view.choice} />
       <Cards backlog={backlog} error={error} empty={view.empty}>
         <StoryCards
@@ -1231,7 +1232,6 @@ export function BacklogPage({
           listed={listed}
           chats={chats}
           away={away}
-          projectId={projectId}
           actions={tree}
           selected={view.selected}
           onSelect={view.select}

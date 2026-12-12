@@ -1,6 +1,5 @@
-// Slice 106 in the browser, as ☾ Away: told the user goes to sleep, the Orchestrator puts the work on To-do and offers
-// one line to go away; nothing starts before Go away. Change opens the Away panel there; Go away works the To-do
-// through, each task in a chat of its own, the status line saying where it stands; I'm back writes one summary in the
+// Slice 106 in the browser, as ☾ Away: told the user goes to sleep, the Orchestrator puts the work on To-do; nothing
+// starts before Go away. ☾ Away on the chat's line opens the Away panel; Go away works the To-do through, each task in a chat of its own, the status line saying where it stands; I'm back writes one summary in the
 // chat, Ready for you's report shows the same, and the report is on the canvas - the morning opens Ready on it once.
 import { expect, test, type Locator } from './fixtures'
 import { contrasts, openFreshConversation, rail, say, shot } from './helpers'
@@ -13,7 +12,7 @@ async function reads(root: Locator, least: number) {
   expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
 }
 
-test('the work goes on To-do with a Go away line; Away works it through until I’m back; one summary, the report on the canvas', async ({
+test('the work goes on To-do; ☾ Away from the chat’s line works it through until I’m back; one summary, the report on the canvas', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -24,19 +23,19 @@ test('the work goes on To-do with a Go away line; Away works it through until I�
     'Two tasks are on your To-do: press Go away when you go.',
   )
   const chat = page.getByRole('region', { name: 'Chat' })
-  const offer = chat.getByRole('group', { name: 'Go away now?' })
-  await expect(offer).toContainText('kept out secret106')
-  await reads(offer, 2)
-  if (process.env.KOLONI_SHOTS) await shot(page, '106-offer')
+  // Since 0.1.14 no line offers to go away under the answer.
+  await expect(chat.getByRole('group', { name: 'Go away now?' })).toHaveCount(0)
 
-  // Change: the Away panel, here - both new tasks ticked; the second moved up; Go away.
-  await offer.getByRole('button', { name: 'Change' }).click()
-  await expect(chat.getByRole('checkbox', { name: 'Add a bye line, 106' })).toBeChecked()
-  await expect(chat.getByRole('checkbox', { name: 'Say hello twice, 106' })).toBeChecked()
-  await chat.getByRole('button', { name: 'Move Say hello twice, 106 up' }).click()
-  await reads(chat.locator('.away-panel-body'), 8)
+  // ☾ Away on the chat's line: the Away panel - both new tasks ticked; the second moved up; a place kept out; Go away.
+  await page.locator('.away-chip').click()
+  const panel = page.getByRole('dialog', { name: 'Away' })
+  await expect(panel.getByRole('checkbox', { name: 'Add a bye line, 106' })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: 'Say hello twice, 106' })).toBeChecked()
+  await panel.getByRole('button', { name: 'Move Say hello twice, 106 up' }).click()
+  await panel.getByLabel('kept out').fill('secret106')
+  await reads(panel.locator('.away-panel-body'), 8)
   if (process.env.KOLONI_SHOTS) await shot(page, '106-panel')
-  await chat.getByRole('button', { name: 'Go away' }).click()
+  await panel.getByRole('button', { name: 'Go away' }).click()
 
   // While away, the status line says where To-do stands, and the chip is I'm back.
   const line = page.locator('.composer-status')

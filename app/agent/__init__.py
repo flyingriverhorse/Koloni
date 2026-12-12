@@ -116,7 +116,6 @@ from app.agent.chat_rows_mixin import ChatRowsMixin
 from app.agent.checks_tool_mixin import ChecksToolMixin
 from app.agent.claims_mixin import ClaimsMixin
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
-from app.agent.context_mixin import AWAY_PROMPT as AWAY_PROMPT
 from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
 from app.agent.context_mixin import CHARS_PER_TOKEN as CHARS_PER_TOKEN
 from app.agent.context_mixin import FINDINGS_PROMPT as FINDINGS_PROMPT
@@ -5665,8 +5664,6 @@ class AgentRunner(
             status, output = await self._ask_secret(ctx, call_id, args)
         elif request.name == "pick_teams":
             status, output = "succeeded", self._pick_teams(ctx, args)
-        elif request.name == "offer_away":
-            status, output = "succeeded", self._offer_away(ctx, args)
         else:
             status, output = await self._tool_call_2(ctx, call_id, ws, request, args)
         return status, output

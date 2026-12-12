@@ -1662,7 +1662,7 @@ class Story(Base):
 
 class AwayRun(Base):
     """While the user is away: the jobs the Lead put on its card, the places kept
-    out and the limits - "planned" until the user's Start, "running" through the night, then
+    out and the limits - "planned" (an offer of a version before 0.1.14), "running" all night, then
     "ended" (`why`: what stopped it, None when every job was looked at) - or "dismissed"."""
 
     __tablename__ = "away_runs"
@@ -1686,7 +1686,7 @@ class AwayRun(Base):
     tried: Mapped[list] = mapped_column(JSON, default=list)  # kept out, refused: {task_id, what}
     # What its chat had spent at Go away: not counted to its money (`app.nights.away.spent`).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
-    # Go away's "Your word for tonight", stripped; None: the box was empty, or it is an offer.
+    # Go away's "Your word for tonight", stripped; None: the box was empty, or an old offer.
     word: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 

@@ -63,7 +63,6 @@ from app.toolbox.tools import (
     ToolError,
     capped,
     earlier_line,
-    offer_schema,
     pick_schema,
     skill_schemas,
     tool_schemas_for,
@@ -307,8 +306,6 @@ class TalkMixin:
                 if may
                 else []
             )
-            # ☾ Away: the Orchestrator at the user's own turn may offer them to go away.
-            away_tool = [offer_schema()] if self._no_away(session, ctx) is None else []
             # Read at every step, like the roles: what the user unticks is gone at once.
             team = (
                 guide(list_providers(session), models_dev.load(self.settings.runtime_root))
@@ -391,7 +388,7 @@ class TalkMixin:
             len(schemas),
         )
         # (and run_checks, read_status)
-        schemas[at:at] = away_tool + self._checks_schemas(ctx) + self._status_schemas(ctx)
+        schemas[at:at] = self._checks_schemas(ctx) + self._status_schemas(ctx)
         if door is not None and door.step and door.step[1]:
             self._offered_step(ctx, schemas, door.step, running)
         if self._reports_git(ctx):

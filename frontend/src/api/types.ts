@@ -161,7 +161,7 @@ export type TodoTreeIn = Schemas['TodoTreeIn']
 export type TodoTreeAdded = Schemas['TodoTreeAdded']
 export type BacklogDone = Schemas['BacklogDoOut']
 export type DraftStory = Schemas['DraftStory']
-/** ☾ Away: the Orchestrator's offer to go away ("planned"), or your Go away and its To-do tasks, places kept out, limits. */
+/** ☾ Away: your Go away and its To-do tasks, places kept out, limits ("planned": an old version's offer, shown nowhere). */
 export type Away = Schemas['AwayOut']
 export type AwayJob = Schemas['AwayJobOut']
 /** What a waiting job asks: a yes or a no at its own endpoint, or answered in its chat. */

@@ -65,7 +65,11 @@ test('a night job works on its own branch, and its push waits for your Run', asy
   await level(page, 'full_auto')
   await say(page, "I'm going to sleep, dal: tidy hello", 'press Go away when you go')
   const chat = page.getByRole('region', { name: 'Chat' })
-  await chat.getByRole('group', { name: 'Go away now?' }).getByRole('button', { name: 'Go away' }).click()
+  await page.locator('.away-chip').click()
+  const panel = page.getByRole('dialog', { name: 'Away' })
+  // (the task this chat just put on To-do, ticked: To-do is read again after its turn)
+  await expect(panel.getByRole('checkbox', { name: 'Tidy hello, dal' })).toBeChecked()
+  await panel.getByRole('button', { name: 'Go away' }).click()
 
   // The night: the job on its branch, its checks green, its commit there - done.
   const night = async () => (await (await request.get(`/api/projects/${pid}/away`)).json()) as Record<string, any>

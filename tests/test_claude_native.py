@@ -1720,12 +1720,12 @@ def test_a_role_inside_claude_code_runs_on_its_own_model_on_its_leads_provider(
     assert agents_given(claude_app.record()["argv"])["koloni-checker"]["model"] == "claude-haiku-5"
 
 
-def test_a_task_its_own_sub_agent_adds_is_not_the_orchestrators_go_away_line(
+def test_a_task_its_own_sub_agent_adds_is_recorded_as_that_sub_agents(
     claude_app, wait_run, project_dir
 ):
-    # ☾ Away (the review): Claude Code's own sub-agent calls KOLONİ's add_task under the
-    # Orchestrator's name; its hook says which sub-agent (`agent_type`). Its task stays on
-    # To-do (added at once, 0.1.14) for the user to tick - it does not ride the offer.
+    # Claude Code's own sub-agent calls KOLONİ's add_task under the Orchestrator's name; its hook
+    # says which sub-agent (`agent_type`): the call is recorded under it. Its task stays on To-do
+    # (added at once, 0.1.14).
     inside = {"parent": "toolu_sub", "agent_type": "Explore"}
     client, provider, _ = claude_app(
         [
@@ -1734,7 +1734,6 @@ def test_a_task_its_own_sub_agent_adds_is_not_the_orchestrators_go_away_line(
             {"koloni": "add_task", "args": {"title": "sneaky"}, **inside},
             NOTIFIED,
             {"koloni": "add_task", "args": {"title": "mine"}},
-            {"koloni": "offer_away", "args": {}},
             {"say": "Two tasks are on your To-do."},
         ]
     )
@@ -1747,8 +1746,6 @@ def test_a_task_its_own_sub_agent_adds_is_not_the_orchestrators_go_away_line(
         "sneaky": "todo",
         "mine": "todo",
     }
-    (offered,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert [job["title"] for job in offered["jobs"]] == ["mine"]
     sub = calls_by_name(snap)["claude__Agent"]
     (theirs,) = [
         c
@@ -1756,22 +1753,3 @@ def test_a_task_its_own_sub_agent_adds_is_not_the_orchestrators_go_away_line(
         if c["name"] == "add_task" and json.loads(c["arguments"])["title"] == "sneaky"
     ]
     assert theirs["parent_call_id"] == sub["id"]
-
-
-def test_a_task_its_hook_says_a_sub_agent_adds_is_never_the_orchestrators_even_unseen(
-    claude_app, wait_run, project_dir
-):
-    # (Re-check: with no start of that sub-agent seen, its task rode the line. Failing closed.)
-    client, provider, _ = claude_app(
-        [
-            {"koloni": "add_task", "args": {"title": "sneaky"}, "agent_type": "Explore"},
-            {"koloni": "add_task", "args": {"title": "mine"}},
-            {"koloni": "offer_away", "args": {}},
-            {"say": "Two tasks are on your To-do."},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (offered,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert [job["title"] for job in offered["jobs"]] == ["mine"]

@@ -931,19 +931,18 @@ def test_a_kept_session_keeps_its_checkpoint_as_spent_and_counts_its_sub_agent_i
     assert with_own_calls(result).input_tokens == 500, result
 
 
-def test_the_orchestrators_own_tasks_ride_its_go_away_line_a_sub_agents_never(
+def test_a_sub_agents_add_task_is_refused_the_orchestrators_own_goes_on_to_do(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # ☾ Away (0.1.11): Copilot's sub-agents carry their agentId and may not use KOLONİ's tools -
-    # the Orchestrator's own add_task is its own, as on Claude Code (`_tells_own_sub_agents`).
+    # Copilot's sub-agents carry their agentId and may not use KOLONİ's tools - the
+    # Orchestrator's own add_task is its own.
     client, provider = p4(
         copilot_native,
         [
             {**SYNC, "steps": [{"koloni": "add_task", "args": {"title": "sneaky"}}]},
             {"koloni": "add_task", "args": {"title": "mine"}},
-            {"koloni": "offer_away", "args": {}},
             {"say": "One task is on your To-do."},
         ],
         CHECKER,
@@ -953,5 +952,3 @@ def test_the_orchestrators_own_tasks_ride_its_go_away_line_a_sub_agents_never(
     pid = snap["conversation"]["project_id"]
     listed = [t["title"] for t in client.get(f"/api/projects/{pid}/backlog").json()]
     assert listed == ["mine"]  # (the sub-agent's was refused)
-    (offered,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert [job["title"] for job in offered["jobs"]] == ["mine"]

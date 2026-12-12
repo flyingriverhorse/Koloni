@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.agent import recover_interrupted
-from app.db.models import AwayRun, Run, now
+from app.db.models import AwayRun, Run, ToolCall, now
 from app.llm.model_client import ModelUnavailable
 from app.nights import away
 from tests.conftest import set_settings
@@ -426,42 +426,6 @@ def test_what_agents_add_at_night_is_on_to_do_in_the_morning_not_started(
     assert done["proposed"] == []  # (no card: only words that read like orders still make one)
 
 
-def test_the_offer_is_one_line_and_starts_nothing(make_client, wait_run, project_dir):
-    client, model = make_client(
-        [
-            to_do(),
-            step(call("offer_away", {**OFFER, "money": 2})),
-            text("Two tasks are on your To-do."),
-        ]
-    )
-    client.headers.update(ORIGIN)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    snap = wait_run(
-        client,
-        cid,
-        client.post(
-            f"/api/conversations/{cid}/messages",
-            json={"content": "I'm going to sleep: do one and two"},
-        ).json()["run"]["id"],
-    )
-    (offered,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert (offered["status"], offered["kept_out"], offered["money"]) == ("planned", ["secret"], 2)
-    # (the tasks its Orchestrator put on To-do in that turn: what its Go away line takes)
-    assert [job["title"] for job in offered["jobs"]] == ["one", "two"]
-    assert [t["name"] for t in snap["tool_calls"]] == ["add_task", "add_task", "offer_away"]
-    # nothing started: the tasks proposed from this chat, no other chat, nobody away
-    assert {t["status"] for t in tasks(client, pid).values()} == {"todo"}
-    assert night(client, pid) is None and len(model.calls) == 3
-    assert len(client.get(f"/api/projects/{pid}/conversations").json()) == 1
-    # a newer offer takes its place; Go away puts every offer away
-    assert go_away(client, cid).status_code == 200
-    assert [c["status"] for c in client.get(f"/api/conversations/{cid}/away").json()] == [
-        "dismissed",
-        "running",
-    ]
-
-
 def test_a_night_left_running_by_a_restart_is_over_and_nothing_starts_again(
     make_client, wait_run, project_dir, gate
 ):
@@ -636,10 +600,10 @@ NIGHT_TR = (
 def test_a_going_away_message_reaches_the_lead_as_the_user_wrote_it(
     make_client, wait_run, project_dir
 ):
-    # B-121 (live, haiku): a natural Turkish night message - the Lead did the work at once, no card.
-    # Its own rule (AWAY_PROMPT) and offer_away's description carry it: no note of KOLONİ's is added
-    # under the words (the phrase list that added one was measured needless, 11 Dec 2026).
-    client, model = make_client([step(call("offer_away", OFFER)), text("offered")])
+    # B-121 (live, haiku): a natural Turkish night message. Since 0.1.14 nothing turns it into an
+    # offer to go away: no going-away rule in the Orchestrator's instructions, no offer_away tool -
+    # its turn works as any other (the user starts ☾ Away from the chat's line, as ever).
+    client, model = make_client([text("on it")])
     client.headers.update(ORIGIN)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -647,50 +611,69 @@ def test_a_going_away_message_reaches_the_lead_as_the_user_wrote_it(
         "run"
     ]["id"]
     wait_run(client, cid, run_id)
-    last = model.calls[0][-1]
-    assert last == {"role": "user", "content": NIGHT_TR}
-    offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "offer_away"
-    )
-    assert "with add_task first, do none of it, then call this" in offered["description"]
+    assert model.calls[0][-1] == {"role": "user", "content": NIGHT_TR}
+    assert "offer_away" not in {t["function"]["name"] for t in model.tool_args[0] or ()}
+    assert "offer_away" not in str(model.calls[0][0]["content"])
+    assert client.get(f"/api/conversations/{cid}/away").json() == []
+    assert night(client, pid) is None
 
 
-def told_when_offered(model) -> list[bool]:
-    """K-gece-dil: each step's system prompt holds the going-away rule exactly when offer_away
-    goes out with it; returns, step by step, whether it did."""
-    from app.agent import AWAY_PROMPT
-
-    told = [AWAY_PROMPT in str(sent[0]["content"]) for sent in model.calls]
-    assert told == [
-        "offer_away" in {t["function"]["name"] for t in tools or ()} for tools in model.tool_args
-    ]
-    return told
-
-
-def test_going_away_in_another_language_puts_the_work_on_to_do_and_offers_it(
+def test_an_offer_an_older_version_left_waits_on_nothing_and_go_away_puts_it_away(
     make_client, wait_run, project_dir
 ):
-    # The user (27 Oct): a message in German - the Lead's own rule carries it.
-    said = (
-        "Ich gehe schlafen, mach heute Nacht bitte: (1) Docstrings in hello.py, (2) lösch build/."
-    )
+    # An offer_away call and the offer it left ("planned"), as a version before 0.1.14 wrote them;
+    # a model that still calls offer_away is told there is no such tool and its turn ends.
     client, model = make_client(
-        [step(*to_do().tool_calls, call("offer_away", {}, "o")), text("on your To-do")]
+        [
+            to_do({"jobs": [{"title": "one"}]}),
+            step(call("offer_away", OFFER, "o1")),
+            text("One task is on your To-do."),
+            text("noted"),
+        ]
     )
     client.headers.update(ORIGIN)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": said}).json()[
-        "run"
-    ]["id"]
+    run_id = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "I'm going to sleep: do one"}
+    ).json()["run"]["id"]
     snap = wait_run(client, cid, run_id)
-    assert [one["status"] for one in client.get(f"/api/conversations/{cid}/away").json()] == [
-        "planned"
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (offered,) = [t for t in snap["tool_calls"] if t["name"] == "offer_away"]
+    assert offered["status"] == "failed" and "unknown tool: offer_away" in offered["result"]
+    (one,) = tasks(client, pid).values()
+    with client.app.state.session_factory() as session:
+        old = session.get_one(ToolCall, offered["id"])
+        old.status, old.result = "succeeded", "A line under your answer offers the user to go away"
+        job = {"title": "one", "line": None, "team": None, "recipe": None, "task_id": one["id"]}
+        session.add(
+            AwayRun(
+                project_id=pid,
+                conversation_id=cid,
+                run_id=run_id,
+                jobs=[job],
+                kept_out=["secret"],
+                until=now() + timedelta(hours=8),
+                money=2.0,
+            )
+        )
+        session.commit()
+    # A restart leaves it as it is and starts nothing; it loads, is shown as the record it is,
+    # and waits on nothing: the chat's next turn goes on.
+    recover_interrupted(client.app.state.session_factory)
+    assert client.get(f"/api/conversations/{cid}").status_code == 200
+    (card,) = client.get(f"/api/conversations/{cid}/away").json()
+    assert (card["status"], card["started_at"]) == ("planned", None)
+    later = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"})
+    assert wait_run(client, cid, later.json()["run"]["id"])["runs"][-1]["status"] == "completed"
+    assert any(m.get("tool_call_id") == "o1" for m in model.calls[-1])  # (its history replayed)
+    assert night(client, pid) is None and one["status"] == "todo"
+    # Go away from the chat (its ☾ Away line) puts it away.
+    assert go_away(client, cid).status_code == 200
+    assert [c["status"] for c in client.get(f"/api/conversations/{cid}/away").json()] == [
+        "dismissed",
+        "running",
     ]
-    assert [t["name"] for t in snap["tool_calls"]] == ["add_task", "add_task", "offer_away"]
-    assert {t["status"] for t in tasks(client, pid).values()} == {"todo"}
-    assert night(client, pid) is None
-    assert model.calls[0][-1]["content"] == said and told_when_offered(model) == [True, True]
 
 
 @pytest.mark.no_po  # (the fast model's answers are the views, in order)
@@ -1059,48 +1042,6 @@ def test_stop_all_stops_a_job_that_waits_for_your_word_too(make_client, wait_run
             == "cancelled"
         )
     )
-
-
-def test_the_offer_holds_only_the_tasks_its_orchestrator_added_in_that_turn(
-    make_client, wait_run, project_dir
-):
-    # (The review: one click on the line approved what any agent proposed in the chat - a
-    # sub-agent that read a hostile page, an earlier turn's.)
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(call("add_task", {"title": "earlier"}, "t0")),
-                text("noted"),
-                spawn("Hive keeper", "note what you found"),
-                step(
-                    call("add_task", {"title": "mine", "criteria": "it is done"}, "t1"),
-                    call("offer_away", OFFER, "o1"),
-                ),
-                text("offered"),
-            ],
-            "Hive keeper": [step(call("add_task", {"title": "sneaky"}, "c1")), text("added")],
-        }
-    )
-    client.headers.update(ORIGIN)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
-    )
-    for said in ("remember this", "I'm going to sleep"):
-        wait_run(
-            client,
-            cid,
-            client.post(f"/api/conversations/{cid}/messages", json={"content": said}).json()["run"][
-                "id"
-            ],
-        )
-    assert sorted(tasks(client, pid)) == ["earlier", "mine", "sneaky"]
-    (offered,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert [(job["title"], job["line"], job["task_id"]) for job in offered["jobs"]] == [
-        ("mine", "it is done", tasks(client, pid)["mine"]["id"])
-    ]
 
 
 def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_dir):

@@ -63,7 +63,7 @@ import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
 import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
-import { AwayFrom, AwayOffer, AwaySummary } from '../backlog/Away'
+import { AwayFrom, AwaySummary } from '../backlog/Away'
 import { NightRow } from '../ready/NightRow'
 import { type BranchSaid, useApp } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
@@ -1517,11 +1517,6 @@ export function MessageList({
       ...of(
         state.questions.filter(q => q.tool_call_id === null && q.status === 'pending'),
         q => <ChatQuestion state={state} question={q} onAnswer={answer => onAnswer(q.id, answer)} />,
-      ),
-      // ☾ Away: the Orchestrator's one line offering you to go away, under the turn that put it - while it stands.
-      ...of(
-        state.away.filter(card => card.status === 'planned'),
-        card => <AwayOffer conv={state} offer={card} />,
       ),
       // Text from outside that read like orders to one of the turn's agents (93-A4): the Lead's is not named.
       ...of(state.warnings, w => (

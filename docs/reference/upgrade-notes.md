@@ -98,6 +98,12 @@ opened before is left as it is at the upgrade: nothing runs in its folder by its
 before - its agents in copies of it. Its Project page › **Tests and git** offers **Make this a git
 repository**, which does the same when you press it ([Source Control](../use/source-control.md)).
 
+**The Orchestrator no longer offers to go away.** "I'm going to sleep, finish these tonight" is a
+message like any other: no "☾ Go away now?" line, and the Orchestrator may do the work at once. To-do's
+**☾ Away** button and a story's **☾ Do tonight** are gone too; they set no time. To go away, press
+**☾ Away** on the chat's status line. A "Go away now?" line an older version left is no longer shown
+and holds nothing; Go away from that chat puts it away ([From the chat](../automation/overnight.md#from-the-chat)).
+
 0.1.14's migrations only add columns (who took an agent's work in; what KOLONİ said when it made a
 project's folder a git repository): nothing kept is changed.
 

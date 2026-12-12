@@ -1,7 +1,6 @@
 import { Moon } from '@phosphor-icons/react'
-import { type ReactNode, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Away, AwayJob } from '../api/types'
-import { AwayPanel } from '../chat/AwayPanel'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -25,64 +24,6 @@ function lasted(from: string | null, to: string | null) {
   if (!from) return ''
   const minutes = Math.max(0, Math.round(((to ? Date.parse(to) : Date.now()) - Date.parse(from)) / 60000))
   return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} m` : `${minutes} m`
-}
-
-/**
- * ☾ Away: the Orchestrator's one line under its answer, once it put the work on To-do - "Go away now? Until 08:00 · at
- * most 2.00 USD". Go away takes this chat's new tasks with the limits it heard; Change opens the Away panel here.
- */
-export function AwayOffer({ conv, offer }: { conv: ConvState; offer: Away }) {
-  const [changing, setChanging] = useState(false)
-  const { busy, error, ask } = useAsk()
-  const backlog = useApp(s => s.backlog)
-  useEffect(() => {
-    if (!backlog) void useApp.getState().loadBacklog()
-  }, [backlog])
-  const cid = conv.conversation.id
-  if (changing) return <AwayPanel conv={conv} offer={offer} onClose={() => setChanging(false)} />
-  // (Only what its Orchestrator put on To-do in that turn, still open: anything else is the panel's to tick.)
-  const mineIn = (tasks: typeof backlog) =>
-    offer.jobs.filter(job => tasks?.some(t => t.id === job.task_id && (t.status === 'proposed' || t.status === 'todo')))
-  const mine = mineIn(backlog)
-  // (Each one it sends, named - at most ten: the line wraps. None of its own: ticked in Change.)
-  const named = offer.jobs.length ? mine.map(job => job.title).join(', ') : 'Tick the tasks to take in Change'
-  const said = [
-    named,
-    offer.until && `Until ${clock(offer.until)}`,
-    offer.money != null && `at most ${amount(offer.money, offer.currency)}`,
-    offer.kept_out.length > 0 && `kept out ${offer.kept_out.join(', ')}`,
-  ]
-  // (To-do read again at the click: the line can be drawn before To-do is read after its turn, and a night would
-  // start with none of the tasks just added - "Away · nothing on To-do".)
-  const go = () =>
-    void ask(async () => {
-      await useApp.getState().loadBacklog()
-      await useApp.getState().goAway(cid, {
-        task_ids: mineIn(useApp.getState().backlog).map(job => job.task_id!),
-        order: [],
-        until: clock(offer.until) || null,
-        money: offer.money,
-        kept_out: offer.kept_out,
-      })
-    })
-  return (
-    <div className="away-offer" role="group" aria-label="Go away now?">
-      <span aria-hidden>☾</span> <b>Go away now?</b> {said.filter(Boolean).join(' · ')}
-      {offer.jobs.length > 0 && (
-        <button type="button" className="btn btn-small btn-primary" disabled={busy || !backlog} onClick={go}>
-          Go away
-        </button>
-      )}
-      <button type="button" className="btn btn-small" onClick={() => setChanging(true)}>
-        Change
-      </button>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  )
 }
 
 /**

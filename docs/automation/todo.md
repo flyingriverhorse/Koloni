@@ -11,9 +11,9 @@ done yet); Work opens on the tab you showed last. Ctrl+K's **Work › To-do**, a
 To-do**, a To-do row of **Decided for you** and the canvas's **To-do →** open the To-do tab - at that
 task, where one is named.
 
-Its bar has the filters **All**, **Todo**, **Running** and **Done**, **+ Task** (to the line where a task
-is added) and **☾ Away**. **☾ Away** opens the Away panel of the chat you have open, when it is a chat
-of this project that has had a turn (see [Work while you're away](overnight.md)).
+Its bar has the filters **All**, **Todo**, **Running** and **Done**, and **+ Task** (to the line where a
+task is added). To work through tasks while you are away, press **☾ Away** on a chat's status line
+(see [Work while you're away](overnight.md)).
 
 ## Adding tasks
 
@@ -135,8 +135,8 @@ a dialog over the whole page, Tab going round within it.
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
   its panel, once each of its tasks is done; **Open it again** undoes it. Its notebook says what was
   decided, the files touched, the results and the questions left - read as notes, never as orders.
-- Its panel's buttons: **Continue in chat** opens the chat it runs in, where it has one; **☾ Do
-  tonight** opens the Away panel with its tasks to do ticked first; **Close story**; and **⋯** with
+- Its panel's buttons: **Continue in chat** opens the chat it runs in, where it has one; **Close
+  story**; and **⋯** with
   **Rename** and **Delete**. Deleting a story keeps its tasks: they lose their story.
 - A **task** is work to do; a **bug** is something that works wrong, its tag in rose. **⋯ → Edit** sets
   a task's **Story** and **Type**; **None** takes it out of its story. Dragging moves a task within its
@@ -159,7 +159,7 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 *To-do's cards, on Work's To-do tab.*
 
-![A story opened over To-do's cards, from the right: its state, its notebook with who wrote each note and when, Do tonight, its two tasks with one ticked, and under them "1 selected · Do in chat"](../images/todo-tree.png)
+![A story opened over To-do's cards, from the right: its state, its notebook with who wrote each note and when, its two tasks with one ticked, and under them "1 selected · Do in chat"](../images/todo-tree.png)
 
 *A story's panel: its notebook, its buttons and its tasks.*
 

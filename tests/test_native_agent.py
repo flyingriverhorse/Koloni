@@ -248,7 +248,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "read_backlog",
         "add_task",
         "change_task",
-        *("assess_task", "offer_away"),
+        "assess_task",
         *("run_checks", "read_status"),  # (0.1.9; notify only where the project notifies, 0.1.8)
         "post_note",
         "read_notes",
