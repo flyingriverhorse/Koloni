@@ -378,9 +378,7 @@ def test_a_roles_limit_is_the_users_to_change_from_the_apps_own_page(client):
     assert patch({"max_tokens": 9000}, headers=NO_ORIGIN).status_code == 403
     assert patch({"max_tokens": 9000}, headers={"Origin": "http://evil.example"}).status_code == 403
     own = {"Origin": ORIGIN}
-    # (a page from before 0.1.14 may still send a step limit: it is no field any more, and ignored)
-    saved = patch({"max_steps": 3, "max_tokens": 9000}, headers=own)
-    assert saved.json()["max_tokens"] == 9000 and "max_steps" not in saved.json()
+    assert patch({"max_tokens": 9000}, headers=own).json()["max_tokens"] == 9000
     # nor the rest of the role (0.1.11: every field), and the limit stays
     assert patch({"description": "x", "max_tokens": 9000}, headers=NO_ORIGIN).status_code == 403
     assert patch({"max_tokens": None}, headers=NO_ORIGIN).status_code == 403  # nor taken away

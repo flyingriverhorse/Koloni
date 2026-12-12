@@ -469,7 +469,6 @@ test('an event that changes nothing hands back the very state it was given', () 
     'memory.changed',
     'backlog.changed',
     'triggers.changed',
-    'notes.offered', // (0.1.14: no longer sent; an old server's is let pass)
     'constructor',
     'toString',
     '',

@@ -92,8 +92,7 @@ export function RulesBox({ rules, onSave, what = 'rules' }: RulesProps) {
 }
 
 /**
- * 0.1.10: the rules' second box - the Project notes, a line each, yours (and, before 0.1.14, what you kept from the
- * "Add to Project notes?" card); the Orchestrator is given them every turn as notes, never as your rules.
+ * 0.1.10: the rules' second box - the Project notes, a line each, yours; the Orchestrator is given them every turn as notes, never as your rules.
  */
 export function ProjectNotes({ text, onSave }: { text?: string | null; onSave: (text: string) => Promise<void> }) {
   return (

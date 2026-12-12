@@ -90,9 +90,6 @@ _TOLD = {
     "reverted": "taken in, then undone by the user",
 }
 NOT_TAKEN = "not taken in"
-# KOLONİ's own codes on an agent's or a turn's error, in words (`app.nights.away` says them too):
-# an old record's - no agent stops at a step limit since 0.1.14.
-ENDED = {"step_limit": "stopped at its step limit"}
 # KOLONİ's own reads and writes, and Claude Code's as KOLONİ records them (`AgentRunner._note`:
 # its server is "claude").
 CLI_READS = frozenset(f"claude__{tool}" for tool in ("Read", "Grep", "Glob", "LS", "NotebookRead"))
@@ -324,8 +321,8 @@ def _ended(agent: Agent) -> str:
     if agent.status == "completed":
         return "completed"
     why = kept.one_line(agent.error or "")
-    # (An error KOLONİ did not name is the provider's or the CLI's own words: in quotes.)
-    said = ENDED.get(why) or (quoted(why) if why else "no reason on record")
+    # (An error is KOLONİ's, the provider's or the CLI's own words: in quotes.)
+    said = quoted(why) if why else "no reason on record"
     return f"stopped by KOLONİ: {said}" if agent.stopped_by_koloni else f"failed: {said}"
 
 

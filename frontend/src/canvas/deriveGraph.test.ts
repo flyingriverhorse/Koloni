@@ -133,13 +133,6 @@ test('each agent at work says for itself whether its model is thinking or writin
 
 test('a finished run reports how it ended', () => {
   expect(activity({}, 'completed')).toBe('Completed')
-  expect(activity({}, 'failed', { error: 'step_limit' })).toBe('Stopped at its step limit')
-  // K-devam-butce (B-327): stopped at the end of the steps it was given, the node says the budget, not the app's limit.
-  expect(
-    activity({ agents: [agent('r', 'failed', { error: 'stopped after the 2 steps it was given' })] }, 'failed', {
-      error: 'stopped after the 2 steps it was given',
-    }),
-  ).toBe('Stopped after the 2 steps it was given')
   expect(activity({}, 'failed', { error: 'model server unreachable' })).toBe('Failed')
   // Where its provider said why, the node says it in plain words.
   const limited = agent('r', 'failed', {
@@ -150,21 +143,6 @@ test('a finished run reports how it ended', () => {
   expect(activity({ agents: [limited] }, 'failed', { error: limited.error })).toBe('Codex: limit reached')
   expect(activity({}, 'cancelled')).toBe('Stopped')
   expect(activity({}, 'interrupted')).toBe('Interrupted')
-})
-
-test('a sub-agent stopped at the app’s step limit says so without a number: the limit is a setting, and no payload has it', () => {
-  const kid = agent('r', 'failed', {
-    id: 'k',
-    parent_agent_id: 'r',
-    role_name: 'Coder',
-    name: 'Coder',
-    depth: 1,
-    error: 'step_limit',
-  })
-  const g = deriveGraph(convState({ runs: [run('r', 'running')], agents: [agent('r', 'running'), kid] }))
-  const said = (g.nodes.find(n => n.id === 'agent:k')!.data as AgentData).activity
-  expect(said).toBe('Stopped at its step limit')
-  expect(said).not.toMatch(/\d/)
 })
 
 test('a turn a trigger started begins at the trigger’s message, named for the trigger and not for the user', () => {
@@ -697,20 +675,6 @@ test('an approved plan has one line of its own down to the Lead of its work turn
   // (No other line meets it: not a work, talk or spawn line.)
   expect(edges.filter(e => [e.source, e.target].includes('planned:p'))).toHaveLength(1)
   expect(approved(graph(['p']).edges)).toEqual([])
-})
-
-test('a turn stored with the Scout’s request after it (before 0.1.14) draws no Scout: only its Lead', () => {
-  // (As `_po_noted` wrote it on the turn; the API no longer sends it - a page given it anyway draws nothing of it.)
-  const po = { provider_name: 'Fast', model_id: 'gpt-6-luna', heard: true, proposed: 2, dropped: [], dropped_more: 0 }
-  const { nodes, edges } = deriveGraph(
-    convState({
-      runs: [Object.assign(run('r', 'completed'), { po })],
-      agents: [agent('r')],
-      messages: [userMessage('r', 'x')],
-    }),
-  )
-  expect(nodes.some(n => n.id.startsWith('po:'))).toBe(false)
-  expect(edges.some(e => e.target.startsWith('po:'))).toBe(false)
 })
 
 test('B-192: a suggestion is said apart from a finding left on the node line', () => {

@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.agent import recover_interrupted
-from app.db.models import AwayRun, Run, ToolCall, now
+from app.db.models import AwayRun, now
 from app.llm.model_client import ModelUnavailable
 from app.nights import away
 from tests.conftest import set_settings
@@ -252,23 +252,6 @@ def test_a_job_that_fails_is_tried_once_more_then_could_not_be_done_and_the_next
     runs = client.get(f"/api/conversations/{one['conversation_id']}").json()["runs"]
     assert [r["status"] for r in runs] == ["failed", "failed"]  # tried once more, in its chat
     assert done["counts"]["failed"] == 1
-
-
-def test_a_job_stopped_at_its_step_limit_says_so_in_words_not_by_koloni_s_code(
-    make_client, wait_run, project_dir
-):
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [ModelUnavailable("refused"), ModelUnavailable("refused again"), text("two done")],
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    chat = ended(client, pid)["jobs"][0]["conversation_id"]
-    with client.app.state.session_factory() as session:
-        assert away.turn_ended(session, Run(conversation_id=chat, error="step_limit"), "failed")
-        session.commit()
-    assert night(client, pid)["jobs"][0]["why"] == "stopped at its step limit"
 
 
 def test_a_place_kept_out_is_refused_at_night_and_said_in_the_morning(
@@ -618,18 +601,12 @@ def test_a_going_away_message_reaches_the_lead_as_the_user_wrote_it(
     assert night(client, pid) is None
 
 
-def test_an_offer_an_older_version_left_waits_on_nothing_and_go_away_puts_it_away(
+def test_a_model_that_still_calls_offer_away_is_told_there_is_no_such_tool(
     make_client, wait_run, project_dir
 ):
-    # An offer_away call and the offer it left ("planned"), as a version before 0.1.14 wrote them;
-    # a model that still calls offer_away is told there is no such tool and its turn ends.
-    client, model = make_client(
-        [
-            to_do({"jobs": [{"title": "one"}]}),
-            step(call("offer_away", OFFER, "o1")),
-            text("One task is on your To-do."),
-            text("noted"),
-        ]
+    # offer_away went in 0.1.14: a call of it is an unknown tool's, and the turn goes on to its end.
+    client, _model = make_client(
+        [step(call("offer_away", OFFER, "o1")), text("One task is on your To-do.")]
     )
     client.headers.update(ORIGIN)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -641,39 +618,7 @@ def test_an_offer_an_older_version_left_waits_on_nothing_and_go_away_puts_it_awa
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (offered,) = [t for t in snap["tool_calls"] if t["name"] == "offer_away"]
     assert offered["status"] == "failed" and "unknown tool: offer_away" in offered["result"]
-    (one,) = tasks(client, pid).values()
-    with client.app.state.session_factory() as session:
-        old = session.get_one(ToolCall, offered["id"])
-        old.status, old.result = "succeeded", "A line under your answer offers the user to go away"
-        job = {"title": "one", "line": None, "team": None, "recipe": None, "task_id": one["id"]}
-        session.add(
-            AwayRun(
-                project_id=pid,
-                conversation_id=cid,
-                run_id=run_id,
-                jobs=[job],
-                kept_out=["secret"],
-                until=now() + timedelta(hours=8),
-                money=2.0,
-            )
-        )
-        session.commit()
-    # A restart leaves it as it is and starts nothing; it loads, is shown as the record it is,
-    # and waits on nothing: the chat's next turn goes on.
-    recover_interrupted(client.app.state.session_factory)
-    assert client.get(f"/api/conversations/{cid}").status_code == 200
-    (card,) = client.get(f"/api/conversations/{cid}/away").json()
-    assert (card["status"], card["started_at"]) == ("planned", None)
-    later = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"})
-    assert wait_run(client, cid, later.json()["run"]["id"])["runs"][-1]["status"] == "completed"
-    assert any(m.get("tool_call_id") == "o1" for m in model.calls[-1])  # (its history replayed)
-    assert night(client, pid) is None and one["status"] == "todo"
-    # Go away from the chat (its ☾ Away line) puts it away.
-    assert go_away(client, cid).status_code == 200
-    assert [c["status"] for c in client.get(f"/api/conversations/{cid}/away").json()] == [
-        "dismissed",
-        "running",
-    ]
+    assert client.get(f"/api/conversations/{cid}/away").json() == [] and night(client, pid) is None
 
 
 @pytest.mark.no_po  # (the fast model's answers are the views, in order)

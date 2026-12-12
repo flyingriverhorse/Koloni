@@ -15,12 +15,6 @@ export function modelName(id: string | null): string {
   return file.replace(/\.gguf$/i, '')
 }
 
-/**
- * Said before the reason of a lead from before 0.1.14 whose model followed the message ("Orchestrator model:
- * automatic"): nobody picked it, and how hard the message was is a model's guess - shown as that.
- */
-export const AUTO_MODEL = 'automatic, by a fast model’s guess'
-
 /** Before a model Copilot's auto or fusion picked for an agent asked for it (`model_from` "auto", "fusion"); nothing before any other. */
 export const autoPicked = (modelFrom?: string | null) =>
   modelFrom === 'auto' || modelFrom === 'fusion' ? `${modelFrom} → ` : ''

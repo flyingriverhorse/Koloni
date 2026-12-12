@@ -93,10 +93,6 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** An agent stopped at the end of the steps it was given (K-devam-butce): "stopped after the N steps it was given" -
- *  an old record's: no agent counts steps since 0.1.14. */
-export const atGivenSteps = (error: string | null) => error?.startsWith('stopped after the ') ?? false
-
 /** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record - offered or made. */
 export const hasCard = (merge: Merge) =>
   merge.status === 'pending' || isKept(merge) || merge.commit != null || merge.taken?.by === 'orchestrator'

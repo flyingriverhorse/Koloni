@@ -58,20 +58,6 @@ test('the agent’s window says who chose the model and why, under Details', asy
   expect(await modelIn('Agent window')).toHaveTextContent(`deep · chosen by Orchestrator: “${WHY}”`)
 })
 
-test('a lead whose model followed the message says so in its window - as a model’s guess', async () => {
-  const GUESS = 'hard: the failure only shows under load'
-  const auto = convState({
-    runs: [run('r', 'running')],
-    agents: [agent('r', 'running', { id: 'lead', provider_name: 'Local', model_id: 'big-model', chosen_why: GUESS })],
-    messages: [userMessage('r', 'find it')],
-  })
-  render(
-    <AgentWindow state={auto} agentId="lead" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
-  )
-  expect(await modelIn('Agent window')).toHaveTextContent(`big-model · automatic, by a fast model’s guess: “${GUESS}”`)
-  expect(screen.queryByText(/chosen by/)).not.toBeInTheDocument()
-})
-
 test('a sub-agent the Lead gave a tier says why that tier, not a model’s guess (B-76)', async () => {
   const TIER = 'Check hello.py. Local was not answering: the next balanced model'
   const tiered = convState({
@@ -115,20 +101,6 @@ test('a lead whose tier’s first model was passed over, or a plan turn’s that
   }
 })
 
-test('a lead from before 0.1.14 whose model followed the message keeps its guess, said as a fast model’s', async () => {
-  const GUESS = 'hard: the failure only shows under load'
-  const state = convState({
-    runs: [run('r', 'completed')],
-    agents: [agent('r', 'completed', { id: 'lead', provider_name: 'Local', model_id: 'big-model', chosen_why: GUESS })],
-    messages: [userMessage('r', 'find it')],
-  })
-  render(
-    <AgentWindow state={state} agentId="lead" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
-  )
-  expect(await modelIn('Agent window')).toHaveTextContent(`big-model · automatic, by a fast model’s guess: “${GUESS}”`)
-})
-
-// Claude Code working natively, with two sub-agents of its own: one it named a model for, one it did not.
 const own = convState({
   runs: [run('r', 'running')],
   agents: [agent('r', 'running', { provider_name: 'Claude Code' })],

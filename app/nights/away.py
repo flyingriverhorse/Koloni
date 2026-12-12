@@ -46,7 +46,6 @@ from app.db.settings_models import app_settings
 from app.nights import away_branch
 from app.shapes.serialize import message_out
 from app.shell.commands import _words
-from app.teams.handoff import ENDED
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run
 from app.todo import backlog
@@ -252,11 +251,10 @@ def go(
     (`word`, stripped; "": none); how its jobs work on the project (`mode`,
     `away_branch.mode_of`: in a copy, on a branch, and pushed in the morning), and why not on a
     branch; on a branch, what each job's push is compared with (`base`: the repository as it is
-    now). An offer an older version left planned is dismissed. The chat's turn finishes first
-    (`go_on`); the cards waiting are decided now (`AgentRunner.away_now`). Committed. `Refused`
-    for a chat with no folder or no turn yet, a project away already, everything held, the To-do
-    list at work (`busy`), or tasks, places or limits it does not take (`_picked`, `_kept_out`,
-    `_limits`)."""
+    now). The chat's turn finishes first (`go_on`); the cards waiting are decided now
+    (`AgentRunner.away_now`). Committed. `Refused` for a chat with no folder or no turn yet, a
+    project away already, everything held, the To-do list at work (`busy`), or tasks, places or
+    limits it does not take (`_picked`, `_kept_out`, `_limits`)."""
     project_id = conversation.project_id
     if project_id is None:
         raise Refused("a chat with no folder has nothing to work on while you're away")
@@ -278,10 +276,6 @@ def go(
     tasks = _picked(session, project_id, given.get("task_ids") or [])
     kept, (until, money) = _kept_out(given.get("kept_out"), project.root_path), _limits(given)
     tasks = _keep_order(tasks, given.get("order"))
-    for planned in session.scalars(
-        select(AwayRun).where(AwayRun.project_id == project_id, AwayRun.status == "planned")
-    ):
-        planned.status = "dismissed"  # (an older version's offer_away line, never shown now)
     alive = [Conversation.id == conversation.id, Run.ended_at.is_(None)]
     night = AwayRun(
         project_id=project_id,
@@ -565,7 +559,7 @@ def go_on(session: Session, project_id: str, runner, at: datetime | None = None)
             backlog.say(
                 session,
                 session.get_one(Conversation, task.conversation_id),
-                RETRY.format(why=ENDED.get(error, error) or "no reason given"),  # pyrefly: ignore[no-matching-overload]  # (a None key finds none)
+                RETRY.format(why=error or "no reason given"),
                 runner.bus,
                 runner.start,
                 task_id=task.id,
@@ -734,9 +728,7 @@ def turn_ended(session: Session, run: Run, status: str) -> bool:
         task.away_state = None  # (`go_on` tries it again)
     elif task.away_state != "stopped":  # (cut by the night's stop: `stop`)
         task.away_state = "failed"
-        task.away_why = (
-            ENDED.get(run.error, run.error) or backlog.HOW.get(status, "was stopped").capitalize()  # pyrefly: ignore[no-matching-overload]  # (a None key finds none)
-        )
+        task.away_why = run.error or backlog.HOW.get(status, "was stopped").capitalize()
     return True
 
 

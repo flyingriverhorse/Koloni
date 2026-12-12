@@ -5,7 +5,7 @@ import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { atGivenSteps, cardMerges, copyLine, inScratch, isKept } from '../changes/copies'
+import { cardMerges, copyLine, inScratch, isKept } from '../changes/copies'
 import { NotApplied } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
@@ -115,7 +115,7 @@ export function ChangeRow({
 export function ErrorAlert({ state, agent, providers }: { state: ConvState; agent: Agent; providers: Provider[] }) {
   const run = state.runs.find(r => r.id === agent.run_id)
   const error = agent.error ?? (agent.depth === 0 ? (run?.error ?? null) : null)
-  if (!error || error === 'step_limit' || atGivenSteps(error)) return null
+  if (!error) return null
   // shortcut: matched by the provider's name, as a card's spend is; a renamed provider's agents are not found.
   const provider = providers.find(p => p.name === agent.provider_name)
   const step = nextStep({ ...agent, error }, provider)

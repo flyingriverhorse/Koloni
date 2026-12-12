@@ -143,9 +143,9 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 : KOLONİ stopped while your message was queued, so it never reached the Orchestrator. Press **Send**
   under it to send it now, as your newest message.
 
-**"Stopped at its step limit."** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
+**`step_limit`** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
 : An agent of a chat from before 0.1.14 stopped at a step limit - none stops so since: the step limit is gone, and
-  such a card is a past record no one can answer. Send a message to go on with it. What holds an agent now is the
+  its cards may show in another way, or not at all, and cannot be answered. Send a message to go on with it. What holds an agent now is the
   tokens and money you set, its loop guard and its clocks: see [What stops an agent](agents/step-limits.md).
 
 **"stopped going round in circles: …"**

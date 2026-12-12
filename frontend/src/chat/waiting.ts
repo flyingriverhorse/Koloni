@@ -123,19 +123,17 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...(last?.plan?.status === 'proposed'
       ? [{ ...decision, key: last.id, agentId: null, what: 'plan' as const, item: last }]
       : []),
-    // B-146: a job of Away that waits for your word. (An offer to go away an older version left, "planned", is no card.)
+    // B-146: a job of Away that waits for your word.
     ...conv.away.flatMap(a =>
-      a.status === 'planned'
-        ? []
-        : a.jobs
-            .filter(job => job.state === 'waits')
-            .map(job => ({
-              ...decision,
-              key: `${a.id}:${job.task_id}`,
-              agentId: null,
-              what: 'night' as const,
-              item: { away: a, job },
-            })),
+      a.jobs
+        .filter(job => job.state === 'waits')
+        .map(job => ({
+          ...decision,
+          key: `${a.id}:${job.task_id}`,
+          agentId: null,
+          what: 'night' as const,
+          item: { away: a, job },
+        })),
     ),
     ...conv.merges
       .filter(m => m.status === 'pending' || keptToTake(m))
