@@ -39,6 +39,7 @@ from app.agent.words import (
     IMAGE_MIME,
     IMAGE_SHOWN,
     NEAR_TESTS,
+    OWN_TESTS,
     UNFINISHED,
 )
 from app.checked import ledger, proof
@@ -1481,7 +1482,7 @@ class ContextMixin:
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + self._proof_lead(ctx)  # (what the end gate checks)
+            system += "\n\n" + self._proof_lead(ctx)  # (what the checks are, and whose)
         return system
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
@@ -1541,7 +1542,8 @@ class ContextMixin:
             and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
-            system += "\n\n" + NEAR_TESTS
+            # (S2: at a plain chat answer the whole suite is the Orchestrator's run_checks)
+            system += "\n\n" + (OWN_TESTS if self._take_in_here(ctx) else NEAR_TESTS)
         if self._tells_findings(session, ctx):
             schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
             system += (

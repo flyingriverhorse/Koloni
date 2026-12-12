@@ -441,7 +441,7 @@ class ReviewMixin:
             seen = proof.last_change(session, ctx.run_id)
             over = self._review_over(session, ctx.run_id)
             diff, whole, left = proof.turn_diff(
-                session, ctx.run_id, ctx.agent_id, MAX_REVIEW_DIFF, self._sharing(ctx)
+                session, ctx.run_id, ctx.agent_id, MAX_REVIEW_DIFF, self._sharing(ctx), held.also
             )
             reviewed = self._recipe_reviewed(session, ctx.run_id, seen)
             root = project.root_path if project is not None else None

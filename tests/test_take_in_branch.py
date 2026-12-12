@@ -682,8 +682,12 @@ def test_the_stronger_fixers_work_goes_in_as_0113s_its_opener_cannot_take_it_in(
     monkeypatch, team, wait_run, project_dir
 ):
     """d_s/s1: an agent KOLONİ opens by itself (its fix ladder) reports to the end check, not to
-    the Orchestrator: its work goes in as 0.1.13's - the project gets the fixed file."""
-    from app.agent import stronger_mixin
+    the Orchestrator: its work goes in as 0.1.13's - the project gets the fixed file. Since S2 the
+    ladder runs only in a turn that keeps the end check (a recipe's, a To-do task's, ...): played
+    as one here."""
+    from app.agent import AgentRunner, stronger_mixin
+
+    monkeypatch.setattr(AgentRunner, "_answer_end_free", lambda self, ctx: False)
     from tests.fakes import ScriptedExecutor
     from tests.test_agent_writes import write
     from tests.test_proof_end_scenarios import PASS, failing

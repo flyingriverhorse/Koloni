@@ -1,9 +1,24 @@
 # Checked
 
-A turn that changed code does not end on the model's word. Before the Orchestrator's answer
-ends the turn, KOLONİ runs the project's tests once on the work as it now stands. Under the
-answer a **Checked** section says what ran, how it went, and what was not checked. KOLONİ
-writes it from its own records, not from the model's words, and no model is asked for it.
+**In a chat you start from the page** (0.1.14), KOLONİ runs nothing by itself at the end of the
+Orchestrator's answer - as a session in Claude Code works: each agent that changes code runs the
+tests of its own change and reports what ran and the counts, and the Orchestrator runs the
+project's main check with `run_checks` once the work is together - taken in, nothing at work -
+and says plainly what ran, what failed and what was not run ([Checks on asking](#checks-on-asking)).
+A failing check sends nothing back: the Orchestrator judges - fixes it, sends the work back to its
+agent, or tells you. No fix round runs by itself, and no stronger model takes over. Under the
+answer a **Checked** section says what ran and how it went; where no check ran after the answer's
+change it says so in one line - "Not checked: no check ran after this answer's change
+(run_checks was not called)" - and you can say "run the tests" at any time. The answers its
+agents' reports wake are the same. Each agent's own test runs are on its record under its report
+("What it did … ran 2 commands (1 failed)"), and the tests an agent wrote run again on its card.
+
+**A recipe's, a To-do task's, a story's and a ☾ Away job's turn, and an approved plan's work**
+keep KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
+model's word. Before the Orchestrator's answer ends it, KOLONİ runs the project's tests once on
+the work as it now stands. Under the answer a **Checked** section says what ran, how it went, and
+what was not checked. KOLONİ writes it from its own records, not from the model's words, and no
+model is asked for it.
 
 It works the same for every model and CLI.
 
@@ -1072,8 +1087,13 @@ wait for them. You use it in words: tie a step to a condition - "if the tests pa
 to call `run_checks` first and take that step only when the answer is green; otherwise it fixes the
 work or tells you. It never assumes the condition holds.
 
-- **What runs:** the same pass as at the turn's end - the tests, the type and style checks, the
-  Reviewer's look -, on the work as it is then.
+- **What runs:** the same pass as at a turn's end - the tests, the type and style checks, the
+  Reviewer's look -, on the work as it is then: what this message's answers wrote and what they
+  took in - also work an agent made in an earlier answer and the Orchestrator took in now (0.1.14).
+- **In a chat you start, it is the check:** nothing runs at the answer's end, and a red answer
+  sends nothing back - it says what failed, as data, under "What failed (data):", and the
+  Orchestrator judges. In the turns that keep the end check (a recipe's, a To-do task's, a
+  story's, a ☾ Away job's, an approved plan's work), what follows holds.
 - **The end runs its own checks too:** asking is an extra pass, never the end's. Whatever an answer
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
@@ -1107,8 +1127,9 @@ work or tells you. It never assumes the condition holds.
   red is not complete: only documents changed, no test command, a command the Orchestrator named
   that passed by its exit code alone or counted no test that ran (its line says "KOLONİ read no count from this runner…" or "its runner counted no test
   that ran…"), a test run that timed out (beside another that passed too), a check that broke.
-  A turn that changed nothing - or whose checks are off - gets "KOLONİ found nothing of this turn to
-  check" and no test runs.
+  In a chat you start, a message that changed nothing - "run the tests" - runs the project's tests
+  all the same; elsewhere a turn that changed nothing - or one whose checks are off - gets "KOLONİ
+  found nothing of this turn to check" and no test runs.
 - **No fix round:** a red answer is the tool's answer, not a round of **Fix rounds** - the turn's
   end checks again and sends the work back as ever.
 - **How long:** each test command to its own limit - not the 2 minutes a turn you watch waits at

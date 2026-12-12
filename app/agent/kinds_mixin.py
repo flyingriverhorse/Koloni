@@ -177,7 +177,9 @@ class KindsMixin:
                 or ""
             )
             before = proof.before_of(session, ctx.run_id)
-            held.kinds_seen = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
+            held.kinds_seen = (
+                proof.last_change(session, ctx.run_id, also=held.also) or NO_CHANGE_SEEN
+            )
         ws = self._ws(ctx)
         written = _set_up(_written(held.changes, made), held.style_set_up)
         checks = held.checks
@@ -572,7 +574,7 @@ class KindsMixin:
             return []
         if held.kinds_seen is None:
             return [proof.row("kinds", "not_run", NOT_REACHED.format(kinds=_shown(written)))]
-        later = proof.last_change(session, run_id)
+        later = proof.last_change(session, run_id, also=self._said_scope(session, run_id))
         if later is not None and later > held.kinds_seen:
             return [proof.row("kinds", "not_run", NOT_AGAIN.format(kinds=_shown(written)))]
         return []

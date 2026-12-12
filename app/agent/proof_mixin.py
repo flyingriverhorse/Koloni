@@ -29,7 +29,7 @@ from app.agent.proof_later_mixin import SLOT_BUSY, WORKERS_ENV, Check, Slots
 from app.agent.stronger_mixin import LEFT_ALONE
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
-from app.checked import failures, ledger, proof, proof_before, proof_related, test_found
+from app.checked import checks_now, failures, ledger, proof, proof_before, proof_related, test_found
 from app.checked.proof import Change, Row, TestRun
 from app.db.models import (
     Agent,
@@ -251,6 +251,9 @@ class Proof:
     # run_checks' newest answer as it gave it (the verdict, send-back and Reviewer's hold in) and
     # its pass's look: what a push's "when the tests pass" goes by (`JudgeMixin._tests_green`).
     answered: tuple[str, proof.Before | None] | None = None
+    # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
+    also: tuple = ()
+    whole: bool = False
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
@@ -312,7 +315,8 @@ class ProofMixin:
                 )
             if project is None or not checks.on:  # (a recipe's Checks step may turn all off)
                 return None, None
-            found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx))
+            also = self._checked_scope(session, ctx.run_id) if asked else ()
+            found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx), also)
             # (A change a command made is on no record - the gate opens for it.)
             ran = proof.unrecorded(
                 session, ctx.run_id, {ctx.agent_id, *self._sharing(ctx)}, ctx.root
@@ -324,12 +328,15 @@ class ProofMixin:
             found = [
                 one for one, _diff in await asyncio.to_thread(merge.kept_work, copy, ctx.agent_id)
             ]
-        if not any(one.in_project for one in found) and unrecorded is None:
+        changed = any(one.in_project for one in found) or unrecorded is not None
+        whole = not changed and asked and self._answer_end_free(ctx)
+        if not changed and not whole:
             return None, None
         until = checks.rounds is None  # (until it passes, to its ceiling)
         most = proof.UNTIL_CEILING if checks.rounds is None else checks.rounds
         held = self._proofs.setdefault(ctx.run_id, Proof(most=most))
         held.changes, held.checks, held.most, held.until_passes = found, checks, most, until
+        held.also, held.whole = also, whole
         held.unrecorded, held.gone_tests = unrecorded, gone
         held.recipe_spent = held.recipe_spent or self._recipe_spent(ctx)
         held.style_set_up = await self._style_seen(ctx, found)
@@ -638,7 +645,7 @@ class ProofMixin:
             held.rows.append(proof.row("tests", "note", proof.TESTS_OFF))
             return None
         # (A command's change is on no record: what it changed is not known - tested.)
-        if not held.unrecorded and not proof.needs_tests(
+        if not (held.whole or held.unrecorded) and not proof.needs_tests(
             one.path for one in held.changes if one.in_project
         ):
             held.rows.append(proof.row("tests", "note", proof.NO_TESTS_ROW))
@@ -646,7 +653,7 @@ class ProofMixin:
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             root = project.root_path if project is not None else None
-            held.seen = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
+            held.seen = proof.last_change(session, ctx.run_id, also=held.also) or NO_CHANGE_SEEN
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (the CI's, the user's, the named)
         if not runs:  # (and where the Orchestrator is asked now, the question)
@@ -684,7 +691,8 @@ class ProofMixin:
             "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for _run, output in failed
         ).replace("```", "'''")[-TESTS_TAIL_CHARS:]
         mine = NOT_YOURS.format(ids=", ".join(held.before_ids)) if held.before_ids else ""
-        return TESTS_FAILED_LEAD.format(
+        free = held.asked_call is not None and self._answer_end_free(ctx)
+        return (checks_now.TESTS_FAILED_ASKED if free else TESTS_FAILED_LEAD).format(
             command=", ".join(quoted(run.command) for run, _output in failed),
             after=(AFTER_UNTIL if held.until_passes else AFTER_ROUNDS).format(rounds=held.most),
             read=failures.said((run.command, output) for run, output in failed),  # (fenced there)
@@ -764,15 +772,17 @@ class ProofMixin:
     def _fresh_of(self: "AgentRunner", ctx: Ctx, run: TestRun) -> tuple[Row, str] | None:
         """A fresh run on record that stands for `run`: its row and output; None: run it."""
         sharing = self._sharing(ctx) - {ctx.agent_id}
+        held = self._proofs.get(ctx.run_id)
+        also = held.also if held is not None else ()
         with self._factory() as session:
             ran = proof.fresh(
                 session,
                 ctx.run_id,
                 ctx.agent_id,
                 run,
-                proof.last_change(session, ctx.run_id),
+                proof.last_change(session, ctx.run_id, also=also),
                 sharing,
-                proof.last_change(session, ctx.run_id, sharing),
+                proof.last_change(session, ctx.run_id, sharing, also),
             )
             if ran is None:
                 return None
@@ -1299,13 +1309,13 @@ class ProofMixin:
             # (Fix it on held work: what its gate checked - the whole kept work, `_kept_work`)
             else held.changes
             if held is not None and run_id in self._resumed
-            else proof.changes(session, run_id, lead.agent_id, self._sharing(lead))
+            else proof.changes(session, run_id, lead.agent_id, *self._said_of(session, lead))
         )
         # (Work that only waits in Ready for you: nothing was checked - the "landed" line says
         # where it is.)
-        if project is None or not (
-            any(one.in_project for one in found) or (held is not None and held.unrecorded)
-        ):
+        # (a pass that ran - run_checks with nothing changed too - is said with its real result)
+        ran = held is not None and (held.unrecorded or held.whole)
+        if project is None or not (any(one.in_project for one in found) or ran):
             # (a turn that changed nothing at all - what still failed, said again)
             return self._still_failing(session, run_id) if lead and project and not found else []
         if self._living.get(run_id):  # (no end check on a project half done: `_loop_steps`)
@@ -1336,6 +1346,8 @@ class ProofMixin:
                 *waiting,
                 *self._not_taken_row(session, run_id, held),
             ]
+        if (held is None or not held.rows) and lead is not None and self._answer_end_free(lead):
+            return [proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED), *waiting]
         if held is None or not held.rows:
             return [
                 proof.row(
@@ -1376,16 +1388,13 @@ class ProofMixin:
                     reason="kinds" if kinds else None,
                 )
             )
-        later = proof.last_change(session, run_id)
+        later = proof.last_change(session, run_id, also=self._said_scope(session, run_id))
         rounds += self._hold_left(held)  # (a hold nothing settled)
         if held.seen is not None and later is not None and later > held.seen:
-            rounds.append(
-                proof.row(
-                    "tests",
-                    "not_run",
-                    proof.NOT_AGAIN.format(why=NOT_REACHED.get(status, ENDED_FIRST)),
-                )
-            )
+            free = lead is not None and self._answer_end_free(lead)
+            why = NOT_REACHED.get(status, ENDED_FIRST)
+            again = checks_now.NOT_AGAIN_ASKED if free else proof.NOT_AGAIN.format(why=why)
+            rounds.append(proof.row("tests", "not_run", again))
         tested = [
             *self._test_rows(session, run_id, lead.agent_id if lead else None, found, held),
             *self._kinds_left(session, run_id, cid, found, held),
