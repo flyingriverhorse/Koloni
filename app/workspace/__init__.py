@@ -198,7 +198,7 @@ CLI_NEVER = {
     },  # (brain, cli.log: the note, agy's)
 }
 # Any other login, token or account file, or a session's or history's record, by its name.
-CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*")
+CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*", re.DOTALL)
 CLI_NEVER_WHY = "it is a CLI's login or a record of its past conversations"
 
 
@@ -1149,7 +1149,8 @@ SECRET_NAMES = re.compile(
     # the providers' own sign-in folders (`limits.cli_home`): a command naming one is asked
     # at every level. shortcut: by the name, as every secret here; a wildcard or a short name
     # (`CLI-HO~1`) is not seen - KOLONİ's file tools never open the runtime at all.
-    r"|cli-homes"
+    r"|cli-homes",
+    re.DOTALL,  # (`.` takes a line break too: `x\nsrc.pem` - a POSIX name may hold one - is a key)
 )
 # Why reading one in the project waits on the user's word, every time.
 SECRET_CARD = (
@@ -1184,7 +1185,7 @@ NOT_SECRET_IN_PROJECT = re.compile(
 # credentials or secrets, all but source and docs (`SOURCE`: a config, data or text file is no
 # code there).
 BRANCH_SECRET_NAMES = re.compile(
-    r"(credentials|api[-_]?keys?|token)\.(txt|json|ya?ml|toml)|\.env\..+"
+    r"(credentials|api[-_]?keys?|token)\.(txt|json|ya?ml|toml)|\.env\..+", re.DOTALL
 )
 BRANCH_SECRET_FOLDERS = frozenset({"credentials", ".credentials", "secrets", ".secrets"})
 SOURCE = (

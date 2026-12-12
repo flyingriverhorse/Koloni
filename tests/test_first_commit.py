@@ -700,6 +700,13 @@ def test_a_name_with_a_line_break_writes_no_line_to_the_exclude_file(tmp_path, h
     assert run(folder, "status", "--porcelain") == '?? "x\\nsrc.pem"'
 
 
+@pytest.mark.parametrize("name", ["x\nsrc.pem", "a/x\nsrc.pem", "x\r\nsrc.pem", "x\n.env"])
+def test_a_name_with_a_line_break_is_a_secret_by_its_name_on_every_platform(tmp_path, name):
+    # (the case above where a name can hold a line break; its name is weighed here everywhere -
+    # a regex's `.` took none, and `x\nsrc.pem` was committed on Linux and macOS)
+    assert git._first_left(tmp_path, name, {}) == (git.LEFT_SECRET, name)
+
+
 def test_a_git_folder_git_cannot_read_is_said(tmp_path, hostile):
     folder = made(tmp_path / "folder", {"a.txt": "a\n"})
     (folder / ".git").mkdir()

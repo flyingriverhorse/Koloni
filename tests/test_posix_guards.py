@@ -12,6 +12,8 @@ import pytest
 from app import workspace
 from app.agent import _restore
 from app.config import REPO_ROOT
+from app.extensions import skills
+from app.judge.outside_read import outside_secret
 from app.llm import raw
 from app.shell.commands import names_secret
 from app.workspace import WorkspaceError, listed_folder, named_folders, never, secret_in_project
@@ -159,3 +161,22 @@ def test_a_credentials_file_is_a_secret_with_its_dot_or_without():
     assert secret_in_project(".credentials.json")
     for tool in ("gcloud", "github-copilot", "rclone", "gh"):
         assert never(HOME / ".config" / tool / "x"), tool
+
+
+# (A POSIX name may hold a line break; a regex's `.` takes none unless told: each secret by its
+# name stays one with a line break in it - weighed on every platform, by the name alone.)
+LINE_BREAK_SECRETS = {
+    "in the project": (secret_in_project, "x\nsrc.pem"),
+    "any part of a path": (workspace.is_secret, "a/x\n.env/b"),
+    "a branch's snapshot": (workspace.secret_in_branch, ".env.\nlocal"),
+    "a skill's file": (skills.left_out_file, "x\nid.pem"),
+    "outside the project": (outside_secret, "/etc/ssh/ssh_host_\nrsa_key"),
+    "a CLI's login": (lambda name: workspace._cli_never(".claude", (name,)), "x\nauth.json"),
+    "a command": (names_secret, "cat 'x\nsrc.pem'"),
+}
+
+
+@pytest.mark.parametrize("kind", list(LINE_BREAK_SECRETS))
+def test_a_secrets_name_with_a_line_break_is_still_a_secret(kind):
+    check, name = LINE_BREAK_SECRETS[kind]
+    assert check(name), kind

@@ -246,7 +246,7 @@ def _first_owner_is_user(project: Path) -> bool:
     import ctypes
     from ctypes import wintypes
 
-    advapi, kernel = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32")
+    advapi, kernel = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32")  # pyrefly: ignore[missing-attribute]  # (Windows only)
     pointer = ctypes.POINTER(ctypes.c_void_p)
     advapi.GetNamedSecurityInfoW.argtypes = [
         wintypes.LPCWSTR,
