@@ -385,8 +385,7 @@ def say(
     return run.id
 
 
-# A turn's statuses once it is over, as `app.agent.TERMINAL` (which this module cannot import).
-ENDED = ("completed", "failed", "cancelled", "interrupted")
+ENDED = stories.ENDED  # (a turn's statuses once it is over)
 
 
 def away(session: Session, project_id: str) -> bool:
@@ -889,8 +888,9 @@ def _story_for(session: Session, project_id: str, args: dict) -> Story | None:
 
 
 def _new_status(session: Session, task: BacklogTask, status: object) -> str:
-    """change_task's `status` for `task`: todo, blocked or done - not of a task the user marked
-    done, nor of a job of the night under way (its state is the night's). Refused otherwise."""
+    """change_task's `status` for `task`: one of PROPOSED_STATUSES - not of a task the user marked
+    done, nor of one at "done?" (a night's job's Done? card is the user's), nor of a job of the
+    night under way (its state is the night's). Refused otherwise."""
     if status not in PROPOSED_STATUSES:
         raise Refused(
             f"status must be one of {', '.join(PROPOSED_STATUSES)}: review is set by KOLONİ "
@@ -898,6 +898,8 @@ def _new_status(session: Session, task: BacklogTask, status: object) -> str:
         )
     if task.status == "done" and not (task.po or {}).get("done"):
         raise Refused("the user marked this task done: ask them if it is to be opened again")
+    if task.status == "review":
+        raise Refused("this task waits for the user's word on its Done? card: leave it to them")
     if _night_job(session, task):
         raise Refused("this task is a job of the night under way: its state is the night's")
     return str(status)
@@ -910,9 +912,11 @@ def _night_job(session: Session, task: BacklogTask) -> bool:
 
 
 def _words_held(session: Session, task: BacklogTask) -> str | None:
-    """Why a model may not change `task`'s words now: they are what a night's job under way is
-    given; None: it may."""
-    return "it is a job of the night under way" if _night_job(session, task) else None
+    """Why a model may not change `task`'s words now: they are what a night's job under way, or
+    its own turn at work (`stories.at_work`, not the label doing), is given; None: it may."""
+    if _night_job(session, task):
+        return "it is a job of the night under way"
+    return "it is being worked on in its own turn" if stories.at_work(session, [task.id]) else None
 
 
 def change_task(
@@ -940,12 +944,14 @@ def change_task(
         )
     if not change:
         raise Refused("name at least one field to change")
-    was = task.title
+    was, linked = task.title, task.conversation_id
     _apply(session, task, change, {"evidence": evidence, "by": by}, chat)
     did = "done" if change.get("status") == "done" else "changed"
     more = {"evidence": evidence} if did == "done" else {}
     _logged(task, did, by, chat, fields=list(change), **more, **_was(change, was))
     said = f"changed task {task.id}: {', '.join(change)}"
+    if linked and task.conversation_id == chat != linked:  # (a fact, not a refusal)
+        said += f"; it was linked to chat {linked} before, now to this one"
     return said + ("; it shows your evidence, and the user can reopen it" if did == "done" else "")
 
 

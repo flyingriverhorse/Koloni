@@ -19,7 +19,7 @@ from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from app.workspace import copies
 from tests.conftest import Gate, scaled
-from tests.test_backlog import setup
+from tests.test_backlog import dead_task_turn, setup
 from tests.test_backlog_auto import run_todo, tasks, worked
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import calls, write
@@ -485,10 +485,10 @@ def beside(make_client, folder, gate):
         }
     )
     pid, (first,) = setup(client, folder, "first")
-    assert run_todo(client, pid)["task_id"] == first
+    assert run_todo(client, pid, turn=dead_task_turn)["task_id"] == first
     gate.wait_partial()  # (the first is at work, in the project)
     second = client.post(f"/api/projects/{pid}/backlog", json={"title": "Second task"}).json()
-    assert run_todo(client, pid)["task_id"] == second["id"]
+    assert run_todo(client, pid, turn=dead_task_turn)["task_id"] == second["id"]
     cid = tasks(client, pid)["Second task"]["conversation_id"]
     coder = until(
         client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]), timeout=LONG

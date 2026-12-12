@@ -39,13 +39,13 @@ export const jobStands = (job: AwayJob): Stands =>
 
 /**
  * A To-do task, with its word on its row: done; waiting for you (on a card in its chat, at "done?", its work to take
- * in, its push); at work; stuck; else queued or to do. `push`: the night parked a push of it for you.
+ * in, its push); doing (a label the Orchestrator sets); stuck; else queued or to do. `push`: the night parked a push of it for you.
  */
 export function taskStands(task: BacklogTask, push = false): [Stands, string] {
   if (task.status === 'done') return ['done', 'done']
   if (push) return ['yours', 'push waits for you']
   if (task.status === 'review') return ['yours', task.not_in ? 'waits for Take in' : 'done?']
-  if (task.status === 'doing') return task.waiting ? ['yours', 'waits for you'] : ['running', 'at work']
+  if (task.status === 'doing') return task.waiting ? ['yours', 'waits for you'] : ['running', 'doing']
   if (task.status === 'blocked') return ['stuck', task.stuck ? 'stuck' : 'blocked']
   if (task.status === 'proposed') return ['proposed', 'proposed']
   return ['queued', 'to do']

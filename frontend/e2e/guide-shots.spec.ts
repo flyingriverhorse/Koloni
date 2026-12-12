@@ -291,7 +291,7 @@ test('the To-do tree', async ({ page }) => {
     await page.request.patch(`/api/stories/${login}`, { headers: OWN, data: { closed: true } })
     await page.request.patch(`/api/backlog/${mail}`, { headers: OWN, data: { status: 'doing' } })
     const half = await todo(page)
-    await expect(half.getByRole('button', { name: 'Password reset: 0 of 2 done' })).toContainText('at work')
+    await expect(half.getByRole('button', { name: 'Password reset: 0 of 2 done' })).toContainText('doing')
     await expect(half.getByRole('button', { name: 'Login works on mobile: 2 of 2 done' })).toBeVisible()
     // (0.1.10: Work's To-do tab - the stories' cards, the rough note and what the cells mean.)
     await picture(page, 'ready-todo')

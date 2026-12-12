@@ -86,13 +86,12 @@ async function answer(url: string, init?: RequestInit) {
   if (path === '/api/conversations') return json([...chats.values()].map(c => ({ ...c, kept: false, wrote: false })))
   const [, id, messages] = /^\/api\/conversations\/([^/]+)(\/messages)?$/.exec(path) ?? []
   const chat = id ? chats.get(id) : undefined
-  // (a turn's decision, or a To-do task into a chat: refused where that chat is above the level carried)
+  // (a turn's decision: refused where that chat is above the level carried)
   const [, run] = /^\/api\/runs\/([^/]+)\//.exec(path) ?? []
   const target = chats.get(String(body?.conversation_id ?? (run && ranIn.get(run)) ?? ''))
   const carriedLevel = body?.shown_level as PermissionMode | undefined
   if (target && carriedLevel && RANK[target.permission_mode] > RANK[carriedLevel])
     return json({ detail: above(target.permission_mode, carriedLevel) }, 409)
-  if (path.endsWith('/backlog/do-in-chat')) return json({ conversation_id: body?.conversation_id ?? 'A', queued: [] })
   if (path === '/api/projects/p/backlog' && method === 'POST') {
     tasks.push(`t${asked.length}`)
     return json({ id: tasks.at(-1) }, 201)

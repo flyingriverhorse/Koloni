@@ -3,16 +3,17 @@ they stand. (0.1.8's Do in chat queue, which these tested, went in 0.1.14.)"""
 
 from app.db.models import BacklogTask
 from app.todo import backlog
-from tests.test_backlog import task_turn
+from tests.test_backlog import dead_task_turn, task_turn
 from tests.test_backlog_auto import until
 
 
-def do_in_chat(client, pid, ids, cid=None) -> str:
+def do_in_chat(client, pid, ids, cid=None, dead=False) -> str:
     """(Do in chat went in 0.1.14.) Each task of `ids` gets a turn in chat `cid` - a new chat of
-    the project where None - one after the other's start (`task_turn`); the chat's id."""
+    the project where None - one after the other's start (`task_turn`; `dead`: `dead_task_turn`,
+    a task of no night, whose turns queue in one chat); the chat's id."""
     cid = cid or client.post(f"/api/projects/{pid}/conversations").json()["id"]
     for task_id in ids:
-        task_turn(client, cid, task_id)
+        (dead_task_turn if dead else task_turn)(client, cid, task_id)
     return cid
 
 

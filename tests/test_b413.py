@@ -474,8 +474,8 @@ def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes
     assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
     auto(client, pid, True)
     assert (
-        worked(client, wait_run, pid, "one")["status"] == "doing"
-    )  # (only a night's job's turn moves its task)
+        worked(client, wait_run, pid, "one")["status"] == "review"
+    )  # (a Try again's turn ended: its task waits at done?)
     cid, _run_id = first_run(client, pid)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")

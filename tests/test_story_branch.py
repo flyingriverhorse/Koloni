@@ -50,7 +50,7 @@ def two_tasks(make_client, repo, *more, second=None, project=None):
     set_settings(client, pid, **(project or {}))
     s = story(client, pid, "Parser", t1, t2)
     cid = chat_at(client, pid)
-    do_in_chat(client, pid, [t1, t2], cid)
+    do_in_chat(client, pid, [t1, t2], cid, dead=True)
     ended(client, cid, 2)
     return client, pid, cid, s, (t1, t2)
 
@@ -85,7 +85,7 @@ def test_with_no_git_a_storys_tasks_work_in_the_project_and_close_at_once(make_c
     pid, (t1,) = setup(client, project_dir, "one")
     s = story(client, pid, "Parser", t1)
     cid = chat_at(client, pid)
-    do_in_chat(client, pid, [t1], cid)
+    do_in_chat(client, pid, [t1], cid, dead=True)
     ended(client, cid, 1)
     assert (project_dir / "one.py").read_text() == "1\n"
     client.patch(f"/api/backlog/{t1}", json={"status": "done"})
@@ -167,7 +167,7 @@ def test_below_full_auto_close_with_nothing_tested_asks_on_the_card(make_client,
     pid, (t1, t2) = setup(client, repo, "one", "two")
     s = story(client, pid, "Parser", t1, t2)
     cid = chat_at(client, pid, "full_auto")  # (its tasks' turns write unasked; Close at `mode`)
-    do_in_chat(client, pid, [t1, t2], cid)
+    do_in_chat(client, pid, [t1, t2], cid, dead=True)
     ended(client, cid, 2)
     client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=OWN)
     close_after_done(client, s, (t1, t2))

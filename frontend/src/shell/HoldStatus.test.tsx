@@ -215,7 +215,7 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   const asked = vi.fn(async (_url: string, init?: RequestInit) =>
     init?.method === 'POST'
       ? new Response(JSON.stringify({ detail: 'the server is busy' }), { status: 503 })
-      : new Response(JSON.stringify({ ...calm, running: 0, backlogs: [], nights: [] }), { status: 200 }),
+      : new Response(JSON.stringify({ ...calm, running: 0, nights: [] }), { status: 200 }),
   )
   vi.stubGlobal('fetch', asked)
   render(<HoldStatus every={60_000} onOpen={() => {}} />)

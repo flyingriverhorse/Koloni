@@ -16,21 +16,25 @@ def story(closed: bool = False) -> Story:
     return Story(title="s", closed_at=datetime(2026, 11, 24) if closed else None)
 
 
-def t(status: str, place: int | None = None) -> BacklogTask:
-    return BacklogTask(title="t", status=status, flow={"place": place} if place else None)
+def t(status: str, place: int | None = None, id: str | None = None) -> BacklogTask:
+    return BacklogTask(id=id, title="t", status=status, flow={"place": place} if place else None)
 
 
 def test_a_storys_state_comes_from_its_tasks():
-    assert story_state(story(), []) == "todo"
-    assert story_state(story(), [t("done"), t("doing")]) == "running"
-    assert story_state(story(), [t("done"), t("blocked")]) == "stuck"
-    assert story_state(story(), [t("done"), t("done")]) == "done?"
-    assert story_state(story(closed=True), [t("todo")]) == "done"
-    assert story_state(story(), [t("proposed")]) == "todo"
-    assert story_state(story(), [t("done"), t("proposed")]) == "done?"  # (a proposal is not one)
+    assert story_state(story(), [], ()) == "todo"
+    # (at work: a task whose own turn is - `stories.at_work`; doing alone is a label)
+    assert story_state(story(), [t("done"), t("doing", id="w")], {"w"}) == "running"
+    assert story_state(story(), [t("done"), t("doing")], ()) == "todo"
+    assert story_state(story(), [t("done"), t("blocked")], ()) == "stuck"
+    assert story_state(story(), [t("done"), t("done")], ()) == "done?"
+    assert story_state(story(closed=True), [t("todo")], ()) == "done"
+    assert story_state(story(), [t("proposed")], ()) == "todo"
+    assert (
+        story_state(story(), [t("done"), t("proposed")], ()) == "done?"
+    )  # (a proposal is not one)
     # (each waiting at "done?" for the user's word: the story's done? too)
-    assert story_state(story(), [t("done"), t("review")]) == "done?"
-    assert story_state(story(), [t("review"), t("todo")]) == "todo"
+    assert story_state(story(), [t("done"), t("review")], ()) == "done?"
+    assert story_state(story(), [t("review"), t("todo")], ()) == "todo"
 
 
 def test_goal_progress_counts_closed_stories():

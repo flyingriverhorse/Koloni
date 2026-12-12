@@ -87,7 +87,8 @@ def _seen_title(title: str, no_name: str = stories.NO_NAME) -> str:
 
 def _story_out(session: Session, story: Story) -> dict:
     """A story as the page is told of it, with its tasks."""
-    return stories.story_row(story, stories.tasks_of(session, story.id))
+    tasks = stories.tasks_of(session, story.id)
+    return stories.story_row(story, tasks, stories.at_work(session, [task.id for task in tasks]))
 
 
 @router.get("/projects/{project_id}/stories", response_model=TodoTreeOut)

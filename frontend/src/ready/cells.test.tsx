@@ -19,7 +19,7 @@ test('a task stands as its row says it; a night job as its lane does', () => {
   expect(taskStands(task({}), true)).toEqual(['yours', 'push waits for you'])
   expect(taskStands(task({ status: 'review' }))).toEqual(['yours', 'done?'])
   expect(taskStands(task({ status: 'review', not_in: true }))).toEqual(['yours', 'waits for Take in'])
-  expect(taskStands(task({ status: 'doing' }))).toEqual(['running', 'at work'])
+  expect(taskStands(task({ status: 'doing' }))).toEqual(['running', 'doing'])
   expect(taskStands(task({ status: 'doing', waiting: true }))).toEqual(['yours', 'waits for you'])
   expect(taskStands(task({ status: 'blocked' }))).toEqual(['stuck', 'blocked'])
   expect(taskStands(task({}))).toEqual(['queued', 'to do'])

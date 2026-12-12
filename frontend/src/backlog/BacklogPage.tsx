@@ -385,7 +385,7 @@ function Said({ task }: { task: Pick<BacklogTask, 'detail' | 'criteria'> }) {
 /** Where a task stands in a run of the backlog (K-symphony), in a few words; null: its status says it. */
 function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
   if (task.status === 'blocked' && task.stuck) return `stuck: ${task.stuck}`
-  if (task.status === 'doing') return task.waiting ? 'waiting for you' : 'running'
+  if (task.status === 'doing') return task.waiting ? 'waiting for you' : null // (a label: nothing runs by it)
   // Its work not in the project yet (B-78): nothing to call done before it is taken in or thrown away.
   if (task.status === 'review' && task.not_in)
     return 'Its work is not in the project yet: take it in or discard it in its chat.'
@@ -397,7 +397,7 @@ function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
 /** A task's state at a glance, on the right of its row: its word, and the tag's colour. */
 function stateTag(task: BacklogTask): [string, string] {
   if (task.status === 'review' && task.not_in) return ['needs you · Take in', ' tag-warn']
-  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['running', ' tag-accent']
+  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['doing', ' tag-accent']
   if (task.status === 'blocked') return [task.stuck ? 'stuck' : 'blocked', ' tag-del']
   if (task.status === 'done') return ['done', ' tag-ok']
   return [STATUS_WORD[task.status], '']
@@ -851,7 +851,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
       <StoryFields id={id} task={editing} onTask={setEditing} {...tree.choice} />
       {others.length > 0 && (
         <div className="field">
-          <label htmlFor={`${id}-after`}>Waits for (it starts once these are done)</label>
+          <label htmlFor={`${id}-after`}>Waits for (a note the Orchestrator reads: these first)</label>
           <select
             id={`${id}-after`}
             className="input"

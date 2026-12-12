@@ -703,9 +703,9 @@ test('the cards: stories at the top (a goal’s too), a cell for each task and h
   ).toEqual(['Şifre sıfırlama: 0 of 1 done', 'Login düzelt: 1 of 1 done', 'Without a story: 0 of 1 done'])
   const running = within(cards).getByRole('button', { name: 'Şifre sıfırlama: 0 of 1 done' })
   expect(running).toHaveAttribute('aria-expanded', 'false')
-  expect(running).toHaveTextContent('E-posta gönderimi: at work')
+  expect(running).toHaveTextContent('E-posta gönderimi: doing')
   // A cell for each task, named - its colour never says it alone.
-  expect(running.querySelector('.cell-comb .cell')).toHaveAttribute('title', 'E-posta gönderimi: at work')
+  expect(running.querySelector('.cell-comb .cell')).toHaveAttribute('title', 'E-posta gönderimi: doing')
   expect(within(cards).getByRole('button', { name: /^Login düzelt/ })).toHaveTextContent('Mobilde buton kayık: done')
   // Done: only the done task, under its story.
   await userEvent.click(screen.getByRole('button', { name: 'Done', pressed: false }))
@@ -909,7 +909,7 @@ test('under a filter, the card of no story counts only its own tasks, and a pane
 test('a card is named by its story and count, and described by its tasks, each with its word; the legend is said once', async () => {
   render(<BacklogPage {...page()} backlog={TREE_TASKS} stories={STORIES} />)
   const card = screen.getByRole('button', { name: 'Şifre sıfırlama: 0 of 1 done' })
-  expect(card).toHaveAccessibleDescription('E-posta gönderimi: at work;')
+  expect(card).toHaveAccessibleDescription('E-posta gönderimi: doing;')
   expect(card.querySelector('.cell')).toHaveAttribute('aria-hidden', 'true')
   const legend = document.querySelector('.cell-legend')!
   expect(legend).not.toHaveAttribute('aria-label')

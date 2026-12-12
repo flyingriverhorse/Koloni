@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from app.db.models import BacklogTask, Run, Story, Topic, now
 from app.todo import stories
-from tests.test_backlog import night_task, run_todo, setup
+from tests.test_backlog import dead_task_turn, night_task, run_todo, setup
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_story_notebook import ORDERS, db, said, story_task, until
@@ -35,7 +35,7 @@ def test_a_task_of_no_story_keeps_its_own_notebook_and_its_turn_writes_and_reads
     )
     pid, (tid,) = setup(client, project_dir, "fix the parser")
     night_task(client, pid, tid)  # (a night's job's turn: only its end moves a task)
-    cid = run_todo(client, pid)["conversation_id"]
+    cid = run_todo(client, pid, turn=dead_task_turn)["conversation_id"]
     until(lambda: _task(client, pid, tid)["status"] == "review")
     assert [(n["kind"], n["text"]) for n in _task(client, pid, tid)["notes"]] == [
         ("note", "the parser lives in app/parse.py"),

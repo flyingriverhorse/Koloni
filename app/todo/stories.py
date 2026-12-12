@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import unicodedata
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from datetime import datetime
 
 from sqlalchemy import case, func, literal_column, select
@@ -134,8 +134,9 @@ SUMMARY_FILES = "Files its turns changed: {files}."
 # How a story's task, or a task's topic, stands where it is told (`summary_lines`, `titled`).
 HOW_TASK = {"done": "done", "review": "done? (waits for the user's word)", "blocked": "stuck"}
 SHOWN_STATE = {"done": "done", "done?": "done?", "stuck": "stuck"}
-# What a story is: none of its tasks started; one at work or queued in a chat; one stuck; all of
-# them done or waiting at "done?" for the user's word (the user is asked); closed by the user.
+# What a story is: none of its tasks started; one at work (its own turn: a night's job, its Try
+# again); one stuck; all of them done or waiting at "done?" for the user's word (the user is asked);
+# closed by the user.
 STORY_STATES = ("todo", "running", "stuck", "done?", "done")
 # Said where a story's name is of what nobody sees alone (`name_key` ""): a story nobody sees
 # on the page, nor can name.
@@ -147,15 +148,28 @@ class Refused(ValueError):
     """What is wrong with an agent's call, said back to it (`backlog.Refused`)."""
 
 
-def story_state(story: Story, tasks: Sequence[BacklogTask]) -> str:
-    """Its state from its tasks, proposals left out: closed, at work, all done or at "done?" (the
-    user's word waits), stuck, or to do."""
+# A turn's statuses once it is over, as `app.agent.TERMINAL` (which this module cannot import).
+ENDED = ("completed", "failed", "cancelled", "interrupted")
+
+
+def at_work(session: Session, task_ids: Collection[str]) -> set[str]:
+    """Of `task_ids`, the tasks whose own turn (`Run.task_id`: a night's job, its Try again) is at
+    work. What reads a task as worked on: doing is a label the Orchestrator sets, holding
+    nothing."""
+    working = select(Run.task_id).where(Run.task_id.in_(list(task_ids)), Run.status.not_in(ENDED))
+    return {one for one in session.scalars(working) if one}
+
+
+def story_state(story: Story, tasks: Sequence[BacklogTask], working: Collection[str]) -> str:
+    """Its state from its tasks, proposals left out: closed, at work (a task of `working`, those
+    whose own turn is: `at_work`), all done or at "done?" (the user's word waits), stuck, or to
+    do."""
     if story.closed_at is not None:
         return "done"
     tasks = [task for task in tasks if task.status != "proposed"]
     if not tasks:
         return "todo"
-    if any(task.status == "doing" for task in tasks):
+    if any(task.id in working for task in tasks):
         return "running"
     if all(task.status in ("done", "review") for task in tasks):
         return "done?"
@@ -255,11 +269,11 @@ def renumber(session: Session, model: type[Goal] | type[Story], project_id: str,
 STORY_FIELDS = ("id", "goal_id", "title", "position", "notes", "created_by", "closed_at")
 
 
-def story_row(story: Story, tasks: Sequence[BacklogTask]) -> dict:
-    """A story as `StoryOut`: with its state from these tasks of it."""
+def story_row(story: Story, tasks: Sequence[BacklogTask], working: Collection[str]) -> dict:
+    """A story as `StoryOut`: with its state from these tasks of it (`story_state`)."""
     return {
         **{key: getattr(story, key) for key in STORY_FIELDS},
-        "state": story_state(story, tasks),
+        "state": story_state(story, tasks, working),
     }
 
 
@@ -283,8 +297,9 @@ def tree(session: Session, project_id: str) -> dict:
         )
     ):
         by_story.setdefault(task.story_id or "", []).append(task)
+    working = at_work(session, [task.id for tasks in by_story.values() for task in tasks])
     stories = [
-        story_row(story, by_story.get(story.id, []))
+        story_row(story, by_story.get(story.id, []), working)
         for story in session.scalars(
             select(Story).where(Story.project_id == project_id).order_by(Story.position)
         )
@@ -323,7 +338,7 @@ def told(session: Session, project_id: str) -> dict[str, dict]:
 def goal_states(session: Session, goal: Goal) -> list[str]:
     """The states of a goal's shown stories."""
     return [
-        story_state(story, tasks)
+        story_state(story, tasks, at_work(session, [task.id for task in tasks]))
         for story in session.scalars(select(Story).where(Story.goal_id == goal.id))
         if shown(story, tasks := tasks_of(session, story.id))
     ]
@@ -733,23 +748,13 @@ def from_board(session: Session, run: Run, by: str, text: str, agent: bool) -> s
 
 def turn_notes(session: Session, run: Run, task: BacklogTask, said: str) -> None:
     """A To-do task's turn ended, its task's state set (`backlog.turn_ended`): KOLONİ notes in
-    its notebook (`notebook_of`: its story's, else its own) how - done?, stuck, not finished -
-    and the files the turn changed in the project (five at most), and its Orchestrator's
-    STORY_NOTE (TASK_NOTE) lines of `said`, its last answer, go in too."""
+    its notebook (`notebook_of`: its story's, else its own) how - done? or done - and the files the
+    turn changed in the project (five at most), and its Orchestrator's STORY_NOTE (TASK_NOTE) lines
+    of `said`, its last answer, go in too."""
     story = notebook_of(session, task)
     pass_env = session.get_one(Project, task.project_id).pass_env
-    flow = task.flow or {}
-    how = (
-        "done?"
-        if task.status == "review"
-        else "done"  # (its Orchestrator said so, with its evidence: `backlog.change_task`)
-        if task.status == "done"
-        else f"stuck: {flow.get('stuck') or ''}"
-        if task.status == "blocked"
-        else f"not finished: {flow['fix']}"
-        if task.status == "doing" and flow.get("fix")
-        else ""
-    )
+    # (done: its Orchestrator said so, with its evidence - `backlog.change_task`)
+    how = {"review": "done?", "done": "done"}.get(task.status, "")
     paths = session.scalars(
         select(FileChange.path)
         .where(FileChange.run_id == run.id, FileChange.status == "applied")
@@ -813,7 +818,9 @@ def titled(session: Session, topic: Topic) -> tuple[str, str | None]:
         story_of(session, topic.story_id, _project_of(session, topic)) if topic.story_id else None
     )
     if story is not None:
-        return topic.title, SHOWN_STATE.get(story_state(story, tasks_of(session, story.id)))
+        tasks = tasks_of(session, story.id)
+        working = at_work(session, [task.id for task in tasks])
+        return topic.title, SHOWN_STATE.get(story_state(story, tasks, working))
     task = session.scalar(
         select(BacklogTask)
         .join(Run, Run.task_id == BacklogTask.id)

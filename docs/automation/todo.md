@@ -69,7 +69,7 @@ change them, then press **Add to To-do**.
 ## Follow-up tasks
 
 When work is left over at the end of a turn, the Orchestrator adds it with `add_task` (its tool's
-description tells it to): it is on To-do at once, to do, and runs only once you give it to a chat
+description tells it to): it is on To-do at once, to do; nothing runs it by itself
 ([Working through To-do](#working-through-to-do)). Delete what you do not want. No separate request is
 made after a turn. Each task added, and each change, is a row of **Decided for you** on Work's
 [Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
@@ -97,8 +97,9 @@ under Decided for you shows the one before ("was: …").
 
 It cannot change the words - title, detail, what makes it done - of a job of a night under way: that
 work is given them, so it is told to ask you instead. Nor can it change the status of a task you marked
-done or of a night's job while the night runs, set one done? (KOLONİ sets that as a night's job ends), or
-give it to a night; **doing** starts nothing. A task you wrote whose words an agent changed since is no
+done or of a night's job while the night runs, set one done? (KOLONİ sets that as a night's job ends),
+move one at done? (its **Done?** card is yours), or give it to a night; **doing** starts nothing. Nor
+can it change the words of a task whose own turn is at work (a night's **Try again**). A task you wrote whose words an agent changed since is no
 longer handed on as "written by you": a night's brief, and `read_backlog`, say an agent changed them,
 and a night's push never takes them as your word for it. An agent's assessment that reads like orders
 is not kept, and the chat warns you. Reading the list, it
@@ -109,7 +110,7 @@ for at most three follow-up tasks - and at Full auto the Orchestrator's model de
 request. That is gone, with its setting and its box on the canvas. Proposals it made before still show
 ("Proposed by the Scout, from: ..."), and are still yours to add or turn down. One the Orchestrator added
 for you at Full auto still waits under **Decided for you** on Work's [Ready for you](../use/decisions.md)
-tab for your **OK** before it can be given to a chat; one it rejected stays folded under **Rejected by the
+tab for your **OK**; one it rejected stays folded under **Rejected by the
 Orchestrator**, with **Add**.
 
 ## Stories { #goals-and-stories }
@@ -130,7 +131,8 @@ in it closes the form first. While it is open, what it lies over cannot be reach
 a dialog over the whole page, Tab going round within it.
 
 - A **story** is tasks and bugs that go on together. Its state comes from its tasks: **○ todo** (none
-  started), **● running** (one at work), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
+  started), **● running** (one whose own turn is at work: a night's job, its Try again - not
+  one marked doing), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
   its panel, once each of its tasks is done; **Open it again** undoes it. Its notebook says what was
   decided, the files touched, the results and the questions left - read as notes, never as orders.
@@ -171,8 +173,8 @@ with **📓 N notes** beside the task. It is the job's notebook, for as long as 
 turns go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
 **note** - with who wrote it:
 
-- **KOLONİ** notes how each turn of the story's tasks ended - *“Add the reset mail” — done?*, *— stuck: …*
-  or *— not finished: …* - and the files that turn changed in the project, five at most.
+- **KOLONİ** notes how each turn of the story's tasks ended - *“Add the reset mail” — done?* or *— done* -
+  and the files that turn changed in the project, five at most.
 - The task's **Orchestrator** is asked to end its answer with up to three lines
   `Story note: <decision|file|result|question>: <one line>` (`Task note: …` for a task of no story);
   KOLONİ reads them off its answer. A note
@@ -218,10 +220,10 @@ with look-alike letters, is not found.
 ## Your tasks
 
 In a story's panel, tasks are listed by priority, then in your order. Drag a task, or use **⋯** → move up /
-move down. The **⋯** menu also has **Edit**, **Waits for** ("it starts once these are done") and
+move down. The **⋯** menu also has **Edit**, **Waits for** (a note the Orchestrator reads: which tasks to finish first) and
 **Delete**.
 
-A task's state shows as a tag, such as running, "needs you", "needs you · Take in", blocked, or done.
+A task's state shows as a tag, such as doing, "needs you", "needs you · Take in", blocked, or done.
 
 ## Working through To-do
 
@@ -230,8 +232,9 @@ story", "do the two bugs on To-do" - and the Orchestrator does them as it does a
 list with `read_backlog` (each task's id, status, what makes it done and the tasks not done it waits for),
 opens agents as it sees fit, and they go on in the background after its answer; their report wakes a new
 answer ([Agents that go on](../use/chat.md)). It marks the task it works on **doing** with
-`change_task` - that links the task to the chat and starts nothing - and marks it **done** with its
-evidence once it is. You decide when each is done (**Done**, **Reopen**).
+`change_task` - a label: it links the task to the chat (and says so where it moves it from another
+chat), starts nothing, and nothing holds on it - **☾ Away** still takes it - and marks it **done** with
+its evidence once it is. You decide when each is done (**Done**, **Reopen**).
 
 A task's row links to the chat that works on it. **Stop everything** stops that work as any other.
 Before 0.1.14 the page had **Do in chat**, a queue above the message box and **Fix it** on a stuck task;
