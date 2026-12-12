@@ -1432,3 +1432,13 @@ def gist(name: str, arguments: str, result: str) -> str | None:
     if name == "list_dir":
         return f"listed {_short(argument(arguments, 'path') or '.')}"
     return None
+
+
+def of_turns(run_id: str, also: Collection[str], merged: str):
+    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and those of the turns
+    in `also` that are in the project - run_checks' scope (S2: the message's chain and the turns
+    whose work it took in, `ProofMixin._checked_scope`)."""
+    own = (FileChange.run_id == run_id) & FileChange.status.in_((*KEPT, merged))
+    if not also:
+        return own
+    return own | (FileChange.run_id.in_(list(also)) & FileChange.status.in_(("applied", merged)))

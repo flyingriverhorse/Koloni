@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.proof_mixin import Proof
 from app.agent.status_tool_mixin import StatusToolMixin
@@ -26,7 +27,7 @@ from app.agent.words import (
     RUN_CHECKS_LEAD,
 )
 from app.checked import checks_now
-from app.db.models import Message, ToolCall
+from app.db.models import Merge, Message, ToolCall
 from app.toolbox.tools import ToolError, _fn
 
 if TYPE_CHECKING:
@@ -105,6 +106,43 @@ class ChecksToolMixin(StatusToolMixin):
             and "run_command" in ctx.tools
             and getattr(ctx.model, "collaborates", True)
         )
+
+    def _answer_end_free(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the Orchestrator's answer ends with nothing run by KOLONİ: a plain chat answer -
+        the user's message from the page and the answers its work wakes (`_take_in_here`: not a
+        recipe's copy, a To-do task's, a story's, a ☾ Away job's, a plan's or held Fix it's)."""
+        # (S2, the owner, 12 Dec 2026: "each piece of work runs its own tests, the main test runs
+        # last, as we do here". Off where take_in is off - the suite's older modules pin 0.1.13's
+        # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)
+        return not (ctx.depth or ctx.answering or ctx.discussion) and self._take_in_here(ctx)
+
+    def _checked_scope(
+        self: "AgentRunner", session, run_id: str, chain: bool = True
+    ) -> tuple[str, ...]:
+        """The other turns whose work in the project run_checks checks with this answer's own
+        (S2, the second session's G7: work taken in is on the record of the turn that made it):
+        the message's chain (`chain_of`) and the turns whose cards the chain's take_in took in -
+        not `chain`: those this answer took in (its Checked section's)."""
+        runs = chain_of(session, run_id) if chain else [run_id]
+        taken = session.scalars(
+            select(Merge.run_id).where(
+                Merge.status == "applied", Merge.taken["run"].as_string().in_(runs)
+            )
+        )
+        return tuple(sorted({*runs, *taken} - {run_id}))
+
+    def _said_scope(self: "AgentRunner", session, run_id: str) -> tuple[str, ...]:
+        """What an answer's Checked section is of, besides its own changes: its run_checks' scope
+        where it asked (`Proof.also`: a woken answer's checks of its chain), else the work it took
+        in (`_checked_scope`, its own)."""
+        held = self._proofs.get(run_id)
+        if held is not None and held.also:
+            return held.also
+        return self._checked_scope(session, run_id, chain=False)
+
+    def _said_of(self: "AgentRunner", session, lead: Ctx) -> tuple:
+        """`proof.changes`' sharing and other turns for an answer's Checked section."""
+        return self._sharing(lead), self._said_scope(session, lead.run_id)
 
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass

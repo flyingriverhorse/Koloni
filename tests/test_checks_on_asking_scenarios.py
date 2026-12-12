@@ -7,7 +7,7 @@ end check as before."""
 
 import pytest
 
-from app.checked import proof
+from app.checked import checks_now
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
@@ -64,7 +64,7 @@ def test_a_plain_answer_ends_with_no_check_run_and_says_not_checked(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert executor.started == [] and proof_calls(snap) == []
-    assert texts(snap) == [proof.NOT_CHECKED_ASKED]
+    assert texts(snap) == [checks_now.NOT_CHECKED_ASKED]
     assert len(model.calls) == 2  # (nothing more was asked of the Lead)
 
 
@@ -163,7 +163,7 @@ def test_work_taken_in_after_its_run_checks_is_said_not_checked(make_client, wai
     assert result_of(model, "k").startswith("CHECKS: green")
     assert result_of(model, "t2").startswith("TAKEN")
     said = [row["text"] for row in checked_of(snap, snap["runs"][-1]["id"])]
-    assert proof.NOT_AGAIN_ASKED in said, said
+    assert checks_now.NOT_AGAIN_ASKED in said, said
 
 
 def checked_of(snap, run_id):

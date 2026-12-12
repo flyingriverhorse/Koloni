@@ -192,9 +192,7 @@ def changes(
     sharing: Collection[str] = (),
     also: Collection[str] = (),
 ) -> list[Change]:
-    """The turn's kept changes, one per path - and, of the turns in `also` (run_checks' scope: the
-    message's chain and the turns whose work it took in, `ProofMixin._checked_scope`), those in
-    the project.
+    """The turn's kept changes, one per path (and those in the project of `also`'s turns).
     Not in the project: a copy's change (`in_copy`) of an agent other than the Lead, waiting in
     Ready for you; but where that agent works in the Lead's own copy (`sharing`: an Away job's, a
     branch turn's), it is where the tests run. A path the project holds a change of the turn's to is
@@ -371,12 +369,11 @@ _SCRIPT_LINE_END = re.compile("\r\n|[\r\n\u2028\u2029]")
 
 
 def _kept(session: Session, run_id: str, also: Collection[str] = ()) -> dict[str, list[FileChange]]:
-    """The turn's kept changes by path, oldest first (none of its scratch folder); and those of
-    the turns in `also` that are in the project."""
+    """The turn's kept changes by path, oldest first (none of its scratch folder; `also`'s too)."""
     rows: dict[str, list[FileChange]] = {}
     for row in session.scalars(
         select(FileChange)
-        .where(_of_turns(run_id, also))
+        .where(ledger.of_turns(run_id, also, MERGED))
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ):
         if not in_scratch(row.path):
@@ -803,12 +800,11 @@ def last_change(
 ) -> datetime | None:
     """When the turn's newest kept change was made or taken in: a test run that started before
     it did not see it. (A merged branch's: when it was made - the gate ran on the branch. And,
-    for a run where `made_there`'s agents worked, theirs: their copy held it when it was made.)
-    `also`: other turns whose changes in the project count (`changes`)."""
+    for a run where `made_there`'s agents worked, theirs: their copy held it when it was made.)"""
     times = session.execute(
         select(
             FileChange.created_at, FileChange.decided_at, FileChange.status, FileChange.agent_id
-        ).where(_of_turns(run_id, also))
+        ).where(ledger.of_turns(run_id, also, MERGED))
     ).all()
     return max(
         (
@@ -819,14 +815,6 @@ def last_change(
         ),
         default=None,
     )
-
-
-def _of_turns(run_id: str, also: Collection[str]):
-    """The kept changes of `run_id`, and those of the turns in `also` that are in the project."""
-    own = (FileChange.run_id == run_id) & FileChange.status.in_((*ledger.KEPT, MERGED))
-    if not also:
-        return own
-    return own | (FileChange.run_id.in_(list(also)) & FileChange.status.in_(("applied", MERGED)))
 
 
 def _folded(command: str) -> str:
@@ -1124,8 +1112,6 @@ NOT_WAITED = (
 NOT_RUN = "Tests not run: {why}"
 # (A change made after the last run: that run did not see it.)
 NOT_AGAIN = "Tests not run on the last change: {why}"
-# ...at a plain chat answer, which runs nothing at its end (S2).
-NOT_AGAIN_ASKED = "Tests not run on the last change: run_checks was not called after it"
 NOT_STARTED = "Tests could not start: {first}"
 STOPPED = "Tests not finished: stopped"
 # Where the user sets a test command: the
@@ -1155,10 +1141,6 @@ RUN_BY = ", run by {who} after the last change"
 NOT_CHECKED = "Not checked: After a change is set to Nothing"
 # The answer ended with agents of it still at work (0.1.14): its end check waits for their work.
 NOT_CHECKED_AT_WORK = "Not checked: agents of this answer are still at work"
-# ...and one whose change no check ran on: KOLONİ runs nothing at a plain chat answer's end (S2).
-NOT_CHECKED_ASKED = (
-    "Not checked: no check ran after this answer's change (run_checks was not called)"
-)
 # A turn whose only change a command made - no change of it on record.
 UNRECORDED = "A command of this turn may have changed files KOLONİ did not record: {command}"
 # A tracked file changed while KOLONİ's own run went on - said; Put back is the
