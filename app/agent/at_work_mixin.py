@@ -21,6 +21,7 @@ from sqlalchemy import literal_column, or_, select
 from app.agent import candidates_plans
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
+from app.agent.living_mixin import _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE, SPAWN_REJECTED
@@ -78,7 +79,6 @@ from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_A
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
 from app.teams.team import quoted
-from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
@@ -103,10 +103,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 LEADS_STOP = STOPPED_BY.format(who="the Orchestrator")
 USERS_STOP = STOPPED_BY.format(who="the user")
-# KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
-DONE_FOUND = "{name} finished: {n} finding{s}"
-DONE_SAID = "{name} {how}"
-DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "stopped"}
 STOP_WAIT = KILL_SECONDS + DRAIN_GRACE_SECONDS  # (stop_command's, as for a command that serves)
 # A background command's silence (`quiet_minutes`): its bounds, in minutes; a minute's
 # seconds; how often it is looked at, in seconds.
@@ -544,39 +540,6 @@ class AtWorkMixin:
             return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
-
-    def _tell_done(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
-        """An agent its opener did not wait for (a background one, a CLI's) is over: KOLONİ's own
-        desktop notice - its name, how it ended, how many findings it reported; never a word of
-        its own - where notices are on and nobody looks at its chat (`bus.looking`:
-        on screen, its tab seen, its window not elsewhere), within `_toasts`. One waited for is
-        said by its opener's next answer. Never fails the turn."""
-        with contextlib.suppress(Exception):
-            if self.bus.looking(ctx.cid):
-                return
-            with self._factory() as session:
-                project = self._project(session, ctx.cid)
-                child = session.get(Agent, child_id)
-                if child is None or not app_settings(session).notify_desktop:
-                    return
-                found = len(child.findings or [])
-                said = (
-                    DONE_FOUND.format(name=child.name, n=found, s="" if found == 1 else "s")
-                    if child.status == "completed" and found
-                    else DONE_SAID.format(name=child.name, how=DONE_HOW.get(child.status, "failed"))
-                )
-                title = f"KOLONİ — {project.name}" if project else "KOLONİ"
-            if not self._toasts.take(ctx.cid):
-                return
-
-            async def tell() -> None:
-                # (agents that end together are said in the order they ended, not as threads race)
-                async with self._toast_turn:
-                    await web.show(title, said)
-
-            told = asyncio.ensure_future(tell())
-            self._telling.add(told)
-            told.add_done_callback(self._telling.discard)
 
     async def _see_through_place(
         self: "AgentRunner", ctx: Ctx, child: Ctx
@@ -1496,17 +1459,3 @@ def _last_said(words: str | None) -> str:
     shown = OutputMask(()).hide(" ".join(words.split()))
     shown = shown if len(shown) <= SAID_MOST else shown[: SAID_MOST - 1] + "…"
     return f"{injection.NOTE} {quoted(shown)}" if injection.scan(words, "agent") else quoted(shown)
-
-
-def _opened_by(session, agent: Agent, by: Ctx) -> bool:
-    """Whether `by` - an Orchestrator - opened `agent`: in its own turn, or an Orchestrator's agent
-    of an earlier answer of its message's chain (`chain_of`: never another chat's)."""
-    if agent.run_id == by.run_id:
-        return agent.parent_agent_id == by.agent_id
-    opener = session.get(Agent, agent.parent_agent_id or "")
-    return (
-        by.depth == 0
-        and opener is not None
-        and opener.depth == 0
-        and agent.run_id in chain_of(session, by.run_id)
-    )

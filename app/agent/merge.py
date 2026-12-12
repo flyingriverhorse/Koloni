@@ -1374,9 +1374,8 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
 
 
 def _recover_agents(session, *where) -> list[Agent]:
-    """`recover_interrupted`'s agents: none is left at work - of those `where` picks, where
-    nothing of KOLONİ works them any more (a turn settled with no task of it left, `runs.stop`).
-    Returns them."""
+    """`recover_interrupted`'s agents: none is left at work - of those `where` picks, where nothing
+    of KOLONİ works them any more (a turn settled with no task left, `runs.stop`); returned."""
     found = list(session.scalars(select(Agent).where(Agent.status.not_in(AGENT_TERMINAL), *where)))
     for agent in found:
         # Who held which file went with the process: nobody waits for one any more.

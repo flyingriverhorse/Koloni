@@ -18,17 +18,26 @@ from sqlalchemy import literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app.agent.cards import _changes_nothing
+from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.merge import _recover_agents
 from app.db.models import Agent, Message, Run
+from app.db.settings_models import app_settings
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out
 from app.teams import team_requests
+from app.toolbox import web
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger(__name__)
+
+
+# KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
+DONE_FOUND = "{name} finished: {n} finding{s}"
+DONE_SAID = "{name} {how}"
+DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "stopped"}
 
 
 class LivingMixin:
@@ -78,6 +87,39 @@ class LivingMixin:
             self._ended_living(ctx.run_id, child_id, ctx.cid)
 
         later.add_done_callback(ended)
+
+    def _tell_done(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
+        """An agent its opener did not wait for (a background one, a CLI's) is over: KOLONİ's own
+        desktop notice - its name, how it ended, how many findings it reported; never a word of
+        its own - where notices are on and nobody looks at its chat (`bus.looking`:
+        on screen, its tab seen, its window not elsewhere), within `_toasts`. One waited for is
+        said by its opener's next answer. Never fails the turn."""
+        with contextlib.suppress(Exception):
+            if self.bus.looking(ctx.cid):
+                return
+            with self._factory() as session:
+                project = self._project(session, ctx.cid)
+                child = session.get(Agent, child_id)
+                if child is None or not app_settings(session).notify_desktop:
+                    return
+                found = len(child.findings or [])
+                said = (
+                    DONE_FOUND.format(name=child.name, n=found, s="" if found == 1 else "s")
+                    if child.status == "completed" and found
+                    else DONE_SAID.format(name=child.name, how=DONE_HOW.get(child.status, "failed"))
+                )
+                title = f"KOLONİ — {project.name}" if project else "KOLONİ"
+            if not self._toasts.take(ctx.cid):
+                return
+
+            async def tell() -> None:
+                # (agents that end together are said in the order they ended, not as threads race)
+                async with self._toast_turn:
+                    await web.show(title, said)
+
+            told = asyncio.ensure_future(tell())
+            self._telling.add(told)
+            told.add_done_callback(self._telling.discard)
 
     def _lives_on(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent is one that outlives its answer, or works below one."""
@@ -397,3 +439,17 @@ class LivingMixin:
             del self._notes[message_id]
         self._over.pop(run_id, None)
         return ended_later
+
+
+def _opened_by(session, agent: Agent, by: Ctx) -> bool:
+    """Whether `by` - an Orchestrator - opened `agent`: in its own turn, or an Orchestrator's agent
+    of an earlier answer of its message's chain (`chain_of`: never another chat's)."""
+    if agent.run_id == by.run_id:
+        return agent.parent_agent_id == by.agent_id
+    opener = session.get(Agent, agent.parent_agent_id or "")
+    return (
+        by.depth == 0
+        and opener is not None
+        and opener.depth == 0
+        and agent.run_id in chain_of(session, by.run_id)
+    )

@@ -60,13 +60,17 @@ export function atWorkLine(conv: ConvState, spent: Spent | null): string | null 
     agents > 0 && counted(agents, 'agent at work', 'agents at work'),
     plan?.length && stepOf(plan),
     waits > 0 && `${waits} ${waits === 1 ? 'waits' : 'wait'} for you`,
-    spent?.spent != null &&
-      spent.currency &&
-      money({ amount: spent.spent, currency: spent.currency, at_least: spent.at_least }),
+    costOf(spent),
   ]
     .filter(Boolean)
     .join(' · ')
 }
+
+/** What it cost so far, where priced: "≈ 0.40 USD". */
+const costOf = (spent: Spent | null) =>
+  spent?.spent != null &&
+  spent.currency &&
+  money({ amount: spent.spent, currency: spent.currency, at_least: spent.at_least })
 
 /** "09:41": when an agent started, as this machine's clock says it. */
 export const sinceOf = (agent: Agent) =>
