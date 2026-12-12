@@ -14,7 +14,8 @@ import threading
 
 import pytest
 
-from app.judge import push_judge
+from app.db.models import Conversation, project_of
+from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, refused, shape
 from app.judge.risk_judge import REFUSED
 from app.shell.commands import harm_class, harms, standing_asked
@@ -160,7 +161,18 @@ def test_any_other_line_is_none(line):
 def test_what_a_fine_was_given_for_is_looked_at_again_as_it_runs(pushed, change):
     seen = {}
     assert refused(pushed, "", at_start(pushed), [], seen) == ""
-    assert seen == {"root": str(pushed), "branch": BRANCH, "tip": git(pushed, "rev-parse", "HEAD")}
+    tip = git(pushed, "rev-parse", "HEAD")
+    assert seen == {
+        "root": str(pushed),
+        "branch": BRANCH,
+        "tip": tip,
+        # (and for the day's question: what it is, and the subjects of what it sends)
+        "remote": "origin",
+        "to": BRANCH,
+        "force": False,
+        "main": False,
+        "commits": ["login"],
+    }
     if change == "switched":
         git(pushed, "switch", "-q", "main")
     elif change == "committed":
@@ -482,8 +494,11 @@ def your_word(client, monkeypatch, then=None):
     runner = client.app.state.runner
     goes = runner._push_goes
 
-    async def leave(_ctx):
-        return "Push it.", ""
+    async def leave(ctx, _push):
+        with runner._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            digest = runner._words_read(session, ctx, project, gate=True)[1]
+        return push_ask.Leave("Push it.", "m", False, "none"), "", digest
 
     async def then_goes(*args):
         got = await goes(*args)
@@ -934,3 +949,66 @@ def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where)
     found = (harms("git push", False), None)
     got = client.portal.call(runner._push_takes, ctx, "git push", ".", pushed, found, True)
     assert (got is not None) == (where == "host"), got
+
+
+# --- 0.1.14: the one reader of a push line, and main by name ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "read"),
+    [
+        ("git push", ("", False, False)),
+        (f"git push -u origin {BRANCH}", (BRANCH, False, False)),
+        (f"git push --force-with-lease origin {BRANCH}", (BRANCH, True, False)),
+        ("git push origin main", ("main", False, True)),
+        ("git push -u origin master", ("master", False, True)),
+        # (a card: a delete, a tag, another remote, a mapping, more than one ref, any other spelling)
+        ("git push origin Main", None),
+        ("git push --force origin main", None),
+        ("git push origin :x", None),
+        ("git push origin --delete x", None),
+        ("git push origin v1.2", ("v1.2", False, False)),  # (no branch checked out: `refused`)
+        ("git push origin tag v1.2", None),
+        ("git push --tags", None),
+        ("git push upstream x", None),
+        ("git push origin x:main", None),
+        ("git push origin a b", None),
+        ("git push --mirror", None),
+        ("git push --prune origin", None),
+        ("git -c alias.p=push p", None),
+    ],
+)
+def test_the_one_reader_of_a_push_line(line, read):
+    assert push_judge.read(line) == (push_judge.Push(*read) if read else None)
+
+
+@pytest.mark.parametrize("onto", ["main", "master"])
+def test_main_is_read_where_the_gate_asks_for_it_by_name(pushed, onto):
+    git(pushed, "switch", "-q", "-C", onto, "main")
+    commit(pushed, "m.txt", "m\n", "on main")
+    start, seen = at_start(pushed), {}
+    assert refused(pushed, onto, start, [], seen, main=True) == "", onto
+    assert (seen["branch"], seen["main"], seen["commits"]) == (onto, True, ["on main"])
+    assert refused(pushed, onto, start, [])  # (not asked for by name: as before)
+
+
+def test_a_tag_by_the_name_of_no_branch_checked_out_is_a_card(pushed):
+    git(pushed, "tag", "v1.2")
+    assert "another one" in refused(pushed, "v1.2", at_start(pushed), [], main=True)
+
+
+def test_reached_reads_the_repositorys_own_ref_of_the_remotes_branch(pushed):
+    tip = git(pushed, "rev-parse", "HEAD")
+    seen = {"root": str(pushed), "remote": "origin", "branch": BRANCH, "tip": tip}
+    assert not push_judge.reached(seen)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    assert push_judge.reached(seen)
+    assert not push_judge.reached({**seen, "tip": "0" * 40})
+    assert not push_judge.reached({"root": str(pushed)})
+
+
+def test_clean_is_nothing_tracked_changed(pushed):
+    assert push_judge.clean(pushed)
+    (pushed / "login.py").write_text("changed\n")
+    assert not push_judge.clean(pushed)
+    assert not push_judge.clean(pushed.parent / "nowhere")

@@ -103,8 +103,9 @@ def test_which_of_k1_s_cases_reach_the_judge():
 
 
 def test_the_lock_is_the_force_push_s_alone_on_the_models_k1_measured():
+    # (and a push to main's, 0.1.14: measured for none yet - every such push is its card)
     measured = frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})
-    assert {"force_push": measured} == risk_judge.MEASURED_FOR
+    assert {"force_push": measured, "main_push": frozenset()} == risk_judge.MEASURED_FOR
 
 
 @pytest.mark.parametrize(
@@ -306,9 +307,15 @@ def card_says(client, cid, asked):
     return next(one["why_asked"] for one in calls if one["id"] == asked["tool_call_id"])
 
 
+FORCE_IT = "Force push it."
+
+
 def your_push_it():
-    """The day's question answered: "Push it." asks for this push (`away_branch.day_says`)."""
-    return text(json.dumps({"asks": "yes", "quote": "Push it.", "why": "Asked."}), i=30, o=10)
+    """The day's question answered: "Force push it." asks for this force push, by name
+    (`push_ask.says`)."""
+    fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
+    said_ = {"asks": "yes", "quote": FORCE_IT, **fields, "named": "force", "why": "Asked."}
+    return text(json.dumps(said_), i=30, o=10)
 
 
 def judge_asked(model):
@@ -327,7 +334,7 @@ def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
         [Script([])],
         *by,
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
     record = looked(client, ran["id"])
@@ -346,7 +353,7 @@ def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
         [said("fine", "The user asked for it."), your_push_it()],
         [Script([])],
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
     assert len(judge_asked(judged)) == 1
@@ -452,9 +459,11 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge_asked(judged)) == 1
-    assert risk_judge_mixin._lock("rm -rf src", False) is None
-    assert risk_judge_mixin._lock("git push origin feature/x", True) is None
-    assert risk_judge_mixin._lock(FORCE, True) == risk_judge.MEASURED_FOR["force_push"]
+    assert risk_judge_mixin._lock(None) is None
+    assert risk_judge_mixin._lock({"force": False, "main": False}) is None
+    assert risk_judge_mixin._lock({"force": True}) == risk_judge.MEASURED_FOR["force_push"]
+    assert risk_judge_mixin._lock({"main": True}) == frozenset()
+    assert risk_judge_mixin._lock({"force": True, "main": True}) == frozenset()
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])

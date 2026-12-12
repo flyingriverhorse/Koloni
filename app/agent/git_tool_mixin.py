@@ -632,8 +632,11 @@ class GitToolMixin:
         pushes.
         Refused where the branch or the remote is not a plain name, where a branch not on the
         remote yet is pushed without `publish`, and where its commits bring in a secret by its
-        name. Asked about at every level for main, master or the default branch, and where the
-        push goes elsewhere than a plain `git push` would. As it is done, nothing is sent where
+        name. Asked about at every level where the push goes elsewhere than a plain `git push`
+        would; one of main, master or the default branch goes the door a typed push goes (0.1.14:
+        at Full auto, on Full auto's judge and the user's sentence asking for it by name -
+        `RiskJudgeMixin._push_goes`; a card at any other level, and wherever either key is
+        missing). As it is done, nothing is sent where
         the branch, HEAD or the upstream moved while its card waited; the secrets are looked for
         again against what the remote itself says it holds (`FETCH_FIRST` where one is found and
         the remote holds commits not fetched here)."""
@@ -675,9 +678,9 @@ class GitToolMixin:
             return git.push(root, publish) or "Pushed."
 
         words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]
-        # (asked at every level: main, master, the default branch - and a push that goes
-        # elsewhere than a plain `git push` would)
-        return _line(*words), bool(to["protected"] or to["elsewhere"]), push
+        # (asked at every level: a push that goes elsewhere than a plain `git push` would - main,
+        # master and the default branch as its line reads, `push_judge.read`)
+        return _line(*words), bool(to["elsewhere"]), push
 
     def _git_head(self: "AgentRunner", root: Path) -> str:
         """The commit HEAD is at ("" before the first)."""
