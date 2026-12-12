@@ -287,7 +287,10 @@ class StoryBranchMixin:
         for its morning row (`away_branch.row`)."""
         if on_branch is None:
             return
-        keep = on_branch["branch"] in self._keep_branches
+        # (A waiting branch's card with no tip on it never deletes the branch: nothing to compare.)
+        keep = on_branch["branch"] in self._keep_branches or (
+            bool(on_branch.get("card")) and not on_branch["tip"]
+        )
         self._keep_branches.discard(on_branch["branch"])
         try:
             git.drop_branch(

@@ -29,7 +29,6 @@ from app import git
 from app.agent import card_closed, take_in_gates, waiting
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, unchosen
-from app.agent.story_branch_mixin import branch_there
 from app.agent.take_in_texts import (
     ALREADY_IN,
     AT_WORK,
@@ -92,14 +91,22 @@ class TakeInMixin:
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
 
-    def _held_before(self: "AgentRunner", branch: str) -> tuple[dict[str, str], int]:
-        """What the cards of `branch` held back, by path and why (`state["held"]`), and how many
-        secrets were given while its agents worked (`state["secrets"]`), since it was last merged
-        or turned down: a go-on withdraws a card, never what it held or knew."""
+    def _held_before(
+        self: "AgentRunner", branch: str, project_id: str
+    ) -> tuple[dict[str, str], int]:
+        """What the cards of `branch` in this project held back, by path and why
+        (`state["held"]`), and how many secrets were given while its agents worked
+        (`state["secrets"]`), since it was last merged or turned down there: a go-on withdraws a
+        card, never what it held or knew. Never another project's branch of that name."""
         with self._factory() as session:
             rows = session.scalars(
                 select(Merge)
-                .where(Merge.branch["name"].as_string() == branch)
+                .join(Run, Run.id == Merge.run_id)
+                .join(Conversation, Conversation.id == Run.conversation_id)
+                .where(
+                    Conversation.project_id == project_id,
+                    Merge.branch["name"].as_string() == branch,
+                )
                 .order_by(Merge.created_at)
             ).all()
             held: dict[str, str] = {}
@@ -291,8 +298,13 @@ class TakeInMixin:
         refused the commit, nothing to merge, git did not say."""
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
-        except git.Refused:
-            return None
+        except git.Refused as exc:  # (KOLONİ's commit refused: on a card, as 0.1.13 kept it -
+            from app.agent import KEPT  # never its turn-end merge or push tried again unasked)
+
+            ended()
+            why = f"its branch {copy.branch} could not be committed: {exc}"
+            self._keep_copy(owner.agent_id, why)
+            return KEPT.format(name=owner.name, why=why, folder=copy.root)
         if not isinstance(ready, tuple):  # (None, or dropped with a secret given this turn)
             if ready is not None:
                 ended()
@@ -341,7 +353,7 @@ class TakeInMixin:
         first = self._first_line(owner, copy)
         branch = copy.branch or ""
         # (What its earlier cards held back stays held: KOLONİ's commit never takes it.)
-        carried, secrets = self._held_before(branch)
+        carried, secrets = self._held_before(branch, project_id)
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))  # (never lowered)
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
@@ -434,7 +446,12 @@ class TakeInMixin:
             mode, project_id = conversation.permission_mode, conversation.project_id
             busy = session.get_one(Agent, ctx.agent_id).status not in AGENT_TERMINAL
         way = self._way_now(state, said)
-        copy.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
+        # (The card's own turn's secrets, and those of every turn at work now - the one take_in is
+        # called in, the one running beside the user's click.)
+        copy.secrets = lambda run_id=ctx.run_id: [
+            *self.given_spellings(run_id),
+            *self.given_spellings(),
+        ]
         unasked = not said.get("click")
         pr = await self._pr_now(copy) if way == "pull_request" else None  # (outside the lock)
         # (take_in leaves a steering file to the user at every level, as `waiting.held_why` does
@@ -452,6 +469,8 @@ class TakeInMixin:
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
                 copy, look, files, project_id
             )
+            if secret:  # (a secret is on the branch: its card is the user's from now on)
+                state["secrets"] = max(int(state.get("secrets") or 0), 1)
             moved = look["tip"] != state.get("tip")
             why = (
                 card_closed.MOVED.format(
@@ -781,10 +800,10 @@ class TakeInMixin:
             held = {one["path"]: one["note"] for one in merge.files if one["state"] == "refused"}
             kept = {**held, **(state.get("held") or {})}
         branch = copy.branch or ""
-        tip = await asyncio.to_thread(tip_now, copy.project, branch)
-        if tip is None and await asyncio.to_thread(branch_there, str(copy.project), branch):
-            raise git.Refused(f"git does not say where {branch} is now: nothing was discarded")
+        tip, known = await asyncio.to_thread(_tip_known, copy.project, branch)
         holds = await asyncio.to_thread(_unsaved_names, copy.root)  # (by name: never a count)
+        if not known or holds == ["?"]:  # ("cannot look" never matches "looked, the same")
+            raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
         if tip in (None, state.get("tip")) and (not holds or holds == state.get("unsaved_shown")):
             return None
         moved = tip not in (None, state.get("tip"))  # (before the card's tip is set anew)
@@ -1116,15 +1135,24 @@ def _of_commit(check: dict | None) -> dict | None:
 
 
 def tip_now(project: Path, branch: str) -> str | None:
-    """The commit a branch of KOLONİ's is at now; None where git does not say."""
+    """The commit a branch of KOLONİ's is at now; None where it is gone or git does not say."""
+    return _tip_known(project, branch)[0]
+
+
+def _tip_known(project: Path, branch: str) -> tuple[str | None, bool]:
+    """The commit a branch is at now, and whether git said: (None, True) only where git says it
+    is not there (`rev-parse --verify -q`: exit 1, nothing written) - any other failure is not
+    knowing, never "absent"."""
     try:
         exe, _folder = git.repository(project)
-        code, out, _said = git._in(
+        code, out, said = git._in(
             project, exe, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"
         )
     except (git.Refused, OSError):
-        return None
-    return out.decode("ascii", "replace").strip() if code == 0 else None
+        return None, False
+    if code == 0:
+        return out.decode("ascii", "replace").strip(), True
+    return None, code == 1 and not out.strip() and not said.strip()
 
 
 def _unsaved_names(tree: Path) -> list[str]:

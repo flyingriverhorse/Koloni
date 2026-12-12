@@ -718,3 +718,126 @@ def test_a_branch_moved_found_by_discard_is_not_run_on_this_tip_and_closed_to_ta
     again(client, cid, "merge it", wait_run)
     assert result_of(model, "tm") == WAITS.format(why=UNCHECKED.format(tests=NOT_ON_THIS_TIP))
     assert line(project_dir) == "two"
+
+
+# --- the fourth review (rev-d2c/r4) ------------------------------------------------------------
+LATE = "tok-late-made-up-7a11b2c3d4e5"
+
+
+def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """r4 x: project B's koloni/two, merged in 0.1.13's way, reset project A's held paths and
+    count; after a go-on with the held file moved, take_in MERGED the token into A's main."""
+    from pathlib import Path
+
+    from app.agent import take_in_gates
+    from app.agent.take_in_texts import HELD_THEIRS
+    from tests.test_take_in_scenarios import LINES, repository, set_settings
+
+    client, cid_a, _run, merge_a = secret_card(make_client, wait_run, project_dir)
+    model, tree = model_of(client), Path(merge_a["kept_in"])
+    two = project_dir.parent / "proj2"
+    two.mkdir()
+    (two / "lines.txt").write_bytes(LINES.encode())
+    repository(two)
+    spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s2"))
+    model.by_agent["Lead"] += [spawn, text("ok")]
+    model.by_agent["Coder"] += [step(edit("two", "TWO-b", id="eb")), text("done b")]
+    pid = client.post("/api/projects", json={"root_path": str(two)}).json()["id"]
+    set_settings(client, pid, finish_way="merge")
+    cid_b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(
+        f"/api/conversations/{cid_b}",
+        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+    )
+    monkeypatch.setattr(take_in_gates, "ON", False)  # (B's turn goes in 0.1.13's way)
+    snap = again(client, cid_b, "go", wait_run)
+    monkeypatch.setattr(take_in_gates, "ON", True)
+    assert [m["status"] for m in snap["merges"]] == ["applied"]
+    (tree / "cfg.txt").rename(tree / "settings.txt")
+    go_on = step(call("message_agent", {"to": "Coder", "message": "more"}, "m"))
+    model.by_agent["Lead"] += [go_on, text("ok")]
+    model.by_agent["Coder"] += [step(edit("three", "THREE-agent", id="e2")), text("done again")]
+    again(client, cid_a, "more", wait_run)
+    model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
+    again(client, cid_a, "take it in", wait_run)
+    assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1))
+    assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
+
+
+@pytest.mark.parametrize("how", ["take_in", "click"])
+def test_a_value_given_as_a_secret_in_a_later_turn_is_looked_for_in_the_step(
+    how, make_client, wait_run, project_dir
+):
+    """r4 e / e2: the step read only the card's own old turn's secrets."""
+    from tests.test_claim_scenarios import write
+
+    coder = [step(edit("two", "TWO-agent")), step(write("other.txt", f"x = {LATE}\n", "w2"))]
+    client, _pid, cid, run_id = branched(
+        make_client, project_dir, [text("waits")], coder=[*coder, text("done")]
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    runner, model, gate = client.app.state.runner, model_of(client), Gate()
+    lead = [gate.step(take(said="take it in", id="tk")), text("x")]
+    model.by_agent["Lead"] += lead if how == "take_in" else [gate.step(text("thinking"))]
+    run2 = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"][
+        "id"
+    ]
+    gate.wait_partial()
+    runner._secrets_given.setdefault(run2, {})["LATE"] = LATE  # (given in this later turn)
+    if how == "click":
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
+    gate.release()
+    wait_run(client, cid, run2, timeout=LONG)
+    if how == "take_in":
+        assert result_of(model, "tk").startswith(WAITS.split("{why}")[0])
+    assert LATE not in subprocess_out(project_dir, "log", "-p", "main")
+    assert card_state(client, merge["id"])["secrets"] >= 1
+
+
+def test_where_git_says_nothing_twice_discard_never_deletes(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """r4: two silent looks (`"?"`) matched each other and the second Discard deleted unseen."""
+    from app.agent import take_in_mixin
+
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    monkeypatch.setattr(take_in_mixin, "_unsaved_names", lambda _tree: ["?"])
+    for _ in (1, 2):
+        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
+    assert "koloni/two" in branches(project_dir)
+
+
+def test_a_refused_commit_at_its_end_is_kept_on_a_card_and_never_pushed(
+    monkeypatch, make_client, wait_run, repo, github
+):
+    """r4: a refusal of KOLONİ's commit fell to 0.1.13's turn-end way in, which at Full auto opens
+    a pull request with no click."""
+    from app.agent import AgentRunner
+    from app.agent import take_in_mixin as tim
+    from tests.test_dal_takim import gh_calls, on_branch, pushed_main
+
+    bare, log = github
+    real, armed = AgentRunner._commit_line, [1]
+
+    async def refused_once(self, *args, **more):
+        if armed:
+            armed.clear()
+            raise tim.git.Refused("made-up: index.lock exists")
+        return await real(self, *args, **more)
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused_once)
+    pushed_main(repo)
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        project={"finish_way": "pull_request"},
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    assert git(bare, "branch", "--list", "koloni/*") == ""
+    assert [m["status"] for m in snap["merges"]] == ["kept"]
