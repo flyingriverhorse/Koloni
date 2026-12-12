@@ -318,8 +318,18 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
  * 0.1.14: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
 function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
   for (const m of here(state.merges)) {
-    const open = m.status === 'pending' || (isKept(m) && !m.decided_at)
-    wait(m.agent_id, m.created_at, m.decided_at, open, you, 'changes to take in', true, m.id)
+    // (A kept card's decided_at is when it was kept; it is taken in or discarded later.)
+    const kept = isKept(m)
+    wait(
+      m.agent_id,
+      m.created_at,
+      kept ? null : m.decided_at,
+      kept || m.status === 'pending',
+      you,
+      'changes to take in',
+      true,
+      m.id,
+    )
   }
   for (const w of here(state.webRequests))
     wait(
