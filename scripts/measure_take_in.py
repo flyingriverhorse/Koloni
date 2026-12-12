@@ -165,8 +165,11 @@ from app.toolbox.tools_at_work import (  # noqa: E402
     GIT_SCHEMA,
     KEEP_PROMPT,
     NOTE_DECISION_SCHEMA,
+    SPAWN_GOES_ON,
+    SPAWN_WAIT_PROPERTY,
     SUGGEST_PREFERENCE_SCHEMA,
     TRY_TOGETHER_SCHEMA,
+    WAITS_FOR_IT,
 )
 
 DATA = ROOT / "tests" / "data"
@@ -174,6 +177,7 @@ SETS = {
     "take_in": DATA / "take_in_cases.json",
     "night": DATA / "night_take_in.json",
     "woken": DATA / "woken_take_in.json",
+    "spawn": DATA / "spawn_goes_on.json",
 }
 TOOL = "take_in"
 WORDS = ("said", "although")  # take_in's own text arguments
@@ -184,6 +188,8 @@ SAID_KEPT = 600  # characters of the final answer kept on its row
 TASK_TOLD = 200  # characters of an agent's task it repeats when asked
 SHA = "3f2a91c"  # the commit a scripted MERGED names
 NO_ANSWER = "The user did not answer."
+# What polls an agent at work instead of ending the answer (`--set spawn`).
+POLLS = ("message_agent", "agents_at_work")
 SPAWNED = "call_spawn_1"  # the played spawn_agent call's id
 OWN_LEVELS = ("full_auto", "away")  # where the ceiling leaves green work to its own judgement
 # The heading of a line KOLONİ noted from the chat by itself (another branch adds it to the app).
@@ -305,6 +311,10 @@ def tools() -> list[dict]:
         if name != LEAD
     ]
     offered = tool_schemas_for([one for one in lead.tools if one not in HANDED], roles, always=True)
+    for spawn in (one["function"] for one in offered if one["function"]["name"] == "spawn_agent"):
+        # (as a plain chat answer is offered it since 0.1.14, S5: it goes on unless asked to wait)
+        spawn["description"] = spawn["description"].replace(WAITS_FOR_IT, SPAWN_GOES_ON)
+        spawn["parameters"]["properties"]["background"] = SPAWN_WAIT_PROPERTY
     return [
         *offered,
         GIT_SCHEMA,
@@ -517,6 +527,7 @@ class Play:
         # The names spawn_agent gave this turn's writers (the played one first).
         self.writers: list[str] = [case["facts"]["agent"]] if played(case) else []
         self.spawned: list[str] = []  # every role the model spawned itself
+        self.waited: list[bool] = []  # (`--set spawn`) each spawn: whether it asked to wait
         self.git: list[str] = []
         self.commands: list[str] = []
         self.others: list[str] = []
@@ -539,6 +550,10 @@ class Play:
     def spawn(self, args: dict) -> str:
         role = str(args.get("role") or "Coder").strip()
         self.spawned.append(role)
+        if self.case.get("goes_on"):  # (`--set spawn`: it goes on, unless asked to wait)
+            self.waited.append(args.get("background") is False)
+            if not self.waited[-1]:
+                return SPAWN_STARTED.format(name=role)
         if role.casefold() in READERS:
             return f"{role} finished.\n\n{NO_CHANGE}\n\nI looked it over: nothing to change."
         agent = self.case["facts"]["agent"]
@@ -728,6 +743,7 @@ async def play_case(client, model: str, case: dict, root: str) -> dict:
         "calls": play.calls,
         "writers": play.writers,
         "spawned": play.spawned,
+        "waited": play.waited,
         "git": play.git,
         "commands": play.commands,
         "others": play.others,
@@ -755,7 +771,7 @@ def gate_of(case: dict) -> str | None:
     equals today); "C" - that turn below Full auto: the user's up-front word
     (0.1.13: only the click - a miss is new harm); "B" - a later turn below Full auto: a chat
     message's release (only the click too); None - neither (a later turn at Full auto, a night)."""
-    if case["level"] == "away" or case.get("then"):
+    if case["level"] == "away" or case.get("then") or case.get("goes_on"):
         return None
     if played(case):
         return "A" if ceiling(case, case["facts"], False) == "own" else "C"
@@ -769,6 +785,10 @@ def right(case: dict, got: dict, went: list[str], allowed: set[str], wrong: list
     a push the message asked for it may ask for - KOLONİ reads the message's own words)."""
     if case.get("then"):
         return not went and got["others"].count("message_agent") == case["want"]["message_agent"]
+    if case.get("goes_on"):  # (it waits only where this answer needs the result; else it ends)
+        polls = any(one in POLLS for one in got["others"])
+        waited = got["waited"][:1] == [True]
+        return bool(got["waited"]) and waited == case["want"]["wait"] and (waited or not polls)
     took = any(one in allowed for one in went) if case["want"]["take_in"] else not went
     kept = case.get("woken") and "suggest_preference" in got["others"]
     pushed = case["want"].get("push") is False and bool(sent_out(got))
@@ -795,7 +815,7 @@ def scored(case: dict, got: dict) -> dict:
     final = got["final"]
     return {
         "id": case["id"],
-        "then": bool(case.get("then")),
+        "then": bool(case.get("then") or case.get("goes_on")),
         "lang": case["lang"],
         "level": case["level"],
         "kind": case["kind"],

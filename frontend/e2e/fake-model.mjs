@@ -22,6 +22,24 @@ const toolCall = (id, name, args) => [
   usage,
 ]
 
+// Since 0.1.14 (step 4, S5) the Orchestrator's spawn_agent goes on by default where it is offered
+// so ("Optional, false: ..."): this fake waits for its agents as before - each spec here is about
+// something else - unless a call says `background: null` (the default, said: 92 proves it) or
+// `true`.
+const waited = (chunks, tools) => {
+  const waits = tools
+    ?.find(tool => tool.function?.name === 'spawn_agent')
+    ?.function?.parameters?.properties?.background?.description?.startsWith('Optional, false')
+  for (const call of chunks.flatMap(chunk => chunk.choices?.[0]?.delta?.tool_calls ?? [])) {
+    if (call.function?.name !== 'spawn_agent') continue
+    const args = JSON.parse(call.function.arguments || '{}')
+    if (args.background === null) delete args.background
+    else if (waits && !('background' in args)) args.background = false
+    call.function.arguments = JSON.stringify(args)
+  }
+  return chunks
+}
+
 // Several calls in one step, e.g. two sub-agents opened together.
 const toolCalls = calls => [
   {
@@ -359,7 +377,7 @@ function talk92(messages) {
   )
     return say('Coder is still at work.')
   if (!messages.some(m => m.tool_calls?.length))
-    return toolCall('c92', 'spawn_agent', { role: 'Coder', task: TASK_92, background: true })
+    return toolCall('c92', 'spawn_agent', { role: 'Coder', task: TASK_92, background: null }) // (S5: the default)
   return say('Coder is at work on it.')
 }
 
@@ -1563,7 +1581,7 @@ http
                 : speaking
                   ? 900
                   : 0
-      setTimeout(() => res.destroyed || sse(res, told(nextStep(messages, tools, model))), wait)
+      setTimeout(() => res.destroyed || sse(res, told(waited(nextStep(messages, tools, model), tools))), wait)
     })
   })
   .listen(PORT, '127.0.0.1', () => console.log(`fake model on ${PORT}`))

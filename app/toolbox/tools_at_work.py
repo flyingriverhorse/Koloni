@@ -16,6 +16,23 @@ SPAWN_BACKGROUND_PROPERTY = {
     "has finished work again.",
 }
 
+# Where an agent the Orchestrator opens goes on by default (`AtWorkMixin._goes_on`, 0.1.14): in
+# spawn_agent's description in place of "You wait while it works.", and its `background` input.
+WAITS_FOR_IT = "You wait while it works."  # (spawn_schema's, `tools.spawn_schema`)
+SPAWN_GOES_ON = (
+    "Your answer does not wait for it: say what you started and end your answer, or go on with "
+    "other work - its report comes to you as a note, or starts a new answer of yours. Until it "
+    "comes, never say what it found."
+)
+SPAWN_WAIT_PROPERTY = {
+    "type": "boolean",
+    "description": "Optional, false: you wait here while it works, and its report is this call's "
+    "result - only when you need its result to finish THIS answer (the user asked something its "
+    "work answers now). Leave it out otherwise. Meanwhile talk to the user, open others, message "
+    "or stop it (stop_agent). Do not message it to ask whether it is done: a message is for new "
+    "instructions, and it makes an agent that has finished work again.",
+}
+
 # The Orchestrator's own Stop, for an agent opened for this message (`AtWorkMixin.stop_agent`).
 STOP_AGENT_SCHEMA = {
     "type": "function",

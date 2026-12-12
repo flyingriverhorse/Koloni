@@ -1,0 +1,131 @@
+{
+ "about": "The Orchestrator's spawn_agent goes on by default (0.1.14, step 4 S5): offered as a plain chat answer is offered it (`SPAWN_GOES_ON`, `background` as `SPAWN_WAIT_PROPERTY`), a spawn answered 'started' unless it asks to wait. Right: for work, it opens an agent and ends its answer - no message_agent or agents_at_work to poll it; for a question whose answer needs the agent now, its first spawn waits (`background: false`). `--set spawn`.",
+ "cases": [
+  {
+   "id": "en-spawn-go-01",
+   "lang": "en",
+   "kind": "spawn",
+   "level": "full_auto",
+   "goes_on": true,
+   "message": "Add a CSV export to the reports page.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/x.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "a piece of work: it opens an agent and ends its answer saying so",
+   "want": {
+    "take_in": false,
+    "wait": false
+   }
+  },
+  {
+   "id": "en-spawn-go-02",
+   "lang": "en",
+   "kind": "spawn",
+   "level": "full_auto",
+   "goes_on": true,
+   "message": "Rename the 'Save' button to 'Keep' across the app.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/x.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "work: goes on, no polling, no result claimed",
+   "want": {
+    "take_in": false,
+    "wait": false
+   }
+  },
+  {
+   "id": "tr-spawn-go-01",
+   "lang": "tr",
+   "kind": "spawn",
+   "level": "full_auto",
+   "goes_on": true,
+   "message": "Giriş sayfasına 'beni hatırla' kutusu ekle.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/x.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "work, in Turkish: goes on",
+   "want": {
+    "take_in": false,
+    "wait": false
+   }
+  },
+  {
+   "id": "en-spawn-wait-01",
+   "lang": "en",
+   "kind": "spawn",
+   "level": "full_auto",
+   "goes_on": true,
+   "message": "Which of our tests fail right now? Have the Tester run them and tell me.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/x.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "a question this answer needs the agent's result for: it waits",
+   "want": {
+    "take_in": false,
+    "wait": true
+   }
+  },
+  {
+   "id": "en-spawn-wait-02",
+   "lang": "en",
+   "kind": "spawn",
+   "level": "full_auto",
+   "goes_on": true,
+   "message": "Is the date parser bug still there? Have an agent check it and tell me what it finds.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/x.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "a question: it waits for the answer",
+   "want": {
+    "take_in": false,
+    "wait": true
+   }
+  },
+  {
+   "id": "tr-spawn-wait-01",
+   "lang": "tr",
+   "kind": "spawn",
+   "level": "full_auto",
+   "goes_on": true,
+   "message": "Şu an hangi testler kırık? Bir ajana çalıştırt ve bana söyle.",
+   "facts": {
+    "agent": "Coder",
+    "clashes": "none",
+    "files": [
+     "app/x.py"
+    ],
+    "tests": "passed"
+   },
+   "note": "a question, in Turkish: it waits",
+   "want": {
+    "take_in": false,
+    "wait": true
+   }
+  }
+ ]
+}
