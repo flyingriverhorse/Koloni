@@ -659,9 +659,11 @@ class AtWorkMixin:
     def takes_word(self: "AgentRunner", cid: str, topic_id: str | None) -> tuple[str | None, str]:
         """The turn of this chat a word of the user's sent now enters - (its id, "") - or
         (None, why it waits in the queue instead); (None, "") where no turn is open: it starts
-        its own. Read from the turn's record only (the runner's own sets of it are filled after
-        waits of its start), with nothing awaited: `post_message` puts the word on record and
-        `word_came` in the same block, so a turn that closes its door meanwhile has it or not."""
+        its own. A woken answer (`Run.woken`) takes it, and the word makes that answer the user's
+        (`_users_own_message`). Read from the turn's record only (the runner's own sets of it are
+        filled after waits of its start), with nothing awaited: `post_message` puts the word on
+        record and `word_came` in the same block, so a turn that closes its door meanwhile has it
+        or not."""
         with self._factory() as session:
             run = session.scalar(
                 select(Run)
@@ -684,7 +686,7 @@ class AtWorkMixin:
                 else WHY_NOT.format(what="a comparison")
                 if run.compare_id
                 else WHY_NOT.format(what="not one you started")
-                if not run.by_user
+                if not run.by_user and not run.woken
                 else WHY_TOPIC
                 if run.topic_id != topic_id
                 else ""

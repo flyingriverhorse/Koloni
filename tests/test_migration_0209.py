@@ -20,7 +20,6 @@ from app.db.models import (
     Conversation,
     ConversationTeam,
     Recipe,
-    Run,
     Team,
 )
 from app.teams.recipes import KEPT, READY
@@ -78,6 +77,18 @@ def _chat(session, teams: list | None = None) -> tuple[str, Conversation]:
     return project_id, chat
 
 
+def _turn(session, chat: Conversation, teams: list) -> None:
+    """A turn's record - by SQL, as `_chat` writes its project: its model has columns added after
+    0209 (0222's `woken`) this database has not."""
+    session.execute(
+        text(
+            "INSERT INTO runs (id, conversation_id, status, created_at, teams)"
+            " VALUES (:id, :chat, 'completed', CURRENT_TIMESTAMP, :teams)"
+        ),
+        {"id": f"r-{chat.id}", "chat": chat.id, "teams": json.dumps(teams)},
+    )
+
+
 def _team(session) -> Team:
     team = Team(name="Mine")
     session.add(team)
@@ -111,7 +122,7 @@ def _every_kind(session, _ids):
     session.add(
         ConversationTeam(conversation_id=chat.id, team_id=team.id, picked_by="lead", position=0)
     )
-    session.add(Run(conversation_id=chat.id, teams=[]))
+    _turn(session, chat, [])
     session.add(AwayRun(project_id=project_id, conversation_id=chat.id, run_id="r", jobs=[]))
 
 
@@ -213,13 +224,13 @@ def _chat_row_ran_by_name(session, _ids):
 def _turns_record(session, ids):
     _project, chat = _chat(session)
     row = {"team_id": "t", "recipe_id": ids["Review only"], "picked_by": "user", "why": None}
-    session.add(Run(conversation_id=chat.id, teams=[row]))
+    _turn(session, chat, [row])
 
 
 def _turns_record_by_name(session, _ids):
     _project, chat = _chat(session)
     row = {"team_id": "t", "recipe_id": None, "state": {"recipe": "Review only"}}
-    session.add(Run(conversation_id=chat.id, teams=[row]))
+    _turn(session, chat, [row])
 
 
 def _new_chats(session, ids):

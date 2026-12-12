@@ -25,7 +25,8 @@ from app.agent.cards import (
     needs_full_auto,
     sandbox_denied,
 )
-from app.agent.ctx import TERMINAL, Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
+from app.agent.chain import busy_runs
+from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts, _put_back
 from app.agent.not_done_mixin import UNDER_A_CLIS_OWN
 from app.agent.summary import compact_at
@@ -645,7 +646,7 @@ class NativeMixin:
         busy = select(Run.topic_id).where(
             Run.conversation_id == run.conversation_id,
             Run.id != run.id,
-            Run.status.not_in(TERMINAL),
+            busy_runs(),
             Run.topic_id.is_not(None),
         )
         with self._factory() as session:

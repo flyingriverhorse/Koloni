@@ -581,6 +581,8 @@ class RunOut(Out):
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
+    # Started by its agents' reports, with no message of the user's (`Run.woken`).
+    woken: bool = False
     # The chat's teams as this turn left them; None: no team ran, or from before this was kept.
     teams: list[ChatTeamOut] | None = None
 

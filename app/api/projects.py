@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import announce, branch_held
-from app.agent.ctx import TERMINAL
+from app.agent.chain import busy_runs
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
 from app.checked import test_found
@@ -194,7 +194,7 @@ def make_git_start(project_id: str, request: Request, session: Session = Depends
     if session.scalar(
         select(Run.id)
         .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(Conversation.project_id == project.id, Run.status.not_in(TERMINAL))
+        .where(Conversation.project_id == project.id, busy_runs())
         .limit(1)
     ):
         raise HTTPException(409, "a turn of the project is running — wait for it to end")

@@ -13,6 +13,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
+from app.agent.chain import busy_runs
 from app.api.deps import (
     from_own_page,
     get_session,
@@ -564,9 +565,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
     if to is not None and new is None:
         raise HTTPException(404, "project not found")
     cid = conversation.id
-    busy = session.scalar(
-        select(Run.id).where(Run.conversation_id == cid, Run.status.not_in(TERMINAL)).limit(1)
-    )
+    busy = session.scalar(select(Run.id).where(Run.conversation_id == cid, busy_runs()).limit(1))
     if busy or request.app.state.runner.commands.live_outputs(cid):
         raise HTTPException(
             409, "this chat is at work: change its folder once its turn and commands are over"
@@ -670,7 +669,7 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
-    if session.scalar(runs.where(Run.status.not_in(TERMINAL)).limit(1)):
+    if session.scalar(runs.where(busy_runs()).limit(1)):
         return "a turn of it is at work or waits to start"
     if _copy_waits(session, runs):
         return "it has changes that are still yours to take in or discard"
@@ -874,11 +873,7 @@ def _no_page_turn_open(
     # Open: on record so, or its task in the runner not done (its row may say it is over
     # first). Not held: the Scout's proposals after a turn's end - they only add to To-do.
     on_record = set(
-        session.scalars(
-            select(Run.id).where(
-                Run.conversation_id == conversation.id, Run.status.not_in(TERMINAL)
-            )
-        )
+        session.scalars(select(Run.id).where(Run.conversation_id == conversation.id, busy_runs()))
     )
     held = [run_id for run_id in mine if run_id in on_record or runner.is_active(run_id)]
     for run_id in set(mine) - set(held):

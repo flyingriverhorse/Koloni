@@ -263,13 +263,14 @@ class Run(Base):
     # names is opened though it is off or out of the team. Not a trigger's, a plan's, a
     # task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Its agents' reports started it, no message: part of the message before it (`app.agent.chain`).
+    woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A plan turn: set from the conversation's plan_first as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # What it planned: {text, status: proposed|approved|rejected, model_id, strongest, why}.
     # None until a plan turn has written one.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # One side of a comparison: the same message, on a model of the user's choosing,
-    # in a working copy of its own. None for every other turn.
+    # One side of a comparison (the same message on a model the user chose, in its own copy).
     compare_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # Each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
     # the chat's teams, or the row run again, does not redraw the turn. None: no team ran.
@@ -277,8 +278,7 @@ class Run(Base):
     # The Scout's request after the turn, as it went: no longer read or written since 0.1.14
     # (that request is gone; no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # The To-do task this turn works on; None for any other turn. Not a key, as a
-    # task's `conversation_id` is not.
+    # The To-do task this turn works on (None: any other); not a key, as a task's chat is not.
     task_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
 
 

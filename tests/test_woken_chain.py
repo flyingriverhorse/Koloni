@@ -1,0 +1,278 @@
+"""A message's chain (`app.agent.chain`): the turn of the user's own message and the answers its
+agents' reports wake after it (`Run.woken`) count together for the token limit, the roles the message
+names and the clause take_in reads - and a woken answer is never the user's own word for a push. Any
+other turn is its own chain. What is at work (`busy_runs`) counts an agent still at work after its
+answer. Rows are written by hand: no agent outlives its answer yet."""
+
+import asyncio
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import func, select
+
+from app.agent import AgentRunner, take_in_gates
+from app.agent.away_mixin import branch_held
+from app.agent.chain import busy_runs, chain_of
+from app.agent.ctx import Ctx
+from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED, words_of_the_turn
+from app.agent.take_in_texts import MAY_IF_ASKED, MAY_IF_SAID
+from app.agent.words import WHY_NOT
+from app.api.conversations import LEVEL_NAMES, _kept_from_deleting, _users_own_message
+from app.db.models import Agent, Conversation, Merge, Message, Project, Run, new_chat, now
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)  # (off by default: `tests/conftest`)
+
+
+def _chat(session, project=None):
+    chat = new_chat(session, project)
+    session.add(chat)
+    session.flush()
+    return chat.id
+
+
+def _turns(session, cid, kinds, at=None):
+    """Turns of chat `cid`, one a kind - "you" (`by_user`, with its message), "woken", "todo" -
+    all written at the same moment where `at` is given: their order is the order they are added."""
+    ids = []
+    for kind in kinds:
+        run = Run(
+            conversation_id=cid,
+            status="completed",
+            by_user=kind == "you",
+            woken=kind == "woken",
+            task_id="t" if kind == "todo" else None,
+            **({"created_at": at} if at else {}),
+        )
+        session.add(run)
+        session.flush()
+        if kind == "you":
+            session.add(Message(conversation_id=cid, run_id=run.id, role="user", content="go"))
+        ids.append(run.id)
+    session.flush()
+    return ids
+
+
+def _agent(session, run_id, spent=0, status="completed", name="Coder", depth=1):
+    agent = Agent(
+        run_id=run_id,
+        name=name,
+        role_name="Coder",
+        tools=[],
+        depth=depth,
+        status=status,
+        input_tokens_total=spent,
+        output_tokens=0,
+    )
+    session.add(agent)
+    session.flush()
+    return agent
+
+
+def _lead(run_id, cid):
+    """The Orchestrator of a turn, in a folder (take_in is offered only there)."""
+    return Ctx(
+        run_id=run_id, cid=cid, root=".", agent_id="lead", role="Orchestrator", tools=(), depth=0
+    )
+
+
+def test_chain_starts_at_the_newest_message_of_yours(client):
+    with client.app.state.session_factory() as session:
+        cid, other = _chat(session), _chat(session)
+        at = now()  # (one moment for all: the order is the rows')
+        lone, a, w1, todo, w2 = _turns(session, cid, ["woken", "you", "woken", "todo", "woken"], at)
+        (elsewhere,) = _turns(session, other, ["woken"], at)  # (another chat's, in between)
+        b, w3 = _turns(session, cid, ["you", "woken"], at)
+        assert chain_of(session, a) == [a, w1, w2]
+        assert chain_of(session, w2) == chain_of(session, w1) == [a, w1, w2]
+        assert chain_of(session, b) == chain_of(session, w3) == [b, w3]
+        # Any other turn, a woken one with no message of yours before it, another chat's: alone.
+        assert chain_of(session, todo) == [todo]
+        assert chain_of(session, lone) == [lone]
+        assert chain_of(session, elsewhere) == [elsewhere]
+        assert chain_of(session, "gone") == ["gone"]
+
+
+def test_token_limit_counts_the_whole_chain(client):
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1, todo, b = _turns(session, cid, ["you", "woken", "todo", "you"])
+        for run_id, spent in ((a, 100), (w1, 20), (todo, 5), (b, 7)):
+            _agent(session, run_id, spent)
+        assert AgentRunner._turn_spent(session, a)[0] == 120
+        assert AgentRunner._turn_spent(session, w1)[0] == 120
+        # A To-do task's turn counts itself, as before; a later message starts its own count.
+        assert AgentRunner._turn_spent(session, todo)[0] == 5
+        assert AgentRunner._turn_spent(session, b)[0] == 7
+
+
+def _waiting_piece(session, run_id):
+    """A piece of `run_id`'s Coder, kept for the Orchestrator's take_in; its tests said none."""
+    agent = _agent(session, run_id)
+    agent.task = "the CSV export"
+    session.add(
+        Merge(
+            run_id=run_id,
+            agent_id=agent.id,
+            status="interrupted",
+            files=[],
+            kept_in="kept",
+            taken={"waits": True},
+        )
+    )
+    session.flush()
+
+
+def test_take_in_in_a_woken_answer_reads_the_message_clause(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1, w2 = _turns(session, cid, ["you", "woken", "woken"])
+        (todo,) = _turns(session, cid, ["todo"])
+        _waiting_piece(session, a)
+        session.commit()
+        assert runner._takes_in(w2) is True
+        assert runner._takes_in(todo) is False
+        listed = runner._waiting_told(session, _lead(w2, cid))
+    said = MAY_IF_SAID.format(level=LEVEL_NAMES["ask"])
+    assert said in listed and MAY_IF_ASKED not in listed, listed
+
+
+def test_a_later_message_makes_an_earlier_piece_a_later_turns(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, _w1 = _turns(session, cid, ["you", "woken"])
+        _waiting_piece(session, a)
+        b, w2 = _turns(session, cid, ["you", "woken"])
+        session.commit()
+        for run_id in (b, w2):
+            listed = runner._waiting_told(session, _lead(run_id, cid))
+            assert MAY_IF_ASKED in listed, listed
+
+
+def test_a_woken_answer_with_no_message_before_it_takes_nothing_in(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        (lone,) = _turns(session, cid, ["woken"])
+        session.commit()
+    assert runner._takes_in(lone) is False
+
+
+def test_send_now_enters_a_woken_answer(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        (w1,) = _turns(session, cid, ["woken"])
+        session.get_one(Run, w1).status = "running"
+        todo_chat = _chat(session)
+        (todo,) = _turns(session, todo_chat, ["todo"])
+        session.get_one(Run, todo).status = "running"
+        session.commit()
+
+    class Running:
+        def done(self):
+            return False
+
+    runner._tasks[w1] = runner._tasks[todo] = Running()
+    try:
+        assert runner.takes_word(cid, None) == (w1, "")
+        assert runner.takes_word(todo_chat, None) == (
+            None,
+            WHY_NOT.format(what="a To-do task's turn"),
+        )
+    finally:
+        runner._tasks.pop(w1)
+        runner._tasks.pop(todo)
+
+
+def test_send_now_makes_the_woken_answer_yours(client):
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1 = _turns(session, cid, ["you", "woken"])
+        conversation = session.get_one(Conversation, cid)
+        woken = session.get_one(Run, w1)
+        _users_own_message(None, conversation, woken, "and the tests", own=False)
+        assert woken.by_user is False  # (a request that says nothing of where it is from)
+        _users_own_message(None, conversation, woken, "and the tests", own=True)
+        session.flush()
+        assert woken.by_user is True
+        # Yours now: a chain of its own; the message before it counts without it.
+        assert chain_of(session, w1) == [w1]
+        assert chain_of(session, a) == [a]
+
+
+def test_a_woken_answer_gives_no_push_leave(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1 = _turns(session, cid, ["you", "woken"])
+        session.add(
+            Message(conversation_id=cid, run_id=a, role="user", content="Push it to origin.")
+        )
+        session.commit()
+        assert words_of_the_turn(session, w1) == []  # (no words of its own)
+    left = asyncio.run(runner._push_leave(_lead(w1, cid), {}))
+    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), "")
+
+
+def test_a_todo_turn_is_its_own_chain(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, todo, w1 = _turns(session, cid, ["you", "todo", "woken"])
+        assert chain_of(session, todo) == [todo]
+        assert chain_of(session, a) == [a, w1]
+        session.commit()
+    assert runner._takes_in(todo) is False
+
+
+def test_named_role_opens_from_the_chains_message(client):
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1 = _turns(session, cid, ["you", "woken"])
+        session.query(Message).filter(Message.run_id == a).one().content = "let the Tester check it"
+        (todo,) = _turns(session, cid, ["todo"])
+        session.add(
+            Message(
+                conversation_id=cid, run_id=todo, role="user", content="let the Tester check it"
+            )
+        )
+        lone_chat = _chat(session)
+        (lone,) = _turns(session, lone_chat, ["woken"])
+        session.flush()
+        assert "tester" in AgentRunner._named(session, a)
+        assert "tester" in AgentRunner._named(session, w1)
+        assert AgentRunner._named(session, todo) == frozenset()  # (not your message)
+        assert AgentRunner._named(session, lone) == frozenset()
+
+
+def test_busy_counts_an_agent_at_work_after_its_answer(client):
+    factory = client.app.state.session_factory
+    with factory() as session:
+        project = Project(name="p", root_path=str(client.app.state.settings.runtime_root))
+        session.add(project)
+        session.flush()
+        cid = _chat(session, project)
+        (a,) = _turns(session, cid, ["you"])
+        session.get_one(Run, a).ended_at = now() - timedelta(seconds=1)
+        coder = _agent(session, a, status="running")
+        conversation = session.get_one(Conversation, cid)
+        conversation.archived_at = now()
+        session.commit()
+        busy = select(func.count()).select_from(Run).where(busy_runs())
+        assert session.scalar(busy) == 1
+        assert branch_held(session, project.id) is not None
+        assert (
+            _kept_from_deleting(session, conversation)
+            == "a turn of it is at work or waits to start"
+        )
+        assert client.get("/api/hold").json()["running"] == 1
+        coder.status = "completed"
+        session.commit()
+        assert session.scalar(busy) == 0
+        assert branch_held(session, project.id) is None
+        assert client.get("/api/hold").json()["running"] == 0

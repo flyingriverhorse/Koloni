@@ -16,7 +16,8 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.agent.away_branch_mixin import AwayBranchMixin
-from app.agent.ctx import TERMINAL, Ctx, announce, to_its_end
+from app.agent.chain import busy_runs
+from app.agent.ctx import Ctx, announce, to_its_end
 from app.agent.risk_judge_mixin import (
     _agents,
     _digest,
@@ -90,7 +91,7 @@ def branch_held(
         .join(Conversation, Conversation.id == Run.conversation_id)
         .where(Conversation.project_id == project_id)
     )
-    busy = runs.where(Run.status.not_in(TERMINAL), Run.id != (but_run or ""))
+    busy = runs.where(busy_runs(), Run.id != (but_run or ""))
     whose_work = Agent.run_id.in_(busy)
     if copies:
         whose_work = or_(
