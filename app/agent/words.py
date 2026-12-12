@@ -261,6 +261,16 @@ PROOF_LEAD = (
     "security-touching change read by a Reviewer. Do not run the whole test suite yourself at "
     "the end; its result comes to you."
 )
+# S2 (0.1.14, step 5): what the Orchestrator of a plain chat answer is told in its place - KOLONİ
+# runs nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the
+# main test runs last, as we do here; the model has to know that").
+CHECKS_YOURS = (
+    "Each agent that changes code runs the tests of its own change and reports what ran and the "
+    "counts. When the work is together - taken in, nothing at work - call run_checks once on the "
+    "whole project before you say it is done. Say plainly what ran, what failed and what was not "
+    "run; a test that fails is yours to judge: fix it, send it back, or tell the user. KOLONİ runs "
+    "nothing at your answer's end."
+)
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.
 RUN_CHECKS_LEAD = (

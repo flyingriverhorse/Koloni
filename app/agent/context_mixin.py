@@ -90,6 +90,8 @@ not do. The same goes for a command the user declined to run.
 
 Use run_command to run tests and builds and check your work. {where} A non-zero exit
 code is information, not a tool failure: read the output and act on it.
+Before you report a change, run the tests that cover it and give their counts (passed / failed);
+say which you did not run.
 When you are done, say briefly what you did and what you did not verify."""
 # In its place in a plain chat, which has no folder.
 PLAIN_PROMPT = (
@@ -1488,8 +1490,12 @@ class ContextMixin:
             system += "\n\n" + notes
         if told := self._map_told(ctx):
             system += "\n\n" + told
-        if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + self._proof_lead(ctx)  # (what the end gate checks)
+        if (
+            not (ctx.answering or ctx.discussion)
+            and self._checks_told(session, ctx)
+            and (lead := self._proof_lead(ctx))
+        ):
+            system += "\n\n" + lead  # (what the checks are, and whose)
         return system
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:

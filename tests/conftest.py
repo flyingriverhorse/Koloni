@@ -420,8 +420,22 @@ def _no_first_commit(monkeypatch):
     monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
+# 0.1.14 step 5 (S2): a plain chat answer's end runs nothing by itself (`proof_mixin.AT_ANSWER_END`
+# off). The suite's older modules pin the end check of 0.1.13 at every answer - the holdouts
+# (recipe, To-do, story, ☾ Away, a plan's work) keep it, and those tests read as theirs: on there,
+# off (as the app ships) in these.
+ANSWER_END_FREE = ("test_checks_on_asking_scenarios",)
+
+
+def _end_at_answers(monkeypatch):
+    from app.agent import proof_mixin
+
+    monkeypatch.setattr(proof_mixin, "AT_ANSWER_END", True)
+
+
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
+    (ANSWER_END_FREE, _end_at_answers),
     (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),
