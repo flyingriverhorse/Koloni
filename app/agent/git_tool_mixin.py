@@ -163,7 +163,9 @@ def _texts(seen: dict) -> str:
     return "\n".join(said)
 
 
-def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[str]:
+def _secret_in_push(
+    root: Path, to: dict, held: set[str] | None = None, tip: str = "HEAD"
+) -> list[str]:
     """The secrets by their names in what a push would send: the files its commits touch that
     the remote has not. `held`: the commits the remote itself says it holds that are here
     (`git.remote_held`, asked once the push may go); what none of them holds is read. With
@@ -171,16 +173,17 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
     remote-tracking refs (`<remote>/<to>..HEAD`; for a branch not there yet as git knows it, one
     to publish or a first push to the remote, what no branch of that remote holds). Those refs
     are files anything in the repository may write: only the remote's own word lets a push go.
-    `git.Refused` where git cannot list what the push would send."""
+    `tip`: what is sent (a pinned push's commit). `git.Refused` where git cannot list what the
+    push would send."""
     exe, _folder = git.repository(root)
     ref = f"refs/remotes/{to['remote']}/{to['to']}"
     known = held is None and git._in(root, exe, "rev-parse", "-q", "--verify", ref)[0] == 0
     since = (
-        ["HEAD", "--stdin"]
+        [tip, "--stdin"]
         if held is not None
-        else [f"{ref}..HEAD"]
+        else [f"{ref}..{tip}"]
         if known and not to["publish"]
-        else ["HEAD", "--not", f"--remotes={to['remote']}"]
+        else [tip, "--not", f"--remotes={to['remote']}"]
     )
     # (`-c`: of a merge, the files its own commit changed from every parent - one it added by
     # itself, a secret taken along while it was resolved; without it a merge shows no file)
@@ -206,6 +209,21 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
     names = {name for name in out.decode("utf-8", "surrogateescape").split("\0") if name}
     return sorted(name for name in names if is_secret(name))
+
+
+def _looked_again(root: Path, to: dict, tip: str = "HEAD") -> None:
+    """The push's last look, at both doors of the git tool (its own push, a pinned one): what it
+    sends checked for a secret by its name against what the remote itself says it holds, not the
+    repository's refs of it (`git.remote_held`) - Refused for one; where the remote holds commits
+    not fetched here, what it sends cannot be told from those (`FETCH_FIRST`)."""
+    listed, here = git.remote_held(root, to["remote"])
+    if secret := _secret_in_push(root, to, here, tip):
+        if listed - here:
+            raise git.Refused(FETCH_FIRST)
+        raise git.Refused(
+            f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]})"
+            f": {THE_USERS}"
+        )
 
 
 FETCH_FIRST = (
@@ -346,11 +364,15 @@ class GitToolMixin:
         """The pinned push a command's record lets run (`push_judge.pinned`: both keys held), as
         the git tool's run; None for any other."""
         with self._factory() as session:
-            pin = push_judge.pinned(session.get_one(Command, command_id).judged)
-        if pin is None:
+            judged = session.get_one(Command, command_id).judged
+        if (pin := push_judge.pinned(judged)) is None:
             return None
+        seen = judged["push"]
+        to = {"remote": seen.get("remote") or "origin", "to": seen["to"], "publish": False}
 
         def push() -> str:
+            # (the same last look the git tool's own push takes, of the very commit pinned)
+            _looked_again(root, to, seen.get("sends") or seen["tip"])
             code, said = push_judge.run_pinned(root, pin)
             if code:
                 raise git.Refused(f"git push failed: {said}")
@@ -697,16 +719,7 @@ class GitToolMixin:
             # card waited sends nothing - and what it would send is looked at again)
             if git.target(root) != to or self._git_head(root) != head:
                 raise git.Refused(MOVED)
-            # (against what the remote itself says it holds, not the repository's refs of it - and
-            # where it holds commits not fetched here, what it sends cannot be told from those)
-            listed, here = git.remote_held(root, to["remote"])
-            if secret := _secret_in_push(root, to, here):
-                if listed - here:
-                    raise git.Refused(FETCH_FIRST)
-                raise git.Refused(
-                    f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]})"
-                    f": {THE_USERS}"
-                )
+            _looked_again(root, to)
             return git.push(root, publish) or "Pushed."
 
         words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]

@@ -1049,7 +1049,10 @@ keeps the card:
   `.git/hooks` or in the folder `core.hooksPath` names - yours too (husky's, Git LFS's): an unchanged
   hook can run what an agent wrote. It is looked for again just before the push starts: one made
   after the look is a card too. No hook is turned off - a push on your word is simply never one
-  that would run a hook; your click on its card runs it as it always has;
+  that would run a hook; your click on its card runs it as it always has. Between KOLONİ's last
+  look and git's own start (tens of milliseconds) a program already running on your machine could
+  still add a hook or rewrite the address; a command that names `.git` or runs `git config` is a
+  card at every level, so it would take a program Full auto's judge let run;
 - origin is a folder in the project, or a `file:` address (its own hooks would run on this machine);
 - a secret KOLONİ knows - one you gave on a card this turn, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted

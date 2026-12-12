@@ -96,3 +96,35 @@ def test_a_tag_s_object_is_read_once_and_carried_through(pushed, monkeypatch):
     git(pushed, "update-ref", "refs/tags/v1", good)
     assert not push_judge.moved(fine(seen), "git push origin tag v1")
     assert push_judge.pinned(fine(seen)) == ("origin", f"{good}:refs/tags/v1")
+
+
+@pytest.mark.parametrize(
+    "fails",
+    [push_judge.git.Refused("git did not answer in 120 s"), RuntimeError("a disk gone")],
+    ids=["timed out", "raised"],
+)
+def test_a_pinned_push_that_times_out_or_raises_says_it_may_have_gone(pushed, monkeypatch, fails):
+    # (its row: exit 1, and that it is not known whether it reached the remote - never a silent
+    # failure, never "not sent"; the decision's row then reads the repository's own ref of it)
+    def broken(*_args, **_kwargs):
+        raise fails
+
+    monkeypatch.setattr(push_judge.git, "_in", broken)
+    code, said = push_judge.run_pinned(pushed, ("origin", f"x:refs/heads/{BRANCH}"))
+    assert code == 1 and said.startswith("sent - not known whether it reached the remote: "), said
+    assert str(fails) in said
+
+
+def test_a_pinned_push_says_as_it_starts_that_a_stop_does_not_end_it(pushed, monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(push_judge, "run_pinned", lambda _root, _args: (0, "pushed"))
+
+    async def ran():
+        running = push_judge.PinnedPush(pushed, ("origin", "x:refs/heads/y"))
+        said = [one async for one in running]
+        return said, await running.wait()
+
+    said, code = asyncio.run(ran())
+    assert code == 0 and said[0].startswith("KOLONİ's own git runs this push (a Stop does not end")
+    assert said[1] == "pushed"

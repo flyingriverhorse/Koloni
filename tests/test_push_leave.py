@@ -842,6 +842,30 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     assert ran_pinned == [("origin", f"{git(pushed, 'rev-parse', 'HEAD')}:refs/heads/main")]
 
 
+def test_the_git_tool_s_pinned_push_looks_again_against_the_remote_s_own_word(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (the third look: a tracking ref moved with `git update-ref` hides `.env` from the first look -
+    # the pinned push looks again against what origin itself holds, as the git tool's push does)
+    git(pushed, "switch", "-q", "main")
+    (pushed / ".env").write_text("TOKEN=x\n")
+    git(pushed, "add", "-f", ".env")
+    git(pushed, "commit", "-q", "-m", "on main")
+    git(pushed, "update-ref", "refs/remotes/origin/main", "HEAD")
+    before = git(pushed.parent / "origin.git", "rev-parse", "main")
+    push = step(call("git", {"action": "push", "publish": True}, "g1"))
+    words = "Push it to main."
+    answer = day("yes", words, named=["main"])
+    client, _lead, _judged, _executor = measured([push, text("done")], [said("fine"), answer], [])
+    _, cid, run_id = go(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ".env" in (ran["output"] or ""), ran
+    assert git(pushed.parent / "origin.git", "rev-parse", "main") == before
+
+
 def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
     measured,  # noqa: F811
     day_on,

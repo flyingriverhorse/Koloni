@@ -418,35 +418,55 @@ def pinned(judgement: dict | None) -> tuple[str, ...] | None:
     return (remote, spec)
 
 
+# What a pinned push that did not end well says (`run_pinned`, `PinnedPush`): it may have gone.
+NOT_KNOWN_SENT = "sent - not known whether it reached the remote: {why}"
+# ...and what it says as it starts: a Stop cannot end it.
+PINNED_SAID = (
+    "KOLONİ's own git runs this push (a Stop does not end it once it started): git push {}\n"
+)
+
+
 def run_pinned(root: Path, args: tuple[str, ...]) -> tuple[int, str]:
     """A pinned push (`pinned`), run by KOLONİ as git's argv - no shell - as the git tool runs
     its own (`git.PUSH_OWN`: the transports it may speak, nothing more sent; no fsmonitor; its
-    quiet environment): the exit code, and what git said with any address's password taken out."""
-    exe, _folder = git.repository(root)
-    code, out, said = git._in(
-        root,
-        exe,
-        *git.PUSH_OWN,
-        "-c",
-        "core.fsmonitor=false",
-        "push",
-        *args,
-        seconds=git.PUSH_SECONDS,
-        **{**git.UNASKED_ENV, **git._QUIET},
-    )
+    quiet environment; its network calls' bound, `git.SYNC_SECONDS`): the exit code, and what git
+    said with any address's password taken out. Timed out, git not started, or anything else gone
+    wrong in KOLONİ: 1, and that it is not known whether it reached the remote
+    (`NOT_KNOWN_SENT`)."""
+    try:
+        exe, _folder = git.repository(root)
+        code, out, said = git._in(
+            root,
+            exe,
+            *git.PUSH_OWN,
+            "push",
+            *args,
+            seconds=git.SYNC_SECONDS,
+            **{**git.UNASKED_ENV, **git._QUIET},
+        )
+    except git.Refused as exc:
+        return 1, NOT_KNOWN_SENT.format(why=str(exc) or "git did not answer")
+    except Exception as exc:  # (KOLONİ's own error: the row says it - the push may have gone)
+        return 1, NOT_KNOWN_SENT.format(why=f"{type(exc).__name__}: {exc}")
     return code, git._IN_AN_ADDRESS.sub("//***@", git._text(out, said))
 
 
 class PinnedPush:
     """A pinned push as a command's run is read (`CommandRunner`, `RunningCommand`): KOLONİ's own
-    git (`run_pinned`) in a thread, its words once it ends.
-    shortcut: a Stop does not end git's thread - it runs to its end (`git.PUSH_SECONDS`) and only
-    its record says it was stopped; run it as a killable process if that bites."""
+    git (`run_pinned`) in a thread - its first line says so, and that a Stop cannot end it -, its
+    words once it ends; one that timed out or failed in KOLONİ says it is not known whether it
+    reached the remote (exit 1: the decision's row says "failed", and what the repository's own
+    ref of the remote shows, `reached`).
+    shortcut: a Stop does not end git's thread - it runs to its end (`git.SYNC_SECONDS`); its row
+    says it was stopped, its output that git went on; run it as a killable process if that
+    bites."""
 
     def __init__(self, root: Path, args: tuple[str, ...]):
+        self._args = args
         self._done = asyncio.ensure_future(asyncio.to_thread(run_pinned, root, args))
 
     async def __aiter__(self):
+        yield PINNED_SAID.format(" ".join(self._args))
         yield (await self._done)[1]
 
     async def wait(self) -> int:
@@ -606,7 +626,11 @@ def moved(judgement: dict | None, line: str) -> bool:
     no such record is its card too (fails closed), and so is a record or a repository that cannot
     be read; False for any other record. Blocking.
     shortcut: a bare push (and `origin HEAD`) still reads HEAD as it runs - looked at here, just
-    before; a switch by the user's own hand in the moment between is not seen."""
+    before; a switch by the user's own hand in the moment between is not seen.
+    shortcut: between this last look and git's own start (tens of milliseconds) a program already
+    running on the machine could still add a hook or rewrite the address - a command that names
+    `.git` or runs `git config` is a card at every level, so only a program Full auto's judge let
+    run could; hold a lock on the repository's config and hooks across the push if that bites."""
     record = judgement or {}
     seen = record.get("push")
     if not isinstance(seen, dict):
