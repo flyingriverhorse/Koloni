@@ -114,8 +114,8 @@ lines are left out and a last line says how many. A sub-agent is not given it, n
 whose role has no To-do tools.
 
 While its agents work (0.1.11), the Orchestrator also has **stop_agent**: it stops one agent it opened
-in this turn with Open sub-agents, alone - its work so far kept for your **Take in**, nothing of it in the
-project; any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe or its own check", "… has finished"). The
+with Open sub-agents - in this answer, or one of the chat still at work after an earlier answer (0.1.14) -
+alone, its work so far kept for your **Take in**, nothing of it in the project; any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe or its own check", "… has finished"). The
 Orchestrator of an API model may open an agent **in the background** (Open sub-agents with `background`)
 and run a command in the background (Run commands with `background`, where it has the two tools for a
 command that keeps running): it goes on at once and is told when each ends. With `quiet_minutes` (1 to 1440,

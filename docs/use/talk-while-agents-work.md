@@ -253,7 +253,8 @@ has these, besides `stop_agent`; anywhere else they are refused, also
 when named. Each answer of theirs is data for it:
 what agents, models and other people wrote stays in quotes, with secrets masked.
 
-- **agents_at_work** - who of this turn is at work now: "2 at work in this turn:", then a line each,
+- **agents_at_work** - who is at work now: this answer's agents and the chat's still at work after an
+  earlier answer (0.1.14), "2 at work in this chat:", then a line each,
   "- Coder (Coder role): running since 14:02 (3 min), in the background; waits for: its command
   "pytest -q", running since 14:03; last said: "Reading the tests…"". An agent's last words are cut at
   300 characters and marked where they read like orders; one that waits for your yes "waits for the
