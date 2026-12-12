@@ -477,8 +477,12 @@ def test_go_away_waits_for_a_task_at_work_and_puts_away_the_offers(
         make_client, project_dir, [gate.step(text("task done")), text("hi there")]
     )
     wait_run(client, cid, run_id)
-    client.post(f"/api/projects/{pid}/backlog", json={"title": "by hand"})
-    assert run_todo(client, pid)["task_id"] is not None
+    # (Since 0.1.14 the Orchestrator's "one" and "two" are on To-do at once, not proposals: gone,
+    # so that Do in chat starts "by hand" alone, on the model's gated step.)
+    for added in ("one", "two"):
+        assert client.delete(f"/api/backlog/{tasks(client, pid)[added]['id']}").status_code == 204
+    hand = client.post(f"/api/projects/{pid}/backlog", json={"title": "by hand"}).json()["id"]
+    assert run_todo(client, pid)["task_id"] == hand
     gate.wait_partial()
     refused = go_away(client, cid)
     assert refused.status_code == 409 and "is being worked on" in refused.json()["detail"]
