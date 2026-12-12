@@ -26,6 +26,7 @@ import { AskAboutThis } from './chat/AskAboutThis'
 import { ChatPanel } from './chat/ChatPanel'
 import { Inspector } from './inspector/Inspector'
 import { ConversationList } from './shell/ConversationList'
+import { GitStartSaid } from './shell/GitStartSaid'
 import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
 import { mayBeOld } from './knowledge/fresh'
@@ -1270,6 +1271,7 @@ export function App() {
         {/* The page was built from other code than its server runs: what it reads may not be there. A server
             from before slice 65 does not say, and is other code too. */}
         {banner()}
+        <GitStartSaid />
         {openChats()}
         {conflicts()}
         {settingsPage()}

@@ -83,7 +83,16 @@ still suggests preferences from your words. The notes and suggested preferences 
 Memory, signed as KOLONİ's summariser's, and a waiting suggestion is decided as before; the setting
 you saved is kept in the database but no longer read ([Memory](../memory.md#who-writes-what)).
 
-0.1.14 has no migration: the database is not changed.
+**A folder you open is made a git repository.** Opening a folder that is in no git repository now runs
+`git init` there and makes a first commit by KOLONİ of its files - secrets, links, `.koloni/`, big files
+and (with no `.gitignore`) dependency folders left untracked, and said as you open it and on the Project
+page. A repository with no commit yet is left as it is: make its first commit yourself. A project you
+opened before is left as it is at the upgrade: nothing runs in its folder by itself, and it works as
+before - its agents in copies of it. Its Project page › **Tests and git** offers **Make this a git
+repository**, which does the same when you press it ([Source Control](../use/source-control.md)).
+
+0.1.14's migrations only add columns (who took an agent's work in; what KOLONİ said when it made a
+project's folder a git repository): nothing kept is changed.
 
 **The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
 are gone; a chip you hid in this browser shows again ([step limits](../agents/step-limits.md)).

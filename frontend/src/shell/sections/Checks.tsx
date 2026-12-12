@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../../api/client'
 import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
+import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { ProjectMap } from '../ProjectMap'
@@ -107,11 +108,76 @@ export function useTestsAndGit(project: Project) {
     },
     true,
     <>
+      <GitStart project={project} />
       <ProjectMap project={project} />
       {forget.row}
       {measure.row}
       <FinishWay finishWay={finishWay} setFinishWay={setFinishWay} prOff={prOff} saved={project.finish_way ?? null} />
     </>,
+  )
+}
+
+/**
+ * 0.1.14: what KOLONİ said when it made the folder a git repository with its first commit - or why it did not - and,
+ * where the folder is in no repository (added before 0.1.14), the button that does it.
+ */
+function GitStart({ project }: { project: Project }) {
+  const [said, setSaid] = useState(project.git_start ?? null)
+  const [offered, setOffered] = useState(false)
+  // Why no first commit is made here, where one is not (something staged, a place KOLONİ does not open).
+  const [whyNot, setWhyNot] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // (Asked again after each click: a first commit that failed is offered once more.)
+  const [asked, setAsked] = useState(0)
+  const at = `/projects/${project.id}/git-start`
+  useEffect(() => {
+    api.get<{ offered: boolean; why_not: string | null }>(at).then(
+      read => {
+        setOffered(read.offered === true)
+        setWhyNot(read.why_not ?? null)
+      },
+      () => setOffered(false),
+    )
+  }, [at, asked])
+  async function make() {
+    setBusy(true)
+    setError(null)
+    try {
+      const made = await api.post<Project>(at)
+      setSaid(made.git_start ?? null)
+      setAsked(n => n + 1)
+      // (Opened again later, the page reads the project from the store: it says this too.)
+      useApp.setState(s => ({ projects: s.projects.map(p => (p.id === made.id ? made : p)) }))
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!said && !offered && !whyNot) return null
+  return (
+    <section aria-label="Git repository" className="field">
+      {said && <p className="choice-note">{said}</p>}
+      {whyNot && !said && <p className="choice-note">No first commit is made here: {whyNot}.</p>}
+      {offered && (
+        <>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={make}>
+            Make this a git repository
+          </button>
+          <span className="choice-note">
+            This folder is not a git repository yet: KOLONİ runs git init and commits its files as the first commit, by
+            its own name, with no hook. Secrets, links, dependency folders and .koloni/ are left untracked, and said.
+            Until then its agents work in copies of it.
+          </span>
+        </>
+      )}
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </section>
   )
 }
 

@@ -120,6 +120,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Why the first load failed, if it did. */
   loadError: string | null
   projects: Project[]
+  /** 0.1.14: what KOLONİ said of a folder just opened as a project - made a git repository with its first commit, or
+   *  why not (`git_start`); shown until closed. */
+  gitSaid: { project: string; said: string } | null
   /** The open chat's folder (slice 86a): null for a plain chat, or before any chat is open. */
   projectId: string | null
   /** Every chat, of every folder and of none, the latest first. */
@@ -709,6 +712,7 @@ export const useApp = create<AppStore>()((set, get) => {
     ready: false,
     loadError: null,
     projects: [],
+    gitSaid: null,
     projectId: null,
     conversations: [],
     roles: [],
@@ -1070,7 +1074,8 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async openFolder(path) {
       const project = await api.post<Project>('/projects', { root_path: path })
-      set(s => (s.projects.some(p => p.id === project.id) ? s : { projects: [...s.projects, project] }))
+      const said = project.git_start ? { project: project.id, said: project.git_start } : null
+      set(s => (s.projects.some(p => p.id === project.id) ? s : { projects: [...s.projects, project], gitSaid: said }))
       return project
     },
 

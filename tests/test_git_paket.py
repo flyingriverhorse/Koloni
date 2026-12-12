@@ -11,7 +11,18 @@ import pytest
 
 from app import git
 
-MODULES = ("status", "copies", "merge", "secrets", "remote", "control", "sync", "shelf", "history")
+MODULES = (
+    "status",
+    "copies",
+    "merge",
+    "secrets",
+    "remote",
+    "control",
+    "sync",
+    "shelf",
+    "history",
+    "first",
+)
 # Every top-level name of the old `app/git.py` (0.1.10), private ones too: other modules read some of
 # them (`git._in`, `git._said`), and tests replace some.
 NAMES = """

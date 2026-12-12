@@ -16,9 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0219"
-# (Written on the k-todo-arac branch: re-chained after main's newest at its merge - 0218 is
-# another branch's.)
-down_revision = "0217"
+# (Re-chained at the merge of k-git-init, whose migration is 0218.)
+down_revision = "0218"
 branch_labels = None
 depends_on = None
 

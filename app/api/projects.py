@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import announce, branch_held
+from app.agent.ctx import TERMINAL
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
 from app.checked import test_found
@@ -38,7 +39,7 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.memory import knowledge, knows
+from app.memory import knowledge, knows, one_line
 from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,
@@ -88,16 +89,27 @@ def list_projects(session: Session = Depends(get_session)):
     return session.scalars(select(Project).order_by(Project.created_at)).all()
 
 
+# Whether adding a project makes its folder a git repository by itself (0.1.14). The suite turns it
+# off but in the tests of it (`tests/conftest.py`); the page's button does it all the same.
+FIRST_ON_ADD = True
+
+
 # Any existing folder made a project - one its agents then work in: the user's to open, from the
 # app's own page.
 @router.post(
     "", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
-def create_project(body: ProjectIn, response: Response, session: Session = Depends(get_session)):
+def create_project(
+    body: ProjectIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+):
     """Open an existing folder as a project, one its agents then work in: the user's to open,
     from the app's own page. 422 for a folder that does not exist or is not a full path, a share
     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
-    project."""
+    project. A folder in no git repository is made one, with its first commit (`git_start` says
+    what was done, or why not: it is added all the same)."""
     root = Path(body.root_path).expanduser()
     # (A share or a device is refused before it is looked at on disk: a share is dialled.)
     if far_or_device(str(root)) or not root.is_absolute() or not root.is_dir():
@@ -112,7 +124,81 @@ def create_project(body: ProjectIn, response: Response, session: Session = Depen
         response.status_code = 200
         return existing
     project = Project(name=body.name or root.name, root_path=str(root))
+    if FIRST_ON_ADD:
+        _first_commit(project, request)
     session.add(project)
+    session.commit()
+    return project
+
+
+# What the project's git_start says where its first commit was not made - and, where the button can
+# make it now, that it does (`first_wanted`, asked again after the failure).
+NOT_MADE = "KOLONİ made no first commit in this folder: {why}."
+WHY_MOST = 500
+TRY_AGAIN = " Its agents work in copies of it until then; “Make this a git repository” tries again."
+
+
+def _first_commit(project: Project, request: Request) -> None:
+    """Make the project's folder a git repository with its first commit, where it is in none (or
+    has no `.git` at all), and keep on it what was done or why not. 409 where
+    another click is making it already: what that one says is kept."""
+    no_hooks = request.app.state.settings.runtime_root / "no-hooks"
+    root = Path(project.root_path)
+    try:
+        said = git.first_commit(root, no_hooks)
+    except git.Refused as exc:
+        if str(exc) == git.FIRST_BUSY:
+            raise HTTPException(409, f"{project.name}: {exc}") from None
+        said = _not_made(root, exc)
+    except (
+        OSError,
+        ValueError,
+    ) as exc:  # (a folder that cannot be written, a name git cannot take)
+        said = _not_made(root, exc)
+    if said is not None:
+        project.git_start = said
+
+
+def _not_made(root: Path, exc: Exception) -> str:
+    try:
+        again = git.first_wanted(root)
+    except (git.Refused, OSError):
+        again = False
+    # (git's words, and a name in them, on one line and cut: they are kept and shown on the page.)
+    why = one_line(str(exc))
+    why = why if len(why) <= WHY_MOST else why[: WHY_MOST - 1] + "…"
+    return NOT_MADE.format(why=why.rstrip(".")) + (TRY_AGAIN if again else "")
+
+
+@router.get("/{project_id}/git-start", dependencies=[Depends(require_origin)])
+def git_start_offered(project_id: str, session: Session = Depends(get_session)) -> dict:
+    """For the Project page: whether “Make this a git repository” is offered - the folder is in
+    no repository - or why it cannot be (null where it
+    is not wanted: a repository with a commit, a folder inside a bigger one)."""
+    try:
+        return {"offered": git.first_wanted(Path(_root(session, project_id))), "why_not": None}
+    except git.Refused as exc:
+        return {"offered": False, "why_not": str(exc)}
+
+
+@router.post(
+    "/{project_id}/git-start", response_model=ProjectOut, dependencies=[Depends(require_own_origin)]
+)
+def make_git_start(project_id: str, request: Request, session: Session = Depends(get_session)):
+    """“Make this a git repository”: what adding a project does now, for one added before 0.1.14
+    or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
+    the project runs - its agents may be writing in the folder -, or another click makes it. A
+    finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
+    the first commit takes only the folder's own files into a new repository."""
+    project = _project(session, project_id)
+    if session.scalar(
+        select(Run.id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project.id, Run.status.not_in(TERMINAL))
+        .limit(1)
+    ):
+        raise HTTPException(409, "a turn of the project is running — wait for it to end")
+    _first_commit(project, request)
     session.commit()
     return project
 

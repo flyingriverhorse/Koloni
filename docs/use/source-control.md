@@ -12,6 +12,17 @@ opens on the Canvas - a file's diff, ⋯'s **Open the Workspace**, **Take in…*
 first, so that what it opens is in sight. What these open is on the Canvas page: from another page they take
 you there.
 
+A folder you open that is in no git repository is made one, with a first commit by KOLONİ - no hook,
+template or signing of yours - of what it holds: not a secret by its name, a file holding one KOLONİ knows
+or shaped like a key or a token, a link, a repository inside, `.koloni/`, a file over 50 MB, nor, where the
+folder has no `.gitignore`, its `node_modules`, `.venv`, `dist`, `build` and the like (kept out by the
+repository's own `.git/info/exclude`, never your files); data such as a `dump.sql` goes in - the first
+commit is local, nothing is pushed - and what was done, or why not, shows as you open the folder and on
+the Project page's **Tests and git**. A project you opened before 0.1.14 gets nothing by itself: its
+Project page offers **Make this a git repository**, which does the same; a folder inside a bigger
+repository, one KOLONİ never opens, one too big (over 20,000 files or 500 MB), one owned by another user
+than the one KOLONİ runs as, and a repository with no commit yet (yours to commit first) are never made one.
+
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
 Only **Sync Changes**, **Publish branch**, **Fetch**, **Pull** and **Push** reach a remote, and only when you
 press them.

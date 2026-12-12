@@ -11,7 +11,7 @@ says neither where KOLONİ keeps its settings nor which repository git is to wor
 the folder it is started in, whatever KOLONİ itself was started with.
 
 This module runs git (finds it, starts it, reads what it says, refuses with why) and holds
-what the package's other modules share; `control`, `copies`, `history`, `merge`, `remote`,
+what the package's other modules share; `control`, `copies`, `first`, `history`, `merge`, `remote`,
 `secrets`, `shelf`, `status` and `sync` hold the rest, and every name of theirs is this
 package's own too (`git.look`, `git.push_one`, ...). In those modules whatever a function runs
 reads a name the package defines as `core.<name>` - on the package, when it is used - never by
@@ -564,6 +564,39 @@ from app.git.copies import (  # noqa: E402, F401
     merge_base_known,
     reopen_worktree,
     task_branch,
+)
+from app.git.first import (  # noqa: E402, F401
+    _FIRST_GUARD,
+    _FIRST_LOCKS,
+    FIRST_BUSY,
+    FIRST_FEW,
+    FIRST_MESSAGE,
+    FIRST_MOST,
+    FIRST_NAME_MOST,
+    FIRST_NO_COMMIT,
+    LEFT_BIG,
+    LEFT_DEPENDENCIES,
+    LEFT_EXCLUDED,
+    LEFT_HOLDS,
+    LEFT_LINK,
+    LEFT_OWN,
+    LEFT_REPOSITORY,
+    LEFT_SECRET,
+    LEFT_SHAPED,
+    LEFT_UNREAD,
+    NOT_OWNED,
+    _first_committed,
+    _first_forms,
+    _first_init,
+    _first_left,
+    _first_made,
+    _first_owned,
+    _first_owner_is_user,
+    _first_said,
+    _first_scanned,
+    _first_taker,
+    first_commit,
+    first_wanted,
 )
 from app.git.history import (  # noqa: E402, F401
     _FIELDS,

@@ -47,6 +47,14 @@ If a CLI was installed when KOLONİ first started, you may find it on the Models
 Press the folder button at the top left and choose **Open a folder…**. Pick the project your agents
 should work in. To only talk, without files or commands, choose **No folder · a plain chat**.
 
+A folder that is not a git repository yet is made one as you open it: KOLONİ runs `git init` and
+commits its files as the first commit, by its own name and with no hook - so that each agent can work on
+a branch of its own. Secrets (by name, by what KOLONİ knows, or shaped like a key or a token), links,
+KOLONİ's own `.koloni/`, files over 50 MB and, with no `.gitignore`, dependency and build folders are left
+untracked. A line at the top of the page says what was committed and what was left out - or why nothing
+was - and the Project page's **Tests and git** keeps saying it. The commit stays on this machine: nothing
+is pushed ([Source Control](../use/source-control.md)).
+
 ## 4. Write your first message
 
 Next to the message box, check the permission level. Keep **Ask before changes** for now:
