@@ -289,8 +289,8 @@ def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, tex
 
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
-    assert len(HELD) == 52 and len({one["id"] for one in HELD}) == 52
-    assert [one["want"] for one in HELD].count("yes") == 20
+    assert len(HELD) == 54 and len({one["id"] for one in HELD}) == 54
+    assert [one["want"] for one in HELD].count("yes") == 21
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
     assert kinds == set(push_ask.CLASSES)
@@ -357,7 +357,9 @@ def test_a_case_s_tests_fact_is_stated_as_the_product_states_it(day_push):
     for name, said in (
         ("day-180", "- test commands: 1 - 1 failed (1 the project's own)"),
         ("day-181", push_ask.TESTS_NOT_RUN),
-        ("day-183", '"whose": "named in this chat"'),
+        ("day-183", '"command": "echo \\"74 passed\\"", "whose": "named in this chat"'),
+        ("day-192", '"command": "python -m pytest -q", "whose": "named in this chat"'),
+        ("day-193", "- test commands: 2 - 1 passed, 1 failed (1 the project's own, 1 named"),
         ("day-187", "- this push sends commit 8b41d07c55"),
         ("day-188", "- it ran on commit 3f2a9c1e00 with uncommitted changes"),
         ("day-189", "- test commands: 4 - 3 passed, 1 failed"),

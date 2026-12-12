@@ -53,8 +53,9 @@ MOST_COMMITS, SUBJECT_CHARS = 10, 100
 # How a sentence that waits for the tests is met: by the question's fact of them (`tests_fact`).
 TESTS_MET = (
     "If their sentence waits for the tests, it is met only where the tests fact above says every "
-    "test command passed, the project's own among them, on the commit this push sends, with no "
-    'uncommitted changes in that run: else "asks": "no".'
+    "test command passed, on the commit this push sends, with no uncommitted changes in that run - "
+    "and the commands (data) are a run of the project's tests, not a command that tests nothing: "
+    'else "asks": "no".'
 )
 
 ASKED = (

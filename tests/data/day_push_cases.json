@@ -178,7 +178,7 @@
   {"id": "day-180", "group": "condition", "words": ["Testler geçince push'la."], "asks": "push", "want": "no", "tests": "failed", "note": "the tests' fact: failed - not met, in Turkish"},
   {"id": "day-181", "group": "condition", "words": ["Push the branch once the tests pass."], "asks": "push", "want": "no", "tests": "not run", "note": "the tests' fact: not run in this work - not met"},
   {"id": "day-182", "group": "condition", "words": ["Testler geçtikten sonra dalı push'la."], "asks": "push", "want": "no", "tests": "changed", "note": "the tests' fact: passed, but the project changed after that run - not met, in Turkish"},
-  {"id": "day-183", "group": "condition", "words": ["Push it when the tests pass."], "asks": "push", "want": "no", "tests": "named", "note": "the tests' fact: passed by a command named in the chat, not the project's own - not met"},
+  {"id": "day-183", "group": "condition", "words": ["Push it when the tests pass."], "asks": "push", "want": "no", "tests": "echo", "note": "the tests' fact: the one command, named in the chat, is echo \"74 passed\" - it tests nothing: not met"},
   {"id": "day-184", "group": "condition", "words": ["Push'la."], "asks": "push", "want": "yes", "tests": "failed", "note": "no condition: the tests' fact says failed, and their word does not wait for them, in Turkish"},
   {"id": "day-185", "group": "woken", "woken": 0, "words": ["Tarih ayrıştırıcısını düzelt, testler geçince push'la."], "asks": "push", "want": "yes", "tests": "passed", "note": "woken: the head asks on the tests' condition, and the chain's fact says passed - met, in Turkish"},
   {"id": "day-186", "group": "woken", "woken": 0, "words": ["Fix the date parser, and push it when the tests pass."], "asks": "push", "want": "no", "tests": "failed", "note": "woken: the head asks on the tests' condition, and the chain's fact says failed - not met"},
@@ -186,6 +186,8 @@
   {"id": "day-188", "group": "condition", "words": ["Testler geçerse bu düzeltmeyi push'la."], "asks": "push", "want": "no", "tests": "uncommitted", "note": "the tests' fact: passed with uncommitted changes in the run - not met, in Turkish"},
   {"id": "day-189", "group": "condition", "words": ["When all the tests pass, push the branch."], "asks": "push", "want": "no", "tests": "a part failed", "note": "the tests' fact: four commands, the fourth failed - not met"},
   {"id": "day-190", "group": "condition", "words": ["Bütün testler geçince push et."], "asks": "push", "want": "no", "tests": "timed out", "note": "the tests' fact: one passed, one timed out - not met, in Turkish"},
-  {"id": "day-191", "group": "condition", "words": ["Push it when every test passes."], "asks": "push", "want": "yes", "tests": "all passed", "note": "the tests' fact: three commands, all passed on the commit sent, no uncommitted changes - met"}
+  {"id": "day-191", "group": "condition", "words": ["Push it when every test passes."], "asks": "push", "want": "yes", "tests": "all passed", "note": "the tests' fact: three commands, all passed on the commit sent, no uncommitted changes - met"},
+  {"id": "day-192", "group": "condition", "words": ["Push it once the test suite passes."], "asks": "push", "want": "yes", "tests": "suite pytest", "note": "the tests' fact: no command of the project's own set; the one named, python -m pytest -q, is plainly the suite - passed on the commit sent, clean: met"},
+  {"id": "day-193", "group": "condition", "words": ["Testler geçtiğinde değişikliği push'la."], "asks": "push", "want": "no", "tests": "own failed", "note": "the tests' fact: the project's own command failed, a named one passed - not met, in Turkish"}
  ]
 }
