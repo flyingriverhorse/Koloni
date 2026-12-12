@@ -40,6 +40,22 @@ const toolCalls = calls => [
   usage,
 ]
 
+// 0.1.14: an agent's finished work waits ("WAITS: Coder's work is not in the project"); where a flow wants
+// it in the project, the Orchestrator takes it in - one take_in a step, the first of this turn still waiting.
+// Null: none waits.
+const takeInWaiting = everything => {
+  const messages = everything.slice(everything.findLastIndex(m => m.role === 'user'))
+  const taken = messages
+    .flatMap(m => m.tool_calls ?? [])
+    .filter(c => c.function.name === 'take_in')
+    .map(c => JSON.parse(c.function.arguments).agent)
+  const waiting = messages
+    .filter(m => m.role === 'tool')
+    .flatMap(m => [...String(m.content).matchAll(/WAITS: (.+?)'s work is not in the project/g)].map(found => found[1]))
+    .find(name => !taken.includes(name))
+  return waiting ? toolCall(`ctake${everything.length}`, 'take_in', { agent: waiting }) : null
+}
+
 const say = text => [...text.match(/.{1,6}/gs).map(piece => ({ choices: [{ delta: { content: piece } }] })), usage]
 
 // Slice 84c: a review's report that ends with its findings, one for the Coder and one for the UI designer.
@@ -1353,17 +1369,29 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c21', 'ask_user', { question: 'Anything to add before I report?', options: ['no', 'yes'] })
     }
   }
-  if (messages.some(m => m.role === 'user' && /share a file/i.test(String(m.content))) && result.startsWith('Coder')) {
-    return say('Both coders are done.')
+  if (messages.some(m => m.role === 'user' && /share a file/i.test(String(m.content)))) {
+    const take = takeInWaiting(messages)
+    if (take) return take
+    if (result.startsWith('TAKEN')) return say('Both coders are done.')
   }
-  // What was not taken from a Coder's copy is said in its result: the lead passes it on.
+  // What was not taken from a Coder's copy - or still waits on its card (0.1.14) - is said in its result: the lead
+  // passes it on.
   if (messages.some(m => m.role === 'user' && /own copies/i.test(String(m.content))) && result.startsWith('Coder')) {
     const told = messages.filter(m => m.role === 'tool').map(m => String(m.content))
     return say(
-      told.some(t => t.includes('not applied'))
+      told.some(t => t.includes('not applied') || t.includes("'s work is not in the project"))
         ? 'Both coders are done; not all of it was applied.'
         : 'Both coders are done; all of it is in the project.',
     )
+  }
+  // A topic of two turns (18b): the Coder's farewell goes into the project, each turn, so that it carries on with it.
+  if (/ask a coder|tell the coder/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    const take = takeInWaiting(messages)
+    if (take) return take
+    if (result.startsWith('TAKEN')) {
+      const report = String(messages.findLast(m => m.role === 'tool' && /^Coder\b/.test(String(m.content)))?.content)
+      return say(report.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
+    }
   }
   if (result.startsWith('Coder finished') && result.includes('The user took the work in'))
     return say('The recipe is done and in the project.')

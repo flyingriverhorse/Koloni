@@ -68,7 +68,9 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   writeFileSync(LINES, text(NUMBERS.map(line => ({ two: 'TWO-user', six: 'SIX-user' })[line] ?? line)))
 
   // One card: the lines that clash, both sides of them, when each changed and which is newer - and the Coder's test.
-  await expect(chat.getByText("Take in Coder's work? · 2 files")).toBeVisible({ timeout: 30_000 })
+  await expect(
+    chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 2 files"),
+  ).toBeVisible({ timeout: 30_000 })
   const clash = chat.getByRole('group', { name: 'Changed on both sides' }).getByRole('group', { name: 'lines.txt' })
   await expect(clash.locator('.diff-del')).toContainText('TWO-user')
   await expect(clash.locator('.diff-add')).toContainText('TWO-agent')
@@ -77,7 +79,7 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   // Nothing is chosen for you: without your word nothing is applied, and the check does not run - Take in runs it on
   // what you chose first (slice 3b: there is no "Run the test" button).
   const check = chat.getByRole('group', { name: 'Test' })
-  await expect(check.getByText('not run')).toBeVisible()
+  await expect(check.getByText('not run', { exact: true })).toBeVisible()
   await expect(chat.getByRole('button', { name: 'Take in', exact: true })).toBeDisabled()
   await expect(check.getByRole('button', { name: /Run the test/ })).toHaveCount(0)
   await expect(chat.getByRole('group', { name: 'Changed on both sides' })).toContainText(
@@ -98,6 +100,6 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   )
   expect(readFileSync(OWN_TEST, 'utf8')).toContain("assert 'TWO-agent' in said and 'SIX-user' in said")
   // Decided: the card is gone. (No commit is offered: the setting is off.)
-  await expect(chat.getByText("Take in Coder's work?")).toHaveCount(0)
+  await expect(chat.getByText("Coder's changes did not reach the project")).toHaveCount(0)
   await expect(chat.getByRole('group', { name: "Commit of Coder's changes" })).toHaveCount(0)
 })

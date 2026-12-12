@@ -36,16 +36,21 @@ test('two agents work in copies of their own: nothing is in the project until yo
 
   // Each wrote its file - in its copy. Nothing was asked change by change; the quick one is
   // done, and ONE card asks whether the project gets what it changed. The other is at work.
-  const card = chat.getByText("Take in Coder 2's work? · 1 file")
+  // (0.1.14: a finished agent's work is kept on its card at once, for you or the Orchestrator to take in.)
+  const kept = (who: string) => chat.locator('.cmd-approval', { hasText: `${who}'s changes did not reach the project` })
+  const card = chat.getByText("Coder 2's changes did not reach the project — take in what it had changed? · 1 file")
   await expect(card).toBeVisible({ timeout: 15_000 })
   // (Where each works, and whose copy a file is in, the side panel says: the node is three lines - the user's, 5 Nov.)
   await expect(box(/^Coder$/)).toContainText('1 file')
   await expect(box(/^Coder 2$/)).toContainText('1 file')
-  await expect(box(/^Coder 2$/)).toContainText('Waits for your OK')
+  // (Its work is over: what it changed waits on the card, not the agent - 0.1.14.)
+  await expect(box(/^Coder 2$/)).toContainText('Done')
   await expect(chat.getByRole('button', { name: 'Approve' })).toHaveCount(0)
   await expect(chat.getByRole('button', { name: 'Take in', exact: true })).toHaveCount(1)
-  // The top bar names the agent that waits for you, not the one still at work (and that it waits, for a screen reader).
-  await expect(page.locator('[data-run="waiting_approval"]')).toHaveText(/^Coder 2, waits for you$/)
+  // The turn does not wait for the card (0.1.14): the top bar names the agent still at work, and the chat's line
+  // counts what waits for you beside it.
+  await expect(page.locator('[data-run="running"]')).toHaveText(/^WORKING · Coder$/)
+  await expect(chat.getByRole('button', { name: '1 agent at work · 1 waits for you' })).toBeVisible()
   // Neither file is in the project, and Workspace marks what is.
   expect(existsSync(ALPHA)).toBe(false)
   expect(existsSync(BETA)).toBe(false)
@@ -58,14 +63,16 @@ test('two agents work in copies of their own: nothing is in the project until yo
   await box(/^Coder 2$/)
     .locator('.node-head')
     .click()
-  await expect(inspector.getByText("Take in Coder 2's work? · 1 file")).toBeVisible()
+  await expect(
+    inspector.getByText("Coder 2's changes did not reach the project — take in what it had changed? · 1 file"),
+  ).toBeVisible()
   await inspector.getByText('beta.txt').first().click()
   await expect(inspector.locator('.diff-add')).toContainText('beta')
   await page.waitForTimeout(400) // the canvas moves its view over a fifth of a second
   await shot(page, '19b-one-card-for-an-agent')
 
   // Apply: the project has the file, and it is a change like any other.
-  await chat.getByRole('button', { name: 'Take in', exact: true }).click()
+  await kept('Coder 2').getByRole('button', { name: 'Take in', exact: true }).click()
   await expect.poll(() => existsSync(BETA) && readFileSync(BETA, 'utf8')).toBe('beta\n')
   await counter.click()
   await expect(tree.getByRole('treeitem', { name: 'beta.txt added, Applied' })).toBeVisible()
@@ -78,8 +85,10 @@ test('two agents work in copies of their own: nothing is in the project until yo
   expect(existsSync(ALPHA)).toBe(false)
 
   // The other one is done later, and is asked about by itself. Discard: nothing of it is taken.
-  await expect(chat.getByText("Take in Coder's work? · 1 file")).toBeVisible({ timeout: 15_000 })
-  await chat.getByRole('button', { name: 'Discard' }).click()
+  await expect(
+    chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
+  ).toBeVisible({ timeout: 15_000 })
+  await kept('Coder').getByRole('button', { name: 'Discard' }).click()
   await expect(chat.getByText('Both coders are done; not all of it was applied.')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('DONE', { exact: true })).toBeVisible()
   expect(existsSync(ALPHA)).toBe(false)

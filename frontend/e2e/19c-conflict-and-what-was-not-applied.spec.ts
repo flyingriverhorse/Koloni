@@ -23,7 +23,9 @@ async function twoCoders(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
   // The quick one is done and asks; the other has written its file in its copy and is at work.
-  await expect(chat.getByText("Take in Coder 2's work? · 1 file")).toBeVisible({ timeout: 15_000 })
+  await expect(
+    chat.getByText("Coder 2's changes did not reach the project — take in what it had changed? · 1 file"),
+  ).toBeVisible({ timeout: 15_000 })
   await expect(
     page.locator('.react-flow__node-agent').filter({ has: page.locator('.node-title', { hasText: /^Coder$/ }) }),
   ).toContainText('1 file')
@@ -38,7 +40,7 @@ test('a file that changed in the project meanwhile stands apart on the card, and
   writeFileSync(ALPHA, 'mine\n')
   await chat.getByRole('button', { name: 'Take in', exact: true }).click()
 
-  const card = chat.getByText("Take in Coder's work? · 1 file")
+  const card = chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file")
   await expect(card).toBeVisible({ timeout: 15_000 })
   // Both sides made the file anew: there is nothing to merge it by, and whose file is taken is asked.
   const apart = chat.getByRole('group', { name: 'Changed on both sides' })
@@ -68,7 +70,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     const chat = await twoCoders(page)
     await chat.getByRole('button', { name: 'Take in', exact: true }).click()
-    await expect(chat.getByText("Take in Coder's work? · 1 file")).toBeVisible({ timeout: 20_000 })
+    await expect(
+      chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
+    ).toBeVisible({ timeout: 20_000 })
     await expect(chat.getByRole('group', { name: 'Files to take in' })).toContainText('alpha.txt')
     // While the card waits, the same file appears in the project by the user's own hand.
     writeFileSync(ALPHA, 'mine\n')
@@ -99,7 +103,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByLabel('Message', { exact: true }).fill('a coder on the config file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await chat.getByRole('button', { name: 'Open agent' }).click()
-    await expect(chat.getByText("Take in Coder's work? · 1 file")).toBeVisible({ timeout: 15_000 })
+    await expect(
+      chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
+    ).toBeVisible({ timeout: 15_000 })
     const look = chat.getByRole('note', { name: 'Worth a look' })
     await expect(look).toHaveText('Worth a look config or env: config/app.yaml')
     expect((await look.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

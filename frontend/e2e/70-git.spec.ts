@@ -90,7 +90,9 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const chat = page.getByRole('region', { name: 'Chat' })
   for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
   // Coder 2 is done and asks; Coder is still at work in its copy.
-  await expect(chat.getByText("Take in Coder 2's work? · 1 file")).toBeVisible({ timeout: 15_000 })
+  await expect(
+    chat.getByText("Coder 2's changes did not reach the project — take in what it had changed? · 1 file"),
+  ).toBeVisible({ timeout: 15_000 })
 
   // Where the work is, in the Source Control bar (0.1.11; it was the top bar's map): the agents' copies of this chat
   // and the other branches, each a section folded until asked for - with its count and a line - and in words once opened.
@@ -102,7 +104,8 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(map).toBeVisible()
   const copies = map.getByRole('group', { name: 'Agents’ copies' })
   const others = map.getByRole('group', { name: 'Branches' })
-  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · finished/, READ)
+  // (0.1.14: a finished agent's copy is kept on its card at once - "kept", with Look to its card.)
+  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · kept/, READ)
   // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
   await expect(others.locator('summary')).toHaveText(/^Branches2(docs · spike|spike · docs)$/)
   await expect(map.locator('.git-row').first()).toBeHidden()
@@ -111,8 +114,9 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const row = (what: string | RegExp) => map.locator('.git-row', { hasText: what })
   await expect(row(/^Coder · working/)).toContainText('1 file so far')
   await expect(row(/^Coder · /)).toContainText('goes into main when you take it in')
-  await expect(row(/^Coder 2 · /)).toContainText('finished, waits for you')
-  await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Take in…' })).toBeVisible()
+  await expect(row(/^Coder 2 · /)).toContainText('kept')
+  await expect(row(/^Coder 2 · /)).toContainText('goes in only if you take it in')
+  await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Look' })).toBeVisible()
   await expect(row('Branch spike')).toContainText('not joined')
   await expect(row('Branch spike')).toContainText('1 commit ahead of main')
   await expect(row('Branch spike')).toContainText('nobody said where it goes')
@@ -174,11 +178,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.keyboard.press('Escape')
   await expect(picker).toBeHidden()
   await expect(status).toBeFocused()
-  // In a narrow window the bar lies over the page: Take in… in it closes it first - the inspector it opens is in sight.
+  // In a narrow window the bar lies over the page: Look in it closes it first - the inspector it opens is in sight.
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await page.setViewportSize({ width: 1100, height: 900 })
   await row(/^Coder 2 · /)
-    .getByRole('button', { name: 'Take in…' })
+    .getByRole('button', { name: 'Look' })
     .click()
   await expect(map).toBeHidden()
   await expect(inspector).toBeVisible()
@@ -234,7 +238,9 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   // A branch switched while the turn works is said in the chat at its end, with the way to the map.
   git('switch', '-q', '-c', 'fix-login')
   await chat.getByRole('button', { name: 'Take in', exact: true }).click()
-  await expect(chat.getByText("Take in Coder's work? · 1 file")).toBeVisible({ timeout: 40_000 })
+  await expect(
+    chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
+  ).toBeVisible({ timeout: 40_000 })
   // (its copy was made on main: what it takes in goes onto fix-login now)
   await expect(chat.getByText('made on main, the project is now on fix-login')).toBeVisible()
   await chat.getByRole('button', { name: 'Discard' }).click()
