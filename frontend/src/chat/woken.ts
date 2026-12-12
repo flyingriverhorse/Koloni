@@ -23,9 +23,16 @@ export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
   return `after ${who}’s ${names.length === 1 ? 'report' : 'reports'}`
 }
 
-/** The reports that wait for the chat's next answer: an agent's, left for an answer that ended, not read yet. */
+/** The reports that wait for the chat's next answer: an agent's, left for the Orchestrator of an answer to your message
+ *  (or one its agents woke) that ended, not read yet - as the next answer takes them (`_waiting_notes`). */
 export function reportsWaiting(conv: ConvState): number {
-  const ended = new Set(conv.runs.filter(run => ENDED.has(run.status)).map(run => run.id))
-  return conv.messages.filter(m => m.role === 'agent' && m.from_agent_id && !m.delivered_at && ended.has(m.run_id))
-    .length
+  const plain = new Set(
+    conv.runs
+      .filter(run => ENDED.has(run.status) && (run.by_user || run.woken) && !run.task_id && !run.plan_turn)
+      .map(run => run.id),
+  )
+  const leads = new Set(conv.agents.filter(one => one.depth === 0).map(one => one.id))
+  return conv.messages.filter(
+    m => m.role === 'agent' && m.from_agent_id && !m.delivered_at && plain.has(m.run_id) && leads.has(m.agent_id ?? ''),
+  ).length
 }

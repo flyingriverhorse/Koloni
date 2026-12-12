@@ -84,8 +84,10 @@ class LivingMixin:
         # The turns whose Orchestrator has given its last answer with such agents at work: it
         # waits for none of them any more (`_no_copy_lives`), though its end is not over yet.
         self._answer_closing: set[str] = set()
-        # The chats whose waiting report wakes an answer once what is at work there ends (`_wake`).
-        self._wake_due: set[str] = set()
+        # (chat, turn) whose agent's waiting report wakes an answer once what is at work in the
+        # chat ends (`_wake`); and the chains whose held wake was said in the chat, once each.
+        self._wake_due: set[tuple[str, str]] = set()
+        self._wake_said: set[str] = set()
 
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
@@ -120,7 +122,7 @@ class LivingMixin:
             stopped = self._stopped_one.pop(child_id, None)
             self._ended_living(ctx.run_id, child_id, ctx.cid)
             if stopped is None:  # (its report wakes an answer - not one you or KOLONİ stopped)
-                self._wake(ctx.cid)
+                self._wake(ctx.cid, ctx.run_id)
 
         later.add_done_callback(ended)
 
@@ -391,15 +393,16 @@ class LivingMixin:
             )
         )
 
-    def _wake(self: "AgentRunner", cid: str) -> None:
+    def _wake(self: "AgentRunner", cid: str, run_id: str) -> None:
         """A report waits for the chat's Orchestrator (`_waiting_notes`), no answer of the chat at
         work: a new answer is started for it (`Run.woken`, `woken_by` the turn the report was
         left for) - no message of the user's, its words never theirs. One at work, or queued, or
         Stop everything holding: it waits (`_wake_due`) - an answer at work reads it at its next
         step, the user's message goes first - and is looked at again as that ends or Resume lets
-        go. KOLONİ closing: nothing. Past what bounds the message (its token limit over the chain,
-        the month's budget, the provider's limit): nothing wakes, the chat says so once, and the
-        report enters the user's next answer."""
+        go. Only the reports of the chain of `run_id` - the turn whose agent reported - wake it:
+        never another turn's leftover. KOLONİ closing: nothing. Past what bounds the message (its
+        token limit over the chain, the month's budget, the provider's limit): nothing wakes, the
+        chat says so once a chain, and the report enters the user's next answer."""
         from app.api.usage import over_budget  # (it imports this package)
 
         if self._closing:
@@ -410,9 +413,10 @@ class LivingMixin:
                 select(Run.id).where(Run.conversation_id == cid, Run.status.not_in(TERMINAL))
             )
             if busy is not None or backlog.held(session):
-                self._wake_due.add(cid)
+                self._wake_due.add((cid, run_id))
                 return
-            notes = self._waiting_notes(session, cid, None)
+            chain = chain_of(session, run_id)
+            notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]
             if not notes:
                 return
             woke = session.get_one(Run, notes[0].run_id)
@@ -440,7 +444,9 @@ class LivingMixin:
                 if kept := {name: value for one in given for name, value in one.items()}:
                     self._secrets_given[started] = kept
         if why or started is None:
-            self._koloni_line(cid, woke.id, WAKE_HELD.format(why=why))
+            if chain[0] not in self._wake_said:  # (once a chain)
+                self._wake_said.add(chain[0])
+                self._koloni_line(cid, woke.id, WAKE_HELD.format(why=why))
             return
         self.bus.emit(cid, started, "run.started", payload)
         self.start(started)
@@ -448,9 +454,9 @@ class LivingMixin:
     def wake_held(self: "AgentRunner", cid: str | None = None) -> None:
         """What `_wake` left waiting - for an answer's end (`_finish`), for Resume - looked at
         again: of the chat `cid`, or of every chat."""
-        for one in [one for one in self._wake_due if cid in (None, one)]:
+        for one in [one for one in self._wake_due if cid in (None, one[0])]:
             self._wake_due.discard(one)
-            self._wake(one)
+            self._wake(*one)
 
     def _woken_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What a woken answer's Orchestrator is told (`_history_lead`): nobody wrote to it now."""

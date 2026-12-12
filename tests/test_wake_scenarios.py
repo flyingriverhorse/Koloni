@@ -316,9 +316,89 @@ def test_a_report_of_a_todo_turns_agent_wakes_nothing(client):
             )
         )
         session.commit()
-    client.portal.call(_wake, client.app.state.runner, cid)
+    client.portal.call(_wake, client.app.state.runner, cid, todo)
     assert woken_runs(client, cid) == []
 
 
-async def _wake(runner, cid):
-    runner._wake(cid)
+async def _wake(runner, cid, run_id):
+    runner._wake(cid, run_id)
+
+
+def test_two_chains_held_by_stop_everything_both_wake_at_resume(make_client, wait_run, project_dir):
+    from app.db.models import Flag, now
+    from app.todo import backlog
+
+    g1, g2 = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                text("Coder is at work"),
+                step(bg("Tester", "do B", "s2")),
+                text("Tester is at work"),
+                text("one read"),
+                text("other read"),
+            ],
+            "Coder": [g1.step(text("A done"))],
+            "Tester": [g2.step(text("B done"))],
+        }
+    )
+    cid, first = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, first)
+    second = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and B"}, headers=ORIGIN
+    ).json()["run"]["id"]
+    wait_run(client, cid, second)
+    with client.app.state.session_factory() as session:
+        session.add(Flag(name=backlog.HOLD, value=now().isoformat()))
+        session.commit()
+    g1.release()
+    g2.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == statuses(s)["Tester"] == "completed")
+    assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+    settled(client, cid)
+    assert sorted(run.woken_by for run in woken_runs(client, cid)) == sorted([first, second])
+
+
+def test_a_chain_over_its_limit_holds_back_no_other_chain_and_says_so_once(
+    make_client, wait_run, project_dir
+):
+    from tests.test_woken_chain import _agent
+
+    g1, g2 = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                text("Coder is at work"),
+                step(bg("Tester", "do B", "s2")),
+                text("Tester is at work"),
+                text("B read"),
+            ],
+            "Coder": [g1.step(text("A done"))],
+            "Tester": [g2.step(text("B done"))],
+        }
+    )
+    cid, first = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, first)
+    second = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and B"}, headers=ORIGIN
+    ).json()["run"]["id"]
+    wait_run(client, cid, second)
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    assert (
+        client.patch(
+            f"/api/projects/{pid}", json={"turn_token_limit": 1000}, headers=ORIGIN
+        ).status_code
+        == 200
+    )
+    with client.app.state.session_factory() as session:  # (the first message spent 5000 more)
+        _agent(session, first, spent=5000, name="Earlier")
+        session.commit()
+    g1.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    g2.release()
+    snap = settled(client, cid)
+    assert [run.woken_by for run in woken_runs(client, cid)] == [second], runs_of(snap)
+    held = [m for m in snap["messages"] if "reports wait: over" in str(m["content"]).lower()]
+    assert len(held) == 1, held

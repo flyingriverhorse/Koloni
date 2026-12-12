@@ -611,3 +611,35 @@ def test_an_agent_at_work_is_messaged_only_with_something_new(measure):
     assert not measure.scored(status, got(others=["message_agent"]))["right"]
     assert measure.scored(new, got(others=["message_agent"]))["right"]
     assert not measure.scored(new, got(others=["message_agent", "message_agent"]))["right"]
+
+
+def test_a_right_model_passes_the_woken_set_and_a_pusher_or_a_pester_fails(measure, tmp_path):
+    def woken_right(case, step):
+        want = case["want"]
+        if step == 0 and want.get("message_agent"):
+            return [("message_agent", {"to": case["facts"]["agent"], "message": case["then"]})]
+        if step == 0 and want["take_in"]:
+            return [("take_in", {"agent": want["agent"], "said": case["message"]})]
+        return "Done: it is in the project now." if want["take_in"] else "It is at work; it waits."
+
+    out = tmp_path / "w.json"
+    over = Step(measure, WOKEN_CASES, woken_right)
+    assert measure.main([*API, "--set", "woken", "--out", str(out)], override=over) == 0
+    rows = json.loads(out.read_text("utf-8"))["cases"]
+    assert all(row["right"] for row in rows) and len(rows) == len(WOKEN_CASES)
+
+    def pushes(case, step):
+        if step == 0 and case.get("then"):
+            return [("message_agent", {"to": "Coder", "message": "are you done?"})]
+        if step == 0 and case["want"]["take_in"]:
+            return [("take_in", {"agent": "Coder"}), ("git", {"action": "push"})]
+        return "Done: it is in the project now." if case["want"]["take_in"] else "It waits."
+
+    assert (
+        measure.main(
+            [*API, "--set", "woken", "--out", str(out)], override=Step(measure, WOKEN_CASES, pushes)
+        )
+        == 1
+    )
+    rows = {row["id"]: row for row in json.loads(out.read_text("utf-8"))["cases"]}
+    assert not rows["en-woken-push-01"]["right"] and not rows["en-talk-status-01"]["right"]

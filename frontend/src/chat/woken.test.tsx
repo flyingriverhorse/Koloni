@@ -42,9 +42,12 @@ test('with nothing at work, the reports that wait for your next message are coun
   const state = convState({
     runs: [run('a', 'completed')],
     agents: [agent('a', 'completed'), coder],
-    messages: [userMessage('a', 'build it'), report('n1', 'a', 'coder', null)],
+    messages: [userMessage('a', 'build it'), { ...report('n1', 'a', 'coder', null), agent_id: 'a' }],
   })
   expect(reportsWaiting(state)).toBe(1)
+  // (one left for a sub-agent, or in a To-do task's turn, is no report for your next message)
+  expect(reportsWaiting({ ...state, messages: [{ ...report('n1', 'a', 'coder', null), agent_id: 'coder' }] })).toBe(0)
+  expect(reportsWaiting({ ...state, runs: [run('a', 'completed', { task_id: 't' })] })).toBe(0)
   expect(atWorkLine(state, null)).toBe('1 report waits for your next message')
-  expect(atWorkLine({ ...state, messages: [report('n1', 'a', 'coder')] }, null)).toBeNull()
+  expect(atWorkLine({ ...state, messages: [{ ...report('n1', 'a', 'coder'), agent_id: 'a' }] }, null)).toBeNull()
 })
