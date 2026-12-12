@@ -635,6 +635,13 @@ class JudgeMixin:
         head = chain_of(session, run.id)[0] if run.woken else run.id
         return head if head != run.id and head in self._chain_git else None
 
+    def _words_start(self: "AgentRunner", ctx: Ctx) -> tuple[dict | None, bool]:
+        """`_word_start` of `ctx`'s turn of the user's words (`_push_turn`; None for none), and
+        whether that is not its own - a woken answer's, on its chain head's word (on record)."""
+        with self._factory() as session:
+            turn = self._push_turn(session, ctx)
+        return (self._word_start(turn) if turn else None), turn not in (None, ctx.run_id)
+
     def _word_start(self: "AgentRunner", turn: str) -> dict | None:
         """The repository as the turn of the user's words began (`_push_turn`'s): its own, or the
         chain's head's kept for its woken answers."""

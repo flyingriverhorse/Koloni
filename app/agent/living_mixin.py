@@ -25,6 +25,7 @@ from app.agent.merge import _recover_agents
 from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Command, Conversation, Message, Role, Run, now
 from app.db.settings_models import app_settings
+from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
 from app.nights import away
@@ -70,6 +71,8 @@ STOPPED_WORKS_ON = (
 STOPPED_WORK_ON = (
     "{who} still work - their reports will start a new answer; Stop everything ends that."
 )
+# Why a CLI Orchestrator's answer is not woken (`_lead_wakes`), in `WAKE_HELD`.
+PLAN_REACHED = "{name}'s plan: its limit is reached, as it last said"
 # Why no answer woke for a report (`_wake`): said once in the chat.
 WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next message."
 WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
@@ -128,12 +131,22 @@ class LivingMixin:
         return (
             child is not None
             and child.depth == 1
-            and self._background_offered(ctx)
+            and (self._background_offered(ctx) or self._cli_lives(ctx))
             and self._takes_in(ctx.run_id)
             and ctx.run_id not in self._recipe_copy
             and child.agent_id not in self._candidates
             and child.agent_id not in self._in_recipe
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
+        )
+
+    @staticmethod
+    def _cli_lives(ctx: Ctx) -> bool:
+        """Whether a CLI Orchestrator's agents outlive its answer (`_outlives`), its report waking
+        a new one (`_wake`): one run natively whose own session KOLONİ goes on in (`resumes`:
+        Codex, Claude Code and Copilot signed in for KOLONİ alone - measured in their clients), so
+        a woken answer goes on in it. Its spawns are never waited for anyway (`_cli_call`)."""
+        return not (ctx.depth or ctx.answering or ctx.discussion) and bool(
+            getattr(ctx.model, "native", False) and getattr(ctx.model, "resumes", False)
         )
 
     def _lives(
@@ -432,7 +445,8 @@ class LivingMixin:
         KOLONİ's own line an answer left unread as it ended (said in the chat then: `TOLD_UNREAD`).
         shortcut: no topic filter and no age bound - an old stopped answer's unread report is read
         once too; bound it to the topic or an age if that is seen to confuse an answer."""
-        if not (self._background_offered(ctx) and self._takes_in(ctx.run_id)):
+        # (a CLI's too: they reach it in its conversation, framed as data, as an API model's)
+        if ctx.depth or ctx.answering or ctx.discussion or not self._takes_in(ctx.run_id):
             return
         with self._factory() as session:
             run = session.get_one(Run, ctx.run_id)
@@ -517,14 +531,14 @@ class LivingMixin:
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]
             conversation = session.get_one(Conversation, cid)
             # Only a report left for a turn whose agent outlived it, on record (`_lives`); not in
-            # a chat put away, nor where its Orchestrator is a CLI now (its wake is S4's): there
-            # it waits for the next answer.
+            # a chat put away, nor where its Orchestrator is a CLI whose session KOLONİ does not
+            # go on in: there it waits for the next answer, which reads it (`_adopt_notes`).
             woke = session.get(Run, notes[0].run_id) if notes else None
             if woke is None or not woke.outlived or conversation.archived_at is not None:
                 return
-            if self._lead_on_a_cli(session, conversation):
+            if (plan := self._lead_wakes(session, conversation)) is None:
                 return
-            why = self._wake_bound(session, conversation, woke.id)
+            why = plan or self._wake_bound(session, conversation, woke.id)
             if not why:
                 run = Run(
                     conversation_id=cid,
@@ -565,17 +579,26 @@ class LivingMixin:
         night = away.gone_from(session, conversation.id)
         return (away.over(session, night) if night is not None else None) or ""
 
-    @staticmethod
-    def _lead_on_a_cli(session, conversation: Conversation) -> bool:
-        """Whether the chat's Orchestrator would run on a CLI now (`would_run`)."""
+    def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
+        """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""
+        for an API model's; for a CLI's only one run natively whose session KOLONİ goes on in
+        (`_cli_lives`' `resumes`), and then why its plan holds it - its own last word of its
+        limits says reached (`limits.at_limit`: the user's subscription, never spent past it).
+        None: not woken - no Orchestrator, none it could run on, any other CLI."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
-            return True  # (no Orchestrator: nothing to wake)
+            return None
         try:
             would = would_run(session, lead, conversation, tools=lead.tools)
+            if would.provider is None or would.provider.kind not in CLI_KINDS:
+                return ""
+            client = self.providers.client(would.provider, would.model_id)
         except Exception:
-            return True  # (none it could run on: the user's next message says why)
-        return would.provider is not None and would.provider.kind in CLI_KINDS
+            return None  # (none it could run on: the user's next message says why)
+        if not (getattr(client, "native", False) and getattr(client, "resumes", False)):
+            return None
+        reached = at_limit(self.providers.limits.last(would.provider), would.model_id)
+        return PLAN_REACHED.format(name=would.provider.name) if reached else ""
 
     def wake_held(self: "AgentRunner", cid: str | None = None) -> None:
         """What `_wake` left waiting - for an answer's end (`_finish`), for Resume - looked at
