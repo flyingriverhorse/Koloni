@@ -25,7 +25,6 @@ from app.shapes.serialize import message_out
 from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
 from app.stops import _through_stops as _through_stops
 from app.stops import to_its_end as to_its_end
-from app.teams.discussion import SPEECH_OVER
 from app.toolbox.tools import ToolError
 from app.workspace import copies
 from app.workspace.project_view import ProjectView
@@ -87,9 +86,6 @@ class Ctx:
     # belong to the shared place, not to the agent's own conversation).
     discussion: str | None = None
     speech_ids: list | None = None
-    # The most model steps of a short turn - a speech in a discussion (`SPEECH_STEPS`); None: no
-    # count, as for any job (Claude Code counts none either: spend caps and the loop guard hold it).
-    max_steps: int | None = None
     # The tool calls made in an answer turn, so that only they are settled if it fails.
     own_calls: set | None = None
     # The provider and the model name its client was built for, so that each new turn
@@ -189,11 +185,8 @@ class _Transcript:
             runner._hold_to_limit(ctx)
         elif self._calls is None:
             if self._held:
-                # A session's messages are steps: a speech's few are counted (`max_steps`), and
-                # each is held to its role's tokens. (With its own tools they are not.)
-                if ctx.max_steps is not None and self.opened >= ctx.max_steps:
-                    runner._stopped_by_koloni(ctx)
-                    raise SessionStop(SPEECH_OVER)
+                # A session's messages are steps, each held to its role's tokens. (With its own
+                # tools they are not.)
                 try:
                     runner._hold_to_role(ctx)
                 except OwnStop as stop:
