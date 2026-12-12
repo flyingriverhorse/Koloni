@@ -9,7 +9,6 @@ never over what changed in the project meanwhile, and not at all after Stop. Fil
 
 import threading
 import time
-from dataclasses import replace
 
 import pytest
 
@@ -20,12 +19,10 @@ from app.config import load_settings  # noqa: E402
 from app.db.models import Merge  # noqa: E402
 from app.workspace import copies  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
-from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import agent, calls, setup, two, waits, write  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
-from tests.test_spawn import call, role_id, step  # noqa: E402
-from tests.test_topic_scenarios import calls_of  # noqa: E402
+from tests.test_spawn import call, step  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -434,9 +431,9 @@ def test_kept_copies_are_listed_in_your_data_with_what_they_take_and_go_only_on_
 
 
 def looping(tag):
-    """Past the step limit (25): the agent stops with what it had changed. Each call another:
-    the same one again and again is stopped by the loop guard first (0.1.11)."""
-    return [step(call("list_dir", {"path": f"{tag}{n}"}, f"{tag}{n}")) for n in range(25)]
+    """The agent stops unfinished, with what it had changed: its model fails at its next step.
+    (Until 0.1.14 the step limit ended it here - 25 steps; no step is counted since.)"""
+    return [RuntimeError(f"the model went away ({tag})")]
 
 
 @pytest.mark.parametrize("mode", ["full_auto", "auto_edit", "ask"])
@@ -460,11 +457,11 @@ def test_agents_that_stop_unfinished_keep_their_work_and_do_not_hold_up_the_lead
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed"
     told = {
-        result.split(" stopped after ")[0]: result
+        result.split(" failed: ")[0]: result
         for _status, result in calls(snap, "Lead", "spawn_agent")
     }
     for name, path in (("Coder", "a.txt"), ("Coder 2", "b.txt")):
-        assert f"({path})" in told[name] and "Take in" in told[name]
+        assert f"({path})" in told.get(name, "") and "Take in" in told[name], told
     kept = {m["files"][0]["path"]: m for m in snap["merges"]}
     assert sorted(kept) == ["a.txt", "b.txt"]
     assert all(m["status"] == "kept" and m["kept_in"] for m in kept.values())
@@ -527,7 +524,7 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
         project_dir,
         [
             step(write("a.txt", "A")),
-            *looping("a")[:24],  # (its 25th step is its last)
+            *looping("a"),
             step(call("read_file", {"path": "a.txt"}, "r")),
             step(call("edit_file", {"path": "a.txt", "old_string": "A", "new_string": "A2"}, "e")),
             text("A2 done"),
@@ -564,7 +561,7 @@ def test_stop_while_a_stopped_agent_goes_on_keeps_its_work_for_the_user(
         project_dir,
         [
             step(write("a.txt", "A")),
-            *looping("a")[:24],
+            *looping("a"),
             gate.step(text("never said")),
         ],
         lead=GO_ON,
@@ -587,7 +584,7 @@ def gated_go_on(make_client, project_dir, coder):
         project_dir,
         [
             step(write("a.txt", "A"), write("b.txt", "B", "w1")),
-            *looping("a")[:24],
+            *looping("a"),
             *coder,
         ],
         lead=[GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]],
@@ -636,353 +633,6 @@ def test_a_partly_applied_kept_card_is_not_given_back(make_client, wait_run, pro
     assert status == "succeeded" and "not in this copy: b.txt went" in said
 
 
-def stopped_at_its_roles_steps(make_client, project_dir, coder, raise_to=None, mode="full_auto"):
-    """A Coder whose role lets it take three steps stops; then, the role's limit raised to
-    `raise_to` (or left as it is), the Lead tells it to go on."""
-    gate = Gate()
-    client, model = make_client({"Lead": [GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]], "Coder": coder})
-    client.headers["Origin"] = ORIGIN
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 3}).status_code
-        == 200
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}", json={"permission_mode": mode, "spawn_approval": "never"}
-        ).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    gate.wait_partial()
-    if raise_to is not None:
-        assert (
-            client.patch(
-                f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": raise_to}
-            ).status_code
-            == 200
-        )
-    gate.release()
-    return client, model, cid, run_id
-
-
-@pytest.mark.parametrize(
-    "raise_to, said, steps",
-    [
-        (10, "Coder replied:", 9),
-        # the 3 it took count: of 5, it has 2 left
-        (5, "Coder could not reply: stopped at its role's limit of 5 steps", 5),
-    ],
-)
-def test_a_stopped_agent_goes_on_under_its_roles_limit_as_it_stands_now(
-    make_client, wait_run, project_dir, raise_to, said, steps
-):
-    """B-325 (live): the role's limit raised from 3 to 10 and the Coder told to go on, it
-    stopped at 3 steps again - it was held to the limit its role had when it was made. Now
-    the limit as it stands holds, over all its steps: the 3 it took leave it 7."""
-    client, model, cid, run_id = stopped_at_its_roles_steps(
-        make_client,
-        project_dir,
-        [
-            step(write("a.txt", "A")),
-            *looping("a")[:2],  # (3 steps: the role's limit)
-            *looping("b")[:5],
-            text("all done"),  # (6 more: 9 in all)
-        ],
-        raise_to=raise_to,
-    )
-    snap = wait_run(client, cid, run_id, timeout=20)
-    ((_status, told),) = calls(snap, "Lead", "message_agent")
-    assert told.startswith(said), told
-    assert len(model.calls_of["Coder"]) == steps
-
-
-def test_below_full_auto_a_stopped_agent_with_no_steps_left_is_not_told_to_go_on(
-    make_client, wait_run, project_dir
-):
-    """B-325: the role's limit as it was, the Coder has no step left: the Lead is told so, and
-    what to ask the user (K-devam-butce), and no step of its model is asked for."""
-    client, model, cid, run_id = stopped_at_its_roles_steps(
-        make_client,
-        project_dir,
-        [step(write("a.txt", "A")), *looping("a")[:2], text("never said")],
-        mode="auto_edit",
-    )
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "completed"
-    ((status, said),) = calls(snap, "Lead", "message_agent")
-    assert status == "failed" and said.startswith(
-        AT_ROLES_LIMIT.format(n=3, given="", how=KEPT_CARD)
-    ), said
-    assert len(model.calls_of["Coder"]) == 3
-    assert agent(snap, "Coder")["steps_given"] == 0
-    # nothing reached it: its kept card is the user's still
-    (kept,) = snap["merges"]
-    assert kept["status"] == "kept" and [f["path"] for f in kept["files"]] == ["a.txt"]
-
-
-AT_ROLES_LIMIT = (
-    "Coder is at its role's limit of {n} steps{given}; more steps are the user's "
-    "to give: ask them to {how}"
-)
-KEPT_CARD = "press Continue on its kept work's card, or to raise the limit in the role's settings"
-RAISE = "raise the limit in the role's settings. Nothing was sent to it."
-
-
-def given_lines(snap):
-    """K-devam-butce: KOLONİ's lines in the chat on a budget of steps given."""
-    return [
-        m["content"]
-        for m in snap["messages"]
-        if m["role"] == "agent" and m["from_agent_id"] is None and "more steps" in m["content"]
-    ]
-
-
-def test_at_full_auto_the_leads_go_on_never_lifts_a_roles_limit_but_the_users_continue_does(
-    make_client, wait_run, project_dir
-):
-    """B-401 (live: app 8, role 12, Full auto): the Coder stopped at the app's limit, the
-    Orchestrator's go on ran it to its role's 12, and its second go on gave it 25 more - past
-    the role's limit, no card for the user. A role's limit is the user's safety stop: the
-    Lead's go on is refused there at every level; the user's Continue on its kept card lifts it.
-    Here the app's 4 (the Lead's steps), the role's 6, Continue's 2."""
-    gate = Gate()
-    client, model = make_client(
-        {
-            "Lead": [
-                GO_ON[0],
-                GO_ON[1],
-                step(call("message_agent", {"to": "Coder", "message": "go on"}, "m2")),
-                gate.step(text("done")),
-            ],
-            "Coder": [
-                step(write("a.txt", "A")),
-                *looping("a")[:3],  # (the app's 4)
-                *looping("b")[:2],  # (to the role's 6)
-                step(write("b.txt", "B", "w2")),
-                text("B done"),
-            ],  # (the user's 2)
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    runner = client.app.state.runner
-    runner.settings = replace(runner.settings, max_steps=4)
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 6}).status_code
-        == 200
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"continue_steps": 2}).status_code == 200
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
-        ).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    gate.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    (first, second) = calls(snap, "Lead", "message_agent")
-    assert first[1].startswith("Coder could not reply: stopped at its role's limit of 6 steps")
-    # (the 2 its role let it take of the app's 4; its kept card has Continue)
-    assert second[0] == "failed" and second[1].startswith(
-        AT_ROLES_LIMIT.format(
-            n=6, given=", and KOLONİ gave it 2 more once in this turn already", how=KEPT_CARD
-        )
-    ), second[1]
-    assert len(model.calls_of["Coder"]) == 6 and agent(snap, "Coder")["steps_given"] == 0
-    assert given_lines(snap) == []
-    # the user's Continue on its kept card: the 2 more past its role's 6
-    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-    assert client.post(f"/api/merges/{kept['id']}/continue").status_code == 202
-    until(client, cid, lambda s: "applied" in [m["status"] for m in s["merges"]], timeout=20)
-    gate.release()
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
-    assert len(model.calls_of["Coder"]) == 8 and agent(snap, "Coder")["steps_given"] == 2
-    assert given_lines(snap) == ["Coder gets 2 more steps (the user's Continue)."]
-
-
-def test_in_a_later_turn_the_leads_go_on_with_a_coder_at_its_roles_limit_is_refused(
-    make_client, wait_run, project_dir
-):
-    """B-327 (live): "devam et" in the next turn - the Lead goes on with the Coder of the turn
-    before (`_go_on`): its 3 steps then count against its role's 3 now. B-401: at Full auto too,
-    the Lead is told more steps are the user's to give; its model is asked for nothing."""
-    client, model = make_client(
-        {
-            "Lead": [GO_ON[0], text("done"), GO_ON[1], text("done again")],
-            "Coder": [
-                step(write("a.txt", "A")),
-                *looping("a")[:2],  # (3 steps: the role's limit)
-                text("never said"),
-            ],
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 3}).status_code
-        == 200
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
-        ).status_code
-        == 200
-    )
-    first = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
-    wait_run(client, cid, first["id"], timeout=20)
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "devam et"}).json()[
-        "run"
-    ]
-    snap = wait_run(client, cid, second["id"], timeout=20)
-    ((status, said),) = calls_of(snap, second["id"], "message_agent")
-    assert status == "failed" and AT_ROLES_LIMIT.format(n=3, given="", how=RAISE) in said, said
-    assert len(model.calls_of["Coder"]) == 3 and given_lines(snap) == []
-
-
-def test_continue_on_a_stopped_agents_card_gives_it_the_steps_and_it_goes_on_in_its_copy(
-    make_client, wait_run, project_dir
-):
-    """K-devam-butce (B-323): the user's Continue on the kept card of a Coder stopped at the
-    app's 25 steps: it gets 25 more, goes on in its kept copy (the card is withdrawn), and its
-    work, done, goes in as any go on's (B-322). After the turn the card offers no Continue."""
-    gate = Gate()
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("a.txt", "A")),
-            *looping("a"),  # (26 steps: stopped at 25)
-            step(write("b.txt", "B", "w2")),
-            text("B done"),
-        ],
-        lead=[GO_ON[0], gate.step(GO_ON[2])],
-    )
-    gate.wait_partial()
-    (kept,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-    assert (
-        kept["status"] == "kept"
-        and agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["error"] == "step_limit"
-    )
-    assert client.post(f"/api/merges/{kept['id']}/continue").status_code == 202
-    snap = until(client, cid, lambda s: "applied" in [m["status"] for m in s["merges"]], timeout=20)
-    assert {m["status"]: m["files"] for m in snap["merges"]}["discarded"] == []  # withdrawn
-    gate.release()
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
-    assert len(model.calls_of["Coder"]) == 28 and agent(snap, "Coder")["steps_given"] == 25
-    assert given_lines(snap) == ["Coder gets 25 more steps (the user's Continue)."]
-    # (a card decided, or of a turn that is over, is not one to continue)
-    refused = client.post(f"/api/merges/{kept['id']}/continue")
-    assert refused.status_code == 409 and "no longer kept" in refused.json()["detail"]
-
-
-def continue_pressed_mid_turn(make_client, project_dir, coder_end, lead_rest=()):
-    """A Coder stopped at 25 steps, its Lead held at its answer; the user presses Continue and
-    the Coder is held mid-budget (`coder_gate`), b.txt written."""
-    lead_gate, coder_gate = Gate(), Gate()
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("a.txt", "A")),
-            *looping("a"),
-            step(write("b.txt", "B", "w2")),
-            coder_gate.step(coder_end),
-        ],
-        lead=[GO_ON[0], lead_gate.step(text("done")), *lead_rest],
-    )
-    lead_gate.wait_partial()
-    (kept,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-    assert client.post(f"/api/merges/{kept['id']}/continue").status_code == 202
-    coder_gate.wait_partial()
-    return client, model, cid, run_id, lead_gate, coder_gate
-
-
-def test_the_lead_waits_at_its_end_for_a_continue_the_user_pressed_and_reads_what_came(
-    make_client, wait_run, project_dir
-):
-    """K-devam-butce (review): the Lead answers while the Coder runs on the user's Continue:
-    its turn waits for the Coder as for any sub-agent it did not wait for, the Coder's reply
-    is left for it as a note and read in a step more, and the work is taken in."""
-    client, model, cid, run_id, lead_gate, coder_gate = continue_pressed_mid_turn(
-        make_client, project_dir, text("B done"), lead_rest=(text("read it"),)
-    )
-    lead_gate.release()
-    coder_gate.release()
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
-    assert len(model.calls_of["Lead"]) == 3  # (spawn, its answer, the step that reads the note)
-    lead, coder = agent(snap, "Lead"), agent(snap, "Coder")
-    (note,) = [
-        m
-        for m in snap["messages"]
-        if m["role"] == "agent"
-        and m["from_agent_id"] == coder["id"]
-        and m["agent_id"] == lead["id"]
-    ]
-    assert note["content"].startswith("Coder replied:") and "B done" in note["content"]
-    assert [
-        m["content"]
-        for m in snap["messages"]
-        if m["agent_id"] == lead["id"] and m["role"] == "assistant"
-    ][-1] == "read it"
-
-
-def test_stop_during_a_continue_the_user_pressed_keeps_its_work_for_the_user(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, run_id, lead_gate, coder_gate = continue_pressed_mid_turn(
-        make_client, project_dir, text("never said")
-    )
-    assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
-    snap = wait_run(client, cid, run_id)
-    lead_gate.release()
-    coder_gate.release()
-    assert agent(snap, "Coder")["status"] == "cancelled"
-    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-    assert sorted(f["path"] for f in kept["files"]) == ["a.txt", "b.txt"] and kept["kept_in"]
-    assert not (project_dir / "a.txt").exists()
-
-
-def test_a_card_of_a_turn_that_is_over_offers_no_continue(make_client, wait_run, project_dir):
-    client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), *looping("a")]
-    )
-    (kept,) = wait_run(client, cid, run_id, timeout=20)["merges"]
-    refused = client.post(f"/api/merges/{kept['id']}/continue")
-    assert refused.status_code == 409 and refused.json()["detail"].startswith("its turn is over")
-
-
-def test_continue_steps_is_the_projects_setting(make_client, project_dir):
-    client, _model = make_client({})
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["continue_steps"] == 25
-    assert client.patch(f"/api/projects/{pid}", json={"continue_steps": 40}).status_code == 200
-    assert client.get(f"/api/projects/{pid}").json()["continue_steps"] == 40
-    for wrong in (0, 201, "40"):
-        assert (
-            client.patch(f"/api/projects/{pid}", json={"continue_steps": wrong}).status_code == 422
-        )
-    del client.headers["Origin"]  # the user's to say, from the app's own page
-    refused = client.patch(f"/api/projects/{pid}", json={"continue_steps": 30}, headers=NO_ORIGIN)
-    assert refused.status_code == 403
-
-
 def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(
     make_client, wait_run, project_dir
 ):
@@ -995,7 +645,7 @@ def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(
         project_dir,
         [
             step(write("a.txt", "A")),
-            *looping("a")[:24],
+            *looping("a"),
             step(write("a.txt", "A2", "w2")),
             text("A2 done"),
         ],

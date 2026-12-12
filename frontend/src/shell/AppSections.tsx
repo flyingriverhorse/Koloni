@@ -49,7 +49,7 @@ interface Props {
   section: AppSection
   onSection: (section: AppSection) => void
   /** The open chat's folder: its slash commands are listed under How agents work › More, its test commands named by
-   *  After a change, its page a link away from the step limit; none for a plain chat. */
+   *  After a change; none for a plain chat. */
   project: Project | null
   /** This month's spend against the budget, as last read (Limits and money). */
   spend?: Budget | null
@@ -127,7 +127,7 @@ function Form({
     agents: useAgents(settings, rows, project?.id ?? null, opens('agents')),
     asking: useAsking(settings, opens('asking')),
     checks: useChecks(settings, rows, project),
-    limits: useLimits(settings, rows, spend, project !== null, opens('limits')),
+    limits: useLimits(settings, rows, spend, opens('limits')),
     memory: useMemoryWeb(settings, rows),
     notifications: useNotifications(settings, desktopAvailable),
   }

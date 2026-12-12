@@ -1309,7 +1309,7 @@ WRITTEN = ("write_file", "edit_file", "delete_file", "diagram_image")
 
 def changed_nothing(session: Session, agent_id: str) -> bool:
     """Whether KOLONİ's record holds no file change by an agent and those it opened, and by the
-    earlier turn it goes on from where that one did not finish (stopped, failed, at its step limit:
+    earlier turn it goes on from where that one did not finish (stopped, failed:
     it goes on with that work; a go-on after a finished turn is new work).
     None of: a change row that reached a file, a write call that succeeded, a file a command made
     that is shown (`_record_made`), one kept for Take in, a call of an MCP server's tool (no look

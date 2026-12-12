@@ -282,7 +282,6 @@ export function agent(runId: string, status: Agent['status'] = 'running', over: 
     status,
     report: null,
     error: null,
-    steps_given: 0,
     input_tokens: null,
     output_tokens: null,
     cache_read_tokens: null,

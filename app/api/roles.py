@@ -75,7 +75,7 @@ router = APIRouter(prefix="/api/roles", tags=["roles"])
 
 # (A reasoning level is one too: a higher one costs more, and is the user's to give. So is
 # a window: a larger one than the model's is refused by its server.)
-LIMITS = ("max_steps", "max_tokens", "effort", "max_effort", "context_window")
+LIMITS = ("max_tokens", "effort", "max_effort", "context_window")
 
 
 def clean_name(name: str, keep: str = "") -> str:
@@ -758,7 +758,7 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
     role.provider_id, role.model_id, role.models = None, None, None
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest
-    role.pick_from, role.max_steps, role.max_tokens = None, None, None
+    role.pick_from, role.max_tokens = None, None
     role.effort, role.max_effort, role.context_window = None, None, None
     role.mcp = []  # as it came: with no server of the user's
     role.skills = []  # nor any skill (built-in roles come with none)

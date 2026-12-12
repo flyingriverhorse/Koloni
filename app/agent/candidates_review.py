@@ -30,8 +30,8 @@ is, byte for byte, what was looked at and nothing else (`counted`), the look cou
 own review (`_recipe_reviewers`): the end gate does not look again - until anything there differs
 (`stale`). Any doubt: the end gate looks.
 
-shortcut: the look has no time limit of its own (as the end gate's: an agent's step limits and Stop
-end it); time it if a look is seen to hold a pick too long.
+shortcut: the look has no time limit of its own (as the end gate's: an agent's loop guard, tokens
+and Stop end it); time it if a look is seen to hold a pick too long.
 shortcut: what the Reviewer cannot see - a file planted in its copy by a sibling's code is read as
 the candidate's own work (copies are sibling folders until candidates run kept apart); a candidate's
 code may answer the Reviewer's test run otherwise than the end gate's; the look reads the copy as it

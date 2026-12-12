@@ -1,54 +1,46 @@
-# Step limits
+# What stops an agent
 
-An agent works in steps. A sub-agent stops after a set number of them, so that no agent runs on
-without end, or sooner where it goes round in circles. The Orchestrator counts no steps of its own:
-it stops when its work is done, when it goes round in circles, or at a limit you set. This page says where the limits are set, what happens
-when an agent reaches one, who may give it more, and what happens when nobody is there to ask.
+An agent works in steps, and no count of them stops it: since 0.1.14 KOLONİ sets no step limit, as
+Claude Code sets none. A count of steps never protected your money - a turn that came to a role's
+step limit having done nothing had still sent 399 thousand tokens. What holds an agent now is what is
+measured: the tokens and money you set, the loop guard that stops an agent going round in circles,
+the clocks of work that moves nothing, and **Stop**. This page says what each does.
 
 ## What a step is
 
 A step is one request to the agent's model. The model answers, and may call tools: read a file, run
 a command, open a sub-agent. The tools run, and the next step reads what they gave back.
 
-- A CLI run **One session per agent** counts one step for each message it writes.
-- A CLI working with its own tools (**Native**) takes no steps KOLONİ can count: no step limit holds
-  it. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
-- The Orchestrator's step that reads a background agent's report, or answers a word you sent now,
-  is a step like any other: it counts to its role's limit. At that limit it waits for the agents
-  still at work and takes no step more. Agents opened in the background are held to the chat's
-  limits as any agent - how many at once, how many a turn opens, how deep. See
-  [Talking while agents work](../use/talk-while-agents-work.md#agents-in-the-background).
+- A CLI run **One session per agent** takes one step for each message it writes.
+- A CLI working with its own tools (**Native**) takes steps KOLONİ does not see: it sees its calls of
+  KOLONİ's tools, and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
 - The Orchestrator's own tools beside its agents have limits of a turn's: `ask_advisor` 3 asks,
   `note_decision` 10 notes; past them a call is refused and it goes on. See
   [What the Orchestrator has while its agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
+- A speaker in a discussion is the one agent still held to a few steps: it may look up a few things
+  before it speaks (6 steps), so that one speech stays short.
 
-When an agent has two steps left, KOLONİ tells it to start nothing new, finish what it is on, and
-write its report: what it did and what is left.
+## What holds an agent
 
-## Where the limits are set
-
-| Where | What it sets |
+| Where | What it holds |
 |---|---|
-| Settings › Limits and money › More limits › **Steps an agent may take** | The most steps one sub-agent takes on a job: its task, or one later message it works on. 25 unless you change it, a whole number from 5 to 200. It holds in every project. It does not hold the Orchestrator. |
-| The role's form (Agents page) → **Safety stops for one agent** → **At most this many steps** | A limit of the role's own. Where it is lower than the app's, it holds. It counts the steps an agent of the role takes on its work in the turn, and in the earlier turns it goes on from. Empty: only the app's limit. On the **Lead** role it is the Orchestrator's step limit; empty, it has none. |
-| The Project page › Limits › **Continue gives this many more steps** (each project's) | How many more steps **Continue** gives. 25 unless you change it, 1 to 200. |
+| Settings › Limits and money › **Stop the work on a message over this many tokens** | The whole turn: past it every agent of the turn stops, its work kept. |
+| Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new turn waits; a night's money is held to what is left. See [Usage](../money/usage.md). |
+| The role's form (Agents page) → **Safety stops for one agent** → **At most this many tokens** | One agent of the role: checked before each model step; past it the agent stops, failed with why, and its opener goes on. Near it (90%), the agent is told to finish and write its report. |
+| A night's time and money | Each job while you're away. See [Work while you're away](../automation/overnight.md). |
+| The loop guard and the clocks | Below. |
 
-### More steps for coordinators
-
-A team's coordinator needs steps to open its recipe's agents, wait, and read what comes back. It gets
-4 more for each step of its recipe. Each **Ask for changes** that sends the recipe back gives that
-much again, for up to three rounds. With the app's 25, a coordinator whose recipe has six steps takes
-up to 49 steps. A role's own lower limit still holds over these.
+Settings › Limits and money (and the role's form) had a step limit before 0.1.14 - **Steps an agent
+may take**, **At most this many steps**, and the Project page's **Continue gives this many more
+steps**. They are gone; a value you had set stays in the database and is read by nothing.
 
 ### The Orchestrator: no step count
 
-The Orchestrator runs the whole turn: it opens the teams, passes messages on and
-writes the answer. A fixed count of its steps ran out on honest work, after the work was already in
-the project, so it has none. What stops it:
+The Orchestrator runs the whole turn: it opens the teams, passes messages on and writes the answer.
+Like every agent, it counts no steps. What stops it:
 
 - its work is done;
 - it goes round in circles (below);
-- a limit you set: the **Lead** role's **At most this many steps**;
 - in a To-do task's turn, and in a job while you're away: nothing has moved
   for Settings › Limits and money › More limits › **Stuck after this many minutes with no progress** (30 unless you change
   it) - no file of the turn changed, no agent finished its work, no failing command passed. Each of
@@ -62,8 +54,8 @@ the project, so it has none. What stops it:
   holds as before;
 - either way the turn fails with the reason, its work kept - never cancelled: a To-do task gets its
   fix round, then is stuck, and its chat's queue goes on; a night tries the job once more, then goes on;
-- money and tokens, where you set them: the token limit for a message, KOLONİ's monthly budget, a
-  night's money;
+- money and tokens, where you set them: the token limit for a message, the Lead role's **At most this
+  many tokens**, KOLONİ's monthly budget, a night's money;
 - **Stop**.
 
 A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
@@ -109,7 +101,7 @@ way, or write your report and end." Its counts start again and it goes on. If it
 circles again, KOLONİ stops it: it fails with the reason ("stopped going round in circles: read_file
 failed 5 times …"), and its Orchestrator is told, as of any agent that failed, and goes on - it may
 give the job another way, or do it itself. No card asks you, in a turn you watch or not, and the
-chat gets no line of KOLONİ's. Its step limit still holds: whichever comes first stops it.
+chat gets no line of KOLONİ's.
 
 One that waits on its own work - a command of its that still runs, a service it started, an agent it
 opened still at work - and asks after it again and again (the same output each time) is told, but
@@ -127,8 +119,8 @@ up where one may be picked. Last comes the rule:
 > stronger model (tier), or do it yourself.
 
 An agent that failed any other way - its provider, your **Stop** (also during its last step, below),
-the Orchestrator's `stop_agent`, a Stop of its team, a step limit - is reported as before, with no
-such line. Gone on with in a later turn, the Orchestrator
+the Orchestrator's `stop_agent`, a Stop of its team, its role's tokens - is reported as before, with
+no such line. Gone on with in a later turn, the Orchestrator
 is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
 a stronger model rather than the same task again."
 
@@ -142,13 +134,13 @@ the call that stopped it; a call it makes after that ends it, and is not run.
 
 - The step has 60 seconds. One that fails, runs out of time or says nothing leaves the report as it
   was; a call it asks for is not run.
-- It is not counted as a step, and neither the step limit nor its role's limits hold it: stopped at
-  its last step, the agent still takes it, and no card offers it more steps. Its tokens count to its
-  role's like any step's, and it is not taken where its role's token limit or the message's is
-  already reached. The message's token limit, and a night's time and money, hold it as any step.
+- Its role's limits do not hold it: stopped at its last step, the agent still takes it. Its tokens
+  count to its role's like any step's, and it is not taken where its role's token limit or the
+  message's is already reached. The message's token limit, and a night's time and money, hold it as
+  any step.
 - Whatever happens to the agent in it - its word, its time running out, its provider failing - it
-  ends failed, with the loop guard's reason: never finished, never at a step limit. A Stop of the
-  turn, or the turn's own limit met in it, ends the turn as they always do.
+  ends failed, with the loop guard's reason, never finished. A Stop of the turn, or the turn's own
+  limit met in it, ends the turn as they always do.
 - There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), of its
   team, or of the turn -, a token or money limit, its provider failing, the clock below (it ends the
   agent's work from outside), for a CLI working with its own tools (nothing reaches it between its
@@ -266,11 +258,11 @@ What neither the loop guard nor this clock sees:
 
 - **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see its own reads,
   nor a long think without a word, so it could not tell honest work from none. The loop guard stops
-  it only where it calls one of KOLONİ's tools; its step limit does not hold it either.
+  it only where it calls one of KOLONİ's tools; what it spent counts when it ends.
 - **A model that goes round with small differences**: a call is the same only with the same
   arguments and the same result. One that searches another file each time, or edits a line back and
-  forth, brings something new at every call: neither stops it. Its step limit, the token and money
-  limits you set, and its Orchestrator, which sees how long it has worked, hold it.
+  forth, brings something new at every call: neither stops it. The token and money limits you set,
+  its Orchestrator, which sees how long it has worked, and **Stop** hold it.
 
 ### When the Orchestrator's model is slow to answer
 
@@ -288,131 +280,20 @@ again.
 A sub-agent has no such line (one whose provider fails is moved to the next model of its tier), nor
 does a turn nobody watches.
 
-## At the limit
+## A sub-agent that stops unfinished
 
-What happens depends on who stopped, which limit it reached, and whether it changed files.
+A sub-agent that stops before its work is done - the loop guard or its clock stopped it, its model
+failed, its role's tokens ran out - and changed something in its own copy keeps that work on a card
+in the chat ("*Coder* did not finish its work: this is what it had changed"); nobody waits for it, and
+the card's buttons decide the kept work, as on any card of changes. Its opener is told why it
+stopped and what it said last, and goes on: it may hand what is left to another agent, tell it to go
+on with `message_agent`, or say in its answer what is left undone. After the turn, ask the
+Orchestrator in your next message to go on with it.
 
-### The Orchestrator
+## A chat from before 0.1.14
 
-The Orchestrator reaches a step limit only where you set one: its role's own. It gets
-no Continue card there. If its teams are still at work it waits for them, then the turn ends. Send a
-message to go on.
-
-### A sub-agent with changed files
-
-A sub-agent that works in its own copy and has changed something stops at once. Its work is kept on a
-card in the chat ("*Coder* did not finish its work: this is what it had changed"), and nobody waits
-for it. While the turn runs, that card has **Continue (+25 steps)**, with the project's Continue
-amount:
-
-- **Continue** gives it that many more steps, and it goes on in its kept copy. It gets the whole
-  amount, also when it stopped at its role's own limit.
-- The card's other buttons decide the kept work, as on any card of changes.
-
-If it stops again with changes, its card comes back with Continue. After the turn the card has no
-Continue: ask the Orchestrator in a new message to go on with it.
-
-### A sub-agent with nothing kept
-
-A sub-agent with no changes of its own, such as a team's coordinator or a reviewer, waits at the app's
-limit on a card under the call that opened it:
-
-> *Reviewer* came to its limit of 25 steps before its work was done. Continue gives it 25 more to go
-> on where it is; Stop here ends it, with what it did so far.
-
-- **Continue (+25 steps)**: it goes on where it is, with that many more steps. If its role has fewer
-  steps left, the card offers only those.
-- **Stop here**: it ends with what it did so far. Its opener is told that you chose Stop here, and does
-  not tell it to go on.
-
-The card comes once for a job. After Continue the agent stops at the end of the steps it was given,
-with no new card.
-
-There is no card when the agent stopped at its role's own limit, when its role has no steps left, or
-in the cases under [When there is no card](#when-there-is-no-card).
-
-### Who answers the card
-
-| Level | Who answers |
-|---|---|
-| **Ask before changes**, **Auto-edit files** | You. The turn waits for your answer. **When you're away** does not answer this card. |
-| **Full auto** | The Orchestrator, at once: Continue or Stop here, with why. You see it under **Decided for you**. It answers once for each agent in a turn. The next time that agent reaches its limit in the turn, it gets no card and ends. |
-
-At Full auto the card still waits for you when:
-
-- KOLONİ is over its monthly budget;
-- the Orchestrator's provider is over its limit;
-- the turn is over its token limit;
-- the Orchestrator runs on a CLI and **When you're away** is **Everything waits for you**: each answer
-  would use a request of your plan.
-
-## Going on by message
-
-The Orchestrator, or a team's coordinator, may tell an agent that stopped at a step limit to go on,
-with a message. This works at every level, once for each agent in a turn. The agent gets a new app
-step limit, not the Continue amount. Its role's own limit still holds: it stops there.
-
-It is refused when:
-
-- you chose **Stop here** on the agent's card;
-- the agent already had more steps in this turn: Continue on its Continue / Stop here card, or an
-  earlier go on;
-- the agent has no steps left under its role's own limit. A role's limit is your safety stop: only
-  you give more past it, at every level, **Full auto** and work while you're away too. Press Continue on its kept
-  work's card, or raise the role's limit. The Orchestrator is told "*Coder* is at its role's limit of
-  12 steps; more steps are the user's to give". While you're away nothing is given, and the job's report says
-  the part is left undone.
-
-## When there is no card
-
-These get no Continue / Stop here card. The agent stops, and the agent that opened it is told what
-is left:
-
-- the Orchestrator itself, at a limit you set (its loop guard asks: see above);
-- a job of [work while you're away](../automation/overnight.md#step-limits-while-away);
-- an agent answering another agent's question, or working on another agent's message, a go on
-  included: the sender waits for its reply;
-- an agent whose work is kept on a card with Continue;
-- an agent of a team you stopped.
-
-## Afterwards
-
-When a sub-agent stops at a step limit, its opener is told that its part is not done. It hands what is
-left to another agent, tells it to go on where it may, or says in its answer what is left undone.
-
-On the canvas the agent's box says "Stopped at its step limit". Where
-it had more, it says "Stopped after the {n} steps it was given": {n} is the job's whole count, so after
-a Continue of 25 at 25 steps it reads 50.
-
-To give it more:
-
-- while the turn runs, **Continue** on its kept work's card;
-- after the turn, ask the Orchestrator in your next message to go on with it. That is a new turn, so
-  the once-a-turn go on is there again for an agent that stopped at the app's limit or at the end of
-  the steps it was given;
-- an agent that stopped at its role's own limit counts the steps it took before, in later turns too:
-  raise the role's **At most this many steps** first, then ask the Orchestrator to go on. A raised
-  limit holds from its next job;
-- for work that is always big, raise **Steps an agent may take** (Settings › Limits and money › More limits): it holds every
-  sub-agent.
-
-## One job, three ways
-
-A Reviewer has to read a large change. It needs about 35 steps. The app's limit is 25, Continue gives
-25, and the Reviewer role has no limit of its own.
-
-**In the day, at Ask before changes.** At 23 steps the Reviewer is told it has two left. At 25 it
-stops, and the card asks you. **Continue** gives it 25 more; it goes on where it is and ends at about
-35. **Stop here** ends it with what it found so far, and the Orchestrator's answer says what was not
-reviewed.
-
-**In the day, at Full auto.** The same card comes, and the Orchestrator answers it at once, say with
-Continue. Its answer and why show under **Decided for you**. The Reviewer ends at about 35. Had it
-needed more than 50, it would stop at 50 with no new card, and the Orchestrator would say what is left;
-more steps are then yours to give in your next message.
-
-**While you're away.** In a To-do task's job no card comes: the Reviewer stops at 25, and the job's
-Orchestrator is told its part is not done. (In the chat you went away from, the card comes and the
-Orchestrator decides it at once, as at Full auto.) It may tell the Reviewer once to go on: the Reviewer gets 25 new steps and ends at about 35.
-Had it needed more than 50, it would stop again, and the job's report would say what is left undone.
-The job can still count as done when you're back: open its chat to read what was left.
+A chat from before keeps its step-limit cards ("Go on past its step limit?", with **Continue (+25
+steps)** and **Stop here**) as past records, with what was answered: none can be answered now. An
+agent that waited on such a card when you upgraded is ended as interrupted, as any agent at work
+when KOLONİ stopped; send a message to go on. An agent's box that said "Stopped at its step limit"
+still says so.

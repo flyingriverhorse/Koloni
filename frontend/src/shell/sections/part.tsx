@@ -6,7 +6,7 @@ import type { Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
- * A row of a section kept by an endpoint of its own (0.1.11: the app's flags - Answer in, the step limit, …): saved by
+ * A row of a section kept by an endpoint of its own (0.1.11: the app's flags - Answer in, the compaction, …): saved by
  * the section's Save after its `PATCH /api/settings`, named by its label in the save bar.
  */
 export interface Other {

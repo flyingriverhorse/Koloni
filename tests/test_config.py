@@ -9,7 +9,6 @@ def test_defaults(tmp_path):
     assert s.db_path == tmp_path / "data" / "koloni.db"
     assert s.model_base_url == "http://127.0.0.1:8080/v1"
     assert s.model_id is None and s.model_api_key is None
-    assert s.max_steps == 25
     assert s.host == "127.0.0.1"  # this machine only; 0.0.0.0 is the Docker image's alone
     assert "http://127.0.0.1:8790" in s.allowed_origins
     # Vite's dev page (5173) only in development: an agent's own Vite page can be on it too

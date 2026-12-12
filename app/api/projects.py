@@ -842,10 +842,7 @@ async def _change_commands(project: Project, body: ProjectPatch) -> None:
 
 
 def _change_switches(project: Project, body: ProjectPatch) -> None:
-    """Apply the continue-steps count, and forget the tests found (the Orchestrator is asked
-    again at the next change)."""
-    if body.continue_steps is not None:
-        project.continue_steps = body.continue_steps
+    """Forget the tests found (the Orchestrator is asked again at the next change)."""
     if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
         green, mine = project.tests_green or {}, project.test_commands or {}
         project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)

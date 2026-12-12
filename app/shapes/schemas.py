@@ -213,8 +213,6 @@ class ProjectOut(RunsNowOut, Out):
     exec_location: ExecLocation
     docker_image: str | None
     docker_network: bool
-    # The steps a stopped agent gets on top when told to go on with none left.
-    continue_steps: int
     # The command whose last line of output scores a candidate (0-100); None: none.
     measure_command: str | None
     # How a team's finished branch reaches the user's; None: not chosen yet.
@@ -269,8 +267,6 @@ class ProjectPatch(BaseModel):
     exec_location: ExecLocation | None = None
     docker_image: str | None = Field(default=None, max_length=200)
     docker_network: bool | None = None
-    # Left out: kept as it is. A whole number from 1 to 200.
-    continue_steps: int | None = Field(default=None, ge=1, le=200, strict=True)
     # Left out: kept as it is. Empty: none.
     measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. "pull_request" is the user's consent to push the project's
@@ -1595,8 +1591,6 @@ class AgentOut(Out):
     status: AgentStatus
     report: str | None
     error: str | None
-    # The steps it was given on top of its limits, told to go on with none left.
-    steps_given: int
     # Why its model failed, as the provider itself said, and when that limit resets.
     failure: Failure | None
     failure_resets_at: datetime | None
@@ -1663,14 +1657,6 @@ class Compaction(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     compact_at: int = Field(ge=50, le=95, strict=True)
-
-
-class StepLimit(BaseModel):
-    """The most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
-    the whole app. A role's own limit, where nearer, still holds."""
-
-    model_config = ConfigDict(extra="forbid")
-    max_steps: int = Field(ge=5, le=200, strict=True)
 
 
 class Unattended(BaseModel):
@@ -2530,8 +2516,7 @@ class RoleOut(Out):
     # The providers (ids) an agent may pick for a sub-agent of this role, out of the
     # team guide. None: every one in the guide; empty: none.
     pick_from: list[str] | None
-    # How far one agent of this role may go; None: no limit of the role's.
-    max_steps: int | None
+    # How many tokens one agent of this role may use; None: no limit of the role's.
     max_tokens: int | None
     # Its agents' reasoning level, and the most one asked for a task may get; None: the
     # model's own, and no most.
@@ -2838,7 +2823,6 @@ class RoleIn(BaseModel):
     enabled: bool = True
     teams: list[str] = Field(default_factory=list, max_length=200)
     pick_from: list[str] | None = Field(default=None, max_length=200)
-    max_steps: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     max_tokens: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     effort: Effort | None = None
     max_effort: Effort | None = None
@@ -2870,7 +2854,6 @@ class RolePatch(BaseModel):
     pick_from: list[str] | None = Field(default=None, max_length=200)
     # Sent as null to take the limit away; left out to keep it. A whole number as such:
     # not `true`, not "50".
-    max_steps: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     max_tokens: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     # Sent as null: the model's own, no most. Left out: kept.
     effort: Effort | None = None

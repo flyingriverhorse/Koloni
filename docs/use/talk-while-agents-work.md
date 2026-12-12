@@ -109,9 +109,9 @@ work, never what it found. A CLI's Orchestrator always went on like this; it rea
 reports once all of them are back.
 
 Background agents are held to the chat's limits as any agent: how many work at once, how many a turn
-opens, how deep ([Step limits](../agents/step-limits.md)). Their cards come to you as usual, and Full
-auto's judge looks at their commands as at any. Each wake is a step of the Orchestrator's, counted to
-its role's limit. Stop on the turn stops them all.
+opens, how deep ([What stops an agent](../agents/step-limits.md)). Their cards come to you as usual, and
+Full auto's judge looks at their commands as at any. Each wake is a step of the Orchestrator's; its
+tokens count to its role's token limit. Stop on the turn stops them all.
 
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it

@@ -18,6 +18,7 @@ from app.llm.model_client import ModelUnavailable
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
+from tests.live_lock import pytest_collection_modifyitems as pytest_collection_modifyitems
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
 

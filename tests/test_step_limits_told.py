@@ -1,19 +1,16 @@
 """Step limits, slice 2, Task 1 (0.1.11): an agent KOLONİ stopped - its loop guard, or its idle
 clock - is reported to its opener with the rule "do not open the same job the same way again" last;
 gone on with in a later turn, its opener is told it was stopped last time. Any other end - its
-provider's failure, the user's Stop, the Orchestrator's, a step limit - is reported as before."""
+provider's failure, the user's Stop, the Orchestrator's - is reported as before; an old record of
+a step limit (gone since 0.1.14) is said nothing of."""
 
-from dataclasses import replace
 from types import SimpleNamespace
 
-from app.agent.limits_mixin import AGENT_IDLE, STOPPED_BEFORE, STOPPED_CIRCLING, TRY_ANOTHER_WAY
+from app.agent.limits_mixin import AGENT_IDLE, STOPPED_CIRCLING, TRY_ANOTHER_WAY
 from app.llm.model_client import ModelUnavailable
 from app.toolbox import signs
-from tests.test_b397 import looking
 from tests.test_b413 import fails, lead_heard
 from tests.test_chat_flow import text
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_stuck import quiet, quiet_spell  # noqa: F401  (`quiet`: a fixture)
 from tests.test_team_requests_scenarios import agent
@@ -93,20 +90,6 @@ def test_the_orchestrators_stop_is_told_as_before(quiet, wait_run):  # noqa: F81
     assert "Coder" in heard and TRY_ANOTHER_WAY not in heard, heard
 
 
-def test_a_step_limit_is_told_as_before(make_client, wait_run, project_dir):
-    client, model = make_client(
-        [spawn("Researcher"), *looking(5, "still looking"), text("gave up")]
-    )
-    runner = client.app.state.runner
-    runner.settings = replace(runner.settings, max_steps=5)
-    cid, run_id = begin(client, project_dir)
-    answer(client, asked(until(client, cid, asked, timeout=20)), "Stop here")
-    wait_run(client, cid, run_id, timeout=20)
-    result = model.calls[-1][-1]["content"]
-    assert result.startswith("Researcher stopped after 5 steps."), result
-    assert TRY_ANOTHER_WAY not in result
-
-
 # --- gone on with in a later turn ------------------------------------------------------------
 
 
@@ -148,7 +131,7 @@ def test_a_later_turn_hears_each_kind_of_end_as_its_own(client):
     told = {
         "loop guard": record("failed", circled, True),
         "idle clock": record("failed", idle, True),
-        "step limit": record("failed", "step_limit", True),
+        "an old step limit": record("failed", "step_limit", True),
         "provider": record("failed", "model server unreachable: refused", False),
         "the user's Stop": record("cancelled", "stopped by the user", False),
         "the Orchestrator's": record("cancelled", "stopped by the Orchestrator", False),
@@ -158,7 +141,7 @@ def test_a_later_turn_hears_each_kind_of_end_as_its_own(client):
     assert said == {
         "loop guard": STOPPED_CIRCLING.format(name="Coder", why=circled),
         "idle clock": STOPPED_CIRCLING.format(name="Coder", why=idle),
-        "step limit": STOPPED_BEFORE.format(name="Coder", why=f"{runner._app_steps()} steps"),
+        "an old step limit": "",
         "provider": "",
         "the user's Stop": "",
         "the Orchestrator's": "",

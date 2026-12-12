@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select
 
 from app import memory as kept
 from app.agent import asks_open
-from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
+from app.agent.cards import _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
 from app.agent.summary import _size, compact_at
@@ -43,7 +43,6 @@ from app.llm.model_client import (
     ModelClient,
     ModelInfo,
     ModelUnavailable,
-    OwnStop,
     StepResult,
     ToolCallRequest,
     provider_call_id,
@@ -54,6 +53,7 @@ from app.memory import earlier, knowledge, knows
 from app.nights import away
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
+from app.teams.discussion import SPEECH_OVER
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.todo import backlog
@@ -289,9 +289,7 @@ class LoopMixin:
                 and (above is not None and "ask_user" in self._caps(above))
             ):
                 tools = [*tools, "ask_user"]
-            role_steps, role_tokens = (
-                (limits.max_steps, limits.max_tokens) if limits else (None, None)
-            )
+            role_tokens = limits.max_tokens if limits else None
             window = limits.context_window if limits else None
             effort = effort or (limits.effort if limits else None)
             # The MCP servers it may use: its role's, and like its tools never one the
@@ -372,7 +370,6 @@ class LoopMixin:
             provider_id=provider_id,
             model_name=model_name,
             continues_id=continues_id,
-            role_steps=role_steps,
             role_tokens=role_tokens,
             mcp=tuple(mcp),
             effort=effort,
@@ -681,9 +678,7 @@ class LoopMixin:
     async def _loop(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
         """An agent's loop: its steps, more for a word of the user's not read yet, `_loop_end`."""
         # (Not an answer's or a discussion's loop, which may run beside its own work's.)
-        counts = _goes_on(ctx)
-        if counts:
-            self._steps_used[ctx.agent_id] = 0
+        if _goes_on(ctx):
             self._codex_tries.pop(ctx.agent_id, None)  # (each job its own tries)
         stopped = False  # (a Stop: `CancelledError` - not a failure, which `woken` sees)
         try:
@@ -700,7 +695,7 @@ class LoopMixin:
                 await team_requests.woken(self, ctx, "failed")
             raise
         finally:
-            await self._loop_end(ctx, counts, stopped)
+            await self._loop_end(ctx, stopped)
 
     async def _loop_steps(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, taken: tuple | None = None
@@ -710,7 +705,7 @@ class LoopMixin:
         were taken already (`_listen_steps`)."""
         calls = None
         while True:
-            status, error = taken or await self._steps_held(ctx, info)
+            status, error = taken or await self._steps(ctx, info)
             taken = None
             self._listening.discard(ctx.agent_id)  # (its answer to the word is given)
             # Its loop guard ended it - the turn's end: no team, answer or step
@@ -718,11 +713,6 @@ class LoopMixin:
             if ctx.agent_id in self._guard_ended:
                 self._guard_ended.discard(ctx.agent_id)
                 return status, error
-            # At the app's step limit a sub-agent asks the user whether to go on, once
-            # (`_more_steps`) - not at its role's, the user's own rule, nor at the end of the steps
-            # given on top.
-            if status != "completed" and error == "step_limit" and await self._more_steps(ctx):
-                continue
             # An answer it did not wait for comes now, and is read.
             if (
                 not (ctx.answering or ctx.discussion)
@@ -752,18 +742,6 @@ class LoopMixin:
             ):
                 self._nudge(ctx, ready.strip())
                 continue
-            # Nor is its stop at its step limit, which it may have spent waiting for its
-            # teams (seen live): they are waited for too, and the turn ends at that limit as
-            # it was to - no step more of the Orchestrator's.
-            # shortcut: no closing summary after them (it would be a step past its limit);
-            # the agent box says why it stopped. Give it one step more if that is missed.
-            if (
-                status != "completed"
-                and not ctx.depth
-                and not (ctx.answering or ctx.discussion)
-                and _at_a_step_limit(error)
-            ):
-                await self._held_for_work(ctx, False)
             # Its answer is no end while a recipe's step or a picked
             # team is left: it is told which, and goes on (a CLI's session anew),
             # within the steps it had. Told, an answer with no call is its why: it stands -
@@ -784,14 +762,9 @@ class LoopMixin:
             self._nudge(ctx, left)
             calls = self._calls_of(ctx)
 
-    async def _loop_end(self: "AgentRunner", ctx: Ctx, counts, stopped: bool) -> None:
-        """`_loop`, however it ended: its counts kept, its MCP servers and the sub-agents it
-        did not wait for ended."""
-        if counts:
-            used = self._steps_used.pop(ctx.agent_id, 0)
-            if self._role_counts(ctx):
-                self._role_taken[ctx.agent_id] = self._role_before(ctx) + used
-            self._given_steps.pop(ctx.agent_id, None)  # (a budget is one job's)
+    async def _loop_end(self: "AgentRunner", ctx: Ctx, stopped: bool) -> None:
+        """`_loop`, however it ended: its MCP servers and the sub-agents it did not wait for
+        ended."""
         later = []
         if not (ctx.answering or ctx.discussion):
             team_requests.drop(self, ctx)
@@ -824,18 +797,6 @@ class LoopMixin:
             self._later_work.setdefault(ctx.run_id, []).extend(later)
             raise
 
-    async def _steps_held(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
-        """`_steps`, with the Orchestrator's stop at its role's step limit (OwnStop) taken as its
-        end, "failed" with why - its only step limit: at it, it waits for its teams
-        (`_loop_steps`), as at a CLI session's stop. Any other OwnStop (a model the provider
-        refused, say), and any OwnStop of a sub-agent, goes on up, to what handles it."""
-        try:
-            return await self._steps(ctx, info)
-        except OwnStop as stop:
-            if ctx.depth or not _at_a_step_limit(str(stop)):
-                raise
-            return "failed", str(stop)
-
     async def _steps(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
         """An agent's steps on its model - a native CLI, a CLI session, or step by step."""
         await self._steps_first(ctx)
@@ -851,43 +812,26 @@ class LoopMixin:
         # (A CLI's too: one that starts anew is sent the history KOLONİ compacted.)
         self._goes_on_from_summary(ctx, ctx.context_window or info.context_window)
         if getattr(ctx.model, "native", False):
-            self._hold_to_role(ctx, None)
+            self._hold_to_role(ctx)
             return await self._native_loop(ctx, info)
         if getattr(ctx.model, "session", False):
             self._hold_to_limit(ctx)  # before it starts: its messages are held one by one
-            self._hold_to_role(ctx, None)
+            self._hold_to_role(ctx)
             return await self._session_loop(ctx, info)
         # What the step before reported it sent: how full its context is. Before its
         # first step, what was last measured of it or of the agent it goes on from. (Where
         # that was summarised after its turn, nothing older than its last answer is left
         # to summarise: `_compact` asks nothing.)
         sent = self._sent_before(ctx)
-        # The nearer of the app's and the role's step limits (one set for this job - a
-        # speech - is its own, and says so itself; a budget given on
-        # top is the whole of it: `_step_limit`).
-        role = (
-            None
-            if ctx.agent_id in self._given_steps
-            else (ctx.role_steps and ctx.role_steps - self._role_before(ctx))
-        )
-        # (Told to go on: from the steps it took before - `_loop`.)
-        taken = self._steps_used.get(ctx.agent_id, 0) if _goes_on(ctx) else 0
-        # (The limit read at each step: a recipe's runner's grows as it starts its recipe and
-        # as the user sends it back - `_recipe_steps`.)
-        # (none for the Orchestrator - its loop guard holds it: `_counted`, `_circled`.)
-        while (limit := ctx.max_steps or self._step_limit(ctx)) is None or taken < limit:
-            most = (
-                None if ctx.max_steps else min((one for one in (limit, role) if one), default=None)
-            )
-            self._hold_to_role(ctx, taken)
-            self._steps_left[ctx.agent_id] = None if most is None else most - taken
+        # No count of steps but a speech's few (`max_steps`): as Claude Code counts none, what
+        # holds an agent is what is measured - its role's tokens and the turn's, the budgets -
+        # and its loop guard (`_counted`, `_circled`), its idle clock and Stop.
+        taken = 0
+        while ctx.max_steps is None or taken < ctx.max_steps:
+            self._hold_to_role(ctx)
             result, message_id = await self._model_step(ctx, info, sent)
             self._heard(ctx)
-            if _goes_on(ctx):  # (once it came back: a refused step or a 429 is none it took)
-                self._steps_used[ctx.agent_id] = taken + 1
             sent = result.input_tokens
-            # Tried again, a step that tried Codex's own tools still costs a step, so a
-            # model that keeps trying ends within its step limit.
             if (tries := self._codex_tried(ctx, result)) is not None:
                 if tries >= CODEX_TRIES:
                     return "failed", CODEX_TOOLS_FAILED.format(
@@ -902,7 +846,7 @@ class LoopMixin:
                 return await self._last_step(ctx, info, end)  # (where it is due)
             taken += 1
         self._stopped_by_koloni(ctx)
-        return "failed", self._given_limit(ctx)
+        return "failed", SPEECH_OVER
 
     def _codex_tried(self: "AgentRunner", ctx: Ctx, result: StepResult) -> int | None:
         """A step in which Codex tried its own tools, which are off here - its stderr says so
@@ -983,8 +927,7 @@ class LoopMixin:
         """An agent whose model is a CLI session: the CLI keeps the loop, KOLONİ keeps
         the records. What the CLI says becomes assistant messages; every tool it asks
         for is recorded under the message before it and run the usual way."""
-        before = self._steps_used.get(ctx.agent_id, 0) if _goes_on(ctx) else 0
-        transcript = _Transcript(self, ctx, held=True, opened=before)
+        transcript = _Transcript(self, ctx, held=True)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
             asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
@@ -1080,8 +1023,6 @@ class LoopMixin:
                 self._reached(ctx, ended or transcript.opened > before)
             transcript.end()  # whatever it had written is kept, also on Stop or failure
             self._end_live(ctx)
-            if _goes_on(ctx):
-                self._steps_used[ctx.agent_id] = transcript.opened
             if not ended:
                 self._cut(ctx)  # it says what it spent only at its end
         return last.end or ("completed", None)  # (after its last step: the loop guard's stop)

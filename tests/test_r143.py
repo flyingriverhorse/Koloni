@@ -1,7 +1,6 @@
 """K-r143: REA's R143 - an approved command in a continued turn, and the rest."""
 
 import time
-from dataclasses import replace
 
 from app.agent import native_mixin
 from app.llm import model_native
@@ -246,40 +245,6 @@ def test_ready_for_you_offers_ask_for_changes_first_where_a_team_failed(
     snap = wait_run(client, cid, run_id)
     # (Ask for changes sends the ready teams back; the failed one stays failed.)
     assert row(snap, 0)["status"] == "failed"
-
-
-# --- a team's lead has steps for each step of its recipe --------------------------------------
-
-
-def test_a_team_lead_has_more_steps_for_each_step_of_its_recipe(make_client, wait_run, project_dir):
-    looks = [step(call("list_dir", {"path": "."}, f"r{n}")) for n in range(4)]
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    spawn("Web app lead", "the page", "l1").tool_calls[0],
-                    spawn("Docs lead", "the words", "l2").tool_calls[0],
-                ),
-                text("all done"),
-            ],
-            **SCRIPTS,
-            "Web app lead": [*looks, spawn("Coder", "build a.py", "c"), text("web done")],
-        }
-    )
-    runner = client.app.state.runner
-    runner.settings = replace(runner.settings, max_steps=3)  # (six steps: past it, not past 3 + 4)
-    teams = teams_of(client)
-    cid, run_id = manual(
-        client,
-        project_dir,
-        (teams["Web app"], one_step(client, "Just build", "Coder")),
-        (teams["Docs"], one_step(client, "Just write", "Docs writer")),
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    lead = next(a for a in snap["agents"] if a["name"] == "Web app lead")
-    assert lead["status"] == "completed", lead["error"]
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
 
 
 def test_an_agent_of_a_stopped_team_is_not_reachable_by_a_note(

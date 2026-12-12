@@ -108,7 +108,7 @@ no place among the agents at work: its box says it is waiting.
 - A team not opened in this turn has nothing to wait for.
 - **Stop** on the waiting team ends the wait, and its work.
 
-See [Step limits](step-limits.md) for what a coordinator does when its steps run out.
+A coordinator counts no steps, as no agent does since 0.1.14: see [What stops an agent](step-limits.md).
 
 <video src="../videos/team.webm" poster="../../videos/team.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: a message to a chat with the Web app team; the team's frame fills with its recipe's step and its Coder, and Ready for you waits at the end"></video>
 

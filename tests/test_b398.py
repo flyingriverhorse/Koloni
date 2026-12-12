@@ -1,39 +1,10 @@
 """B-398 (REA's R191, PLAN-T81-05: five teams given, Quality never opened, the Orchestrator out of
 steps after merging): the Orchestrator is told once of a team the user gave the chat that it did
-not open, and so is the user; Settings › Limits and money's "Steps an agent may take" is the step
-limit (a sub-agent's: B-413 took the Orchestrator's away)."""
+not open, and so is the user."""
 
 from tests.test_chat_flow import text
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import call, spawn, step
 from tests.test_team_requests_scenarios import API, agent, two_teams
-
-OWN = {"Origin": "http://127.0.0.1:8790"}
-
-
-def looking(n):
-    return [step(call("list_dir", {"path": f"d{i}"}, f"k{i}")) for i in range(n)]
-
-
-def test_steps_an_agent_may_take_is_a_setting_of_the_app_and_is_the_limit(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client([spawn("Researcher"), *looking(6), text("never said")])
-    assert client.get("/api/steps").json() == {"max_steps": 25}
-    for wrong in (4, 201, "9"):
-        assert client.put("/api/steps", json={"max_steps": wrong}, headers=OWN).status_code == 422
-    assert client.put("/api/steps", json={"max_steps": 5}).status_code == 403  # (the app's page)
-    assert client.put("/api/steps", json={"max_steps": 5}, headers=OWN).json() == {"max_steps": 5}
-    assert client.get("/api/steps").json() == {"max_steps": 5}
-    cid, run_id = begin(client, project_dir)
-    card = asked(until(client, cid, asked, timeout=20))
-    assert card["question"].startswith("Researcher came to its limit of 5 steps")
-    answer(client, card, "Stop here")
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert agent(snap, "Researcher")["error"] == "step_limit"
-    researcher = agent(snap, "Researcher")["id"]
-    assert sum(t["agent_id"] == researcher for t in snap["tool_calls"]) == 5
 
 
 def test_a_team_the_user_gave_the_chat_and_the_lead_did_not_open_is_said_once(
@@ -68,3 +39,22 @@ def test_a_team_the_user_gave_the_chat_and_the_lead_did_not_open_is_said_once(
     assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
         f"{API} was not opened in this turn."
     ]
+
+
+def test_the_step_limit_is_gone_and_what_an_older_page_sends_of_it_is_ignored(client, project_dir):
+    # 0.1.14: Settings' "Steps an agent may take" is gone with its endpoint; a role's max_steps
+    # and a project's continue_steps, from a page or a script of before, are no fields any more:
+    # what else they carry is saved, and they are read by nothing.
+    own = {"Origin": "http://127.0.0.1:8790"}
+    assert client.get("/api/steps").status_code == 404
+    assert client.put("/api/steps", json={"max_steps": 40}, headers=own).status_code in (404, 405)
+    made = client.post(
+        "/api/roles", json={"name": "Helper", "tools": ["read_file"], "max_steps": 3}, headers=own
+    )
+    assert made.status_code == 201, made.text
+    assert "max_steps" not in made.json()
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    sent = {"continue_steps": 40, "measure_command": "score"}
+    changed = client.patch(f"/api/projects/{pid}", json=sent, headers=own)
+    assert changed.status_code == 200, changed.text
+    assert "continue_steps" not in changed.json() and changed.json()["measure_command"] == "score"

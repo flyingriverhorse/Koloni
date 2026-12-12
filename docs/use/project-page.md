@@ -24,7 +24,6 @@ chat; what is behind it stays as it was. A chat with no folder has no Project pa
   leaves the chat open. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
   first, then the page.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
-- Settings: the step limit's note, "its Project page, under Limits", opens it at **Limits**, over Settings.
 
 Its head says **Project ·** and the project's name, with its folder's path. Its ✕, Esc or a click beside the window
 closes it, and the focus goes back to what opened it (where that is gone, to ⚙). With a change you have not saved -
@@ -34,7 +33,7 @@ click. Under the head, a sentence says which of the project's settings and rules
 
 ![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - New chats' teams and Other folders -, Memory with Also look in the memory of, Limits with Continue gives this many more steps at 25 and its link to Settings › Limits and money, and Runs without asking with Show the rules](../images/project-page.png)
 
-A link in it to Settings (the Limits group's "Settings › Limits and money"), Ctrl+K's **Settings** or a section of it
+A link in it to Settings, Ctrl+K's **Settings** or a section of it
 shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
 **not saved**, when you open it again - Settings and the page are each saved by their own **Save**. After **Delete
 project…** the window closes with its project. Opening a chat of another folder (Ctrl+K, Back) closes the window;
@@ -104,12 +103,6 @@ Save.
   its ✕. You can also allow plain GET requests to a host for a chat.
 
 See [Permission levels](permissions.md) for what a rule can and cannot cover.
-
-## Limits
-
-| Setting | What it does |
-|---|---|
-| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › Limits and money › More limits - the row's note is a link there, and its note there links back here. Before 0.1.11 this row was in Settings › This project › Limits and money. Ctrl+K finds the group as **Project › Limits**. |
 
 ## This folder's rules
 

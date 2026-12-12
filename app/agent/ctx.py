@@ -25,6 +25,7 @@ from app.shapes.serialize import message_out
 from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
 from app.stops import _through_stops as _through_stops
 from app.stops import to_its_end as to_its_end
+from app.teams.discussion import SPEECH_OVER
 from app.toolbox.tools import ToolError
 from app.workspace import copies
 from app.workspace.project_view import ProjectView
@@ -86,7 +87,8 @@ class Ctx:
     # belong to the shared place, not to the agent's own conversation).
     discussion: str | None = None
     speech_ids: list | None = None
-    # Fewer steps than a whole job gets, when this is a short turn.
+    # The most model steps of a short turn - a speech in a discussion (`SPEECH_STEPS`); None: no
+    # count, as for any job (Claude Code counts none either: spend caps and the loop guard hold it).
     max_steps: int | None = None
     # The tool calls made in an answer turn, so that only they are settled if it fails.
     own_calls: set | None = None
@@ -97,9 +99,8 @@ class Ctx:
     # The agent of an earlier turn of the topic it goes on from (`app.todo.topics`): what
     # that one did and said, and the ones before it, is where its history begins.
     continues_id: str | None = None
-    # How far its role lets one agent go, as the role stood when it was opened: model
-    # steps, and tokens as its model reports them. None: no limit of the role's.
-    role_steps: int | None = None
+    # How far its role lets one agent go, as the role stood when it was opened: tokens as its
+    # model reports them. None: no limit of the role's.
     role_tokens: int | None = None
     # The MCP servers (their names) whose tools it may use: its role's, and for a
     # sub-agent never one the agent that opened it has not.
@@ -160,11 +161,11 @@ class _Transcript:
     and what it carries is counted once.
     """
 
-    def __init__(self, runner: "AgentRunner", ctx: Ctx, held: bool, opened: int = 0):
+    def __init__(self, runner: "AgentRunner", ctx: Ctx, held: bool):
         self._runner, self._ctx, self._held = runner, ctx, held
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
-        self.opened = opened  # (the steps it took: from those it took before, told to go on)
+        self.opened = 0  # (the steps it took)
         self.last_word = False  # (its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
@@ -179,40 +180,26 @@ class _Transcript:
 
     def _begin(self) -> str:
         """Open a streaming assistant message and return its id; for a session's step, first
-        count it against the step limits (`SessionStop` where one is reached)."""
+        hold it to its limits (`SessionStop` where one is reached)."""
         runner, ctx = self._runner, self._ctx
         # (More text after a call, in one message of the model: counted with the call. Its last
-        # word after the loop guard stopped it: not counted, nor held to a step or its role's
-        # limits - only to the turn's own, as any step: `_last_word`.)
+        # word after the loop guard stopped it: not held to its role's limits - only to the
+        # turn's own, as any step: `_last_word`.)
         if self._calls is None and self.last_word:
             runner._hold_to_limit(ctx)
         elif self._calls is None:
             if self._held:
-                # A session's messages are steps KOLONİ counts: held to the app's own
-                # limit and to its role's. (With its own tools - no limit here - they
-                # are not.) Read again at each: a recipe's runner's grows.
-                limit = ctx.max_steps or runner._step_limit(ctx)
-                if limit is not None and self.opened >= limit:
+                # A session's messages are steps: a speech's few are counted (`max_steps`), and
+                # each is held to its role's tokens. (With its own tools they are not.)
+                if ctx.max_steps is not None and self.opened >= ctx.max_steps:
                     runner._stopped_by_koloni(ctx)
-                    raise SessionStop(runner._given_limit(ctx))
+                    raise SessionStop(SPEECH_OVER)
                 try:
-                    runner._hold_to_role(ctx, self.opened)
+                    runner._hold_to_role(ctx)
                 except OwnStop as stop:
                     raise SessionStop(str(stop)) from None
             runner._hold_to_limit(ctx)
             self.opened += 1
-            if self._held:
-                # What it has left after this one, by the nearer limit, as `_steps` keeps
-                # it - told with its next tool result once that is few (`_near_a_limit`).
-                most = ctx.max_steps or runner._step_limit(ctx)
-                if (
-                    not ctx.max_steps
-                    and ctx.agent_id not in runner._given_steps
-                    and (ctx.role_steps)
-                ):
-                    role = ctx.role_steps - runner._role_before(ctx)
-                    most = role if most is None else min(most, role)
-                runner._steps_left[ctx.agent_id] = None if most is None else most - self.opened
         with runner._factory() as session:
             message = Message(
                 conversation_id=ctx.cid,

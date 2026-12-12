@@ -4,8 +4,7 @@ The Settings page holds what you set for KOLONİ as a whole: one list of section
 chat, a chat with no folder too (0.1.11). A chat keeps only its own permission level, **Plan first** and model, under
 the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
 teams, folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
-its commands run, its map, tests and git, the teams and folders a new chat in it starts with, the steps Continue gives -
-is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
+its commands run, its map, tests and git, the teams and folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
 ## Opening Settings
 
@@ -69,8 +68,8 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | This project › Checks and git (before 0.1.10) | When the work is done |
 | This project › Limits and money, Memory and web, Notifications | the sections of the same names |
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
-| This project › Limits and money › Continue gives this many more steps | the Project page's **Limits** (0.1.11) |
-| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), When the work is done › More (the test runs), Limits and money › More limits (the steps and the unattended limits), Memory and web › More (what knowledge reads) |
+| This project › Limits and money › Continue gives this many more steps | gone in 0.1.14, with the step limit ([What stops an agent](agents/step-limits.md)) |
+| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), When the work is done › More (the test runs), Limits and money › More limits (the unattended limits; the step limit is gone since 0.1.14), Memory and web › More (what knowledge reads) |
 | This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
 
 Nothing was deleted: a setting few change is under its section's **More**.
@@ -106,7 +105,7 @@ you're away" - or that a value cannot be saved yet, with **Save** off until it i
 "Saved" stays in that line, and the focus goes to it. Enter in a field saves only where something changed and can be
 saved.
 
-One Save saves the whole section, the rows kept on their own too (Answer in, the step limit and the other whole
+One Save saves the whole section, the rows kept on their own too (Answer in and the whole
 numbers that were The app's Agents'): first the section's settings, then each such row, in order. If one is refused,
 the save stops there and says why under the section; what was saved stays saved, the bar then names only what is
 left, and **Save** sends that.
@@ -249,10 +248,10 @@ Before a sub-agent's work is added, the tests it wrote or changed run in its wor
 
 Two are in sight: **Monthly budget** and **Stop the work on a message over this many tokens**, a job's budget. The
 rest are under **More limits**, closed until you open it; it says how many there are and how many are yours
-(**· 10 settings, all at their defaults**), and stays open while one holds a value that cannot be saved - **Save** is
+(**· 9 settings, all at their defaults**), and stays open while one holds a value that cannot be saved - **Save** is
 off until it is fixed. A provider's own limits are on its **Limits** tab (Models), and a night's limits on the **Go
-away** card. **Continue gives this many more steps** is each project's: on its
-[Project page](use/project-page.md#limits), under **Limits**; the note under **Steps an agent may take** links there.
+away** card. No agent counts steps (since 0.1.14 there is no step limit): these limits on tokens and money hold its
+spend - see [What stops an agent](agents/step-limits.md).
 
 | Setting | What it does |
 |---|---|
@@ -270,9 +269,8 @@ away** card. **Continue gives this many more steps** is each project's: on its
 | **A discussion's tokens, at most** | A token budget for each discussion. Empty: no limit. Its speakers count toward the job's budget too: above that, the job stops first. See [Discussions](agents/discussions.md#when-it-ends). |
 | **Candidates at most** | When you ask for Candidates in a chat, the Orchestrator decides how many to open - at most this many, each one an agent run - and a number you type with the request may not ask for more. 3 unless you change it, a whole number from 2 to 5. See [Candidates from the chat](use/candidates.md). |
 | **Evolve rounds** | Rounds in all, the first one too: where a new Evolve starts - one added in the recipe editor with **+ Evolve**, or asked for in a chat with `/evolve`. Each recipe's Evolve keeps its own number. 4 unless you change it, a whole number from 2 to 6. **+ Evolve** and `/evolve` read it. |
-| **Stuck after this many minutes with no progress** | In a To-do task's turn, and in a job while you're away, the Orchestrator's turn ends once nothing has moved for this long: no file of the turn changed, no agent finished its work, no failing command passed. Each of those starts the minutes again; a card waiting for you, a command or a model step under way, or an agent below the Orchestrator at work - a call of its that brings something new, not one that repeats a call with the result it had - keeps them from running out. 30 unless you change it, a whole number from 5 to 1,440. The turn fails with the reason, its work kept; a To-do task gets its fix round, then is stuck, and its chat's queue goes on. See [Step limits](agents/step-limits.md#the-orchestrator-no-step-count). In a job while you're away it holds each sub-agent too: one that moves nothing of its own work for these minutes is told once, then stopped, and its Orchestrator goes on (in a turn you started or a To-do task's, that is 10 minutes: [When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)). |
+| **Stuck after this many minutes with no progress** | In a To-do task's turn, and in a job while you're away, the Orchestrator's turn ends once nothing has moved for this long: no file of the turn changed, no agent finished its work, no failing command passed. Each of those starts the minutes again; a card waiting for you, a command or a model step under way, or an agent below the Orchestrator at work - a call of its that brings something new, not one that repeats a call with the result it had - keeps them from running out. 30 unless you change it, a whole number from 5 to 1,440. The turn fails with the reason, its work kept; a To-do task gets its fix round, then is stuck, and its chat's queue goes on. See [What stops an agent](agents/step-limits.md#the-orchestrator-no-step-count). In a job while you're away it holds each sub-agent too: one that moves nothing of its own work for these minutes is told once, then stopped, and its Orchestrator goes on (in a turn you started or a To-do task's, that is 10 minutes: [When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)). |
 | **An unattended turn runs at most (hours)** | A last resort: a To-do task's turn or a job while you're away ends after this many hours however it goes, its work kept. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so a turn that keeps working (changes, agents at work, messages between agents) can run without end. |
-| **Steps an agent may take** | The most model steps one sub-agent takes on a job before it stops: 25 unless you change it, a whole number from 5 to 200. Coordinators get more for their recipes. The Orchestrator counts no steps: it stops when it goes round in circles, or at its role's own limit if you set one. What **Continue** gives on top is each project's: its [Project page](use/project-page.md#limits) › Limits. What happens at the limit, and who may give more: [Step limits](agents/step-limits.md). |
 
 ## Memory and web
 
@@ -359,7 +357,7 @@ At the foot of the Project page: [Delete project](use/project-page.md#delete-pro
 
 What belongs to one project - **Commands** (where they run, the secret variables they see), **Tests and git** (the
 project map, Named by the Orchestrator, Measure command, how a team's finished branch reaches yours), **New chats here
-start with**, **Memory** (also look in the memory of), **Limits** (Continue gives this many more steps), **Runs without
+start with**, **Memory** (also look in the memory of), **Runs without
 asking**, the folder's rules and **Delete project** - is on the [Project page](use/project-page.md), with one Save of
 its own.
 

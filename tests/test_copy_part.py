@@ -362,7 +362,7 @@ def test_after_a_restart_a_forged_note_offers_no_other_parts_file_as_deleted(set
 def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
     make_client, wait_run, project
 ):
-    """B-322 with a part: stopped at the step limit, its part copy is kept; told to go on, it is
+    """B-322 with a part: stopped unfinished, its part copy is kept; told to go on, it is
     in that same copy again - its own change there, still only its part."""
     from tests.test_claim_scenarios import setup
     from tests.test_copy_scenarios import looping
@@ -378,7 +378,7 @@ def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
             ],
             "Coder": [
                 step(write("core/pkg/a.py", "A = 2\n")),
-                *looping("a")[:24],
+                *looping("a"),
                 step(call("read_file", {"path": "core/pkg/a.py"}, "r1")),
                 step(call("read_file", {"path": "web/notes.txt"}, "r2")),
                 step(
@@ -431,7 +431,7 @@ def test_a_kept_part_card_keeps_its_part_when_the_agent_goes_on_in_another_copy(
                 ],
                 "Coder": [
                     step(write("core/pkg/a.py", "A = 2\n")),
-                    *looping("a")[:24],
+                    *looping("a"),
                     step(write("web/notes.txt", "W", "w2")),
                     text("done"),
                 ],

@@ -529,28 +529,6 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
-def test_a_session_that_goes_on_too_long_hits_the_step_limit(session_app, wait_run, project_dir):
-    script = [{"call": "list_dir"} for _ in range(30)] + [{"hang": True}]
-    client, provider, _ = session_app(script)
-    # (B-413: the Orchestrator's step limit is only one the user set - its role's)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 8},
-            headers={"Origin": "http://127.0.0.1:8790"},
-        ).status_code
-        == 200
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == (
-        "failed",
-        "stopped at its role's limit of 8 steps",
-    )
-    assert len(snap["tool_calls"]) == 8
-    assert gone(session_app.record()["pid"])
-
-
 def test_a_cli_that_fails_fails_the_turn_with_its_reason(session_app, wait_run, project_dir):
     client, provider, _ = session_app(
         [{"say": "Starting."}, {"exit": 3, "stderr": "not signed in"}]

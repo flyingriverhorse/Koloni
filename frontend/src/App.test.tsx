@@ -506,7 +506,7 @@ test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page 
       url.split('?')[0].endsWith('/map')
         ? new Response('{"detail": "no map"}', { status: 404 })
         : // (all the page reads, so that nothing is a change not saved when it opens)
-          answer(url, { '/api/projects': [{ ...project, continue_steps: 25 }] }),
+          answer(url, { '/api/projects': [project] }),
     ),
   )
   render(<App />)

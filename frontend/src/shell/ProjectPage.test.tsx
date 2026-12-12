@@ -14,7 +14,6 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  continue_steps: 25,
   measure_command: null,
   tests_found: {},
   test_commands: {},
@@ -55,7 +54,7 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     within(screen.getByRole('form', { name: 'Project page' }))
       .getAllByRole('heading', { level: 3 })
       .map(one => one.textContent),
-  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Limits', 'Runs without asking'])
+  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
   // (The rules' own headings come under Runs without asking, not under Memory.)
   await userEvent.click(screen.getByRole('button', { name: 'Show the rules' }))
   const outline = within(screen.getByRole('form', { name: 'Project page' }))
@@ -247,34 +246,6 @@ test('the first save that puts settings into the folder’s .koloni/ says so, on
   await userEvent.click(screen.getByLabelText(/This machine/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(status).toHaveTextContent(/^Saved$/)
-})
-
-test('K-devam-butce: how many more steps Continue gives is the project’s, under Limits: a whole number from 1 to 200 (0.1.11)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectPage {...base} onSave={onSave} />)
-  const field = screen.getByLabelText('Continue gives this many more steps')
-  expect(field).toHaveValue('25')
-  expect(
-    screen.getByText(/What Continue gives an agent stopped at a step limit.*a fresh app step limit instead/),
-  ).toBeInTheDocument()
-  // (the step limit itself is Settings': named, a link to it - Limits and money, its More open)
-  expect(field.closest('.set-row')).toHaveTextContent(
-    'The step limit itself is in Settings › Limits and money (Steps an agent may take).',
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Settings › Limits and money' }))
-  expect(useApp.getState().settingsAsked?.section).toBe('more-limits')
-  // (left as it is, there is nothing to save: no Save)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  for (const bad of ['', '0', '201', '2.5']) {
-    await userEvent.clear(field)
-    if (bad) await userEvent.type(field, bad)
-    expect(field).toBeInvalid()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  }
-  await userEvent.clear(field)
-  await userEvent.type(field, '40')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ continue_steps: 40 })
 })
 
 test('the measure command is set beside the test command, saying its last line is the score; sent only when changed', async () => {

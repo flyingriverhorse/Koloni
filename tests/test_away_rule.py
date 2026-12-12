@@ -12,7 +12,6 @@ from sqlalchemy import select
 from app.agent.questions_mixin import TYPING_HOLD_SECONDS
 from app.db.models import AwayRun, Conversation
 from tests.test_agent_writes import wait_status
-from tests.test_b397 import at_steps, looking
 from tests.test_backlog import setup
 from tests.test_backlog_auto import run_todo, tasks, until
 from tests.test_chat_flow import not_the_users, text
@@ -27,7 +26,7 @@ from tests.test_lead_decides import (
     says,
     until_answered,
 )
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 
@@ -115,24 +114,6 @@ def test_typing_an_answer_holds_the_timeout(make_client, wait_run, project_dir):
     assert client.app.state.runner._typing_at == {}
 
 
-def test_a_step_limit_card_is_decided_while_away_below_full_auto(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Researcher"), says("Stop here", "Enough looking."), text("done")],
-            "Researcher": [*looking(3)],
-        }
-    )
-    at_steps(client, 3)
-    _pid, cid = away_chat(
-        client, project_dir, permission_mode="auto_edit", spawn_approval="never", when_away="waits"
-    )
-    snap = wait_run(client, cid, post(client, cid), timeout=20)
-    (card,) = snap["questions"]
-    assert (card["answer"], card["lead_why"]) == ("Stop here", "Enough looking.")
-
-
 def test_the_rule_never_reaches_a_card_that_always_waits(make_client, wait_run, project_dir):
     # Review focus 5: while away, at once - and yet a command (a delete) and a web request (a
     # send) are never the Orchestrator's to decide: each waits, and nothing is kept for Go away.
@@ -169,7 +150,8 @@ def test_the_rule_never_reaches_kolonis_own_cards_below_full_auto(
     make_client, wait_run, project_dir
 ):
     # ...nor KOLONİ's own kept-work card ("card"), "Who checks?" ("checker") or a card of no kind
-    # (None: a sub-agent on another model, below) - while away, below Full auto.
+    # (None: a sub-agent on another model, below) - while away, below Full auto; nor the step
+    # limit's old card ("steps", gone since 0.1.14).
     client, _model = make_client([text("hi")])
     _pid, cid = away_chat(client, project_dir, permission_mode="auto_edit")
     run_id = post(client, cid)
@@ -181,7 +163,7 @@ def test_the_rule_never_reaches_kolonis_own_cards_below_full_auto(
         assert [
             runner._decide_after(ctx, kind, conversation, True)
             for kind in (None, "card", "checker", "steps", "spawn")
-        ] == [None, None, None, 0.0, 0.0]
+        ] == [None, None, None, None, 0.0]
 
 
 def test_while_away_a_sub_agent_on_another_model_waits_for_you(

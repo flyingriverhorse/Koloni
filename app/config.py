@@ -37,7 +37,6 @@ class Settings:
     model_api_key: str | None
     allowed_origins: tuple[str, ...]
     context_char_budget: int
-    max_steps: int
     model_stall_seconds: float
     model_first_token_seconds: float
     frontend_dist: Path
@@ -134,7 +133,6 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
             ),
         ),
         context_char_budget=int(env.get("KOLONI_CONTEXT_CHARS") or 240_000),
-        max_steps=25,
         model_stall_seconds=float(env.get("KOLONI_MODEL_STALL_SECONDS") or 120),
         model_first_token_seconds=float(env.get("KOLONI_MODEL_FIRST_TOKEN_SECONDS") or 900),
         frontend_dist=root / "frontend" / "dist",

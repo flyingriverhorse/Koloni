@@ -425,8 +425,8 @@ Sometimes it cannot go on on its branch. Then it works in a fresh copy of the pr
 - You pressed **Discard**, which deleted the branch: no message.
 - The branch was made by an older KOLONİ that did not record where it started: no message.
 
-An agent in a plain working copy that stops unfinished keeps what it changed: by itself (it failed, or
-hit its [step limit](../agents/step-limits.md)), and on **Stop** or **Stop everything** too, also when
+An agent in a plain working copy that stops unfinished keeps what it changed: by itself (it failed, or KOLONİ
+[stopped it](../agents/step-limits.md)), and on **Stop** or **Stop everything** too, also when
 its Take in card was already waiting for you. A card under
 **Ready to take in** offers **Take in** or **Discard**; nothing of it reaches your folder before that,
 at Full auto too. An agent told to go on gets that copy back. A copy with no changes is removed. A

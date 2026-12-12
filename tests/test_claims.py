@@ -448,7 +448,6 @@ ENDINGS = {
     # how the holder's work ends -> (what it does after the gate, how it ends)
     "completed": ([text("A done")], "completed"),
     "failed": ([ModelUnavailable("the model is gone")], "failed"),
-    "step limit": ([read(f"part{n}.py", f"r{n}") for n in range(30)], "failed"),  # (each another)
     "an exception in a tool": ([step(call("post_note", {"note": "x"}, "n"))], "failed"),
     "stopped": ([], "cancelled"),
 }
@@ -483,8 +482,6 @@ def test_however_an_agent_ends_its_files_are_free_and_the_waiter_goes_on(
     snap = wait_run(client, first, one, timeout=15)
     gate.release()
     assert agent(snap, "Coder")["status"] == ended, agent(snap, "Coder")
-    if how == "step limit":
-        assert agent(snap, "Coder")["error"] == "step_limit"
     if ended == "failed":
         # B-322: what an agent that failed had changed is not taken unasked; it waits as a
         # kept copy, which holds no file (tests/test_copy_scenarios.py).

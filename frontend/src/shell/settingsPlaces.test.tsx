@@ -23,7 +23,6 @@ const project: Project = {
   exec_location: 'docker',
   docker_image: 'python:3.12',
   docker_network: false,
-  continue_steps: 25,
   measure_command: null,
   tests_found: {},
   test_commands: {},
@@ -50,7 +49,6 @@ beforeEach(() => {
     const read: Record<string, unknown> = {
       '/answer-in': { answer_in: null },
       '/compaction': { compact_at: 75 },
-      '/steps': { max_steps: 25 },
       '/unattended': { stuck_minutes: 30, turn_hours: 8 },
       '/knowledge-limits': { max_files: 50000, max_mb: 300 },
       '/test-load': { runs_at_once: 1, workers: 2 },
@@ -191,7 +189,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Evolve rounds', 'Limits and money'], // under More limits
   ['Stuck after this many minutes with no progress', 'Limits and money'], // under More limits; # The app › Agents
   ['An unattended turn runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
-  ['Steps an agent may take', 'Limits and money'], // under More limits; # The app › Agents
   ['Search address (SearXNG)', 'Memory and web'],
   ['Otherwise search with', 'Memory and web'],
   [/^Let agy search too/, 'Memory and web'], // (with experimental features shown)
@@ -214,7 +211,6 @@ const WHERE: [string | RegExp, string][] = [
   [/Merge here/, 'Project page'],
   [/Open a pull request/, 'Project page'],
   ['Measure command', 'Project page'],
-  ['Continue gives this many more steps', 'Project page'], // # Limits and money › More limits in 0.1.10
   ['Also look in the memory of other', 'Project page'],
 ]
 

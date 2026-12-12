@@ -2507,28 +2507,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/merges/{merge_id}/continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Go On
-         * @description Continue on the kept card of an agent that stopped at a step limit - it
-         *     gets the project's `continue_steps` more and goes on in its kept copy; the card is
-         *     withdrawn as it does (events say so). 409 with why it cannot.
-         */
-        post: operations["go_on_api_merges__merge_id__continue_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/merges/{merge_id}/reject": {
         parameters: {
             query?: never;
@@ -5382,30 +5360,6 @@ export interface paths {
         patch: operations["patch_skill_api_skills__skill_id__patch"];
         trace?: never;
     };
-    "/api/steps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Steps
-         * @description The most steps one agent takes on a job: the user's setting, else the configured default.
-         */
-        get: operations["steps_api_steps_get"];
-        /**
-         * Set Steps
-         * @description The most steps one agent takes on a job, in every project - the user's to say.
-         */
-        put: operations["set_steps_api_steps_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/storage": {
         parameters: {
             query?: never;
@@ -5958,8 +5912,6 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
-            /** Steps Given */
-            steps_given: number;
             /** Summarised */
             summarised: number;
             /** Summary */
@@ -11183,8 +11135,6 @@ export interface components {
         ProjectOut: {
             /** Also In */
             also_in: string[];
-            /** Continue Steps */
-            continue_steps: number;
             /**
              * Created At
              * Format: date-time
@@ -11273,8 +11223,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Continue Steps */
-            continue_steps?: number | null;
             /** Docker Image */
             docker_image?: string | null;
             /** Docker Network */
@@ -12035,8 +11983,6 @@ export interface components {
             kind?: string | null;
             /** Max Effort */
             max_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Max Steps */
-            max_steps?: number | null;
             /** Max Tokens */
             max_tokens?: number | null;
             /** Model Id */
@@ -12190,8 +12136,6 @@ export interface components {
             readonly locked_tools: string[];
             /** Max Effort */
             max_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Max Steps */
-            max_steps: number | null;
             /** Max Tokens */
             max_tokens: number | null;
             /** Mcp */
@@ -12245,8 +12189,6 @@ export interface components {
             kind?: string | null;
             /** Max Effort */
             max_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Max Steps */
-            max_steps?: number | null;
             /** Max Tokens */
             max_tokens?: number | null;
             /** Mcp */
@@ -12889,15 +12831,6 @@ export interface components {
             started_by: "user" | "trigger" | "koloni";
             /** Unknown Agents */
             unknown_agents: number;
-        };
-        /**
-         * StepLimit
-         * @description The most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
-         *     the whole app. A role's own limit, where nearer, still holds.
-         */
-        StepLimit: {
-            /** Max Steps */
-            max_steps: number;
         };
         /**
          * StorageOut
@@ -17741,37 +17674,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    go_on_api_merges__merge_id__continue_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -22670,59 +22572,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    steps_api_steps_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepLimit"];
-                };
-            };
-        };
-    };
-    set_steps_api_steps_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StepLimit"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepLimit"];
                 };
             };
             /** @description Validation Error */

@@ -134,7 +134,7 @@ KOLONİ's own words, as they appear on screen.
   with nothing moving between. The first time, the agent is told; the second time a sub-agent is
   stopped and its Orchestrator told, and in a turn you started or a To-do task's, a card asks you about the
   Orchestrator; in a job while you're away it fails.
-  See [Step limits](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
+  See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**
 : A program on your machine that gives agents more tools. You add it on the Tools page, under

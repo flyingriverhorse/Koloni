@@ -16,7 +16,6 @@ from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, TestClient
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
-from tests.test_model_cli import gone
 from tests.test_session_agent import session_app, start  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, reported, role_id, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
@@ -376,20 +375,18 @@ def test_a_roles_limit_is_the_users_to_change_from_the_apps_own_page(client):
     coder = role_id(client, "Coder")
     patch = lambda body, **more: client.patch(f"/api/roles/{coder}", json=body, **more)  # noqa: E731
     # a request that does not say where it is from - a command an agent runs - is not the user
-    assert patch({"max_steps": 3}, headers=NO_ORIGIN).status_code == 403
+    assert patch({"max_tokens": 9000}, headers=NO_ORIGIN).status_code == 403
     assert patch({"max_tokens": 9000}, headers={"Origin": "http://evil.example"}).status_code == 403
     own = {"Origin": ORIGIN}
+    # (a page from before 0.1.14 may still send a step limit: it is no field any more, and ignored)
     saved = patch({"max_steps": 3, "max_tokens": 9000}, headers=own)
-    assert (saved.json()["max_steps"], saved.json()["max_tokens"]) == (3, 9000)
+    assert saved.json()["max_tokens"] == 9000 and "max_steps" not in saved.json()
     # nor the rest of the role (0.1.11: every field), and the limit stays
-    assert patch({"description": "x", "max_steps": 3}, headers=NO_ORIGIN).status_code == 403
-    assert patch({"max_steps": None}, headers=NO_ORIGIN).status_code == 403  # nor taken away
+    assert patch({"description": "x", "max_tokens": 9000}, headers=NO_ORIGIN).status_code == 403
+    assert patch({"max_tokens": None}, headers=NO_ORIGIN).status_code == 403  # nor taken away
     assert client.post(f"/api/roles/{coder}/reset", headers=NO_ORIGIN).status_code == 403
     for wrong in (0, -1, True, "5", 2.5):
-        assert patch({"max_steps": wrong}, headers=own).status_code == 422, wrong
         assert patch({"max_tokens": wrong}, headers=own).status_code == 422, wrong
-    cleared = patch({"max_steps": None}, headers=own).json()
-    assert (cleared["max_steps"], cleared["max_tokens"]) == (None, 9000)
     assert client.post(f"/api/roles/{coder}/reset", headers=own).json()["max_tokens"] is None
 
 
@@ -398,10 +395,10 @@ def test_a_limit_is_not_taken_away_by_deleting_its_role_and_making_it_again(clie
     helper = {"name": "Helper", "tools": ["read_file"]}
     # a role that names a limit is the user's to make, and with a limit it is the user's to delete
     assert (
-        client.post("/api/roles", json={**helper, "max_steps": 3}, headers=NO_ORIGIN).status_code
+        client.post("/api/roles", json={**helper, "max_tokens": 3}, headers=NO_ORIGIN).status_code
         == 403
     )
-    made = client.post("/api/roles", json={**helper, "max_steps": 3}, headers=own)
+    made = client.post("/api/roles", json={**helper, "max_tokens": 3}, headers=own)
     assert made.status_code == 201, made.text
     assert client.delete(f"/api/roles/{made.json()['id']}", headers=NO_ORIGIN).status_code == 403
     # nor moved out of the way: a role is opened by its name
@@ -412,33 +409,16 @@ def test_a_limit_is_not_taken_away_by_deleting_its_role_and_making_it_again(clie
         == 403
     )
     kept = client.get("/api/roles").json()[-1]
-    assert (kept["name"], kept["max_steps"]) == ("Helper", 3)
+    assert (kept["name"], kept["max_tokens"]) == ("Helper", 3)
     assert client.delete(f"/api/roles/{made.json()['id']}", headers=own).status_code == 204
     # one without a limit is made and deleted as before
     plain = client.post("/api/roles", json=helper)
-    assert plain.status_code == 201 and plain.json()["max_steps"] is None
+    assert plain.status_code == 201 and plain.json()["max_tokens"] is None
     assert client.delete(f"/api/roles/{plain.json()['id']}").status_code == 204
 
 
 def looks(n):
     return step(call("list_dir", {}, f"c{n}"), i=5, o=2)
-
-
-def test_the_leads_own_limit_ends_the_turn_and_is_no_failure_of_its_model(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client([looks(1), looks(2), text("never said")])
-    client.headers["Origin"] = ORIGIN
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Lead')}", json={"max_steps": 1}).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    run, lead = snap["runs"][0], snap["agents"][0]
-    assert (run["status"], run["error"]) == ("failed", "stopped at its role's limit of 1 step")
-    assert (lead["status"], lead["error"], lead["failure"]) == ("failed", run["error"], None)
-    assert len(model.calls) == 1
 
 
 def test_a_stop_at_the_roles_limit_brings_no_advice_about_other_providers(
@@ -529,69 +509,15 @@ def coder_on_a_session(settings_env, wait_run, project_dir, limits, lead_steps, 
         return cli, wait_run(client, cid, run_id)
 
 
-def test_a_cli_session_is_held_by_its_roles_steps_message_by_message(
-    settings_env, wait_run, project_dir
-):
-    cli, snap = coder_on_a_session(
-        settings_env, wait_run, project_dir, {"max_steps": 2}, [text("the lead goes on")]
-    )
-    coder = snap["agents"][1]
-    # KOLONİ counts a session's messages as its steps: after two, the third is not written
-    assert (coder["status"], coder["error"], coder["failure"]) == (
-        "failed",
-        "stopped at its role's limit of 2 steps",
-        None,
-    )
-    assert [m["content"] for m in snap["messages"] if m["agent_id"] == coder["id"]] == [
-        "step 1.",
-        "step 2.",
-    ]
-    assert [t["status"] for t in snap["tool_calls"] if t["name"] == "list_dir"] == ["succeeded"] * 2
-    ((status, said),) = results(snap)
-    assert status == "failed" and said.startswith(
-        "Coder failed: stopped at its role's limit of 2 steps"
-    )
-    assert snap["runs"][0]["status"] == "completed"  # the turn goes on
-
-
 def test_a_cli_session_at_its_own_work_is_offered_show(settings_env, wait_run, project_dir):
     """B-62: the Inspector listed show, the session agent said it had none."""
     cli, _snap = coder_on_a_session(settings_env, wait_run, project_dir, {}, [text("ok")])
     assert "show" in cli.offered, cli.offered
 
 
-def test_a_real_cli_session_is_ended_at_its_roles_steps(session_app, wait_run, project_dir):  # noqa: F811
-    script = [{"call": "list_dir"} for _ in range(5)] + [{"hang": True}]
-    client, provider, _ = session_app(script)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 2},
-            headers={"Origin": ORIGIN},
-        ).status_code
-        == 200
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == (
-        "failed",
-        "stopped at its role's limit of 2 steps",
-    )
-    assert len(snap["tool_calls"]) == 2
-    assert gone(session_app.record()["pid"])  # and its process with it
-
-
 def limited_session(session_app, wait_run, project_dir, script):  # noqa: F811
-    """A turn on a CLI session whose role lets one agent take two steps."""
+    """A turn on a CLI session (no count of its steps since 0.1.14)."""
     client, provider, _ = session_app(script)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 2},
-            headers={"Origin": ORIGIN},
-        ).status_code
-        == 200
-    )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)
     said = [m for m in snap["messages"] if m["role"] == "assistant"]
@@ -599,10 +525,9 @@ def limited_session(session_app, wait_run, project_dir, script):  # noqa: F811
 
 
 def test_a_message_of_a_cli_session_with_two_calls_is_one_step(session_app, wait_run, project_dir):  # noqa: F811
-    """What the third review found: the calls were counted, not the messages. "Let me
-    look." with two calls and then the answer stopped at a limit of two steps - the
-    second call had opened an empty message of its own - where a model asked step by
-    step completes. The stream names the message each piece belongs to."""
+    """What the third review found: the calls were counted, not the messages - the second
+    call had opened an empty message of its own. The stream names the message each piece
+    belongs to."""
     look = [
         {"say": "Let me look.", "message": "m1"},
         {"call": "list_dir", "message": "m1"},
@@ -623,7 +548,7 @@ def test_a_message_of_a_cli_session_with_two_calls_is_one_step(session_app, wait
 def test_calls_made_at_once_in_one_message_of_a_cli_session_are_one_step(
     session_app, wait_run, project_dir
 ):  # noqa: F811
-    """...for its role's limit and for the app's own (25 steps): the same count."""
+    """...thirty calls of one message hang off that one message."""
     at_once = {
         "parallel": [{"call": "list_dir", "args": {"path": "." + "/." * i}} for i in range(30)]
     }
@@ -635,21 +560,6 @@ def test_calls_made_at_once_in_one_message_of_a_cli_session_are_one_step(
     assert {(t["status"], t["message_id"]) for t in snap["tool_calls"]} == {
         ("succeeded", said[0]["id"])
     } and len(snap["tool_calls"]) == 30
-
-
-def test_three_messages_of_a_cli_session_with_a_call_each_stop_after_the_second(
-    session_app, wait_run, project_dir
-):  # noqa: F811
-    script = [
-        piece
-        for name in ("one", "two", "three")
-        for piece in ({"say": name, "message": name}, {"call": "list_dir", "message": name})
-    ]
-    snap, ended, said = limited_session(
-        session_app, wait_run, project_dir, [*script, {"hang": True}]
-    )
-    assert ended == ("failed", "stopped at its role's limit of 2 steps")
-    assert [m["content"] for m in said] == ["one", "two"] and len(snap["tool_calls"]) == 2
 
 
 def test_a_cli_session_is_held_by_tokens_before_it_starts_again(
@@ -670,30 +580,6 @@ def test_a_cli_session_is_held_by_tokens_before_it_starts_again(
     assert by_name["message_agent"] == (
         "failed",
         "Coder could not reply: stopped at its role's limit of 10 tokens: it used 55",
-    )
-    assert cli.started == 1 and snap["runs"][0]["status"] == "completed"
-
-
-def test_a_cli_session_with_no_steps_of_its_role_left_is_not_started_again(
-    settings_env, wait_run, project_dir
-):
-    """B-325 (live, Qoder): told to go on at its role's limit, it could not reply - and the
-    words did not say why or what to do. (At Full auto too: B-401.)"""
-    cli, snap = coder_on_a_session(
-        settings_env,
-        wait_run,
-        project_dir,
-        {"max_steps": 2},
-        [step(call("message_agent", {"to": "Coder", "message": "go on"}, "m")), text("done")],
-        mode="auto_edit",
-    )
-    by_name = {t["name"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
-    assert by_name["message_agent"] == (
-        "failed",
-        (
-            "Coder is at its role's limit of 2 steps; more steps are the user's to give: ask them "
-            "to raise the limit in the role's settings. Nothing was sent to it."
-        ),
     )
     assert cli.started == 1 and snap["runs"][0]["status"] == "completed"
 

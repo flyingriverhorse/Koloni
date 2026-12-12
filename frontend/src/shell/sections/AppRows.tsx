@@ -6,8 +6,7 @@ import { GUIDE, type GuidePlace } from '../guide'
 import { LANGUAGES } from '../ProjectSettings'
 import { fromOf, Marked, type Other, Row } from './part'
 
-type WholeKey =
-  'compact_at' | 'max_steps' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
+type WholeKey = 'compact_at' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
 
 /** One whole-number setting of the app's own, kept at `path` (a flag), as a row of the section that holds it. */
 interface Whole {
@@ -32,7 +31,7 @@ const TREE_HINT =
 
 /**
  * The app's whole-number rows (0.1.11: each in the section it belongs to, saved by that section's Save; The app's
- * Agents section before). The ranges: app/config.py max_steps, app/nights/away.py STUCK_RANGE and CEILING_RANGE,
+ * Agents section before). The ranges: app/nights/away.py STUCK_RANGE and CEILING_RANGE,
  * app/memory/knowledge.py FILES_RANGE and MB_RANGE, app/checked/proof.py TEST_RUNS_RANGE and TEST_WORKERS_RANGE - the
  * source of truth.
  */
@@ -48,18 +47,6 @@ const WHOLES = {
     short: 'Summarise at (%)',
     why: 'For every project: once an agent’s context passes this much of its model’s window, the older part is summarised before its next step.',
     doc: GUIDE.settingsAgentsMore,
-  },
-  steps: {
-    path: '/steps',
-    key: 'max_steps',
-    low: 5,
-    high: 200,
-    usual: 25,
-    id: 'max-steps',
-    label: 'Steps an agent may take',
-    short: 'Steps an agent may take',
-    why: 'For every project: the most model steps one sub-agent takes on a job before it stops. A team’s coordinator gets more for its recipe’s steps; a role’s own limit, where lower, still holds. The Orchestrator counts no steps: it stops when it goes round in circles, or at the Lead role’s own limit if you set one.',
-    doc: GUIDE.settingsLimits,
   },
   stuck: {
     path: '/unattended',
@@ -225,14 +212,13 @@ export function useAppRows() {
   const [error, setError] = useState<string | null>(null)
   const answerIn = useAnswerIn(setError)
   const compaction = useWhole(WHOLES.compaction, setError)
-  const steps = useWhole(WHOLES.steps, setError)
   const stuck = useWhole(WHOLES.stuck, setError)
   const ceiling = useWhole(WHOLES.ceiling, setError)
   const treeFiles = useWhole(WHOLES.treeFiles, setError)
   const treeMb = useWhole(WHOLES.treeMb, setError)
   const testRuns = useWhole(WHOLES.testRuns, setError)
   const testWorkers = useWhole(WHOLES.testWorkers, setError)
-  return { error, answerIn, compaction, steps, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
+  return { error, answerIn, compaction, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
 }
 
 export type AppRows = ReturnType<typeof useAppRows>

@@ -279,3 +279,78 @@ def test_an_agent_that_had_finished_and_was_only_answering_stays_finished(tmp_pa
         coder, tester = s.get(Agent, "k1"), s.get(Agent, "k2")
         assert (coder.status, coder.report, coder.ended_at) == ("completed", "coded", done)
         assert (tester.status, tester.error, tester.ended_at) == ("failed", "step_limit", done)
+
+
+def test_an_agent_waiting_on_an_old_step_limit_card_is_ended_and_its_card_is_a_past_record(
+    tmp_path,
+):
+    """0.1.14 took the step limit away (and its "Continue?" card). An agent that waited on that
+    card when the old app stopped is ended as any agent at work then - interrupted, never left
+    waiting - and its card stays in the chat as a past record nobody can answer any more; an agent
+    that ended at the limit before keeps its record and reads as before."""
+    from datetime import UTC, datetime
+
+    from app.db.models import Question
+
+    settings = load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path / "rt")})
+    upgrade_db(settings.db_path)
+    factory = make_session_factory(make_engine(settings.db_path))
+    seed(factory, tmp_path)
+    done = datetime(2026, 12, 1, 10, 0, 0, tzinfo=UTC)
+    with factory() as s:  # (rows as the old app left them: today's columns, the old values)
+        s.add_all(
+            [
+                Agent(
+                    id="k",
+                    run_id="r1",
+                    parent_agent_id="a",
+                    role_name="Researcher",
+                    name="Researcher",
+                    tools=[],
+                    depth=1,
+                    status="waiting",
+                ),
+                Agent(
+                    id="k2",
+                    run_id="r1",
+                    parent_agent_id="a",
+                    role_name="Tester",
+                    name="Tester",
+                    tools=[],
+                    depth=1,
+                    status="failed",
+                    error="step_limit",
+                    steps_given=25,
+                    ended_at=done,
+                ),
+            ]
+        )
+        s.flush()
+        s.add(
+            Question(
+                id="q",
+                run_id="r1",
+                agent_id="k",
+                question="Researcher came to its limit of 25 steps before its work was done.",
+                options=["Continue (+25 steps)", "Stop here"],
+                leave=True,
+            )
+        )
+        s.commit()
+    with TestClient(
+        create_app(settings, model=ScriptedModel([])), base_url="http://127.0.0.1:8790"
+    ) as client:
+        snap = client.get("/api/conversations/c").json()
+        agents = {a["id"]: a for a in snap["agents"]}
+        assert agents["k"]["status"] == "interrupted"
+        assert (agents["k2"]["status"], agents["k2"]["error"]) == ("failed", "step_limit")
+        assert "steps_given" not in agents["k2"]
+        (card,) = snap["questions"]
+        assert (card["status"], card["options"]) == (
+            "interrupted",
+            ["Continue (+25 steps)", "Stop here"],
+        )
+        said = client.post(
+            "/api/questions/q/answer", json={"answer": "Continue (+25 steps)"}, headers=OWN
+        )
+        assert said.status_code == 409, said.text

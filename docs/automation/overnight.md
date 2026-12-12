@@ -336,8 +336,7 @@ it can, it **waits** - "2 parked" - and the next job starts.
 
 While you're away the Orchestrator decides at once, in the chat you went away from and in the
 tasks' chats, what it may decide for you (another chat of the project keeps its own minutes): an
-agent's question, a recipe's "Ask me", opening a sub-agent on its role's own model, and going on or
-stopping at a step limit. The cards already waiting when you press Go away are decided then. In a job,
+agent's question, a recipe's "Ask me", and opening a sub-agent on its role's own model. The cards already waiting when you press Go away are decided then. In a job,
 its **own questions** go to it too: "The user is away. Decide yourself and say what you assumed in one
 sentence. Only if the answer is something only the user can know (a password, an account, a personal
 fact), answer `park`." Its answer is on Ready for you, in its **Decided for you** column. What it
@@ -373,22 +372,16 @@ said "needs your leave once" before; they load the project's own configuration, 
 in that turn too, as your own test command runs test code an agent wrote. A job that waits is shown
 under **Waits for your word**, on the report and in **Ready for you**.
 
-## Step limits while away
+## Loops while away
 
-Nobody is there to answer a Continue / Stop here card in a job, so none comes (in the chat you went
-away from, the Orchestrator decides that card at once):
+No agent counts steps (none has since 0.1.14); a job's own time and money hold it. If its
+Orchestrator goes round in circles (the same call failing the same way 5 times, or 10 calls in a row
+bringing nothing new), the job fails with that reason, is tried once more in its chat, and the night
+goes on with the next job. A sub-agent that goes round in circles is told once, then stopped, and the
+job's Orchestrator is told why and goes on: it hands what is left to another agent, or says in its
+report what is left undone. The job can still count as done: read its chat.
 
-- A sub-agent that reaches its step limit stops. The job's Orchestrator is told its part is not done,
-  and may tell it once to go on, with a new step limit.
-- One that stopped at its role's own limit, or stops again, ends. The job's Orchestrator hands what is
-  left to another agent, or says in its report what is left undone. The job can still count as done:
-  read its chat.
-- The job's Orchestrator counts no steps. If it goes round in circles (the same call failing the same
-  way 5 times, or 10 calls in a row bringing nothing new), the job fails with that reason, is tried once
-  more in its chat, and the night goes on with the next job. A sub-agent that goes round in circles is
-  told once, then stopped, and the job's Orchestrator is told why and goes on.
-
-See [Step limits](../agents/step-limits.md).
+See [What stops an agent](../agents/step-limits.md).
 
 ## What stops the jobs
 

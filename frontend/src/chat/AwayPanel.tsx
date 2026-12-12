@@ -13,7 +13,6 @@ const MOST = 10
 const DECIDES = [
   'its agents’ questions',
   'a sub-agent to open on its own model',
-  'go on or stop at a step limit',
   'a delete a line of yours allows (Check what I said first)',
 ]
 const WAITS = [

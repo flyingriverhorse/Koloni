@@ -8,6 +8,7 @@ MAX_INVITED = 5
 MAX_ROUNDS = 20
 DEFAULT_ROUNDS = 3
 SPEECH_STEPS = 6  # a speaker may look a few things up before it speaks
+SPEECH_OVER = "its speech's steps ran out"  # (its end on record: `_speech` drops it out)
 # Everything said is read again by every later speaker and kept by every member, so one
 # speech has to stay short. (Twenty full rounds of six speakers still come to 180 000
 # characters: what ends a talk that long sooner is the conversation's discussion budget,

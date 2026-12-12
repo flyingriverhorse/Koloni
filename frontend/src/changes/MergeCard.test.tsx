@@ -7,7 +7,7 @@ import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { keptNote } from '../agents/teamRun'
 import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
-import { canContinue, cardMerges, hasCard } from './copies'
+import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
 import { useApp } from '../state/store'
 
@@ -677,43 +677,6 @@ test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of i
     />,
   )
   expect(screen.queryByRole('note', { name: 'Worth a look' })).toBeNull()
-})
-
-test('K-devam-butce: a kept card of an agent stopped at a step limit offers Continue (+N steps) beside Apply and Discard', async () => {
-  const go = vi.fn().mockResolvedValue(undefined)
-  const kept = merge({ status: 'interrupted', kept_in: 'C:\\runtime\\copies\\coder' })
-  const { rerender } = render(
-    <MergeCard merge={kept} name="Coder" unfinished onDecide={vi.fn()} onContinue={{ steps: 25, run: go }} />,
-  )
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Take in', 'Continue (+25 steps)', 'Discard'])
-  await userEvent.click(screen.getByRole('button', { name: 'Continue (+25 steps)' }))
-  expect(go).toHaveBeenCalledTimes(1)
-  // Its turn over, or the agent stopped for another reason: no such button.
-  rerender(<MergeCard merge={kept} name="Coder" unfinished onDecide={vi.fn()} />)
-  expect(screen.queryByRole('button', { name: /Continue/ })).toBeNull()
-  // The offer is the card's judgement of the agent and its turn: a step limit, in a turn that still runs.
-  const state = convState({
-    merges: [kept],
-    runs: [run('r')],
-    agents: [agent('r', 'failed', { id: 'coder', error: 'step_limit' })],
-  })
-  expect(canContinue(state, kept)).toBe(true)
-  expect(
-    canContinue(
-      { ...state, agents: [agent('r', 'failed', { id: 'coder', error: "stopped at its role's limit of 3 steps" })] },
-      kept,
-    ),
-  ).toBe(true)
-  expect(
-    canContinue(
-      {
-        ...state,
-        agents: [agent('r', 'failed', { id: 'coder', error: "stopped at its role's limit of 10 tokens: it used 55" })],
-      },
-      kept,
-    ),
-  ).toBe(false)
-  expect(canContinue({ ...state, runs: [run('r', 'completed')] }, kept)).toBe(false)
 })
 
 test('K-dal-takim: a branch is merged whole - what is in the way is said, and Merge looks again', async () => {

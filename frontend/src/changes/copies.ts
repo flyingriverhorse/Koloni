@@ -93,28 +93,9 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** An agent stopped at the end of the steps it was given (K-devam-butce): "stopped after the N steps it was given". */
+/** An agent stopped at the end of the steps it was given (K-devam-butce): "stopped after the N steps it was given" -
+ *  an old record's: no agent counts steps since 0.1.14. */
 export const atGivenSteps = (error: string | null) => error?.startsWith('stopped after the ') ?? false
-
-/** An agent's error is a step limit's: the app's, its role's ("stopped at its role's limit of N steps"), or its budget's. */
-export const atAStepLimit = (error: string | null) =>
-  error === 'step_limit' ||
-  (error?.startsWith("stopped at its role's limit of") && error.includes('step')) ||
-  atGivenSteps(error)
-
-/**
- * K-devam-butce: a kept card whose agent stopped at a step limit while its turn still runs: Continue gives it more
- * steps, and it goes on in its kept copy. (After the turn: a message to the Lead opens it again.)
- */
-export const canContinue = (state: Pick<ConvState, 'agents' | 'runs'>, merge: Merge) => {
-  const agent = state.agents.find(a => a.id === merge.agent_id)
-  return (
-    isKept(merge) &&
-    agent?.status === 'failed' &&
-    atAStepLimit(agent.error) &&
-    state.runs.some(r => r.id === merge.run_id && (r.status === 'running' || r.status === 'waiting_approval'))
-  )
-}
 
 /** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record - offered or made. */
 export const hasCard = (merge: Merge) =>
