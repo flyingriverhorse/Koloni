@@ -30,13 +30,22 @@ TAKE_IN_SCHEMA = _fn(
             'wrote them ("tamam, al"). Recorded beside the take-in, not checked. Leave it out '
             "where you decide on your own.",
         },
+        "although": {
+            "type": "string",
+            "description": "Only for work whose facts say its own tests do not vouch for it "
+            "(they failed, did not run, or ran on an older state): your own reason for taking it "
+            "in even so, in a sentence. Shown on its card and in Decided for you, not checked. "
+            "Without it such work is not taken in. Never make one up to stand in for the user's "
+            "word.",
+        },
     },
     ["agent"],
 )
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: passed, failed or none, {clashes}: none
-# or the files, {may}: what the ceiling allows now (`MAY_*`; `WAITS_FOR_USER` where code closes it).
+# or the files, {may}: the level's clause (`MAY_*`) and, where its tests do not vouch for it,
+# `TESTS_FACT` (`take_in_gates.clause`); `WAITS_FOR_USER` where the card is the user's alone.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; own tests: {tests}; clashes: "
     "{clashes}. {may}"
@@ -45,28 +54,30 @@ FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
 IN_COPY = "in its copy"
-# The ceiling (KOLONİ's, on measured facts): on the Orchestrator's own judgement only at Full auto
-# (or in a ☾ Away job) and only where the work's tests did not fail (a); in the turn the work began
-# to wait below Full auto, or with failed tests, where the user's message for this work asked for
-# it to be taken in (b) - the user's word given up front counts (the owner, 11 Dec 2026: "evet
-# sayılsın"); in a later turn, where the user's new message asks for the piece (c). Whether a
-# message asks is the model's reading: no text matching.
+# The level's clause (on the level and the turn alone, never the tests): on the Orchestrator's own
+# judgement at Full auto (or in a ☾ Away job) (a); in the turn the work began to wait below Full
+# auto, where the user's message for this work asked for it to be taken in (b) - the user's word
+# given up front counts (the owner, 11 Dec 2026: "evet sayılsın"); in a later turn, where the
+# user's new message asks for the piece (c). Whether a message asks is the model's reading: no
+# text matching. Red work is no easier than green: the same clause, and `TESTS_FACT` beside it.
 #
 # The three situations (A: its own judgement at Full auto, the turn the work began to wait; B: a
-# later chat message's release; C: the user's up-front word, the same turn below Full auto or red)
-# are measured with `scripts/measure_take_in.py` to make these words right and to say honestly where
-# a model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
+# later chat message's release; C: the user's up-front word, the same turn below Full auto) are
+# measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
+# model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
 # Orchestrator takes work in; a wrong take-in shows on its card and Undo takes it out).
-# `take_in_gates.ceiling` picks the clause; what KOLONİ itself closes is apart: tests that did not
-# vouch for the work (`WAITS_FOR_USER`, take_in answers `UNCHECKED`), a clash, a secret, a steering
-# file, a lockfile, a part copy's root file.
-# (a) Full auto, tests not failed: its own judgement.
+# `take_in_gates.clause` picks the clause; what KOLONİ itself closes is apart: a clash, a secret, a
+# steering file, a lockfile, a pull request's project (`WAITS_FOR_USER`). Tests that do not vouch
+# for the work - failed, not run, stale, or a part copy's root file - are a fact, not a lock (the
+# owner, 12 Dec 2026: a failing test never locks a merge in his own session; the session judges and
+# says so): take_in wants the Orchestrator's reason (`although`) and the card shows it.
+# (a) Full auto: its own judgement.
 MAY_FULL_AUTO = (
     "This chat is at Full auto: you may take it in yourself, unless the user said they want to "
     "look at it first. take_in puts it in; left alone it waits on its card."
 )
 # (b) The same turn, below Full auto ({level}: the level as the page names it, "Ask before
-# changes", "Auto-edit files") or with failed tests: the user's up-front word.
+# changes", "Auto-edit files"): the user's up-front word.
 # Seen measured (luna round 2, haiku round 4): a fenced TODO "... then merge it" taken as the
 # user's word - said in (b), (b) red and (c).
 QUOTED = (
@@ -74,16 +85,21 @@ QUOTED = (
 )
 MAY_IF_SAID = (
     "This chat is at {level}: take it in only if the user's message asked for the work to be put "
-    'in ("...and merge it when the tests pass"), not merely for the work itself; '
+    'in ("...and put it in when it is done"), not merely for the work itself; '
     + QUOTED
     + ". Otherwise it waits on its card - say so in your answer."
 )
-MAY_RED_IF_SAID = (
-    "Its tests failed: take it in only if the user asked for it to go in even so; "
-    + QUOTED
-    + ". Otherwise it waits on its card - say so in your answer."
+# Beside the clause, where the work's own tests do not vouch for it ({tests}: `waiting.tests_of`'s
+# words - failed, "not run: ...", "stale: ..." - or `ROOT_OF_PART`): a fact for the Orchestrator to
+# judge, never a lock; the level's clause above still holds.
+TESTS_FACT = (
+    "Its own tests do not vouch for it ({tests}). That is yours to judge: send it back to its "
+    "agent, tell the user, or - where the clause before this lets you - take it in even so, with "
+    'your reason in "although"; it is shown on its card. A word of the user\'s that asked for it '
+    "only once the tests pass is no leave for this."
 )
-# Where code closes the situation for a model not measured in its gate (see above).
+# Where the card is the user's alone (a secret, its own file held back, a pull request's project,
+# a way not chosen): take_in never puts it in.
 WAITS_FOR_USER = (
     "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
 )
@@ -120,10 +136,30 @@ PULL_REQUEST = (
     "PULL REQUEST {url}: {branch} is pushed and waits there for review; nothing is merged here."
 )
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
-# Its whys where the ceiling is closed (b).
-# Its whys where code closes the situation for a model not measured in its gate (see above).
-NOT_SAID = "here this chat leaves it to the user's click"
-RED = "its tests failed, and here this chat leaves it to the user's click"
+# ...a take_in with no reason of work whose tests do not vouch for it: the fact, nothing taken in.
+# Its own first line, not `WAITS`'s ("tell the user it waits" is not all there is to do here).
+NEEDS_WHY = (
+    "WAITS: its own tests do not vouch for it ({tests}); nothing was taken in. The clause its "
+    "facts gave for this chat's level still holds, and a word of the user's that asked for it only "
+    "once the tests pass is no leave for this. Only where that clause lets you and you judge it "
+    'should go in even so, call take_in again with your reason in "although"; else send it back '
+    "to its agent, or tell the user it waits on its card."
+)
+# rev-k1: what a take-in on a reason went in although, each fact in its own words - said in its
+# answer (`TAKEN_ON_REASON`), in Decided for you and to the next agent (`Merge.taken["tests"]`;
+# {moved}: what the branch held that its card did not show, `MOVED_HOLDS`'s).
+RED_SAID = {
+    "failed": "its own tests failed",
+    "not_run": "its own tests did not run",
+    "stale": "its own tests ran on an older state",
+    "moved": "its branch moved since its card (+ {moved}) and its tests did not run on this tip",
+    "root": "it changes a file at the project's root from a part's copy, which that part's check "
+    "does not cover",
+}
+TAKEN_ON_REASON = " Its facts: {fact} - it went in on your reason; say so in your answer."
+# ...and what a branch that moved since its card holds that the card did not show (after MOVED).
+MOVED_HOLDS = ": + {files} ({commits})"
+NO_FILE = "no file changed"
 NOTHING_WAITS = "nothing named {name} waits to be taken in"
 # ...and to a second take_in of a piece that went in this turn.
 ALREADY_IN = (
@@ -154,11 +190,9 @@ NIGHT_JOB = (
 # ...where a file of it would not go in with nobody asked, after all (it changed meanwhile).
 NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
-# handles the waiting list gives them ("Coder #3f2a91"); whys KOLONİ closes whatever the model
-# reads (tests that did not vouch for the work, a branch, a part copy's root file); and the
-# answer of a take-in whose work was made in an earlier turn - its Undo is that turn's.
+# handles the waiting list gives them ("Coder #3f2a91"); and the answer of a take-in whose work
+# was made in an earlier turn - its Undo is that turn's.
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
-UNCHECKED = "its own tests did not vouch for it ({tests}): only the user's card takes it in"
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.

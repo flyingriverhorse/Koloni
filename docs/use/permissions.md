@@ -482,16 +482,33 @@ get a card, at any level. You decide once, when their work comes back:
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
   named by its card (`Coder #3f2a91`): its files, its own tests (passed, failed, none, not run
   and why, or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
-  card's own Take in: at Full auto on its own judgement where the tests did not fail; at any
-  level where your message asked for it ("…and put it in", "even if a test fails, take it"); in
-  a later turn where you say so ("ok, take it"). An Orchestrator may take red work in - the card
-  and its row say "tests failed". Say "I'll look first" and it waits. Not taken in, it waits on
-  its card, and each later turn's Orchestrator is told it still waits. An agent told to go on
-  gets its copy back and the card is withdrawn until it is done. Always your card, whatever it
-  reads: a clash with your own change, a secret, a steering file or a lockfile, tests that did
-  not run or ran on an older state, a part's copy changing a root file. (Its **Take in** of the
-  sides you chose does not run the agent's own test on them: "The test is not run on a kept
-  copy".) While the work waits, each file the card offers stays held for it: an agent that
+  card's own Take in: at Full auto on its own judgement; below it where your message asked for
+  it ("…and put it in"); in a later turn where you say so ("ok, take it"). Say "I'll look first"
+  and it waits. Not taken in, it waits on its card, and each later turn's Orchestrator is told it
+  still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
+  done.
+- **A test that failed is a fact, not a lock** (0.1.14). Where the work's own tests failed, did not
+  run (a test line you declined or the judge refused counts as not run: a reason takes those files
+  in too), ran on an older state, its branch moved since its card, or a part's copy changes a file
+  at the project's root, the
+  Orchestrator is told so beside the same clause green work gets - red work is no easier to take
+  in than green - and judges, as you would: send it back to its agent, tell you, or take it in
+  even so. `take_in` with no reason takes nothing and says why; with its reason, the work goes in,
+  the answer that took it in says the fact again, and the card says **Taken in by the Orchestrator
+  although its tests failed · it said:** and the reason (or "did not run", "ran on an older state",
+  "changes a root file from a part's copy"; a branch that moved since its card names what it held
+  that the card did not show: "+ new.py (1 new commit) · not run on this tip"). Its row in Decided
+  for you says the same, and an agent opened later on that work is told it is in the project
+  although its tests did not pass. The reason is the model's words: masked
+  and cut like a quote, shown as text, never read as an order. A word of yours that asked for the
+  work only once the tests pass does not cover red work. Work taken in this way still counts as
+  red: it moves no test count, and a push you tied to passing tests still waits for a green check
+  of that commit.
+- Always your card, whatever the Orchestrator reads or gives as a reason: a clash with your own
+  change, a secret, a file the card held back, a steering file or a lockfile, a pull request's
+  project. (Its **Take in** of the sides you chose does not run the agent's own test on them:
+  "The test is not run on a kept copy".)
+- While the work waits, each file the card offers stays held for it: an agent that
   wants one is told at once that the change is not in the project, and goes on - nobody waits on
   a card ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you asked is the
   Orchestrator's reading, not KOLONİ's: Claude Code haiku took nothing in against a stated wish
@@ -504,9 +521,9 @@ get a card, at any level. You decide once, when their work comes back:
   merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card-0114));
   a pull request is only ever your click. **Undo turn** of the turn the work was made in takes it
   out - and discards the work still waiting from that turn. Work stopped before its own tests ran
-  says "not run: stopped before its tests ran" - never "no tests of its own" - and waits for your
-  card. Only the agents the Orchestrator itself opened wait for it: an agent KOLONİ opens by
-  itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
+  says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
+  with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
+  for it: an agent KOLONİ opens by itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
   it, who has no `take_in` - its work goes in as above. A **Fix it** you press is your own turn:
   `take_in` is there too. A recipe's, a To-do task's, a story's and a ☾ Away job's turns, and an
   approved plan's and a held Fix it's work turns (not started by your message), keep the way above.

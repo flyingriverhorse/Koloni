@@ -9,11 +9,12 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   card (`_branch_waits`): it holds nothing open - the turn ends, the card waits, a restart keeps
   it. Its Merge, and take_in, are one step at the tip as it is then (`_merge_waiting`, through
   `decide_kept`); told to go on, its agent gets its branch back (`_give_back`, `_free_waiting`).
-- take_in (`_take_in_call`) resolves ONE card (`_card`), asks `take_in_gates.ceiling`, and calls
-  what the card's own button calls (`decide_kept`) only where 0.1.13 would have taken it in with
-  nobody asked; else WAITS, with why. Only the decision and its record run to their end whatever
-  Stop comes (`to_its_end`); the record says the Orchestrator did it, which files it brought in
-  and the words it quoted, and the turn's Checked row says so as after the user's own click.
+- take_in (`_take_in_call`) resolves ONE card (`_card`) and calls what the card's own button
+  calls (`decide_kept`) only where 0.1.13 would have taken it in with nobody asked - work whose
+  own tests do not vouch for it with the Orchestrator's reason (`although`); else WAITS, with
+  why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`); the
+  record says the Orchestrator did it, which files it brought in, the words it quoted and its
+  reason, and the turn's Checked row says so as after the user's own click.
 Recipe, To-do, story and ☾ Away turns keep 0.1.13's way in until their slices."""
 
 import asyncio
@@ -41,7 +42,10 @@ from app.agent.take_in_texts import (
     IN_THE_WAY,
     MARKED,
     MERGED,
+    MOVED_HOLDS,
     NAMES_MORE,
+    NEEDS_WHY,
+    NO_FILE,
     NOT_ALONE,
     NOT_ON_THIS_TIP,
     NOTHING_WAITS,
@@ -53,8 +57,8 @@ from app.agent.take_in_texts import (
     TAKE_IN_SCHEMA,
     TAKEN,
     TAKEN_EARLIER,
+    TAKEN_ON_REASON,
     TAKEN_PART,
-    UNCHECKED,
     WAITS,
     WAY_THEIRS,
     WORKTREE_KEPT,
@@ -77,6 +81,7 @@ WAITS_KEPT = "it waits for the Orchestrator's take_in or your Take in"
 HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
+WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked and cut)
 # Turns whose way in is not this slice's (`_takes_in`): ☾ Away jobs, To-do and story turns, an
 # Orchestrator on a branch of its own.
 NOT_HERE = ("_away_jobs", "_todo_turns", "_branch_runs", "_story_runs", "_closes_story")
@@ -291,10 +296,7 @@ class TakeInMixin:
             self._hold_for_card(owner, merge_id, files)
         if branch:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
-        tests = waiting.tests_of(check)
-        _open, may = take_in_gates.ceiling(self._take_in_level(owner), True, tests)
-        if why:
-            may = take_in_gates.WAITS_FOR_USER
+        may = take_in_gates.clause(self._take_in_level(owner), True, waiting.tests_of(check), why)
         state = branch[1] if branch else {}
         return waiting.facts_line(  # (named by its card)
             named, files, state.get("name"), check, may, state.get("conflicts")
@@ -498,6 +500,7 @@ class TakeInMixin:
                 card_closed.MOVED.format(
                     branch=copy.branch, old=str(state.get("tip"))[:7], new=str(look["tip"])[:7]
                 )
+                + await _moved_now(copy.project, state, look["tip"])
                 if moved
                 else AT_WORK.format(name=ctx.name)
                 if busy or ctx.agent_id in self._copies
@@ -675,7 +678,7 @@ class TakeInMixin:
             merge.branch = state
             if files is not None:
                 merge.files = list(files.values())
-            if moved:  # (its tests were not of what it holds now: `ceiling` closes it for take_in)
+            if moved:  # (its tests were not of what it holds now: take_in wants a reason)
                 merge.check = _not_known(NOT_ON_THIS_TIP)
             session.commit()
             run_id, payload = merge.run_id, merge_out(merge)
@@ -787,7 +790,7 @@ class TakeInMixin:
         self: "AgentRunner", ctx: Ctx, merge_id: str, decision: str, said: dict, kept: tuple
     ) -> bool | None:
         """`_decide_kept` of a waiting branch: Merge (the user's click, `said["click"]`) or take_in
-        (`said["take_in"]`, past `ceiling`) is its one step (`_merge_waiting`) - any other caller
+        (`said["take_in"]`, past `_take_kept`) is its one step (`_merge_waiting`) - any other caller
         decides nothing here (False). Discard, and Undo, of a branch whose tip is not the one its
         card showed: not discarded - the card shown again as it is now (`git.Refused`, MOVED); the
         next Discard deletes what it shows. None: Discard goes on as any kept card's. `kept`: the
@@ -853,7 +856,7 @@ class TakeInMixin:
         if moved:
             why = card_closed.MOVED.format(
                 branch=branch, old=str(state.get("tip"))[:7], new=str(tip)[:7]
-            )
+            ) + await _moved_now(copy.project, state, str(tip))  # (moved: never None)
             async with self._way_in(copy.project):
                 look = await self._branch_look(copy)
             if look["tip"] == tip:  # (else git could not look: the card's files stay as they are)
@@ -905,19 +908,20 @@ class TakeInMixin:
     async def _take_in_call(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - and its first line TAKEN, MERGED <sha>, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked.
+        ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked;
+        `although`: its reason for work whose tests do not vouch for it, kept the same way.
         ToolError where it is not offered - not in a recipe's turn either - or no `agent`."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
         if not isinstance(name, str) or not name.strip():
             raise ToolError("missing required argument: agent")
-        said = args.get("said") if isinstance(args.get("said"), str) else None
+        said, although = (one if isinstance(one := args.get(key), str) else None for key in WORDS)
         async with self._take_in_locks.setdefault(ctx.run_id, asyncio.Lock()):
             merge_id, answer = self._card(ctx, " ".join(name.split()))
             if merge_id is None:
                 return answer
-            return await self._take_kept(ctx, merge_id, said)
+            return await self._take_kept(ctx, merge_id, said, waiting.said_kept(although))
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
@@ -955,38 +959,45 @@ class TakeInMixin:
                 return None, WAITS.format(why=NAMES_MORE.format(name=named, handles=listed))
         return nothing
 
-    def _closed_why(self: "AgentRunner", ctx: Ctx, same_turn: bool, tests: str) -> str | None:
-        """Why KOLONİ leaves a piece to the user's card whatever the model reads: its tests did
-        not vouch for it (`UNCHECKED`); None: `take_in_gates.ceiling` lets it."""
-        if take_in_gates.ceiling(self._take_in_level(ctx), same_turn, tests)[0]:
-            return None
-        return UNCHECKED.format(tests=tests)
-
-    async def _take_kept(self: "AgentRunner", ctx: Ctx, merge_id: str, said: str | None) -> str:
+    async def _take_kept(
+        self: "AgentRunner", ctx: Ctx, merge_id: str, said: str | None, although: str | None
+    ) -> str:
         """take_in of a kept copy's card: what its Take in button calls (`decide_kept`), where
-        `take_in_gates.ceiling` lets it, nothing kept it for the user (`why` on its record) and
-        every file would go in with nobody asked - the decision and its record one step a Stop
-        does not split."""
+        nothing kept it for the user (`why` on its record, but a part copy's root file) and every
+        file would go in with nobody asked - those first: no reason is asked for a card that
+        cannot go in. Where its tests do not vouch for it (`take_in_gates.unvouched`), only with
+        the Orchestrator's reason (`although`, as kept: masked, cut - none, `NEEDS_WHY`: the fact,
+        nothing taken; KOLONİ keeps no memory of that call). The decision and its record one step
+        a Stop does not split."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            agent = session.get_one(Agent, merge.agent_id)
-            same = merge.run_id in chain_of(session, ctx.run_id)
+            name = session.get_one(Agent, merge.agent_id).name
             tests = waiting.tests_of(merge.check)
-            files, name, kept_why = list(merge.files), agent.name, (merge.taken or {}).get("why")
-            branch = waiting_branch(merge)
-        if why := self._closed_why(ctx, same, tests):
+            files, kept_why = list(merge.files), (merge.taken or {}).get("why")
+            branch, state = waiting_branch(merge), dict(merge.branch or {})
+        # (A waiting branch's files: what its merge asks, its step says - `_merge_waiting`; what
+        # its card held back is said here already, as that step would.)
+        held = _users_why(state) if branch is not None else waiting.held_why(files)
+        if why := (kept_why if kept_why != ROOT_OF_PART else None) or held:
             return WAITS.format(why=why)
-        # (A waiting branch's files: what its merge asks, its step says - `_merge_waiting`.)
-        if why := kept_why or (None if branch is not None else waiting.held_why(files)):
-            return WAITS.format(why=why)
-        return await to_its_end(self._taken_kept(ctx, merge_id, name, said))
+        fact = take_in_gates.unvouched(tests, kept_why)
+        if fact and not although:
+            return NEEDS_WHY.format(tests=fact)
+        red = _red(tests, kept_why, although, state) if fact else None
+        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, red))
 
     async def _taken_kept(
-        self: "AgentRunner", ctx: Ctx, merge_id: str, name: str, said: str | None
+        self: "AgentRunner",
+        ctx: Ctx,
+        merge_id: str,
+        name: str,
+        said: str | None,
+        red: dict | None,
     ) -> str:
         """`_take_kept`'s decision and its record: what its Take in button calls, then what the
         user's click is followed by (`_taken_said`). Stamped only with what this call brought in -
-        a click of the user's on its way is theirs (`decide_kept` answers False)."""
+        a click of the user's on its way is theirs (`decide_kept` answers False). `red`: its
+        reason and what its tests did, where they did not vouch for it."""
         with self._factory() as session:
             before = _applied(session.get_one(Merge, merge_id))
         try:
@@ -994,7 +1005,7 @@ class TakeInMixin:
         except git.Refused as exc:  # (a waiting branch not merged, and why)
             return WAITS.format(why=str(exc))
         if decided:
-            return self._taken_said(ctx, merge_id, name, said, before)
+            return self._taken_said(ctx, merge_id, name, said, before, red)
         with self._factory() as session:
             done = session.get_one(Merge, merge_id).status == "applied"
         return ALREADY_IN.format(name=name) if done else WAITS.format(why=NOT_ALONE)
@@ -1006,13 +1017,16 @@ class TakeInMixin:
         name: str,
         said: str | None,
         before: set[str],
+        red: dict | None,
     ) -> str:
         """take_in's answer and record, by the card it decided, file by file: what this call
         brought in (applied now, not before) is on record as the Orchestrator's, with the words it
-        quoted (`Merge.taken`'s "files") - and, as after the user's own Take in, the card held for a
-        drop in tests moves the last green state (`proof_before.green_taken_in`). The answer: TAKEN
-        (`TAKEN_EARLIER` where the work was made in an earlier turn: Undo is that turn's), TAKEN IN
-        PART (what went in, what waits and why), or WAITS - nothing went in."""
+        quoted (`Merge.taken`'s "files") and, of work its tests did not vouch for, its reason and
+        what they did (`red`) - and, as after the user's own Take in, the card held for a drop in
+        tests moves the last green state (`proof_before.green_taken_in`), never on such a reason:
+        red work taken in stays red. The answer: TAKEN (`TAKEN_EARLIER` where the work was made in
+        an earlier turn: Undo is that turn's), TAKEN IN PART (what went in, what waits and why),
+        or WAITS - nothing went in."""
         note = None
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
@@ -1027,12 +1041,13 @@ class TakeInMixin:
                     "said": words,
                     "run": ctx.run_id,
                     "files": ours,
+                    **(red or {}),
                 }
-                note = proof_before.green_taken_in(session, merge) if whole else None
+                note = proof_before.green_taken_in(session, merge) if whole and not red else None
                 session.commit()
             run_id, payload = merge.run_id, merge_out(merge)
             left = [one for one in waiting.counted(merge.files) if one["state"] != "applied"]
-            why = (merge.taken or {}).get("why") or waiting.held_why(left) or NOT_ALONE
+            why = waiting.held_why(left) or NOT_ALONE  # (a closed card never comes this far)
             told = message_out(note) if note is not None else None
             branch, sha = merge.branch or {}, (merge.commit or {}).get("sha")
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
@@ -1040,15 +1055,20 @@ class TakeInMixin:
             self.bus.emit(told["conversation_id"], told["run_id"], "message.completed", told)
         if not ours:
             return WAITS.format(why=why)
+        fact = TAKEN_ON_REASON.format(fact=waiting.red_said(red)) if red else ""  # (rev-k1)
         if branch and sha:  # (a waiting branch, merged: `_merge_waiting`)
-            return MERGED.format(sha=sha[:7], branch=branch.get("name"), into=branch.get("into"))
+            into = branch.get("into")
+            return MERGED.format(sha=sha[:7], branch=branch.get("name"), into=into) + fact
         if left:
             paths = ", ".join(one["path"] for one in left if one.get("note") != SECRET_IN_COPY)
-            return TAKEN_PART.format(
-                taken=", ".join(ours), name=name, left=paths or SECRET_NOT_SHOWN, why=why
+            return (
+                TAKEN_PART.format(
+                    taken=", ".join(ours), name=name, left=paths or SECRET_NOT_SHOWN, why=why
+                )
+                + fact
             )
         said_as = TAKEN if run_id == ctx.run_id else TAKEN_EARLIER
-        return said_as.format(name=name, files=waiting.files_said(merge.files))
+        return said_as.format(name=name, files=waiting.files_said(merge.files)) + fact
 
     # --- each turn's list -------------------------------------------------------------
 
@@ -1068,9 +1088,8 @@ class TakeInMixin:
                 continue
             # (an earlier answer of this message's chain: the message's clause, not a later turn's)
             same = merge.run_id in chain
-            _open, may = take_in_gates.ceiling(level, same, waiting.tests_of(merge.check))
-            if (merge.taken or {}).get("why"):
-                may = take_in_gates.WAITS_FOR_USER
+            tests, why = waiting.tests_of(merge.check), (merge.taken or {}).get("why")
+            may = take_in_gates.clause(level, same, tests, why)
             state = merge.branch or {}
             line = waiting.waiting_line(
                 _handle_of(merge, agent),
@@ -1148,6 +1167,71 @@ def _users_why(state: dict) -> str | None:
     if held := state.get("held") or {}:
         return HELD_THEIRS.format(n=len(held))
     return SECRET_THEIRS if state.get("secrets") else None
+
+
+def _red(tests: str, why: str | None, although: str | None, state: dict) -> dict:
+    """A take-in's record of work its tests did not vouch for (`Merge.taken`): its reason, and the
+    fact in its own word (`RED_SAID`) - "failed"; "moved" (its branch moved since its card: what
+    it holds that the card did not show, `_moved_now`); "stale"; "root" (a part copy's root file,
+    its tests passed or none); else "not_run" (stopped, declined, refused, cut short)."""
+    word = (
+        "failed"
+        if tests == "failed"
+        else "moved"
+        if tests == NOT_ON_THIS_TIP
+        else "stale"
+        if tests == waiting.STALE
+        else "root"
+        if tests in take_in_gates.VOUCHED and why == ROOT_OF_PART
+        else "not_run"
+    )
+    moved = _moved_said(state.get("moved")) if word == "moved" else None
+    return {"although": although, "tests": word, **({"moved": moved} if moved else {})}
+
+
+async def _moved_now(project: Path, state: dict, tip: str) -> str:
+    """A waiting branch found moved since its card (`state["tip"]` to `tip`): what it holds now
+    that the card did not show - the files changed since, by name, and how many commits -, kept on
+    the card (`state["moved"]`, added to any earlier move) and said after `card_closed.MOVED`
+    (`MOVED_HOLDS`); "" where git does not say."""
+    by = await asyncio.to_thread(_moved_by, project, str(state.get("tip")), tip)
+    if by is None:
+        return ""
+    was = state.get("moved") or {}
+    files = sorted({*(was.get("files") or []), *by[0]})
+    state["moved"] = {"files": files, "commits": int(was.get("commits") or 0) + by[1]}
+    return MOVED_HOLDS.format(**_moved_parts(state["moved"]))
+
+
+def _moved_parts(moved: dict) -> dict:
+    files, n = moved.get("files") or [], int(moved.get("commits") or 0)
+    commits = "1 new commit" if n == 1 else f"{n} new commits"
+    return {"files": waiting.paths_said(files) if files else NO_FILE, "commits": commits}
+
+
+def _moved_said(moved: dict | None) -> str | None:
+    """`state["moved"]` as a take-in's record says it: "a.py, b.py (2 new commits)"."""
+    if not moved:
+        return None
+    parts = _moved_parts(moved)
+    return f"{parts['files']} ({parts['commits']})"
+
+
+def _moved_by(project: Path, old: str, new: str) -> tuple[list[str], int] | None:
+    """The files a branch changed from `old` to `new`, by name, and how many commits; None where
+    git does not say (no diff driver, no textconv: names only)."""
+    try:
+        exe, _folder = git.repository(project)
+        asks = (*git.UNASKED, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff")
+        short, env = git.SHORT_SECONDS, git.UNASKED_ENV
+        code, out, _said = git._in(project, exe, *asks, old, new, seconds=short, **env)
+        count = (*git.UNASKED, "rev-list", "--count", f"{old}..{new}")
+        counted, n, _said = git._in(project, exe, *count, seconds=short, **env)
+    except (git.Refused, OSError):
+        return None
+    if code or counted or not n.strip().isdigit():
+        return None
+    return sorted(one for one in out.decode("utf-8", "surrogateescape").split("\0") if one), int(n)
 
 
 def _stopped_check() -> dict:

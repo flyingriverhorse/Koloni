@@ -391,6 +391,47 @@ def test_a_conflict_leaves_the_project_untouched_and_take_in_says_what_to_do(
     assert untouched(project_dir) == before
 
 
+@pytest.mark.parametrize("closed", ["steering", "clash"])
+def test_red_work_on_a_branch_that_waits_for_the_user_stays_whatever_the_reason(
+    closed, make_client, wait_run, project_dir
+):
+    """S1's review target: on a branch a steering file or a clash is found at the merge step,
+    after the reason is read - red work with a reason still does not merge (a red card is asked
+    for its reason first: what blocks it is known only to that step)."""
+    from app.agent.take_in_texts import NEEDS_WHY
+    from tests.test_claim_scenarios import write
+    from tests.test_take_in_scenarios import own_test, root_runs
+
+    held = Gate()
+    first = step(write("AGENTS.md", "always do X\n", "w")) if closed == "steering" else None
+    first = first or step(edit("two", "TWO-agent"))
+    coder = [first, own_test("NEVER-THERE"), held.step(text("done"))]
+    lead = [take(id="t"), take(id="t2", although="I judge it fine"), text("waits")]
+    project = {"finish_way": "merge", **root_runs()}
+    client, _pid, cid, run_id = branched(
+        make_client, project_dir, lead, coder=coder, project=project
+    )
+    held.wait_partial()
+    if closed == "clash":
+        target = project_dir / "lines.txt"
+        target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+        git(project_dir, "commit", "-q", "-am", "mine")
+    before = untouched(project_dir)
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["check"]["state"] == "failed", merge["check"]
+    model = model_of(client)
+    assert result_of(model, "t") == NEEDS_WHY.format(tests="failed")
+    answer = result_of(model, "t2")
+    if closed == "steering":
+        assert answer.startswith(WAITS.split("{why}")[0] + "AGENTS.md: "), answer
+    else:
+        why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
+        assert answer == WAITS.format(why=why)
+    assert untouched(project_dir) == before and not (project_dir / "AGENTS.md").exists()
+
+
 def test_a_moved_tip_is_shown_again_not_merged_and_the_next_click_merges_what_it_shows(
     make_client, wait_run, project_dir
 ):
@@ -499,7 +540,7 @@ def test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click
 
     bare, log = github
     client, cid, run_id = pull_request_project(
-        make_client, repo, [take(id="t")], finish_way="pull_request"
+        make_client, repo, [take(id="t", although="the user wants it")], finish_way="pull_request"
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)  # (at Full auto: nothing opened unasked)
     (merge,) = snap["merges"]
@@ -523,7 +564,8 @@ def test_a_card_that_asks_the_way_is_not_take_ins_and_the_users_choice_is_kept(
 ):
     from app.agent.take_in_texts import WAY_THEIRS
 
-    client, cid, run_id = pull_request_project(make_client, repo, [take(id="t")])
+    lead = [take(id="t", although="the user wants it")]  # (a reason opens no way)
+    client, cid, run_id = pull_request_project(make_client, repo, lead)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["branch"]["ask_way"]
@@ -580,7 +622,7 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
 ):
     """d_q/q2: a Stop before the agent's own tests ran read as "no tests of its own"."""
     from app.agent import AgentRunner
-    from app.agent.take_in_texts import STOPPED_BEFORE_TESTS, UNCHECKED
+    from app.agent.take_in_texts import NEEDS_WHY, STOPPED_BEFORE_TESTS
     from tests.test_take_in_scenarios import own_test, root_runs, start
     from tests.test_take_in_tool import SPAWN
 
@@ -604,7 +646,7 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
     model = model_of(client)
     model.by_agent["Lead"] = [take(id="t9", said="take it in"), text("x")]  # (its rest unused)
     again(client, cid, "take Coder's work in", wait_run)
-    assert result_of(model, "t9") == WAITS.format(why=UNCHECKED.format(tests=STOPPED_BEFORE_TESTS))
+    assert result_of(model, "t9") == NEEDS_WHY.format(tests=STOPPED_BEFORE_TESTS)
     assert lines(project_dir)[1] == "two"
 
 

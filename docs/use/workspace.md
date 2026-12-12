@@ -262,7 +262,8 @@ show: the card says so, and the next **Discard** deletes what it shows; **Undo t
 
 The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
-waits for your word. Where the branch does not merge cleanly, `take_in` says so and what to do: the
+waits for your word. A branch whose own tests failed, or did not run on the commit it is at now, goes in
+only with the Orchestrator's reason, shown on its card. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
 nothing in it touched - its card is withdrawn until it is done.

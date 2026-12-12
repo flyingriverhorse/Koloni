@@ -932,7 +932,8 @@ def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     """A row of a take-in: "Took Coder 2's work into the project (3 files, tests passed) - quoting
     words it gave as yours" (the quote the row's: the model's, never checked as the user's) or
-    "- on its own judgement"."""
+    "- on its own judgement"; of work its tests did not vouch for, "although its tests failed"
+    (or "did not run") with the reason it gave as the row's why."""
     taken = merge.taken or {}
     # (what that take_in brought in; a record from before it said so: the card's files in)
     brought = taken.get("files")
@@ -941,15 +942,18 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     tests = TESTS_SAID.get(said_of := waiting.tests_of(merge.check), f"tests {said_of}")
     words = taken.get("said")
     how = "quoting words it gave as yours" if words else "on its own judgement"
+    n = f"{files} file{'' if files == 1 else 's'}"
+    red = waiting.red_said(taken) if taken.get("tests") else None
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),
         kind="take_in",
         who="orchestrator",
-        what=f"Took {name}'s work into the project ({files} file{'' if files == 1 else 's'}, "
-        f"{tests}) - {how}",
+        what=f"Took {name}'s work into the project ({n}) although {red} - {how}"
+        if red
+        else f"Took {name}'s work into the project ({n}, {tests}) - {how}",
         quote=said(words),
-        why=None,
+        why=said(taken.get("although")) if red else None,
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="agent", id=merge.agent_id),

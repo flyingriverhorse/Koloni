@@ -1,7 +1,7 @@
 """0.1.14 take_in, after its two security reviews: a call names ONE card - by its handle, or by a
 name that fits one takeable card and no other agent of this turn - an agent told to go on is no
 card to take, a Stop never drops waiting work nor splits a take-in from its record, tests that did
-not vouch for the work keep it waiting, take_in is a plain chat turn's the user started, and every
+not vouch for the work want the Orchestrator's reason (0.1.14's S1: once a lock), take_in is a plain chat turn's the user started, and every
 Orchestrator kind is offered it (its sub-agents never). Each written failing first: the reviews'
 probes (`scratchpad/rev-t1`, `rev-t1b`) on `fca4e2da` and `48ff7476`."""
 
@@ -15,14 +15,14 @@ from app.agent import take_in_gates, waiting
 from app.agent.take_in_texts import (
     ALREADY_IN,
     MAY_IF_ASKED,
-    MAY_RED_IF_SAID,
+    NEEDS_WHY,
     NOTHING_WAITS,
     ROOT_OF_PART,
     TAKE_IN_SCHEMA,
+    TAKEN_ON_REASON,
     TAKEN_PART,
-    UNCHECKED,
+    TESTS_FACT,
     WAITS,
-    WAITS_FOR_USER,
 )
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (fixtures)
@@ -256,7 +256,7 @@ def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
 ):
     """The review's probe: a Stop while the agent's own tests ran, 5 s - answered, and the work
     went in after. Now nothing is taken in on that path, the tests are cut short and say so, and
-    the work waits on its card, takeable."""
+    the work waits on its card - takeable only with the Orchestrator's reason (S1)."""
     body = "import time\ntime.sleep(5)\nassert True"
     coder = [step(edit("two", "TWO-agent")), own_test(body=body), text("Done.")]
     client, _pid, cid, run_id = start(
@@ -271,10 +271,21 @@ def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
     tests = waiting.tests_of(merge["check"])
     assert tests.startswith("not run") and pathlib.Path(merge["kept_in"]).exists()
     model = model_of(client)
-    model.by_agent["Lead"] = [take(id="t2"), text("it waits")]  # (the stopped turn's steps gone)
-    again(client, cid, "take it in", wait_run)
-    assert result_of(model, "t2") == WAITS.format(why=UNCHECKED.format(tests=tests))
-    assert lines(project_dir)[1] == "two"
+    # (the stopped turn's steps gone)
+    model.by_agent["Lead"] = [
+        take(id="t2"),
+        take(id="t3", although="I read the change"),
+        text("in"),
+    ]
+    snap = again(client, cid, "take it in", wait_run)
+    assert result_of(model, "t2") == NEEDS_WHY.format(tests=tests)
+    fact = TAKEN_ON_REASON.format(fact="its own tests did not run")
+    assert result_of(model, "t3") == taken(files="2 files", earlier=True) + fact
+    assert lines(project_dir)[1] == "TWO-agent"
+    (merge,) = snap["merges"]
+    assert (
+        merge["taken"]["tests"] == "not_run" and merge["taken"]["although"] == "I read the change"
+    )
 
 
 @pytest.mark.parametrize("where", ["_copy_changes", "_own_check"])
@@ -341,7 +352,7 @@ def test_undo_of_the_turn_the_work_was_made_in_discards_it_and_the_turns_end_nev
 # --- 3: what the tests said, as true; red work of an earlier turn --------------------------
 
 
-def test_tests_that_did_not_vouch_for_the_work_are_said_so_and_keep_it_waiting():
+def test_tests_that_did_not_vouch_for_the_work_are_said_so_and_want_a_reason():
     held = {"command": "pytest x", "state": "not_run", "note": "not run: declined on its card"}
     stale = {"command": "pytest x", "state": "passed", "stale": True}
     cut = {"command": "pytest x", "state": "failed", "note": "it was cut short before it ended"}
@@ -349,9 +360,11 @@ def test_tests_that_did_not_vouch_for_the_work_are_said_so_and_keep_it_waiting()
     assert said[0] == "not run: declined on its card" and said[1].startswith("stale")
     assert said[2] == "not run: it was cut short before it ended"
     for tests in said:
+        assert take_in_gates.unvouched(tests, None) == tests
         for level in ("full_auto", "auto_edit", "ask"):
             for same in (True, False):
-                assert take_in_gates.ceiling(level, same, tests) == (False, WAITS_FOR_USER)
+                clause = take_in_gates.clause(level, same, tests)
+                assert clause.endswith(TESTS_FACT.format(tests=tests))
     assert (
         waiting.tests_of({"command": "", "state": "not_run", "note": "none of its own"}) == "none"
     )
@@ -364,17 +377,22 @@ def test_red_work_of_an_earlier_turn_says_its_tests_failed_and_its_row_so(
     client, cid, _snap = run(
         make_client, project_dir, wait_run, [SPAWN, text("red")], coder=coder, project=root_runs()
     )
-    assert take_in_gates.ceiling("full_auto", False, "failed") == (True, MAY_RED_IF_SAID)
-    assert take_in_gates.ceiling("ask", False, "passed") == (True, MAY_IF_ASKED)
+    red = f"{MAY_IF_ASKED} {TESTS_FACT.format(tests='failed')}"
+    assert take_in_gates.clause("full_auto", False, "failed") == red
+    assert take_in_gates.clause("ask", False, "passed") == MAY_IF_ASKED
     model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2"), text("in")]
+    words = "the user said to put it in even so"
+    model.by_agent["Lead"] += [take(id="t2"), take(id="t3", although=words), text("in")]
     snap = again(client, cid, "put it in even so", wait_run)
-    assert MAY_RED_IF_SAID in model.calls_of["Lead"][-1][0]["content"]
-    assert result_of(model, "t2") == taken(files="2 files", earlier=True)
+    assert red in model.calls_of["Lead"][-1][0]["content"]
+    assert result_of(model, "t2") == NEEDS_WHY.format(tests="failed")
+    fact = TAKEN_ON_REASON.format(fact="its own tests failed")
+    assert result_of(model, "t3") == taken(files="2 files", earlier=True) + fact
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert "tests failed) - on its own judgement" in row["what"]
+    assert "although its own tests failed - on its own judgement" in row["what"]
+    assert row["why"] == words
 
 
 # --- D: what the tool says is what it does ------------------------------------------------
@@ -550,7 +568,9 @@ def test_a_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in_broug
     assert row["what"].startswith("Took Coder's work into the project (1 file,"), row["what"]
 
 
-def test_a_part_copys_root_file_waits_for_the_users_card(make_client, wait_run, tmp_path):
+def test_a_part_copys_root_file_needs_a_reason(make_client, wait_run, tmp_path):
+    """A part's copy that changes a root file: its part's check does not vouch for that file -
+    once kept for the user's card, now a fact the Orchestrator takes it in over with its reason."""
     from tests.test_claim_scenarios import write
     from tests.test_part_root import two_parts
 
@@ -558,7 +578,8 @@ def test_a_part_copys_root_file_waits_for_the_users_card(make_client, wait_run, 
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": "a note", "folder": "core/"}, "s")),
         take(id="t"),
-        text("it waits"),
+        take(id="t2", although="a plain note, nothing a test runs"),
+        text("in"),
     ]
     coder = [step(write("notes.txt", "a root note\n", "w")), text("done")]
     client, _model = make_client({"Lead": lead, "Coder": coder})
@@ -568,5 +589,9 @@ def test_a_part_copys_root_file_waits_for_the_users_card(make_client, wait_run, 
     settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
     client.patch(f"/api/conversations/{cid}", json=settings)
     snap = again(client, cid, "go", wait_run)
-    assert result_of(model_of(client), "t") == WAITS.format(why=ROOT_OF_PART)
-    assert not (root / "notes.txt").exists() and merges(snap) == ["kept"]
+    assert result_of(model_of(client), "t") == NEEDS_WHY.format(tests=ROOT_OF_PART)
+    went = result_of(model_of(client), "t2")
+    assert went.startswith(taken()) and "from a part's copy" in went, went
+    assert (root / "notes.txt").read_text() == "a root note\n"
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied" and merge["taken"]["tests"] == "root"
