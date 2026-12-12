@@ -42,6 +42,7 @@ const run: Run = {
   plan: null,
   compare_id: null,
   by_user: true,
+  woken: false,
 }
 const msg: Message = {
   id: 'm',
