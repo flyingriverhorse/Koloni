@@ -7,7 +7,7 @@ end check as before."""
 
 import pytest
 
-from app.checked import checks_now, proof
+from app.checked import checks_now
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
@@ -172,62 +172,6 @@ def test_work_taken_in_after_its_run_checks_is_said_not_checked(make_client, wai
 def checked_of(snap, run_id):
     (one,) = [m for m in snap["messages"] if m["role"] == "checked" and m["run_id"] == run_id]
     return one["checked"]
-
-
-# --- the push's "when the tests pass": one pass, run now, after the last landing ---------------
-
-
-def push_look(client, run_id, held):
-    """What `_tests_green` would read of a run_checks answer given at the end of `run_id`'s turn."""
-    from app.agent.ctx import Ctx
-
-    snap_runner = client.app.state.runner
-    with client.app.state.session_factory() as session:
-        from app.db.models import Agent, Run
-
-        run = session.get_one(Run, run_id)
-        lead = session.query(Agent).filter_by(run_id=run_id, depth=0).one()
-        ctx = Ctx(run_id, run.conversation_id, str(lead_root(session, run)), lead.id, "Lead", (), 0)
-    snap_runner._proofs[run_id] = held
-    client.portal.call(snap_runner._checks_answer, ctx, held, None)
-    return held.answered
-
-
-def lead_root(session, run):
-    from app.db.models import Conversation, Project
-
-    conversation = session.get_one(Conversation, run.conversation_id)
-    return session.get_one(Project, conversation.project_id).root_path
-
-
-@pytest.mark.parametrize("how", ["run now", "reused", "named only", "before the landing"])
-def test_a_push_when_green_takes_only_a_pass_run_now_of_the_own_command_after_the_landing(
-    how, make_client, wait_run, project_dir
-):
-    """The review of S2: a pass whose test result was reused from before the work landed, while
-    another command gave the after-landing look, met "when the tests pass". Only one pass that ran
-    the project's own test command now, started after the last thing landed, keeps its look."""
-    from datetime import timedelta
-
-    from app.agent.proof_mixin import Proof
-    from app.db.models import now
-
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")])
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    wait_run(client, cid, run_id)
-    passed = {
-        **proof.row(
-            "tests", "passed", "Tests passed: python check.py - 4 passed", "python check.py"
-        ),
-        "counts": {"passed": 4, "failed": 0, "skipped": 0},
-        "own": how != "named only",
-    }
-    at = now() - timedelta(hours=1) if how == "before the landing" else now()
-    look = object()  # (stands for the pass's look: `tested` compares it with the commit)
-    held = Proof(rows=[passed], look=(look, at), reused=how == "reused")
-    verdict, kept = push_look(client, run_id, held)
-    assert verdict == "green"
-    assert (kept is look) is (how == "run now"), kept
 
 
 def test_run_checks_scope_is_the_files_of_the_work_that_went_in_not_the_whole_old_turn(

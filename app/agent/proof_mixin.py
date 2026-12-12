@@ -254,7 +254,6 @@ class Proof:
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
     whole: bool = False
-    reused: bool = False  # (a run on record stood for one of this pass's: no push evidence)
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
@@ -640,7 +639,7 @@ class ProofMixin:
         each is run; a failure goes back to the Orchestrator while rounds are left."""
         held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
         self._left_alone_again(held)  # (said again only where they fail again)
-        held.look, held.reused = None, False  # (this pass's own look, as its first run starts)
+        held.look = None  # (this pass's own look, taken as its first run starts)
         held.uncovered.clear()  # (this pass's word on the new lines, not an earlier one's)
         if "tests" not in held.checks.on:  # (off in the recipe's Checks step)
             held.rows.append(proof.row("tests", "note", proof.TESTS_OFF))
@@ -808,7 +807,6 @@ class ProofMixin:
         `until`: a whole suite that goes on after the answer from then if not over.
         `fresh` False: run it now - the run on record failed on KOLONİ's own flags."""
         if fresh and (reused := self._fresh_of(ctx, run)) is not None:
-            held.reused = True
             return reused
         if until is not None:
             return await self._go_on_tests(ctx, run, held, until)

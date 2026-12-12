@@ -1450,12 +1450,3 @@ def of_turns(run_id: str, also: Collection, merged: str):
         for run, agent, paths in cards
     ]
     return own | (went & or_(*some))
-
-
-def landed(session, run_id: str, also: Collection[str]):
-    """When the last change of a turn or of `also`'s (`of_turns`) was made or went into the
-    project - a merge's or a take-in's too (`decided_at`); None: none."""
-    times = session.execute(
-        select(FileChange.created_at, FileChange.decided_at).where(of_turns(run_id, also, "merged"))
-    ).all()
-    return max((one for pair in times for one in pair if one is not None), default=None)

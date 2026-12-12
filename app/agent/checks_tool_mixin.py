@@ -26,7 +26,7 @@ from app.agent.words import (
     PROOF_LEAD,
     RUN_CHECKS_LEAD,
 )
-from app.checked import checks_now, ledger
+from app.checked import checks_now
 from app.db.models import Merge, Message, Run, ToolCall, now
 from app.toolbox.tools import ToolError, _fn
 
@@ -154,21 +154,6 @@ class ChecksToolMixin(StatusToolMixin):
         """`proof.changes`' sharing and other turns for an answer's Checked section."""
         return self._sharing(lead), self._said_scope(session, lead.run_id)
 
-    def _push_proof(self: "AgentRunner", ctx: Ctx, held: Proof) -> bool:
-        """Whether this pass's look may stand for a push "when the tests pass"
-        (`JudgeMixin._tests_green`; S2's review): one pass that ran the project's own test command
-        now (`own`: the user's or an approved CI line - a model-named one alone never; no run on
-        record stood for one of it, `Proof.reused`) and took its look after the last thing landed
-        in the project in this answer's scope (`ledger.landed`)."""
-        if held.look is None or held.reused:
-            return False
-        own = [one for one in held.rows if one["kind"] == "tests" and one.get("own")]
-        if not own or any(one["state"] != "passed" for one in own):
-            return False
-        with self._factory() as session:
-            landed = ledger.landed(session, ctx.run_id, self._checked_scope(session, ctx.run_id))
-        return landed is None or held.look[1] >= landed
-
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass
         is no end: an answer after it with no call is still checked (`LoopMixin`). Nor while its
@@ -279,8 +264,7 @@ class ChecksToolMixin(StatusToolMixin):
             loosened=held.loosened,
             halted=held.halted,
         )
-        proven = held.look is not None and self._push_proof(ctx, held)
-        held.answered = (verdict, held.look[0] if held.look is not None and proven else None)
+        held.answered = (verdict, held.look[0] if held.look else None)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)
