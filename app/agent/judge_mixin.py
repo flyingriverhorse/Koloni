@@ -27,6 +27,7 @@ from app import git, judge
 from app import memory as kept
 from app.agent import push_words
 from app.agent.cards import _answer
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.push_words import NO_LEAVE
 from app.checked import checks_now, proof
@@ -542,7 +543,7 @@ class JudgeMixin:
         or one it cannot read, a yes the reader does not take, or a condition of the tests with
         no green run of this work since its last change (`_tests_green`)."""
         with self._factory() as session:
-            if not session.get_one(Run, ctx.run_id).by_user:
+            if (turn := self._push_turn(session, ctx)) is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), ""
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
@@ -553,7 +554,7 @@ class JudgeMixin:
             )
             if project is None or asks is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
-            words, said, digest, short = self._push_words(session, ctx, project)
+            words, said, digest, short = self._push_words(session, ctx, project, turn)
             if short:  # (their newest words alone past what it reads: never cut inside them)
                 return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
             if not any(one.leave for one in words):
@@ -563,13 +564,19 @@ class JudgeMixin:
             # (who must answer, where the measured name is an alias a newer model may take)
             kind = session.get_one(Provider, picked[0].provider_id).kind
             answers = judge.DAY_ANSWERED_BY.get((kind, picked[0].model_name or ""))
-        start = self._git_at.get(ctx.run_id) or {}
+        start = self._word_start(turn) or {}
         # (a bare "push it" of this turn means the work in hand: the branch the turn began on, or
         # one made in it, at the commit it began on or one after it - never another branch's
         # checked out meanwhile; any other the sentence names)
         root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
-        head = start.get("head") or ""
-        own = branch == start.get("branch") or branch not in start.get("names", [branch])
+        head, woken = start.get("head") or "", turn != ctx.run_id
+        # (in a woken answer only the branch its chain's head began on: one made since, by
+        # anyone, is no work in hand of that message - its sentence must name it)
+        own = (
+            branch == start.get("branch")
+            or not woken
+            and branch not in start.get("names", [branch])
+        )
         in_hand = (
             bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
         )
@@ -585,7 +592,7 @@ class JudgeMixin:
             else []
         )
         commits = [raw.hidden(one) for one in subjects]
-        described = {**push, "commits": commits, "in_hand": in_hand}
+        described = {**push, "commits": commits, "in_hand": in_hand, "woken": woken}
         asked = push_ask.prompt(described, said)
         by: list[str | None] = []
         said = await self._judge_said(ctx, *picked, asked, by)
@@ -621,8 +628,33 @@ class JudgeMixin:
                 self._judge_model(session, ctx, conversation, project, day=True) is not None
             )
 
+    def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:
+        """The turn whose typed message a push in `ctx`'s turn may rest on: its own, where the
+        user's page started it (`Run.by_user`); in a woken answer, the head of its chain - the
+        user's own message whose agents' reports woke it (`chain_of`: by `woken_by`, never by
+        where it stands) - only while that head's start of the repository is kept
+        (`_chain_git`: a bare "push it" is of the work in hand then). None for any other turn
+        (a To-do task's, a plan's, a job's, Fix it's, a chain not found)."""
+        run = session.get_one(Run, ctx.run_id)
+        if run.by_user:
+            return run.id
+        head = chain_of(session, run.id)[0] if run.woken else run.id
+        return head if head != run.id and head in self._chain_git else None
+
+    def _words_start(self: "AgentRunner", ctx: Ctx) -> tuple[dict | None, bool]:
+        """`_word_start` of `ctx`'s turn of the user's words (`_push_turn`; None for none), and
+        whether that is not its own - a woken answer's, on its chain head's word (on record)."""
+        with self._factory() as session:
+            turn = self._push_turn(session, ctx)
+        return (self._word_start(turn) if turn else None), turn not in (None, ctx.run_id)
+
+    def _word_start(self: "AgentRunner", turn: str) -> dict | None:
+        """The repository as the turn of the user's words began (`_push_turn`'s): its own, or the
+        chain's head's kept for its woken answers."""
+        return self._git_at.get(turn) or self._chain_git.get(turn)
+
     def _push_words(
-        self: "AgentRunner", session, ctx: Ctx, project: Project
+        self: "AgentRunner", session, ctx: Ctx, project: Project, turn: str | None = None
     ) -> tuple[list[push_ask.Word], list[push_ask.Said], str, bool]:
         """What the day's question reads (`push_words`: what the user typed, the words a yes may
         rest on, and all their words in one timeline - what they typed, which may ask, and what
@@ -630,7 +662,8 @@ class JudgeMixin:
         all with the preferences and rules a judge reads (`_words_read`) - looked at again after
         the last look at the repository (`_push_words_still`)."""
         also = self._words_read(session, ctx, project, gate=True)[1]
-        words, said, short = push_words.read(session, ctx.cid, ctx.run_id)
+        turn = turn or ctx.run_id
+        words, said, short = push_words.read(session, ctx.cid, turn, turn != ctx.run_id)
         return words, said, push_words.digest(words, said, also), short
 
     def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
@@ -638,7 +671,12 @@ class JudgeMixin:
         typed, answered or told while it read stops the push. False with no project."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            return project is not None and self._push_words(session, ctx, project)[2] == digest
+            turn = self._push_turn(session, ctx)
+            return (
+                project is not None
+                and turn is not None
+                and self._push_words(session, ctx, project, turn)[2] == digest
+            )
 
     def _own_checks(self: "AgentRunner", ctx: Ctx) -> set[str]:
         """The project's own checks: the test commands the user set or confirmed for it (on the

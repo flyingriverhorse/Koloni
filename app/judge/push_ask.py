@@ -107,6 +107,14 @@ A later word that takes the push back beats an earlier ask; an earlier "no" does
 ask.
 {lines}"""
 MAY_ASK, TAKE_BACK = "[may ask]", "[can only take back]"
+# A push in an answer an agent's report started (`push.woken`, `JudgeMixin._push_leave`): said in
+# its facts, and the message that began its work marked in their words.
+HEAD = " [began this work]"
+WOKEN_FACT = (
+    "This push is asked in an answer nobody typed for, started by an agent's report; their "
+    f"message that began this work is marked{HEAD} - only that message can ask, anything of "
+    "theirs after it can take it back."
+)
 # The most pasted ranges a message keeps (`ranges`): more, and all of it counts as pasted.
 MOST_RANGES = 200
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule.
@@ -165,6 +173,7 @@ class Said(NamedTuple):
 
     asks: bool  # lines they typed into a message: it may ask
     text: str  # masked
+    head: bool = False  # of the message that began a woken answer's work (`WOKEN_FACT`)
 
 
 class Leave(NamedTuple):
@@ -201,7 +210,7 @@ def prompt(push: dict, said: Sequence[Said]) -> str:
     meant = "; ".join(f'"{one}": {_KIND[one]}' for one in CLASSES)
     hint = f"[<the kinds of push it asks for by name, of these - {meant}; [] for none>]"
     lines = (
-        f"{at}. {MAY_ASK if one.asks else TAKE_BACK} {one.text.rstrip()}"
+        f"{at}. {MAY_ASK if one.asks else TAKE_BACK}{HEAD if one.head else ''} {one.text.rstrip()}"
         for at, one in enumerate((one for one in said if one.text.strip()), 1)
     )
     return ASKED.format(
@@ -319,6 +328,7 @@ def _described(push: dict) -> str:
             "kind: "
             + (", ".join(f'"{one}" ({_KIND[one]})' for one in kinds) or "an ordinary push"),
             "commits it sends, newest first: " + json.dumps(commits, ensure_ascii=False),
+            *((WOKEN_FACT,) if push.get("woken") else ()),
         )
     )
 

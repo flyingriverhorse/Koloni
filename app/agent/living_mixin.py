@@ -12,6 +12,7 @@ its next step (`_adopt_notes`). Nothing wakes a new answer by itself.
 import asyncio
 import contextlib
 import logging
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
@@ -22,15 +23,16 @@ from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents
 from app.agent.words import AGENT_TERMINAL
-from app.db.models import Agent, Conversation, Message, Role, Run, now
+from app.db.models import Agent, Command, Conversation, Message, Role, Run, now
 from app.db.settings_models import app_settings
+from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
 from app.nights import away
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEAD
-from app.teams.team import would_run
+from app.teams.team import quoted, would_run
 from app.todo import backlog
 from app.toolbox import web
 
@@ -49,9 +51,18 @@ WOKEN = (
     "reports. What the user's message asked for and KOLONİ lets you do unasked, do: take work "
     "in where their message asked for it (take_in), send an agent on with new instructions "
     "(message_agent), open the next agent, run the checks. A push or a pull request the user's "
-    "message asked for: go on and ask for it in the normal way - KOLONİ puts it on a card for "
-    "the user now. Keeping a preference or raising the permission level is theirs alone. Say "
-    "plainly what came back and what waits for the user."
+    "message asked for: ask for it in the normal way - it goes where KOLONİ finds their own words "
+    "asking for it, else it waits for them. Nothing that waits for the user holds you: KOLONİ "
+    "says so at once - go on with the rest. Keeping a preference or raising the permission level "
+    "is theirs alone. Say plainly what came back and what waits for the user."
+)
+# How many chains' starts are kept for their woken answers' pushes (`_chain_git`).
+KEPT_CHAINS = 64
+# What a woken answer is told of a card of its own step, at once - not waited on: nobody is there
+# to say yes now (`_waits_you`).
+WAITS_YOU = (
+    "Not run: {what} waits for the user - nobody is here to say yes to it now, and nothing was "
+    "sent or changed. Say in your answer what waits for them, and go on with what does not need it."
 )
 # An answer the user stopped while agents of it work on (`_stopped_says`).
 STOPPED_WORKS_ON = (
@@ -60,6 +71,8 @@ STOPPED_WORKS_ON = (
 STOPPED_WORK_ON = (
     "{who} still work - their reports will start a new answer; Stop everything ends that."
 )
+# Why a CLI Orchestrator's answer is not woken (`_lead_wakes`), in `WAKE_HELD`.
+PLAN_REACHED = "{name}'s plan: its limit is reached, as it last said"
 # Why no answer woke for a report (`_wake`): said once in the chat.
 WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next message."
 WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
@@ -101,6 +114,12 @@ class LivingMixin:
         # A chain's head -> the secrets given in it, kept past its turns' end for a wake still
         # to come (`_keep_chain_secrets`).
         self._chain_secrets: dict[str, dict[str, str]] = {}
+        # (a turn, a command) -> what a woken answer was told of its card at once (`_waits_you`).
+        self._waits_said: dict[tuple[str, str], str] = {}
+        # A chain's head -> the repository as its message's turn began (`_git_at`'s), kept for
+        # the pushes its woken answers rest on its words (`JudgeMixin._push_turn`).
+        # shortcut: the newest `KEPT_CHAINS` heads; an older chain's woken push waits for the user.
+        self._chain_git: dict[str, dict] = {}
 
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
@@ -112,12 +131,22 @@ class LivingMixin:
         return (
             child is not None
             and child.depth == 1
-            and self._background_offered(ctx)
+            and (self._background_offered(ctx) or self._cli_lives(ctx))
             and self._takes_in(ctx.run_id)
             and ctx.run_id not in self._recipe_copy
             and child.agent_id not in self._candidates
             and child.agent_id not in self._in_recipe
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
+        )
+
+    @staticmethod
+    def _cli_lives(ctx: Ctx) -> bool:
+        """Whether a CLI Orchestrator's agents outlive its answer (`_outlives`), its report waking
+        a new one (`_wake`): one run natively whose own session KOLONİ goes on in (`resumes`:
+        Codex, Claude Code and Copilot signed in for KOLONİ alone - measured in their clients), so
+        a woken answer goes on in it. Its spawns are never waited for anyway (`_cli_call`)."""
+        return not (ctx.depth or ctx.answering or ctx.discussion) and bool(
+            getattr(ctx.model, "native", False) and getattr(ctx.model, "resumes", False)
         )
 
     def _lives(
@@ -130,6 +159,11 @@ class LivingMixin:
         with self._factory() as session:  # (on record: what alone may wake an answer, `_wake`)
             session.execute(update(Run).where(Run.id == ctx.run_id).values(outlived=True))
             session.commit()
+            head = chain_of(session, ctx.run_id)[0]
+        if head == ctx.run_id and isinstance(start := self._git_at.get(head), dict):
+            self._chain_git[head] = start
+            while len(self._chain_git) > KEPT_CHAINS:
+                self._chain_git.pop(next(iter(self._chain_git)))
 
         def ended(_done: asyncio.Future) -> None:
             if not work.done():  # (its report never came: its work is still being stopped)
@@ -300,6 +334,36 @@ class LivingMixin:
                 session.commit()
         return False
 
+    def _waits_you(self: "AgentRunner", ctx: Ctx) -> Callable[[str], Awaitable[str]] | None:
+        """In a woken answer's own step (the Orchestrator's, nobody typed for it), what a card of a
+        command - a push, a pull request, a line its level asks about, a CLI's own call - does in
+        place of being waited on: closed on record at once, not run ("refused", its words in its
+        output), and the model told it waits for the user (`WAITS_YOU`) - so it goes on, and the
+        next report still wakes an answer. None anywhere else: the card is the user's, waited on.
+        shortcut: not run later by a Run of the user's - its row in Decided for you is a record
+        (`decisions._waited_rows`); they ask for it in their next message. Still waited on in a
+        woken answer: file changes, web requests and the Orchestrator's own questions (step 8), and
+        a card on the user's own test line (`run_checks` runs it with no `park`; it would take that
+        hook on its `commands.run`). Each push that waits is still put to the judge model (two
+        requests), bounded by the token limit alone."""
+        if ctx.depth:
+            return None
+        with self._factory() as session:
+            run = session.get(Run, ctx.run_id)
+            if run is None or not run.woken or run.by_user:
+                return None
+
+        async def waits(command_id: str) -> str:
+            with self._factory() as session:
+                line = session.get_one(Command, command_id).command
+            said = WAITS_YOU.format(what=quoted(line))
+            # (on record: not run, KOLONİ's own words its output - a row of Decided for you)
+            self.commands._set(ctx.cid, command_id, status="refused", output=said, ended_at=now())
+            self._waits_said[(ctx.run_id, command_id)] = said
+            return said
+
+        return waits
+
     def _stopped_says(self: "AgentRunner", run_id: str) -> None:
         """An answer the user stopped while agents of it work on: the chat says that its Stop
         did not end them, what their reports will do, and what ends them (`STOPPED_WORKS_ON`)."""
@@ -385,7 +449,8 @@ class LivingMixin:
         KOLONİ's own line an answer left unread as it ended (said in the chat then: `TOLD_UNREAD`).
         shortcut: no topic filter and no age bound - an old stopped answer's unread report is read
         once too; bound it to the topic or an age if that is seen to confuse an answer."""
-        if not (self._background_offered(ctx) and self._takes_in(ctx.run_id)):
+        # (a CLI's too: they reach it in its conversation, framed as data, as an API model's)
+        if ctx.depth or ctx.answering or ctx.discussion or not self._takes_in(ctx.run_id):
             return
         with self._factory() as session:
             run = session.get_one(Run, ctx.run_id)
@@ -470,14 +535,14 @@ class LivingMixin:
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]
             conversation = session.get_one(Conversation, cid)
             # Only a report left for a turn whose agent outlived it, on record (`_lives`); not in
-            # a chat put away, nor where its Orchestrator is a CLI now (its wake is S4's): there
-            # it waits for the next answer.
+            # a chat put away, nor where its Orchestrator is a CLI whose session KOLONİ does not
+            # go on in: there it waits for the next answer, which reads it (`_adopt_notes`).
             woke = session.get(Run, notes[0].run_id) if notes else None
             if woke is None or not woke.outlived or conversation.archived_at is not None:
                 return
-            if self._lead_on_a_cli(session, conversation):
+            if (plan := self._lead_wakes(session, conversation)) is None:
                 return
-            why = self._wake_bound(session, conversation, woke.id)
+            why = plan or self._wake_bound(session, conversation, woke.id)
             if not why:
                 run = Run(
                     conversation_id=cid,
@@ -518,17 +583,26 @@ class LivingMixin:
         night = away.gone_from(session, conversation.id)
         return (away.over(session, night) if night is not None else None) or ""
 
-    @staticmethod
-    def _lead_on_a_cli(session, conversation: Conversation) -> bool:
-        """Whether the chat's Orchestrator would run on a CLI now (`would_run`)."""
+    def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
+        """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""
+        for an API model's; for a CLI's only one run natively whose session KOLONİ goes on in
+        (`_cli_lives`' `resumes`), and then why its plan holds it - its own last word of its
+        limits says reached (`limits.at_limit`: the user's subscription, never spent past it).
+        None: not woken - no Orchestrator, none it could run on, any other CLI."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
-            return True  # (no Orchestrator: nothing to wake)
+            return None
         try:
             would = would_run(session, lead, conversation, tools=lead.tools)
+            if would.provider is None or would.provider.kind not in CLI_KINDS:
+                return ""
+            client = self.providers.client(would.provider, would.model_id)
         except Exception:
-            return True  # (none it could run on: the user's next message says why)
-        return would.provider is not None and would.provider.kind in CLI_KINDS
+            return None  # (none it could run on: the user's next message says why)
+        if not (getattr(client, "native", False) and getattr(client, "resumes", False)):
+            return None
+        reached = at_limit(self.providers.limits.last(would.provider), would.model_id)
+        return PLAN_REACHED.format(name=would.provider.name) if reached else ""
 
     def wake_held(self: "AgentRunner", cid: str | None = None) -> None:
         """What `_wake` left waiting - for an answer's end (`_finish`), for Resume - looked at
@@ -656,6 +730,7 @@ class LivingMixin:
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
         self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
+        self._waits_said = {key: said for key, said in self._waits_said.items() if key[0] != run_id}
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:

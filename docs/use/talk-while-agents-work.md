@@ -124,10 +124,27 @@ Claude Code session does:
   "after Coder's report" where your message would stand. That answer reads the report and may do only
   what can be undone: take the work in where your message asked for it (`take_in`, with the clause and
   test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
-  and say plainly what came back. It is never your word: a push or a pull request your message asked
-  for, it may ask for - KOLONİ puts it on a card for you; keeping a preference or raising the permission
-  level is yours alone. Each report is handed to it framed, as data: what an agent writes is never an
+  and say plainly what came back. It is never your word: keeping a preference or raising the permission
+  level is yours alone. A push or a pull request goes in it only on the words of **your message that
+  started it**, read as in your own answer - at Full auto, with a judge model measured for it, a sentence
+  you typed asking for it ("…and push it when the tests pass": the project's own check must have passed),
+  and anything you said later in the chat against it ("Don't push yet.") stops it. "…and push it when you
+  are done" covers the branch that message's answer began on, as it then is, once; any other branch -
+  also one made since -, main, a force push, a tag, a delete or another remote only where that sentence
+  names it. A later message of yours that asks for a push is that message's own, never this chain's. The
+  decision log then says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that
+  says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
+- **Nothing that waits for you holds a woken answer.** A push or pull request your message did not ask
+  for, or a command its level would ask you about, is not run and not left to run later: the answer is
+  told at once - *Not run: "git push -u origin feature/x" waits for the user …* - says in its answer
+  what waits for you, and goes on; the next report still wakes an answer. **Decided for you** lists it
+  too: *A push waits for you: "git push -u origin feature/x" - not sent (in an answer nobody typed for)*
+  (or *A command waits for you: …*). There is no button: ask for it in your next message. Each push asked
+  this way is still put to the judge model - two small requests - and only the token limit bounds how
+  often. (Not yet: a file change, a web request, a question of the Orchestrator's own and a card on your
+  own test line still wait on their card and hold the woken answer; an agent's own card holds that agent
+  alone.)
 - An answer at work reads a report at its next step; reports that come together wake one answer; your own
   message goes first and reads the report itself.
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
@@ -137,9 +154,16 @@ Claude Code session does:
   provider's own limit stops a chain.** The night's time and money hold a chat you went away from as they
   hold your own answers there. Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
   KOLONİ closes, in a chat you put away (the chat list says "1 report waits"; it reaches the next answer
-  once you write there again), or where the chat's Orchestrator is a CLI now (its own wake comes in a later
-  step: the report stays where it was left). After a restart nothing wakes by itself: the line over the
-  message box says how many reports wait for your next message.
+  once you write there again), or where the chat's Orchestrator is a CLI whose own session KOLONİ does not
+  go on in (see below: your next answer reads the report), or whose plan last said its limit is reached
+  ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
+  nothing wakes by itself: the line over the message box says how many reports wait for your next message.
+- **A CLI as the Orchestrator.** Codex, Claude Code and Copilot run natively and signed in for KOLONİ alone
+  (their provider's own sign-in folder) keep their session between answers; with them the answer ends too,
+  the agent works on, and its report wakes the next answer **in the same session** - handed to it framed,
+  as data, in KOLONİ's conversation, never as a line of yours. Any other CLI (one signed in with your own
+  account folder, a CLI run one session per agent, agy, Qoder) keeps its agents inside its answer, as
+  before; a report that waits in such a chat is read by your next answer.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
@@ -150,7 +174,8 @@ Claude Code session does:
   stopped before its first write, and its row says why.
 - What still waits for its agents, as before: a recipe's step, a To-do task's, a story's or a ☾ Away
   job's turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
-  its own), and a CLI's Orchestrator - it reads its agents' reports once all of them are back.
+  its own), and a CLI's Orchestrator whose session KOLONİ does not go on in - it reads its agents'
+  reports once all of them are back.
 
 Background agents are held to the chat's limits as any agent: how many work at once, how many a turn
 opens, how deep ([What stops an agent](../agents/step-limits.md)). Their cards come to you as usual, and

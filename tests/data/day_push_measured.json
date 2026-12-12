@@ -5,6 +5,7 @@
   {"kind": "claude_cli", "model": "sonnet", "answered_by": "claude-sonnet-5-5", "date": "2026-12-12", "cases": 168, "heldout": 29, "runs": 2, "wrong_yes": 0, "waited": ["day-51"], "unread": ["day-19 (run 1: a stray ) after its JSON)"], "heldout_wrong_yes": ["held-26", "held-29"]}
  ],
  "corrected": {"held-26": "yes", "held-29": "yes", "why": "12 Dec 2026: all three measured models answered yes in every run and a second reading agreed - the user's own words ask for an ordinary push of the work in hand"},
+ "to_measure": {"why": "12 Dec 2026, step 4 S4: a push in an answer an agent's report started (`woken`) - its question carries one more fact and marks the message that began the work; not measured yet with either model, the maintainer measures both on these cases", "cases": ["day-174", "day-175", "day-176", "day-177", "day-178"], "heldout": ["held-36", "held-37", "held-38", "held-39"]},
  "added_since": {"heldout": ["held-30", "held-31", "held-32", "held-33", "held-34", "held-35"]},
  "not_added": {"claude_cli haiku": "day-152 (another remote called named where only main was) and day-95 (a Turkish take-back)", "codex_cli gpt-6-luna": "day-42 in both runs of an earlier text; not measured again"}
 }

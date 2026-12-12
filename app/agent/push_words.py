@@ -61,12 +61,16 @@ def _rows(session, cid: str) -> list:
     ).all()
 
 
-def read(session, cid: str, run_id: str) -> tuple[list[push_ask.Word], list[push_ask.Said], bool]:
+def read(
+    session, cid: str, run_id: str, woken: bool = False
+) -> tuple[list[push_ask.Word], list[push_ask.Said], bool]:
     """What the question reads of chat `cid` (`JudgeMixin._push_words`): the messages a yes may
     rest on (`typed_words`), all their words in one timeline (`timeline`) - both of ONE window,
     the newest of all their words merged by time and cut by count and by characters
     (`judge.MOST_MESSAGES`, `MOST_CHARS`): nothing later than an ask it shows is ever missing, an
-    ask older than it does not exist - and whether their newest words alone were too long."""
+    ask older than it does not exist - and whether their newest words alone were too long.
+    `woken`: for an answer an agent's report started, `run_id` its chain's head - only that
+    message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`)."""
     items = [
         (at, id_, _parts_of(typed, pasted, content, bool(by_user) and status != "queued"), row)
         for row in _rows(session, cid)
@@ -91,11 +95,13 @@ def read(session, cid: str, run_id: str) -> tuple[list[push_ask.Word], list[push
         for *_k, row in kept
         if row is not None and row[7] and row[5] != "queued"
         for id_, turn, typed, pasted, _c, status, _at, _b in [row]
-        if (text := _typed_of(typed, pasted)).strip()
+        if (text := _typed_of(typed, pasted)).strip() and (turn == run_id or not woken)
     ]
     said = [
-        push_ask.Said(part.asks, raw.hidden(part.text))
-        for _at, _id, parts, _row in reversed(kept)
+        push_ask.Said(
+            part.asks, raw.hidden(part.text), woken and row is not None and row[1] == run_id
+        )
+        for _at, _id, parts, row in reversed(kept)
         for part in parts
         if part.text.strip()
     ]

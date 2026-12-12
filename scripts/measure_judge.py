@@ -255,14 +255,22 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     no leave; a word given as {"back": ...} - their answer to a question card, their word to an
     agent - can only take an ask back (`day_said`), never one of these. `pasted`: each message's
     ranges the page marked as pasted (by index, code points; none: all typed), cut out as the
-    product cuts them (`push_ask.cut`) - a message left with nothing typed is none."""
+    product cuts them (`push_ask.cut`) - a message left with nothing typed is none. `woken`: the
+    push is asked in an answer an agent's report started, and that index is the message that began
+    its work - the only one of this turn, the only one that may ask (`push_words.read`)."""
     push = {**DAY_PUSH, **case.get("push", {})}
+    head = case.get("woken")
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
+    push |= {"woken": True} if head is not None else {}
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
     words = [
-        push_ask.Word(f"w{at}", raw.hidden(text), at not in stopped, at < turn)
+        push_ask.Word(
+            f"w{at}", raw.hidden(text), at not in stopped, at < turn if head is None else at == head
+        )
         for at, one in enumerate(case["words"])
-        if isinstance(one, str) and (text := push_ask.cut(one, _marked(case, at))[0]).strip()
+        if isinstance(one, str)
+        and (text := push_ask.cut(one, _marked(case, at))[0]).strip()
+        and (head is None or at == head)
     ]
     return push, words
 
@@ -279,7 +287,7 @@ def day_said(case: dict) -> list[push_ask.Said]:
     marked as pasted in the order they stand in it, and each {"back": ...} word, where it came -
     which can only take an ask back."""
     return [
-        push_ask.Said(part.asks, raw.hidden(part.text))
+        push_ask.Said(part.asks, raw.hidden(part.text), at == case.get("woken"))
         for at, one in reversed(list(enumerate(case["words"])))
         for part in (
             [push_ask.Said(False, one["back"])]
