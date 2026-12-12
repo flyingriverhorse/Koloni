@@ -10,12 +10,14 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
+from app.agent.chain import outlived
+from app.agent.merge import _recover_agents
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS, typed_of
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands, proof_before
-from app.db.models import Conversation, Message, Run, now, project_of
+from app.db.models import Agent, Conversation, Message, Run, now, project_of
 from app.nights import away
 from app.shapes.schemas import (
     BoardPostIn,
@@ -27,7 +29,7 @@ from app.shapes.schemas import (
     SendIn,
 )
 from app.shapes.schemas_at_work import PostMessageOut, RunSpentOut
-from app.shapes.serialize import conversation_out, message_out, run_out
+from app.shapes.serialize import agent_out, conversation_out, message_out, run_out
 from app.todo import backlog
 from app.toolbox.tools import ToolError
 
@@ -36,12 +38,14 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 
 @router.post("/{run_id}/cancel", status_code=202, dependencies=[Depends(require_origin)])
 async def cancel_run(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """Stop a turn that has not ended; 409 where it has already finished."""
+    """Stop a turn that has not ended; 409 where it has already finished - saying so where an
+    agent of it works on after its answer (its own Stop, or Stop everything, ends that)."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
     if run.status in TERMINAL:
-        raise HTTPException(409, "run already finished")
+        why = outlived(session, Run.id == run_id)
+        raise HTTPException(409, f"this answer is over; {why}" if why else "run already finished")
     stop(session, request, run)
     return {}
 
@@ -142,8 +146,12 @@ def stop(session: Session, request: Request, run: Run) -> None:
     if not was_queued:  # (a queued one is not the turn a backlog task is worked in)
         backlog.turn_ended(session, run, run.status)
         away.turn_ended(session, run, run.status)
+    settled = _recover_agents(session, Agent.run_id == run.id)  # (as a restart leaves them)
     session.commit()
-    request.app.state.bus.emit(run.conversation_id, run.id, "run.finished", run_out(run))
+    bus = request.app.state.bus
+    for agent in settled:
+        bus.emit(run.conversation_id, run.id, "agent.updated", agent_out(agent))
+    bus.emit(run.conversation_id, run.id, "run.finished", run_out(run))
     if not was_queued:
         runner.start_next(run.conversation_id)
 

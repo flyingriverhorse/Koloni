@@ -462,8 +462,9 @@ class QuestionsMixin:
         give it one of its own on the provider if a busy local server is seen to queue it. At
         most `LEAD_AT_ONCE` are asked at a time in a turn; the rest wait their turn.
         `kept` (an agent's ask_user): its answer is kept for the turn, and the same agent asking
-        the same words and options again is given it (`LEAD_AGAIN`), with no new call."""
-        lead = self._lead_of(ctx.run_id)
+        the same words and options again is given it (`LEAD_AGAIN`), with no new call. An agent
+        that outlived its answer is answered by that answer's Orchestrator (`_lead_for`)."""
+        lead = self._lead_for(ctx)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)

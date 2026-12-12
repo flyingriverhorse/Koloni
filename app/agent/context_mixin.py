@@ -830,8 +830,8 @@ class ContextMixin:
         counts its own instructions, cache and steps. Against its role's window, else the
         catalogue's for its model (`_catalogued_window`); with neither only Compact now
         compacts it, or a refusal for its size."""
-        if not _koloni_compacts(ctx.model):
-            return None
+        if not _koloni_compacts(ctx.model) or self._living.get(ctx.run_id):
+            return None  # (agents of it at work past it hold its places: the next one compacts)
         cli = getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False)
         with self._factory() as session:
             lead = session.get_one(Agent, ctx.agent_id)
@@ -996,6 +996,8 @@ class ContextMixin:
         with self._factory() as session:
             agent = session.get_one(Agent, agent_id)
             run = session.get_one(Run, agent.run_id)
+            if self._living.get(run.id):  # (they hold its turn's places: `_outlives`)
+                raise OwnStop("an agent of its answer is still at work: compact it once that ends")
             if run.id in self._slots:
                 # Its turn still holds its places (what is done after it): what a summary
                 # after a turn waits for too (`_idle_after`).

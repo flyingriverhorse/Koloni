@@ -907,9 +907,9 @@ function nextStep(all, tools = [], model = '') {
       String(last.content).startsWith('created role') ? 'Plan: hand the docs to the Documenter.' : 'Plan: no new role.',
     )
   }
-  // Two Coders on one file (19a), opened in the background: woken at the first one's end, the Orchestrator takes
-  // its card in; the second, told the first's change was not in the project yet, is sent on with message_agent -
-  // and its card is taken in when it is back.
+  // Two Coders on one file (19a), opened together and waited for: the Orchestrator takes the first one's card in;
+  // the second, told the first's change was not in the project yet, is sent on with message_agent - and its card is
+  // taken in when it is back.
   const shares = messages.findLastIndex(m => m.role === 'user' && /share a file/i.test(String(m.content)))
   if (shares >= 0 && messages.length - 1 > shares) {
     const take = takeInWaiting(messages)
@@ -1097,8 +1097,9 @@ function nextStep(all, tools = [], model = '') {
     // Two Coders that want the same file: the one that comes second waits for the first.
     if (/share a file/i.test(last.content)) {
       return toolCalls([
-        ['c64', 'spawn_agent', { role: 'Coder', task: 'Write notes.txt and check it at length', background: true }],
-        ['c65', 'spawn_agent', { role: 'Coder', task: 'Add to notes.txt slowly', background: true }],
+        // (waited for: since 0.1.14 an answer does not wait for one opened in the background - 19a is of claims)
+        ['c64', 'spawn_agent', { role: 'Coder', task: 'Write notes.txt and check it at length' }],
+        ['c65', 'spawn_agent', { role: 'Coder', task: 'Add to notes.txt slowly' }],
       ])
     }
     // A topic of two turns: the first hands work to a Coder, the second goes on with that

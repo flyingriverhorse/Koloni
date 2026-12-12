@@ -199,12 +199,15 @@ class LimitsMixin:
         """Stop a turn the way Stop does - every agent, command and CLI of it ends with it - and
         have it recorded as failed, with `why`: a reason, or the token limit it went over (its
         sentence is made at the end: `_why_over`). Also how a turn that sent its planted test key
-        out is stopped. Nothing where the turn is not running, or is stopped so already."""
+        out is stopped. Its agents that outlive its answer stop too (`_over_living`). Nothing
+        where nothing of the turn is at work, or it is stopped so already."""
         task = self._tasks.get(run_id)
-        if task is None or run_id in self._over:
+        if (task is None and not self._living.get(run_id)) or run_id in self._over:
             return
         self._over[run_id] = why
-        task.cancel()
+        if task is not None:
+            task.cancel()
+        self._over_living(run_id, why)
 
     def _why_over(self: "AgentRunner", run_id: str) -> str:
         """Why a turn over its budget was stopped. For the limit on tokens the sentence is

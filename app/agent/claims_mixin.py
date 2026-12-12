@@ -258,7 +258,9 @@ class ClaimsMixin:
     def _release_run(self: "AgentRunner", run_id: str) -> None:
         """A run is over: each of its agents drops its working copy and closes its browser, then
         the files they held are released."""
-        mine = [a for a, known in self._ctxs.items() if known.run_id == run_id]
+        mine = [  # (not one that outlives its answer: its copy is its work's - `_outlives`)
+            a for a, known in self._ctxs.items() if known.run_id == run_id and not self._lives_on(a)
+        ]
         for agent_id in mine:
             self._drop_copy(agent_id)
             self._close_browser(agent_id)

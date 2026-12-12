@@ -900,7 +900,10 @@ class TalkMixin:
         returns them as it will read them.
         shortcut: an answer turn of the Orchestrator's (to an agent's message) is handed its notes
         too - a word of the user's about an agent (`to_lead`) is then read there, and no step of
-        its own answers the user; keep that note for its own step if that is seen."""
+        its own answers the user; keep that note for its own step if that is seen.
+        The API Orchestrator of a chat's answer takes the notes earlier answers left unread - their
+        agents' reports (`_adopt_notes`)."""
+        self._adopt_notes(ctx)
         with self._factory() as session:
             # Not in a turn taken to answer or to speak: the notebook waits for its own work.
             handed = [] if ctx.answering else self._hand_notes(session, ctx)
@@ -914,9 +917,11 @@ class TalkMixin:
                 waiting = [one for one in waiting if one.id not in self._left.get(ctx.run_id, ())]
             if not waiting and not handed:
                 return []
-            names = dict(
+            names = dict(  # (its chat's: a report adopted from an earlier answer is not far)
                 session.execute(
-                    select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)
+                    select(Agent.id, Agent.name)
+                    .join(Run, Run.id == Agent.run_id)
+                    .where(Run.conversation_id == ctx.cid)
                 ).all()
             )
             for message in waiting:

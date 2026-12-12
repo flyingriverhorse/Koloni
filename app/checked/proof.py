@@ -1133,6 +1133,8 @@ UNCHANGED = "Still failing as last checked - this turn changed nothing"
 # ...said after the pass's own line, its count kept: "Tests passed: cmd - 56 passed, run by …".
 RUN_BY = ", run by {who} after the last change"
 NOT_CHECKED = "Not checked: After a change is set to Nothing"
+# The answer ended with agents of it still at work (0.1.14): its end check waits for their work.
+NOT_CHECKED_AT_WORK = "Not checked: agents of this answer are still at work"
 # A turn whose only change a command made - no change of it on record.
 UNRECORDED = "A command of this turn may have changed files KOLONİ did not record: {command}"
 # A tracked file changed while KOLONİ's own run went on - said; Put back is the

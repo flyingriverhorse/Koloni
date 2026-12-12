@@ -86,6 +86,7 @@ const snapshot: Snapshot = {
   last_event_id: 0,
 }
 const base = (): ConvState => fromSnapshot(snapshot)
+const agentOf = (id: string, depth: number) => agent('r', 'running', { id, depth, role_name: id })
 
 test('records are upserted by id and the cursor advances', () => {
   let s = applyEvent(base(), 1, 'run.started', run)
@@ -171,6 +172,25 @@ test('thinking is set by run.thinking and cleared by the next delta or finish', 
   s = applyEvent(s, null, 'run.thinking', { run_id: 'r' })
   s = applyEvent(s, 3, 'run.finished', { ...run, status: 'completed' })
   expect(s.thinkingRunId).toBeNull()
+})
+
+test('a finished run leaves its agent that works on thinking - not its Orchestrator, nor one done', () => {
+  let s = applyEvent(base(), 1, 'run.started', run)
+  const lead = { ...agentOf('lead', 0), status: 'completed' as const }
+  s = { ...s, agents: [lead, agentOf('coder', 1), { ...agentOf('done', 1), status: 'completed' as const }] }
+  for (const id of ['lead', 'coder', 'done']) s = applyEvent(s, null, 'run.thinking', { run_id: 'r', agent_id: id })
+  s = applyEvent(s, 2, 'run.finished', { ...run, status: 'completed' })
+  expect(s.thinkingAgents).toEqual(['coder'])
+  expect(s.thinkingRunId).toBeNull()
+})
+
+test('an agent that ends thinks no more: one stopped after its answer, which no turn ends', () => {
+  let s = { ...applyEvent(base(), 1, 'run.started', run), agents: [agentOf('coder', 1)] }
+  s = applyEvent(s, null, 'run.thinking', { run_id: 'r', agent_id: 'coder' })
+  s = applyEvent(s, 2, 'agent.updated', { ...agentOf('coder', 1), status: 'waiting' })
+  expect(s.thinkingAgents).toEqual(['coder'])
+  s = applyEvent(s, 3, 'agent.updated', { ...agentOf('coder', 1), status: 'cancelled' })
+  expect(s.thinkingAgents).toEqual([])
 })
 
 test('activeRun is the running run; a queued run is not active', () => {

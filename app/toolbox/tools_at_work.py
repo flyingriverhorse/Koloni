@@ -8,17 +8,20 @@ from app.toolbox.tools import _fn
 SPAWN_BACKGROUND_PROPERTY = {
     "type": "boolean",
     "description": "Optional, true: the agent starts and you go on at once; its report comes to "
-    "you as a note when it ends. Meanwhile talk to the user, open others, message or stop it "
-    "(stop_agent). Until its note comes, never say what it found: say it is still at work.",
+    "you as a note when it ends. Your answer may end before that: the agent works on, and its "
+    "report comes to your answer to the user's next message. Meanwhile talk to the user, open "
+    "others, message or stop it (stop_agent). Until its note comes, never say what it found: "
+    "say it is still at work.",
 }
 
-# The Orchestrator's own Stop, for an agent it opened in this turn (`AtWorkMixin.stop_agent`).
+# The Orchestrator's own Stop, for an agent opened for this message (`AtWorkMixin.stop_agent`).
 STOP_AGENT_SCHEMA = {
     "type": "function",
     "function": {
         "name": "stop_agent",
-        "description": "Stop one agent you opened in this turn with spawn_agent, while it still "
-        "works. Its work so far is kept for the user; nothing of it reaches the project. Open it "
+        "description": "Stop one agent opened with spawn_agent while it still works: one you "
+        "opened, or one still at work in this chat from an earlier answer (agents_at_work lists "
+        "it). Its work so far is kept for the user; nothing of it reaches the project. Open it "
         "again only if the user asks.",
         "parameters": {
             "type": "object",
@@ -64,7 +67,7 @@ AGENTS_AT_WORK_SCHEMA = _fn(
     [],
 )
 AT_WORK_NONE = "None of your agents is at work."
-AT_WORK_HEAD = "{n} at work in this turn:"
+AT_WORK_HEAD = "{n} at work in this chat:"
 AT_WORK_LINE = (
     "- {name} ({role} role): {status} since {at} ({minutes} min){later}; waits for: {waits}; "
     "last said: {said}"

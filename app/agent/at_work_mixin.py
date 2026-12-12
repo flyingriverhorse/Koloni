@@ -19,7 +19,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select
 
 from app.agent import candidates_plans
+from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
+from app.agent.living_mixin import _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE, SPAWN_REJECTED
@@ -77,7 +79,6 @@ from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_A
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
 from app.teams.team import quoted
-from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
@@ -102,10 +103,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 LEADS_STOP = STOPPED_BY.format(who="the Orchestrator")
 USERS_STOP = STOPPED_BY.format(who="the user")
-# KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
-DONE_FOUND = "{name} finished: {n} finding{s}"
-DONE_SAID = "{name} {how}"
-DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "stopped"}
 STOP_WAIT = KILL_SECONDS + DRAIN_GRACE_SECONDS  # (stop_command's, as for a command that serves)
 # A background command's silence (`quiet_minutes`): its bounds, in minutes; a minute's
 # seconds; how often it is looked at, in seconds.
@@ -434,9 +431,16 @@ class AtWorkMixin:
         named = " ".join(named.split())
         with self._factory() as session:
             found = session.scalar(
-                select(Agent.id).where(
-                    Agent.run_id == ctx.run_id, Agent.depth > 0, Agent.name == named
+                select(Agent.id)
+                .where(
+                    or_(
+                        Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                        Agent.id.in_(self._living_in(ctx.cid)),
+                    ),
+                    Agent.depth > 0,
+                    Agent.name == named,
                 )
+                .order_by(Agent.created_at.desc())  # (the newest of that name)
             )
         if found is None:
             raise ToolError(STOP_NONE.format(name=named))
@@ -468,6 +472,11 @@ class AtWorkMixin:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
             cid = session.get_one(Run, agent.run_id).conversation_id if agent else ""
+            opened = agent is not None and by is not None and _opened_by(session, agent, by)
+            # (or one of its chat that works on past its answer: any answer's Orchestrator stops it)
+            opened = opened or (
+                by is not None and by.depth == 0 and agent_id in self._living_in(by.cid)
+            )
         if agent is None:
             return STOP_NONE.format(name="that")
         mine = (
@@ -476,9 +485,7 @@ class AtWorkMixin:
             and not call.provider_call_id.startswith(PROOF_CALL)
             and agent_id not in self._in_recipe
         )
-        if by is not None and not (
-            mine and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
-        ):
+        if by is not None and not (mine and opened):
             # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
             kolonis = agent_id in self._in_recipe or (
                 call is not None and call.provider_call_id.startswith(PROOF_CALL)
@@ -494,6 +501,8 @@ class AtWorkMixin:
             work is not None and (work.done() or work.cancelling())
         ):
             return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
+        if work is None and by is None and self.settle_left(Agent.id == agent_id):
+            return None  # (nothing of KOLONİ worked it any more: ended, as a restart ends it)
         if not mine:
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
@@ -507,7 +516,11 @@ class AtWorkMixin:
         work.cancel()
         if by is None and failed is None:
             self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
-            if (opener := self._ctxs.get(agent.parent_agent_id or "")) is not None:
+            # (its answer ended: a note its next answer reads - `_adopt_notes`)
+            opener = self._ctxs.get(agent.parent_agent_id or "") or self._leads_after.get(
+                agent.run_id
+            )
+            if opener is not None:
                 self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
         return None
 
@@ -538,39 +551,6 @@ class AtWorkMixin:
             return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
-
-    def _tell_done(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
-        """An agent its opener did not wait for (a background one, a CLI's) is over: KOLONİ's own
-        desktop notice - its name, how it ended, how many findings it reported; never a word of
-        its own - where notices are on and nobody looks at its chat (`bus.looking`:
-        on screen, its tab seen, its window not elsewhere), within `_toasts`. One waited for is
-        said by its opener's next answer. Never fails the turn."""
-        with contextlib.suppress(Exception):
-            if self.bus.looking(ctx.cid):
-                return
-            with self._factory() as session:
-                project = self._project(session, ctx.cid)
-                child = session.get(Agent, child_id)
-                if child is None or not app_settings(session).notify_desktop:
-                    return
-                found = len(child.findings or [])
-                said = (
-                    DONE_FOUND.format(name=child.name, n=found, s="" if found == 1 else "s")
-                    if child.status == "completed" and found
-                    else DONE_SAID.format(name=child.name, how=DONE_HOW.get(child.status, "failed"))
-                )
-                title = f"KOLONİ — {project.name}" if project else "KOLONİ"
-            if not self._toasts.take(ctx.cid):
-                return
-
-            async def tell() -> None:
-                # (agents that end together are said in the order they ended, not as threads race)
-                async with self._toast_turn:
-                    await web.show(title, said)
-
-            told = asyncio.ensure_future(tell())
-            self._telling.add(told)
-            told.add_done_callback(self._telling.discard)
 
     async def _see_through_place(
         self: "AgentRunner", ctx: Ctx, child: Ctx
@@ -870,7 +850,11 @@ class AtWorkMixin:
             unread = self._told_lead_unread(run_id)
             self._told_lead.pop(run_id, None)
             self._word.pop(run_id, None)
-            mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
+            mine = {
+                one
+                for one, known in self._ctxs.items()
+                if known.run_id == run_id and not self._lives_on(one)
+            }
             self._listening -= mine
             for agent_id in mine:
                 for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
@@ -930,6 +914,7 @@ class AtWorkMixin:
                     )
                     .order_by(Agent.created_at)
                 )
+                if not self._lives_on(one.id)  # (the answer ends before it: `_outlives`)
             }
 
             def lets_go(holder: str) -> bool:
@@ -955,7 +940,10 @@ class AtWorkMixin:
             closing = [
                 self._ctxs[one[1]].name
                 for one in self._later_work.get(ctx.run_id, ())
-                if not one[3].done() and one[1] not in busy and one[1] in self._ctxs
+                if not one[3].done()
+                and one[1] not in busy
+                and one[1] in self._ctxs
+                and not self._lives_on(one[1])
             ]
             if not busy and not closing:
                 return None
@@ -1041,10 +1029,13 @@ class AtWorkMixin:
 
     def _cancel_later(self: "AgentRunner", run_id: str, agent_id: str | None = None) -> list[tuple]:
         """Stop the sub-agents CLI openers did not wait for - of one opener, or of the whole
-        turn: nothing of them outlives what opened them. Returns them, for `_stopped_later`."""
+        turn: nothing of them outlives what opened them, but one that outlives its answer
+        (`_outlives`: its own Stop, Stop everything, its limit end it). Returns them, for
+        `_stopped_later`."""
         kept, ending = [], []
         for one in self._later_work.pop(run_id, []):
-            (ending if agent_id in (None, one[0]) else kept).append(one)
+            ends = agent_id in (None, one[0]) and not self._lives_on(one[1])
+            (ending if ends else kept).append(one)
         if kept:
             self._later_work[run_id] = kept
         for one in ending:
@@ -1073,9 +1064,10 @@ class AtWorkMixin:
             if status != "completed":
                 with contextlib.suppress(Exception):
                     self._interrupt_open_calls(run_id, cid, child_id)
-            if status not in AGENT_TERMINAL:
+            if status not in AGENT_TERMINAL:  # (the app closing under it: as recovery says it)
+                how = "interrupted" if self._closing else "cancelled"
                 with contextlib.suppress(Exception):
-                    self._set_agent(cid, child_id, status="cancelled", ended_at=now())
+                    self._set_agent(cid, child_id, status=how, ended_at=now())
 
     async def _cli_call(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
@@ -1124,7 +1116,10 @@ class AtWorkMixin:
                 )
 
         later.add_done_callback(settled)
-        self._answers_out.setdefault(ctx.agent_id, []).append(later)
+        if self._outlives(ctx, self._ctxs.get(child_id)):  # (its answer may end before it)
+            self._lives(ctx, child_id, later, work)
+        else:
+            self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
@@ -1403,10 +1398,11 @@ class AtWorkMixin:
         read like orders, and its marks, only where true (`_at_work_marks`). Read from this turn's
         record and from KOLONİ's own counts and clocks of its agents."""
         with self._factory() as session:
+            chain = chain_of(session, ctx.run_id)  # (and those of this message's earlier answers)
             rows = session.scalars(
                 select(Agent)
                 .where(
-                    Agent.run_id == ctx.run_id,
+                    or_(Agent.run_id.in_(chain), Agent.id.in_(self._living_in(ctx.cid))),
                     Agent.depth > 0,
                     Agent.status.in_((*AT_WORK, "blocked")),
                 )
@@ -1430,7 +1426,7 @@ class AtWorkMixin:
             marks = {one.id: self._at_work_marks(session, one) for one in rows}
         if not rows:
             return AT_WORK_NONE
-        later = {one[1] for one in self._later_work.get(ctx.run_id, ())}
+        later = {one[1] for run_id in chain for one in self._later_work.get(run_id, ())}
         at = now()
         lines = [AT_WORK_HEAD.format(n=len(rows))]
         for one in rows:

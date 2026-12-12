@@ -13,7 +13,8 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.agent.chain import busy_runs
+from app.agent.chain import busy_runs, outlived
+from app.agent.words import AGENT_TERMINAL
 from app.api.deps import (
     from_own_page,
     get_session,
@@ -293,6 +294,12 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
                 select(table.run_id).where(table.run_id.in_(ids), table.status.in_(status))
             )
         )
+    # (and an agent at work, its answer over or not: its Stop is on the page, whatever its age)
+    held |= set(
+        session.scalars(
+            select(Agent.run_id).where(Agent.run_id.in_(ids), Agent.status.not_in(AGENT_TERMINAL))
+        )
+    )
     held |= set(
         session.scalars(
             select(Question.run_id).where(
@@ -566,6 +573,8 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
         raise HTTPException(404, "project not found")
     cid = conversation.id
     busy = session.scalar(select(Run.id).where(Run.conversation_id == cid, busy_runs()).limit(1))
+    if why := outlived(session, Run.conversation_id == cid):
+        raise HTTPException(409, why)
     if busy or request.app.state.runner.commands.live_outputs(cid):
         raise HTTPException(
             409, "this chat is at work: change its folder once its turn and commands are over"
@@ -669,8 +678,10 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
-    if session.scalar(runs.where(busy_runs()).limit(1)):
+    if session.scalar(runs.where(Run.status.not_in(TERMINAL)).limit(1)):
         return "a turn of it is at work or waits to start"
+    if why := outlived(session, Run.conversation_id == conversation.id):
+        return why
     if _copy_waits(session, runs):
         return "it has changes that are still yours to take in or discard"
     if session.scalar(
@@ -913,6 +924,9 @@ async def patch_conversation(
     open (its turn, the plan it wrote, or that plan's work)."""
     conversation = _conversation(session, conversation_id)
     was = conversation.permission_mode
+    # (put away while an agent of it works on: stop it first, as for a move or a delete)
+    if body.archived and (why := outlived(session, Run.conversation_id == conversation.id)):
+        raise HTTPException(409, why)
     if body.title is not None:
         title = " ".join(body.title.split())
         if not title:

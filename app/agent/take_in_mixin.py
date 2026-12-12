@@ -885,7 +885,9 @@ class TakeInMixin:
         was done since, as `_keep_stopped` keeps one, before its copies go (`_release_run`).
         (0.1.13's, moved here unchanged: `app/agent/__init__.py` has no room.)"""
         for owner in [
-            a for a in self._given_back if a in self._ctxs and self._ctxs[a].run_id == run_id
+            a
+            for a in self._given_back
+            if a in self._ctxs and self._ctxs[a].run_id == run_id and not self._lives_on(a)
         ]:
             copy = self._copies.get(owner)
             if copy is not None:

@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from starlette.background import BackgroundTask
 
 from app import backup
-from app.agent.chain import busy_runs
+from app.agent.chain import busy_runs, outlived
 from app.api.deps import require_own_origin
 from app.db.models import Run
 from app.shapes.schemas import RestoreOut, StagedOut
@@ -66,6 +66,8 @@ async def restore(request: Request):
     replaces the data at the next start. Never while a turn runs."""
     settings = request.app.state.settings
     with request.app.state.session_factory() as session:
+        if why := outlived(session):
+            raise HTTPException(409, why)
         if session.scalar(select(func.count()).select_from(Run).where(busy_runs())):
             raise HTTPException(409, "a turn is running: stop it, or wait for it to end, first")
     if backup.held_copies(settings.runtime_root):

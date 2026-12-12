@@ -19,6 +19,17 @@ from tests.test_take_in_tool import result_of, take
 LONG = 20.0
 
 
+@pytest.fixture(autouse=True)
+def one_answer(monkeypatch):
+    """This module's subject is the file claims of one answer's cards, whose Orchestrator waits for
+    its background agents and takes each in as it is back - as a recipe's or a To-do task's answer
+    still waits. Since 0.1.14 a plain chat answer does not wait for them (`_outlives`); how their
+    claims hold past it: `test_outlive_scenarios.test_a_living_coder_keeps_its_files_after_its_answer`."""
+    from app.agent import AgentRunner
+
+    monkeypatch.setattr(AgentRunner, "_outlives", lambda self, ctx, child: False)
+
+
 def holds(path="shared.txt", name="Coder"):
     return "error: " + CARD_HOLDS.format(name=name, path=path)
 
