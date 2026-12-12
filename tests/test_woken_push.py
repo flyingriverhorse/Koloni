@@ -21,7 +21,12 @@ from tests.test_push_judge import BRANCH, pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, day_on, origin_has  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
-from tests.test_wake_scenarios import settled, take_in_on, woken_runs  # noqa: F401  (autouse)
+from tests.test_wake_scenarios import (  # noqa: F401  (autouse)
+    settled,
+    take_in_on,
+    woken_one,
+    woken_runs,
+)
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 
@@ -64,12 +69,31 @@ def proposed(client, cid):
 
 
 def told(model, call_id="g1"):
-    return [
-        str(m["content"])
-        for call_ in model.calls_of["Lead"]
-        for m in call_
-        if m.get("tool_call_id") == call_id
-    ]
+    """What the Lead was told of its call `call_id`, once its next step was sent it."""
+    from tests.test_outlive_scenarios import until_true
+
+    def said():
+        return [
+            str(m["content"])
+            for call_ in list(model.calls_of.get("Lead", ()))
+            for m in call_
+            if m.get("tool_call_id") == call_id
+        ]
+
+    until_true(lambda: bool(said()), 30)
+    return said()
+
+
+def commands_of(client, run_id):
+    """The woken answer's command rows, once there is one and it is over (its step's)."""
+    from tests.test_outlive_scenarios import until_true
+
+    def rows():
+        with client.app.state.session_factory() as session:
+            return session.query(Command).filter(Command.run_id == run_id).all()
+
+    until_true(lambda: any(one.ended_at is not None for one in rows()), 30)
+    return rows()
 
 
 def test_a_woken_push_opens_no_card_and_says_it_waits(measured, day_on, pushed):  # noqa: F811
@@ -78,15 +102,14 @@ def test_a_woken_push_opens_no_card_and_says_it_waits(measured, day_on, pushed):
     )
     gate.release()
     snap = settled(client, cid, 30)
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, 30)
     assert woken.status == "completed", [r["status"] for r in snap["runs"]]
     assert proposed(client, cid) == [] and not origin_has(pushed)
     (result,) = told(model)
     assert result.startswith("Not run: ") and "waits for the user" in result, result
-    with client.app.state.session_factory() as session:
-        (row,) = session.query(Command).filter(Command.run_id == woken.id).all()
-        assert (row.status, row.ended_at is not None) == ("refused", True)
-        assert row.output == result
+    (row,) = commands_of(client, woken.id)
+    assert (row.status, row.ended_at is not None) == ("refused", True)
+    assert row.output == result
 
 
 def test_the_next_report_still_wakes_after_a_push_that_waits(measured, day_on, pushed):  # noqa: F811
@@ -119,7 +142,7 @@ def test_a_woken_command_that_asks_waits_without_holding_the_answer(measured, pu
     )
     gate.release()
     settled(client, cid, 30)
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, 30)
     assert woken.status == "completed" and proposed(client, cid) == []
     (result,) = told(model, "c1")
     assert result.startswith("Not run: ") and "waits for the user" in result, result
@@ -150,10 +173,10 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
     monkeypatch.setattr(runner, "_tests_green", green)
     gate.release()
     settled(client, cid, 30)
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, 30)
     assert origin_has(pushed)
     with client.app.state.session_factory() as session:
-        (row,) = session.query(Command).filter(Command.run_id == woken.id).all()
+        (row,) = commands_of(client, woken.id)
         assert (row.status, row.judged["quote"]) == ("exited", words), row.judged
         pid = session.get_one(Conversation, cid).project_id
         (logged,) = [
@@ -299,9 +322,9 @@ def test_a_push_that_waits_is_a_row_of_decided_for_you(measured, day_on, pushed)
     )
     gate.release()
     settled(client, cid, 30)
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, 30)
     with client.app.state.session_factory() as session:
-        (row,) = session.query(Command).filter(Command.run_id == woken.id).all()
+        (row,) = commands_of(client, woken.id)
         pid = session.get_one(Conversation, cid).project_id
         (logged,) = [
             one for one in decisions.of(session, pid).rows if one.id == f"command:{row.id}"

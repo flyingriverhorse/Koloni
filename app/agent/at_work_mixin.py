@@ -93,7 +93,10 @@ from app.toolbox.tools_at_work import (
     QUIET_PROPERTY,
     SAID_MOST,
     SPAWN_BACKGROUND_PROPERTY,
+    SPAWN_GOES_ON,
+    SPAWN_WAIT_PROPERTY,
     STOP_AGENT_SCHEMA,
+    WAITS_FOR_IT,
 )
 from app.toolbox.waits import waits_for
 
@@ -182,8 +185,12 @@ class AtWorkMixin:
         `quiet_minutes` where command_output and stop_command are its (`_serving_not`); and in a
         turn whose message asked for candidates, spawn_agent's `ways` (`_wish_open`)."""
         if self._background_offered(ctx):
+            goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
-                if one["name"] == "spawn_agent":
+                if one["name"] == "spawn_agent" and goes_on:  # (its default: it goes on, S5)
+                    one["description"] = one["description"].replace(WAITS_FOR_IT, SPAWN_GOES_ON)
+                    one["parameters"]["properties"]["background"] = SPAWN_WAIT_PROPERTY
+                elif one["name"] == "spawn_agent":
                     one["parameters"]["properties"]["background"] = SPAWN_BACKGROUND_PROPERTY
                 elif one["name"] == "message_agent":
                     one["parameters"]["properties"]["how"] = HOW_PROPERTY
@@ -593,25 +600,42 @@ class AtWorkMixin:
             or getattr(ctx.model, "session", False)
         )
 
-    def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool:
-        """Whether this call is a spawn_agent asked for in the background by one it is offered
-        to (`_background_offered`) - else it waits as ever, whoever asks."""
+    def _goes_on(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the Orchestrator's spawn_agent goes on by default (0.1.14): where an agent it
+        opens may outlive its answer (`_outlives`, as far as it is known before the agent is):
+        a plain chat answer of the user's or a woken one, not a recipe's. Elsewhere it waits
+        unless asked not to (`background: true`)."""
+        return (
+            self._background_offered(ctx)
+            and self._takes_in(ctx.run_id)
+            and ctx.run_id not in self._recipe_copy
+        )
+
+    def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
+        """Whether this call is a spawn_agent that goes on, by one it is offered to
+        (`_background_offered`): asked for (`background: true`: True), or by default where it
+        goes on (`_goes_on`; None: unless the agent may not outlive the answer, `_cli_call`) -
+        else (False) it waits as ever, whoever asks; `background: false` waits too."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
             return False
         try:
             asked = parse_arguments(request.arguments)
-            # (`ways` opens the user's candidates: their opening is waited for, as any recipe's)
-            return asked.get("background") is True and asked.get("ways") is None
         except ToolError:
             return False  # (its call refuses it with the reason)
+        # (`ways` opens the user's candidates: their opening is waited for, as any recipe's)
+        if asked.get("ways") is not None or asked.get("background") is False:
+            return False
+        if asked.get("background") is True:
+            return True
+        return None if self._goes_on(ctx) else False
 
     async def _call_or_later(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
     ) -> tuple[str, str]:
         """`_run_tools`' call: a background spawn_agent of the API Orchestrator is answered as
         a CLI's is - "started" at once, its report a note later (`_cli_call`)."""
-        if self._background(ctx, request):
-            return await self._cli_call(ctx, call_id, request)
+        if (goes := self._background(ctx, request)) is not False:
+            return await self._cli_call(ctx, call_id, request, unless=goes is None)
         return await self._run_call(ctx, call_id, request)
 
     async def _held_for_work(self: "AgentRunner", ctx: Ctx) -> str | None:
@@ -1070,7 +1094,7 @@ class AtWorkMixin:
                     self._set_agent(cid, child_id, status=how, ended_at=now())
 
     async def _cli_call(
-        self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
+        self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest, unless: bool = False
     ) -> tuple[str, str]:
         """`_run_from_cli`'s call. Measured 27 Oct: Claude Code runs the
         MCP calls of one message one after another, so its two spawn_agent calls ran one after
@@ -1080,7 +1104,8 @@ class AtWorkMixin:
         (`team_requests`): with the CLI's next tool result (`_deliver`), or - its turn over -
         in one step more, which `team_requests.woken` holds the turn open for until every one
         is back. The call's own record still ends with the report. One refused before it is
-        proposed, or one its opener waits for (`_see_through`), is answered as it ends."""
+        proposed, or one its opener waits for (`_see_through`), is answered as it ends - so is,
+        `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
         if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
         told = self._opening[call_id] = asyncio.get_running_loop().create_future()
@@ -1102,6 +1127,8 @@ class AtWorkMixin:
             child_id, name = session.execute(
                 select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
             ).one()
+        if unless and not self._outlives(ctx, self._ctxs.get(child_id)):
+            return await work  # (waited for, as a plain spawn ever was)
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
 
         def settled(done: asyncio.Future) -> None:

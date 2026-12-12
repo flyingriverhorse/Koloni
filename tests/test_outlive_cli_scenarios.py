@@ -22,7 +22,7 @@ from tests.test_chat_flow import text
 from tests.test_native_agent import start
 from tests.test_parallel import statuses, until
 from tests.test_spawn import role_id
-from tests.test_wake_scenarios import settled, woken_runs
+from tests.test_wake_scenarios import settled, woken_one, woken_runs
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 TID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"
@@ -85,7 +85,7 @@ def test_a_cli_lead_answer_ends_while_its_coder_works_and_the_report_resumes_its
     gate.release()
     until(client, cid, lambda s: len(s["runs"]) == 2, timeout=30)
     settled(client, cid, 30)
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, 30)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
     seen = record()
     assert seen["thread_method"] == "thread/resume", seen.get("thread_method")

@@ -1,6 +1,6 @@
 import asyncio
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from app.executors.base import StartError
@@ -10,6 +10,26 @@ from app.llm.model_client import ModelInfo, StepResult
 def sse_body(*chunks: dict) -> bytes:
     lines = [f"data: {json.dumps(c)}\n\n" for c in chunks] + ["data: [DONE]\n\n"]
     return "".join(lines).encode()
+
+
+def waited(step: StepResult, tools) -> StepResult:
+    """Since 0.1.14 (step 4, S5) the Orchestrator's spawn_agent goes on by default where it is
+    offered so ("Optional, false: ..."): the suite's scripted Orchestrator still waits for the
+    agents it opens - each test is about something else - unless a call says `background: None`
+    (the default, said: tests/test_spawn_goes_on.py) or True."""
+    spawn = next((t["function"] for t in tools or () if t["function"]["name"] == "spawn_agent"), {})
+    said = spawn.get("parameters", {}).get("properties", {}).get("background", {})
+    waits = str(said.get("description", "")).startswith("Optional, false")
+    calls = []
+    for call in step.tool_calls:
+        args = json.loads(call.arguments or "{}") if call.name == "spawn_agent" else None
+        if isinstance(args, dict) and "background" in args and args["background"] is None:
+            del args["background"]
+            call = replace(call, arguments=json.dumps(args))
+        elif isinstance(args, dict) and waits and "background" not in args:
+            call = replace(call, arguments=json.dumps({**args, "background": False}))
+        calls.append(call)
+    return replace(step, tool_calls=calls)
 
 
 # `AskedModel`'s fields of suggest_preference alone: None on any other record (k-tercih, 11 Dec).
@@ -56,10 +76,10 @@ class ScriptedModel:
         if isinstance(step, Exception):
             raise step
         if callable(step):
-            return await step(on_delta)
+            return waited(await step(on_delta), tools)
         for i in range(0, len(step.content), 2):
             await on_delta(step.content[i : i + 2])
-        return step
+        return waited(step, tools)
 
 
 @dataclass

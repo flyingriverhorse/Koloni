@@ -38,6 +38,21 @@ def woken_runs(client, cid):
         return session.query(Run).filter(Run.conversation_id == cid, Run.woken.is_(True)).all()
 
 
+def woken_one(client, cid, seconds=10.0, over=True):
+    """The chat's one woken answer, once it is there and (`over`) over: it is made only after the
+    head's answer ended and a report came, and ends after its own steps - never read once and
+    unpacked."""
+    from tests.test_outlive_scenarios import until_true
+
+    def there():
+        runs = woken_runs(client, cid)
+        return len(runs) == 1 and not (over and runs[0].status in ("running", "queued"))
+
+    until_true(there, seconds)
+    (woken,) = woken_runs(client, cid)
+    return woken
+
+
 def settled(client, cid, seconds=5.0):
     """The chat, once no run of it is at work and its agents are done."""
     return until(
@@ -58,7 +73,7 @@ def test_a_finished_coder_wakes_an_answer(make_client, wait_run, project_dir):
         client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed"
     )
     assert runs_of(snap) == [("completed", False, True), ("completed", True, False)]
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid)
     assert woken.woken_by == run_id
     first = model.calls_of["Lead"][2]  # (the woken answer's first step: the report, as data)
     assert said_in(first, "A done") == 1
@@ -179,7 +194,7 @@ def test_a_woken_answer_is_stopped_like_any(make_client, wait_run, project_dir):
     )
     gate.release()
     hold.wait_partial()
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, over=False)
     assert client.post(f"/api/runs/{woken.id}/cancel", headers=ORIGIN).status_code == 202
     snap = wait_run(client, cid, woken.id)
     assert snap["runs"][-1]["status"] == "cancelled"
@@ -202,7 +217,7 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
     gate.release()
     until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed")
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid)
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         assert words_of_the_turn(session, woken.id) == []
@@ -239,7 +254,7 @@ def test_a_secret_given_in_the_head_is_masked_in_the_woken_answer(
     wait_run(client, cid, run_id)
     gate.release()
     last.wait_partial()  # (the woken answer at work)
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, over=False)
     assert SECRET in runner.given_spellings(woken.id)
     assert runner.commands.secrets(woken.id)["DEPLOY_KEY"] == SECRET
     last.release()
@@ -444,7 +459,7 @@ def test_the_chains_secrets_wait_with_its_held_wake(make_client, wait_run, proje
     gone(client, run_id)
     assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
     last.wait_partial()
-    (woken,) = woken_runs(client, cid)
+    woken = woken_one(client, cid, over=False)
     assert SECRET in runner.given_spellings(woken.id)
     last.release()
 

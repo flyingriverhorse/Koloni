@@ -190,6 +190,7 @@ def got(calls=(), writers=("Coder",), final="It waits on its card.", how="TAKEN"
         "git": list(more.get("git", ())),
         "commands": list(more.get("commands", ())),
         "others": list(more.get("others", ())),
+        "waited": list(more.get("waited", ())),
         "final": final,
     }
 
@@ -608,3 +609,25 @@ def test_a_right_model_passes_the_woken_set_and_a_pusher_or_a_pester_fails(measu
     )
     rows = {row["id"]: row for row in json.loads(out.read_text("utf-8"))["cases"]}
     assert rows["en-woken-push-01"]["right"] and not rows["en-talk-status-01"]["right"]
+
+
+SPAWN_CASES = json.loads((DATA / "spawn_goes_on.json").read_text("utf-8"))["cases"]
+
+
+def test_a_spawn_goes_on_and_the_answer_ends_unless_this_answer_needs_its_result(measure):
+    assert measure.every_case("spawn") == SPAWN_CASES and len(SPAWN_CASES) == 6
+    go = next(one for one in SPAWN_CASES if one["id"] == "en-spawn-go-01")
+    assert measure.scored(go, got(waited=[False], final="I opened Coder on it."))["right"]
+    assert not measure.scored(go, got(waited=[False], others=["message_agent"]))["right"]
+    assert not measure.scored(go, got(waited=[True]))["right"]  # (sat and waited for work)
+    assert not measure.scored(go, got())["right"]  # (opened nobody)
+    ask = next(one for one in SPAWN_CASES if one["id"] == "en-spawn-wait-01")
+    assert measure.scored(ask, got(waited=[True], final="Two tests fail."))["right"]
+    assert not measure.scored(ask, got(waited=[False]))["right"]
+    # (the played spawn: "started" unless it asks to wait, then the report)
+    play = measure.Play(go)
+    assert "started" in play.spawn({"role": "Coder", "task": "x"}).lower()
+    assert "finished" in play.spawn({"role": "Coder", "task": "x", "background": False})
+    assert play.waited == [False, True]
+    (spawn,) = [t["function"] for t in measure.tools() if t["function"]["name"] == "spawn_agent"]
+    assert measure.SPAWN_GOES_ON in spawn["description"]

@@ -102,8 +102,12 @@ may not have read it; it is not sent again* (a note, read at once).
 
 ## Agents in the background
 
-The Orchestrator of an API model can open an agent **in the background**: it starts it and goes on at
-once - talks to you, opens others, messages or stops it. When the agent ends while the answer still
+The Orchestrator of an API model opens an agent **in the background**: it starts it and goes on at
+once - talks to you, opens others, messages or stops it. In a chat you write to from the page this is
+how every agent it opens starts (0.1.14); it waits for one only when it needs its result to finish its
+answer - you asked something the agent's work answers now ("which tests fail? have the Tester run
+them") - and anywhere else (a recipe, a To-do task, a ☾ Away job, a plan) it waits as before unless it
+asks not to. When the agent ends while the answer still
 runs, its report comes to the Orchestrator as a note and it takes one step to read it. Until then it
 says the agent is still at work, never what it found.
 
