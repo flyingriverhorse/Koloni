@@ -40,6 +40,9 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat.getByText('Coder is still at work.')).toBeVisible()
   await expect(line).toBeVisible()
+  // A reloaded page still lists it with its Stop: an agent at work is never hidden.
+  await page.reload()
+  await expect(line).toBeVisible()
 
   await line.click()
   const panel = chat.getByRole('region', { name: 'At work in this chat' })

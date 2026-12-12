@@ -281,6 +281,10 @@ class LivingMixin:
             self.bus.emit(cid, payload["run_id"], "agent.updated", payload)
         return len(told)
 
+    # shortcut: a secret is masked per reader's turn (`given_spellings(run_id)`): one a living agent
+    # wrote into a project file reads unmasked to a later answer - as across chats today; the
+    # chain's mask is S3's (plan 10.6).
+
     def _over_living(self: "AgentRunner", run_id: str, why: str | int) -> None:
         """`_over_budget`'s part: the turn's limit or its canary stops its agents that outlived
         its answer too - KOLONİ's stop, failed with why."""
@@ -297,7 +301,9 @@ class LivingMixin:
         left after it ended or as it did - are this answer's Orchestrator's now, moved under it:
         the API Orchestrator of a plain chat answer at its own work only (`_takes_in`). Never
         another chat's, one left for an answer still at work, nor KOLONİ's own line an answer
-        left unread as it ended (said in the chat then: `TOLD_UNREAD`)."""
+        left unread as it ended (said in the chat then: `TOLD_UNREAD`).
+        shortcut: no topic filter and no age bound - an old stopped answer's unread report is read
+        once too; bound it to the topic or an age if that is seen to confuse an answer."""
         if not (self._background_offered(ctx) and self._takes_in(ctx.run_id)):
             return
         sender = aliased(Agent)
