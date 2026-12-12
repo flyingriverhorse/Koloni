@@ -45,9 +45,16 @@ for (const theme of ['light', 'dark'] as const) {
     await note.getByRole('button', { name: 'Paste as plain text' }).click()
     await expect(box).toHaveValue(CODE)
     await expect(box).toBeFocused()
-    await box.fill('')
+    await box.fill('ok')
+    // Prose the browser puts in itself after the paste event (here as typing would: the machine's clipboard untouched),
+    // then code the box fences: what was pasted goes with the message as its range (0.1.14: never your ask for a push).
+    await paste(box, ' see below')
+    await page.keyboard.insertText(' see below')
     await paste(box, CODE)
+    const content = `ok see below\n${fenced}`
+    const posted = page.waitForRequest(one => one.method() === 'POST' && one.url().endsWith('/messages'))
     await page.getByRole('button', { name: 'Send', exact: true }).click()
+    expect((await posted).postDataJSON()).toMatchObject({ content, pasted: [[2, content.length]] })
 
     // The Lead got it fenced; the user's message shows it as code, coloured.
     const chat = page.getByRole('region', { name: 'Chat' })

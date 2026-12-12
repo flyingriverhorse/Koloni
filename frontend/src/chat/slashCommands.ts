@@ -28,7 +28,8 @@ const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'candidates', 'evolve'
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
   draft: string
-  setDraft: (text: string) => void
+  /** `typed`: a command's own name, chosen - else what it puts in counts as pasted (`pastedMarks`). */
+  setDraft: (text: string, typed?: boolean) => void
   compact: boolean
   running: boolean
   onStop: () => void
@@ -175,8 +176,9 @@ export function useSlash(on: SlashOn) {
     if (command.off) return
     setAt(0)
     setKept(null)
-    if (command.fill !== undefined) return setDraft(command.fill)
-    if (!command.run && !command.press) return setDraft(`/${command.name} `)
+    // (a command's name is the user's choice; an own command's text is filled in, as pasted)
+    if (command.fill !== undefined) return setDraft(command.fill, command.fill === `/${command.name} `)
+    if (!command.run && !command.press) return setDraft(`/${command.name} `, true)
     setDraft('')
     command.run?.()
     // What the button does, unless what it opens is open already.

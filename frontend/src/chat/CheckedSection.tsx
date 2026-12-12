@@ -8,6 +8,7 @@ import { chatOfRun, postShown } from '../state/firstChat'
 import { useApp } from '../state/store'
 import { dropCount, FIX_HELD, fixOf, keptCount, originUndone, runClock } from './checked'
 import { type Folded, type Shown, SUMMARY_FROM, sortChecked, summaryParts } from './checkedGroups'
+import { usePastedBox } from './pastedMarks'
 
 type Row = NonNullable<Message['checked']>[number]
 
@@ -284,11 +285,12 @@ function Answer({
   onError: (said: string) => void
   held: { runId: string; mergeId: string } | null
 }) {
-  const [reply, setReply] = useState('')
+  const box = usePastedBox()
+  const reply = box.value
   const sent = () =>
     held
       ? postShown(`/runs/${held.runId}/held/fix`, { merge_id: held.mergeId, reply }, chatOfRun(held.runId))
-      : useApp.getState().send(FIX_HELD(question, reply, reason), { typed: reply.trim() })
+      : useApp.getState().send(FIX_HELD(question, reply, reason), { typed: reply.trim(), pasted: box.sent() })
   return (
     <form
       className="checked-answer"
@@ -299,7 +301,13 @@ function Answer({
     >
       <label>
         {question}
-        <input className="input" value={reply} onChange={e => setReply(e.target.value)} />
+        <input
+          className="input"
+          value={reply}
+          onChange={box.onChange}
+          onPaste={box.onPaste}
+          onKeyDown={box.onKeyDown}
+        />
       </label>
       <button type="submit" className="btn btn-small" disabled={!reply.trim()}>
         Send

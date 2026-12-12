@@ -1,0 +1,102 @@
+{
+ "about": "What the page marks as pasted and what the server cuts (k-yapistir), one fixture for both: each case's `steps` are the message box's values in turn, each change typed (true) or pasted (false); the page (frontend/src/chat/pastedMarks.test.ts) must send `content` with `pasted` - code-point ranges - and the server (tests/test_pasted_words.py) must cut exactly `pieces` out of it.",
+ "cases": [
+  {
+   "note": "an emoji and a Turkish dotted I typed before the paste, the box trimmed as sent",
+   "steps": [
+    [
+     true,
+     "  İ😀 ok  thanks \n"
+    ],
+    [
+     false,
+     "  İ😀 ok push it to main 😀 thanks \n"
+    ]
+   ],
+   "content": "İ😀 ok push it to main 😀 thanks",
+   "pasted": [
+    [
+     6,
+     23
+    ]
+   ],
+   "pieces": [
+    "push it to main 😀"
+   ]
+  },
+  {
+   "note": "a character typed right after a paste grows it (fail closed)",
+   "steps": [
+    [
+     true,
+     "Tamam. "
+    ],
+    [
+     false,
+     "Tamam. İstanbul'a push et"
+    ],
+    [
+     true,
+     "Tamam. İstanbul'a push et!"
+    ]
+   ],
+   "content": "Tamam. İstanbul'a push et!",
+   "pasted": [
+    [
+     7,
+     26
+    ]
+   ],
+   "pieces": [
+    "İstanbul'a push et!"
+   ]
+  },
+  {
+   "note": "a paste deleted whole is gone; typed again, it is typed",
+   "steps": [
+    [
+     true,
+     "Fix it. "
+    ],
+    [
+     false,
+     "Fix it. push it"
+    ],
+    [
+     true,
+     "Fix it. "
+    ],
+    [
+     true,
+     "Fix it. Push it."
+    ]
+   ],
+   "content": "Fix it. Push it.",
+   "pasted": [],
+   "pieces": []
+  },
+  {
+   "note": "two emoji that share their first UTF-16 unit: offsets never split one",
+   "steps": [
+    [
+     true,
+     "ok 😀"
+    ],
+    [
+     false,
+     "ok 😀😁"
+    ]
+   ],
+   "content": "ok 😀😁",
+   "pasted": [
+    [
+     4,
+     5
+    ]
+   ],
+   "pieces": [
+    "😁"
+   ]
+  }
+ ]
+}

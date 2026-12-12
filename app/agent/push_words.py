@@ -3,10 +3,12 @@ of who typed which characters, read from the records; what they mean is the ques
 
 `typed_words`: the user's messages of this chat as they typed them (`Message.typed`, written for
 each message the app's own page sends: the whole message, or - where the page wrote it around
-their words, Fix it - those words alone). A row with no `typed` is not quotable; nor is a
-message of a turn that has not started (a queued one). `take_back_words`: the user's other words
-in this chat - such a row's message, their answers to questions, their words to an agent at work
-- shown to the question as words that can only take an ask back, never make one."""
+their words, Fix it - those words alone), with what the page marked as pasted cut out
+(`Message.pasted`, `push_ask.cut`). A row with no `typed`, or not marked, is not quotable; nor is
+a message of a turn that has not started (a queued one). `pasted_words`: what was cut - shown, and
+can do nothing. `take_back_words`: the user's other words in this chat - such a row's message,
+their answers to questions, their words to an agent at work - shown to the question as words that
+can only take an ask back, never make one."""
 
 import hashlib
 import json
@@ -34,7 +36,9 @@ def _rows(session, cid: str) -> list:
     """The user's own messages in chat `cid`, newest first, at most `judge.MOST_MESSAGES`: those
     whose turn the app's own page started (`Run.by_user`) and has started (not queued)."""
     return session.execute(
-        select(Message.id, Message.run_id, Message.typed, Message.content, Run.status)
+        select(
+            Message.id, Message.run_id, Message.typed, Message.pasted, Message.content, Run.status
+        )
         .join(Run, Run.id == Message.run_id)
         .where(
             Message.conversation_id == cid,
@@ -49,21 +53,38 @@ def _rows(session, cid: str) -> list:
 
 
 def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
-    """The messages a yes may rest on: what the user typed, masked, each with whether its turn
-    gives leave and is `run_id`'s. A row with no `typed` (one written before 0.1.14, or by no
-    page) is not one."""
+    """The messages a yes may rest on: what the user typed, its pasted parts cut out, masked,
+    each with whether its turn gives leave and is `run_id`'s. A row with no `typed` (one written
+    before 0.1.14, or by no page) or none marked (`pasted` None: an older page) is not one."""
     return [
-        push_ask.Word(id_, raw.hidden(typed), status not in NO_LEAVE, turn == run_id)
-        for id_, turn, typed, _content, status in _rows(session, cid)
-        if typed and typed.strip()
+        push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, turn == run_id)
+        for id_, turn, typed, pasted, _content, status in _rows(session, cid)
+        if typed and pasted is not None and (text := push_ask.cut(typed, pasted)[0]).strip()
+    ]
+
+
+def pasted_words(session, cid: str) -> list[str]:
+    """What the page marked as pasted in the user's messages of chat `cid`, newest first, masked:
+    shown to the question as what can do nothing - neither ask nor take back."""
+    return [
+        raw.hidden(piece)
+        for _i, _t, typed, pasted, _c, _s in _rows(session, cid)
+        if typed and pasted
+        for piece in push_ask.cut(typed, pasted)[1]
+        if piece.strip()
     ]
 
 
 def take_back_words(session, cid: str) -> list[str]:
     """The user's other words in chat `cid`, newest first, masked: a message of theirs with no
-    `typed` (read whole: it may hold a model's words, which can only make a card), their answers
-    to questions (not the Orchestrator's for them), and their words to an agent at work."""
-    rows = [(None, content) for _i, _t, typed, content, _s in _rows(session, cid) if typed is None]
+    `typed` (read whole: it may hold a model's words, which can only make a card) or with none
+    marked as pasted (`pasted` None: an older page - read whole too), their answers to questions
+    (not the Orchestrator's for them), and their words to an agent at work."""
+    rows = [
+        (None, content if typed is None else typed)
+        for _i, _t, typed, pasted, content, _s in _rows(session, cid)
+        if typed is None or (typed and pasted is None)
+    ]
     answers = session.execute(
         select(Question.answered_at, Question.answer)
         .join(Run, Run.id == Question.run_id)
@@ -90,8 +111,9 @@ def take_back_words(session, cid: str) -> list[str]:
     return [raw.hidden(text) for _at, text in [*rows, *timed] if text and text.strip()]
 
 
-def digest(words: list[push_ask.Word], back: list[str], also: str) -> str:
+def digest(words: list[push_ask.Word], back: list[str], pasted: list[str], also: str) -> str:
     """One digest of what the question was asked on - the rows' ids and texts, which give leave,
-    which are this turn's, the words that can take back - and `also` (`_words_read`'s)."""
+    which are this turn's, the words that can take back, what was pasted - and `also`
+    (`_words_read`'s)."""
     shown = [[one.id, one.text, one.leave, one.now] for one in words]
-    return hashlib.sha256(json.dumps([shown, back, also]).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([shown, back, pasted, also]).encode()).hexdigest()

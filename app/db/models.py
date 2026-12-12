@@ -332,15 +332,13 @@ class Message(Base):
     # "checked" (what KOLONİ checked at the turn's end, its rows in `blocks`: `checked`).
     role: Mapped[str] = mapped_column(String(12))
     from_agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # For a message from another agent: when its receiver was given it. A note left for
-    # an agent at work has none until that agent's next step.
+    # From another agent: when its receiver was given it (a note to one at work: its next step).
     delivered_at: Mapped[datetime | None] = mapped_column(default=None)
     # Set on what an agent wrote speaking in a discussion: in the shared place, not its own.
     discussion_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # Set on a notebook note as it was handed to `agent_id`: the record it was given the note.
     board_post_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # Set on a post of a room as it was handed to `agent_id`, a member of that room: the
-    # content is what the member was told of it.
+    # On a room's post as handed to `agent_id`, a member: the content is what it was told of it.
     room_post_id: Mapped[str | None] = mapped_column(String(32), default=None)
     content: Mapped[str] = mapped_column(Text, default="")
     # The line the lead wrote to be said aloud, off the end of `content`.
@@ -355,6 +353,8 @@ class Message(Base):
     # What the user typed of a user message KOLONİ or the page wrote around it (Fix it, an
     # approved plan's work): the request the fix ladder reads (`typed_of`; "" none). Else None.
     typed: Mapped[str | None] = mapped_column(Text, default=None)
+    # What of `typed` the page marked as pasted (`push_ask.ranges`); None unmarked: all pasted.
+    pasted: Mapped[list | None] = mapped_column(JSON, default=None)
     # An answer that thought, as its API gave it, to be sent back so (`StepResult.blocks`):
     # never shown, never edited; a "checked" message's rows (`checked`). None for every other.
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)

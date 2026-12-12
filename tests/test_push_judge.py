@@ -497,7 +497,7 @@ def your_word(client, monkeypatch, then=None):
     async def leave(ctx, _push):
         with runner._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            digest = runner._push_words(session, ctx, project)[2]
+            digest = runner._push_words(session, ctx, project)[-1]
         return push_ask.Leave("Push it.", "m", False, "none"), "", digest
 
     async def then_goes(*args):

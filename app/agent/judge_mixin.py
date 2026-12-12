@@ -541,7 +541,8 @@ class JudgeMixin:
             )
             if project is None or asks is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
-            words, back, digest = self._push_words(session, ctx, project)
+            words, back, pasted, digest = self._push_words(session, ctx, project)
+            # (what they pasted can do nothing: shown cut, `push_ask.PASTED_CHARS`, never counted)
             if sum(len(one) for one in (*(word.text for word in words), *back)) > judge.MOST_CHARS:
                 return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
             if not any(one.leave for one in words):
@@ -563,7 +564,7 @@ class JudgeMixin:
         subjects = await asyncio.to_thread(push_judge.subjects_here, root, tip)
         commits = [raw.hidden(one) for one in subjects]
         described = {**push, "commits": commits, "in_hand": in_hand}
-        asked = push_ask.prompt(described, [one.text for one in words], back)
+        asked = push_ask.prompt(described, [one.text for one in words], back, pasted)
         said = await self._judge_said(ctx, *picked, asked)
         if said is None:
             return None, PUSH_NO_ANSWER, ""
@@ -589,22 +590,23 @@ class JudgeMixin:
 
     def _push_words(
         self: "AgentRunner", session, ctx: Ctx, project: Project
-    ) -> tuple[list[push_ask.Word], list[str], str]:
-        """What the day's question reads (`push_words`: what the user typed, and their words that
-        can only take an ask back) and one digest of it all with the preferences and rules a judge
-        reads (`_words_read`) - looked at again after the last look at the repository
-        (`_push_words_still`)."""
+    ) -> tuple[list[push_ask.Word], list[str], list[str], str]:
+        """What the day's question reads (`push_words`: what the user typed, their words that can
+        only take an ask back, and what they pasted, which can do nothing) and one digest of it
+        all with the preferences and rules a judge reads (`_words_read`) - looked at again after
+        the last look at the repository (`_push_words_still`)."""
         also = self._words_read(session, ctx, project, gate=True)[1]
         words = push_words.typed_words(session, ctx.cid, ctx.run_id)
         back = push_words.take_back_words(session, ctx.cid)
-        return words, back, push_words.digest(words, back, also)
+        pasted = push_words.pasted_words(session, ctx.cid)
+        return words, back, pasted, push_words.digest(words, back, pasted, also)
 
     def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Whether what the day's question read is still what it was (`_push_words`): a "don't"
         typed, answered or told while it read stops the push. False with no project."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            return project is not None and self._push_words(session, ctx, project)[2] == digest
+            return project is not None and self._push_words(session, ctx, project)[-1] == digest
 
     async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
         """Whether the work a push sends was tested green, as Checked has it - never a model's

@@ -195,7 +195,8 @@ def test_an_earlier_push_then_a_new_task_is_its_card(measured, day_on, wait_run,
     _, cid, run_id = go(client, pushed, "Push the login fix.")
     wait_run(client, cid, run_id, 30)
     sent = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "Now add the dark mode toggle."}
+        f"/api/conversations/{cid}/messages",
+        json={"content": "Now add the dark mode toggle.", "pasted": []},
     )
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
@@ -215,7 +216,8 @@ def test_a_yes_on_an_earlier_turns_push_it_is_its_card(measured, day_on, wait_ru
     _, cid, run_id = go(client, pushed, "Push the login fix.")
     wait_run(client, cid, run_id, 30)
     sent = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "Now add the dark mode toggle."}
+        f"/api/conversations/{cid}/messages",
+        json={"content": "Now add the dark mode toggle.", "pasted": []},
     )
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
@@ -236,7 +238,8 @@ def test_a_standing_word_for_the_branch_covers_a_later_turns_push(
     pid, cid, first = go(client, pushed, standing)
     wait_run(client, cid, first, 30)
     sent = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "The date fix is done."}
+        f"/api/conversations/{cid}/messages",
+        json={"content": "The date fix is done.", "pasted": []},
     )
     assert sent.status_code == 201, sent.text
     (ran,) = wait_run(client, cid, sent.json()["run"]["id"], 30)["commands"]
@@ -666,7 +669,7 @@ def test_a_yes_resting_on_a_stopped_turn_is_its_card(measured, day_on, wait_run,
         session.get_one(Run, first).status = "cancelled"
         session.commit()
     sent = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "Now add the export."}
+        f"/api/conversations/{cid}/messages", json={"content": "Now add the export.", "pasted": []}
     )
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
@@ -702,7 +705,7 @@ def test_what_the_page_wrote_around_your_words_is_not_yours(measured, day_on, wa
     )
     sent = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": content, "typed": "sure"},
+        json={"content": content, "typed": "sure", "pasted": []},
         headers=OWN,
     )
     assert sent.status_code == 201, sent.text
@@ -815,7 +818,9 @@ def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
     with client.app.state.session_factory() as session:
         session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))
         session.commit()
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "Push it to main."})
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "Push it to main.", "pasted": []}
+    )
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
     wait_run(client, cid, sent.json()["run"]["id"], 30)

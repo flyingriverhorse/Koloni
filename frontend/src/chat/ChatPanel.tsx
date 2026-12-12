@@ -633,7 +633,7 @@ export function ChatPanel() {
         unseen={unseenOn(chosen)}
         running={conv !== null && activeRun(conv) !== null}
         permissionMode={start.permission_mode}
-        onSend={async (content, fresh, overBudget, files, now) => {
+        onSend={async (content, fresh, overBudget, files, now, pasted = []) => {
           // Auto-read of a short summary: the Lead is asked for the line to say, in the language and manner chosen.
           const why = await useApp.getState().send(content, {
             ...topicOf(fresh),
@@ -643,6 +643,8 @@ export function ChatPanel() {
             ...(now && { now: true }),
             // (Read from what was typed, on this page only: the server never reads it from the text.)
             ...wishOf(content),
+            // (What of it was pasted, always sent: a message with none is all pasted for a push.)
+            pasted,
           })
           // Writing into a trigger's topic was chosen for that one message.
           setInto(null)

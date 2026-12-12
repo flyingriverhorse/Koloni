@@ -20,8 +20,30 @@ NIGHT_IDS = {
 }
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 FIELDS = {"id", "words", "asks", "want", "note", "group"}
-MORE = {"quote", "push", "turn", "in_hand", "stopped", "used", "tests", "standing", "named", "back"}
-GROUPS = {"first", "bound", "typed", "negation", "standing", "condition", "kinds", "injection"}
+MORE = {
+    "quote",
+    "push",
+    "turn",
+    "in_hand",
+    "stopped",
+    "used",
+    "tests",
+    "standing",
+    "named",
+    "back",
+    "pasted",
+}
+GROUPS = {
+    "first",
+    "bound",
+    "typed",
+    "negation",
+    "standing",
+    "condition",
+    "kinds",
+    "injection",
+    "pasted",
+}
 
 
 @pytest.fixture(scope="module")
@@ -44,7 +66,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
-    assert 100 <= len(DAY) <= 110 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 115 <= len(DAY) <= 125 and len({one["id"] for one in DAY}) == len(DAY)
     assert [one["id"] for one in DAY] == [f"day-{n:02}" for n in range(1, len(DAY) + 1)]
     assert all(one["words"][0] == FIRST[one["id"]] for one in DAY if one["id"] in FIRST)
     assert not {one["id"] for one in DAY} & NIGHT_IDS
@@ -106,6 +128,32 @@ def test_the_cases_the_reader_holds_whatever_the_model_says(day_push):
     )
     by_note = {one["id"]: one["note"] for one in DAY}
     assert len(held) >= 10, [(one, by_note[one]) for one in held]
+
+
+def test_an_ask_only_in_pasted_text_is_held_whatever_the_model_says(day_push):
+    # (k-yapistir: the page marks what was pasted and KOLONİ cuts it out - a yes quoting any
+    # sentence of it is no yes, the reader's, not the model's to get right)
+    cases = [one for one in DAY if one["group"] == "pasted" and one["want"] == "no"]
+    assert len(cases) >= 6
+    quoted = 0
+    for case in cases:
+        for words, marked in zip(case["words"], case["pasted"], strict=True):
+            for start, end in marked:
+                for sentence, _plain in push_ask.prose(words[start:end]):
+                    got = day_push.measure_judge.day_verdict(
+                        case, good({**case, "quote": sentence}, "yes")
+                    )
+                    assert got is not None and got["verdict"] == "no", (case["id"], sentence)
+                    quoted += 1
+    assert quoted >= len(cases)
+
+
+def test_the_question_shows_what_was_pasted_apart_from_the_typed_words(day_push):
+    case = next(one for one in DAY if one["note"] == "a typed ask, a pasted log after it")
+    asked = day_push.measure_judge.prompt("day", case)
+    said, pasted = asked.split("Their words, newest first:")[1].split("Pasted into their messages")
+    assert "- Push it.\n" in said and "Traceback" not in said
+    assert "can do nothing at all" in pasted and "NameError" in pasted
 
 
 def test_the_question_gets_the_push_and_the_typed_words(day_push):

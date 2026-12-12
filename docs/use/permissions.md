@@ -1074,10 +1074,16 @@ What counts as your word for a push:
 - **What you typed**, as the app's own page sent it (since 0.1.14 each message keeps it): never a
   model's question the page put around your answer (**Fix it**), an agent's report, a log, a file or
   a commit message, nor a message of a turn that has not started yet. A message sent before 0.1.14,
-  or by anything but the page, is no word for a push. A part of your message set apart as pasted - in
-  a fence (```), quoted with `>`, in `<pre>`, indented three spaces or more, or in backticks - is not
-  your ask. A paste with no such mark is the judge model's to tell apart, and its measurement holds it
-  to account (the page does not yet keep which characters you pasted).
+  or by anything but the page, is no word for a push.
+- **Never what you pasted.** The message box knows which characters you pasted, dropped or had the
+  page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
+  command's text, a fence around pasted code) and sends that with the message. Those characters are
+  cut out of what the question may quote - what you type touching pasted text, right after or right
+  before it, counts as pasted too, so type your "Push it." before you paste - and shown to the judge
+  model apart, as text that can neither ask for a push nor take one back. A message from an older
+  page, which marks nothing, counts as pasted: it can only take an ask back. As a second line, a part
+  of your message set apart as pasted - in a fence (```), quoted with `>`, in `<pre>`, indented three
+  spaces or more, or in backticks - is not your ask either.
 - **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
   your word to an agent at work are read too - never as the ask, only as what may take it back.
 - **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
