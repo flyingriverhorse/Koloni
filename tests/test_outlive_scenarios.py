@@ -7,6 +7,8 @@ Its own Stop, Stop everything and its turn's limits end it; a chat or a project 
 says so. Away, To-do, recipes, stories, plans, Fix it and an agent writing in the project itself
 still wait for their agents."""
 
+import asyncio
+import pathlib
 import time
 from dataclasses import replace
 from datetime import timedelta
@@ -17,7 +19,7 @@ from app.agent import AgentRunner, take_in_gates
 from app.agent.ctx import Ctx
 from app.agent.merge import recover_interrupted
 from app.agent.words import CANARY_STOPPED
-from app.db.models import Agent, Message, Run, now
+from app.db.models import Agent, Merge, Message, Run, now
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
@@ -191,14 +193,15 @@ def test_a_chat_with_a_living_coder_is_moved_or_deleted_only_once_it_stops(
     said = "Coder is still at work: stop it first"
     moved = client.patch(f"/api/conversations/{cid}", json={"project_id": None}, headers=ORIGIN)
     assert moved.status_code == 409 and moved.json()["detail"] == said, moved.text
+    # (put away - and so deleted - only once it stops; a chat archived before: `test_woken_chain`)
     archived = client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
-    assert archived.status_code == 200, archived.text
-    refused = client.post("/api/conversations/delete", json={"ids": [cid]}, headers=ORIGIN).json()
-    assert refused["deleted"] == [] and refused["refused"][0]["why"] == said
+    assert archived.status_code == 409 and archived.json()["detail"] == said, archived.text
     coder = coder_of(until(client, cid, lambda s: statuses(s)["Coder"] == "running"))
     assert client.post(f"/api/agents/{coder['id']}/stop", headers=ORIGIN).status_code == 204
     until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled")
     gone(client, run_id)
+    archived = client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
+    assert archived.status_code == 200, archived.text
     assert client.post("/api/conversations/delete", json={"ids": [cid]}, headers=ORIGIN).json()[
         "deleted"
     ] == [cid]
@@ -547,3 +550,305 @@ def test_the_messages_token_limit_stops_a_living_coder(make_client, wait_run, pr
     with client.app.state.session_factory() as session:
         assert session.get_one(Agent, coder_of(snap)["id"]).stopped_by_koloni is True
     gone(client, run_id)
+
+
+# --- the security review of S2 (12 Dec 2026): its reproduced cases ------------------------------
+
+
+def snap_of(client, cid, query=""):
+    return client.get(f"/api/conversations/{cid}{query}").json()
+
+
+def stopped_answer(make_client, wait_run, project_dir, coder, mode="auto_edit"):
+    """An answer stopped while its living Coder waits on a card: (client, cid, run_id)."""
+    hold = Gate()
+    client, _model = make_client(
+        {"Lead": [step(bg("Coder", "do A", "s1")), hold.step(text("never"))], "Coder": coder}
+    )
+    cid, run_id = begin(client, project_dir, mode=mode)
+    hold.wait_partial()
+    return client, cid, run_id, hold
+
+
+def test_the_answers_stop_leaves_a_living_coders_command_card(make_client, wait_run, project_dir):
+    from tests.test_agent_commands import cmd
+
+    client, cid, run_id, hold = stopped_answer(
+        make_client, wait_run, project_dir, [cmd("rm -rf build", id="k9"), text("A done")]
+    )
+    until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]))
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
+    snap = wait_run(client, cid, run_id)
+    hold.release()
+    assert snap["runs"][0]["status"] == "cancelled" and statuses(snap)["Coder"] == "waiting"
+    assert [c["status"] for c in snap["commands"]] == ["proposed"]  # (its own: still its card)
+    card = snap["commands"][0]
+    assert client.post(f"/api/commands/{card['id']}/reject", headers=ORIGIN).status_code == 200
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+
+
+def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run, project_dir):
+    asked = step(call("ask_user", {"question": "which one?", "options": ["red", "blue"]}, "q1"))
+    client, cid, run_id, hold = stopped_answer(
+        make_client, wait_run, project_dir, [asked, text("A done")]
+    )
+    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
+    snap = wait_run(client, cid, run_id)
+    hold.release()
+    (question,) = snap["questions"]
+    assert question["status"] == "pending", question
+    answered = client.post(
+        f"/api/questions/{question['id']}/answer", json={"answer": "red"}, headers=ORIGIN
+    )
+    assert answered.status_code == 200, answered.text
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+
+
+def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
+    from tests.test_agent_commands import cmd
+
+    client, _model = make_client(
+        {"Lead": [cmd("python -c \"open('ran.txt','w').write('x')\"", id="k9"), text("done")]}
+    )
+    cid, run_id = begin(client, project_dir, mode="ask")
+    card = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
+    card = card["commands"][0]
+    client.portal.call(_close_open, client.app.state.runner, run_id, cid)  # (closed, its waiter on)
+    late = client.post(
+        f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=ORIGIN
+    )
+    assert late.status_code == 409, late.text  # (a card is decided once: no later yes runs it)
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["status"] == "rejected" and not (project_dir / "ran.txt").exists()
+
+
+async def _close_open(runner, run_id, cid):
+    runner.commands.close_open(run_id, cid)
+
+
+@pytest.mark.parametrize("everything_first", [False, True])
+def test_two_stops_racing_keep_one_card_and_its_folder(
+    make_client, wait_run, project_dir, monkeypatch, everything_first
+):
+    from tests.test_claim_scenarios import write
+
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [step(write("shared.txt", "one")), gate.step(text("A done"))],
+        }
+    )
+    real, began = AgentRunner._keep_stopped, []
+
+    async def slow_keep(self, owner, copy):  # (a big copy read on a slow disk)
+        began.append(owner)
+        await asyncio.sleep(0.6)
+        return await real(self, owner, copy)
+
+    monkeypatch.setattr(AgentRunner, "_keep_stopped", slow_keep)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    gate.wait_partial()
+    coder = coder_of(wait_run(client, cid, run_id))
+    first, second = ("/api/hold", f"/api/agents/{coder['id']}/stop")
+    if not everything_first:
+        first, second = second, first
+    assert client.post(first, headers=ORIGIN).status_code in (200, 204)
+    until_true(lambda: bool(began))
+    assert client.post(second, headers=ORIGIN).status_code in (200, 204, 409)
+    gone(client, run_id)
+    with client.app.state.session_factory() as session:
+        kept = [(m.status, m.kept_in) for m in session.query(Merge).all()]
+    assert len(kept) == 1 and kept[0][0] == "interrupted", kept
+    assert pathlib.Path(kept[0][1]).is_dir(), kept  # (its folder, behind its card)
+    assert not (project_dir / "shared.txt").exists()
+    client.post("/api/hold/resume", headers=ORIGIN)
+    gate.release()
+
+
+@pytest.mark.parametrize("how", ["own", "canary"])
+def test_a_living_coders_own_helper_ends_with_it(make_client, wait_run, project_dir, how):
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [step(call("spawn_agent", {"role": "Tester", "task": "test it"}, "h1"))],
+            "Tester": [gate.step(text("T done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    snap = until(client, cid, lambda s: statuses(s).get("Tester") == "running")
+    if how == "own":
+        assert (
+            client.post(f"/api/agents/{coder_of(snap)['id']}/stop", headers=ORIGIN).status_code
+            == 204
+        )
+    else:
+        client.portal.call(_over, client.app.state.runner, run_id)
+    gone(client, run_id)
+    snap = until(client, cid, lambda s: statuses(s)["Tester"] not in ("running", "waiting"))
+    assert statuses(snap)["Tester"] == "cancelled"
+    assert client.get("/api/hold").json()["running"] == 0
+    gate.release()
+
+
+@pytest.mark.parametrize("ended", [False, True])
+def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
+    make_client, wait_run, project_dir, monkeypatch, ended
+):
+    from tests.test_claim_scenarios import write
+
+    gate = Gate()
+    writes = [step(write("leak.txt", "x")), text("A done")]
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("read")],
+            "Coder": [gate.step(writes[0]), writes[1]] if ended else writes,
+        }
+    )
+
+    async def too_big(self, ctx, owner, name, left):
+        return None, "too_big"
+
+    monkeypatch.setattr(AgentRunner, "_made_copy", too_big)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    if not ended:  # (its answer still at work: it waits for the Coder, as before)
+        snap = wait_run(client, cid, run_id)
+        assert statuses(snap) == {"Lead": "completed", "Coder": "completed"}
+        assert (project_dir / "leak.txt").exists() and not living(client, run_id)
+        gone(client, run_id)
+        return
+    gate.wait_partial()
+    snap = wait_run(client, cid, run_id)  # (its answer ended before its first write)
+    assert statuses(snap)["Coder"] == "running"
+    gate.release()
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "failed")
+    assert "its own copy could not be made (the project is too big to copy)" in (
+        coder_of(snap)["error"] or ""
+    )
+    assert not (project_dir / "leak.txt").exists()
+    gone(client, run_id)
+
+
+def test_a_living_coder_is_on_every_page_of_its_chat_and_keeps_it_from_its_archive(
+    make_client, wait_run, project_dir
+):
+    client, _model, cid, run_id, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[step(bg("Coder", "do A", "s1")), text("at work"), text("two"), text("three")],
+    )
+    for words in ("two", "three"):
+        posted = client.post(
+            f"/api/conversations/{cid}/messages", json={"content": words}, headers=ORIGIN
+        ).json()
+        wait_run(client, cid, posted["run"]["id"])
+    page = snap_of(client, cid, "?turns=1")
+    assert run_id in [r["id"] for r in page["runs"]]
+    assert statuses(page)["Coder"] == "running"
+    archived = client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
+    assert archived.status_code == 409
+    assert archived.json()["detail"] == "Coder is still at work: stop it first"
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+
+
+def test_a_secret_given_while_only_a_living_coder_works_reaches_it(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [
+                step(call("ask_secret", {"name": "DEPLOY_KEY", "why": "to deploy"}, "q1")),
+                gate.step(text("A done")),
+            ],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    snap = until(
+        client,
+        cid,
+        lambda s: [
+            t for t in s["tool_calls"] if t["name"] == "ask_secret" and t["status"] == "pending"
+        ],
+    )
+    (card,) = [t for t in snap["tool_calls"] if t["name"] == "ask_secret"]
+    runner = client.app.state.runner
+    assert client.portal.call(_give, runner, card["id"], SECRET) is True
+    gate.wait_partial()
+    assert SECRET in runner.given_spellings(run_id)
+    assert runner.commands.secrets(run_id)["DEPLOY_KEY"] == SECRET
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    assert runner.given_spellings(run_id) == []
+
+
+async def _give(runner, call_id, value):
+    return runner.give_secret(call_id, value)
+
+
+def test_a_later_answers_orchestrator_lists_and_stops_a_living_coder(
+    make_client, wait_run, project_dir
+):
+    from tests.test_background_spawn import tool_result
+
+    client, model, cid, run_id, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[
+            step(bg("Coder", "do A", "s1")),
+            text("Coder is at work on it"),
+            step(call("agents_at_work", {}, "w1")),
+            step(call("stop_agent", {"name": "Coder"}, "x1")),
+            text("stopped it"),
+        ],
+    )
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "stop the coder"}, headers=ORIGIN
+    ).json()
+    snap = wait_run(client, cid, posted["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    last = model.calls_of["Lead"][-1]
+    assert "- Coder (Coder role): " in tool_result(last, "w1")
+    assert tool_result(last, "x1").startswith("Stopped Coder.")
+    until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled")
+    gone(client, run_id)
+    gate.release()
+
+
+def test_a_clean_shutdown_ends_a_living_coder_as_interrupted(settings_env, project_dir):
+    from app.config import load_settings
+    from app.main import create_app
+    from tests.fakes import ScriptedModel
+    from tests.keyed import TestClient
+
+    gate = Gate()
+    model = ScriptedModel(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    app = create_app(load_settings(settings_env), model=model)
+    client = TestClient(app, base_url="http://127.0.0.1:8790")
+    client.__enter__()
+    try:
+        cid, run_id = begin(client, project_dir, mode="full_auto")
+        until(client, cid, lambda s: s["runs"][0]["status"] == "completed")
+    finally:
+        client.__exit__(None, None, None)
+        gate.release()
+    with app.state.session_factory() as session:
+        (coder,) = session.query(Agent).filter(Agent.name == "Coder").all()
+        assert coder.status == "interrupted"  # (the app closed under it - as recovery says it)

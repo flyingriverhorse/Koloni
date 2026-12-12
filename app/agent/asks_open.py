@@ -149,7 +149,9 @@ def _let_go_of(
     asks = not (ctx.answering or ctx.discussion) and (
         request.name in QUESTIONS or runner.asks_outside(call_id)  # (a read: on its card)
     )
-    if not asks or runner._closing or task is None or task.cancelling() or work.cancelled():
+    # (one that outlives its answer has no turn at work: its own work is what stops)
+    stopping = (task is None or task.cancelling()) and not runner._lives_on(ctx.agent_id)
+    if not asks or runner._closing or stopping or work.cancelled():
         work.cancel()
         with contextlib.suppress(Exception):
             runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})

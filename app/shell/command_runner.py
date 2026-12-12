@@ -1348,6 +1348,7 @@ class CommandRunner:
                     command.status = "killed"
                 else:
                     command.status = "interrupted" if command.status == "approved" else "rejected"
+                    self.decide(command.id, "reject")  # (its waiter hears no: decided once)
                 command.ended_at = now()
             session.commit()
             payloads = [command_event(command) for command in leftover]

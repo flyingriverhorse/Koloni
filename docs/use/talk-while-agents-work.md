@@ -116,15 +116,21 @@ Claude Code session does:
 - Its copy, the files it holds, its place among the agents at work, and the secrets given in that
   answer - still hidden from what it reads and writes - stay until it ends.
 - **Stop** on the answer stops the answer only. The agent's own **Stop**, **Stop everything**, the
-  message's token limit (Settings › Limits) and its test key stop it. A restart ends it as
-  interrupted; its work stays on its card.
+  message's token limit (Settings › Limits) and its test key stop it, and so does the Orchestrator of
+  any later answer in the chat - its `agents_at_work` lists the chat's agents still at work, and
+  `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work stays on its
+  card. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
 - Its report waits for your next message: that answer's Orchestrator reads it first. **Nothing wakes the
   Orchestrator by itself yet**: an agent that ends while no answer runs leaves the line over the message
   box, its work waits on its card, and a notice goes to your desktop where nobody looks at the chat.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
-  this answer are still at work"). Moving or deleting the chat, cancelling the ended answer, making
-  the folder a git repository, restoring a backup or switching the project's branch say who to stop
-  first: "Coder is still at work: stop it first".
+  this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
+  answer, making the folder a git repository, restoring a backup or switching the project's branch
+  say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
+  **Stop**, however many older turns it shows.
+- An agent whose own copy cannot be made (a project too big to copy) never writes in the project while
+  nobody waits for it: the answer still at work waits for it, as before; once the answer is over it is
+  stopped before its first write, and its row says why.
 - What still waits for its agents, as before: a recipe's step, a To-do task's, a story's or a ☾ Away
   job's turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
   its own), and a CLI's Orchestrator - it reads its agents' reports once all of them are back.

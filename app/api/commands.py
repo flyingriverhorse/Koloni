@@ -60,7 +60,8 @@ async def _decide(
     if command is None:
         raise HTTPException(404, "command not found")
     runner = request.app.state.runner
-    if not runner.commands.decide(command_id, decision):
+    # (a card decided on record - closed with its turn - is decided once: no later yes runs it)
+    if command.status != "proposed" or not runner.commands.decide(command_id, decision):
         raise HTTPException(409, "this command is no longer waiting for a decision")
     if decision != "reject":  # (Full auto's judge: its line, not asked again - `line`: here)
         runner._risk_approved(command_id, line)

@@ -19,9 +19,10 @@ STOP_AGENT_SCHEMA = {
     "type": "function",
     "function": {
         "name": "stop_agent",
-        "description": "Stop one agent you opened with spawn_agent for this message, while it "
-        "still works. Its work so far is kept for the user; nothing of it reaches the project. "
-        "Open it again only if the user asks.",
+        "description": "Stop one agent opened with spawn_agent while it still works: one you "
+        "opened, or one still at work in this chat from an earlier answer (agents_at_work lists "
+        "it). Its work so far is kept for the user; nothing of it reaches the project. Open it "
+        "again only if the user asks.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -66,7 +67,7 @@ AGENTS_AT_WORK_SCHEMA = _fn(
     [],
 )
 AT_WORK_NONE = "None of your agents is at work."
-AT_WORK_HEAD = "{n} at work in this turn:"
+AT_WORK_HEAD = "{n} at work in this chat:"
 AT_WORK_LINE = (
     "- {name} ({role} role): {status} since {at} ({minutes} min){later}; waits for: {waits}; "
     "last said: {said}"

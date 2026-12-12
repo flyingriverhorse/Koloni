@@ -19,9 +19,10 @@ from sqlalchemy.orm import aliased
 
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of
-from app.agent.ctx import TERMINAL, Ctx
+from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents
-from app.db.models import Agent, Message, Run
+from app.agent.words import AGENT_TERMINAL
+from app.db.models import Agent, Message, Run, now
 from app.db.settings_models import app_settings
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out
@@ -34,6 +35,12 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
+# Why an agent that outlived its answer stopped before its first write (`_no_copy_lives`).
+NO_COPY_STOPPED = (
+    "its own copy could not be made ({why}): it was not started on the project while nobody "
+    "waits for it"
+)
+NO_COPY_WHY = {"too_big": "the project is too big to copy", "failed": "copying it failed"}
 # KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
 DONE_FOUND = "{name} finished: {n} finding{s}"
 DONE_SAID = "{name} {how}"
@@ -54,6 +61,8 @@ class LivingMixin:
         self._index_due: set[str] = set()
         self._leads_after: dict[str, Ctx] = {}
         self._run_ending: set[asyncio.Task] = set()
+        # Each such agent -> its opener and the note of its end (`_no_copy_lives`).
+        self._living_later: dict[str, tuple[str, asyncio.Future]] = {}
 
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
@@ -79,6 +88,7 @@ class LivingMixin:
         """`child_id` outlives the answer (`_outlives`): its turn is over only once its report is
         left and its work - saving its copy on a Stop too - is done."""
         self._living.setdefault(ctx.run_id, set()).add(child_id)
+        self._living_later[child_id] = (ctx.agent_id, later)
 
         def ended(_done: asyncio.Future) -> None:
             if not work.done():  # (its report never came: its work is still being stopped)
@@ -121,6 +131,15 @@ class LivingMixin:
             self._telling.add(told)
             told.add_done_callback(self._telling.discard)
 
+    def _living_in(self: "AgentRunner", cid: str) -> list[str]:
+        """The chat's agents that work on past their answer, whichever message opened them."""
+        return [
+            one
+            for living in self._living.values()
+            for one in living
+            if (known := self._ctxs.get(one)) is not None and known.cid == cid
+        ]
+
     def _lives_on(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent is one that outlives its answer, or works below one."""
         one = self._ctxs.get(agent_id)
@@ -136,6 +155,9 @@ class LivingMixin:
         is written (`_forget_turn`)."""
         living = self._living.get(run_id, set())
         living.discard(child_id)
+        self._living_later.pop(child_id, None)
+        with contextlib.suppress(Exception):  # (what it opened ends with it: no row left at work)
+            self._close_line(run_id, cid, child_id)
         if living:
             return
         self._living.pop(run_id, None)
@@ -143,6 +165,15 @@ class LivingMixin:
             return  # (its answer is still at work: its own end lets go of it all)
         self._answer_over.discard(run_id)
         self._leads_after.pop(run_id, None)
+        task = asyncio.ensure_future(self._run_over(run_id, cid))
+        self._run_ending.add(task)
+        task.add_done_callback(self._run_ending.discard)
+
+    async def _run_over(self: "AgentRunner", run_id: str, cid: str) -> None:
+        """`_ended_living`'s last: once every copy's work being saved on a Stop is on its card
+        (`_through_any_stop`, two Stops in a race too), what the turn held goes."""
+        for saving in self._saving.pop(run_id, ()):
+            await _through_stops(saving)
         ended: list[tuple] = []
         try:
             with contextlib.suppress(Exception):
@@ -154,9 +185,42 @@ class LivingMixin:
                 "run %s: what its agents held was not let go cleanly", run_id, exc_info=True
             )
         if ended:
-            task = asyncio.ensure_future(self._stopped_later(ended))
-            self._run_ending.add(task)
-            task.add_done_callback(self._run_ending.discard)
+            await self._stopped_later(ended)
+
+    def _close_line(self: "AgentRunner", run_id: str, cid: str, child_id: str) -> None:
+        """The agents one that outlived its answer opened, still open on record when it ended
+        (cut with it), end with it: cancelled - interrupted as KOLONİ closes."""
+        with self._factory() as session:
+            rows = session.execute(
+                select(Agent.id, Agent.parent_agent_id, Agent.status).where(Agent.run_id == run_id)
+            ).all()
+        below, more = set(), {child_id}
+        while more:
+            more = {one for one, parent, _s in rows if parent in more} - below
+            below |= more
+        for one, _parent, status in rows:
+            if one in below and status not in AGENT_TERMINAL and not self._lives_on(one):
+                how = "interrupted" if self._closing else "cancelled"
+                self._set_agent(cid, one, status=how, ended_at=now())
+
+    def _no_copy_lives(self: "AgentRunner", owner: str) -> None:
+        """An agent that outlives its answer whose own copy could not be made (`_working_copy`)
+        never writes in the project while nobody waits for it: with its answer still at work it
+        is no longer one that outlives it - waited for as before -; with its answer over it is
+        stopped before its first write, saying why."""
+        known = self._ctxs.get(owner)
+        if known is None or owner not in self._living.get(known.run_id, ()):
+            return
+        if known.run_id not in self._answer_over and (opener := self._living_later.get(owner)):
+            self._living[known.run_id].discard(owner)
+            self._answers_out.setdefault(opener[0], []).append(opener[1])
+            return
+        with self._factory() as session:
+            why = str((session.get_one(Agent, owner).copy or {}).get("state") or "failed")
+        said = NO_COPY_STOPPED.format(why=NO_COPY_WHY.get(why, why))
+        self._stopped_one[owner] = said
+        self._set_agent(known.cid, owner, error=said)
+        raise asyncio.CancelledError
 
     def _answer_lives(self: "AgentRunner", run_id: str) -> bool:
         """`_forget_turn`'s question: whether agents of the turn work on past its answer - then only
@@ -191,7 +255,8 @@ class LivingMixin:
             if kept:
                 self._later_work[run_id] = kept
         for one in ending:
-            one[3].cancel()
+            if one[1] not in self._stopped_one:  # (a stop of it under way stands: one card)
+                one[3].cancel()
         if ending:
             await self._stopped_later(ending)
 

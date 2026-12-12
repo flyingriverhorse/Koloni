@@ -2331,6 +2331,8 @@ class AgentRunner(
                 where = await self._copy_record(ctx, owner, made, left)
                 self._set_agent(self._ctxs[owner].cid, owner, copy={"state": state, **where})
         copy = self._copies[owner]
+        if copy is None:  # (one nobody waits for never writes in the project: `_outlives`)
+            self._no_copy_lives(owner)
         if owner != ctx.agent_id and ctx.agent_id not in self._below_in_copy:
             self._below_in_copy.add(ctx.agent_id)
             state = "parent"
@@ -8403,7 +8405,7 @@ class AgentRunner(
             return False
         run_id, name, future = asked
         # (Nothing is kept for a turn that is over: it would never be dropped.)
-        if value is not None and self.is_active(run_id):
+        if value is not None and (self.is_active(run_id) or self._living.get(run_id)):
             self._secrets_given.setdefault(run_id, {})[name] = value
             raw.read_again()
         future.set_result("reject" if value is None else "given")

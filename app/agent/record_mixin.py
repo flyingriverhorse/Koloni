@@ -8,6 +8,7 @@ import contextlib
 import json
 import logging
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -111,8 +112,9 @@ class RecordMixin:
                 .where(ToolCall.id.in_(only) if only is not None else true())
                 .order_by(ToolCall.seq)
             ).all()
-            if agent_id is None:  # (the run's: not one that outlives its answer, `_outlives`)
-                open_calls = [c for c in open_calls if not self._lives_on(c.agent_id or "")]
+            # (the run's: never what an agent that outlives its answer asked - `_outlives`)
+            spared = [] if agent_id else [a for a in self._ctxs if self._lives_on(a)]
+            open_calls = [c for c in open_calls if c.agent_id not in spared]
             asked = [c for c in open_calls if c.name in asks_open.QUESTIONS]
             answered = asks_open.heard(session, asked)  # (before their records change)
             for call in open_calls:
@@ -131,7 +133,7 @@ class RecordMixin:
         asks_open.let_go(cut_short)  # (a question's wait its CLI let go of ends with its call)
         if only is None or cut_short:
             self._interrupt_hanging(
-                run_id, cid, agent_id, cut_short, None if only is None else cut_short
+                run_id, cid, agent_id, cut_short, None if only is None else cut_short, spared
             )
 
     def _interrupt_hanging(
@@ -141,16 +143,20 @@ class RecordMixin:
         agent_id: str | None,
         cut_short: list[str],
         calls: list[str] | None,
+        spared: Sequence[str] = (),
     ) -> None:
         """`_interrupt_open_calls`: what hangs on the calls `calls` - else the run's, or its
-        agent's, all of it: its commands, cards, questions and discussion."""
+        agent's, all of it: its commands, cards, questions and discussion. Never what the agents
+        `spared` (those that outlive their answer) wait on: theirs until they end."""
 
         def of(model):
             if calls is not None:
                 return model.tool_call_id.in_(calls)
-            return model.agent_id == agent_id if agent_id else true()
+            if agent_id:
+                return model.agent_id == agent_id
+            return or_(model.agent_id.is_(None), model.agent_id.not_in(spared))
 
-        self.commands.close_open(run_id, cid, agent_id, calls)
+        self._close_commands(run_id, cid, agent_id, calls, spared)
         # A change still waiting for a decision dies with its run. One the user had said
         # yes to, whose agent never got its place, is not "rejected" - that is the user's
         # own no: it was never made ("discarded"), and when the yes was said stays.
@@ -161,6 +167,7 @@ class RecordMixin:
                 .where(of(FileChange))
             ).all()
             for change in waiting:
+                self._decided_closed(change.id)
                 change.status, change.decided_at = (
                     ("discarded", change.decided_at)
                     if change.status == "approved"
@@ -189,6 +196,7 @@ class RecordMixin:
                 .where(of(WebRequest))
             ).all()
             for asked in undecided:
+                self._decided_closed(asked.id)
                 if asked.status == "approved":
                     asked.status = "interrupted"
                 else:
@@ -210,7 +218,31 @@ class RecordMixin:
             payloads = [question_out(question) for question in unanswered]
         for payload in payloads:
             self.bus.emit(cid, run_id, "question.updated", payload)
-        self._interrupt_talks(run_id, cid, agent_id, calls)
+        self._interrupt_talks(run_id, cid, agent_id, calls, spared=spared)
+
+    def _close_commands(
+        self: "AgentRunner",
+        run_id: str,
+        cid: str,
+        agent_id: str | None,
+        calls: list[str] | None,
+        spared: Sequence[str],
+    ) -> None:
+        """`_interrupt_hanging`'s commands: the run's - each agent's but the `spared` ones' -,
+        its agent's, or these calls'."""
+        if not (spared and not agent_id and calls is None):
+            self.commands.close_open(run_id, cid, agent_id, calls)
+            return
+        with self._factory() as session:
+            mine = set(session.scalars(select(Agent.id).where(Agent.run_id == run_id)))
+        for one in mine - set(spared):
+            self.commands.close_open(run_id, cid, one)
+
+    def _decided_closed(self: "AgentRunner", card_id: str) -> None:
+        """A card closed on record is decided once: its waiter hears no, and no later yes reaches
+        it (`decide`)."""
+        if (waits := self._decisions.get(card_id)) is not None and not waits.done():
+            waits.set_result("reject")
 
     def _interrupt_talks(
         self: "AgentRunner",
@@ -219,6 +251,7 @@ class RecordMixin:
         agent_id: str | None,
         calls: list[str] | None = None,
         status: str = "cancelled",
+        spared: Sequence[str] = (),
     ) -> None:
         # And a discussion that was going on: the whole run's, the one this agent opened, or one
         # of these calls - cut off ("cancelled"), or broken by an error ("failed": `_discuss_cut`).
@@ -229,7 +262,11 @@ class RecordMixin:
             talks = session.scalars(
                 select(Discussion)
                 .where(Discussion.run_id == run_id, Discussion.status == "running")
-                .where(Discussion.agent_id == agent_id if agent_id else true())
+                .where(
+                    Discussion.agent_id == agent_id
+                    if agent_id
+                    else Discussion.agent_id.not_in(spared)
+                )
                 .where(Discussion.tool_call_id.in_(calls) if calls is not None else true())
             ).all()
             for talk in talks:

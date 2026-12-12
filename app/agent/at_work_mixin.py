@@ -433,7 +433,10 @@ class AtWorkMixin:
             found = session.scalar(
                 select(Agent.id)
                 .where(
-                    Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                    or_(
+                        Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                        Agent.id.in_(self._living_in(ctx.cid)),
+                    ),
                     Agent.depth > 0,
                     Agent.name == named,
                 )
@@ -470,6 +473,10 @@ class AtWorkMixin:
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
             cid = session.get_one(Run, agent.run_id).conversation_id if agent else ""
             opened = agent is not None and by is not None and _opened_by(session, agent, by)
+            # (or one of its chat that works on past its answer: any answer's Orchestrator stops it)
+            opened = opened or (
+                by is not None and by.depth == 0 and agent_id in self._living_in(by.cid)
+            )
         if agent is None:
             return STOP_NONE.format(name="that")
         mine = (
@@ -1057,9 +1064,10 @@ class AtWorkMixin:
             if status != "completed":
                 with contextlib.suppress(Exception):
                     self._interrupt_open_calls(run_id, cid, child_id)
-            if status not in AGENT_TERMINAL:
+            if status not in AGENT_TERMINAL:  # (the app closing under it: as recovery says it)
+                how = "interrupted" if self._closing else "cancelled"
                 with contextlib.suppress(Exception):
-                    self._set_agent(cid, child_id, status="cancelled", ended_at=now())
+                    self._set_agent(cid, child_id, status=how, ended_at=now())
 
     async def _cli_call(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
@@ -1394,7 +1402,7 @@ class AtWorkMixin:
             rows = session.scalars(
                 select(Agent)
                 .where(
-                    Agent.run_id.in_(chain),
+                    or_(Agent.run_id.in_(chain), Agent.id.in_(self._living_in(ctx.cid))),
                     Agent.depth > 0,
                     Agent.status.in_((*AT_WORK, "blocked")),
                 )
