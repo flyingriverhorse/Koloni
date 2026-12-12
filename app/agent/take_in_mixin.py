@@ -224,7 +224,12 @@ class TakeInMixin:
             return None
         # (A branch's agent that went on from its card ends on a card again, finished or not: its
         # held files and its worktree stay - `_waiting_back`.)
-        if copy.branch and (status == "completed" or owner.agent_id in self._given_back):
+        # (and one that outlived its answer, stopped: nobody else would show its branch)
+        if copy.branch and (
+            status == "completed"
+            or owner.agent_id in self._given_back
+            or self._lives_on(owner.agent_id)
+        ):
             return await self._branch_waits(owner, copy, ended, status == "completed")
         if status != "completed" or copy.branch:
             return None

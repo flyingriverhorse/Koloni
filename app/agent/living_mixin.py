@@ -63,6 +63,9 @@ class LivingMixin:
         self._run_ending: set[asyncio.Task] = set()
         # Each such agent -> its opener and the note of its end (`_no_copy_lives`).
         self._living_later: dict[str, tuple[str, asyncio.Future]] = {}
+        # The turns whose Orchestrator has given its last answer with such agents at work: it
+        # waits for none of them any more (`_no_copy_lives`), though its end is not over yet.
+        self._answer_closing: set[str] = set()
 
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
@@ -211,7 +214,8 @@ class LivingMixin:
         known = self._ctxs.get(owner)
         if known is None or owner not in self._living.get(known.run_id, ()):
             return
-        if known.run_id not in self._answer_over and (opener := self._living_later.get(owner)):
+        closing = known.run_id in self._answer_over or known.run_id in self._answer_closing
+        if not closing and (opener := self._living_later.get(owner)):
             self._living[known.run_id].discard(owner)
             self._answers_out.setdefault(opener[0], []).append(opener[1])
             return
@@ -511,6 +515,7 @@ class LivingMixin:
         for message_id in [m for m, of in self._notes.items() if of == run_id]:
             del self._notes[message_id]
         self._over.pop(run_id, None)
+        self._answer_closing.discard(run_id)
         return ended_later
 
 
