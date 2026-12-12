@@ -25,7 +25,6 @@ from app.api.deps import (
 )
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
-from app.api.stories import branch_of
 from app.api.teams import chat_rows
 from app.api.usage import over_budget
 from app.db.models import (
@@ -51,7 +50,6 @@ from app.db.models import (
     Question,
     Role,
     Run,
-    Story,
     ToolCall,
     Topic,
     WebRequest,
@@ -100,7 +98,6 @@ from app.shapes.serialize import (
 from app.shell.commands import rules_here, search_reason, web_rules_here
 from app.teams import candidates_chat
 from app.teams.roles import ALL_TOOLS, LEAD, tools_off
-from app.teams.team import quoted
 from app.todo import backlog, topics
 from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
@@ -674,7 +671,7 @@ def _forget_files(request: Request, session: Session, ids: list[str], kept: list
 
 def _kept_from_deleting(session: Session, conversation: Conversation) -> str | None:
     """Why a conversation is not deleted (not archived, a turn at work, changes still to take
-    in, Away jobs running, an open story's branch), or None."""
+    in, Away jobs running), or None."""
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
@@ -690,21 +687,6 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
         .limit(1)
     ):
         return "its jobs are being worked on while you're away: stop it first"
-    return _story_branch_here(session, conversation)
-
-
-def _story_branch_here(session: Session, conversation: Conversation) -> str | None:
-    """Why a chat holding an open story's branch is not deleted - its turns' records say
-    where the story's work is (`stories.branch_lead`), which Close the story goes on from."""
-    for story in session.scalars(
-        select(Story).where(Story.project_id == conversation.project_id, Story.closed_at.is_(None))
-    ):
-        found = branch_of(session, story.id)
-        if found is not None and found[0].conversation_id == conversation.id:
-            return (
-                f"it holds the work of the story {quoted(story.title)} on its branch {found[1]}: "
-                "close the story, or delete it, first"
-            )
     return None
 
 

@@ -5,8 +5,9 @@ project; deleting a goal or a story keeps what was under it, deleting the projec
 from datetime import datetime
 
 import pytest
+from sqlalchemy import select
 
-from app.db.models import BacklogTask, Story
+from app.db.models import Agent, BacklogTask, Run, Story
 from app.todo import backlog, stories
 from app.todo.stories import goal_progress, story_state
 from tests.test_backlog import ORIGIN, agent, setup
@@ -94,6 +95,28 @@ def test_a_goal_and_a_story_are_added_listed_and_linked(client, project_dir):
     assert (reopened.json()["state"], reopened.json()["title"]) == ("done?", "Login")
     renamed = client.patch(f"/api/goals/{goal['id']}", json={"title": "Sign-in holds"})
     assert renamed.status_code == 200 and renamed.json()["title"] == "Sign-in holds"
+
+
+def test_close_the_story_only_closes_it(client, project_dir):
+    """0.1.14: no story branch, no Close turn - a story an earlier version left on its branch (on
+    its Orchestrator's record) closes at once, no turn started; the branch stays in git, untouched."""
+    pid, (one,) = setup(client, project_dir, "one")
+    story_id = client.post(f"/api/projects/{pid}/stories", json={"title": "s"}).json()["id"]
+    client.patch(f"/api/backlog/{one}", json={"story_id": story_id, "status": "done"})
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, task_id=one, status="completed")
+        session.add(run)
+        session.flush()
+        run_id, held = run.id, {"on_branch": "koloni/s-abcd"}
+        session.add(
+            Agent(run_id=run.id, role_name="Lead", name="Lead", tools=[], depth=0, copy=held)
+        )
+        session.commit()
+    closed = client.patch(f"/api/stories/{story_id}", json={"closed": True})
+    assert closed.status_code == 200 and closed.json()["state"] == "done", closed.text
+    with client.app.state.session_factory() as session:
+        assert list(session.scalars(select(Run.id).where(Run.conversation_id == cid))) == [run_id]
 
 
 def test_only_the_apps_own_page_writes_them(client, project_dir):

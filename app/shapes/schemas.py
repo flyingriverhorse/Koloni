@@ -4184,10 +4184,8 @@ class BacklogTaskOut(Out):
     # (`backlog.not_in`):
     # read by the backlog's list only, false elsewhere.
     not_in: bool = False
-    # The tasks it waits for (until each is done), and why it is stuck (status blocked: a story's
-    # Close whose check failed) - `BacklogTask.flow`.
+    # The tasks it waits for (until each is done) - `BacklogTask.flow`.
     after: list[str] = []
-    stuck: str | None = None
     # Doing, its turn waiting for the user's word now (`backlog.waiting`): the list's only.
     waiting: bool = False
     # Proposed by the Scout at a turn's end (before 0.1.14), or by add_task with words that read

@@ -199,7 +199,7 @@ messages.
   an installed one (`venv`, `node_modules`, `site-packages`) is never judged by its name. In a
   `credentials` or `secrets` folder a config, data or text file is left out even where it is no
   secret (`secrets/README`, `k8s/secrets/deployment.yaml`), and so is a test's
-  `tests/fixtures/credentials.json`. A team's or a story's branch commits what its agents wrote under
+  `tests/fixtures/credentials.json`. A team's branch commits what its agents wrote under
   such a name: its merge stays on this machine. A file left out is never deleted.
 - A branch's worktree, and in a project with no git a copy, is in the project's own `.koloni/`
   ([where](../use/workspace.md#where-copies-and-worktrees-are)): a CLI started there reads your

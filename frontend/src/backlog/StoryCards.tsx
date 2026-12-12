@@ -173,7 +173,7 @@ function Facts({
   )
 }
 
-/** A story's own buttons: Continue in chat, Close story (or Open it again), and ⋯ for Rename and Delete.
+/** A story's own buttons: Open its chat, Close story (or Open it again), and ⋯ for Rename and Delete.
  *  `tasks`: all of its tasks, whatever a filter shows. */
 function StoryActs({
   story,
@@ -205,7 +205,7 @@ function StoryActs({
       )}
       {chat && (
         <button type="button" className="btn btn-small btn-primary" onClick={() => onOpenChat(chat)}>
-          Continue in chat
+          Open its chat
         </button>
       )}
       {closable(story, listed) && (
@@ -335,7 +335,7 @@ interface PanelProps {
 
 /**
  * A story opened (0.1.10), over To-do: its branch, chat and state; its notebook, each note with when and who wrote it;
- * Continue in chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
+ * Open its chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
  * Esc - not one inside a form, which is the form's - close it. What it lies over is inert while it is open; on a narrow
  * window it is a modal dialog over the page, its Tab going round within it.
  */

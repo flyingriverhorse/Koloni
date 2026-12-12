@@ -54,25 +54,6 @@ def task_turn(client, cid, task_id) -> str:
         )
 
 
-def dead_task_turn(client, cid, task_id) -> str:
-    """The turn of a task of no night (`Run.task_id`, `away_run_id` None) - nothing in the app
-    makes one since 0.1.14; only the tests of that dead path (a task's or a story's branch) use it,
-    and go with it. The run's id."""
-    state = client.app.state
-    with state.session_factory() as session:
-        task = session.get_one(BacklogTask, task_id)
-        task.status, task.conversation_id = "doing", cid
-        notes = stories.brief(session, task, None, True)
-        return backlog.say(
-            session,
-            session.get_one(models.Conversation, cid),
-            backlog.first_message(task, notes=notes),
-            state.bus,
-            lambda run_id: client.portal.call(lambda: [state.runner.start(run_id)]),
-            task_id=task.id,
-        )
-
-
 def night_task(client, pid, task_id) -> None:
     """The task as a job of an earlier night, over now: ☾ Away's Try again works such a task in
     its chat, and only such a task's turn moves it as it ends (`backlog.turn_ended`)."""
@@ -85,10 +66,10 @@ def night_task(client, pid, task_id) -> None:
         session.commit()
 
 
-def run_todo(client, pid, mode=None, turn=None) -> dict:
+def run_todo(client, pid, mode=None) -> dict:
     """Each task to do - not one waiting for your OK, nor a night's - gets a turn in a new chat of
-    its own (`turn`: `task_turn` where None); at `mode` where given, else at the level `full_auto`
-    set for the client. The first's task id and chat."""
+    its own (`task_turn`); at `mode` where given, else at the level `full_auto` set for the client.
+    The first's task id and chat."""
     mode = mode or getattr(client, "todo_mode", None)
     first = {"task_id": None, "conversation_id": None}
     for one in client.get(f"/api/projects/{pid}/backlog").json():
@@ -101,7 +82,7 @@ def run_todo(client, pid, mode=None, turn=None) -> dict:
                 f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=ORIGIN
             )
             assert changed.status_code == 200, changed.text
-        (turn or task_turn)(client, cid, one["id"])
+        task_turn(client, cid, one["id"])
         if first["task_id"] is None:
             first = {"task_id": one["id"], "conversation_id": cid}
     return first

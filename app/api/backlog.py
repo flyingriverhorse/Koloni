@@ -230,8 +230,6 @@ async def change_task(
             backlog.wait_for(session, task, after)
         except backlog.Refused as exc:
             raise HTTPException(422, str(exc)) from None
-    if changes.get("status", task.status) != task.status:
-        backlog.set_flow(task, stuck=None)  # (the user's word on it now)
     if "status" in changes:  # (an agent's done the user sets again - Done - is theirs: confirmed)
         task.po = {key: value for key, value in (task.po or {}).items() if key != "done"} or None
     for field, value in changes.items():

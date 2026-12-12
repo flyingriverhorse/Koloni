@@ -615,7 +615,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """The message a card of KOLONİ's own run goes under (`_run_in_copy`): its agent's spawn
         call's. The Lead has none - its own copy, a recipe's at Ready for you - nor has a call
         whose row is gone: the command is not run, never unasked (`_GateRefused`); the card that
-        follows says so (`_card_said`), or Close the story (`story_red`)."""
+        follows says so (`_card_said`)."""
         with self._factory() as session:
             call = session.get(ToolCall, call_id) if call_id else None
             if call is not None:

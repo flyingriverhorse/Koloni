@@ -1591,9 +1591,8 @@ class BacklogTask(Base):
     away_why: Mapped[str | None] = mapped_column(Text, default=None)
     # ☾ Away: the chat an agent proposed it in - ticked there in the Away panel. None: the user's.
     proposed_in: Mapped[str | None] = mapped_column(String(32), default=None)
-    # {"after": the ids of the tasks it waits for (the user's); "stuck": why it is blocked, kept
-    # from before 0.1.14}. Replaced whole (`backlog.set_flow`): a JSON field changed in place is
-    # not seen.
+    # {"after": the ids of the tasks it waits for (the user's)}. Replaced whole
+    # (`backlog.set_flow`): a JSON field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Proposed by the Scout at a turn's end (before 0.1.14; add_task's words that read like orders
     # write {"chat", "injection"}): {"chat": the conversation, "why": the words of the turn's
@@ -1613,11 +1612,6 @@ class BacklogTask(Base):
     def after(self) -> list[str]:
         """The ids of the tasks it waits for (`flow["after"]`); [] for none."""
         return (self.flow or {}).get("after") or []
-
-    @property
-    def stuck(self) -> str | None:
-        """Why it is blocked (`flow["stuck"]`); None: it is not."""
-        return (self.flow or {}).get("stuck")
 
 
 class Goal(Base):

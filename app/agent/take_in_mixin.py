@@ -82,9 +82,8 @@ HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked and cut)
-# Turns whose way in is not this slice's (`_takes_in`): ☾ Away jobs, To-do and story turns, an
-# Orchestrator on a branch of its own.
-NOT_HERE = ("_away_jobs", "_todo_turns", "_branch_runs", "_story_runs", "_closes_story")
+# Turns whose way in is not this slice's (`_takes_in`): ☾ Away jobs and their Try again.
+NOT_HERE = ("_away_jobs", "_todo_turns")
 
 
 class TakeInMixin:

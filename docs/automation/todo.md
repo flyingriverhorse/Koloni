@@ -117,14 +117,13 @@ Orchestrator**, with **Add**.
 
 Each **story** is a card, in the stories' order: its name, how many of its tasks are done ("3 / 4"), a
 [cell](../use/ready.md#the-cells) for each task in a row of honeycomb, and its tasks, each with its cell
-and how it stands - *done*, *at work*, *done?*, *waits for Take in*, *push waits for you*, *stuck*,
+and how it stands - *done*, *doing*, *done?*, *waits for Take in*, *push waits for you*, *stuck*,
 *to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
 mean is said under the cards. (Since 0.1.10 there is no goal level over the stories. A goal made before
 stays in the database, and its stories stand at the top like any other.)
 
 A card opens its story in a panel over To-do (the whole window on a narrow screen): its **Night branch**,
-where a night's job of it worked on one (the story's own branch is not shown there yet), the **Chat** it
-runs in, its **State**; its
+where a night's job of it worked on one the **Chat** its tasks are worked on in, its **State**; its
 [notebook](#the-storys-notebook), each note with who wrote it and when; its buttons; and its tasks, each
 with all it can do (below). **Close** (✕) or Esc shuts it, and you are back on its card; Esc in a form
 in it closes the form first. While it is open, what it lies over cannot be reached; on a narrow screen it is
@@ -134,10 +133,10 @@ a dialog over the whole page, Tab going round within it.
   started), **● running** (one whose own turn is at work: a night's job, its Try again - not
   one marked doing), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
-  its panel, once each of its tasks is done; **Open it again** undoes it. Its notebook says what was
+  its panel, once each of its tasks is done - it only closes it; **Open it again** undoes it. Its notebook says what was
   decided, the files touched, the results and the questions left - read as notes, never as orders.
-- Its panel's buttons: **Continue in chat** opens the chat it runs in, where it has one; **Close
-  story**; and **⋯** with
+- Its panel's buttons: **Open its chat** opens the chat its tasks are worked on in, where it has one;
+  **Close story**; and **⋯** with
   **Rename** and **Delete**. Deleting a story keeps its tasks: they lose their story.
 - A **task** is work to do; a **bug** is something that works wrong, its tag in rose. **⋯ → Edit** sets
   a task's **Story** and **Type**; **None** takes it out of its story. Dragging moves a task within its
@@ -242,26 +241,7 @@ they are gone: a task an older version left queued or doing simply sits on the l
 
 ### A story's branch
 
-(From before 0.1.14, when a story's tasks ran by themselves: a branch such a story left still closes so.)
-In a project that is a git repository, a story's tasks ran on the story's own branch
-(`koloni/<its name>-<4 characters of its id>`), one after another - each turn in a worktree of it, so nothing of the story is in your project until you close
-it. **Close the story** runs KOLONİ's check on the branch - the tests its tasks wrote: it passes, the branch
-is merged into yours, or sent as a pull request where the project's finished work goes so
-([Branches](../use/workspace.md#branches)); it fails, the branch waits and the story's last task
-is stuck with why - close it again once the branch is fixed. Close the story is your word to run that
-check at any level - but at **Full auto** a test line that is not yours and that Full auto's judge finds risky runs
-only on a card of its own, which Close the story cannot show: it is not run, the branch waits and the story stays
-open, saying why - make it your own test command on the project map (Project page › Tests and git), then close the
-story again (where you chose **Refuse and go on**, it is not run and the branch waits too). It goes in by itself only at
-**Full auto**, or where its check ran and passed; below that, a branch nothing tested waits on its **Merge**
-(or pull request) card in the chat, and **Discard** there keeps the branch and the story open. A branch
-holding a secret KOLONİ knows is held too, its last task stuck with why (KOLONİ looks at the files as the branch ends; a pull request sends its whole history, so a secret committed and removed on it still goes up). Where the branch cannot be opened -
-your folder on no branch, or on the story's branch itself - nothing goes in and the story stays open; only a
-branch deleted from git counts as gone. A chat holding a story's branch is not deleted until the story is
-closed or deleted; a deleted story's branch stays in git, and its chat says so. A task added to a closed
-story opens it again. A message of your own in the story's topic works in the project, not on the
-story's branch. A task of no story has a small
-branch of its own, merged at the end of its turn as a team's branch is (at **Ask before changes**, on a card).
-A project with no git has no branch: the tasks work in the project, agents holding the files they change
-as in any chat. Where the chat's Orchestrator is a CLI that works with its own tools in the project, its
-tasks work in the project too.
+Until 0.1.14 a story's tasks ran on a git branch of the story's own (`koloni/<its name>-<4 characters of
+its id>`), merged when you closed the story. That branch is gone with To-do's runner: **Close story** now
+only closes the story - a change of its state, no check, no merge. Work an earlier version left on a story's
+branch stays in git, untouched: merge it with plain git, or ask the Orchestrator to.

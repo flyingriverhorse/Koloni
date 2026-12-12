@@ -15,7 +15,7 @@ from app.db.models import Agent, BoardPost, FileChange, Recipe
 from app.teams import evolve
 from app.teams.board import FOR_TEAM
 from tests.conftest import Gate
-from tests.test_backlog import dead_task_turn, setup
+from tests.test_backlog import setup, task_turn
 from tests.test_backlog_auto import worked
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -24,12 +24,12 @@ from tests.test_handoff import brief_of
 from tests.test_notebook_teams_scenarios import two_teams
 from tests.test_parallel import until
 from tests.test_recipe_branches import spawns
-from tests.test_recipe_evolve_scenarios import MEASURE, ONE, SCRIPT, TWO, scripts, started
+from tests.test_recipe_evolve_scenarios import MEASURE, ONE, SCRIPT, scripts, started
 from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import spawn, step
-from tests.test_take_in_scenarios import needs_git, repository
+from tests.test_take_in_scenarios import repository
 from tests.test_topic_scenarios import turn
 from tests.test_topics import db
 
@@ -65,7 +65,7 @@ def todo_turn(client, folder, measure=None):
         headers=OWN,
     )
     assert changed.status_code == 200, changed.text
-    dead_task_turn(client, cid, task)
+    task_turn(client, cid, task)
     return cid, pid
 
 
@@ -84,23 +84,6 @@ def git_folder(project_dir, monkeypatch):
     (project_dir / "readme.txt").write_text("a project\n", encoding="utf-8")
     repository(project_dir)
     return project_dir
-
-
-@needs_git
-def test_a_candidates_step_is_refused_on_a_branch_turn(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """A To-do task's turn in a git project works on a branch of its own (`_turn_on_branch`):
-    candidates each need a copy seeded from the recipe's, so the step is refused there, with why -
-    no Coder opened, nothing written."""
-    client, _model = make_client({"Lead": [TWO, text("could not")], **scripts("x\n", "ab\n")})
-    cid, pid = todo_turn(client, git_folder(project_dir, monkeypatch))
-    todo_ended(client, wait_run, pid)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert said and all(REFUSED in one for one in said), said
-    assert not [a for a in snap["agents"] if a["name"].startswith("Coder")]
-    assert not (project_dir / "a.py").exists()
 
 
 def test_a_candidates_step_in_a_todo_task_s_turn_with_no_git_runs_as_in_a_chat(

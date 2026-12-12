@@ -728,8 +728,8 @@ test('a story opened: its facts, its notebook with when and who, its tasks with 
   // Its notebook, in the panel: each note with its kind, its words, who wrote it and when.
   const book = within(panel).getByRole('region', { name: "The job's notebook" })
   expect(within(book).getAllByRole('listitem')[0]).toHaveTextContent(/^Decision a · Orchestrator · /)
-  // Its chat: Continue in chat.
-  await userEvent.click(within(panel).getByRole('button', { name: 'Continue in chat' }))
+  // Its chat: Open its chat.
+  await userEvent.click(within(panel).getByRole('button', { name: 'Open its chat' }))
   expect(props.onOpen).toHaveBeenCalledWith('c1')
   // Its task, as To-do's row: its tick, its chat, ⋯.
   expect(within(panel).getByRole('listitem', { name: 'E-posta gönderimi' })).toBeVisible()
@@ -903,7 +903,7 @@ test('under a filter, the card of no story counts only its own tasks, and a pane
   const panel = await open('Şifre sıfırlama')
   // (Its done task is filtered out of the card; its facts and its chat are still the story's.)
   expect(panel).toHaveTextContent('1 of 2 tasks done')
-  expect(within(panel).getByRole('button', { name: 'Continue in chat' })).toBeVisible()
+  expect(within(panel).getByRole('button', { name: 'Open its chat' })).toBeVisible()
 })
 
 test('a card is named by its story and count, and described by its tasks, each with its word; the legend is said once', async () => {

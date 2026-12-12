@@ -15,7 +15,6 @@ from sqlalchemy import case, func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    Agent,
     BacklogTask,
     Conversation,
     FileChange,
@@ -781,8 +780,8 @@ def brief(session: Session, task: BacklogTask, pass_env: str | None, first: bool
 
 def summary_lines(session: Session, story: Story, but: str, pass_env: str | None = None) -> str:
     """KOLONİ's own short record of the story so far, made with no model: how each task of it
-    that ran stands (not `but`, the one at hand) - done, done?, stuck and why, back on the
-    list - and the files its turns changed in the project (ten at most); "" while none ran."""
+    that ran stands (not `but`, the one at hand) - done, done?, stuck, back on the list - and the
+    files its turns changed in the project (ten at most); "" while none ran."""
     tasks = [task for task in tasks_of(session, story.id) if task.id != but]
     ran = set(session.scalars(select(Run.task_id).where(Run.task_id.in_([t.id for t in tasks]))))
     said = []
@@ -791,8 +790,7 @@ def summary_lines(session: Session, story: Story, but: str, pass_env: str | None
         how = HOW_TASK.get(task.status) or ("back on the list" if back else None)
         if how is None or injection.scan(task.title):
             continue
-        why = _said(task.stuck, pass_env) if task.status == "blocked" else None
-        said.append(f"{quoted(task.title)} - {how}" + (f": {quoted(why)}" if why else ""))
+        said.append(f"{quoted(task.title)} - {how}")
     if not said:
         return ""
     paths = session.scalars(
@@ -848,43 +846,3 @@ def for_lead(session: Session, run: Run) -> str:
         project = session.get_one(Project, book.project_id)
         told.append(notebook_text(book, project.pass_env, run.started_at))
     return "\n\n".join(filter(None, told))
-
-
-# On an Orchestrator's record (`Agent.copy`): its branch went in, or was turned down, at Close the
-# story - no later turn goes on from it (`branch_lead`).
-BRANCH_GONE = "branch_gone"
-
-
-def branch_lead(
-    session: Session, story_id: str | None = None, task_id: str | None = None
-) -> str | None:
-    """The Orchestrator of the latest turn of the story's tasks (or of one task of no story) that
-    left its work on a git branch (its record's `on_branch`, or `left_on` where it could not open
-    it again) still there: the one the next turn goes on from (`AgentRunner._branch_again`).
-    None: no branch yet, or its last went in or was turned down at Close the story."""
-    runs = select(Run.id).join(BacklogTask, BacklogTask.id == Run.task_id)
-    if story_id is not None:
-        runs = _its_projects(runs.where(BacklogTask.story_id == story_id))
-    else:
-        runs = runs.where(BacklogTask.id == task_id)
-    for agent_id, copy in session.execute(
-        select(Agent.id, Agent.copy)
-        .where(Agent.run_id.in_(runs), Agent.depth == 0)
-        .order_by(Agent.created_at.desc(), literal_column("agents.rowid").desc())
-    ):
-        held = copy or {}
-        if held.get(BRANCH_GONE):
-            return None
-        if held.get("on_branch") or held.get("left_on"):
-            return agent_id
-    return None
-
-
-def last_task(session: Session, story_id: str) -> BacklogTask | None:
-    """The story's task whose turn ran last."""
-    query = select(BacklogTask).join(Run, Run.task_id == BacklogTask.id)
-    return session.scalar(
-        _its_projects(query.where(BacklogTask.story_id == story_id))
-        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
-        .limit(1)
-    )

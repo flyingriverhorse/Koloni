@@ -709,7 +709,6 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
                 f"Done when: {quoted(task.criteria) if task.criteria else 'none'}",
                 f"Its conversation: {task.conversation_id or 'none yet'}",
                 f"Waits for the tasks: {', '.join(task.after) or 'none'}",
-                *([f"Stuck: {quoted(task.stuck)}"] if task.stuck else []),
                 f"Assessment: {quoted(task.assessment) if task.assessment else 'none'}",
                 *([f"Done by {done['by']}: {quoted(done['evidence'])}"] if done else []),
                 "A change waiting for the user: "

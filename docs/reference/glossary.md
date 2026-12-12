@@ -251,8 +251,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
-  only when you close it. It has a short notebook, given to each of its turns as data, and its tasks go
-  on in one topic of a chat. A **bug** is a task about something that works wrong. See
+  only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
+  given to a night's job of it as data. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
@@ -285,7 +285,7 @@ KOLONİ's own words, as they appear on screen.
 **To-do**
 : A project's tasks, in your order, on the Work page's To-do tab: stories hold tasks and bugs. Nothing on it
   starts by itself: you tell the Orchestrator in a chat which tasks to work on, and it marks the one it
-  works on **doing**. The Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See [To-do](../automation/todo.md).
+  works on **doing** - a label, which starts and holds nothing. The Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See [To-do](../automation/todo.md).
 
 **Topic**
 : The turns of a chat that go on with one piece of work. The Orchestrator is sent its own topic's

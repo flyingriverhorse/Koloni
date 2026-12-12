@@ -5328,8 +5328,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Story
-         * @description Delete a story; its tasks stay, with no story. Its git branch is not deleted with it: the
-         *     chat it is in is told, for git to merge or drop.
+         * @description Delete a story; its tasks stay, with no story.
          */
         delete: operations["delete_story_api_stories__story_id__delete"];
         options?: never;
@@ -5338,10 +5337,8 @@ export interface paths {
          * Change Story
          * @description Change a story: its title, goal (null takes it out of its goal), position, or close and
          *     reopen it. 422 for a title nobody can see or one another story of the project has, or
-         *     another project's goal. A story is closed only once each of its tasks is done (409); where
-         *     its work waits on a git branch, closing it starts a turn in that branch's chat that merges
-         *     the branch or opens a pull request (409 while that chat is at work), and the story is done
-         *     once that went in.
+         *     another project's goal. A story is closed only once each of its tasks is done (409): a change
+         *     of its state, no more (work an earlier version left on a story's branch stays in git).
          */
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
@@ -6696,8 +6693,6 @@ export interface components {
             story_id?: string | null;
             /** Story Title */
             story_title?: string | null;
-            /** Stuck */
-            stuck?: string | null;
             /** Title */
             title: string;
             /**

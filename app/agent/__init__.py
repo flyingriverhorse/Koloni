@@ -37,7 +37,7 @@ What is here, by module (what other code takes from them is importable from `app
     `stronger_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
   - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
     `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
-    `story_branch_mixin`: a To-do task's branch; `away_branch_mixin` (in `away_mixin`): a job's.
+    `story_branch_mixin`: a branch kept or dropped; `away_branch_mixin` (in `away_mixin`): a job's.
 
 A test that patches a module-level name patches the module whose code reads it.
 """
@@ -243,13 +243,7 @@ from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
 from app.agent.spawn_mixin import _said_from_here as _said_from_here
-from app.agent.story_branch_mixin import (
-    STORY_BRANCH,
-    STORY_SECRET,
-    STORY_TURNED_DOWN,
-    StoryBranchMixin,
-    story_red,
-)
+from app.agent.story_branch_mixin import StoryBranchMixin
 from app.agent.stronger_mixin import NOT_TAKEN_KEPT, StrongerMixin, held_said
 from app.agent.summary import COMPACT_FLAG as COMPACT_FLAG
 from app.agent.summary import STATE as STATE
@@ -960,10 +954,6 @@ class _LeadTurn:
     provider: Provider = field(init=False)
     strongest: tuple[Entry, str] | None = field(init=False)
     model: ModelClient = field(init=False)
-    # The git branch a To-do task's turn works on - its story's (`story_id`) or its own:
-    # the name and the id it is named by (`git.task_branch`).
-    on_branch: tuple[str, str] | None = field(init=False)
-    story_id: str | None = field(init=False)
     # The sub-agents CLI openers did not wait for, stopped before its copies go (`_saved`).
     later: list[tuple] = field(default_factory=list)
 
@@ -1343,15 +1333,6 @@ class AgentRunner(
         self._on_branch: dict[str, str] = {}
         self._left_on: dict[str, dict] = {}
         self._no_branch: dict[str, str] = {}
-        # ... and run id -> its Lead, where the whole turn works in the Lead's branch copy (a To-do
-        # task's turn, `_turn_on_branch`); run id -> its story, where that branch is the story's
-        # (kept at its end); run id -> the story it closes (`close_story`, no model's step), and
-        # what came of it - its branch went in, or why its check did not pass.
-        self._branch_runs: dict[str, str] = {}
-        self._story_runs: dict[str, str] = {}
-        self._closes_story: dict[str, str] = {}
-        self._went_in: set[str] = set()
-        self._closed_red: dict[str, str] = {}
         self._merging_in: dict[str, asyncio.Lock] = {}
         # owner -> its project's key and what went into the project while its copy is being made
         # (`_into_copies`): brought into the copy once it is (`_working_copy`).
@@ -1727,7 +1708,6 @@ class AgentRunner(
         t = _LeadTurn()
         try:
             ctx, cid = self._lead_turn(run_id, t)
-            await self._turn_on_branch(run_id, t, ctx)
             if t.job:
                 self._away_jobs[run_id] = ctx.agent_id
                 self._arm_deadline(run_id, cid)
@@ -1746,8 +1726,6 @@ class AgentRunner(
                 and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
             ):
                 status, error = "failed", NO_PLAN_ON.format(provider=t.provider.name)
-            elif run_id in self._closes_story:
-                status, error = await self._close_story(ctx)
             else:
                 status, error = await self._attempt(ctx, again=_sends_again(t))
             # (Before its copies go; a Stop meanwhile ends the turn as stopped.)
@@ -1878,7 +1856,6 @@ class AgentRunner(
             before = topics.previous_lead(session, run)
             self._forget_other_topics(run)  # (Copilot's and Codex's of other topics)
             lead_effort = conversation.lead_effort
-            t.story_id, t.on_branch = self._branch_of(session, run)
         ctx = self._open_agent(
             run_id,
             cid,
@@ -1954,7 +1931,7 @@ class AgentRunner(
                 if said := self._teams_not_opened(ctx):
                     self._koloni_line(cid, run_id, said)
         await to_its_end(self._away_branch_end(ctx, status))  # (a job's, before it is kept)
-        own = run_id in self._branch_runs or run_id in self._resumed  # (the Lead's own copy)
+        own = run_id in self._resumed  # (the Lead's own copy)
         if own and run_id in self._held_back:  # (never merged, nor taken in)
             self._set_aside(
                 ctx.agent_id,
@@ -2025,8 +2002,8 @@ class AgentRunner(
         the agents it works for that works in one (in a recipe, the turn's lead, in whose name the
         recipe's copy is kept). None for an agent that works in
         the project: the lead, and a CLI with tools of its own that is not started in a copy
-        (`only_in_project`). In a turn on a branch of its own (`_branch_runs`), in a job while
-        the user is away and in a turn Fix it started on kept work, every agent's is its lead:
+        (`only_in_project`). In a job while the user is away and in a turn Fix it started on kept
+        work, every agent's is its lead:
         the lead's one copy. A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
@@ -2037,8 +2014,6 @@ class AgentRunner(
             if above.agent_id in self._candidates:
                 return above.agent_id
             above = self._ctxs.get(above.parent_id or "")
-        if ctx.run_id in self._branch_runs:
-            return self._branch_runs[ctx.run_id]
         if ctx.run_id in self._away_jobs:  # (its recipe's copy is its lead's too)
             return self._away_jobs[ctx.run_id]
         if ctx.run_id in self._resumed:  # (Fix it goes on in the kept work's copy)
@@ -2163,8 +2138,6 @@ class AgentRunner(
         there need them."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
-        if ctx.run_id in self._branch_runs:
-            return "this whole turn is on a branch of its own already: leave on_branch out"
         if ctx.run_id in self._away_jobs:
             return "on_branch is not for a job while the user is away: it has a copy of its own"
         if self._in_a_recipe(ctx):
@@ -3249,31 +3222,27 @@ class AgentRunner(
     async def _merge_branch(  # noqa: C901
         self, ctx: Ctx, copy: copies.Copy, status: str, ended: Callable[[], None]
     ) -> str:
-        """A line's work on a git branch of its own goes into the project's branch: committed on
-        it (`_commit_line`; refused: kept as a kept copy, taken in file by file), the copy's own
-        tests run in its worktree by each line's rule (`_check`) - at Close the story, those its
-        tasks wrote on the branch, on the user's word - and the branch squash-merged
-        (`git.merge_branch`). What the opener is told: `branch_went_in`. Nothing to merge:
-        the branch goes. Not finished, or the Orchestrator's branch of a story's task that does not
-        close it: left committed on the branch (`_branch_kept`; deleted, but at Close the story,
-        where it holds a secret given this turn). Merged by itself only at Full auto where the check
-        lets it (`_check_lets`), or at Close the story where its check ran and passed - and only
-        where nothing clashes, nothing of the user's is in the way, nothing blocks (`_branch_look`'s
-        note, a squash left half way, a secret KOLONİ knows in what it would bring: never merged)
-        and nothing asks: which way finished work goes is not chosen yet (the project's first
-        finished branch with a GitHub remote, at every level), the project moved off what the branch
-        was made from, a file git reads as its own or that is no file, a change over what the user
-        had not committed when it began, a file that waits as at Take in. Else a "Merge into" card,
-        where Merge does nothing while anything clashes, is in the way or blocks. At Close the story
-        a check that does not let it, a secret or a turned-down card keeps the branch. Where a
-        sub-agent's branch that goes by merge clashes, an agent of the line may put the files
-        together (`_resolve`): on the card's "Let an agent resolve the conflicts", once by itself at
-        Full auto where the check lets it and nothing blocks or asks; what it made comes back on the
-        card. Where finished work goes as a pull request (`finish_way`), one is opened instead
-        (`_pull_request`), never merged here: held where git could not look, it cannot be opened or
-        holds a secret KOLONİ knows; on a click where a merge would ask, a file is named as a
-        secret, `_pr_asks` says, or git's config moved this turn. The worktree goes after, and the
-        branch where merged, sent as a pull request or turned down - unless the user kept it."""
+        """A line's work on a git branch of its own goes into the project's branch: committed on it
+        (`_commit_line`; refused: kept as a kept copy, taken in file by file), the copy's own tests
+        run in its worktree by each line's rule (`_check`) - and the branch squash-merged
+        (`git.merge_branch`). What the opener is told: `branch_went_in`. Nothing to merge: the
+        branch goes. Not finished: left committed on the branch (`_branch_kept`; deleted where it
+        holds a secret given this turn). Merged by itself only at Full auto where the check lets it
+        (`_check_lets`) - and only where nothing clashes, nothing of the user's is in the way,
+        nothing blocks (`_branch_look`'s note, a squash left half way, a secret KOLONİ knows in what
+        it would bring: never merged) and nothing asks: which way finished work goes is not chosen
+        yet (the project's first finished branch with a GitHub remote, at every level), the project
+        moved off what the branch was made from, a file git reads as its own or that is no file, a
+        change over what the user had not committed when it began, a file that waits as at Take in.
+        Else a "Merge into" card, where Merge does nothing while anything clashes, is in the way or
+        blocks. Where a sub-agent's branch that goes by merge clashes, an agent of the line may put
+        the files together (`_resolve`): on the card's "Let an agent resolve the conflicts", once by
+        itself at Full auto where the check lets it and nothing blocks or asks; what it made comes
+        back on the card. Where finished work goes as a pull request (`finish_way`), one is opened
+        instead (`_pull_request`), never merged here: held where git could not look, it cannot be
+        opened or holds a secret KOLONİ knows; on a click where a merge would ask, a file is named
+        as a secret, `_pr_asks` says, or git's config moved this turn. The worktree goes after, and
+        the branch where merged, sent as a pull request or turned down - unless the user kept it."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
         first = self._first_line(ctx, copy)
         try:
@@ -3287,39 +3256,19 @@ class AgentRunner(
             # Nothing to merge: the branch goes with its worktree - with what its agents
             # committed and took back, which nothing merged keeps.
             self._drop_copy(ctx.agent_id, "merged")
-            self._went_in.add(ctx.run_id)
             return ""
-        closing = ctx.run_id in self._closes_story
-        kept = (
-            BRANCH_NOT_FINISHED
-            if status != "completed"
-            else STORY_BRANCH
-            if ctx.run_id in self._story_runs and not closing and not ctx.depth
-            else None
-        )
-        if kept:
-            return await self._branch_kept(ctx, copy, look, kept)
+        if status != "completed":
+            return await self._branch_kept(ctx, copy, look, BRANCH_NOT_FINISHED)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
-        # (At Close the story: the tests its tasks wrote on the branch - committed there by the
-        # turns before, none of them this turn's own change.)
-        owns, check = await self._own_check(ctx, copy, list(look["files"]) if closing else None)
-        # (Close the story is the user's word to run its check, at any level; else it runs by the
-        # one rule a test line runs by - `_own_tests_run`.)
-        if closing or check and owns:
-            await self._check(ctx, copy, {}, check or {}, {}, None, owns, leave=closing)
-            if check:
-                check["checked"] = None  # (of the branch's commit, which does not move)
-        if closing and not _check_lets(check):
-            red = story_red(check)  # (or that it could not run: no card at Close the story)
-            self._closed_red[ctx.run_id] = red
-            return await self._branch_kept(ctx, copy, look, red)
-        # (Close the story below Full auto: unasked only where its check ran and passed - else
-        # the card asks, as a chat's branch at that level does.)
-        passed = closing and bool(check) and (check or {}).get("state") == "passed"
+        owns, check = await self._own_check(ctx, copy)
+        # (It runs by the one rule a test line runs by - `_own_tests_run`.)
+        if check and owns:
+            await self._check(ctx, copy, {}, check, {}, None, owns)
+            check["checked"] = None  # (of the branch's commit, which does not move)
         lets = mode == "full_auto" and _check_lets(check)
-        decision = "approve" if lets or passed else ""
+        decision = "approve" if lets else ""
         merge_id, said, tried, failed = None, {}, False, None
         # (A pull request's branch pushed already, for a `gh pr create` that failed after it; and
         # git's config and the branch's tip as the card last showed them.)
@@ -3377,11 +3326,6 @@ class AgentRunner(
                     if merged
                     else []
                 )
-                if closing and secret:  # (held, the story's last task stuck; never dropped)
-                    held_why = self._closed_red[ctx.run_id] = STORY_SECRET.format(
-                        files=_few(secret)
-                    )
-                    return await self._branch_kept(ctx, copy, look, held_why)
                 blocked, noted, asks_too, said_too = self._merge_asks(
                     copy, look, files, secret, project_id
                 )
@@ -3451,7 +3395,6 @@ class AgentRunner(
                         self._into_copies(copy.project, look["files"], copy)
                         act = "merged"
             if act == "merged":  # (what is left needs no way in: a Stop lands after it)
-                self._went_in.add(ctx.run_id)
                 return await to_its_end(
                     self._branch_went_in(
                         ctx, copy, merge_id, files, check, state, said, look, said_line, sha  # pyrefly: ignore[unbound-name]  # (both set where act is "merged")
@@ -3478,7 +3421,6 @@ class AgentRunner(
                     # shortcut: its change records say "merged" - gone to a pull request, not
                     # into the project; give them a state of their own if users are misled.
                     self._drop_copy(ctx.agent_id, "merged")
-                    self._went_in.add(ctx.run_id)
                     return PR_OPENED.format(name=ctx.name, branch=branch, url=opened["url"])
             if act == "resolve":
                 ended()
@@ -3508,8 +3450,6 @@ class AgentRunner(
                     said.pop("way", None)  # (a way only from a card that asked it: never a push)
                 if decision == "reject":
                     self._record_merge(ctx, merge_id, "rejected", files, check, state)
-                    if closing:  # (its branch stays, the story open: Close again, or delete it)
-                        return await self._branch_kept(ctx, copy, look, STORY_TURNED_DOWN)
                     self._drop_copy(ctx.agent_id, "rejected")
                     return (
                         f"{ctx.name}'s changes on branch {branch} were not merged: {TURNED_DOWN}."
@@ -4311,7 +4251,6 @@ class AgentRunner(
         copy: copies.Copy,
         owns: list[proof_related.Own],
         call_id: str,
-        leave: bool,
     ) -> tuple[int | None, str, str, list[str]]:
         """`_check`'s runs, each part's own tests in turn in its folder - the first that fails
         ends them: its exit code (None: no end), all they printed, what the last said, and the
@@ -4321,22 +4260,21 @@ class AgentRunner(
         lines, and a line not theirs where `_runs_unasked` says (the chat they went away from:
         ordinary work), run; at Full auto the judge's card or "refuse" holds one; below it a line
         not theirs asks on its card (`CHECK_ON_CARD`); what asks at every level asks on a card
-        (`_run_in_copy`), but with `leave` (Close the story) only the judge's card holds one. Held
-        so: `_GateRefused` ("not_run", why). No job's Take in runs while its night does
-        (`_into_project`)."""
+        (`_run_in_copy`). Held so: `_GateRefused` ("not_run", why). No job's Take in runs while its
+        night does (`_into_project`)."""
         code, output, said, empty = 0, "", "", []
         with self._factory() as session:
             full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
         for one in owns:
             run = one.run
             judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
-            held = "" if leave or full or self._runs_unasked(ctx, one.part) else CHECK_ON_CARD
+            held = "" if full or self._runs_unasked(ctx, one.part) else CHECK_ON_CARD
             ran, out, said, ended = await self._run_in_copy(
                 ctx,
                 copy.workspace(),
                 run.command,
                 call_id,
-                gated="run" if leave and not judged[0] else "ask",  # (the judge's card holds)
+                gated="ask",
                 cwd=run.cwd,
                 judged=(judged[0] or held, judged[1], judged[2]),
             )
@@ -4360,7 +4298,6 @@ class AgentRunner(
         choices: dict[str, str],
         merge_id: str | None,
         owns: list[proof_related.Own],
-        leave: bool = False,
     ) -> None:
         """Run Take in's check - the agent's own tests, `owns` - in a working copy, on what is
         about to go into the project: a plain copy is first made to hold that - each file both
@@ -4383,9 +4320,8 @@ class AgentRunner(
         root file changed - which every part reads - its passing does not take the copy in
         unasked, and the card says so (`_root_changed`); a project-wide check may also fail
         there. Run each part's own test command (`project_map`) if that is seen.
-        `leave`: the user's word to run it - Close the story's, its one caller: a command the
-        gates ask about runs on it (`_run_in_copy`); the judge's card holds. Without it each line
-        goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never "failed"."""
+        Each line goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never
+        "failed"."""
         with self._factory() as session:
             call_id = session.get_one(Agent, ctx.agent_id).tool_call_id
         untold = list(check.get("said") or [])
@@ -4436,7 +4372,7 @@ class AgentRunner(
             )
         )
         try:
-            code, output, said, empty = await self._own_tests_run(ctx, copy, owns, call_id, leave)
+            code, output, said, empty = await self._own_tests_run(ctx, copy, owns, call_id)
         except _GateRefused as exc:
             check.update(state="not_run", note=f"not run: {exc}")
             if merge_id is not None:
@@ -4506,7 +4442,7 @@ class AgentRunner(
         own, the reason on it - KOLONİ's check), "refuse" (not run). Not run, or declined on that
         card: `_GateRefused` - as where that card has no call to go under (`call_id` None: the
         Lead's own copy, a recipe's at Ready for you), never run unasked so (`_card_on`); the
-        work's card says why (`_card_said`), or Close the story (`story_red`). And what it writes of
+        work's card says why (`_card_said`). And what it writes of
         the project's standing files unnamed is put back (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
@@ -6564,8 +6500,7 @@ class AgentRunner(
                 + [
                     CANDIDATES_WATCHED.format(step=step.name)
                     for step in graph.steps
-                    if isinstance(step.who, WhoCandidates)
-                    and (ctx.run_id in self._away_jobs or ctx.run_id in self._branch_runs)
+                    if isinstance(step.who, WhoCandidates) and ctx.run_id in self._away_jobs
                 ]
             )
             if wrong:

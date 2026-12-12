@@ -426,7 +426,7 @@ class RecordMixin:
             return
         try:
             with self._factory() as session:
-                said = self._landed_on_branch(session, run_id) or landed(session, run_id)
+                said = landed(session, run_id)
                 note = session.scalar(
                     select(Message).where(Message.run_id == run_id, Message.role == "landed")
                 )
