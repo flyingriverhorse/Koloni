@@ -23,6 +23,7 @@ TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
+NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
 STALE = "stale: its files changed since they ran"
 
 
@@ -44,8 +45,8 @@ def tests_of(check: dict | None) -> str:
     """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
     (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
     or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
-    if check is not None and check.get("note") == STOPPED_BEFORE_TESTS:
-        return STOPPED_BEFORE_TESTS  # (a Stop before they were known: never "none")
+    if check is not None and check.get("not_known"):  # (never "none": `take_in_mixin`)
+        return check.get("note") or STOPPED_BEFORE_TESTS
     if check is None or check.get("ran_none") or not check.get("command"):
         return "none"
     if check.get("stale"):
@@ -55,6 +56,16 @@ def tests_of(check: dict | None) -> str:
         return state
     note = masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
     return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"
+
+
+def paths_said(paths: list[str]) -> str:
+    """Paths as a model is told them in KOLONİ's own sentence: each on one line, masked, no
+    control character, cut at `NAME_MOST` - the first of them (`_few`)."""
+    shown = []
+    for path in paths:
+        one = "".join(ch for ch in masking.masked(" ".join(path.split())) if ch.isprintable())
+        shown.append(one if len(one) <= NAME_MOST else one[: NAME_MOST - 1] + "…")
+    return _few(shown)
 
 
 def clashes_of(files: list[dict]) -> str:

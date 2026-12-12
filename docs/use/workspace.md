@@ -227,16 +227,21 @@ names ("Merge koloni/login-form into main?"): where your project is on another b
 branch on the git map (a copy's kept card still does). Nothing is merged while its agent is at work again, while
 something clashes or your uncommitted changes are in the way, or while the branch still holds git's conflict
 marks - the project is left as it was and the card says why. Where the branch moved since the card was shown,
-nothing is merged on that click: the card shows it as it is now, and the next click merges what it shows.
-**Keep this branch after merging** keeps the branch; **Discard** deletes the worktree and the branch; **Undo turn**
-of the turn it was made in does the same, and names the branch.
+nothing is merged on that click: the card shows it as it is now - its tests marked as not of what it holds -, and
+the next click merges what it shows. Where git cannot look at all (your project on no branch, mid-rebase), nothing
+is merged and the card stays as it was. A file the card held back when it was made (a secret you gave in that turn,
+your own file there) is never merged or sent from that card, even once it is on the branch. After a merge the
+branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
+not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
+worktree and the branch - not where the branch moved since the card: the card shows it again, and the next
+**Discard** deletes what it shows; **Undo turn** of the turn it was made in does the same, and names the branch.
 
 The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
 waits for your word. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
-puts the files that clash together, and its next card merges. Told to go on, an agent always gets its branch
-back - its card is withdrawn until it is done.
+puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
+nothing in it touched - its card is withdrawn until it is done.
 
 Where the project's finished work goes as a pull request - or the way is not chosen yet and origin is on
 GitHub - the branch waits on the same card, with **Open pull request** (and the way to choose, where it asks).

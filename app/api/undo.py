@@ -5,13 +5,15 @@ folders deleted. What their commands did, and what is done but not on record, ca
 back: it is named. GET looks ahead and changes nothing; POST only from the app's own page."""
 
 import json
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
+from app import git
 from app.agent import IN_THE_PROJECT, TERMINAL
-from app.agent.take_in_mixin import waiting_branch
+from app.agent.take_in_mixin import tip_now, waiting_branch
 from app.api.deps import get_session, require_own_origin
 from app.api.file_changes import held_by_another, revert_one
 from app.checked import proof_before
@@ -97,6 +99,38 @@ def _latest(session: Session, cid: str) -> str | None:
         .where(Run.conversation_id == cid)
         .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
         .limit(1)
+    )
+
+
+async def _discarded(
+    request: Request, kept: list[tuple[str, str, list[str]]], skip: list[dict]
+) -> list[tuple[str, list[str]]]:
+    """Undo's Discard of the turns' kept copies: those discarded; what was not, in `skip` with
+    why - a decision on it under way, a waiting branch that moved since its card (shown again)."""
+    copies = []
+    for merge_id, folder, paths in kept:
+        try:
+            done = await request.app.state.runner.decide_kept(merge_id, "reject")
+        except git.Refused as exc:
+            skip += [{"path": path, "why": str(exc)} for path in paths]
+            continue
+        if done:
+            copies.append((folder, paths))
+        else:  # a decision on it is already under way
+            skip += [{"path": path, "why": NOT_DISCARDED} for path in paths]
+    return copies
+
+
+def _branch_said(project, merge: Merge) -> str:
+    """A waiting branch's name beside its worktree, on Undo's list - and, where it moved since its
+    card, that it stays: Undo shows its card again, as Discard does (`_waiting_decided`)."""
+    record = waiting_branch(merge)
+    if record is None:
+        return ""
+    tip = tip_now(Path(project.root_path), record["branch"]) if project is not None else None
+    moved = tip is not None and tip != record["tip"]
+    return f" - its branch {record['branch']}" + (
+        " (it moved since its card: it stays, its card is shown again)" if moved else ""
     )
 
 
@@ -203,13 +237,9 @@ async def _undo(
     kept = [
         (
             merge.id,
-            # (a waiting branch's goes with its worktree: said by name, `-D` deletes it)
-            str(merge.kept_in)
-            + (
-                f" - its branch {named}"
-                if (named := (waiting_branch(merge) or {}).get("branch"))
-                else ""
-            ),
+            # (a waiting branch's goes with its worktree: said by name, `-D` deletes it - not
+            # where it moved since its card: that is shown again, `_waiting_decided`)
+            str(merge.kept_in) + _branch_said(project, merge),
             [one["path"] for one in merge.files if one["state"] != "applied"],
         )
         for merge in session.scalars(
@@ -237,12 +267,7 @@ async def _undo(
             why = held_by_another(request, root, change) or why
             (skip.append({"path": change.path, "why": why}) if why else revert.append(change.path))
     elif do:
-        copies = []
-        for merge_id, folder, paths in kept:  # first: nothing of a copy lands after the reverts
-            if await request.app.state.runner.decide_kept(merge_id, "reject"):
-                copies.append((folder, paths))
-            else:  # a decision on it is already under way
-                skip += [{"path": path, "why": NOT_DISCARDED} for path in paths]
+        copies = await _discarded(request, kept, skip)  # (first: nothing lands after the reverts)
         for change in changes:
             try:
                 await revert_one(request, session, change)

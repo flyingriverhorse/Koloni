@@ -26,6 +26,7 @@ from sqlalchemy.orm import object_session
 
 from app import git
 from app.agent.ctx import TERMINAL, Ctx
+from app.agent.not_applied import gone_said
 from app.agent.words import (
     AGENT_TERMINAL,
     ASKED_AT_EVERY_LEVEL,
@@ -976,8 +977,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 Merge.status.in_(("pending", "interrupted")), Merge.id.not_in(still)
             )
         ):
-            # Its copy is not there: deleted by hand, if it was a kept one.
-            gone = "the folder its files were kept in is gone"
+            gone = gone_said(merge)  # (its copy deleted by hand, if it was a kept one)
             if merge.status == "interrupted":
                 merge.files = [
                     one if one["state"] == "applied" else {**one, "state": "refused", "note": gone}

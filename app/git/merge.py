@@ -345,6 +345,7 @@ def _carried(
         snapshot,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **core._no_filters(project, git, core.SHORT_SECONDS, merges=True),
     )
     if code not in (0, 1):
         raise core.Refused(f"git merge-tree failed: {core._text(out, said)[-core.TAIL :]}")
@@ -503,6 +504,7 @@ def _merged(
         theirs,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **core._no_filters(project, git, core.SHORT_SECONDS, merges=True),
     )
     if code not in (0, 1):
         raise core.Refused(f"git merge-tree failed: {core._text(out, said)[-core.TAIL :]}")
@@ -546,6 +548,7 @@ def _from_head(project: Path, git: str, ref: str) -> tuple[list[str], dict, dict
         ref,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **core._no_filters(project, git, core.SHORT_SECONDS, merges=True),
     )
     if code not in (0, 1):
         raise core.Refused(f"git merge-tree failed: {core._text(out, said)[-core.TAIL :]}")
@@ -790,7 +793,8 @@ def merge_branch(
     start: str | None = None,
 ) -> str:
     """Bring a branch's commit `tip` - the one `branch_look` looked at and its scans read - into
-    the project's branch as ONE commit (`merge --squash <tip>`, then a commit as KOLONİ): what the
+    the project's branch as ONE commit (`merge --squash <tip>`, then a commit as KOLONİ of the
+    squash's own paths alone - what the user stages meanwhile stays out of it): what the
     agents left, not how they got there - a secret committed and taken out, a file made and
     deleted, stay out of the user's history. No hook, filter, signing, link, submodule update or
     autostash of the repository's. Returns the commit's id.
@@ -815,9 +819,10 @@ def merge_branch(
     if core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0:
         raise core.Refused("changes are staged in the project: commit or unstage them first")
     ref = tip
-    if way := sorted(core._in_the_way(project, git, core._touched(project, git, ref))):
+    touched = core._touched(project, git, ref)
+    if way := sorted(core._in_the_way(project, git, touched)):
         raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
-    off = core._no_filters(project, git, core.SHORT_SECONDS)
+    off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
         own = (
@@ -856,9 +861,11 @@ def merge_branch(
                 f"{core._text(out, said)[-core.TAIL :]}"
             )
         if core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0:
-            code, out, said = core._in(
+            # The squash's own paths alone: what the user stages meanwhile stays out of it.
+            code, out, said = core._fed(
                 project,
                 git,
+                core._nul(sorted(touched)),
                 *core.UNASKED,
                 *own,
                 "commit",
@@ -866,10 +873,13 @@ def merge_branch(
                 "--no-verify",
                 "-m",
                 message,
+                "--pathspec-from-file=-",
+                "--pathspec-file-nul",
                 seconds=core.COMMIT_SECONDS,
                 **core.UNASKED_ENV,
                 **core.KOLONI_ID,
                 **off,
+                GIT_LITERAL_PATHSPECS="1",
             )
             if code != 0:
                 raise core.Refused(
@@ -971,7 +981,7 @@ def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, s
     sha, before = core._head(tree, git, f"refs/heads/{into}"), core._head(tree, git)
     if sha is None or before is None:
         raise core.Refused(f"there is no branch {into} any more")
-    off = core._no_filters(tree, git, core.SHORT_SECONDS)
+    off = core._no_filters(tree, git, core.SHORT_SECONDS, merges=True)
     # (An undo is `reset --hard`: not over a change the line left uncommitted - a file held back.)
     code, out, said = core._in(
         tree,

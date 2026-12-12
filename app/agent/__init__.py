@@ -2397,12 +2397,13 @@ class AgentRunner(
         it, as where git refuses the branch now (gone, another of its name, checked out
         elsewhere: `_run_child`); turned down (Discard deleted it), or of a record with no start
         (made before starts were kept), in a copy, unsaid, as before. Its branch waiting on its
-        card is withdrawn first, its worktree freed for it (`_free_waiting`).
+        card: it goes on in that worktree (`_waiting_back`).
         shortcut: a branch's worktree kept over a restart or an error (a plain kept card) is not
         taken back - git refuses the branch while it is checked out there: the agent gets a copy."""
         if self._copy_owner(target) != target.agent_id:
             return  # (it works in its opener's copy: a branch is its owner's)
-        update = self._free_waiting(earlier)  # (a clash on its card: `into`, for `_bring_up`)
+        if self._waiting_back(target, earlier):
+            return
         with self._factory() as session:
             record = session.get_one(Agent, earlier).copy or {}
             # (`left_on`: its branch not opened again last time, and still there to try.)
@@ -2446,7 +2447,6 @@ class AgentRunner(
                 "snapshot": record.get("snapshot"),
                 "from_head": record.get("from_head"),
                 "not_taken": record.get("not_taken"),
-                "update": update,
             }
 
     async def _copy_record(
@@ -2476,7 +2476,6 @@ class AgentRunner(
             where["not_taken"] = list(made.not_taken)
             if left:
                 where["tip"] = left["tip"] or left["start"][1]
-                self._bring_up(owner, made, left.get("update"), left["at"])
             # (git's config as its work begins, if no watch took it yet: a pull
             # request's push asks where it changed - `_merge_branch`.)
             if ctx.run_id not in self._git_at_start:
@@ -3036,6 +3035,9 @@ class AgentRunner(
         _whole_branch(only, on_branch)
         # What Apply was asked for: the folder goes only when all of that was taken.
         asked = [path for path, one in files.items() if one["state"] in OPEN]
+        kept = (Path(root), name, tree, recorded, part, waits)  # (None: no waiting branch's)
+        if (done := await self._waiting_decided(ctx, merge_id, decision, said, kept)) is not None:
+            return done  # (a waiting branch: its one step; Discard of a moved one, refused)
         copy = None
         if decision == "approve":
             if not asked:
@@ -3046,8 +3048,6 @@ class AgentRunner(
                 )
             except (OSError, ValueError):
                 return False
-            if waits:
-                return await self._merge_waiting(ctx, merge_id, copy, said)
             await self._kept_taken(ctx, copy, files, times, choices, unattended, only)
         # (A file the copy no longer changes has left the card: nothing of it is kept.)
         # Nor does it go while it holds files that were never offered, or were refused

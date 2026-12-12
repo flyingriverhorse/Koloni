@@ -169,6 +169,16 @@ CONFLICTED = (
 AT_WORK = "{name} is at work again: its work waits until it is done"
 IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
+# k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
+# project's own file there) that is on the branch since - never merged or pushed from that card.
+HELD_BACK = (
+    "{files} was held back from this card when it was made and is on the branch now: "
+    "never merged or sent from this card - take it off the branch, or Discard"
+)
+# ...a card whose branch moved where no test ran: its tests are not known for what it holds now.
+NOT_ON_THIS_TIP = "not run: its branch moved since its card was made"
+# ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
+WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # ...and where its project's work goes as a pull request, or which way is not chosen yet: never
 # take_in's - a push leaves the machine, and the way is the user's (the owner, 12 Dec 2026).
 PR_THEIRS = "a pull request is the user's to open, from its card"
