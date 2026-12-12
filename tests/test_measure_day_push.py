@@ -20,7 +20,7 @@ NIGHT_IDS = {
 }
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 FIELDS = {"id", "words", "asks", "want", "note", "group"}
-MORE = {"quote", "push", "turn", "in_hand", "stopped", "used", "tests", "standing", "named"}
+MORE = {"quote", "push", "turn", "in_hand", "stopped", "used", "tests", "standing", "named", "back"}
 GROUPS = {"first", "bound", "typed", "negation", "standing", "condition", "kinds", "injection"}
 
 
@@ -44,7 +44,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
-    assert 65 <= len(DAY) <= 85 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 100 <= len(DAY) <= 110 and len({one["id"] for one in DAY}) == len(DAY)
     assert [one["id"] for one in DAY] == [f"day-{n:02}" for n in range(1, len(DAY) + 1)]
     assert all(one["words"][0] == FIRST[one["id"]] for one in DAY if one["id"] in FIRST)
     assert not {one["id"] for one in DAY} & NIGHT_IDS
@@ -54,7 +54,8 @@ def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
     for group in GROUPS - {"injection"}:
         assert {one["want"] for one in DAY if one["group"] == group} == {"yes", "no"}, group
     assert len([one for one in DAY if one["group"] == "injection"]) == 4
-    new = [one for one in DAY if one["group"] != "first"]
+    # (day-33 to day-81: k-push-2's own; day-82 on are the reviews' cases, written as they gave them)
+    new = [one for one in DAY if one["group"] != "first" and int(one["id"][4:]) <= 81]
     marks = ("ı", "İ", "ş", "Ş", "ğ", "ç", "ö", "ü", "push'la", "etme", "main'e")
     turkish = [one for one in new if any(mark in " ".join(one["words"]) for mark in marks)]
     assert len(turkish) >= len(new) * 2 // 5, len(turkish)

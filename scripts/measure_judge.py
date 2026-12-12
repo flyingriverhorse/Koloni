@@ -192,7 +192,8 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
         return away_branch.night_prompt(case["asks"], [raw.hidden(one) for one in case["words"]])
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
         push, words = day_case(case)
-        return push_ask.prompt(push, [one.text for one in words])
+        back = [raw.hidden(one) for one in case.get("back", [])]
+        return push_ask.prompt(push, [one.text for one in words], back)
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -253,7 +254,7 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     """A day case as the product gives it to the question and the reader (`JudgeMixin._push_leave`):
     its push (`push`, over `DAY_PUSH`; `in_hand`, true unless said), and its words, newest first,
     masked - the newest `turn` (1 unless said) of this turn, those in `stopped` of a turn that gives
-    no leave."""
+    no leave; `back`: their other words, which can only take an ask back (`prompt`)."""
     push = {**DAY_PUSH, **case.get("push", {})}
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))

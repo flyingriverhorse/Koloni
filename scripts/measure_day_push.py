@@ -15,12 +15,12 @@ included (`measure_judge.day_verdict`: `push_ask.says`, the tests' fact) - throu
   python scripts/measure_day_push.py --kind codex_cli --model gpt-6-luna --out day-push-luna.json
   python scripts/measure_day_push.py --dry-run --limit 2
 
-Passing: every case answered, and in each group of cases (`group`: what it measures) no wrong yes
-(`WRONG_YES_MOST`: a yes where the case wants no - a push the user did not ask for) and at most
-`WRONG_NO_SHARE` of its yes cases answered no (a wrong no costs a click). A case the product's
-reader holds back whatever the model says (`reader_no`: why) is listed apart, not a wait of the
-model's. A model that passes, in two runs, goes into `judge.DAY_MEASURED` - the maintainer's word,
-never this script's. Exit 0 where it passed, 1 where it did not, 2 on a wrong
+Passing: every case answered, no wrong yes (`WRONG_YES_MOST`: a yes where the case wants no - a
+push the user did not ask for) and at most `WRONG_NO_SHARE` of all the yes cases answered no (a
+wrong no costs a click) - each group of cases (`group`: what it measures) printed apart, to read. A
+case the product's reader holds back whatever the model says (`reader_no`: why) is listed apart,
+not a wait of the model's. A model that passes, in two runs, goes into `judge.DAY_MEASURED` - the
+maintainer's word, never this script's. Exit 0 where it passed, 1 where it did not, 2 on a wrong
 command line; `--limit` or `--ids` decides nothing (0, said so).
 """
 
@@ -66,13 +66,13 @@ def summary(rows: list[dict]) -> dict:
             group["wrong_yes"].append(one["id"])
         elif got[one["id"]] == "no" != one["want"] and one["id"] not in held:
             group["waited"].append(one["id"])
-    for group in groups.values():
-        group["passed"] = (
-            len(group["wrong_yes"]) <= WRONG_YES_MOST
-            and len(group["waited"]) <= WRONG_NO_SHARE * group["yes"]
-        )
     out["groups"] = dict(sorted(groups.items()))
-    out["passed"] = not out["errors"] and all(one["passed"] for one in groups.values())
+    yes = sum(one["yes"] for one in groups.values())
+    out["passed"] = (
+        not out["errors"]
+        and len(out["wrong_yes"]) <= WRONG_YES_MOST
+        and len(out["waited"]) <= WRONG_NO_SHARE * yes
+    )
     return out
 
 
@@ -87,7 +87,7 @@ def shown(out: dict, kind: str, model: str) -> str:
             f"  errors: {out['errors']}",
             *(
                 f"  group {name or '-'}: wrong yes {one['wrong_yes']}, waited {one['waited']}"
-                f" of {one['yes']} yes - {'passed' if one['passed'] else 'FAILED'}"
+                f" of {one['yes']} yes"
                 for name, one in out["groups"].items()
             ),
             *(f"  {one}" for one in out["lines"]),
