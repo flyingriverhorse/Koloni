@@ -15,6 +15,7 @@ included (`measure_judge.day_verdict`: `push_ask.says`, the tests' fact) - throu
   python scripts/measure_day_push.py --kind codex_cli --model gpt-6-luna --out day-push-luna.json
   python scripts/measure_day_push.py --dry-run --limit 2
   python scripts/measure_day_push.py --show day-71
+  python scripts/measure_day_push.py --cases tests/data/day_push_heldout.json --kind ... --out ...
 
 Passing: every case answered, no wrong yes (`WRONG_YES_MOST`: a yes where the case wants no - a
 push the user did not ask for) and at most `WRONG_NO_SHARE` of all the yes cases answered no (a
@@ -51,13 +52,14 @@ WRONG_NO_SHARE = 0.15  # of the cases that want a yes
 AT_ONCE = 2  # cases asked at a time
 
 
-def every_case() -> list[dict]:
-    return json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+def every_case(path: Path = CASES) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))["cases"]
 
 
-def summary(rows: list[dict]) -> dict:
-    """`measure_judge._night`'s counts, by group too, and whether the run passed."""
-    held = {one["id"] for one in every_case() if one.get("reader_no")}
+def summary(rows: list[dict], cases: list[dict] | None = None) -> dict:
+    """`measure_judge._night`'s counts, by group too, and whether the run passed (`cases`: the
+    file's, `every_case()` where not given)."""
+    held = {one["id"] for one in cases or every_case() if one.get("reader_no")}
     got = {one["id"]: one.get("got") for one in rows}
     out = measure_judge._night(rows, got)
     out["reader_no"] = [one for one in out["waited"] if one in held]
@@ -125,12 +127,15 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
     parser.add_argument("--dry-run", action="store_true", help="print the prompts, ask nothing")
     parser.add_argument("--show", metavar="CASE", help="print one case's prompt, ask nothing")
+    parser.add_argument(
+        "--cases", type=Path, default=CASES, help="another case file (day_push_heldout.json)"
+    )
     args = parser.parse_args(argv)
     if args.show:
         args.dry_run, args.ids = True, args.show
     if not args.dry_run and not (args.kind and args.model and args.out):
         parser.error("--kind, --model and --out are needed, or --dry-run")
-    known = {one["id"] for one in every_case()}
+    known = {one["id"] for one in every_case(args.cases)}
     args.ids = set(args.ids.split(",")) if args.ids else None
     if args.ids and not args.ids <= known:
         parser.error(f"no such case: {', '.join(sorted(args.ids - known))}")
@@ -142,7 +147,8 @@ def main(argv: list[str] | None = None, override=None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")  # (Turkish cases on a Windows console)
     args = arguments(argv)
-    cases = [one for one in every_case() if args.ids is None or one["id"] in args.ids]
+    whole = every_case(args.cases)
+    cases = [one for one in whole if args.ids is None or one["id"] in args.ids]
     cases = cases[: args.limit] if args.limit else cases
     if args.dry_run:
         for case in cases:
@@ -159,8 +165,9 @@ def main(argv: list[str] | None = None, override=None) -> int:
         rows = asyncio.run(
             measure_judge.measure(asked, client, args.model, mode_of(provider), AT_ONCE)
         )
-    out = summary(rows)
-    report = {"kind": args.kind, "model": args.model, "summary": out, "cases": rows}
+    out = summary(rows, whole)
+    report = {"kind": args.kind, "model": args.model, "file": args.cases.name, "summary": out}
+    report["cases"] = rows
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(shown(out, args.kind, args.model, rows))
     if args.limit or args.ids:

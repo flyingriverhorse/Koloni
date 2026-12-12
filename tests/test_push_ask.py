@@ -84,7 +84,8 @@ def test_each_kind_a_plain_push_it_does_not_ask_for_is_asked_by_name(push, said_
 def test_an_ordinary_push_has_no_kinds_text_and_the_quote_is_one_sentence():
     asked = push_ask.prompt(PUSH, typed("Push it."))
     assert "kind: an ordinary push" in asked and push_ask.EXAMPLES not in asked
-    assert 'of "Leave the docs alone; push it now." copy "push it now."' in asked
+    assert 'of "The docs are fine; ship it today. Thanks!" copy "ship it today."' in asked
+    assert "Write that one line once and nothing after it" in asked
     # (the format's own example line is a strict answer the reader reads)
     line = next(one for one in asked.splitlines() if one.startswith("Such a line: "))
     assert push_ask.strict(line.removeprefix("Such a line: ")) is not None
@@ -322,7 +323,8 @@ def test_an_answer_in_a_code_fence_is_read():
 def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_that_take_back():
     said_ = [Said(True, "Push it when you are done."), Said(False, "No, don't push.")]
     asked = push_ask.prompt(PUSH, said_)
-    assert 'an order of steps is none: "when you are done", "after that", "then push it"' in asked
+    assert '("when you are done", "after the lint fix", "then push it"): no wait' in asked
+    assert "an order of the agent's own steps is none (a step of theirs is a wait" in asked
     assert "These can take an ask back, never make one" in asked
     assert "A later word that takes the push back beats an earlier ask" in asked
     assert asked.endswith(
