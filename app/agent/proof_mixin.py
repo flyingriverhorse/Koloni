@@ -248,6 +248,9 @@ class Proof:
     asked_call: str | None = None
     asked_runs: int = 0
     gated: bool = False
+    # run_checks' newest answer as it gave it (the verdict, send-back and Reviewer's hold in) and
+    # its pass's look: what a push's "when the tests pass" goes by (`JudgeMixin._tests_green`).
+    answered: tuple[str, proof.Before | None] | None = None
 
     def left(self) -> int | None:
         """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole

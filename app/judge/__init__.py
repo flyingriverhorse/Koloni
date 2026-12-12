@@ -42,22 +42,30 @@ NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
 # Full auto's judge (`push_ask.ASKED`, `RiskJudgeMixin._push_goes`): none yet. Measured with
 # `scripts/measure_day_push.py` (tests/data/day_push_cases.json): no wrong yes, at most 15 % of the
 # yes cases a no, in each group, twice; empty, every such push is a card. A pair goes in by the
-# maintainer's word alone. The security review of 11 Dec 2026's findings, as 0.1.14's k-push-2
+# maintainer's word alone - one set for every push, main's and force's too (their first key, Full
+# auto's judge, as before: force by `risk_judge.MEASURED_FOR`). Code holds facts - who typed which
+# characters, which repository and commits go out, whether a pass ran on these bytes, nothing
+# reaching origin before both keys (`push_judge.refused`'s `remote`) -; meaning (negation, taken
+# back, standing, a condition, force or main named) is the model's, held by the cases: a model that
+# gets one wrong is not added. The security review of 11 Dec 2026's findings, as 0.1.14's k-push-2
 # leaves them:
 # (a) FIXED - the yes is bound to the push: the question names its branch, remote, kind and
 #     commits; a yes is of this turn and the branch in hand (or names it), or a standing word that
 #     names the branch; one sentence carries one push in a turn (`push_ask.USED`, claimed with no
-#     await); a force push or one to main needs the sentence to name it (`named`), and Full auto's
-#     judge measured for that class too (`risk_judge.MEASURED_FOR`: main's ships empty).
+#     await); a bare ask is of the commit the turn began on or after it (`push_judge.descends`); a
+#     force push or one to main needs the sentence to name it, a whole word (`named`).
 # (b) FIXED - "when the tests pass" is the model's `condition: "tests"`, checked against Checked's
-#     own record: this turn's newest pass green, and the commit pushed holding the very files it ran
-#     on (`JudgeMixin._tests_green`, `push_judge.tested`); any other condition is no yes. OPEN: no
+#     own record: this turn's newest run_checks answer green as given, and the commit pushed holding
+#     the very files its pass ran on, untracked ones too (`JudgeMixin._tests_green`,
+#     `push_judge.tested`); any other condition is no yes. OPEN: no
 #     test runs run_checks for real and then pushes on its green (its parts are tested apart).
-# (c) FIXED - it reads what the user typed (`Message.typed`), never a model's question the page
-#     wrote around it; fenced, quoted, `<pre>`, backticked and indented lines are no ask. OPEN: an
-#     unfenced paste no mark sets apart is the model's to read - held by measurement alone.
+# (c) FIXED - it reads what the user typed (`Message.typed`, written for every message the page
+#     sends; a row without it is not quotable, nor a queued turn's), never a model's question the
+#     page wrote around it; their question answers and words to an agent only take back. OPEN: the
+#     page does not mark pasted characters - a paste no fence, quote or indent sets apart is the
+#     model's to read, held by the cases (its own slice).
 # (d) FIXED - their words are looked at after the last look at the repository.
-# (e) FIXED in the cases (81): unfenced pastes, injections, other branches, standing words,
+# (e) FIXED in the cases (107): unfenced pastes, injections, other branches, standing words,
 #     each kind by name; a turn KOLONİ started never asks (`Run.by_user`, tests/test_push_leave.py).
 # (f) FIXED in the reader - a yes needs `negated` and `taken_back` false. OPEN: a model that says
 #     false of "Do not push it." is held by measurement alone (no grammar table of KOLONİ's).

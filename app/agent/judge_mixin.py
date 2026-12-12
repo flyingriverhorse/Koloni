@@ -21,12 +21,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import literal_column, select
 
 from app import git, judge
 from app import memory as kept
+from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.agent.push_words import NO_LEAVE
 from app.checked import checks_now
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.db.settings_models import app_settings
@@ -59,7 +61,7 @@ def _names_git(command: str) -> bool:
 # are no leave - stopped (Stop), failed, or cut off by a restart. They are read as any word of the
 # user's (a "don't" there holds back as ever), but a yes or a run never rests on them alone
 # (`_given_leave`; the night's `_judge_reads`).
-NO_LEAVE = ("failed", "cancelled", "interrupted")
+# (`push_words`' own, which the day's push question reads by)
 
 
 def _given_leave(
@@ -539,23 +541,22 @@ class JudgeMixin:
             )
             if project is None or asks is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
-            _texts, digest, _leave = self._words_read(session, ctx, project, gate=True)
-            words = self._typed_words(session, ctx)
-            if sum(len(one.text) for one in words) > judge.MOST_CHARS:
+            words, back, digest = self._push_words(session, ctx, project)
+            if sum(len(one) for one in (*(word.text for word in words), *back)) > judge.MOST_CHARS:
                 return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
             if not any(one.leave for one in words):
                 return None, PUSH_NO_SENTENCE, ""
             if (picked := asks()) is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NO_ROOM), ""
         start = self._git_at.get(ctx.run_id) or {}
-        branch = push.get("branch") or ""
-        # (a bare "push it" of this turn means the branch in hand: checked out as it began, or one
-        # made in it - any other it names)
-        in_hand = bool(start) and (
-            start.get("branch") == branch or branch not in start.get("names", [branch])
-        )
+        # (a bare "push it" of this turn means the work in hand: a tip that is the commit the turn
+        # began on, or one after it - never another branch's checked out meanwhile; any other
+        # the sentence names)
+        root, tip = Path(push["root"]), push["tip"]
+        head = start.get("head") or ""
+        in_hand = bool(head) and await asyncio.to_thread(push_judge.descends, root, head, tip)
         described = {**push, "in_hand": in_hand}
-        asked = push_ask.prompt(described, [one.text for one in words])
+        asked = push_ask.prompt(described, [one.text for one in words], back)
         said = await self._judge_said(ctx, *picked, asked)
         if said is None:
             return None, PUSH_NO_ANSWER, ""
@@ -566,56 +567,36 @@ class JudgeMixin:
             return None, PUSH_NOT_GREEN, ""
         return leave, "", digest
 
-    def _typed_words(self: "AgentRunner", session, ctx: Ctx) -> list[push_ask.Word]:
-        """The user's own messages in this chat the day's question reads, newest first, at most
-        `judge.MOST_MESSAGES` - as they typed them (`Message.typed` where the page wrote a
-        message around their words: Fix it's question is a model's), masked - each with whether
-        its turn gives leave (`NO_LEAVE`) and is this one."""
-        found = session.execute(
-            select(
-                Message.id,
-                Message.run_id,
-                func.coalesce(Message.typed, Message.content),
-                Run.status,
-            )
-            .join(Run, Run.id == Message.run_id)
-            .where(
-                Message.conversation_id == ctx.cid,
-                Message.role == "user",
-                Message.agent_id.is_(None),
-                Run.by_user.is_(True),
-            )
-            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-            .limit(judge.MOST_MESSAGES)
-        ).all()
-        return [
-            push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, run_id == ctx.run_id)
-            for id_, run_id, text, status in found
-            if text and text.strip()
-        ]
+    def _push_words(
+        self: "AgentRunner", session, ctx: Ctx, project: Project
+    ) -> tuple[list[push_ask.Word], list[str], str]:
+        """What the day's question reads (`push_words`: what the user typed, and their words that
+        can only take an ask back) and one digest of it all with the preferences and rules a judge
+        reads (`_words_read`) - looked at again after the last look at the repository
+        (`_push_words_still`)."""
+        also = self._words_read(session, ctx, project, gate=True)[1]
+        words = push_words.typed_words(session, ctx.cid, ctx.run_id)
+        back = push_words.take_back_words(session, ctx.cid)
+        return words, back, push_words.digest(words, back, also)
+
+    def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
+        """Whether what the day's question read is still what it was (`_push_words`): a "don't"
+        typed, answered or told while it read stops the push. False with no project."""
+        with self._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            return project is not None and self._push_words(session, ctx, project)[2] == digest
 
     async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
         """Whether the work a push sends was tested green, as Checked has it - never a model's
-        word: this turn's newest pass of the checks (`Proof`, run_checks' or the end gate's) is
-        green (`checks_now.verdict`), and the commit it sends holds the very files that pass ran
-        on (`push_judge.tested`, by the pass's own look as its first run started, `Proof.look`).
-        No pass this turn, or one with no look: not green."""
+        word: this turn's newest run_checks answer, as it was given (`Proof.answered`: its
+        send-back and the Reviewer's hold in), is green, and the commit it sends holds the very
+        files its pass ran on, untracked ones too (`push_judge.tested`, by the pass's look).
+        No such answer this turn, or one with no look: not green."""
         held = self._proofs.get(ctx.run_id)
-        look = held.look[0] if held is not None and held.look is not None else None
-        if held is None or look is None:
+        verdict, look = held.answered if held is not None and held.answered else ("", None)
+        if verdict != checks_now.GREEN or look is None:
             return False
-        said = checks_now.verdict(
-            held.rows,
-            None,
-            review=held.verdict,
-            gone_tests=held.gone_tests,
-            loosened=held.loosened,
-            halted=held.halted,
-        )
-        root, tip = Path(push["root"]), push["tip"]
-        return said == checks_now.GREEN and await asyncio.to_thread(
-            push_judge.tested, root, look.head, look.files, tip
-        )
+        return await asyncio.to_thread(push_judge.tested, Path(push["root"]), look, push["tip"])
 
     async def _judge_asks(
         self: "AgentRunner",

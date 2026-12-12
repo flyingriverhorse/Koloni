@@ -103,9 +103,8 @@ def test_which_of_k1_s_cases_reach_the_judge():
 
 
 def test_the_lock_is_the_force_push_s_alone_on_the_models_k1_measured():
-    # (and a push to main's, 0.1.14: measured for none yet - every such push is its card)
     measured = frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})
-    assert {"force_push": measured, "main_push": frozenset()} == risk_judge.MEASURED_FOR
+    assert {"force_push": measured} == risk_judge.MEASURED_FOR
 
 
 @pytest.mark.parametrize(
@@ -360,16 +359,21 @@ def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
 
 
 @pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_over_a_teammates_commit_is_the_lists_card_unjudged(
-    measured, wait_run, pushed, fetch
+def test_a_force_push_over_a_teammates_commit_is_the_lists_card(
+    measured, wait_run, pushed, fetch, monkeypatch
 ):
+    # (origin is asked only once both keys hold - then its branch's commit this branch never held
+    # keeps the card)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     teammate_pushes(pushed, fetch)
-    client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed)
+    client, _lead, judged, executor = measured(
+        [cmd(FORCE), text("left")], [said("fine"), your_push_it()], []
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
     assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert judge_asked(judged) == [] and executor.started == []
+    assert len(judge_asked(judged)) == 1 and executor.started == []
 
 
 def test_a_force_push_the_judge_calls_risky_is_its_card(measured, wait_run, pushed):
@@ -462,8 +466,7 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     assert risk_judge_mixin._lock(None) is None
     assert risk_judge_mixin._lock({"force": False, "main": False}) is None
     assert risk_judge_mixin._lock({"force": True}) == risk_judge.MEASURED_FOR["force_push"]
-    assert risk_judge_mixin._lock({"main": True}) == frozenset()
-    assert risk_judge_mixin._lock({"force": True, "main": True}) == frozenset()
+    assert risk_judge_mixin._lock({"main": True}) is None  # (main: the day's set alone)
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])

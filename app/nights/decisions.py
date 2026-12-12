@@ -453,14 +453,17 @@ def _command(
 
 # A push Full auto's judge called fine that went on the second key, the user's own sentence
 # (`RiskJudgeMixin._push_goes`): the branch, the remote, and that sentence - none of it to OK or
-# undo; and one whose command then failed, timed out or was stopped - it may have left all the same.
+# undo; one whose command then failed, timed out or was stopped - it may have left all the same -
+# and one let go whose command never said how it ended (its start never reported: a CLI's).
 PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
 PUSH_ENDED_ON = (
     "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
 )
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
-# The statuses of a command that ran (`Command.status`), and how a row says one that ended badly.
+# How a row says a let-go push's command ended badly, by its status (`Command.status`); any status
+# not here but "exited": it did not say how it ended. And the statuses of one never let go.
+_NOT_LET = ("refused", "rejected", "proposed", "parked")
 _RAN = {
     "exited": "",
     "timed_out": "timed out",
@@ -470,14 +473,15 @@ _RAN = {
 
 
 def _pushed_on_your_word(judged: dict, status: str | None) -> bool:
-    """Whether a command's record is a push that went on the judge's "fine" and a sentence of the
-    user's (`quote`, beside what it looked at, `push`) and ran - whatever its end."""
+    """Whether a command's record is a push let go on the judge's "fine" and a sentence of the
+    user's (`quote`, beside what it looked at, `push`) - from the moment it was let go, whatever
+    came of it (a record kept on a card that asked holds none of these: `_kept`)."""
     return (
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
         and isinstance(judged.get("push"), dict)
         and bool(judged.get("quote"))
-        and status in _RAN
+        and status not in _NOT_LET
     )
 
 
@@ -509,7 +513,11 @@ def _pushed_row(
     if status == "exited" and code == 0:
         what = PUSHED_ON.format(**words)
     else:
-        ended = _RAN[status] or f"failed (exit {code})"
+        ended = (
+            _RAN.get(status, "has not said how it ended")
+            if status != "exited"
+            else f"failed (exit {code})"
+        )
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
     return Decision(

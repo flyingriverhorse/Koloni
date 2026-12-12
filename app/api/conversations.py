@@ -1150,11 +1150,13 @@ def _users_own_message(
 
 
 def _typed(body: MessageIn, own: bool) -> str | None:
-    """Where the page wrote the message around the user's words (Fix it): those words alone, the
-    request the fix ladder reads (`Message.typed`) - only a part of the message as sent (the chat
-    shows what the ladder reads); from no page, or not in it, none; None: the message as it is."""
+    """What the user typed of the message (`Message.typed`): from the app's own page, the whole
+    message - or, where the page wrote it around their words (Fix it), those words alone, only a
+    part of the message as sent (the chat shows what the ladder reads), else none (""). From no
+    page: None - not known as typed, and never quotable as their ask for a push (0.1.14,
+    `push_words`)."""
     if body.typed is None:
-        return None
+        return body.content.strip() if own else None
     words = body.typed.strip()
     return words if own and words in body.content else ""
 

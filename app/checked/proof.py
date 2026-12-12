@@ -658,10 +658,14 @@ MOST_PUT_BACK = 2 * 1024 * 1024
 
 class Before(NamedTuple):
     """The project as KOLONİ's own run found it: its commit, and each tracked file git listed as
-    changed then, by its bytes (None: gone, or too big to keep)."""
+    changed then, by its bytes (None: gone, or too big to keep) - and each untracked file git did
+    not ignore, by its digest (None: too big or not read; `untracked` None: more than
+    `MOST_UNTRACKED`), which a run read too (a push's "when the tests pass":
+    `push_judge.tested`)."""
 
     head: str | None
     files: dict[str, bytes | None]
+    untracked: dict[str, str | None] | None = None
 
 
 def sources_before(folder: Path) -> Before | None:
@@ -671,6 +675,7 @@ def sources_before(folder: Path) -> Before | None:
     if listed is None:
         return None
     kept: dict[str, bytes | None] = {}
+    loose = [one["path"] for one in listed if one["status"] == "?"]
     for one in listed:
         if one["status"] == "?":
             continue
@@ -679,7 +684,26 @@ def sources_before(folder: Path) -> Before | None:
             kept[one["path"]] = path.read_bytes() if path.stat().st_size <= MOST_PUT_BACK else None
         except OSError:
             kept[one["path"]] = None
-    return Before((git.where(folder) or {}).get("head"), kept)
+    untracked = (
+        {rel: _digest_kept(folder / rel) for rel in loose} if len(loose) <= MOST_UNTRACKED else None
+    )
+    return Before((git.where(folder) or {}).get("head"), kept, untracked)
+
+
+# The most untracked files a run's look keeps a digest of; past it, none (`Before.untracked`).
+MOST_UNTRACKED = 200
+
+
+def _digest_kept(path: Path) -> str | None:
+    """A file's digest as `Before.untracked` keeps it; None: too big or not read."""
+    try:
+        return (
+            hashlib.sha256(path.read_bytes()).hexdigest()
+            if path.stat().st_size <= MOST_PUT_BACK
+            else None
+        )
+    except OSError:
+        return None
 
 
 def _digest(path: Path) -> str:

@@ -258,3 +258,59 @@ def test_a_standing_word_that_names_no_branch_carries_one_push():
     assert said(got, used={"m0"}) == (None, push_ask.USED)
     leave, _why = push_ask.says(got, PUSH, now("Push it."), set())
     assert leave is not None and not leave.standing
+
+
+# --- round 2 of the review: facts held by code ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "got",
+    [
+        # (a key twice: never the last one's word)
+        '{"asks":"no","asks":"yes","quote":"Push it.","negated":false,"taken_back":false,'
+        '"condition":"none","standing":false,"named":"","why":"x"}',
+        # (prose around the object)
+        "thinking {maybe} " + answer(quote="Push it."),
+        answer(quote="Push it.") + " - so yes.",
+        # (a field missing: why)
+        json.dumps({**json.loads(answer(quote="Push it.")), "why": None}),
+    ],
+    ids=["a key twice", "prose before", "prose after", "no why"],
+)
+def test_an_answer_with_a_key_twice_or_words_around_it_is_unread(got):
+    assert said(got) == (None, push_ask.UNREAD)
+
+
+def test_an_answer_in_a_code_fence_is_read():
+    assert said("```json\n" + answer(quote="Push it.") + "\n```") == ("Push it.", "")
+
+
+@pytest.mark.parametrize(
+    ("words", "named"),
+    [
+        ("Enforce the lint rule and push it.", "force"),
+        ("Zorlamadan push et.", "zorla"),
+        ("Zorlamadan push et.", "Zorlamadan"),
+        ("Reinforce the tests and push it.", "force"),
+    ],
+)
+def test_force_is_named_only_by_the_word_itself(words, named):
+    # (the review's p2: a substring was enough)
+    got = answer(quote=words, named=named)
+    assert said(got, push={**PUSH, "force": True}, words=now(words))[0] is None
+
+
+def test_force_by_its_own_word_still_counts_and_its_meaning_is_the_cases():
+    # ("Don't force push it." names force: whether it says no is the model's `negated` - a case)
+    for words in ("Force push it.", "force-push it please.", "Dalı zorla push'la."):
+        named = "zorla" if "zorla" in words else "force"
+        got = answer(quote=words, named=named)
+        assert said(got, push={**PUSH, "force": True}, words=now(words))[0] == words, words
+
+
+def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_that_take_back():
+    asked = push_ask.prompt(PUSH, ["Push it when you are done."], ["No, don't push."])
+    assert 'an order of steps is none: "when you are done", "after that", "then push it"' in asked
+    assert "These can only take an ask back, never make one" in asked
+    assert asked.endswith("- No, don't push.\n")
+    assert push_ask.prompt(PUSH, ["Push it."]).endswith("- Push it.\n")

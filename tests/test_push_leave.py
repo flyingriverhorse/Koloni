@@ -15,6 +15,7 @@ import threading
 
 import pytest
 
+from app import git as app_git
 from app import judge
 from app.agent import risk_judge_mixin
 from app.agent.judge_mixin import (
@@ -85,7 +86,7 @@ def test_the_night_s_question_is_as_measured_and_no_day_model_is_measured_yet():
     digest = hashlib.sha256(away_branch.NIGHT_ASKED.encode()).hexdigest()[:16]
     assert digest == NIGHT_DIGEST, digest
     assert not judge.DAY_MEASURED  # (none measured yet: every push is a card)
-    assert not risk_judge.MEASURED_FOR["main_push"]  # (nor Full auto's judge for main)
+    assert set(risk_judge.MEASURED_FOR) == {"force_push"}  # (one set guards main: the day's)
 
 
 NIGHT_DIGEST = "f5a779b887ba2116"  # (sha256 of NIGHT_ASKED as measured, its first 16)
@@ -141,7 +142,7 @@ def test_a_push_that_ran_has_a_row_whatever_its_end():
     pushed_on = {"kind": "risk", "verdict": "fine", "push": {"branch": "x"}, "quote": "Push it."}
     for status in ("exited", "timed_out", "killed", "interrupted"):
         assert decisions._pushed_on_your_word(pushed_on, status), status
-    for status in ("refused", "rejected", "proposed", None):
+    for status in ("refused", "rejected", "proposed"):
         assert not decisions._pushed_on_your_word(pushed_on, status), status
     assert not decisions._pushed_on_your_word({**pushed_on, "quote": ""}, "exited")
 
@@ -300,26 +301,66 @@ def test_risky_is_its_card_and_your_words_are_not_asked(measured, day_on, wait_r
     assert asked_of(judged) == ([judged.calls[0][0]["content"]], []) and executor.started == []
 
 
-@pytest.mark.parametrize("line", ["git push", "git push origin main", f"git push origin {BRANCH}"])
-def test_main_is_its_card_while_no_judge_is_measured_for_it(
-    measured, day_on, wait_run, pushed, line
-):  # noqa: F811
-    # (`risk_judge.MEASURED_FOR["main_push"]` ships empty: Full auto's judge is not asked)
-    git(pushed, "switch", "-q", "main")
+@pytest.mark.parametrize(
+    "line", ["git push", "git push origin main", f"git push -u origin {BRANCH}"]
+)
+def test_with_the_sets_empty_nothing_reaches_origin_before_the_card(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    line,
+):
+    # (A1: no model measured for the day's question - every push a card, and no git that reaches
+    # a remote starts before it: the look before the words is this repository's alone)
+    if line != f"git push -u origin {BRANCH}":
+        git(pushed, "switch", "-q", "main")
+    reached = []
+    real = app_git._in
+
+    def watched(root, exe, *args, **kwargs):
+        if {"ls-remote", "push", "fetch", "pull"} & set(args) and "--get-url" not in args:
+            reached.append(args)
+        return real(root, exe, *args, **kwargs)
+
+    monkeypatch.setattr(app_git, "_in", watched)
     client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, "Push it to main.")
+    _, cid, run_id = go(client, pushed, "Push it to main." if "main" in line else "Push it.")
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
-    assert judged.calls == [] and executor.started == []
-    if line != f"git push origin {BRANCH}":  # (that one names a branch not checked out)
-        assert risk_judge_mixin.NOT_MEASURED in card_says(client, cid, asked)
+    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
+    assert reached == [] and executor.started == [], reached
 
 
-@pytest.fixture
-def main_on(monkeypatch):
-    """Full auto's judge's stand-in measured for a push to main, as a model would be."""
-    measured_for = {**risk_judge.MEASURED_FOR, "main_push": frozenset({("claude_cli", "haiku")})}
-    monkeypatch.setattr(risk_judge, "MEASURED_FOR", measured_for)
+def test_origin_is_asked_with_the_push_s_own_transports(pushed, monkeypatch):  # noqa: F811
+    # (A1: once both keys hold, origin is asked as the git tool's push asks it - no transport a
+    # setting of the repository's could widen)
+    from app.judge.push_judge import at_start, refused
+
+    asked = []
+    real = app_git._in
+
+    def watched(root, exe, *args, **kwargs):
+        if "ls-remote" in args and "--get-url" not in args:  # (that one reads git's config)
+            asked.append(kwargs)
+        return real(root, exe, *args, **kwargs)
+
+    monkeypatch.setattr(app_git, "_in", watched)
+    start = at_start(pushed)
+    assert refused(pushed, "", start, [], remote=False) == "" and asked == []
+    assert refused(pushed, "", start, []) == ""
+    assert asked and asked[0]["GIT_ALLOW_PROTOCOL"] == "file:https:ssh", asked
+
+
+def test_an_inherited_git_dir_is_a_card(pushed, monkeypatch):  # noqa: F811
+    # (A2: the look drops GIT_DIR and its kin, a command keeps them - another repository's push)
+    from app.judge.push_judge import at_start, refused
+
+    start = at_start(pushed)
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+        with monkeypatch.context() as patched:
+            patched.setenv(name, str(pushed.parent / "elsewhere"))
+            assert name in refused(pushed, "", start, [], remote=False), name
 
 
 @pytest.mark.parametrize(
@@ -334,7 +375,6 @@ def main_on(monkeypatch):
 def test_main_goes_only_on_a_sentence_that_names_it(
     measured,  # noqa: F811
     day_on,
-    main_on,
     wait_run,
     pushed,  # noqa: F811
     words,
@@ -738,7 +778,6 @@ def test_a_dont_sent_while_it_was_read_stops_the_push(
 def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     measured,  # noqa: F811
     day_on,
-    main_on,
     wait_run,
     pushed,  # noqa: F811
 ):
@@ -760,7 +799,6 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
 def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
     measured,  # noqa: F811
     day_on,
-    main_on,
     wait_run,
     pushed,  # noqa: F811
 ):
@@ -782,32 +820,141 @@ def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
 
 
 def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: F811
-    # (`_tests_green`: this turn's newest pass of the checks green, and the commit pushed holds the
-    # very files it ran on - by the pass's own look, `proof.sources_before`; a model's word never)
+    # (`_tests_green`: this turn's newest run_checks answer as it was given, green, and the commit
+    # pushed holds the very files its pass ran on - untracked ones too; a model's word never)
     from types import SimpleNamespace
 
     from app.agent.proof_mixin import Proof
-    from app.checked import proof
+    from app.checked import checks_now, proof
 
     client, *_ = measured([], [], [])
     runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-green")
     (pushed / "login.py").write_text("def login(): return 1\n")
-    look = (proof.sources_before(pushed), now())
+    look = proof.sources_before(pushed)
     git(pushed, "commit", "-q", "-am", "tested")
     push = {"root": str(pushed), "tip": git(pushed, "rev-parse", "HEAD")}
 
-    def green(**more):
-        rows = [{"kind": "tests", "state": "passed", "text": "ok"}]
-        runner._proofs[ctx.run_id] = Proof(**{"rows": rows, "look": look, **more})
+    def green(answered):
+        runner._proofs[ctx.run_id] = Proof(answered=answered)
         return client.portal.call(runner._tests_green, ctx, push)
 
     assert not client.portal.call(runner._tests_green, ctx, push)  # (no pass: not known)
-    assert green()
-    assert not green(rows=[{"kind": "tests", "state": "failed", "text": "x"}])
-    assert not green(look=None)
+    assert green((checks_now.GREEN, look))
+    assert not green((checks_now.RED, look))  # (its send-back, a Reviewer's hold: as it said)
+    assert not green((checks_now.GREEN, None))
     git(pushed, "commit", "-q", "--allow-empty", "-m", "nothing changed")
-    assert green()  # (a commit of nothing since: what it sends is what was tested)
+    push["tip"] = git(pushed, "rev-parse", "HEAD")
+    assert green((checks_now.GREEN, look))  # (a commit of nothing since: what was tested)
     (pushed / "login.py").write_text("def login(): return 2\n")
     git(pushed, "commit", "-q", "-am", "changed after the pass")
     push["tip"] = git(pushed, "rev-parse", "HEAD")
-    assert not green()
+    assert not green((checks_now.GREEN, look))
+
+
+def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811
+    # (B3: a row with no `typed` - one written before 0.1.14, or by no page - is shown only as
+    # words that may take an ask back; a message of a turn not started yet is not read)
+    from app.agent import push_words
+
+    client, *_ = measured([text("ok")], [], [])
+    _, cid, run_id = go(client, pushed, "Push it.")
+    with client.app.state.session_factory() as session:
+        (first,) = session.query(Message).filter_by(run_id=run_id, role="user").all()
+        assert first.typed == "Push it."  # (written for each message the page sends)
+        assert [one.text for one in push_words.typed_words(session, cid, run_id)] == ["Push it."]
+        first.typed = None
+        turn = session.get_one(Run, run_id)
+        queued = Run(conversation_id=cid, topic_id=turn.topic_id, status="queued", by_user=True)
+        session.add(queued)
+        session.flush()
+        session.add(
+            Message(
+                conversation_id=cid,
+                run_id=queued.id,
+                role="user",
+                content="Push x.",
+                typed="Push x.",
+            )
+        )
+        session.commit()
+        assert push_words.typed_words(session, cid, run_id) == []
+        assert push_words.take_back_words(session, cid) == ["Push it."]
+
+
+def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed):  # noqa: F811
+    # (B3 d: a question's answer and a word told to an agent are shown to the question, never
+    # quotable as the ask)
+    from app.agent import push_words
+    from app.agent.questions_mixin import USER_TOLD
+    from app.db.models import Agent, Question
+
+    assert USER_TOLD.startswith(push_words.TOLD)
+    client, *_ = measured([text("ok")], [], [])
+    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    with client.app.state.session_factory() as session:
+        agent = session.query(Agent).filter_by(run_id=run_id).first()
+        session.add(
+            Question(
+                run_id=run_id,
+                agent_id=agent.id,
+                question="Push now?",
+                options=[],
+                status="answered",
+                answer="No, don't push.",
+                answered_at=now(),
+            )
+        )
+        told = USER_TOLD.format(words="«stop, do not push»")
+        session.add(
+            Message(
+                conversation_id=cid, run_id=run_id, role="agent", agent_id=agent.id, content=told
+            )
+        )
+        session.commit()
+        back = push_words.take_back_words(session, cid)
+        words = push_words.typed_words(session, cid, run_id)
+    assert back == [told, "No, don't push."] or back == ["No, don't push.", told], back
+    assert [one.text for one in words] == ["Fix it and push it."]
+    asked = push_ask.prompt({"branch": BRANCH}, [one.text for one in words], back)
+    assert "can only take an ask back, never make one" in asked and "- No, don't push." in asked
+
+
+def test_a_bare_push_it_is_of_the_work_in_hand_by_its_commits(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (B6: `git switch -c tmp other` in the turn, then a bare "Push it." - tmp's commits are not
+    # the work the turn began on: its card; a sentence naming tmp would be another matter)
+    git(pushed, "branch", "other", "main")
+    git(pushed, "switch", "-q", "other")
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "other's work")
+    git(pushed, "switch", "-q", BRANCH)
+    client, _lead, judged, executor = measured(
+        [cmd("git push -u origin tmp"), text("x")], [said("fine"), day("yes", "Push it.")], []
+    )
+    runner = client.app.state.runner
+    real = runner._push_takes
+
+    async def switched(ctx, *args, **kwargs):  # (as the agent's switch would have left it)
+        if "tmp" not in git(pushed, "branch", "--list"):
+            git(pushed, "switch", "-q", "-c", "tmp", "other")
+        return await real(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", switched)
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == push_ask.NOT_IN_HAND.format(branch="tmp")
+    assert executor.started == []
+
+
+def test_a_push_let_go_has_its_row_before_its_end():
+    # (B8: from the moment it is let go - a CLI's push whose start never came back too)
+    pushed_on = {"kind": "risk", "verdict": "fine", "push": {"branch": "x"}, "quote": "Push it."}
+    for status in ("running", "approved", "failed_to_start", "exited"):
+        assert decisions._pushed_on_your_word(pushed_on, status), status
+    for status in ("refused", "rejected", "proposed", "parked"):
+        assert not decisions._pushed_on_your_word(pushed_on, status), status

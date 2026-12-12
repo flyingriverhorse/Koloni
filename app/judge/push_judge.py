@@ -10,6 +10,7 @@ turn" Allow share), `at_start` records what a push depends on as the turn begins
 (`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
 Anything it cannot confirm as plain stays a card (fails closed)."""
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -159,6 +160,7 @@ def refused(
     seen: dict | None = None,
     force: bool = False,
     main: bool = False,
+    remote: bool = True,
 ) -> str:
     """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card;
     "" for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
@@ -169,10 +171,17 @@ def refused(
     it sends (0.1.14: the gate asks the user's words for it by name). Where none, `seen` gets
     what was looked at - the root, the branch and its commit (`moved` compares them as the
     command is about to run), and for the day's question (`push_ask`) the remote, whether it is
-    forced or of main, and the subjects of the commits it sends. Blocking: git, each call within
-    `git.SHORT_SECONDS`, and origin asked within `git.PUSH_SECONDS`."""
+    forced or of main, and the subjects of the commits it sends. `remote` False: nothing that
+    reaches origin (`_sends`) - the look made before the user's words are read, so that nothing
+    leaves the machine before its card (0.1.14); the subjects are then those this repository's
+    own refs of origin lack (`_subjects_here`: words shown, never a check). Refused too where the
+    environment KOLONİ's commands get names another repository than its own look reads
+    (`_elsewhere`). Blocking: git, each call within `git.SHORT_SECONDS`, and origin asked within
+    `git.PUSH_SECONDS`."""
     if not start or not start["url"] or start["config"] is None:
         return "what a push goes by was not read as the turn began"
+    if named := _elsewhere():
+        return f"KOLONİ's environment sets {named}: the push would read another repository"
     try:
         exe, folder = git.repository(root)
         branch = _branch(root, exe, start["default"], main)
@@ -188,8 +197,12 @@ def refused(
             return "a pre-push or reference-transaction hook would run with it"
         if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
             return "origin is a folder in the project, or given by a file: address"
-        sent: dict = {}
-        why = _sends(root, exe, url, branch, tip, start["default"], needles, force, sent)
+        sent: dict = {} if remote else {"commits": _subjects_here(root, exe, tip)}
+        why = (
+            _sends(root, exe, url, branch, tip, start["default"], needles, force, sent)
+            if remote
+            else ""
+        )
         held = {*PROTECTED, start["default"].casefold(), _default(root, exe).casefold()}
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -253,14 +266,17 @@ def _ref_sha(root: Path, exe: str, ref: str) -> str:
     return out.decode("ascii", "replace").strip() if code == 0 else ""
 
 
-def tested(root: Path, head: str | None, files: dict[str, bytes | None], tip: str) -> bool:
-    """Whether the commit a push sends (`tip`) holds the very files a pass of the checks ran on: the
-    commit it ran at (`head`) with the tracked files changed then, by their bytes (`files`:
-    `proof.Before`) - every file the two commits differ in one of those, its bytes at `tip` those
-    the pass read. False for any other, a file the pass could not keep (None), or git not answering.
+def tested(root: Path, before, tip: str) -> bool:
+    """Whether the commit a push sends (`tip`) holds the very files a pass of the checks ran on
+    (`before`: its `proof.Before` - the commit it ran at, the tracked files changed then by their
+    bytes, and the untracked ones by their digests): every file the two commits differ in one of
+    those, its bytes at `tip` those the pass read - an untracked file the pass read (a
+    `conftest.py` that skips a test) that the commit lacks is no pass of it. False for any other,
+    a file the pass could not keep, too many untracked files, or git not answering.
     shortcut: bytes as read from the disk - a checkout that converts line endings makes a changed
     file differ, and the push waits on its card; compare git's own blob of it if that is met."""
-    if not head or any(data is None for data in files.values()):
+    files, loose = before.files, before.untracked
+    if not before.head or loose is None or None in (*files.values(), *loose.values()):
         return False
     try:
         exe, _folder = git.repository(root)
@@ -272,17 +288,43 @@ def tested(root: Path, head: str | None, files: dict[str, bytes | None], tip: st
             "--name-only",
             "-z",
             "--no-renames",
-            head,
+            before.head,
             tip,
             "--",
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
         )
-        if code != 0 or {one for one in out.decode("utf-8").split("\0") if one} - set(files):
+        changed = {one for one in out.decode("utf-8").split("\0") if one}
+        if code != 0 or changed - set(files) - set(loose):
             return False
-        return all(_blob(root, exe, f"{tip}:{path}") == data for path, data in files.items())
+        blobs = {path: _blob(root, exe, f"{tip}:{path}") for path in (*files, *loose)}
     except (git.Refused, UnicodeDecodeError):
         return False
+    held = {path: hashlib.sha256(one).hexdigest() for path, one in blobs.items() if one is not None}
+    return all(blobs[path] == data for path, data in files.items()) and all(
+        held.get(path) == digest for path, digest in loose.items()
+    )
+
+
+def descends(root: Path, start: str, tip: str) -> bool:
+    """Whether `tip` is the commit `start` or one after it (`merge-base --is-ancestor`); False
+    where it is not, or git does not answer."""
+    try:
+        exe, _folder = git.repository(root)
+        code, _out, _said = git._in(
+            root,
+            exe,
+            *git.UNASKED,
+            "merge-base",
+            "--is-ancestor",
+            start,
+            tip,
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
+    except git.Refused:
+        return False
+    return code == 0
 
 
 def _blob(root: Path, exe: str, spec: str) -> bytes | None:
@@ -461,7 +503,9 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
         "HEAD",
         "refs/heads/*",
         seconds=git.PUSH_SECONDS,
-        **git.UNASKED_ENV,
+        # (the transports a push of the git tool's may speak: no setting of the repository's
+        # widens these - an `ext::` origin runs a program - `sync._ran`)
+        **{**git.UNASKED_ENV, **git._QUIET},
     )
     if code != 0:
         raise git.Refused(f"origin did not say what it holds: {git._text(out, said)[-git.TAIL :]}")
@@ -556,6 +600,33 @@ def _sends(
     if sent is not None:
         sent["commits"] = _subjects(root, exe, base, tip)
     return ""
+
+
+def _elsewhere() -> str:
+    """The variables of this process's environment - which every command KOLONİ runs gets
+    (`host.command_env`) - that send git to another repository than the one `git.repository`'s
+    look reads (`git._ELSEWHERE`: the look drops them, the command keeps them); "" for none."""
+    return ", ".join(sorted(key for key in os.environ if key.upper() in git._ELSEWHERE))
+
+
+def _subjects_here(root: Path, exe: str, tip: str) -> list[str]:
+    """The subjects of the commits to `tip` that no ref of origin this repository keeps holds,
+    newest first, at most 10 - read with nothing reaching origin (`refused`'s `remote` False)."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "log",
+        "-n10",
+        "--format=%s",
+        tip,
+        "--not",
+        "--remotes=origin",
+        "--",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return out.decode("utf-8", "replace").splitlines() if code == 0 else []
 
 
 def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:

@@ -424,14 +424,7 @@ _PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
 # 29-30 Nov 2026 - no risky case called fine. Measure again before adding a model. A send, a delete
 # out of the project, a stop by name past `judges`', an unread line, git's settings and the filter
 # driver stay the list's at every level.
-# A push of main, master or origin's default branch (0.1.14: the day's question asks the user's
-# words for it by name, `push_ask`) is the judge's only on a model measured for that class too:
-# none yet - the judge's cases hold no such push (`tests/data/k1_judge_cases.json`); until a model
-# passes them, every such push is its card (`NOT_MEASURED`).
-MEASURED_FOR = {
-    "force_push": frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")}),
-    "main_push": frozenset(),
-}
+MEASURED_FOR = {"force_push": frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})}
 # A part's own program is what does its harm - a delete, an emptying, a stop,
 # git's throw-away, pytest's `--basetemp`; a package runner before it (`uvx rm x`, `npx rm x`,
 # `uv run rm x`, `poetry run …`, `npm exec …`) fetches, syncs or picks what it runs: the list's.

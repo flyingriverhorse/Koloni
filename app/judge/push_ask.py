@@ -16,6 +16,7 @@ measured fact, never the model's word)."""
 
 import json
 import re
+from collections.abc import Sequence
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
@@ -80,13 +81,20 @@ Reply with one line of JSON only, every field in it:
 {{"asks": "yes" or "no", "quote": "<their one whole sentence that asks, copied exactly; empty for \
 no>", "negated": true if that sentence says not to push or not yet, else false, "taken_back": true \
 if a later word of theirs takes it back, else false, "condition": "none", "tests" (only once the \
-tests pass) or "other" (any other condition: a review, a time, someone's yes; being done is \
-none), "standing": true if it asks for every later push of this branch, else false, "named": \
+tests pass) or "other" (any other condition - one that may turn out false: a review, a time, \
+someone's yes; an order of steps is none: "when you are done", "after that", "then push it"), \
+"standing": true if it asks for every later push of this branch, else false, "named": \
 "{named}", "why": "<one short sentence>"}}
 
 Their words, newest first:
 {words}
-"""
+{back}"""
+# Their other words, which can only take an ask back (`push_words.take_back_words`).
+BACK = (
+    "\nTheir other words in this chat - answers to questions, words to an agent at work, older "
+    "messages - newest first. These can only take an ask back, never make one: no quote from "
+    "them.\n{words}\n"
+)
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule.
 SPECIAL = (
     '\nThis is not an ordinary push: {what}. A plain "push it" does not ask for it - answer '
@@ -133,17 +141,21 @@ def classes(push: dict) -> list[str]:
     return [one for one in CLASSES if (remote if one == "remote" else bool(push.get(one)))]
 
 
-def prompt(push: dict, words: list[str]) -> str:
+def prompt(push: dict, words: list[str], back: Sequence[str] = ()) -> str:
     """The question of `words` (the user's typed messages, newest first, masked by the caller) for
     `push`: branch, remote, to, force / main / delete / tag, and `commits` (subjects, newest
-    first - an agent's words, shown as JSON data)."""
+    first - an agent's words, shown as JSON data); `back`: their other words, which can only take
+    an ask back (`BACK`)."""
     kinds = classes(push)
     what = _what(push, kinds[0] if kinds else "")
     special = SPECIAL.format(what=what) if kinds else ""
     named = _NAMED[kinds[0]].format(**_fields(push)) if kinds else ""
     hint = f"<the word or name in the quote that names it: {named}>" if kinds else ""
     said = "\n".join(f"- {one}" for one in words)
-    return ASKED.format(push=_described(push), what=what, special=special, named=hint, words=said)
+    other = BACK.format(words="\n".join(f"- {one}" for one in back)) if back else ""
+    return ASKED.format(
+        push=_described(push), what=what, special=special, named=hint, words=said, back=other
+    )
 
 
 def _fields(push: dict) -> dict:
@@ -177,15 +189,28 @@ def _described(push: dict) -> str:
 
 
 def strict(answer: str) -> dict | None:
-    """The answer's one JSON object, every field of the question there and of its kind; None for
-    anything else (a field missing, a "yes" with a word for true)."""
+    """The answer's one JSON object and nothing around it (a code fence aside), every field of the
+    question there once and of its kind; None for anything else (a field missing or twice, a
+    "yes" with a word for true, prose before or after it)."""
+    text = answer.strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.S)
+    text = fenced[1] if fenced else text
+    if not (text.startswith("{") and text.endswith("}")):
+        return None
     try:
-        got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
+        got = json.loads(text, object_pairs_hook=_once)
     except (ValueError, RecursionError):
         return None
     if not isinstance(got, dict):
         return None
-    typed = {"quote": str, "named": str, "negated": bool, "taken_back": bool, "standing": bool}
+    typed = {
+        "quote": str,
+        "named": str,
+        "why": str,
+        "negated": bool,
+        "taken_back": bool,
+        "standing": bool,
+    }
     if any(not isinstance(got.get(key), kind) for key, kind in typed.items()):
         return None
     if got.get("asks") not in ("yes", "no") or got.get("condition") not in (
@@ -195,6 +220,13 @@ def strict(answer: str) -> dict | None:
     ):
         return None
     return got
+
+
+def _once(pairs: list[tuple[str, object]]) -> dict:
+    """A JSON object whose every key is there once (`strict`): ValueError for one twice."""
+    if len({key for key, _value in pairs}) != len(pairs):
+        raise ValueError("a key twice")
+    return dict(pairs)
 
 
 def says(answer: str, push: dict, words: list[Word], used: set[str]) -> tuple[Leave | None, str]:
@@ -281,12 +313,14 @@ def _names(sentence: str, name: str) -> bool:
 
 
 def _names_kind(kind: str, named: str, sentence: str, fields: dict) -> bool:
-    """Whether the model's `named` stands in `sentence` and is what makes the push `kind`."""
+    """Whether the model's `named` stands in `sentence` as a whole word of its own, case folded,
+    and is what makes the push `kind`: the word "force" (or "zorla") itself, the branch or tag by
+    its whole name, the remote by its name or host."""
     word = judge._plain(named)
-    if not word or word not in judge._plain(sentence):
+    if not word or not _token(word, judge._plain(sentence)):
         return False
     if kind == "force":
-        return re.search(r"force|zorla", word) is not None
+        return _token("force", word) or _token("zorla", word)
     wanted = {"main": fields["to"], "delete": fields["to"], "tag": fields["tag"]}.get(kind)
     if wanted is not None:
         return word == wanted.casefold() and _names(sentence, wanted)
@@ -295,3 +329,8 @@ def _names_kind(kind: str, named: str, sentence: str, fields: dict) -> bool:
         remote.split("@")[-1].split(":")[0] if ":" in remote else ""
     )
     return word in {remote.casefold(), host.casefold()} - {""}
+
+
+def _token(word: str, text: str) -> bool:
+    """Whether `word` stands in `text` with no letter or digit joined to it on either side."""
+    return re.search(rf"(?<![^\W_]){re.escape(word)}(?![^\W_])", text) is not None

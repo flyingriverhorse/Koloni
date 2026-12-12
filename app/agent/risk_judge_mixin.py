@@ -82,11 +82,10 @@ NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' 
 # measured for it (`risk_judge.MEASURED_FOR`) - true of a model asked as the chosen one could not
 # be too; worded as the night's `JUDGE_NONE`.
 NOT_MEASURED = (
-    "Full auto's judge does not decide a force push, or a push to main, with the model it would "
-    "ask now: that needs a model measured for it - for a force push, Claude Code's haiku, or "
-    "Codex's gpt-6-luna run as a session, on its own service; for a push to main, none yet - as "
-    "your Judge model (Settings › When you’re asked) or, none chosen, the Fast tier's first, and "
-    "that model able to answer."
+    "Full auto's judge does not decide a force push with the model it would ask now: that needs a "
+    "model measured for it - Claude Code's haiku, or Codex's gpt-6-luna run as a session, on its "
+    "own service - as your Judge model (Settings › When you’re asked) or, none chosen, the Fast "
+    "tier's first, and that model able to answer."
 )
 OVER_LIMIT = "the turn is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
@@ -551,15 +550,10 @@ def _measured_pick(session, picked, lock: frozenset[tuple[str, str]]) -> bool:
 
 
 def _lock(pushed: dict | None) -> frozenset[tuple[str, str]] | None:
-    """The judge models a line put to the judge may be asked of (`_risk_asked`): a force push's,
-    or one to main (`_push_takes`' look: `force`, `main`), those measured for each it is
-    (`risk_judge.MEASURED_FOR`); None - any - for every other line."""
-    kinds = [
-        risk_judge.MEASURED_FOR[f"{one}_push"]
-        for one in ("force", "main")
-        if (pushed or {}).get(one)
-    ]
-    return frozenset.intersection(*kinds) if kinds else None
+    """The judge models a line put to the judge may be asked of (`_risk_asked`): a force push's
+    (`_push_takes`' look: `force`), those measured for it; None - any - for every other line (a
+    push to main is guarded by the day's question alone, `judge.DAY_MEASURED`: one set)."""
+    return risk_judge.MEASURED_FOR["force_push"] if (pushed or {}).get("force") else None
 
 
 def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str, dict | None]:
@@ -854,6 +848,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path,
         found: tuple[str, dict | None],
         known: bool,
+        remote: bool = False,
     ) -> dict | None:
         """Whether a plain push of the branch checked out to its own origin (`push_judge.read`)
         is Full auto's judge's to decide, in a watched turn (`_risk_takes`) - the list's card, or
@@ -867,7 +862,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         push sends; add it to what it is shown if the measurement finds that it needs it.
         A force push of the branch to origin too (the measured `force_push` class, on a model
         measured for it alone - `_lock`), and a push of main, master or origin's default branch
-        (`main`: the `main_push` class - the question asks for it by name, `push_ask`)."""
+        (`main`: the question asks for it by name, `push_ask`). `remote`: origin itself asked too
+        (`push_judge.refused`'s) - only once both keys hold (`_push_goes`): before, nothing
+        reaches origin, and with no model measured for the day's question nothing ever does."""
         read = push_judge.read(command)
         reason, record = found
         if (
@@ -890,7 +887,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
         seen: dict = {}
         why = await asyncio.to_thread(
-            push_judge.refused, root, read.word, start, needles, seen, read.force, True
+            push_judge.refused, root, read.word, start, needles, seen, read.force, True, remote
         )
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
@@ -912,21 +909,24 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked after the judge, never in place of it. Without one, its card, saying why - quoting
         the user's sentence where `_said_so` found one (`found`'s record). With both, what it
         sends is looked at again (`_push_takes`: the judge and the question may take seconds; it
-        must be the push asked of), their words looked at after that last look (`_words_still`: a
-        "don't" sent meanwhile stops it), and the sentence claimed for this push - a sentence that
-        is no standing word carries one push (`push_ask.USED`). Their sentence goes on its record
-        (`quote`, `source`, `word`, `standing`): the decision log's row of it
-        (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
+        must be the push asked of; only now is origin asked), their words looked at after that
+        last look (`_push_words_still`: a "don't" sent meanwhile stops it), and the sentence
+        claimed for this push - a sentence that is no standing word carries one push
+        (`push_ask.USED`). Their sentence goes on its record (`quote`, `source`, `word`,
+        `standing`): the decision log's row of it (`decisions._pushed_row`). `place`: where it
+        runs, and whether that is a fact."""
         root, known = place
         leave, why, digest = await self._push_leave(ctx, pushed)
         if leave is None:
             log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
             return why, found[1]
-        again = await self._push_takes(ctx, command, cwd, root, found, known)
+        again = await self._push_takes(ctx, command, cwd, root, found, known, remote=True)
         sent = ("branch", "tip", "force", "main")
         if again is None or any(again.get(one) != pushed.get(one) for one in sent):
             return found
-        if not self._words_still(ctx, digest, gate=True):
+        # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own start
+        # there is a moment no look covers - a word typed then, or a ref moved, is not seen
+        if not self._push_words_still(ctx, digest):
             return WORDS_MOVED_PUSH, found[1]
         # (claimed with no await between the look and the claim: two agents may push at once)
         start = self._git_at.get(ctx.run_id)
