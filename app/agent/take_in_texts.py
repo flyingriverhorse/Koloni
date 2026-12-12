@@ -94,9 +94,9 @@ MAY_IF_SAID = (
 # judge, never a lock; the level's clause above still holds.
 TESTS_FACT = (
     "Its own tests do not vouch for it ({tests}). That is yours to judge: send it back to its "
-    "agent, tell the user, or - where the clause above lets you - take it in even so, with your "
-    'reason in "although"; it is shown on its card. A word of the user\'s that asked for it only '
-    "once the tests pass is no leave for this."
+    "agent, tell the user, or - where the clause before this lets you - take it in even so, with "
+    'your reason in "although"; it is shown on its card. A word of the user\'s that asked for it '
+    "only once the tests pass is no leave for this."
 )
 # Where the card is the user's alone (a secret, its own file held back, a pull request's project,
 # a way not chosen): take_in never puts it in.

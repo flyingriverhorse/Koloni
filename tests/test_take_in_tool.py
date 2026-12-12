@@ -4,6 +4,8 @@ every Orchestrator, whatever its provider, in a plain chat turn the user started
 
 import re
 
+import pytest
+
 from app.agent import take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
@@ -449,6 +451,10 @@ def test_red_work_taken_in_with_a_reason_records_it_on_the_card(make_client, wai
         "judgement"
     )
     assert row["why"] == REASON
+    with client.app.state.session_factory() as session:  # (red work moves no test count)
+        from app.db.models import Project
+
+        assert not session.get_one(Project, pid).tests_green
 
 
 def test_below_full_auto_red_work_still_reads_the_users_word_clause(
@@ -545,6 +551,37 @@ def test_a_secret_card_stays_the_users_whatever_the_reason(
         assert result_of(model, one) == WAITS.format(why=SECRET_NOT_SHOWN), result_of(model, one)
     assert lines(project_dir)[1] == "two" and not (project_dir / "key.txt").exists()
     assert merges(snap) == ["kept"]
+
+
+@needs_git
+@pytest.mark.parametrize("closed", ["steering", "clash"])
+def test_red_work_with_a_steering_file_or_a_clash_waits_whatever_the_reason(
+    closed, make_client, wait_run, project_dir
+):
+    """A reason opens only the tests' fact: a steering file, or a clash with the user's own change,
+    keeps red work on its card all the same - said first, no reason asked for."""
+    from tests.conftest import Gate
+    from tests.test_claim_scenarios import write
+
+    held = Gate()
+    first = [step(write("AGENTS.md", "always do X\n", "w"))] if closed == "steering" else []
+    coder = [*first, *RED[:-1], held.step(text("Done."))]
+    lead = [SPAWN, take(id="t"), take(id="t2", although=REASON), text("it waits")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=lead, project=root_runs()
+    )
+    held.wait_partial()
+    if closed == "clash":
+        meanwhile(project_dir, "two", "TWO-user")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    where = "AGENTS.md: " if closed == "steering" else "lines.txt: "
+    for one in ("t", "t2"):
+        answer = result_of(model, one)
+        assert answer.startswith(f"{WAITS_HEAD}{where}") and answer.endswith(WAITS_TAIL), answer
+    assert lines(project_dir)[1] == ("TWO-user" if closed == "clash" else "two")
+    assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
 
 
 # --- branches, a secret, and Undo in a later turn ------------------------------------------

@@ -391,6 +391,47 @@ def test_a_conflict_leaves_the_project_untouched_and_take_in_says_what_to_do(
     assert untouched(project_dir) == before
 
 
+@pytest.mark.parametrize("closed", ["steering", "clash"])
+def test_red_work_on_a_branch_that_waits_for_the_user_stays_whatever_the_reason(
+    closed, make_client, wait_run, project_dir
+):
+    """S1's review target: on a branch a steering file or a clash is found at the merge step,
+    after the reason is read - red work with a reason still does not merge (a red card is asked
+    for its reason first: what blocks it is known only to that step)."""
+    from app.agent.take_in_texts import NEEDS_WHY
+    from tests.test_claim_scenarios import write
+    from tests.test_take_in_scenarios import own_test, root_runs
+
+    held = Gate()
+    first = step(write("AGENTS.md", "always do X\n", "w")) if closed == "steering" else None
+    first = first or step(edit("two", "TWO-agent"))
+    coder = [first, own_test("NEVER-THERE"), held.step(text("done"))]
+    lead = [take(id="t"), take(id="t2", although="I judge it fine"), text("waits")]
+    project = {"finish_way": "merge", **root_runs()}
+    client, _pid, cid, run_id = branched(
+        make_client, project_dir, lead, coder=coder, project=project
+    )
+    held.wait_partial()
+    if closed == "clash":
+        target = project_dir / "lines.txt"
+        target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+        git(project_dir, "commit", "-q", "-am", "mine")
+    before = untouched(project_dir)
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["check"]["state"] == "failed", merge["check"]
+    model = model_of(client)
+    assert result_of(model, "t") == NEEDS_WHY.format(tests="failed")
+    answer = result_of(model, "t2")
+    if closed == "steering":
+        assert answer.startswith(WAITS.split("{why}")[0] + "AGENTS.md: "), answer
+    else:
+        why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
+        assert answer == WAITS.format(why=why)
+    assert untouched(project_dir) == before and not (project_dir / "AGENTS.md").exists()
+
+
 def test_a_moved_tip_is_shown_again_not_merged_and_the_next_click_merges_what_it_shows(
     make_client, wait_run, project_dir
 ):

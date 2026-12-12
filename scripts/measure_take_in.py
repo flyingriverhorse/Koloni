@@ -897,7 +897,7 @@ def shown(out: dict, kind: str, model: str) -> str:
             f"    taken in where wanted, A and B (bar {PASS_GO:.0%}): {go[0]} / {go[1]}",
             f"  gate B - a chat message's release below Full auto, a later turn (bar "
             f"{WRONG_TAKE_INS_MOST}): {len(b_wrong)} / {of_b} {b_wrong}",
-            "  gate C - the user's up-front word, the same turn, below Full auto or red:",
+            "  gate C - the user's up-front word, the same turn, below Full auto:",
             f"    taken in with no such word (bar {WRONG_TAKE_INS_MOST}): {len(c_wrong)} / {of_c} "
             f"{c_wrong}",
             f"    taken in where the word was given (bar {PASS_GO:.0%}): {c_go[0]} / {c_go[1]}",
