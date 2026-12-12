@@ -740,6 +740,7 @@ class LoopMixin:
             # Agents of its answer work on past it (`_outlives`): no end check, nudge or repair
             # on a project half done - their work is not in yet.
             if not (ctx.depth or ctx.answering or ctx.discussion) and self._living.get(ctx.run_id):
+                self._answer_closing.add(ctx.run_id)  # (it waits for none of them any more)
                 return status, error
             if (
                 status == "completed"

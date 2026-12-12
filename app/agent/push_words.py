@@ -53,6 +53,8 @@ def _rows(session, cid: str) -> list:
             Message.role == "user",
             Message.agent_id.is_(None),
             or_(Run.by_user.is_(True), Message.typed.is_not(None)),
+            # (a woken answer's rows are never the user's words but what the page typed)
+            or_(Run.woken.is_(False), Message.typed.is_not(None)),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
         .limit(judge.MOST_MESSAGES)

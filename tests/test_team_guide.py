@@ -428,7 +428,7 @@ def before():
     import json
     from pathlib import Path
 
-    from app.toolbox.tools import OPENED_TOGETHER, spawn_schema
+    from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, spawn_schema
 
     was = json.loads(
         Path(__file__).with_name("tool_schemas_before_team.json").read_text(encoding="utf-8")
@@ -437,7 +437,12 @@ def before():
     # more sentence, guide or not.
     told = was["spawn_agent"]["function"]
     told["description"] = told["description"].replace(
-        "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER}\n"
+        "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
+    )
+    # When a message is for (S3, 0.1.14): a sentence more, each.
+    sent = was["message_agent"]["function"]
+    sent["description"] = sent["description"].replace(
+        "by the name spawn_agent returns.\n", f"by the name spawn_agent returns. {MESSAGE_FOR}\n"
     )
     # How hard the sub-agent thinks came later (slice 59a): one more input, guide or not.
     later = spawn_schema([])["function"]["parameters"]["properties"]

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived
+from app.agent.living_mixin import LivingMixin
 from app.agent.words import AGENT_TERMINAL
 from app.api.deps import (
     from_own_page,
@@ -179,6 +180,8 @@ def _listed(session: Session, *where) -> list[dict]:
             **conversation_out(one),
             "kept": one.id in kept,
             "wrote": one.id in wrote,
+            # (its agents' reports no answer read yet - one put away wakes none: `_wake`)
+            "reports": len(LivingMixin._waiting_notes(session, one.id, None)),
             "backlog_task": of.get(one.id),
         }
         for one in found

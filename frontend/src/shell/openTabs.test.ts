@@ -21,6 +21,7 @@ const listed = (id: string, project_id: string | null, archived = false): Listed
   title: id,
   project_id,
   kept: false,
+  reports: 0,
   backlog_task: null,
   wrote: false,
   archived_at: archived ? '2026-10-24T10:00:00Z' : null,

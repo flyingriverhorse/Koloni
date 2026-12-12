@@ -169,7 +169,10 @@ async def _decide(
         await _decide_kept(merge, decision, choices, request, session, only, said)
         as_seen(after=True)
         return _taken_in(request, session, merge, decision)
-    if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
+    # (decided once, by the record: a card closed on record takes no later word, whoever waits)
+    if merge.status != "pending" or not request.app.state.runner.decide_merge(
+        merge_id, decision, choices, said
+    ):
         if merge.status == "pending" and (merge.check or {}).get("state") == "running":
             # Nothing is asked while its check runs: the card asks again with the result.
             raise HTTPException(409, "the check is still running: decide when it is over")

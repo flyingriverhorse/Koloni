@@ -75,7 +75,12 @@ def until_true(check, seconds=5.0):
 
 
 def test_the_answer_ends_while_a_background_coder_works(make_client, wait_run, project_dir):
-    client, model, cid, run_id, gate = outlived(make_client, wait_run, project_dir)
+    client, model, cid, run_id, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("read it")],
+    )
     runner = client.app.state.runner
     coder = coder_of(until(client, cid, lambda s: statuses(s)["Coder"] == "running"))
     assert living(client, run_id) == {coder["id"]}
@@ -85,7 +90,9 @@ def test_the_answer_ends_while_a_background_coder_works(make_client, wait_run, p
     snap = until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     assert snap["runs"][0]["status"] == "completed"
     gone(client, run_id)
-    assert len(model.calls_of["Lead"]) == 2  # (nothing woke it)
+    # (its report woke one answer - S3, `test_wake_scenarios` - which read it)
+    until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed")
+    assert len(model.calls_of["Lead"]) == 3
 
 
 def test_its_slot_holds_until_it_ends(make_client, wait_run, project_dir):
@@ -99,13 +106,19 @@ def test_its_slot_holds_until_it_ends(make_client, wait_run, project_dir):
     assert slots._value == held + 1  # (its place, given back once)
 
 
-def test_the_report_reaches_the_next_answer(make_client, wait_run, project_dir):
+def test_a_report_that_woke_nothing_reaches_the_next_answer(make_client, wait_run, project_dir):
+    from app.db.models import Flag
+    from app.todo import backlog
+
     client, model, cid, run_id, gate = outlived(
         make_client,
         wait_run,
         project_dir,
         lead=[step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("A is done")],
     )
+    with client.app.state.session_factory() as session:  # (held: as after a restart, no wake)
+        session.add(Flag(name=backlog.HOLD, value=now().isoformat()))
+        session.commit()
     gate.release()
     until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     gone(client, run_id)

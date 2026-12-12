@@ -160,6 +160,7 @@ async def resume(request: Request, session: Session = Depends(get_session)):
     if flag is not None:
         session.delete(flag)
         session.commit()
+        request.app.state.runner.wake_held()  # (a report that waited for the hold wakes now)
         state = request.app.state
         # (The chats' queues of To-do tasks: their next task, or a fix round due.)
         for project_id in session.scalars(

@@ -11,7 +11,7 @@ from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, select, update
+from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
 from app.agent import candidates_plans, message_modes
@@ -48,6 +48,7 @@ from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
+from app.toolbox import web
 from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,
@@ -324,7 +325,8 @@ class TalkMixin:
                 else team_requests.schemas(self, session, ctx)
             )
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
-        facts = self._who(ctx.run_id) if {"message_agent", "discuss"} & set(tools) else {}
+        also = [] if ctx.depth else self._living_in(ctx.cid)
+        facts = self._who(ctx.run_id, also) if {"message_agent", "discuss"} & set(tools) else {}
         reachable = (
             [
                 who_line(other.name, other.role, *facts[other.agent_id], CAN[kind])
@@ -486,14 +488,15 @@ class TalkMixin:
             return topics.continuable(session, ctx.run_id)
 
     def _who(
-        self: "AgentRunner", run_id: str
+        self: "AgentRunner", run_id: str, also: list[str] | None = None
     ) -> dict[str, tuple[str | None, str | None, str, str | None]]:
-        """Each agent of a turn by id, oldest first: where it runs (provider, model), its state
-        and its task. One answering a message keeps, for everyone else, the state it had."""
+        """Each agent of a turn by id, oldest first - and the agents `also` (the chat's at work
+        past their answer, `_reachable`): where it runs (provider, model), its state and its task.
+        One answering a message keeps, for everyone else, the state it had."""
         with self._factory() as session:
             rows = session.execute(
                 select(Agent.id, Agent.provider_name, Agent.model_id, Agent.status, Agent.task)
-                .where(Agent.run_id == run_id)
+                .where(or_(Agent.run_id == run_id, Agent.id.in_(also or [])))
                 .order_by(Agent.created_at, literal_column("agents.rowid"))
             ).all()
         # One that is answering somebody is, for everyone else, still what it was.
@@ -550,10 +553,13 @@ class TalkMixin:
         that has a door). [] while this agent answers a message."""
         if ctx.answering:
             return []
+        # (the Orchestrator reaches its chat's agents at work past their answer too, as
+        # agents_at_work lists them: a note at their next step)
+        living = [] if ctx.depth else self._living_in(ctx.cid)
         with self._factory() as session:
             rows = session.execute(
                 select(Agent.id, Agent.status)
-                .where(Agent.run_id == ctx.run_id)
+                .where(or_(Agent.run_id == ctx.run_id, Agent.id.in_(living)))
                 .order_by(Agent.created_at, literal_column("agents.rowid"))
             ).all()
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
@@ -917,13 +923,15 @@ class TalkMixin:
                 waiting = [one for one in waiting if one.id not in self._left.get(ctx.run_id, ())]
             if not waiting and not handed:
                 return []
-            names = dict(  # (its chat's: a report adopted from an earlier answer is not far)
-                session.execute(
-                    select(Agent.id, Agent.name)
-                    .join(Run, Run.id == Agent.run_id)
-                    .where(Run.conversation_id == ctx.cid)
-                ).all()
-            )
+            # (its chat's: a report adopted from an earlier answer is not far)
+            rows = session.execute(
+                select(Agent.id, Agent.name, Agent.run_id)
+                .join(Run, Run.id == Agent.run_id)
+                .where(Run.conversation_id == ctx.cid)
+            ).all()
+            names = {one: name for one, name, _run in rows}
+            # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
+            earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
             for message in waiting:
                 message.delivered_at = now()
             # One commit: the notes in its conversation and the mark of how far it has
@@ -997,7 +1005,12 @@ class TalkMixin:
             content
             if sender is None
             else self._from(
-                ctx, message_id, sender, far.get(sender) or name, relation(sender), content
+                ctx,
+                message_id,
+                sender,
+                far.get(sender) or name,
+                relation(sender),
+                web.framed(content, f"report of {name}") if sender in earlier else content,
             )
             for message_id, sender, name, content in notes
         ] + from_notebook

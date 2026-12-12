@@ -9,9 +9,11 @@ SPAWN_BACKGROUND_PROPERTY = {
     "type": "boolean",
     "description": "Optional, true: the agent starts and you go on at once; its report comes to "
     "you as a note when it ends. Your answer may end before that: the agent works on, and its "
-    "report comes to your answer to the user's next message. Meanwhile talk to the user, open "
-    "others, message or stop it (stop_agent). Until its note comes, never say what it found: "
-    "say it is still at work.",
+    "report then starts a new answer of yours - no message of the user's - or comes to the "
+    "answer at work. Meanwhile talk to the user, open others, message or stop it (stop_agent). "
+    "Until its note comes, never say what it found: say it is still at work. Do not message it "
+    "to ask whether it is done: a message is for new instructions, and it makes an agent that "
+    "has finished work again.",
 }
 
 # The Orchestrator's own Stop, for an agent opened for this message (`AtWorkMixin.stop_agent`).

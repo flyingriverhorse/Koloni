@@ -10,6 +10,7 @@ import {
   Moon,
 } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
+import { wokeBy } from './woken'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
@@ -899,12 +900,15 @@ function turnsOf(
   ordered: Message[],
   card: (runId: string, inside: Group[]) => ReactNode[],
   groups: (Group | null)[],
+  woke: (runId: string) => ReactNode = () => null,
 ): ReactNode[] {
   const out: ReactNode[] = []
   let inside: Group[] = []
   // (A turn's messages are next to one another: `ordered` is sorted by turn.)
   ordered.forEach((message, i) => {
     const group = groups[i]
+    // (an answer no message opened - its agents' reports woke it: said where the message would stand)
+    if (ordered[i - 1]?.run_id !== message.run_id && !OPENERS.has(message.role)) out.push(woke(message.run_id))
     if (OPENERS.has(message.role)) out.push(group && drawGroup(group))
     else if (group) inside.push(group)
     if (ordered[i + 1]?.run_id === message.run_id) return
@@ -1582,7 +1586,19 @@ export function MessageList({
       }}
     >
       <AwayFrom chat={state.conversation.id} />
-      {turnsOf(ordered, card, ordered.map(groupOf))}
+      {turnsOf(ordered, card, ordered.map(groupOf), runId => {
+        const line = wokeBy(
+          state,
+          state.runs.find(run => run.id === runId),
+        )
+        return (
+          line && (
+            <div key={`woke-${runId}`} className="msg-meta woke-by" role="note">
+              {line}
+            </div>
+          )
+        )
+      })}
       {away && (
         <button
           type="button"

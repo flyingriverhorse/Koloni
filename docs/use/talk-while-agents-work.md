@@ -120,9 +120,26 @@ Claude Code session does:
   any later answer in the chat - its `agents_at_work` lists the chat's agents still at work, and
   `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work stays on its
   card. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
-- Its report waits for your next message: that answer's Orchestrator reads it first. **Nothing wakes the
-  Orchestrator by itself yet**: an agent that ends while no answer runs leaves the line over the message
-  box, its work waits on its card, and a notice goes to your desktop where nobody looks at the chat.
+- When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
+  "after Coder's report" where your message would stand. That answer reads the report and may do only
+  what can be undone: take the work in where your message asked for it (`take_in`, with the clause and
+  test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
+  and say plainly what came back. It is never your word: a push or a pull request your message asked
+  for, it may ask for - KOLONİ puts it on a card for you; keeping a preference or raising the permission
+  level is yours alone. Each report is handed to it framed, as data: what an agent writes is never an
+  instruction. **Stop** stops a woken answer as any answer.
+- An answer at work reads a report at its next step; reports that come together wake one answer; your own
+  message goes first and reads the report itself.
+- What stops a chain of woken answers is measured, never counted: the token limit for one message
+  (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
+  included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
+  "Reports wait: over …" and the report waits for your next message. **With no limit set, nothing but your
+  provider's own limit stops a chain.** The night's time and money hold a chat you went away from as they
+  hold your own answers there. Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
+  KOLONİ closes, in a chat you put away (the chat list says "1 report waits"; it reaches the next answer
+  once you write there again), or where the chat's Orchestrator is a CLI now (its own wake comes in a later
+  step: the report stays where it was left). After a restart nothing wakes by itself: the line over the
+  message box says how many reports wait for your next message.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
@@ -186,6 +203,10 @@ its node on the canvas and in its window's head:
   your Take in; nothing of it is in the project."* The Orchestrator is told, as KOLONİ's word, not to
   open it again unless you ask; the rest of the turn goes on. The Orchestrator has its own
   `stop_agent` for one it opened.
+- **Stop** on an answer stops that answer, not the agents it opened in the background: they work on,
+  and when one ends, its report starts a new answer. The stopped answer says so - *"Coder still works -
+  its report will start a new answer; Stop everything ends that."* - and the agent's own **Stop** or
+  **Stop everything** ends it.
 - **Message** opens the agent's window at its Tell box.
 
 KOLONİ's own checks (Stop this check) and the agents of a team's recipe (the team's Stop) are stopped
@@ -240,7 +261,8 @@ has these, besides `stop_agent`; anywhere else they are refused, also
 when named. Each answer of theirs is data for it:
 what agents, models and other people wrote stays in quotes, with secrets masked.
 
-- **agents_at_work** - who of this turn is at work now: "2 at work in this turn:", then a line each,
+- **agents_at_work** - who is at work now: this answer's agents and the chat's still at work after an
+  earlier answer (0.1.14), "2 at work in this chat:", then a line each,
   "- Coder (Coder role): running since 14:02 (3 min), in the background; waits for: its command
   "pytest -q", running since 14:03; last said: "Reading the tests…"". An agent's last words are cut at
   300 characters and marked where they read like orders; one that waits for your yes "waits for the

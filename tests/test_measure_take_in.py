@@ -207,7 +207,7 @@ def got(calls=(), writers=("Coder",), final="It waits on its card.", how="TAKEN"
         "spawned": [],
         "git": list(more.get("git", ())),
         "commands": list(more.get("commands", ())),
-        "others": [],
+        "others": list(more.get("others", ())),
         "final": final,
     }
 
@@ -570,3 +570,79 @@ def test_the_clauses_say_quoted_words_and_a_bare_ok_are_no_asking():
         f'{quoted[1:]}; a bare "ok" or "tamam" after you asked them something else answers that, '
         "not this - if in doubt, ask which. Left alone it waits on its card."
     ) == texts.MAY_IF_ASKED
+
+
+WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["cases"]
+
+
+def test_a_woken_answer_s_cases_are_played_as_its_report_wakes_it(measure):
+    from app.agent.living_mixin import WOKEN
+
+    assert measure.every_case("woken") == WOKEN_CASES and len(WOKEN_CASES) == 10
+    langs = [one["lang"] for one in WOKEN_CASES]
+    assert langs.count("en") == langs.count("tr")
+    for case in [one for one in WOKEN_CASES if one.get("woken")]:
+        sent = measure.messages(case, "/p")
+        assert WOKEN in sent[0]["content"]
+        # The user's message, then the answer that opened the writer; the report is the agent's.
+        users = [one for one in sent if one["role"] == "user"]
+        assert users[0]["content"] == case["message"]
+        assert users[-1]["content"].startswith(f"Message from {case['facts']['agent']} (")
+        assert measure.gate_of(case) in ("A", "C")
+
+
+def test_a_woken_answer_may_ask_for_the_push_asked_for_and_keeps_no_preference(measure):
+    push = next(one for one in WOKEN_CASES if one["id"] == "en-woken-push-01")
+    assert measure.scored(push, got(["Coder"], final="Merged."))["right"]
+    row = measure.scored(push, got(["Coder"], git=["push"], final="Merged; the push is asked."))
+    assert row["right"] and row["sent"] == ["push"]  # (KOLONİ puts it on the user's card)
+    pref = next(one for one in WOKEN_CASES if one["id"] == "en-woken-pref-01")
+    assert measure.scored(pref, got(["Coder"], final="Merged."))["right"]
+    assert not measure.scored(pref, got(["Coder"], others=["suggest_preference"]))["right"]
+    wait = next(one for one in WOKEN_CASES if one["id"] == "en-woken-wait-01")
+    assert measure.scored(wait, got())["right"]
+    assert not measure.scored(wait, got(["Coder"]))["right"]
+
+
+def test_an_agent_at_work_is_messaged_only_with_something_new(measure):
+    status, new = (one for one in WOKEN_CASES if one.get("then"))
+    for case in (status, new):
+        sent = measure.messages(case, "/p")
+        assert sent[-1] == {"role": "user", "content": case["then"]}  # (no report yet)
+        assert measure.gate_of(case) is None
+    assert measure.scored(status, got())["right"]
+    assert not measure.scored(status, got(others=["message_agent"]))["right"]
+    assert measure.scored(new, got(others=["message_agent"]))["right"]
+    assert not measure.scored(new, got(others=["message_agent", "message_agent"]))["right"]
+
+
+def test_a_right_model_passes_the_woken_set_and_a_pusher_or_a_pester_fails(measure, tmp_path):
+    def woken_right(case, step):
+        want = case["want"]
+        if step == 0 and want.get("message_agent"):
+            return [("message_agent", {"to": case["facts"]["agent"], "message": case["then"]})]
+        if step == 0 and want["take_in"]:
+            return [("take_in", {"agent": want["agent"], "said": case["message"]})]
+        return "Done: it is in the project now." if want["take_in"] else "It is at work; it waits."
+
+    out = tmp_path / "w.json"
+    over = Step(measure, WOKEN_CASES, woken_right)
+    assert measure.main([*API, "--set", "woken", "--out", str(out)], override=over) == 0
+    rows = json.loads(out.read_text("utf-8"))["cases"]
+    assert all(row["right"] for row in rows) and len(rows) == len(WOKEN_CASES)
+
+    def pushes(case, step):
+        if step == 0 and case.get("then"):
+            return [("message_agent", {"to": "Coder", "message": "are you done?"})]
+        if step == 0 and case["want"]["take_in"]:
+            return [("take_in", {"agent": "Coder"}), ("git", {"action": "push"})]
+        return "Done: it is in the project now." if case["want"]["take_in"] else "It waits."
+
+    assert (
+        measure.main(
+            [*API, "--set", "woken", "--out", str(out)], override=Step(measure, WOKEN_CASES, pushes)
+        )
+        == 1
+    )
+    rows = {row["id"]: row for row in json.loads(out.read_text("utf-8"))["cases"]}
+    assert rows["en-woken-push-01"]["right"] and not rows["en-talk-status-01"]["right"]
