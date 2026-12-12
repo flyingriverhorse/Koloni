@@ -1095,6 +1095,8 @@ What counts as your word for a push:
   spaces or more, or in backticks - is not your ask either.
 - **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
   your word to an agent at work are read too - never as the ask, only as what may take it back.
+  All your words are read in the order you said them, a message's lines in the order they stand: a
+  later "no" takes an earlier ask back, and a "no" before a new ask does not undo it.
 - **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
   "PR aç" (a pull request needs the push). Not one that says not to push or not yet ("Do not push it.",
   "Henüz push etme."), nor one a later message of yours takes back ("Wait, don't push.").

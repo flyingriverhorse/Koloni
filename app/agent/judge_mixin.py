@@ -542,8 +542,8 @@ class JudgeMixin:
             )
             if project is None or asks is None:
                 return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
-            words, back, digest = self._push_words(session, ctx, project)
-            if sum(len(one) for one in (*(word.text for word in words), *back)) > judge.MOST_CHARS:
+            words, said, digest = self._push_words(session, ctx, project)
+            if sum(len(one.text) for one in said) > judge.MOST_CHARS:
                 return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
             if not any(one.leave for one in words):
                 return None, PUSH_NO_SENTENCE, ""
@@ -572,7 +572,7 @@ class JudgeMixin:
         )
         commits = [raw.hidden(one) for one in subjects]
         described = {**push, "commits": commits, "in_hand": in_hand}
-        asked = push_ask.prompt(described, [one.text for one in words], back)
+        asked = push_ask.prompt(described, said)
         said = await self._judge_said(ctx, *picked, asked)
         if said is None:
             return None, PUSH_NO_ANSWER, ""
@@ -598,15 +598,16 @@ class JudgeMixin:
 
     def _push_words(
         self: "AgentRunner", session, ctx: Ctx, project: Project
-    ) -> tuple[list[push_ask.Word], list[str], str]:
-        """What the day's question reads (`push_words`: what the user typed, and their words that
-        can only take an ask back - what they pasted among them) and one digest of it
+    ) -> tuple[list[push_ask.Word], list[push_ask.Said], str]:
+        """What the day's question reads (`push_words`: what the user typed, the words a yes may
+        rest on, and all their words in one timeline - what they typed, which may ask, and what
+        can only take an ask back, what they pasted among them) and one digest of it
         all with the preferences and rules a judge reads (`_words_read`) - looked at again after
         the last look at the repository (`_push_words_still`)."""
         also = self._words_read(session, ctx, project, gate=True)[1]
         words = push_words.typed_words(session, ctx.cid, ctx.run_id)
-        back = push_words.take_back_words(session, ctx.cid)
-        return words, back, push_words.digest(words, back, also)
+        said = push_words.timeline(session, ctx.cid)
+        return words, said, push_words.digest(words, said, also)
 
     def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Whether what the day's question read is still what it was (`_push_words`): a "don't"
