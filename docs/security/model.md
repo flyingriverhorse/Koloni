@@ -21,7 +21,8 @@ way, and where that ends.
   its origin (a force push of it only where the judge's model was measured for it -
   [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured); since 0.1.14 a
   push also needs a sentence you typed asking for it - by name for a force push or one to `main` -, a
-  question measured for no model yet, so every push at Full auto waits on its card -
+  question open only with a judge model measured for it (Codex's `gpt-6.2-astra`, Claude Code's
+  `sonnet`; any other: every push at Full auto waits on its card) -
   [two keys](../use/permissions.md#two-keys-for-a-push)) - and refuses one it
   finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps its choice)
   or puts it on a card (**Ask me**).

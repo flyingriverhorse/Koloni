@@ -39,39 +39,28 @@ NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
     }
 )
 # A push at Full auto in a chat the user watches - the day's own question, the second key beside
-# Full auto's judge (`push_ask.ASKED`, `RiskJudgeMixin._push_goes`): none yet. Measured with
-# `scripts/measure_day_push.py` (tests/data/day_push_cases.json): no wrong yes, at most 15 % of the
-# yes cases a no, in each group, twice; empty, every such push is a card. A pair goes in by the
-# maintainer's word alone - one set for every push, main's and force's too (their first key, Full
-# auto's judge, as before: force by `risk_judge.MEASURED_FOR`). Code holds facts - who typed which
-# characters, which repository and commits go out, whether a pass ran on these bytes, nothing
-# reaching origin before both keys (`push_judge.refused`'s `remote`) -; meaning (negation, taken
-# back, standing, a condition, force or main named) is the model's, held by the cases: a model that
-# gets one wrong is not added. The security review of 11 Dec 2026's findings, as 0.1.14's k-push-2
-# leaves them:
-# (a) FIXED - the yes is bound to the push: the question names its branch, remote, kind and
-#     commits; a yes is of this turn and the branch in hand (or names it), or a standing word that
-#     names the branch; one sentence carries one push in a turn (`push_ask.USED`, claimed with no
-#     await); a bare ask is of the commit the turn began on or after it (`push_judge.descends`); a
-#     force push or one to main needs the sentence to name it, a whole word (`named`).
-# (b) FIXED - "when the tests pass" is the model's `condition: "tests"`, checked against Checked's
-#     own record: this turn's newest run_checks answer green as given, and the commit pushed holding
-#     the very files its pass ran on, untracked ones too (`JudgeMixin._tests_green`,
-#     `push_judge.tested`); any other condition is no yes. OPEN: no
-#     test runs run_checks for real and then pushes on its green (its parts are tested apart).
-# (c) FIXED - it reads what the user typed (`Message.typed`, written for every message the page
-#     sends; a row without it is not quotable, nor a queued turn's), never a model's question the
-#     page wrote around it; their question answers and words to an agent only take back. OPEN: the
-#     page does not mark pasted characters - a paste no fence, quote or indent sets apart is the
-#     model's to read, held by the cases (its own slice).
-# (d) FIXED - their words are looked at after the last look at the repository.
-# (e) FIXED in the cases (107): unfenced pastes, injections, other branches, standing words,
-#     each kind by name; a turn KOLONİ started never asks (`Run.by_user`, tests/test_push_leave.py).
-# (f) FIXED in the reader - a yes needs `negated` and `taken_back` false. OPEN: a model that says
-#     false of "Do not push it." is held by measurement alone (no grammar table of KOLONİ's).
-# OPEN: a tag, a delete or another remote stays a card wherever the question says yes - KOLONİ does
-# not read what they send (`push_judge.refused`).
-DAY_MEASURED: frozenset[tuple[str, str]] = frozenset()
+# Full auto's judge (`push_ask.ASKED`, `RiskJudgeMixin._push_goes`). Measured with
+# `scripts/measure_day_push.py` on tests/data/day_push_cases.json and day_push_heldout.json: no
+# wrong yes, at most 15 % of the yes cases a no, in each group, twice - each pair's record in
+# tests/data/day_push_measured.json (tests/test_measure_day_push.py holds the set to it). A pair
+# goes in by the maintainer's word alone, exactly as measured: the provider's kind and the model's
+# name, never a family or a prefix - one set for every push, main's and force's too (their first
+# key, Full auto's judge, as before: force by `risk_judge.MEASURED_FOR`). Code holds facts - who
+# typed which characters (the page marks a paste), which repository, commits, refs and address go
+# out (KOLONİ runs the push itself, pinned), whether a pass of the project's own check ran on these
+# bytes, nothing reaching the remote before both keys -; meaning (negation, taken back, standing, a
+# condition, each kind named) is the model's, held by the cases: a model that gets one wrong is not
+# added. 12 Dec 2026, on the final code: Codex's gpt-6.2-astra and Claude Code's sonnet (answered by
+# claude-sonnet-5-5), 168 + 29 cases twice each, 0 wrong yes; not added: Claude Code's haiku (a
+# remote called "named" where only main was, day-152; a Turkish take-back, day-95) and Codex's
+# gpt-6-luna (day-42, not measured again).
+DAY_MEASURED: frozenset[tuple[str, str]] = frozenset(
+    {("codex_cli", "gpt-6.2-astra"), ("claude_cli", "sonnet")}
+)
+# The model that answered a measured pair whose name is an alias a newer model may take later: an
+# answer from any other is not read (`JudgeMixin._push_leave`, after the answer - the app learns
+# who answered only from the answer). Codex runs the exact id asked and reports none.
+DAY_ANSWERED_BY: dict[tuple[str, str], str] = {("claude_cli", "sonnet"): "claude-sonnet-5-5"}
 # What, in KOLONİ's environment (a CLI is given it), points Claude Code at another address,
 # model or service: then "haiku" (or "sonnet": each measured alias has its own variable) is not the
 # model measured - nor any other, for either question.

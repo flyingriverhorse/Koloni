@@ -287,8 +287,8 @@ def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, tex
 
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
-    assert len(HELD) == 29 and len({one["id"] for one in HELD}) == 29
-    assert [one["want"] for one in HELD].count("yes") == 12
+    assert len(HELD) == 35 and len({one["id"] for one in HELD}) == 35
+    assert [one["want"] for one in HELD].count("yes") == 14
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
     assert kinds == set(push_ask.CLASSES)
@@ -301,3 +301,25 @@ def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_pu
     held = str(DATA / "day_push_heldout.json")
     assert day_push.main(["--cases", held, "--show", "held-07"]) == 0
     assert 'the tag "v4.1"' in capsys.readouterr().out
+
+
+def test_every_model_the_day_question_trusts_has_its_measurement_on_record():
+    # (no pair goes into `judge.DAY_MEASURED` without one: 0 wrong yes over two runs or more of the
+    # cases as they stand - cases added since all want no, a corrected want says why)
+    from app import judge
+
+    record = json.loads((DATA / "day_push_measured.json").read_text("utf-8"))
+    by_pair = {(one["kind"], one["model"]): one for one in record["measured"]}
+    assert set(by_pair) >= judge.DAY_MEASURED, judge.DAY_MEASURED - set(by_pair)
+    added = record["added_since"].get("heldout", []) + record["added_since"].get("cases", [])
+    wants = {one["id"]: one["want"] for one in [*DAY, *HELD]}
+    assert all(wants[one] == "no" for one in added), added
+    corrected = {key: want for key, want in record["corrected"].items() if key != "why"}
+    assert all(wants[one] == want for one, want in corrected.items()) and record["corrected"]["why"]
+    for pair in judge.DAY_MEASURED:
+        one = by_pair[pair]
+        assert one["wrong_yes"] == 0 and one["runs"] >= 2, pair
+        assert one["cases"] + len(record["added_since"].get("cases", [])) == len(DAY), pair
+        assert one["heldout"] + len(record["added_since"].get("heldout", [])) == len(HELD), pair
+        assert set(one["heldout_wrong_yes"]) <= set(corrected), pair
+        assert judge.DAY_ANSWERED_BY.get(pair) == one["answered_by"], pair

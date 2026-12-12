@@ -3,8 +3,9 @@ does not find it risky, and then the day's question finds a sentence the user ty
 this very push - its yes counts only where KOLONİ finds that sentence in their own prose, bound to
 the push (`RiskJudgeMixin._push_goes`, `JudgeMixin._push_leave`, `push_ask.says`). Either key
 missing: its card, saying why. The day's question has its own measured models
-(`judge.DAY_MEASURED`): empty until measured, so every push at Full auto is a card; these tests put
-the judge's stand-in in it. Each origin is a bare repository beside the project: nothing reaches a
+(`judge.DAY_MEASURED`: Codex's gpt-6.2-astra and Claude Code's sonnet, 12 Dec 2026); the judge's
+stand-in here (Claude Code's haiku) is not one of them - a push with it is a card, as with any model
+not measured -, and these tests put it in the set where they test the open path (`day_on`). Each origin is a bare repository beside the project: nothing reaches a
 network."""
 
 import asyncio
@@ -28,6 +29,7 @@ from app.agent.judge_mixin import (
     PUSH_NO_SENTENCE,
     PUSH_NOT_ASKED,
     PUSH_NOT_GREEN,
+    PUSH_OTHER_MODEL,
     PUSH_UNREAD,
 )
 from app.db.models import AllowedCommand, Command, Message, Project, Run, now
@@ -90,12 +92,14 @@ def origin_has(project, branch=BRANCH):
 # --- the question, and its reader ---------------------------------------------------------------
 
 
-def test_the_night_s_question_is_as_measured_and_no_day_model_is_measured_yet():
+def test_the_night_s_question_is_as_measured_and_the_day_s_set_is_what_was_measured():
     # (the night's: 30 of 30 on five models, 28 Nov 2026 - measure again before changing it; the
     # day's is its own, `push_ask.ASKED`, measured with `scripts/measure_day_push.py`)
     digest = hashlib.sha256(away_branch.NIGHT_ASKED.encode()).hexdigest()[:16]
     assert digest == NIGHT_DIGEST, digest
-    assert not judge.DAY_MEASURED  # (none measured yet: every push is a card)
+    # (exactly what was measured, 12 Dec 2026 - never a family; its records: day_push_measured.json)
+    assert {("codex_cli", "gpt-6.2-astra"), ("claude_cli", "sonnet")} == judge.DAY_MEASURED
+    assert ("claude_cli", "haiku") not in judge.DAY_MEASURED  # (the stand-in here: not measured)
     assert set(risk_judge.MEASURED_FOR) == {"force_push"}  # (one set guards main: the day's)
 
 
@@ -139,6 +143,36 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
     assert (row.who, row.source, row.seen) == ("your_words", "message", None)
     assert log.judge_fine == 0  # (listed, not counted)
     assert (record["word"], record["standing"]) == (run_words(client, run_id)[0], False)
+
+
+@pytest.mark.parametrize("answered", ["claude-haiku-9", None, "claude-haiku-10"])
+def test_a_measured_alias_counts_only_as_the_model_measured_answering(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    answered,
+):
+    # (an alias - Claude Code's sonnet - may point at a newer model later: the app learns who
+    # answered only from the answer, so an answer from any model but the measured one is not read)
+    from dataclasses import replace
+
+    monkeypatch.setattr(judge, "DAY_ANSWERED_BY", {("claude_cli", "haiku"): "claude-haiku-9"})
+    answer = replace(day("yes", "Push it."), model=answered)
+    client, _lead, judged, executor = measured(
+        [cmd("git push"), text("x")], [said("fine"), answer], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
+    if answered == "claude-haiku-9":
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert ran["status"] == "exited" and sent_on_word(pushed), ran
+        return
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    shown = answered or "one that did not say"
+    assert card_says(client, cid, asked) == PUSH_OTHER_MODEL.format(model=shown)
+    assert not sent_on_word(pushed)
 
 
 def run_words(client, run_id):
@@ -328,7 +362,7 @@ SPECIAL = [
 @pytest.mark.parametrize(
     "line", ["git push", "git push origin main", f"git push -u origin {BRANCH}", *SPECIAL]
 )
-def test_with_the_sets_empty_nothing_reaches_origin_before_the_card(
+def test_with_no_model_measured_nothing_reaches_origin_before_the_card(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
@@ -470,7 +504,7 @@ def test_a_force_push_goes_only_on_a_sentence_that_names_it(
     assert [len(one) for one in asked_of(judged)] == [1, 1]
 
 
-def test_with_the_day_set_empty_every_push_is_its_card(measured, wait_run, pushed):  # noqa: F811
+def test_with_a_judge_model_not_measured_every_push_is_its_card(measured, wait_run, pushed):  # noqa: F811
     client, _lead, judged, executor = measured([cmd("git push"), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
     asked = card(client, cid)
@@ -1122,8 +1156,8 @@ def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  
 
 def test_with_no_model_for_your_words_no_untracked_file_is_opened(measured, pushed, monkeypatch):  # noqa: F811
     # (round 4: the untracked files' digests are taken only where a model may be asked the day's
-    # question - with the set empty, a pass's look opens none, and "when the tests pass" is not
-    # met by such a look)
+    # question - with a judge model not measured for it (the stand-in, Claude Code's haiku), a
+    # pass's look opens none, and "when the tests pass" is not met by such a look)
     from types import SimpleNamespace
 
     from app.agent.proof_mixin import Proof
@@ -1134,7 +1168,9 @@ def test_with_no_model_for_your_words_no_untracked_file_is_opened(measured, push
     monkeypatch.setattr(proof, "_digest_kept", lambda path: opened.append(path))
     client, *_ = measured([], [], [])
     runner = client.app.state.runner
-    ctx = SimpleNamespace(folder=str(pushed), cid="no-chat", run_id="r-look")
+    pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    ctx = SimpleNamespace(folder=str(pushed), cid=cid, run_id="r-look")
     look, _at = client.portal.call(runner._sources_now, ctx, Proof(), None)
     assert look is not None and look.untracked is None and opened == []
     assert not push_judge.tested(pushed, look, git(pushed, "rev-parse", "HEAD"))
@@ -1314,7 +1350,7 @@ def test_a_remote_pointed_elsewhere_since_your_run_is_its_card_again(
     assert executor.started == []
 
 
-@pytest.mark.parametrize("measured_day", [True, False], ids=["day on", "set empty"])
+@pytest.mark.parametrize("measured_day", [True, False], ids=["day on", "not measured"])
 def test_the_git_tool_s_push_to_another_remote_goes_the_typed_push_s_door(
     measured,  # noqa: F811
     wait_run,

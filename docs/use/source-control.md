@@ -351,7 +351,8 @@ What no level and no word of yours opens for the tool:
 - A push that goes elsewhere than a plain `git push` would is a card at every level, Full auto too. So
   is dropping a stash. A push to `main`, `master` or the remote's default branch is a card at Ask and
   Auto-edit, whatever rule you keep; at Full auto it goes the door a typed push goes since 0.1.14 - your
-  sentence naming main, read by a judge model measured for that question - none yet, so a card today
+  sentence naming main, read by a judge model measured for that question (Codex's `gpt-6.2-astra`,
+  Claude Code's `sonnet`; with any other, a card)
   ([two keys](permissions.md#two-keys-for-a-push)).
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. A push sends nothing where the branch, its commits or its target changed while its card
