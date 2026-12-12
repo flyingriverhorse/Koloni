@@ -1,0 +1,210 @@
+"""Step 4, S3 (0.1.14): a report of an agent that outlived its answer wakes a new Orchestrator
+answer (`Run.woken`, `woken_by`) where no answer of its chat runs - as a finished background agent
+of a Claude Code session re-invokes its main loop. The report is no message of the user's: a woken
+answer may read it, take reviewed work in, send the agent on, start the next agent, write a note -
+nothing that needs the user's word. One answer for reports that come together; a running answer
+reads them at its next step; the user's message goes first. What bounds a chain is measured: the
+token limit over it, the month's budget, the provider's limit; Stop everything's hold and KOLONİ
+closing wake nothing. A restart wakes nothing."""
+
+import time
+
+import pytest
+
+from app.agent import take_in_gates
+from app.db.models import Message, Run
+from tests.conftest import Gate, scaled
+from tests.test_background_spawn import ORIGIN, bg, said_in
+from tests.test_chat_flow import text
+from tests.test_outlive_scenarios import coder_of, gone, outlived
+from tests.test_parallel import statuses, until
+from tests.test_spawn import begin, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+LEAD = [step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("A is done: read it")]
+
+
+def runs_of(snap):
+    return [(r["status"], r["woken"], r["by_user"]) for r in snap["runs"]]
+
+
+def woken_runs(client, cid):
+    with client.app.state.session_factory() as session:
+        return session.query(Run).filter(Run.conversation_id == cid, Run.woken.is_(True)).all()
+
+
+def settled(client, cid, seconds=5.0):
+    """The chat, once no run of it is at work and its agents are done."""
+    return until(
+        client,
+        cid,
+        lambda s: (
+            all(r["status"] not in ("running", "queued") for r in s["runs"])
+            and all(a["status"] not in ("running", "waiting", "queued") for a in s["agents"])
+        ),
+        timeout=seconds,
+    )
+
+
+def test_a_finished_coder_wakes_an_answer(make_client, wait_run, project_dir):
+    client, model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    gate.release()
+    snap = until(
+        client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed"
+    )
+    assert runs_of(snap) == [("completed", False, True), ("completed", True, False)]
+    (woken,) = woken_runs(client, cid)
+    assert woken.woken_by == run_id
+    first = model.calls_of["Lead"][2]  # (the woken answer's first step: the report, as data)
+    assert said_in(first, "A done") == 1
+    assert any("Message from Coder (" in str(m["content"]) for m in first)
+    # No message of the user's opens it, nor any row of the user's role.
+    with client.app.state.session_factory() as session:
+        rows = session.query(Message).filter(Message.run_id == woken.id).all()
+        assert [one.role for one in rows if one.role == "user"] == []
+    gone(client, run_id)
+
+
+def test_two_coders_ending_together_wake_one_answer(make_client, wait_run, project_dir):
+    g1, g2 = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1"), bg("Tester", "do B", "s2")),
+                text("both at work"),
+                text("both are done"),
+                text("never"),
+            ],
+            "Coder": [g1.step(text("A done"))],
+            "Tester": [g2.step(text("B done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    g1.release()
+    g2.release()
+    snap = settled(client, cid)
+    assert len(woken_runs(client, cid)) == 1, runs_of(snap)
+    told = [one for call in model.calls_of["Lead"][2:] for one in call]
+    assert said_in(told, "A done") >= 1 and said_in(told, "B done") >= 1
+
+
+def test_your_queued_message_goes_first_and_reads_the_report(make_client, wait_run, project_dir):
+    hold = Gate()
+    client, model, cid, run_id, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[
+            step(bg("Coder", "do A", "s1")),
+            text("at work"),
+            hold.step(text("yours")),
+            text("x"),
+        ],
+    )
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and now?"}, headers=ORIGIN
+    ).json()
+    hold.wait_partial()  # (your answer runs)
+    gate.release()  # (the report comes meanwhile: it enters your answer, no second one)
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    hold.release()
+    snap = settled(client, cid)
+    assert woken_runs(client, cid) == [], runs_of(snap)  # (it went into your answer)
+    assert any(said_in(call, "A done") for call in model.calls_of["Lead"][2:])
+    assert snap["runs"][1]["id"] == posted["run"]["id"]
+
+
+def test_a_coder_you_stopped_wakes_nothing(make_client, wait_run, project_dir):
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    coder = coder_of(until(client, cid, lambda s: statuses(s)["Coder"] == "running"))
+    assert client.post(f"/api/agents/{coder['id']}/stop", headers=ORIGIN).status_code == 204
+    gone(client, run_id)
+    time.sleep(scaled(0.5))
+    assert woken_runs(client, cid) == []
+    gate.release()
+
+
+def test_over_the_token_limit_nothing_wakes_and_the_chat_says_why(
+    make_client, wait_run, project_dir
+):
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    limited = client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 5}, headers=ORIGIN)
+    assert limited.status_code == 200, limited.text
+    gate.release()
+    snap = until(
+        client,
+        cid,
+        lambda s: any("reports wait: over" in str(m["content"]).lower() for m in s["messages"]),
+    )
+    assert woken_runs(client, cid) == [], runs_of(snap)
+    gone(client, run_id)
+
+
+def test_nothing_wakes_while_stop_everything_holds_and_resume_wakes_it(
+    make_client, wait_run, project_dir
+):
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    from app.db.models import Flag, now
+    from app.todo import backlog
+
+    with client.app.state.session_factory() as session:  # (the hold alone: nothing stopped)
+        session.add(Flag(name=backlog.HOLD, value=now().isoformat()))
+        session.commit()
+    gate.release()
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    gone(client, run_id)
+    time.sleep(scaled(0.5))
+    assert woken_runs(client, cid) == []
+    assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+    snap = until(
+        client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed"
+    )
+    assert runs_of(snap)[-1] == ("completed", True, False)
+
+
+def test_a_woken_answer_is_stopped_like_any(make_client, wait_run, project_dir):
+    hold = Gate()
+    client, _model, cid, run_id, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[step(bg("Coder", "do A", "s1")), text("at work"), hold.step(text("never"))],
+    )
+    gate.release()
+    hold.wait_partial()
+    (woken,) = woken_runs(client, cid)
+    assert client.post(f"/api/runs/{woken.id}/cancel", headers=ORIGIN).status_code == 202
+    snap = wait_run(client, cid, woken.id)
+    assert snap["runs"][-1]["status"] == "cancelled"
+    hold.release()
+
+
+def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
+    make_client, wait_run, project_dir
+):
+    import asyncio
+
+    from app.agent.ctx import Ctx
+    from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED, words_of_the_turn
+    from app.agent.push_words import _rows
+
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    gate.release()
+    until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed")
+    (woken,) = woken_runs(client, cid)
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        assert words_of_the_turn(session, woken.id) == []
+        assert all("A done" not in str(row) for row in _rows(session, cid))
+    lead = Ctx(
+        run_id=woken.id, cid=cid, root=".", agent_id="x", role="Orchestrator", tools=(), depth=0
+    )
+    left = asyncio.run(runner._push_leave(lead, {}))
+    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), "")

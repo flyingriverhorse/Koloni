@@ -756,8 +756,11 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
     late = runner._asks_late.pop(ctx.run_id, []) if ctx.depth == 0 else []
     if not out and not late:
         # (the API Orchestrator: a note came as it answered - an agent that outlives its answer
-        # reported - and is read in one step more)
-        return ctx.depth == 0 and runner._background_offered(ctx) and _notes_for(runner, ctx)
+        # reported, of this answer or an earlier one: `_adopt_notes` - and is read in one step more)
+        if ctx.depth or not runner._background_offered(ctx):
+            return False
+        runner._adopt_notes(ctx)
+        return _notes_for(runner, ctx)
     if ctx.depth == 0:  # (the API Orchestrator, at each one's end; a word too)
         return await _each_back(runner, ctx, out, late, runner._background_offered(ctx))
     async with runner._handing_over(ctx):

@@ -556,6 +556,7 @@ class RecordMixin:
         # while its chat is at work). None raises.
         # Not after a side of a comparison: only the conversation's own turns move them.
         self.start_next(cid)
+        self.wake_held(cid)  # (a report that came while it worked wakes an answer now: `_wake`)
         if project_id is None:  # (a plain chat has none - and None would name every plain chat)
             return moved
         changed = job

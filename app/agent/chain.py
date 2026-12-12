@@ -1,9 +1,9 @@
 """A message's chain, and what of KOLONİ is still at work.
 
-A chain is the turn of the user's own message and the answers its agents' reports wake after it
-(`Run.woken`): a limit on a message (the tokens it may use) and what the message said (the roles it
-names, the clause take_in reads) count for all of them. Never the user's own word for a push: that
-stays the turn's own (`Run.by_user`, `JudgeMixin._push_leave`)."""
+A chain is the turn of the user's own message and the answers its agents' reports wake
+(`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what the message
+said (the roles it names, the clause take_in reads) count for all of them. Never the user's own
+word for a push: that stays the turn's own (`Run.by_user`, `JudgeMixin._push_leave`)."""
 
 from sqlalchemy import ColumnElement, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -15,27 +15,38 @@ from app.db.models import Agent, Run
 
 def chain_of(session: Session, run_id: str) -> list[str]:
     """The turns a turn counts with, its head first: for the turn of the user's own message
-    (`Run.by_user`), itself and the woken answers after it in its chat, up to their next message;
-    for a woken answer, the chain of their newest message before it. Any other turn - a To-do
-    task's, a plan's work, a job's, Fix it, a comparison -, a woken one with no message of theirs
-    before it, or one not found: itself alone. Always holds `run_id`; never another chat's turn."""
+    (`Run.by_user`), itself and the answers its agents' reports woke (`Run.woken_by`, followed
+    back to it, however many wakes deep); for a woken answer, the chain of the turn that woke it -
+    by who woke it, never by where it stands in the chat (Send now making it the user's keeps it
+    there). Any other turn - a To-do task's, a plan's work, a job's, Fix it, a comparison -, a
+    woken one whose waking turn is not found, not the user's own or of another chat, or a turn not
+    found: itself alone. Always holds `run_id`; never another chat's turn."""
     run = session.get(Run, run_id)
-    if run is None or not (run.by_user or run.woken):
+    if run is None:
         return [run_id]
-    rows = session.execute(
-        select(Run.id, Run.by_user)
-        .where(Run.conversation_id == run.conversation_id, or_(Run.by_user, Run.woken))
-        .order_by(Run.created_at, literal_column("runs.rowid"))
-    ).all()
-    chain: list[str] = []
-    for one, own in rows:
-        if own and run_id in chain:
-            break
-        if own:  # (a woken answer Send now made the user's starts a chain of its own)
-            chain = [one]
-        elif chain:
-            chain.append(one)
-    return chain if run_id in chain else [run_id]
+    woke = dict(
+        session.execute(
+            select(Run.id, Run.woken_by)
+            .where(Run.conversation_id == run.conversation_id, Run.woken_by.is_not(None))
+            .order_by(Run.created_at, literal_column("runs.rowid"))
+        ).all()
+    )
+    head = _root(woke, run_id)
+    found = session.get(Run, head) if head else None
+    if found is None or found.conversation_id != run.conversation_id or not found.by_user:
+        return [run_id]
+    return [head, *(one for one in woke if _root(woke, one) == head)]
+
+
+def _root(woke: dict[str, str], run_id: str) -> str | None:
+    """Where the wakes of `run_id` lead back to (`woken_by`, followed): None for a loop."""
+    seen = {run_id}
+    while run_id in woke:
+        run_id = woke[run_id]
+        if run_id in seen:
+            return None
+        seen.add(run_id)
+    return run_id
 
 
 def busy_runs() -> ColumnElement[bool]:

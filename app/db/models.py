@@ -263,12 +263,12 @@ class Run(Base):
     # names is opened though it is off or out of the team. Not a trigger's, a plan's, a
     # task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Its agents' reports started it, no message: part of the message before it (`app.agent.chain`).
+    # An agent's report started it, no message; `woken_by`: that agent's turn (`app.agent.chain`).
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    woken_by: Mapped[str | None] = mapped_column(String(32), default=None)
     # A plan turn: set from the conversation's plan_first as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # What it planned: {text, status: proposed|approved|rejected, model_id, strongest, why}.
-    # None until a plan turn has written one.
+    # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
     # One side of a comparison (the same message on a model the user chose, in its own copy).
     compare_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)

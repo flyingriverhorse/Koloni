@@ -1465,6 +1465,8 @@ class ContextMixin:
             system += "\n\n" + kept_work
         if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
             system += "\n\n" + still
+        if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
+            system += "\n\n" + woken
         work = self._lead_work(ctx)
         if work == "delegates":
             system += "\n\n" + HANDS_CODE_PROMPT

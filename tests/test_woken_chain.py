@@ -34,15 +34,17 @@ def _chat(session, project=None):
 
 
 def _turns(session, cid, kinds, at=None):
-    """Turns of chat `cid`, one a kind - "you" (`by_user`, with its message), "woken", "todo" -
-    all written at the same moment where `at` is given: their order is the order they are added."""
-    ids = []
+    """Turns of chat `cid`, one a kind - "you" (`by_user`, with its message), "woken" (woken by the
+    last "you" of these, `woken_by`; none before it: by none), "todo" - all written at the same
+    moment where `at` is given: their order is the order they are added."""
+    ids, last = [], None
     for kind in kinds:
         run = Run(
             conversation_id=cid,
             status="completed",
             by_user=kind == "you",
             woken=kind == "woken",
+            woken_by=last if kind == "woken" else None,
             task_id="t" if kind == "todo" else None,
             **({"created_at": at} if at else {}),
         )
@@ -50,6 +52,7 @@ def _turns(session, cid, kinds, at=None):
         session.flush()
         if kind == "you":
             session.add(Message(conversation_id=cid, run_id=run.id, role="user", content="go"))
+            last = run.id
         ids.append(run.id)
     session.flush()
     return ids
@@ -200,9 +203,8 @@ def test_send_now_makes_the_woken_answer_yours(client):
         _users_own_message(None, conversation, woken, "and the tests", own=True)
         session.flush()
         assert woken.by_user is True
-        # Yours now: a chain of its own; the message before it counts without it.
-        assert chain_of(session, w1) == [w1]
-        assert chain_of(session, a) == [a]
+        # Yours now - and still of the message whose agent woke it: what it spends counts there.
+        assert chain_of(session, w1) == chain_of(session, a) == [a, w1]
 
 
 def test_a_woken_answer_gives_no_push_leave(client):
@@ -274,3 +276,21 @@ def test_busy_counts_an_agent_at_work_after_its_answer(client):
         assert session.scalar(busy) == 0
         assert branch_held(session, project.id) is None
         assert client.get("/api/hold").json()["running"] == 0
+
+
+def test_the_chain_is_who_woke_it_not_where_it_stands(client):
+    with client.app.state.session_factory() as session:
+        cid, other = _chat(session), _chat(session)
+        a, b = _turns(session, cid, ["you", "you"])  # (a later message, a queued plan turn...)
+        woken = Run(conversation_id=cid, status="completed", woken=True, woken_by=a)
+        again = Run(conversation_id=cid, status="completed", woken=True)
+        session.add_all([woken, again])
+        session.flush()
+        again.woken_by = woken.id  # (woken by an agent of the woken answer: still a's)
+        (theirs,) = _turns(session, other, ["you"])
+        stray = Run(conversation_id=cid, status="completed", woken=True, woken_by=theirs)
+        session.add(stray)
+        session.flush()
+        assert chain_of(session, woken.id) == chain_of(session, a) == [a, woken.id, again.id]
+        assert chain_of(session, b) == [b]  # (never its head: it woke nothing)
+        assert chain_of(session, stray.id) == [stray.id]  # (another chat's turn: no head)
