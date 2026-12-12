@@ -21,15 +21,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import func, literal_column, select
 
 from app import git, judge
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.agent.proof_mixin import NO_CHANGE_SEEN
+from app.checked import checks_now, proof
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.db.settings_models import app_settings
-from app.judge import risk_judge
+from app.judge import push_ask, push_judge, risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
@@ -109,8 +111,14 @@ def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
 
 
 # Why a push Full auto's judge called fine waits on its card all the same (`_push_leave`): the
-# second key is missing - asked, and no sentence of the user's asks for it...
-PUSH_NO_SENTENCE = "KOLONİ's judge found no sentence of yours asking for this push"
+# second key is missing - asked, and no sentence of the user's asks for it (or why the one it
+# found is none: `push_ask.says`)...
+PUSH_NO_SENTENCE = push_ask.NO_SENTENCE
+# ...their sentence asks for it once the tests pass, and no green run of this work is on record...
+PUSH_NOT_GREEN = (
+    "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work "
+    "with nothing changed since"
+)
 # ...not asked...
 PUSH_NOT_ASKED = "KOLONİ's judge was not asked whether your words ask for this push: {why}"
 DAY_NOT_MEASURED = "no judge model is measured for that question yet"
@@ -119,6 +127,7 @@ DAY_NOT_YOURS = "this turn is not one you started"
 DAY_NO_ROOM = "the turn is past its token limit, or its model's provider has no room"
 # ...or no answer it could read.
 PUSH_NO_ANSWER = "KOLONİ's judge did not answer whether your words ask for this push"
+PUSH_UNREAD = push_ask.UNREAD
 
 
 # Said once in the chat when the check stands aside for the rest of a turn (`_judgement`).
@@ -500,21 +509,28 @@ class JudgeMixin:
             .limit(judge.MOST_MESSAGES)
         ).all()
 
-    async def _push_leave(self: "AgentRunner", ctx: Ctx) -> tuple[str, str]:
+    async def _push_leave(
+        self: "AgentRunner", ctx: Ctx, push: dict
+    ) -> tuple[push_ask.Leave | None, str, str]:
         """A push's second key at Full auto (`RiskJudgeMixin._push_goes`): the sentence of the
-        user's own messages of this chat that asks for this push, as the day's question finds it
-        (`away_branch.day_prompt`, one request of the judge's model as the night's is asked,
-        `_judge_said`) and KOLONİ finds it theirs (`away_branch.day_says`: a whole sentence of their
-        prose, in a turn that gives leave) - ("", why) where there is none: the judge model not
-        measured for the question (`judge.DAY_MEASURED`, `_judge_model`'s `day`), the turn past its
-        token limit or no room on its provider, their words longer than it reads whole (never
-        cut: a "don't" may stand past the cut), no answer it can read, a yes on words not theirs,
-        or their words changed while it read them (`_words_still`) - and first of all a turn that is
-        not the user's own (`Run.by_user`, as `_said_so` reads it: a To-do task's, a recipe's, the
-        Scout's, a job's, one KOLONİ went on with never asks it)."""
+        user's own typed words in this chat that asks for this very push (`push`: what
+        `_push_takes` looked at - its branch, remote, kind and commits), as the day's question
+        finds it (`push_ask.prompt`, one request of the judge's model as the night's is asked,
+        `_judge_said`) and KOLONİ reads its strict answer (`push_ask.says`: a whole sentence of
+        their prose, in a turn that gives leave, not negated nor taken back, bound to this turn
+        and the branch in hand or a standing word naming it, and for a force push or one to main
+        naming that) - with the digest of their words it was asked on (the caller looks at them
+        again after its last look at the repository: `_words_still`). (None, why, "") where there
+        is none: first of all a turn that is not the user's own (`Run.by_user`, as `_said_so`
+        reads it: a To-do task's, a recipe's, the Scout's, a job's, one KOLONİ went on with never
+        asks it), the judge model not measured for the question (`judge.DAY_MEASURED`,
+        `_judge_model`'s `day`), the turn past its token limit or no room on its provider, their
+        words longer than it reads whole (never cut: a "don't" may stand past the cut), no answer
+        or one it cannot read, a yes the reader does not take, or a condition of the tests with
+        no green run of this work since its last change (`_tests_green`)."""
         with self._factory() as session:
             if not session.get_one(Run, ctx.run_id).by_user:
-                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS)
+                return None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), ""
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
             asks = (
@@ -523,24 +539,88 @@ class JudgeMixin:
                 else None
             )
             if project is None or asks is None:
-                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
-            texts, digest, leave = self._words_read(session, ctx, project, gate=True)
-            shown = [raw.hidden(one) for one, _ in self._users_messages(session, ctx.cid)]
-            if sum(len(one) for one in shown if one.strip()) > judge.MOST_CHARS:
-                return "", PUSH_NOT_ASKED.format(why=DAY_TOO_LONG)
-            if not leave:
-                return "", PUSH_NO_SENTENCE
+                return None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""
+            _texts, digest, _leave = self._words_read(session, ctx, project, gate=True)
+            words = self._typed_words(session, ctx)
+            if sum(len(one.text) for one in words) > judge.MOST_CHARS:
+                return None, PUSH_NOT_ASKED.format(why=DAY_TOO_LONG), ""
+            if not any(one.leave for one in words):
+                return None, PUSH_NO_SENTENCE, ""
             if (picked := asks()) is None:
-                return "", PUSH_NOT_ASKED.format(why=DAY_NO_ROOM)
-        words = texts["message"]
-        said = await self._judge_said(ctx, *picked, away_branch.day_prompt("push", words))
+                return None, PUSH_NOT_ASKED.format(why=DAY_NO_ROOM), ""
+        start = self._git_at.get(ctx.run_id) or {}
+        branch = push.get("branch") or ""
+        # (a bare "push it" of this turn means the branch in hand: checked out as it began, or one
+        # made in it - any other it names)
+        in_hand = bool(start) and (
+            start.get("branch") == branch or branch not in start.get("names", [branch])
+        )
+        described = {**push, "in_hand": in_hand}
+        asked = push_ask.prompt(described, [one.text for one in words])
+        said = await self._judge_said(ctx, *picked, asked)
         if said is None:
-            return "", PUSH_NO_ANSWER
-        held = [one for one in words if one not in leave]
-        quote = away_branch.day_says(said, leave, held)
-        if quote is None or not self._words_still(ctx, digest, gate=True):
-            return "", PUSH_NO_SENTENCE
-        return quote, ""
+            return None, PUSH_NO_ANSWER, ""
+        leave, why = push_ask.says(said, described, words, set(start.get("pushed_on") or ()))
+        if leave is None:
+            return None, why, ""
+        if leave.condition == "tests" and not await self._tests_green(ctx, push):
+            return None, PUSH_NOT_GREEN, ""
+        return leave, "", digest
+
+    def _typed_words(self: "AgentRunner", session, ctx: Ctx) -> list[push_ask.Word]:
+        """The user's own messages in this chat the day's question reads, newest first, at most
+        `judge.MOST_MESSAGES` - as they typed them (`Message.typed` where the page wrote a
+        message around their words: Fix it's question is a model's), masked - each with whether
+        its turn gives leave (`NO_LEAVE`) and is this one."""
+        found = session.execute(
+            select(
+                Message.id,
+                Message.run_id,
+                func.coalesce(Message.typed, Message.content),
+                Run.status,
+            )
+            .join(Run, Run.id == Message.run_id)
+            .where(
+                Message.conversation_id == ctx.cid,
+                Message.role == "user",
+                Message.agent_id.is_(None),
+                Run.by_user.is_(True),
+            )
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
+            .limit(judge.MOST_MESSAGES)
+        ).all()
+        return [
+            push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, run_id == ctx.run_id)
+            for id_, run_id, text, status in found
+            if text and text.strip()
+        ]
+
+    async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
+        """Whether the work a push sends was tested green, as Checked has it - never a model's
+        word: this turn's newest pass of the checks (`Proof`, run_checks' or the end gate's) is
+        green (`checks_now.verdict`), ran on the work itself (no throwaway copy), with no change
+        on record since it looked (`proof.last_change`), none off the record (`unrecorded`), and
+        nothing uncommitted in the project now (`push_judge.clean`).
+        shortcut: a commit made after the pass of what it tested is taken as tested; record the
+        tree a pass saw if a push of other work is met."""
+        held = self._proofs.get(ctx.run_id)
+        if held is None or held.place is not None or held.unrecorded or held.seen is None:
+            return False
+        said = checks_now.verdict(
+            held.rows,
+            None,
+            review=held.verdict,
+            gone_tests=held.gone_tests,
+            loosened=held.loosened,
+            halted=held.halted,
+        )
+        with self._factory() as session:
+            last = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
+        return (
+            said == checks_now.GREEN
+            and last <= held.seen
+            and await asyncio.to_thread(push_judge.clean, Path(push["root"]))
+        )
 
     async def _judge_asks(
         self: "AgentRunner",
