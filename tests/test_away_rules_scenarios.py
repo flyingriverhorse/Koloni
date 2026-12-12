@@ -470,9 +470,7 @@ def test_a_message_of_yours_ends_away_an_agents_does_not(make_client, wait_run, 
     assert lines(client, cid) == ["1 of 2 To-do done · 1 not started"]
 
 
-def test_go_away_waits_for_a_task_at_work_and_puts_away_the_offers(
-    make_client, wait_run, project_dir, gate
-):
+def test_go_away_waits_for_a_task_at_work(make_client, wait_run, project_dir, gate):
     client, _model, pid, cid, run_id = evening(
         make_client, project_dir, [gate.step(text("task done")), text("hi there")]
     )
@@ -488,9 +486,6 @@ def test_go_away_waits_for_a_task_at_work_and_puts_away_the_offers(
     assert refused.status_code == 409 and "is being worked on" in refused.json()["detail"]
     gate.release()
     until(lambda: tasks(client, pid)["by hand"]["status"] == "review")
-    with client.app.state.session_factory() as session:  # (the Orchestrator's offer there)
-        session.add(AwayRun(project_id=pid, conversation_id=cid, run_id=run_id))
-        session.commit()
     other = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     wait_run(
         client,
@@ -500,9 +495,6 @@ def test_go_away_waits_for_a_task_at_work_and_puts_away_the_offers(
         ]["id"],
     )
     assert go_away(client, other).status_code == 200
-    assert [c["status"] for c in client.get(f"/api/conversations/{cid}/away").json()] == [
-        "dismissed"
-    ]
 
 
 @pytest.fixture(autouse=True)

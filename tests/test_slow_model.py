@@ -13,10 +13,9 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app.agent import merge
 from app.agent.limits_mixin import WATCHED_SLOW_MINUTES
 from app.config import load_settings
-from app.db.models import Agent, BoardPost, Command, Question, ToolCall, now
+from app.db.models import Agent, BoardPost, Command, ToolCall, now
 from app.main import create_app
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
@@ -30,9 +29,6 @@ from tests.turn_helpers import HeldClock, on_loop
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SLOW = WATCHED_SLOW_MINUTES * 60.0
-# The card of before 0.1.14, as `_slow_asked` wrote it.
-OLD_CARD = "Codex · gpt-6-astra has not answered for 5 min. Keep waiting, or stop this turn and pick another model?"
-OLD_OPTIONS = ["Keep waiting", "Stop and pick another model"]
 
 
 def slow_timers(clock):
@@ -283,37 +279,6 @@ def test_stop_after_the_line_ends_the_turn_and_its_cli_as_stop_does(
     finally:
         cli.go[0].set()
         client.__exit__(None, None, None)
-
-
-def test_a_slow_card_stored_before_0_1_14_is_closed_by_the_restart_and_answers_nothing(
-    make_client, wait_run, project_dir
-):
-    # (a card of the old shape - no `kind`, its two options - still pending as the app stopped)
-    client, _model = make_client([text("done")])
-    runner = client.app.state.runner
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    with runner._factory() as session:
-        session.add(
-            Question(
-                run_id=run_id,
-                agent_id=agent(snap, "Lead")["id"],
-                question=OLD_CARD,
-                options=OLD_OPTIONS,
-                leave=True,
-                status="pending",
-            )
-        )
-        session.commit()
-    merge.recover_interrupted(runner._factory)
-    snap = now_snap(client, cid)
-    assert [(q["question"], q["status"]) for q in snap["questions"]] == [(OLD_CARD, "interrupted")]
-    (card,) = snap["questions"]
-    # Its answer now is refused like any card's that no longer waits: it stops nothing.
-    assert client.post(
-        f"/api/questions/{card['id']}/answer", json={"answer": OLD_OPTIONS[1]}, headers=OWN
-    ).status_code in (404, 409)
-    assert lines(now_snap(client, cid)) == []
 
 
 # --- where it is not -----------------------------------------------------------------------------

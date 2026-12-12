@@ -6,7 +6,7 @@ import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import { type AwayJobData, deriveGraph } from '../canvas/deriveGraph'
 import { AwayJobNode } from '../canvas/nodes'
 import { useApp } from '../state/store'
-import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, convState, run, userMessage } from '../test-fixtures'
 import { AwayFrom, AwayReport, AwayStatus, AwaySummary, JobRow } from './Away'
 
 const job = (over: Partial<AwayJob>): AwayJob => ({
@@ -514,27 +514,6 @@ test('the report’s kept-out list: what was refused first, then what slipped in
   expect(screen.queryByText(/Nothing tried to change/)).toBeNull()
   rerender(<AwayReport away={{ ...night, tried: [] }} onOpen={() => {}} />)
   expect(lines()).toEqual(['mono away-shared: one: changed x.py'])
-})
-
-test('an offer to go away an older version left ("planned") draws nothing: no line, no Go away; its call stays a record', async () => {
-  const { MessageList } = await import('../chat/MessageList')
-  const state = convState({
-    runs: [run('r', 'completed')],
-    messages: [userMessage('r', "I'm going to sleep"), assistantMessage('m', 'r', 'One task is on your To-do.')],
-    agents: [agent('r', 'completed', { depth: 0 })],
-    toolCalls: [
-      toolCall('1', 'r', 'offer_away', 'succeeded', '{}', {
-        result: 'A line under your answer offers the user to go away',
-      }),
-    ],
-    away: [card({ id: 'o1', conversation_id: 'c', status: 'planned' })],
-  })
-  const on = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
-  render(<MessageList {...on} state={state} />)
-  expect(screen.getByText('One task is on your To-do.')).toBeInTheDocument()
-  expect(screen.queryByRole('group', { name: 'Go away now?' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Go away' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
 })
 
 test('the summary: its span, done of n, what was decided, what waits with Allow and go on, what it spent; Ready and the canvas', async () => {

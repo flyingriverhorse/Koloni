@@ -131,7 +131,6 @@ def test_a_later_turn_hears_each_kind_of_end_as_its_own(client):
     told = {
         "loop guard": record("failed", circled, True),
         "idle clock": record("failed", idle, True),
-        "an old step limit": record("failed", "step_limit", True),
         "provider": record("failed", "model server unreachable: refused", False),
         "the user's Stop": record("cancelled", "stopped by the user", False),
         "the Orchestrator's": record("cancelled", "stopped by the Orchestrator", False),
@@ -141,7 +140,6 @@ def test_a_later_turn_hears_each_kind_of_end_as_its_own(client):
     assert said == {
         "loop guard": STOPPED_CIRCLING.format(name="Coder", why=circled),
         "idle clock": STOPPED_CIRCLING.format(name="Coder", why=idle),
-        "an old step limit": "",
         "provider": "",
         "the user's Stop": "",
         "the Orchestrator's": "",

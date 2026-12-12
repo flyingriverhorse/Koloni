@@ -5,7 +5,7 @@ import type { Agent, Away, AwayJob, ChatTeam, ChatTeamState, Run, SharedFile, Te
 import { type TeamRequest, askerOf, lineLabel, requestsOf, shortWhat, standsLine } from '../agents/teamRequests'
 import { chatColours, isReadyCard, endedEarly, filesOf, rowTokens, tokensLine, turnTeams } from '../agents/teamRun'
 import { talkOf } from '../chat/TalkRow'
-import { atGivenSteps, isKept, pendingMerge } from '../changes/copies'
+import { isKept, pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { toolSummary } from '../chat/toolSummary'
@@ -419,7 +419,7 @@ export function activityOf(agent: Agent, run: Run, state: ConvState, teams: Team
   if (status === 'blocked') return waitLine(agent, state.conversation.id, teams) ?? 'waits for a file'
   if (status === 'waiting') return waitingFor(agent, run, state, teams)
   if (status === 'running') return workingOn(agent, state)
-  return endedAs(agent, run, status)
+  return endedAs(agent, status)
 }
 
 /**
@@ -476,11 +476,7 @@ function workingOn(agent: Agent, state: ConvState): string {
 }
 
 /** How an agent ended, or - any other state - that state in words. */
-function endedAs(agent: Agent, run: Run, status: AgentData['status']): string {
-  if (status === 'failed' && (agent.error ?? run.error) === 'step_limit') return 'Stopped at its step limit'
-  // K-devam-butce (B-327): at the end of the steps it was given, the budget - not the app's limit.
-  if (status === 'failed' && atGivenSteps(agent.error))
-    return `Stopped after the ${agent.error!.slice('stopped after the '.length)}`
+function endedAs(agent: Agent, status: AgentData['status']): string {
   // Why its model failed, where its provider said why.
   return (status === 'failed' && failureText(agent)) || (ENDED[status] ?? status)
 }

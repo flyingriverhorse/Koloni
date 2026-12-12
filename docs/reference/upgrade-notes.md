@@ -20,6 +20,12 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.14
 
+**Chats from before 0.1.14 may show cards that no longer work.** KOLONİ changes shape in this version
+(the step limit, the offer to go away, KOLONİ's own after-turn requests and more are gone), and it keeps
+no code to draw the old cards and rows as they were: one may show in another way, or not at all, and
+none can be answered. Send a message to go on. Nothing on disk is removed by it: copies, worktrees and
+branches stay where they are.
+
 **A push at Full auto goes only on your word.** A
 plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
 needs a sentence you typed asking for this very push - "Push it." in the turn that pushes, a sentence
@@ -102,7 +108,7 @@ repository**, which does the same when you press it ([Source Control](../use/sou
 message like any other: nothing offers to go away, and the Orchestrator may do the work at once.
 To-do's **☾ Away** button and a story's moon button are gone too; they set no time. To go away, press
 **☾ Away** on the chat's status line, over the message box. An offer an older version left in a chat
-is no longer shown and holds nothing; Go away from that chat puts it away ([From the chat](../automation/overnight.md#from-the-chat)).
+is no longer shown ([From the chat](../automation/overnight.md#from-the-chat)).
 
 0.1.14's migrations only add columns (who took an agent's work in; what KOLONİ said when it made a
 project's folder a git repository): nothing kept is changed.
@@ -113,11 +119,9 @@ limits › **Steps an agent may take**, a role's **At most this many steps**, th
 steps)** are gone - a count of steps never held spend (a turn stopped at a role's step limit having done
 nothing had still sent 399 thousand tokens). What you set in tokens and money holds as before - the
 token limit for a message, a role's **At most this many tokens**, the monthly budget, a night's money -
-and so do the loop guard and the clocks of work that moves nothing. An agent that waited on a step
-limit's card as you upgrade is ended by the restart, as any agent at work then; old cards stay in their
-chats as past records, and a value you had set stays in the database, read by nothing. A script that
-reads or sets `/api/steps` gets a 404; `max_steps` sent with a role, and `continue_steps` with a project,
-are ignored ([What stops an agent](../agents/step-limits.md)).
+and so do the loop guard and the clocks of work that moves nothing. A value you had set stays in the
+database, read by nothing; a script that reads or sets `/api/steps` gets a 404 ([What stops an
+agent](../agents/step-limits.md)).
 
 **The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
 are gone; a chip you hid in this browser shows again ([what stops an agent](../agents/step-limits.md)).

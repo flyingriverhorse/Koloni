@@ -21,9 +21,7 @@ afterEach(() => vi.useRealTimers())
 
 const chip = () => screen.queryByRole('button', { name: '3× same error' })
 
-test('a sign is a chip with the counted sentence and no way to hide it - an answer kept before 0.1.14 hides nothing', () => {
-  // (What Snooze / It's fine / Don't show for this agent kept in this browser, read by nothing now.)
-  localStorage.setItem('koloni-signs', JSON.stringify({ a1: { never: true }, a2: { until: Date.now() + 600_000 } }))
+test('a sign is a chip with the counted sentence and no way to hide it', () => {
   render(<SignChip sign={sign} />)
   expect(chip()).toHaveAttribute('title', sign.text)
   expect(screen.queryByRole('button', { name: /Snooze|fine|Don’t show/, hidden: true })).toBeNull()

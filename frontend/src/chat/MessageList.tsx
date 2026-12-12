@@ -175,16 +175,14 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
       const failed = { failure: null, failure_resets_at: null, ...lead, error: run.error }
       // shortcut: matched by the provider's name, as a card's spend is; a renamed provider's agents are not found.
       const provider = providers.find(p => p.name === lead?.provider_name)
-      return run.error === 'step_limit'
-        ? { title: 'Stopped at its step limit', alert: true }
-        : {
-            title: 'Run failed',
-            text: `${why ? `${why}. ` : ''}${run.error}`,
-            alert: true,
-            // The one thing to do about it, as the inspector says it (slice 38f).
-            step: nextStep(failed, provider),
-            console: planConsole(failed, provider),
-          }
+      return {
+        title: 'Run failed',
+        text: `${why ? `${why}. ` : ''}${run.error}`,
+        alert: true,
+        // The one thing to do about it, as the inspector says it (slice 38f).
+        step: nextStep(failed, provider),
+        console: planConsole(failed, provider),
+      }
     }
     case 'cancelled':
       return run.started_at ? { title: 'Stopped', alert: false } : null

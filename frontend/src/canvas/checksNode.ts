@@ -7,8 +7,6 @@ import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 
 /** KOLONİ's own end-of-turn test run: its call on the Lead's answer (`ProofMixin.PROOF_CALL`). */
 export const PROOF_CALL = 'koloni_proof_'
-/** ...and the runs of S5b's live try (gone in 0.1.14; a turn on record from before holds them): no test run. */
-export const TRY_CALL = `${PROOF_CALL}try_`
 /**
  * ...and a test run of KOLONİ's made aside (`ledger.ASIDE_CALL`): on the old code's throwaway copy (S7), or on agents' work tried
  * together before Take in (try_changes_together) - no pass, no round, no Checks node of its own; while one runs it is shown, and
@@ -55,8 +53,8 @@ export interface ChecksData extends Record<string, unknown> {
   unused?: 'in' | 'out' | 'both'
 }
 
-/** The Checked rows of a look - a review, its findings, the Tester of a live try on record from before 0.1.14 -: their failing is a hold. */
-const LOOKS = new Set(['review', 'finding', 'try'])
+/** The Checked rows of a look - a review, its findings -: their failing is a hold. */
+const LOOKS = new Set(['review', 'finding'])
 
 /** Whether what failed in the Checked rows is only a look's hold. */
 const heldOnly = (checked: Message | undefined, rows = checked?.checked ?? []) =>
@@ -197,8 +195,7 @@ export function stripOf(data: ChecksData): string | null {
 }
 
 /**
- * KOLONİ's own calls of a turn: its test runs on the work (`calls`) - not a live try's of before 0.1.14 (`TRY_CALL`: a tool's --help, a
- * preview), nor one aside (`ASIDE_CALL`), which counts only while it runs: shown, and stopped, as the check at work (`at`) -
+ * KOLONİ's own calls of a turn: its test runs on the work (`calls`) - not one aside (`ASIDE_CALL`), which counts only while it runs: shown, and stopped, as the check at work (`at`) -
  * and whether a check of the work ran at all (`ran`; its spawns are S3's Reviewers).
  */
 function ownCalls(state: ConvState, run: Run) {
@@ -209,7 +206,7 @@ function ownCalls(state: ConvState, run: Run) {
       c.provider_call_id.startsWith(PROOF_CALL) &&
       !(c.name === 'spawn_agent' && looked.has(c.agent_id)),
   )
-  const tests = own.filter(c => c.name === 'run_command' && !c.provider_call_id.startsWith(TRY_CALL))
+  const tests = own.filter(c => c.name === 'run_command')
   const isAside = (c: { provider_call_id: string }) => c.provider_call_id.startsWith(ASIDE_CALL)
   const aside = tests.find(c => isAside(c) && c.status === 'running')
   const calls = tests.filter(c => !isAside(c))

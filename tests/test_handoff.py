@@ -202,7 +202,7 @@ def test_found_takes_files_then_part_then_words_and_leaves_out_the_rejected_and_
         ]
         assert block.endswith(
             "done: not said · open work: not said · known problems: not said "
-            "· ended: stopped by KOLONİ: stopped at its step limit"
+            '· ended: stopped by KOLONİ: "step_limit"'
         )
 
 

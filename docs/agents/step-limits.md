@@ -292,8 +292,5 @@ Orchestrator in your next message to go on with it.
 
 ## A chat from before 0.1.14
 
-A chat from before keeps its step-limit cards ("Go on past its step limit?", with **Continue (+25
-steps)** and **Stop here**) as past records, with what was answered: none can be answered now. An
-agent that waited on such a card when you upgraded is ended as interrupted, as any agent at work
-when KOLONİ stopped; send a message to go on. An agent's box that said "Stopped at its step limit"
-still says so.
+A chat from before may show its step-limit cards and stops in another way, or not at all, and
+none of them can be answered: send a message to go on.

@@ -61,22 +61,6 @@ test('a test run at work shows its tool and when it started, and no number it ha
   expect((nodes[0].data as AgentData).checked).toBe('● checking…')
 })
 
-test('S5b: a live try of KOLONİ’s on record from before 0.1.14 - a tool’s --help, a dev server - is no test run of the turn', () => {
-  const tried = (id: string, line: string) => ({
-    ...proofCall(id, 'running', '2026-10-05T10:00:03Z', line),
-    provider_call_id: `koloni_proof_try_${id}`,
-  })
-  const { data } = drawn(
-    convState({
-      runs: [run('r')],
-      agents: [agent('r')],
-      toolCalls: [proofCall('p1', 'succeeded'), tried('t1', 'npm run dev'), tried('t2', 'npm run dev')],
-    }),
-  )
-  expect(data?.running).toBeNull()
-  expect(data?.rounds).toBe(0)
-})
-
 test('a test run aside (agents’ work tried together, the old code) is no pass and no node - shown only while it runs', () => {
   const aside = (id: string, status: 'running' | 'succeeded') => ({
     ...proofCall(id, status),

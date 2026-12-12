@@ -59,7 +59,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
     <MessageList
       {...handlers}
       state={convState({
-        runs: [run('r', 'failed', { error: 'step_limit' })],
+        runs: [run('r', 'failed', { error: 'model server unreachable: refused' })],
         messages: [userMessage('r', 'do it'), assistantMessage('m', 'r', 'Summary: Tester checked it'), note],
       })}
     />,
@@ -67,7 +67,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
   const text = container.textContent ?? ''
   expect(text.indexOf('do it')).toBeLessThan(text.indexOf('Tester was not opened'))
   expect(text.indexOf('Tester was not opened')).toBeLessThan(text.indexOf('Summary: Tester checked it'))
-  expect(text.indexOf('Summary: Tester checked it')).toBeLessThan(text.indexOf('Stopped at its step limit'))
+  expect(text.indexOf('Summary: Tester checked it')).toBeLessThan(text.indexOf('Run failed'))
 })
 
 test('B-205: where the turn’s work is stands under the Lead’s answer, as KOLONİ’s - not the model’s words', () => {
@@ -209,7 +209,6 @@ test.each([
     'Run failed',
     'model server unreachable: refused',
   ],
-  [run('r', 'failed', { error: 'step_limit' }), 'Stopped at its step limit', null],
   [run('r', 'cancelled'), 'Stopped', null],
   [run('r', 'interrupted'), 'Interrupted by a server restart', 'Send a message to continue.'],
   [
