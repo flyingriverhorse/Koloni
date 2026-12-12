@@ -458,7 +458,7 @@ PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
 PUSH_ENDED_ON = (
     "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
 )
-PUSH_REACHED = "; {remote} holds what it sent"
+PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
 # The statuses of a command that ran (`Command.status`), and how a row says one that ended badly.
 _RAN = {

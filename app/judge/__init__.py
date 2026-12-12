@@ -50,7 +50,9 @@ NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
 #     await); a force push or one to main needs the sentence to name it (`named`), and Full auto's
 #     judge measured for that class too (`risk_judge.MEASURED_FOR`: main's ships empty).
 # (b) FIXED - "when the tests pass" is the model's `condition: "tests"`, checked against Checked's
-#     own record (`JudgeMixin._tests_green`); any other condition is no yes.
+#     own record: this turn's newest pass green, and the commit pushed holding the very files it ran
+#     on (`JudgeMixin._tests_green`, `push_judge.tested`); any other condition is no yes. OPEN: no
+#     test runs run_checks for real and then pushes on its green (its parts are tested apart).
 # (c) FIXED - it reads what the user typed (`Message.typed`), never a model's question the page
 #     wrote around it; fenced, quoted, `<pre>`, backticked and indented lines are no ask. OPEN: an
 #     unfenced paste no mark sets apart is the model's to read - held by measurement alone.

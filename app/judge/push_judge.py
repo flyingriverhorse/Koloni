@@ -253,24 +253,51 @@ def _ref_sha(root: Path, exe: str, ref: str) -> str:
     return out.decode("ascii", "replace").strip() if code == 0 else ""
 
 
-def clean(root: Path) -> bool:
-    """Whether nothing git tracks is changed, staged or not, in the repository whose top folder
-    `root` is (`status --porcelain --untracked-files=no`); False where git does not answer."""
+def tested(root: Path, head: str | None, files: dict[str, bytes | None], tip: str) -> bool:
+    """Whether the commit a push sends (`tip`) holds the very files a pass of the checks ran on: the
+    commit it ran at (`head`) with the tracked files changed then, by their bytes (`files`:
+    `proof.Before`) - every file the two commits differ in one of those, its bytes at `tip` those
+    the pass read. False for any other, a file the pass could not keep (None), or git not answering.
+    shortcut: bytes as read from the disk - a checkout that converts line endings makes a changed
+    file differ, and the push waits on its card; compare git's own blob of it if that is met."""
+    if not head or any(data is None for data in files.values()):
+        return False
     try:
         exe, _folder = git.repository(root)
-    except git.Refused:
+        code, out, _said = git._in(
+            root,
+            exe,
+            *git.UNASKED,
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            head,
+            tip,
+            "--",
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
+        if code != 0 or {one for one in out.decode("utf-8").split("\0") if one} - set(files):
+            return False
+        return all(_blob(root, exe, f"{tip}:{path}") == data for path, data in files.items())
+    except (git.Refused, UnicodeDecodeError):
         return False
+
+
+def _blob(root: Path, exe: str, spec: str) -> bytes | None:
+    """The bytes of a file in a commit (`<commit>:<path>`); None where git has none."""
     code, out, _said = git._in(
         root,
         exe,
         *git.UNASKED,
-        "status",
-        "--porcelain",
-        "--untracked-files=no",
+        "cat-file",
+        "blob",
+        spec,
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    return code == 0 and not out.strip()
+    return out if code == 0 else None
 
 
 def _branch(root: Path, exe: str, default: str, main: bool = False) -> str:

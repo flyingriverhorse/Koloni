@@ -250,3 +250,11 @@ def test_a_standing_word_never_covers_a_force_push_or_main():
 def test_each_kind_goes_only_on_a_sentence_that_names_it(push, words, quote, named, goes):
     got = said(answer(quote=quote, named=named), push={**PUSH, **push}, words=now(words))
     assert (got[0] is not None) == goes, got
+
+
+def test_a_standing_word_that_names_no_branch_carries_one_push():
+    # (the model's `standing` alone never lets one sentence carry a second push of the turn)
+    got = answer(quote="Push it.", standing=True)
+    assert said(got, used={"m0"}) == (None, push_ask.USED)
+    leave, _why = push_ask.says(got, PUSH, now("Push it."), set())
+    assert leave is not None and not leave.standing

@@ -9,9 +9,10 @@ that gives leave (`prose`: no fenced, quoted, `<pre>` or indented line, no backt
 what they pasted is not their ask; an unfenced paste the reader cannot tell apart stays the
 model's reading), the model's own `negated` / `taken_back` are false, a yes of an earlier turn is
 a standing word that names the branch, a yes of this turn is of the branch in hand (or names it),
-one yes carries one push (`used`), and a force push, a push to main, a delete, a tag or another
-remote needs the sentence to name that very thing (`named`). A condition other than the tests is
-no yes; the tests are the gate's to check (a measured fact, never the model's word)."""
+one yes carries one push (`used`; but a standing word that names the branch), and a force push,
+a push to main, a delete, a tag or another remote needs the sentence to name that very thing
+(`named`). A condition other than the tests is no yes; the tests are the gate's to check (a
+measured fact, never the model's word)."""
 
 import json
 import re
@@ -218,7 +219,9 @@ def says(answer: str, push: dict, words: list[Word], used: set[str]) -> tuple[Le
     why = _bound(push, got, word, sentence, used)
     if why:
         return None, why
-    return Leave(sentence, word.id, got["standing"], got["condition"]), ""
+    # (a standing word is one only where it names the branch: never on the model's word alone)
+    standing = got["standing"] and _names(sentence, _fields(push)["branch"])
+    return Leave(sentence, word.id, standing, got["condition"]), ""
 
 
 def _bound(push: dict, got: dict, word: Word, sentence: str, used: set[str]) -> str:
@@ -234,7 +237,7 @@ def _bound(push: dict, got: dict, word: Word, sentence: str, used: set[str]) -> 
             return EARLIER.format(branch=fields["branch"])
     elif not (named or push.get("in_hand")):
         return NOT_IN_HAND.format(branch=fields["branch"])
-    elif word.id in used and not got["standing"]:
+    elif word.id in used and not (got["standing"] and named):
         return USED
     if kinds and (len(kinds) > 1 or not _names_kind(kinds[0], got["named"], sentence, fields)):
         return NOT_NAMED.format(what=" and ".join(_what(push, one) for one in kinds))

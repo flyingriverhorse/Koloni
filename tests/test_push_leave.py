@@ -178,7 +178,8 @@ def test_a_push_on_your_word_whose_command_failed_says_whether_it_left(
         rows = decisions.of(session, pid).rows
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
     said_ = f"A push of {BRANCH} to origin on your word: 'Push it.' - its command failed (exit 1)"
-    tail = "; origin holds what it sent" if reached else "; whether it reached origin is not known"
+    shows = "; this repository's record of origin's branch shows it there"
+    tail = shows if reached else "; whether it reached origin is not known"
     assert row.what.startswith(said_ + tail), row.what
 
 
@@ -734,62 +735,79 @@ def test_a_dont_sent_while_it_was_read_stops_the_push(
     assert executor.started == [] and len(looks) == 2
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
 def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     measured,  # noqa: F811
     day_on,
     main_on,
     wait_run,
     pushed,  # noqa: F811
-    mode,
 ):
-    # (it was asked at every level; now main goes on both keys at Full auto - and at Auto-edit,
-    # even with an "Always run" rule for git push, it is a card)
+    # (it was asked at every level; at Full auto main now goes on both keys)
     git(pushed, "switch", "-q", "main")
     git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
     words = "Push it to main."
     answer = day("yes", words, named="main")
     client, _lead, judged, _executor = measured([push, text("done")], [said("fine"), answer], [])
-    pid, cid, run_id = go(client, pushed, words, mode=mode)
-    if mode == "full_auto":
-        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-        assert (ran["command"], ran["status"]) == ("git push -u origin main", "exited"), ran
-        tip = git(pushed, "rev-parse", "HEAD")
-        assert git(pushed.parent / "origin.git", "rev-parse", "main") == tip
-    else:
-        with client.app.state.session_factory() as session:
-            session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))
-            session.commit()
-        asked = card(client, cid)
-        wait_run(client, cid, run_id, 30)
-        assert asked["command"] == "git push -u origin main" and judged.calls == []
+    _, cid, run_id = go(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["command"], ran["status"]) == ("git push -u origin main", "exited"), ran
+    assert git(pushed.parent / "origin.git", "rev-parse", "main") == git(
+        pushed, "rev-parse", "HEAD"
+    )
+
+
+def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
+    measured,  # noqa: F811
+    day_on,
+    main_on,
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (an "Always run" rule for git push, kept before the turn that pushes, covers no push)
+    git(pushed, "switch", "-q", "main")
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    push = step(call("git", {"action": "push", "publish": True}, "g1"))
+    client, _lead, judged, _executor = measured([text("ok"), push, text("done")], [], [])
+    pid, cid, first = go(client, pushed, "Hello.", mode="auto_edit")
+    wait_run(client, cid, first, 30)
+    with client.app.state.session_factory() as session:
+        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))
+        session.commit()
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "Push it to main."})
+    assert sent.status_code == 201, sent.text
+    asked = card(client, cid)
+    wait_run(client, cid, sent.json()["run"]["id"], 30)
+    assert asked["command"] == "git push -u origin main" and judged.calls == []
 
 
 def test_the_tests_are_green_only_as_checked_has_it(measured, pushed):  # noqa: F811
-    # (`_tests_green`: this turn's newest pass of the checks green, on the work itself, nothing
-    # changed since on or off the record, and nothing uncommitted now - a model's word never)
+    # (`_tests_green`: this turn's newest pass of the checks green, and the commit pushed holds the
+    # very files it ran on - by the pass's own look, `proof.sources_before`; a model's word never)
     from types import SimpleNamespace
 
-    from app.agent.proof_mixin import NO_CHANGE_SEEN, Proof
+    from app.agent.proof_mixin import Proof
+    from app.checked import proof
 
     client, *_ = measured([], [], [])
-    runner, ctx, push = (
-        client.app.state.runner,
-        SimpleNamespace(run_id="r-green"),
-        {"root": str(pushed)},
-    )
+    runner, ctx = client.app.state.runner, SimpleNamespace(run_id="r-green")
+    (pushed / "login.py").write_text("def login(): return 1\n")
+    look = (proof.sources_before(pushed), now())
+    git(pushed, "commit", "-q", "-am", "tested")
+    push = {"root": str(pushed), "tip": git(pushed, "rev-parse", "HEAD")}
 
     def green(**more):
         rows = [{"kind": "tests", "state": "passed", "text": "ok"}]
-        runner._proofs[ctx.run_id] = Proof(**{"rows": rows, "seen": NO_CHANGE_SEEN, **more})
+        runner._proofs[ctx.run_id] = Proof(**{"rows": rows, "look": look, **more})
         return client.portal.call(runner._tests_green, ctx, push)
 
     assert not client.portal.call(runner._tests_green, ctx, push)  # (no pass: not known)
     assert green()
     assert not green(rows=[{"kind": "tests", "state": "failed", "text": "x"}])
-    assert not green(seen=None)
-    assert not green(unrecorded="python gen.py")
-    assert not green(place=SimpleNamespace(root=pushed))
-    (pushed / "login.py").write_text("changed after the pass\n")
+    assert not green(look=None)
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "nothing changed")
+    assert green()  # (a commit of nothing since: what it sends is what was tested)
+    (pushed / "login.py").write_text("def login(): return 2\n")
+    git(pushed, "commit", "-q", "-am", "changed after the pass")
+    push["tip"] = git(pushed, "rev-parse", "HEAD")
     assert not green()

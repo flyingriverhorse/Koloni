@@ -18,9 +18,10 @@ way, and where that ends.
   also asks a small model about each command that list does not stop - since 0.1.10 a delete in the
   project, git work thrown away and a stop by name too, which the list asked of before, and since
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
-  its origin (never `main`, `master` or origin's default branch; a force push of it only where the judge's
-  model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured);
-  in 0.1.14 every push at Full auto waits on its card -
+  its origin (a force push of it only where the judge's model was measured for it -
+  [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured); since 0.1.14 a
+  push also needs a sentence you typed asking for it - by name for a force push or one to `main` -, a
+  question measured for no model yet, so every push at Full auto waits on its card -
   [two keys](../use/permissions.md#two-keys-for-a-push)) - and refuses one it
   finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps its choice)
   or puts it on a card (**Ask me**).

@@ -1007,8 +1007,22 @@ def test_reached_reads_the_repositorys_own_ref_of_the_remotes_branch(pushed):
     assert not push_judge.reached({"root": str(pushed)})
 
 
-def test_clean_is_nothing_tracked_changed(pushed):
-    assert push_judge.clean(pushed)
-    (pushed / "login.py").write_text("changed\n")
-    assert not push_judge.clean(pushed)
-    assert not push_judge.clean(pushed.parent / "nowhere")
+def test_tested_is_the_tip_holding_the_files_the_pass_ran_on(pushed):
+    # (`proof.sources_before`, as a pass of the checks looks as its first run starts)
+    from app.checked import proof
+
+    (pushed / "login.py").write_text("def login(): return 1\n")
+    look = proof.sources_before(pushed)
+    assert look is not None and set(look.files) == {"login.py"}
+    git(pushed, "commit", "-q", "-am", "tested")
+    tip = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.tested(pushed, look.head, look.files, tip)
+    # (a change after the pass, committed: what it sends is not what was tested)
+    commit(pushed, "login.py", "def login(): return 2\n", "after the pass")
+    assert not push_judge.tested(pushed, look.head, look.files, git(pushed, "rev-parse", "HEAD"))
+    commit(pushed, "more.py", "x = 1\n", "a new file after the pass")
+    assert not push_judge.tested(pushed, look.head, look.files, git(pushed, "rev-parse", "HEAD"))
+    # (a file the pass could not keep, no commit, or git not answering: not tested)
+    assert not push_judge.tested(pushed, look.head, {"login.py": None}, tip)
+    assert not push_judge.tested(pushed, None, look.files, tip)
+    assert not push_judge.tested(pushed.parent / "nowhere", look.head, look.files, tip)

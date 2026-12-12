@@ -27,8 +27,7 @@ from app import git, judge
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
-from app.agent.proof_mixin import NO_CHANGE_SEEN
-from app.checked import checks_now, proof
+from app.checked import checks_now
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.db.settings_models import app_settings
 from app.judge import push_ask, push_judge, risk_judge
@@ -598,13 +597,12 @@ class JudgeMixin:
     async def _tests_green(self: "AgentRunner", ctx: Ctx, push: dict) -> bool:
         """Whether the work a push sends was tested green, as Checked has it - never a model's
         word: this turn's newest pass of the checks (`Proof`, run_checks' or the end gate's) is
-        green (`checks_now.verdict`), ran on the work itself (no throwaway copy), with no change
-        on record since it looked (`proof.last_change`), none off the record (`unrecorded`), and
-        nothing uncommitted in the project now (`push_judge.clean`).
-        shortcut: a commit made after the pass of what it tested is taken as tested; record the
-        tree a pass saw if a push of other work is met."""
+        green (`checks_now.verdict`), and the commit it sends holds the very files that pass ran
+        on (`push_judge.tested`, by the pass's own look as its first run started, `Proof.look`).
+        No pass this turn, or one with no look: not green."""
         held = self._proofs.get(ctx.run_id)
-        if held is None or held.place is not None or held.unrecorded or held.seen is None:
+        look = held.look[0] if held is not None and held.look is not None else None
+        if held is None or look is None:
             return False
         said = checks_now.verdict(
             held.rows,
@@ -614,12 +612,9 @@ class JudgeMixin:
             loosened=held.loosened,
             halted=held.halted,
         )
-        with self._factory() as session:
-            last = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
-        return (
-            said == checks_now.GREEN
-            and last <= held.seen
-            and await asyncio.to_thread(push_judge.clean, Path(push["root"]))
+        root, tip = Path(push["root"]), push["tip"]
+        return said == checks_now.GREEN and await asyncio.to_thread(
+            push_judge.tested, root, look.head, look.files, tip
         )
 
     async def _judge_asks(

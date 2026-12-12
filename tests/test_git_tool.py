@@ -1,6 +1,6 @@
 """The Orchestrator's `git` tool (0.1.11): one action a call, each that changes something held as a
 command is - the line KOLONİ writes for it on a card at Ask, local ones unasked at Auto-edit, a
-push to main asked at every level - and done by Source Control's engine. What no word opens: a
+push to main asked at every level but on Full auto's two keys - and done by Source Control's engine. What no word opens: a
 secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
 
 import json

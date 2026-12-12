@@ -13,7 +13,9 @@ card that need not have been, never an action nobody was asked about.
 What no level and no word opens: a secret by its name (or a hard link) is not staged, nothing is
 committed while one is staged, and nothing is pushed whose commits bring one in - the user does
 those themselves in Source Control. A push to main, master or the remote's default branch is asked
-about at every level. Sub-agents are not given the tool (`LeadToolsMixin._at_work_open`).
+about at every level but Full auto, where it goes the door a typed push goes (0.1.14: your sentence
+naming main, and Full auto's judge measured for it). Sub-agents are not given the tool
+(`LeadToolsMixin._at_work_open`).
 """
 
 import asyncio

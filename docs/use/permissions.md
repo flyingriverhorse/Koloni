@@ -1069,9 +1069,10 @@ What counts as your word for a push:
 - **Of this turn, and of the branch in hand**: a "Push it." you typed in this turn covers the branch
   you had checked out as it began, or one made in it; for any other branch, name it ("Push
   feature/login too."). A "Push it." of an earlier turn was said of other work: no word for this push.
-- **One sentence, one push**: a second push in the same turn needs a word of its own (or a standing one).
-- **A condition**: "when the tests pass" is checked, not believed - this turn's checks (run_checks or the
-  end's) passed on the work, nothing changed since and nothing is left uncommitted; otherwise the card
+- **One sentence, one push**: a second push in the same turn needs a word of its own (or a standing one
+  that names the branch).
+- **A condition**: "when the tests pass" is checked, not believed - this turn's newest pass of the checks
+  (run_checks or the end's) is green, and the commit pushed holds the very files it ran on; otherwise the card
   says "your sentence asks for it once the tests pass, and KOLONİ has no green run of this work with
   nothing changed since". Any other condition ("after Ayşe reviews it", "tomorrow") is a card.
 
@@ -1091,17 +1092,17 @@ for that very thing, and the judge model has to copy the word that names it from
 | A push to `main`, `master` or origin's default branch | main (the branch: "Push it to main.", "main'e push'la") | Full auto's judge is measured for no model on it yet: a card |
 | A delete of a remote branch, a tag, a push to another remote | the branch, the tag, the remote | a card whatever you said: KOLONİ does not read what they send |
 
-A mirror, `--prune`, `--all`, `--tags`, a `+` or `:` refspec with more than one ref, and a push KOLONİ
-cannot read as one it knows - git's own `git send-pack` or `git-push`, git told an alias on its line
-(`git -c alias.x=push x`), `git subtree push`, `git lfs push`, `git svn dcommit`, `hub push`, glab's
-`--push` - are a card at every level, Full auto included, and are never put to a judge; a ☾ Away job on
-its branch refuses them.
+A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref are a card at every
+level, Full auto included. So is a push KOLONİ cannot read as one it knows - git's own `git send-pack` or
+`git-push`, git told an alias on its line (`git -c alias.x=push x`), `git subtree push`, `git lfs push`,
+`git svn dcommit`, `hub push`, glab's `--push` -, which is never put to a judge; a ☾ Away job on its
+branch refuses them.
 
 **The record.** A push that went on your word is a row of [Decided for you](decisions.md): "Pushed
 feature/login to origin - on your word: 'Push it.'", with "(force)" or "(standing)" where it was. One
 whose command then failed or timed out has its row too - "A push of feature/login to origin on your
-word: 'Push it.' - its command failed (exit 1); origin holds what it sent", or "whether it reached
-origin is not known: look there" where the repository's own record of origin's branch does not show it.
+word: 'Push it.' - its command failed (exit 1); this repository's record of origin's branch shows it
+there", or "whether it reached origin is not known: look there" where that record does not.
 
 ### A read outside the project
 
