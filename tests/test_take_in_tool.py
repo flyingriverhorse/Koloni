@@ -54,6 +54,7 @@ def plain(said: str) -> str:
     """What the Orchestrator was told, each piece's handle ("Coder #3f2a91"), its branch's id
     ("koloni/coder-3f2a91") and its merge's commit left out."""
     said = re.sub(r"(koloni/[a-z0-9-]+?)-[0-9a-f]{6}\b", r"\1", said)
+    said = re.sub(r"git's revert of [0-9a-f]+ ", "git's revert of <sha> ", said)
     return re.sub(r" #[0-9a-f]{6}(?='s )", "", re.sub(r"^MERGED [0-9a-f]+:", "MERGED <sha>:", said))
 
 
