@@ -726,8 +726,8 @@ asked now - the reason is in the chat.
 **What this costs.** The judge's requests come out of the same plan or bill as your agents', a full window
 included - the judge spends credits at a full window as the agents do. One genuine refusal skips that
 provider for up to ten minutes, in every chat. An agent can bring about "every judge refused" only by using up
-every judge provider's room - by working, or on purpose; then, until one has room again, the commands only
-the judge would look at wait on their cards. Past the refusal limits a turn's
+every judge provider's room - by working, or on purpose; then the commands only the judge would look at
+each get a card, and that card waits for you - it is not asked of a judge again when one has room. Past the refusal limits a turn's
 remaining judge-only commands are refused unasked. **Allow** is for the exact line and the file it names as it
 is now - not for what that file loads (a module it imports, rewritten after your Allow, runs with it). A Judge model on a provider your agents do not use, and a second
 Fast-tier model on another provider, keep the judge looking.
@@ -1588,7 +1588,7 @@ install folder, while the file still holds it - is never run.
 - **Full auto** is for work you are ready to let run. What reaches out of the project, sends, or touches
   secrets and risky files still asks; [Full auto's judge](#full-autos-judge) decides the rest - a delete
   in the project too - and everything it calls fine runs. Where every judge's provider refuses it for want
-  of room, the commands only the judge would look at wait on their cards until one has room again
-  ([which](#full-autos-judge)); a Judge model on a provider your agents do not use keeps it looking. A script that opens `.env` without naming it can still read it, unless
+  of room, the commands only the judge would look at each get a card that waits for you - it is not asked
+  of a judge again once one has room ([which](#full-autos-judge)); a Judge model on a provider your agents do not use keeps it looking. A script that opens `.env` without naming it can still read it, unless
   KOLONİ's own commands run in Docker (the [Project page](project-page.md#commands)) or Copilot's
   sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.

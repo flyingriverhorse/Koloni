@@ -15,8 +15,7 @@ your project.
 
 - **Ready for you**, a tab of the **Work** page: what waits for your word and, under it, **Decided for
   you** - [To-do](../automation/todo.md) is its other tab. The page's first line counts what waits: "4
-  things wait for your word." In a project that had a ☾ Away before 0.1.14 it adds "5 decisions were made
-  for you since you left", counted from that night.
+  things wait for your word."
 - **In the chat**, beside its **Chat · Talk · Notes** tabs, where something was decided for you:
   "3 decided for you" (in a narrow chat, the number
   alone). Hover it for the whole sentence - "3 things were decided for you in this project and 2 wait
@@ -48,8 +47,7 @@ opens its chat.
 
 ## The list
 
-Choose the period: **Since I left** (since the project's last ☾ Away began, before 0.1.14; shown, and
-chosen first, only if it had one), **Today** (since midnight here) or **Week** (since Monday). **Not seen** lists
+Choose the period: **Today** (since midnight here; chosen first) or **Week** (since Monday). **Not seen** lists
 what waits for your OK in the whole project, however old. The chat's "5 decided for you" says the same
 count: **Not seen**'s, of every chat of the project. A chat with no
 folder has no decision log, and nothing beside its tabs: its own are in the **Ready for you** panel's
