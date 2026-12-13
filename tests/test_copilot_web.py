@@ -312,3 +312,40 @@ def test_claude_code_and_codex_native_are_given_none_of_kolonis_web_tools(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     offered = set(native_app.record()["tools"])
     assert "read_notes" in offered and not {"web_search", "read_page", "http_request"} & offered
+
+
+CALLS_IT = {"koloni": "http_request", "args": {"method": "GET", "url": "https://docs.example.com/"}}
+
+
+@pytest.mark.parametrize("unasked", [False, True])  # (asking its leave first, as measured; or not)
+@pytest.mark.parametrize("why", ["switched off", "not its role's"])
+def test_a_native_copilot_not_given_http_request_cannot_call_it_by_name(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+    why,
+    unasked,
+):
+    net = Net(monkeypatch)
+    call = {**CALLS_IT, "unasked": unasked}
+    if why == "switched off":  # (the Orchestrator's role has it)
+        client, provider = copilot_native([call, {"say": "ok"}])
+        off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=ORIGIN)
+        assert off.status_code == 200, off.text
+        cid, run_id = start(client, project_dir, provider)
+    else:  # a Reviewer: no web tool in its role
+        client, provider = copilot_native(
+            [call, {"say": "ok"}], default_steps=[step(spawn("Reviewer")), text("done")]
+        )
+        assert patch_role(client, "Reviewer", provider_id=provider["id"]).status_code == 200
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id, timeout=40)
+    seen = copilot_native.record()
+    assert "koloni-http_request" not in seen["create"]["availableTools"]
+    assert "http_request" not in seen["tools"]
+    assert net.asked == [] and snap["web_requests"] == []
+    assert not [t for t in snap["tool_calls"] if t["name"] == "http_request"]
+    # Refused at KOLONİ's own tool server, whatever Copilot's leave said.
+    ((refused,),) = [r["content"] for r in seen["results"] if r.get("isError")]
+    assert "http_request is not one of the tools offered here" in refused["text"]
