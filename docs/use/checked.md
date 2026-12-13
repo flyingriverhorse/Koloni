@@ -12,6 +12,11 @@ change it says so in one line - "Not checked: no check ran after this answer's c
 (run_checks was not called)" - and you can say "run the tests" at any time. The answers its
 agents' reports wake are the same. Each agent's own test runs are on its record under its report
 ("What it did … ran 2 commands (1 failed)"), and the tests an agent wrote run again on its card.
+`run_checks` only measures - your tests and the type and style checks; under **Test and review**
+the Orchestrator is also told "Have a big change, or one that touches security, read by a Reviewer
+of its own before you call it done.": a review is an agent it opens where it judges one worth it,
+as a session in Claude Code sends a change to an independent reviewer. KOLONİ opens no Reviewer in
+such a chat ([The review](#the-review)).
 
 **A recipe's turn and an approved plan's work**
 keep KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
@@ -116,7 +121,8 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
 since 0.1.11; a chat with no folder checks nothing unless its own switch is on):
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
-  looked over by a read-only Reviewer (see [The review](#the-review)).
+  looked over by a read-only Reviewer (see [The review](#the-review)) - in a recipe's or a plan's
+  turn KOLONİ opens it; in a chat you start the Orchestrator is told to open one of its own.
 - **Tests only** runs the tests and nothing more.
 - **Nothing** runs nothing and sends nothing back. The Checked section still says that nothing
   was checked, and names the last test run an agent made in the turn.
@@ -125,9 +131,10 @@ since 0.1.11; a chat with no folder checks nothing unless its own switch is on):
 
 The line under the choice says what it does in this project now, from its real state - for
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
-the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands,
-is read by a Reviewer (one more model request). Failing work goes back until it passes, while
-each round makes progress." It names what the end check runs, as the server's one list has it
+the background; in a chat you start, the Orchestrator is told to have a big or security-touching
+change read by a Reviewer of its own; in a recipe's or a plan's turn, a change over 80 lines or 3
+files, or one touching sign-in, secrets or commands, is read by KOLONİ's Reviewer (one more model
+request). Failing work goes back until it passes, while each round makes progress." It names what the end check runs, as the server's one list has it
 ([Which tests](#which-tests)): the lines of your CI you approved ("ruff check . in ./ (from CI)"),
 alone where they stand; else each test command you set for a part on the project map ("npm test in
 web/"), then what the Orchestrator named for any other folder - and changes as you save one there.
@@ -141,8 +148,8 @@ named". Its ⓘ leads here.
 
 **Test and review changes**, in the permission level's menu beside **Plan first**, turns it on
 or off for this chat only. Its line says what this chat's changes get: "As Settings: runs
-python -m pytest -q after each change, then a Reviewer reads big or security changes. Failing work
-goes back to be fixed, up to 2 times.", "Off for this chat: nothing is tested or reviewed; each
+python -m pytest -q after each change, and the Orchestrator has big or security changes read by a
+Reviewer. Failing work goes back to be fixed, up to 2 times.", "Off for this chat: nothing is tested or reviewed; each
 answer says “Not checked”.", or "On for this chat · Settings say Nothing: runs …" (on where
 Settings say Nothing is Test and review for this chat). Its ⓘ leads here. Off, the level's button
 says "· no checks", no Checks node is drawn for its turns, the Checked section says "Not checked:
@@ -939,6 +946,15 @@ Lines a test could run but none did go to the Reviewer, as data: "New lines no t
 
 ![The Checked section of a reviewed change: Tests passed: python check.py - 2 passed; Review: Reviewer (Local · fake-qwen) - MERGE, no findings; Not checked: a test for the change switched off in Settings](../images/checked-review.png)
 
+**In a chat you start** (since 0.1.14) KOLONİ opens no Reviewer, and `run_checks` has none in it:
+under **Test and review** the Orchestrator is told "Have a big change, or one that touches security,
+read by a Reviewer of its own before you call it done." Whether a change is big enough is its
+call - no line count is read for it -, and the Reviewer it opens is an agent like any other: its
+report and findings come back to the Orchestrator. What you
+lose: no Reviewer of KOLONİ's reads a chat's change by itself; a model that skips the review says
+nothing of one under Checked. Ask for one in words ("have it reviewed") whenever you want it. What
+follows is the review of **a recipe's turn and an approved plan's work**, whose end KOLONİ checks.
+
 Under **Test and review**, once the tests pass, a change of more than **80 lines** or **3 files** of code,
 config or screens - or one that touches security - is looked over by the **Reviewer**, an agent
 KOLONİ opens itself. A security touch is a path with a word like auth, login, session, token,
@@ -1056,12 +1072,14 @@ the documents in: one look a turn in all.
 
 The Orchestrator can ask for these checks in the middle of its turn, with its `run_checks` tool, and
 wait for them. You use it in words: tie a step to a condition - "if the tests pass, commit it",
-"testler geçerse commit et", "if no problems are found, commit the branch". The Orchestrator is told
-to call `run_checks` first and take that step only when the answer is green; otherwise it fixes the
-work or tells you. It never assumes the condition holds.
+"testler geçerse commit et". The Orchestrator is told to call `run_checks` first and take that step
+only when the answer is green; otherwise it fixes the work or tells you. It never assumes the
+condition holds. Green means the tests and the checks passed - no review is part of it (since
+0.1.14): "commit it if nothing is wrong" is the Orchestrator's to read, and to have a Reviewer of its
+own look first where it judges it so.
 
-- **What runs:** the same pass as at a turn's end - the tests, the type and style checks, the
-  Reviewer's look -, on the work as it is then: what this message's answers wrote and what they
+- **What runs:** the pass of a turn's end without its review - the tests and the type and style
+  checks; no Reviewer of KOLONİ's opens -, on the work as it is then: what this message's answers wrote and what they
   took in - also work an agent made in an earlier answer and the Orchestrator took in now (0.1.14).
 - **In a chat you start, it is the check:** nothing runs at the answer's end, and a red answer
   sends nothing back - it says what failed, as data, under "What failed (data):", and the
@@ -1070,22 +1088,10 @@ work or tells you. It never assumes the condition holds.
 - **The end runs its own checks too:** asking is an extra pass, never the end's. Whatever an answer
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
-  written, such as a commit, they run again. What it found on asking stands for that answer only:
-  the end looks again for itself (the reviewers taken on asking are not the end's). One thing stands: where the Reviewer's look on asking said MERGE - every reviewer,
-  nothing blocking, its findings said - and nothing changed since (no change on record, no changed
-  file's bytes on disk, nothing more a command may have written), the end shows that look's lines -
-  "… - the review asked for earlier in this turn stands: the work has not changed since" - and
-  opens no second Reviewer; so does a second call. A look shown only part of a long diff ("in the
-  part it saw (9619 of 17866 characters; not shown: …)") stands the same way where the end's look
-  would be shown that very part - its row still says which part; where more would be shown now, the
-  end looks again. A hold, no verdict line or a look not had keeps that same work from standing so
-  for the rest of the turn - asking again until a MERGE comes
-  does not replace it: the end looks itself. A change KOLONİ records, and the end looks again. A
-  file KOLONİ has no record of (one written with no tool call and no command it saw) is not part
-  of "the same work". A Reviewer the
-  Orchestrator opens itself is its own: it neither stands for KOLONİ's look nor starts one.
-  Asking costs one more pass - its test runs and, where the change is big and was not passed
-  whole, one more Reviewer. A call stopped half way counts toward the most below.
+  written, such as a commit, they run again. The end's review is its own: it looks for itself, as
+  ever ([The review](#the-review)); a Reviewer the Orchestrator opens itself neither stands for it
+  nor starts one. Asking costs one more pass - its test runs. A call stopped half way counts toward
+  the most below.
 - **The answer's first line** is KOLONİ's own: `CHECKS: green`, `CHECKS: red` or `CHECKS: not
   complete`, whatever the tests printed. The Checked lines and where the work stands in git ("At
   commit 3c4d5e6 on main; not committed: a.py.") follow fenced, as data - a test's summary or a
@@ -1096,7 +1102,7 @@ work or tells you. It never assumes the condition holds.
   that ran from its output ("12 passed"; "0 passed" is a count of none), unless the command is your
   own (the one you wrote on the project map, or an approved CI line: [What a pass
   counts](#what-a-pass-counts)), whose exit code is enough; no line failed, even one failing before this turn; none was not run, timed out or still
-  running; the Reviewer does not hold; no test was deleted or loosened. Anything else that is not
+  running; no test was deleted or loosened. Anything else that is not
   red is not complete: only documents changed, no test command, a command the Orchestrator named
   that passed by its exit code alone or counted no test that ran (its line says "KOLONİ read no count from this runner…" or "its runner counted no test
   that ran…"), a test run that timed out (beside another that passed too), a check that broke.
@@ -1364,7 +1370,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✓ Review: Reviewer (`provider · model`) - MERGE, no findings | The Reviewer looked over the whole change and let it stand ("after 1 round" where it held it first). |
 | ✗ Review: Reviewer (`provider · model`) - HOLD, 2 findings, 1 blocking | It held the change; each finding follows as "Blocking: …" or "Suggestion: …". |
 | ✗ Review: Security reviewer (`provider · model`) - 1 blocking finding, though its verdict said MERGE | A blocking finding holds the change, whatever its verdict word says. |
-| – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. A look on asking shown that part stands for the end while the end would be shown the same part ([Checks on asking](#checks-on-asking)). |
+| – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. |
 | – Review gave no findings section: not counted | Its report had no findings section: nothing was sent back. |
 | ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line (or an unclear one) and no blocking finding: the change is held for you, nothing was sent back. |
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |

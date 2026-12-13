@@ -54,7 +54,7 @@ export function afterChangeSaid(
   if (after === 'nothing') return 'Nothing is tested or reviewed; each answer says Not checked.'
   const review =
     after === 'check'
-      ? `; a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request)`
+      ? `; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s or a plan’s turn, a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request)`
       : '; no review'
   const back = `Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
   // (slice 3a review: no tests has no related tests, no suite and no wait to say)
@@ -66,7 +66,7 @@ export function afterChangeSaid(
   return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests, and for a whole suite whose last run here took at most ${minutes(WAITS.short)} (with no related tests, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
-/** The permission menu's switch, of what runs: "runs <command> after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */
+/** The permission menu's switch, of what runs: "runs <command> after each change, and the Orchestrator has big or security changes read by a Reviewer. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */
 export function runsSaid(command: string, review: boolean, rounds: number | null): string {
-  return `runs ${command} after each change${review ? ', then a Reviewer reads big or security changes' : ''}. Failing work goes back to be fixed, ${goesBack(rounds)}.`
+  return `runs ${command} after each change${review ? ', and the Orchestrator has big or security changes read by a Reviewer' : ''}. Failing work goes back to be fixed, ${goesBack(rounds)}.`
 }
