@@ -25,8 +25,8 @@ Data analyst, Researcher, DevOps, Dependency keeper, Hive keeper, Scout, Data sc
 Model evaluator, MLOps engineer and Data engineer. The Orchestrator still opens any of them when the work
 needs one: with **No teams**, and with **Orchestrator decides** too - the teams it picks are where it
 starts, not a fence (see [Which roles the Orchestrator opens](#which-roles-the-orchestrator-opens)). In
-**Manual** it reaches one only when you name it in your message, when a recipe's step names it, or when
-you put it in one of the chat's teams.
+**Manual** it reaches one only when you name it in your message, when a recipe's step names it (the
+team's coordinator opens it then), or when you put it in one of the chat's teams.
 
 To build a website, the Web app team also has a Copywriter for the site's words and an SEO specialist
 in **Build**, and an Accessibility reviewer in **Check**: the SEO specialist makes the site easy to
@@ -43,9 +43,12 @@ Each team also has a **Default recipe**, the recipe it runs by unless a chat pic
 
 ## Coordinators
 
-Each team has its own lead, shown as "*Team* coordinator". It "steps in only when this team works
-beside another team; else the Orchestrator runs it." Switched off, the Orchestrator always runs that
-team itself.
+Each team has its own lead, shown as "*Team* coordinator". It runs the team where the chat has
+another team too, and whenever the team runs a recipe: "Runs its team’s recipe, one team in the chat
+too; with no recipe, steps in only when this team works beside another team - else the Orchestrator
+runs it." The Orchestrator then opens the lead with your message, and the lead opens the recipe's
+steps one after another. Switched off, the Orchestrator runs the team itself only where it has **No
+recipe**; a recipe still runs under its lead.
 
 ## Teams for a chat
 
@@ -76,11 +79,13 @@ menu under the message box, not here. While a team runs,
 In every mode:
 
 - A role you name in your message opens, even one switched off.
-- While a team's recipe runs, only the roles of its current step open. The three ready teams each have
-  a default recipe, so a built-in role beside them opens once the recipe has ended in the turn, or beside
-  a team with no **Default recipe**.
-- With two or more teams whose coordinators are on, the Orchestrator opens only the coordinators; each
-  coordinator then opens roles by the rules above.
+- A team's recipe is run by its coordinator, one team in the chat too: while it runs, the Orchestrator
+  opens only the coordinator (and a role you name), and the coordinator only the roles of the current
+  step. In a chat of one team, once the recipe has ended in the turn, the Orchestrator opens the team's
+  roles and built-in roles again as with no recipe. The three ready teams each have a default recipe; a
+  team with no **Default recipe**, or set to **No recipe**, has no coordinator in a chat of its own.
+- With two or more teams, those with a recipe or with their coordinator on are run by their
+  coordinators: the Orchestrator opens only the coordinators, and each opens roles by the rules above.
 - A role the Orchestrator opens beside the chat's teams is drawn on the canvas outside their frames.
 
 ### A team that was not opened

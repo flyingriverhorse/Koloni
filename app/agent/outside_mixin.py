@@ -1239,7 +1239,7 @@ class OutsideMixin:
         self.bus.emit(ctx.cid, None, "conversation.updated", payload)
         return (
             f"picked {', '.join(said)}: spawn_agent opens their roles now, and a built-in role "
-            "beside them where the work needs one - with a recipe, only its step's, one step "
-            "after another: KOLONİ moves it on as the step's agents finish."
+            "beside them where the work needs one - a team with a recipe is run by its lead: "
+            "open the lead, which opens the recipe's steps one after another."
             + "".join(f"\n{way}" for way in ways if way)
         )

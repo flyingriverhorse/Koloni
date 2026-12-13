@@ -202,10 +202,10 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
 
 
 # A team's lead: a role its team names (`is_team_lead`), in no list of roles and
-# opening no agent until teams run beside each other. Its kind is drawn as "lead".
+# opened only to run its team's recipe, or its team beside another. Its kind is drawn as "lead".
 LEAD_KIND = "lead"
 LEADS = select(Team.lead_role_id).where(Team.lead_role_id.is_not(None))
-LEAD_DESCRIPTION = "Runs its team's stages when the team works beside another team."
+LEAD_DESCRIPTION = "Runs its team's recipe, and its stages when the team works beside another team."
 # A lead may open several agents of one role for a big job - and is not pushed to
 # do so. Role instructions are the user's, in the record: migration 0105 adds it where they
 # are still KOLONİ's words; a recipe's step says it too (`AgentRunner._where`).

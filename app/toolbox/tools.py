@@ -725,6 +725,9 @@ CAN = {
     # A CLI at work whose turn KOLONİ can write into.
     "steer": "it is at work in its CLI; your message is written into its current turn, and you "
     "get no reply unless it messages you",
+    # The Orchestrator, to an agent that works on past its answer (`_lead_reach`).
+    "later": "the Orchestrator; your message is left for it and, where its answer has ended, wakes "
+    "a new answer of its, as a report does; you get no reply unless it messages you",
 }
 
 
