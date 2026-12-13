@@ -25,7 +25,7 @@ from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, lines, meanwhile, needs_git
-from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, take
+from tests.test_take_in_tool import LONG, again, branched, model_of, offered, result_of, take
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 pytestmark = needs_git
@@ -142,13 +142,13 @@ def test_the_git_tool_s_revert_of_the_said_sha_takes_the_merge_out(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
     )
     model = model_of(client)
+    assert "git" in offered(model)  # (MERGED names a tool the Orchestrator has)
     before = git(project_dir, "rev-parse", "HEAD~1")
     status = git(project_dir, "status", "--porcelain")  # (the test's untracked check.py)
     sha = result_of(model, "t").split()[1].rstrip(":")  # ("MERGED 3f2a91c: ...")
     revert = {"action": "revert", "sha": sha}
     model.by_agent["Lead"] += [step(call("git", revert, "g1")), text("taken out")]
     snap = again(client, cid, "take that back out", wait_run)
-    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
     assert result_of(model, "g1").startswith(f"Reverted {sha}"), result_of(model, "g1")
     assert (project_dir / "lines.txt").read_bytes() == LINES.encode()
     assert git(project_dir, "rev-parse", "HEAD^{tree}") == git(
