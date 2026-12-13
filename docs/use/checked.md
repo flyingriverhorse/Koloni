@@ -910,12 +910,15 @@ diff, git log) and the approved tests: name the branch the work is on in its tas
 is big enough is its call - no line count is read for it -, and its report and findings come back to
 the Orchestrator. The Reviewer or Security reviewer it opens runs commands as KOLONİ's own does
 (below): one that only reads - `git diff main...koloni/coder-3f2a91`, `git log -p` of an agent's
-branch; git's reads only where git tracks no file named as a secret in the project (an ignored or
-untracked `.env` is no such file - git never prints it; where one is tracked, it is told so and to
-read the changed files with `read_file`) - or your approved test command exactly as set runs unasked; any other is
+branch, `git show HEAD~1`, `git blame`, `git branch -a` ([the reads](permissions.md)); git's reads
+only where git neither tracks a file named as a secret in the project nor holds one in its history (an
+ignored `.env` git never took is no such file; where one is, it is told so - "this repository tracks
+a file named as a secret (.env)", "this repository's history holds …" - and to read the changed
+files with `read_file`) - or your approved test command exactly as set runs unasked; any other is
 refused in words, never a card. It gets no tool that writes a file, whatever its role was given, and works on no
 branch of its own, even one the Orchestrator names: it reads an agent's branch with git, and the approved tests
-run on the project as it is checked out, not on that branch. Its other tools are its role's (asking you, messages, notes), and with **Run commands** it may ask you
+run on the project as it is checked out, not on that branch - it and the Orchestrator are told so: a
+result says nothing about work not taken in. Its other tools are its role's (asking you, messages, notes), and with **Run commands** it may ask you
 for a secret its commands need, on a card (`ask_secret`); **Run commands** you gave the role is held the same way. Not so for a role
 of your own you named Reviewer, nor for one whose model is a CLI that works with tools of its own:
 those get their role's tools, as any agent. What you

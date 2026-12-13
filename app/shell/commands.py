@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, quoting, read_edges
+from app.shell import copy_venv, git_reads, quoting, read_edges
 from app.shell.push_forms import unread_push
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
@@ -5254,18 +5254,10 @@ def _search_scopes(  # noqa: C901
 
 
 # What only reads or lists what it is named (`more` and `less` wait for a key); and git's.
-_LOOKERS = frozenset({*_READERS, *_LISTERS, "pwd", "get-location", "test-path"} - {"more", "less"})
-_GIT_LOOKS = frozenset({"status", "diff", "log", "show"})
-
-
-def _git_looks(rest: list[str]) -> bool:
-    """Whether git's words (after `git`) only read: one of `_GIT_LOOKS` its first word - no
-    option before it (`-C`, `--git-dir`) -, with nothing that writes a file or runs a program."""
-    return (
-        bool(rest)
-        and rest[0] in _GIT_LOOKS
-        and not any(word.startswith(("--output", "--ext-diff", "--textconv")) for word in rest)
-    )
+_LOOKERS = frozenset(
+    {*_READERS, *_LISTERS, "pwd", "get-location", "test-path", "wc"} - {"more", "less"}
+)
+_git_looks = git_reads.looks  # (git's that only read: `git_reads`)
 
 
 def only_reads(command: str) -> bool:
@@ -5278,7 +5270,7 @@ def only_reads(command: str) -> bool:
     got there only on the user's word. Where git's may run unasked: `reads_here`."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
-        not is_plain(command)
+        not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
         or is_wrapped(command)
         or _in_a_shell(command)
         or _harm(command)

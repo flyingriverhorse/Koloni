@@ -18,7 +18,7 @@ from app.git import (
     repository,
     run,
 )
-from app.workspace import secret_held, secret_in_project
+from app.workspace import secret_files, secret_held, secret_in_project
 
 # What the checks of a disposable delete ask of the project's git
 # (`app.shell.disposable`) - looks as `where` takes them: read only, no program of the repository's
@@ -189,12 +189,22 @@ def same_repository(project: Path, folder: Path) -> bool:
         return False
 
 
+# Why git may not read unasked (`git_secret`), named by the file - its lines never.
+TRACKS = "this repository tracks a file named as a secret ({path})"
+IN_HISTORY = "this repository's history holds a file named as a secret ({path})"
+IN_FOLDER = "this folder holds a file named as a secret ({path})"
+# The most secret files' names one look of history is told (a longer list: not looked, refused).
+MOST_LOOKED = 64
+
+
 def tracked_secret(project: Path) -> str | None:
-    """The first file named as a secret (`secret_in_project`) that git tracks in the project's
-    repository - in its index or at HEAD: git's diff, log and show print such a file's lines
-    without naming it. None where it tracks none; "" where git does not say (fails closed). One
-    git ignores or does not track is no such file: git prints nothing of it. Read as the other
-    looks here are (no program of the repository's, no fetch), within `SHORT_SECONDS`."""
+    """Why git's diff, log and show could print a secret's lines in the project's repository
+    without naming it: a file named as a secret (`secret_in_project`) git tracks - in its index or
+    at HEAD (`TRACKS`) -, or one the folder holds that a commit of any ref holds (`IN_HISTORY`:
+    committed once, untracked since). None for none; "" where git does not say (fails closed). A
+    file git ignores or never took is no such file. Read as the other looks here are (no program
+    of the repository's, no fetch), within `SHORT_SECONDS`."""
+    held = secret_files(project)
     try:
         git, until = repository(project)[0], time.monotonic() + SHORT_SECONDS
         index = _said(project, git, until, "ls-files", "-z", "--cached")
@@ -204,27 +214,49 @@ def tracked_secret(project: Path) -> str | None:
             head is None
             and _said(project, git, until, "rev-parse", "-q", "--verify", "HEAD") is None
         )
+        logged = (
+            _said(
+                project,
+                git,
+                until,
+                "log",
+                "--all",
+                "-1",
+                "--format=",
+                "--name-only",
+                "-z",
+                "--",
+                *held,
+            )
+            if held and len(held) <= MOST_LOOKED and not unborn
+            else ""
+        )
     except Refused:
         return ""
-    if index is None or head is None and not unborn:
+    if index is None or head is None and not unborn or logged is None or len(held) > MOST_LOOKED:
         return ""
     paths = dict.fromkeys(one for one in f"{index}\0{head or ''}".split("\0") if one)
-    return next((one for one in paths if secret_in_project(one)), None)
+    found = next((one for one in paths if secret_in_project(one)), None)
+    if found is not None:
+        return TRACKS.format(path=found)
+    named = next((one for one in logged.split("\0") if one.strip()), None)  # (a commit's names)
+    return None if named is None else IN_HISTORY.format(path=named.strip())
 
 
 def git_secret(root: Path) -> str | None:
-    """Why git may not read unasked in `root` (`commands.reads_here`): the file named as a secret
-    its repository tracks (`tracked_secret`; "" where git does not say) - None for none. A folder
-    with no `.git` of its own, where git reads a repository above it if any: a secret file in the
-    folder (`secret_held`), as git's tracking of it is not asked there. Blocking."""
+    """Why git may not read unasked in `root` (`commands.reads_here`), in words (`TRACKS`,
+    `IN_HISTORY`, `IN_FOLDER`; "" where git does not say) - None for none. A folder with no `.git`
+    of its own, where git reads a repository above it if any: a secret file in the folder
+    (`secret_held`), as git's tracking of it is not asked there. Blocking."""
     if not os.path.lexists(root / ".git"):
-        return secret_held(root)
+        held = secret_held(root)
+        return None if held is None else IN_FOLDER.format(path=held)
     return tracked_secret(root)
 
 
 def git_held_back(command: str, root: Path, at_root: bool, cwd: str = ".") -> str | None:
-    """For a git line that would run unasked but for a secret git tracks (`commands.reads_here`):
-    that file's name ("" where git did not say) - None where that is not why. Blocking."""
+    """For a git line that would run unasked but for a secret (`commands.reads_here`): why, in
+    words (`git_secret`; "" where git did not say) - None where that is not why. Blocking."""
     from app.shell import commands  # (here: it reads this module)
 
     words = commands._words(command.strip())

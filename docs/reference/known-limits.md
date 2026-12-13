@@ -291,6 +291,10 @@ messages.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.
+- A project whose git tracks a file named as a secret - a `.env.production`, an `.npmrc` - or holds
+  one in a commit gets every git read asked (a Reviewer's refused, said why): Full auto runs them
+  through its judge, and `read_file` reads the changed files. The three listings it asks git for
+  are not kept between commands (60-140 ms a git read).
 - A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
   agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The

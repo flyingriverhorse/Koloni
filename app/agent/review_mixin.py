@@ -148,11 +148,11 @@ NOT_RUN_FOR_REVIEW = (
     "{command} is not available: a Reviewer runs only a command that only reads, or the "
     "project's approved test command exactly as set, in its folder - {tests}"
 )
-# ...and a git read where git tracks a file named as a secret (`commands.git_secret`): said why,
-# by the file's name only.
-GIT_TRACKS = (
-    "{command} is not available: this repository tracks a file named as a secret ({path}) - git "
-    "would print its lines. Read the changed files with read_file instead."
+# ...and a git read beside a secret (`git_looks.git_secret`: tracked, in history, or in a folder
+# with no .git of its own): said why, by the file's name only.
+GIT_SECRET = (
+    "{command} is not available: {why} - git would print its lines. Read the changed files with "
+    "read_file instead."
 )
 GIT_UNSAID = (
     "{command} is not available: git could not say which files it tracks here, and a git read "
@@ -981,7 +981,7 @@ class ReviewMixin:
         refused saying so, by raising ToolError. Nothing for any other line."""
         held = await asyncio.to_thread(git_held_back, command, root, cwd == ".", cwd)
         if held is not None:
-            raise ToolError((GIT_TRACKS if held else GIT_UNSAID).format(command=command, path=held))
+            raise ToolError((GIT_SECRET if held else GIT_UNSAID).format(command=command, why=held))
 
     @staticmethod
     async def _asked_anyway(root: Path, command: str, cwd: str) -> str:

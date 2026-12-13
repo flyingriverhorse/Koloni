@@ -95,8 +95,14 @@ block is fed, it may reach any secret file of the folder. A loop that reads file
 (`git commit -m "fix (rg x)"`, `echo "done (ls)"`) and a commit message's here-document hold none.
 
 A plain `git` command counts as read-only only when it runs at the top of the project and git
-tracks no file named as a secret there (a `.env` git ignores or does not track does not count: git
-never prints it; where git cannot say what it tracks, the command is asked). As in Claude Code, these are no read either: a line that sets `PATH` or
+neither tracks a file named as a secret there nor holds one the folder has in any commit (a `.env`
+committed once and untracked since still counts: `git log -p` prints its lines); a `.env` git
+ignores and never took does not count. Where git cannot say, the command is asked. The reads are
+`git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, `merge-base`,
+`for-each-ref`, a listing `git branch` (`-a`, `--list`, `-v`; not one that names a new branch, `-d`,
+`-m` or `-u`) and `git remote -v` / `get-url` - with `HEAD~1`, `HEAD^` and a format's `%H` in them
+(not two `%` that make a name, `%PATH%`), never `--output`, an external diff or `--no-index`; and
+`wc`, as `cat`. As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs
 git runs), a redirection to bash's `/dev/tcp/` or `/dev/udp/` (it reaches the internet), and a wildcard
 that may expand to an option (`find *`, `rg foo *`, `cat -*`: a file named `-delete` or `--pre=x` in the

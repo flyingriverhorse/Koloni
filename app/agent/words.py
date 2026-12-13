@@ -284,13 +284,19 @@ OWN_TESTS = (
     "which you did not run; the Orchestrator runs the project's whole test command once the work "
     "is together. If you changed code, add or update a test for it, or say why none fits."
 )
+# Where a Reviewer's approved tests run (`ReviewMixin._review_runs`) - said to it and its opener.
+REVIEW_TESTS_WHERE = (
+    "The approved tests run on the project as it is checked out, not on the agent's branch: "
+    "their result says nothing about work that is not taken in - read that work with git diff or "
+    "git show."
+)
 # ...under Test and review (S4, 0.1.14: run_checks has no Reviewer of KOLONİ's in it), that a
 # review is an agent it opens itself where it judges one is worth it - as the owner's own session
 # decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
     "call it done. It may run commands that only read (git diff, git log) and the approved tests: "
-    "name the branch the work is on in its task."
+    "name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.

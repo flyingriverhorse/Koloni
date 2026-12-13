@@ -4,6 +4,8 @@ an agent's branch among them - or the project's approved test command to the let
 any other is refused in words, never on a card, and it is offered no tool that writes a file.
 Live, such a Reviewer had no run_command and walked `.git/` file by file to find the Coder's work."""
 
+import json
+
 import pytest
 
 from app.agent import review_mixin, take_in_gates
@@ -154,6 +156,8 @@ def test_the_orchestrator_is_told_its_reviewer_may_run_reads_and_is_named_the_br
     from app.agent.words import REVIEW_YOURS
 
     assert "only read" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
+    # (its tests run on the project as it is checked out: no word on work not taken in)
+    assert "not on the agent's branch" in REVIEW_YOURS and "git diff" in REVIEW_YOURS
 
 
 def secret_in(folder, kind):
@@ -169,6 +173,7 @@ def secret_in(folder, kind):
 
 
 GIT_READS = [f"git diff main...{BRANCH}", f"git log -p {BRANCH}", "git status"]
+TRACKS = "this repository tracks a file named as a secret (.env)"
 PLAIN_SECRET_READS = ["cat .env", "type .env", "grep -r KEY ."]  # (the secret shield on reads)
 
 
@@ -211,6 +216,131 @@ def test_a_reviewer_reads_the_branch_beside_a_secret_git_ignores_and_is_told_why
     else:
         for one in ("r0", "r1"):
             assert said[one][1] == "failed", said[one]
-            assert review_mixin.GIT_TRACKS.format(command="", path=".env")[1:] in said[one][2], said
+            assert f"is not available: {TRACKS} - git would print its lines" in said[one][2], said
             assert "KEY=1" not in said[one][2]
     assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
+
+
+# --- the last round: history, --no-index, the reviewer's own words, a folder with no .git -----
+
+
+def untracked_since(folder):
+    """A `.env` committed once, then taken out of git (`git rm --cached`) and ignored: still on
+    disk, and still in history - `git log -p` prints its lines."""
+    secret_in(folder, "tracked")
+    (folder / ".gitignore").write_text(".env\n", encoding="utf-8")
+    git(folder, "rm", "-q", "--cached", ".env")
+    git(folder, "add", ".gitignore")
+    git(folder, "commit", "-q", "-m", "untrack .env")
+
+
+def test_a_secret_once_committed_then_untracked_still_stops_git_reads_said_so(repo):
+    import asyncio
+
+    from app.shell.commands import reads_here
+    from app.toolbox.tools import ToolError
+
+    untracked_since(repo)
+    assert not any(reads_here(line, repo, True) for line in [*GIT_READS, "git log -p -3"])
+    with pytest.raises(ToolError) as said:
+        asyncio.run(review_mixin.ReviewMixin._tracked_refused(repo, "git log -p -3", "."))
+    assert "this repository's history holds a file named as a secret (.env)" in str(said.value)
+    assert "KEY=1" not in str(said.value)
+
+
+def test_a_folder_with_no_git_of_its_own_says_its_secret_is_in_the_folder(tmp_path):
+    import asyncio
+
+    from app.toolbox.tools import ToolError
+
+    (tmp_path / ".env").write_text("KEY=1\n", encoding="utf-8")
+    with pytest.raises(ToolError) as said:
+        asyncio.run(review_mixin.ReviewMixin._tracked_refused(tmp_path, "git status", "."))
+    assert "this folder holds a file named as a secret (.env)" in str(said.value), said.value
+    assert "repository tracks" not in str(said.value)
+
+
+def test_git_diff_no_index_is_no_read_of_git(repo):
+    from app.shell.commands import only_reads
+
+    assert not only_reads("git diff --no-index a.txt b.txt")
+    assert only_reads("git diff a.txt")
+
+
+# What a reviewer here runs freely (the owner's rule): each only reads.
+ADMITTED = [
+    "git show HEAD~1",
+    "git diff HEAD~1",
+    "git show HEAD^",
+    "git log -3 --format=%H",
+    'git log -2 --pretty="format:%h %s"',
+    "git branch",
+    "git branch --list",
+    "git branch -a",
+    "git for-each-ref",
+    "git rev-parse HEAD",
+    f"git merge-base main {BRANCH}",
+    "git blame lines.txt",
+    "git ls-files",
+    "git remote -v",
+    "wc -l lines.txt",
+]
+# ...and their siblings that write, or a shell's trick: still no read.
+STILL_REFUSED = [
+    "git branch new-one",
+    "git branch -d x",
+    "git branch -D x",
+    "git branch -m x y",
+    "git branch --set-upstream-to=origin/main",
+    "git branch -u origin/main",
+    "git remote add o https://x",
+    "git remote set-url origin https://x",
+    "git remote show origin",
+    "git log --format=%PATH%",
+    "git log --format=%H%n%s",
+    "git show HEAD^&calc",
+    "git show ~/x",
+    "git log --format=~/x",
+    "git show HEAD~1 > out.txt",
+    "git diff --no-index a b",
+    "wc -l lines.txt > n.txt",
+]
+
+
+@pytest.mark.parametrize("line", ADMITTED)
+def test_a_plain_read_a_reviewer_needs_only_reads(line):
+    from app.shell.commands import only_reads
+
+    assert only_reads(line), line
+
+
+@pytest.mark.parametrize("line", STILL_REFUSED)
+def test_its_writing_siblings_and_shell_tricks_are_still_no_read(line):
+    from app.shell.commands import only_reads
+
+    assert not only_reads(line), line
+
+
+def test_the_admitted_reads_run_for_a_reviewer_and_it_is_told_where_its_tests_run(
+    make_client, wait_run, repo
+):
+    git(repo, "commit", "-q", "--allow-empty", "-m", "a second commit")
+    runs = [call("run_command", {"command": line}, f"a{i}") for i, line in enumerate(ADMITTED)]
+    task = f"Review the Coder's work on branch {BRANCH}."
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Reviewer", "task": task}, "s")),
+                text("done"),
+            ],
+            "Reviewer": [step(*runs), text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="ask", check_command=TESTS, after_change="nothing")
+    snap = wait_run(client, cid, run_id, 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    assert [said[f"a{i}"][1] for i in range(len(ADMITTED))] == ["succeeded"] * len(ADMITTED), said
+    assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
+    sent = json.dumps(model.calls_of["Reviewer"][0], ensure_ascii=False)
+    assert "not on the agent's branch" in sent, sent[:2000]
