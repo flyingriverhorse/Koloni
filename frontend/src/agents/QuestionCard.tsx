@@ -3,8 +3,6 @@ import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
-import { PlanTabs } from './PlanTabs'
-import { usePlanCard } from './planCard'
 import { titleOf } from './agentStatus'
 import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
 
@@ -28,11 +26,6 @@ const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Try again' || option === 'Skip', 'A recipe step did not finish'],
   [option => option === 'Take it in and go on', 'Go on from the kept work?'],
   [option => option === 'Start it', 'Start this MCP server?'],
-  // (Plan first with /candidates: a plan's option, or the one with none written - app/agent/candidates_plans.py.)
-  [
-    option => option.endsWith('’s plan') || option.endsWith("'s plan") || option === 'End with no plan',
-    'Which plan goes on?',
-  ],
 ]
 
 /**
@@ -119,8 +112,6 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // (The plans' card of Plan first with /candidates: its plans as tabs, its other options as ever.)
-  const plans = usePlanCard(question)
 
   async function answer(text: string) {
     setBusy(true)
@@ -143,10 +134,9 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   return (
     <form className={`cmd-approval${line ? ' question-line' : ''}`} onSubmit={submit}>
       <QuestionHead question={question} line={line} />
-      {plans && <PlanTabs plans={plans.plans} busy={busy} onPick={option => void answer(option)} />}
       <QuestionOptions
         question={question}
-        options={plans?.rest ?? question.options}
+        options={question.options}
         busy={busy}
         line={line}
         onPick={option => (option === CHANGES ? setAsking(true) : void answer(option))}

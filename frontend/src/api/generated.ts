@@ -6649,8 +6649,6 @@ export interface components {
             passes: components["schemas"]["RecipePass"][];
             /** Pick Rounds */
             pick_rounds?: components["schemas"]["CandidatesPick"][];
-            /** Plans */
-            plans?: components["schemas"]["PlanTab"][];
             /**
              * Recipe
              * @default
@@ -10234,8 +10232,6 @@ export interface components {
         PlanOut: {
             /** Model Id */
             model_id: string | null;
-            /** Picked */
-            picked?: string | null;
             /**
              * Status
              * @enum {string}
@@ -10255,49 +10251,6 @@ export interface components {
         PlanRejectIn: {
             /** Why */
             why?: string | null;
-        };
-        /**
-         * PlanTab
-         * @description A plan one of the user's candidates wrote with Plan first on (`candidates_plans`), as its
-         *     pick card's tab shows it: model-written text, shown as such.
-         */
-        PlanTab: {
-            /** Agent */
-            agent: string;
-            /**
-             * As Written
-             * @default false
-             */
-            as_written: boolean;
-            /**
-             * Cut
-             * @default false
-             */
-            cut: boolean;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /**
-             * Picked
-             * @default false
-             */
-            picked: boolean;
-            /**
-             * Recommended
-             * @default false
-             */
-            recommended: boolean;
-            /** Score */
-            score?: number | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "written" | "out" | "none" | "failed" | "stopped" | "refused";
-            /** Text */
-            text?: string | null;
         };
         /**
          * PostMessageOut

@@ -1430,7 +1430,7 @@ export function MessageList({
         <InjectionWarning warning={w} agent={subAgents.has(w.agent_id ?? '') ? nameOf(w.agent_id) : undefined} />
       )),
     ]
-    if (run?.plan_turn || run?.plan?.picked) {
+    if (run?.plan_turn) {
       // (A later turn has started: as the server holds, it can only be turned down.)
       cards.push([
         'plan',

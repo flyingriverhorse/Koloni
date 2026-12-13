@@ -1,13 +1,15 @@
 """A CLI Orchestrator gets KOLONİ's tools over the bridge (MCP), built from the same schemas an API
-model is offered (`NativeMixin._native_work` → `_offered`): spawn_agent's `ways` is in them in a turn
-whose message asked for candidates, and in no other - as `background` is added per agent."""
+model is offered (`NativeMixin._native_work` → `_offered`): spawn_agent says what the user's wish asks
+in a turn whose message asked for candidates (`chat_candidates.told`), and in no other - as
+`background` is added per agent. No `ways`: each candidate is a spawn_agent call of its own."""
 
 from dataclasses import replace
 from types import SimpleNamespace
 
 from app.agent.native_mixin import COLLABORATION_TOOLS
 from tests.conftest import Gate
-from tests.test_candidates_chat import chat, sent
+from tests.test_candidates_chat import sent
+from tests.test_chat_candidates import chat, needs_git
 from tests.test_chat_flow import text
 
 # A CLI working with tools of its own, as the bridge sees it (no process is started here).
@@ -27,7 +29,8 @@ def held_lead(client, cid, run_id):
     return next(c for c in runner._ctxs.values() if c.run_id == run_id and not c.depth)
 
 
-def test_the_bridge_carries_ways_in_a_wish_turn_and_not_otherwise(
+@needs_git
+def test_the_bridge_carries_the_wish_in_a_wish_turn_and_not_otherwise(
     make_client, wait_run, project_dir
 ):
     plain_gate, wish_gate = Gate(), Gate()
@@ -39,17 +42,17 @@ def test_the_bridge_carries_ways_in_a_wish_turn_and_not_otherwise(
     plain = sent(client, cid, "/candidates 2 in words only")
     plain_gate.wait_partial()
     properties, description = bridged(runner, held_lead(client, cid, plain))
-    assert "ways" not in properties and "asked for candidates" not in description
+    assert "ways" not in properties and "the user asked for" not in description
     plain_gate.release()
     wait_run(client, cid, plain)
     wish = sent(client, cid, wish={"kind": "candidates", "most": 2})
     wish_gate.wait_partial()
     lead = held_lead(client, cid, wish)
     properties, description = bridged(runner, lead)
-    assert properties["ways"]["type"] == "integer"
-    assert "the user asked for candidates in this message" in description
+    assert "ways" not in properties
+    assert "the user asked for /candidates in this message" in description, description
     # Never to one under it, nor in an answer.
-    assert "ways" not in bridged(runner, replace(lead, depth=1))[0]
-    assert "ways" not in bridged(runner, replace(lead, answering=True))[0]
+    assert "the user asked for" not in bridged(runner, replace(lead, depth=1))[1]
+    assert "the user asked for" not in bridged(runner, replace(lead, answering=True))[1]
     wish_gate.release()
     wait_run(client, cid, wish)

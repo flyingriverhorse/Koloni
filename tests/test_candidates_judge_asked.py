@@ -530,36 +530,6 @@ def test_evolve_asks_the_judge_once_a_round_and_each_round_on_its_own(make, wait
 # --- a led chat: the Lead's card carries the recommendation --------------------------------------
 
 
-def test_a_led_chat_s_card_carries_the_judge_s_recommendation(make, wait_run, project_dir):
-    from tests.test_candidates_chat import sent, ways
-    from tests.test_candidates_kept_record import GO_ON, setup, world
-    from tests.test_candidates_led_scenarios import WISH, plain
-
-    judge = Judge(by("x" * 30))
-    two_ = [step(plain("Web app lead", "l2")), GO_ON]
-    client, _model, _lead, _web = setup(
-        lambda steps: (make(steps, judge), None), [step(ways(2, id="o1"))], two_
-    )
-    cid = world(client, project_dir, "led")
-    first = sent(client, cid, "/candidates build it", WISH)
-    card = card_of(client, cid, 90)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    whose = next(a["name"] for a in snap["agents"] if a["id"] == card["agent_id"])
-    assert whose == "Web app lead"  # (the lead's card)
-    said = "KOLONİ's pick: Coder 2, because the Judge scored its work higher (90 against 40)."
-    assert said in card["question"], card["question"]
-    assert card["options"] == ["Coder 2", "Coder", "Stop"]
-    assert len(judge.briefs) == 1
-    assert "build it" in judge.briefs[0]  # (the user's own words: the request it judges by)
-    answer(client, card, "Stop")
-    until(
-        client,
-        cid,
-        lambda s: next(r for r in s["runs"] if r["id"] == first)["status"] != "running",
-        60,
-    )
-
-
 # --- what a candidate's diff can do to the Judge -------------------------------------------------
 
 

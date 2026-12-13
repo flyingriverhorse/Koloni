@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app.agent import NEW_CONVERSATION, TERMINAL, folders_of, prune_commit_sides
+from app import git
+from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, chain_of, outlived
 from app.agent.living_mixin import LivingMixin
 from app.agent.words import AGENT_TERMINAL
@@ -94,7 +95,6 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.shell.commands import rules_here, search_reason, web_rules_here
-from app.teams import candidates_chat
 from app.teams.roles import ALL_TOOLS, LEAD, tools_off
 from app.todo import backlog, topics
 from app.todo.topics import title_from
@@ -1198,14 +1198,18 @@ def _users_turn(
         content,
         spoken=body.spoken.model_dump(exclude_none=True) if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
-        # approved plan never plan first - nor a plain chat, with no project to plan in, nor a
-        # message that asked for candidates: with Plan first on, its candidates write the plans
-        # (`candidates_plans`; not `/evolve`), and the turn's Orchestrator opens them.
-        plan_turn=conversation.plan_first and project is not None and body.candidates is None,
+        # approved plan never plan first - nor a plain chat, with no project to plan in, nor
+        # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
+        # its candidates each writing a plan (`chat_candidates`).
+        plan_turn=conversation.plan_first
+        and project is not None
+        and (body.candidates is None or _plans(conversation, body)),
     )
-    if body.candidates is not None:  # (the turn holds it: `candidates_chat`)
-        plans = conversation.plan_first and body.candidates.kind == "candidates"
-        run.teams = [candidates_chat.entry(run.id, body.candidates, plans)]
+    if body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
+        wish = body.candidates
+        chat_candidates.asked(
+            request.app.state.runner, run.id, conversation.id, wish.kind, wish.most
+        )
     return run, message, None, why
 
 
@@ -1223,19 +1227,41 @@ def _wish_refused(
     most = app_settings(session).candidates_most
     lead = session.scalar(select(Role).where(Role.name == LEAD))
     why = (
-        candidates_chat.NEEDS_A_FOLDER
+        chat_candidates.NEEDS_A_FOLDER
         if project_of(session, conversation) is None
-        else candidates_chat.NOT_NOW
+        else chat_candidates.NOT_NOW
         if body.now
-        else candidates_chat.ABOVE_SETTINGS.format(n=wish.most, most=most)
+        else chat_candidates.ABOVE_SETTINGS.format(n=wish.most, most=most)
         if wish.most is not None and wish.most > most
-        else candidates_chat.NO_SPAWN
+        else chat_candidates.NO_SPAWN
         if "spawn_agent" not in (lead.tools if lead else ALL_TOOLS)
         or "spawn_agent" in tools_off(session)
         else None
     )
+    # (Not on a branch, N candidates would write in one folder: none is opened that way - but
+    # plans' candidates, which write nothing.)
+    if not why and not _plans(conversation, body) and not _branches(session, conversation):
+        why = chat_candidates.NO_GIT
     if why:
         raise HTTPException(422, why)
+
+
+def _plans(conversation: Conversation, body: MessageIn) -> bool:
+    """Whether the wish's candidates write plans (Plan first on, `/candidates`): its turn plans
+    (`candidates_plans`)."""
+    return bool(
+        body.candidates and conversation.plan_first and body.candidates.kind == "candidates"
+    )
+
+
+def _branches(session: Session, conversation: Conversation) -> bool:
+    """Whether git would hold each candidate's branch: a chat on the whole project, whose folder is
+    a repository's top with a commit, on a branch (as the turn's start reads it: `_git_start`)."""
+    project = project_of(session, conversation)
+    if project is None or conversation.part or not (Path(project.root_path) / ".git").exists():
+        return False
+    seen = git.where(Path(project.root_path))
+    return bool(seen and seen["branch"] and seen["head"])
 
 
 @router.post(

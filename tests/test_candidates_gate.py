@@ -756,38 +756,6 @@ def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
 
 
-@pytest.mark.parametrize("which", ["led", "synthetic"])
-def test_a_message_asked_for_and_a_led_chat_take_the_same_gate_and_options(
-    make_client, wait_run, project_dir, which
-):
-    # `/candidates` (the chat's own candidates, opened by the Orchestrator - or, in a chat its
-    # teams' leads run, by Web app's lead, whose card it is) - the same gate, pick and options.
-    from tests.test_candidates_chat import sent, ways
-    from tests.test_candidates_evidence import project
-    from tests.test_candidates_kept_record import GO_ON, setup, world
-    from tests.test_candidates_led_scenarios import WISH, plain
-
-    two = [step(plain("Web app lead" if which == "led" else "Coder", "l2")), GO_ON]
-    client, _model, _lead, _web = setup(make_client, [step(ways(2, id="o1"))], two)
-    project(client, project_dir, test=check_py(project_dir))
-    cid = world(client, project_dir, which)
-    first = sent(client, cid, "/candidates build it", WISH)
-    card, _met = through_cards(client, cid)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    whose = next(a["name"] for a in snap["agents"] if a["id"] == card["agent_id"])
-    assert whose == ("Web app lead" if which == "led" else "Lead")  # (the lead's card, led)
-    assert sorted(card["options"][:2]) == ["Coder", "Coder 2"] and card["options"][2:] == ["Stop"]
-    said = f"KOLONİ's pick: {card['options'][0]}, because it has the highest score"
-    assert said in card["question"], card["question"]
-    answer(client, card, "Stop")
-    until(
-        client,
-        cid,
-        lambda s: next(r for r in s["runs"] if r["id"] == first)["status"] != "running",
-        60,
-    )
-
-
 @pytest.mark.usefixtures("no_look")
 def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     from types import SimpleNamespace

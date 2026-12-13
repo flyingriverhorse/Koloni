@@ -127,6 +127,14 @@ Copilot - on your Copilot plan - where before the step went to the next provider
 KOLONİ's **Search the web**, **Read pages** and **Web requests**, where its role has them
 ([GitHub Copilot CLI](../models/setup-cli.md#github-copilot-cli)).
 
+**A chat's /candidates has no pick card any more.** `/candidates` and `/evolve` in a chat now need the
+project to be a git repository: each candidate is an ordinary agent on a branch of its own, KOLONİ tells
+the Orchestrator its order of them, and the Orchestrator takes one in with `take_in`; the others wait on
+their cards. With Plan first on, the tabbed plan pick is gone too: the candidates write plans, which
+needs no repository, and the Orchestrator proposes the one it takes on the ordinary plan card - say
+"use the second one" for another. A pick card left waiting in an older chat can no longer be answered
+([Candidates from the chat](../use/candidates.md)).
+
 #### Everything else
 
 **Check what I said first is gone.** Its box under Full auto's judge (Settings › When you're asked, **It also

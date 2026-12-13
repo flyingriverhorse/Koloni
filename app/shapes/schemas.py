@@ -546,7 +546,6 @@ class PlanOut(BaseModel):
     strongest: bool
     # Why the user turned it down, in their words; None where they gave no reason.
     why: str | None = None
-    picked: str | None = None  # the candidate whose plan the user picked (`candidates_plans`)
 
 
 class RunOut(Out):

@@ -50,8 +50,8 @@ way, and where that ends.
 - Since 0.1.12, at Full auto a step's candidate can go on with no card on the Judge's two readings
   and, in a recipe, the Reviewer's MERGE before the pick: both are models reading the candidates' own
   text - a net, not a wall ([Candidates](../use/candidates.md#what-happens)). With Plan first on, a
-  `/candidates` turn's candidates may only read; every other agent of that turn - the Orchestrator, a
-  led team's lead and the agents they open - may also open, watch and stop agents.
+  `/candidates` turn is a plan turn: its candidates may only read, and its Orchestrator only read and
+  open, watch and stop them.
 - Since 0.1.14 an agent is never the witness of its own drop in tests: a whole suite that passes with
   fewer tests, or more skipped, than the last green run fails whatever the agent's answer says. The
   count moves only on your click on KOLONİ's own page (**Take in anyway**, **Keep N as the count**),

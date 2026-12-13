@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
+from app.agent import chat_candidates
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
@@ -45,7 +46,6 @@ from app.memory import knows
 from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here
-from app.teams.candidates_chat import NO_PICK_HERE
 from app.teams.roles import LEAD, find_role, pickable
 from app.teams.team import quoted
 from app.toolbox import web
@@ -1165,7 +1165,7 @@ class OutsideMixin:
         ):
             return "pick_teams is the Orchestrator's, at its own work"
         if self._wish_turn(ctx):  # (the chat's teams sit out this turn: `_rows`)
-            return NO_PICK_HERE
+            return chat_candidates.NO_PICK_HERE
         if conversation.teams_mode == "manual":
             return (
                 "this chat's teams are the user's (Manual): they are the teams you may use - "
