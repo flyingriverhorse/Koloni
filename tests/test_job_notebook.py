@@ -41,7 +41,7 @@ def test_a_task_of_no_story_keeps_its_own_notebook_and_its_turn_writes_and_reads
         ("result", "“fix the parser” — done?"),
         ("decision", "kept the old parser"),
     ]
-    # A night's job is first told of its notebook (`backlog.start`); the tools said where notes went.
+    # Its brief tells of its notebook (`stories.brief`); the tools said where notes went.
     with client.app.state.session_factory() as session:
         assert stories.SAY_TASK_NOTE in stories.brief(
             session, session.get_one(BacklogTask, tid), None, True
@@ -128,7 +128,6 @@ def test_an_agents_note_never_passes_for_the_users(client, project_dir):
     and that message's notebook is never indexed as the user's words: recall finds it not."""
     from app.db.models import Message
     from app.memory import earlier
-    from app.todo import backlog
 
     pid, (tid,) = setup(client, project_dir, "fix the parser")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -145,7 +144,7 @@ def test_an_agents_note_never_passes_for_the_users(client, project_dir):
         run = Run(conversation_id=cid, status="completed", task_id=tid)
         session.add(run)
         session.flush()
-        content = backlog.first_message(task, notes=told)
+        content = f"{task.title}\n\n{told}"
         session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=content))
         earlier.index_run(session, run.id)
         session.commit()

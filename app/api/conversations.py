@@ -32,7 +32,6 @@ from app.db.models import (
     AllowedCommand,
     AllowedWeb,
     Attachment,
-    AwayRun,
     BacklogTask,
     Base,
     BoardPost,
@@ -281,7 +280,9 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
     for table, status in (
         (Merge, ("pending", "interrupted")),
         (Question, ("pending",)),
-        (Command, ("proposed", "parked")),
+        # (not "parked": nothing answers one - Approve is 409, recovery skips it - an older night's
+        # or one a crash left as `_waits_you` closed a woken answer's card)
+        (Command, ("proposed",)),
         (FileChange, ("proposed",)),
         (WebRequest, ("proposed",)),
     ):
@@ -662,7 +663,7 @@ def _forget_files(request: Request, session: Session, ids: list[str], kept: list
 
 def _kept_from_deleting(session: Session, conversation: Conversation) -> str | None:
     """Why a conversation is not deleted (not archived, a turn at work, changes still to take
-    in, Away jobs running), or None."""
+    in), or None."""
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
@@ -672,12 +673,6 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
         return why
     if _copy_waits(session, runs):
         return "it has changes that are still yours to take in or discard"
-    if session.scalar(
-        select(AwayRun.id)
-        .where(AwayRun.conversation_id == conversation.id, AwayRun.status == "running")
-        .limit(1)
-    ):
-        return "its jobs are being worked on while you're away: stop it first"
     return None
 
 

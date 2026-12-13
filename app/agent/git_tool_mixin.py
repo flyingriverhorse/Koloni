@@ -33,13 +33,12 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git
-from app.agent.away_mixin import branch_held
+from app.agent.chain import branch_held
 from app.agent.ctx import Ctx
 from app.db.models import Command, Conversation, Project, now
 from app.judge import injection, push_judge
 from app.llm import raw
 from app.memory import one_line
-from app.nights import parked
 from app.shell import git_looks
 from app.shell.command_runner import refused_by_rule, rejected
 from app.shell.commands import held_back, web_off_reason
@@ -372,13 +371,9 @@ class GitToolMixin:
             return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
         if not self._git_offered(ctx) or not ctx.root:
             raise ToolError(NO_REPOSITORY)
-        # (Its file tools and commands work in a copy - a To-do task's or a night job's branch, a
-        # recipe's copy: the project's own repository is not this turn's to stage, commit or push.
-        # But a night job's push or pull request of its own branch: asked for here, done by KOLONİ
-        # as its turn ends, `AwayBranchMixin._job_asks` - never the project's checkout either.)
+        # (Its file tools and commands work in a copy - its branch's worktree, a recipe's copy:
+        # the project's own repository is not this turn's to stage, commit or push.)
         if self._works_in(ctx):
-            if said := self._job_asks(ctx, action):
-                return "succeeded", said
             raise ToolError(IN_A_COPY)
         root = Path(ctx.root)
         try:
@@ -874,7 +869,7 @@ class GitToolMixin:
             or self._branch_asks(ctx, line, False)
             or (always if isinstance(always, str) else "")
         )
-        night = ours or self._night_asks(ctx, line, ".", ctx.root)
+        night = ours or self._harm_asks(ctx, line, ".", ctx.root)
         night, judged = await self._judged(ctx, line, ".", night, asked_anyway=bool(always or ours))
         night, judged = await self._risk_judged(
             ctx, line, ".", root, (night, judged), exempt=bool(always or ours), tool=True
@@ -893,19 +888,12 @@ class GitToolMixin:
             cwd=".",
             judgement=judged,
             why=night or "",
-            park=self._parker(ctx, None) or self._waits_you(ctx),
+            park=self._waits_you(ctx),
         )
         if allowed:
             return True, command_id, ""
-        with self._factory() as session:  # (☾ Away: parked for the user)
-            row = session.get_one(Command, command_id)
-            was_parked, at = row.status == "parked", row.cwd
         said = self._waits_said.pop((ctx.run_id, command_id), "") or (
-            parked.said(line, at)
-            if was_parked
-            else refused_by_rule(judged)
-            if judged and judged["verdict"] == "refuse"
-            else rejected(line)
+            refused_by_rule(judged) if judged and judged["verdict"] == "refuse" else rejected(line)
         )
         return False, command_id, said
 

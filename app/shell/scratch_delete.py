@@ -1,5 +1,5 @@
 """The one delete with no card at Full auto: of files in the agents' scratch folder, `.koloni/tmp/`.
-It is judged where the card is decided (`AgentRunner._night_asks`); `commands.danger` stays as
+It is judged where the card is decided (`AgentRunner._harm_asks`); `commands.danger` stays as
 strict as ever.
 """
 
@@ -29,7 +29,7 @@ def scratch_delete_only(command: str, root: str | None) -> bool:
     """Whether a line is one delete of files in `.koloni/tmp/`, the agents' scratch folder of
     `root` (the folder the line runs in), and nothing else; False where `root` is None. Such a
     delete gets no card at Full auto, as writing there gets none. It is judged where the card is
-    decided (`AgentRunner._night_asks`): `danger` stays as strict as ever, so no rule is offered
+    decided (`AgentRunner._harm_asks`): `danger` stays as strict as ever, so no rule is offered
     for such a delete and no rule covers one. The test is as narrow as it can be
     (`_SCRATCH_DELETERS`, `_SCRATCH_FLAGS`, `_IN_SCRATCH`, `_NOT_PLAIN`); the line may not climb
     out (`_CLIMBS`, the line read as the shell reads it); and each path, links resolved, must be

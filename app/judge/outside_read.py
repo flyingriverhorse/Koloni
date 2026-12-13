@@ -132,8 +132,8 @@ def decide(level: str, action: str, kind: str, word: str | None = None) -> str:
     reading), "judge" (ask Full auto's judge, `word` not yet had), "through" (its "fine": read
     with no card), "not_read" (no card: not read, its agent told why) or "card" (the outside card,
     as at every level). `level`: the turn's - "ask", "auto_edit", "full_auto" (a turn the user
-    watches at Full auto), "unwatched" (Full auto with nobody watching: a To-do task's turn, a chat
-    they went away from), "off" (Full auto's judge switched off) or "away" (a ☾ Away job's).
+    watches at Full auto), "unwatched" (Full auto with nobody watching: a To-do task's turn) or
+    "off" (Full auto's judge switched off).
     A read of a plain place, or a file read or a folder listed in the user's own program data
     (`JUDGED`), at Full auto alone goes to the judge, and only its `word` "fine" lets it through;
     there any other word, and a read of an `UNREAD` kind the judge is not asked of, is not read

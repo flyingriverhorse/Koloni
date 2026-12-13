@@ -1,5 +1,5 @@
 """Card and permission helpers: what an agent on a model may do where (`needs_full_auto`,
-`outside_a_copy`, `sandbox_denied`, `_changes_nothing`), which folders a card covers
+`sandbox_denied`, `_changes_nothing`), which folders a card covers
 (`folders_of`, `within`), and the words of a few cards (`_cant_card`, `lead_pick`).
 """
 
@@ -23,7 +23,7 @@ from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
-from app.teams.team import only_in_project, reads_only
+from app.teams.team import reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
 from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
 from app.workspace.claims import place
@@ -184,17 +184,6 @@ def needs_full_auto(model: object, level: str) -> str | None:
     ):
         return None
     return NATIVE_OR_READS if getattr(model, "can_read_only", False) else NATIVE_NEEDS_FULL_AUTO
-
-
-def outside_a_copy(model: object) -> bool:
-    """Whether an agent on this model could change the project while it works in a copy: a
-    CLI with tools of its own that is not started in one, or whose commands' writes are not
-    kept to it - one that only reads changes nothing. No job while the user is away runs on it."""
-    return (
-        bool(getattr(model, "native", False))
-        and not getattr(model, "reads", False)
-        and (only_in_project(model) or not _sandboxed(model))
-    )
 
 
 def _links_in_copy(model: object) -> bool:

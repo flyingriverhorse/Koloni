@@ -238,6 +238,9 @@ def unpack(rev: str, dest: Path) -> None:
         assert tar.stdout is not None
         with tarfile.open(fileobj=tar.stdout, mode="r|") as archive:
             archive.extractall(dest, filter="data")
+        # (the record's zero padding past the end marker, read too: left unread, git may be cut
+        # off writing it - exit 141 - by the tree's size alone)
+        tar.stdout.read()
     if tar.returncode:
         raise Stop("SETUP", f"git archive {rev} failed ({tar.returncode})")
 

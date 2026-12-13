@@ -4,12 +4,9 @@ that holds more than the wish, a turn the user is away from, and what a gate rea
 alone - each held to a card, refused, or left out of the gate."""
 
 import pytest
-from sqlalchemy import select
 
 from app.agent.judge_mixin import JudgeMixin
-from app.db.models import AwayRun, Run
 from app.memory import preference_words
-from app.nights import away
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
@@ -167,44 +164,6 @@ def test_a_short_plain_wish_is_still_added_alone(make_client, wait_run, project_
     client, pid, told = asked(make_client, wait_run, project_dir, said, "answer in short sentences")
     assert told.startswith("Added to the user's preferences"), told
     assert memory(client, pid)["preferences"] == said
-
-
-def test_while_the_user_is_away_an_every_project_wish_waits_on_its_card(
-    make_client, wait_run, project_dir
-):
-    held: dict = {}
-
-    async def gone(_on_delta):
-        with held["factory"]() as session:
-            run = session.scalar(select(Run).where(Run.status == "running"))
-            assert run is not None
-            session.add(
-                AwayRun(
-                    project_id=held["pid"],
-                    conversation_id=run.conversation_id,
-                    run_id=run.id,
-                    status="running",
-                )
-            )
-            session.commit()
-            assert away.gone_from(session, run.conversation_id) is not None
-        return step(suggest("p1", quote="answer in short sentences"))
-
-    client, model = make_client({"Lead": [gone, text("ok")]})
-    held["factory"] = client.app.state.session_factory
-    client.headers["Origin"] = ORIGIN
-    pid = held["pid"] = client.post("/api/projects", json={"root_path": str(project_dir)}).json()[
-        "id"
-    ]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "Always answer in short sentences."}
-    ).json()
-    wait_run(client, cid, run["run"]["id"])
-    told = tool_result(model.calls_of["Lead"][1], "p1")
-    assert told.startswith("Not added at once - " + preference_words.AWAY), told
-    read = memory(client, pid)
-    assert read["preferences"] is None and len(read["suggestions"]) == 1
 
 
 def test_a_turn_that_is_not_the_users_is_refused(make_client, wait_run, project_dir):

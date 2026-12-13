@@ -413,14 +413,9 @@ class OutsideMixin:
         server, no command and no secret of one. None for a CLI that cannot be handed KOLONİ's
         tools (agy: `_native_work` says so); none in a project that runs its commands in Docker
         (the server would run on this machine, outside the container the user chose); none in a
-        turn taken to answer somebody, where an agent only reads; none in a job while the user is
-        away; none in a chat with no project."""
-        if (
-            not ctx.mcp
-            or ctx.answering
-            or not getattr(ctx.model, "collaborates", True)
-            or ctx.run_id in self._away_jobs
-        ):
+        turn taken to answer somebody, where an agent only reads; none in a chat with no
+        project."""
+        if not ctx.mcp or ctx.answering or not getattr(ctx.model, "collaborates", True):
             return {}
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -565,9 +560,7 @@ class OutsideMixin:
         asked about again. In one turn one such card of a server is up at a time, and its
         answer stands for the rest of the turn: a no for that server, a yes for that code as it
         was answered (not for code too big to hash: asked every time). Returns the server as it
-        stands, why it is not started (None: it is), and what a yes was given to. In a job
-        while the user is away no server's tool is offered at all (`_mcp`), so this card is
-        never asked there."""
+        stands, why it is not started (None: it is), and what a yes was given to."""
         said = self._mcp_said.setdefault(ctx.run_id, {})
         locks = self._mcp_asking.setdefault(ctx.run_id, {})
         async with locks.setdefault(server.id, asyncio.Lock()):
@@ -660,12 +653,11 @@ class OutsideMixin:
         it waits. What KOLONİ never opens
         is refused by the tool itself, nobody asked. A write of an agent that works in a
         copy (a sub-agent) is asked about every time: the copy has none
-        of these folders, and what is written there goes straight in. So is a command in a copy
-        of a job while the user is away."""
+        of these folders, and what is written there goes straight in."""
         # A change - a command too - goes unasked only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
-        apart = name in WRITE_TOOLS or (name == "run_command" and ctx.run_id in self._away_jobs)
-        listed = [] if self._copy_owner(ctx) and apart else self._also_in(ctx, write=changes)
+        owned = self._copy_owner(ctx) and name in WRITE_TOOLS
+        listed = [] if owned else self._also_in(ctx, write=changes)
         ws = Workspace(ws.root, ws.links, listed)
         path = args.get("cwd" if name == "run_command" else "path") or "."
         access = "write" if changes else "read"  # what "Allow this folder" gives
@@ -890,12 +882,9 @@ class OutsideMixin:
         return self._allowed_once(ctx, ("read", *read, held))
 
     def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
-        """The turn's level for `outside_read.decide`: "away" in a ☾ Away job's; "off" where Full
-        auto's judge is switched off (read each time); "unwatched" at Full auto where nobody
-        watches (`_watched`, the command judge's rule: a To-do task's turn, a chat the user went
-        away from); else its chat's."""
-        if ctx.run_id in self._away_jobs:
-            return "away"
+        """The turn's level for `outside_read.decide`: "off" where Full auto's judge is switched
+        off (read each time); "unwatched" at Full auto where nobody watches (`_watched`, the
+        command judge's rule: a To-do task's turn); else its chat's."""
         with self._factory() as session:
             level = session.get_one(Conversation, ctx.cid).permission_mode
             if not app_settings(session).full_auto_judge:
@@ -1040,14 +1029,9 @@ class OutsideMixin:
             return None
         said = command.casefold().replace("/", "\\")
         write, read = self._lists(ctx)
-        # (In a job while the user is away a folder to write in too: nothing of it leaves the
-        # copy unasked - as a file tool's write there is asked, `_outside`.)
-        night = ctx.run_id in self._away_jobs
-        for folder in [*read, *(write if night else [])]:
+        for folder in read:
             named = re.escape(folder.casefold().replace("/", "\\").rstrip("\\"))
-            if (night or folder not in write) and re.search(
-                named + r"(?![^\\\s\"'`;|&<>(),])", said
-            ):
+            if folder not in write and re.search(named + r"(?![^\\\s\"'`;|&<>(),])", said):
                 return Path(folder)
         return None
 

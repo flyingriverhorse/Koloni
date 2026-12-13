@@ -93,10 +93,6 @@ MEASURE_AS_IS = (
 )
 NO_MEASURE = recipe_run.NO_MEASURE  # (and so one round only: `recipe_run.ONE_ROUND`)
 CANDIDATE_KEPT = "a candidate's work its turn ended before a pick"
-CANDIDATES_WATCHED = (
-    "{step}: candidates need the user watching and the recipe's own copy - "
-    "not in a job while the user is away or a turn on a branch of its own"
-)
 NOT_BROUGHT = (
     "Not brought into the recipe's copy from {name}'s: {files} - changed there since "
     "the candidates began; the recipe's own are kept."
@@ -986,12 +982,7 @@ class CandidatesMixin:
         shortcut: a planted `__pycache__/*.pyc` is not in `changes()` (`copies.NOT_COPIED`), nor
         is an edit to a file the script imports looked at; ask each time if that is seen."""
         copy = self._copies.get(owner or "")
-        if (
-            owner not in self._candidates
-            or copy is None
-            or cwd not in (".", ctx.part or ".")
-            or ctx.run_id in self._away_jobs
-        ):
+        if owner not in self._candidates or copy is None or cwd not in (".", ctx.part or "."):
             return None
         with self._factory() as session:
             measure = session.get_one(

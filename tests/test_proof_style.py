@@ -252,22 +252,6 @@ def test_a_no_on_its_card_stands_for_the_turn(make_client, wait_run, project_dir
 
 
 @pytest.mark.no_po
-def test_a_job_runs_the_projects_own_tool_unasked(make_client, wait_run, project_dir, monkeypatch):
-    # (slice 3b: "needs your leave once" where nobody could be asked - it is ordinary work now)
-    from app.agent import AgentRunner
-
-    set_up(project_dir)
-    monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
-    executor = ScriptedExecutor([PASS, RUFF_CLEAN])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
-    rows = texts(snap := wait_run(client, cid, run_id))
-    assert "ruff: no problems on the lines this turn changed (1 files)" in rows, rows
-    assert [command for command, _cwd in executor.started] == ["python check.py", LINE]
-    assert "proposed" not in [c["status"] for c in snap["commands"]], snap["commands"]
-
-
-@pytest.mark.no_po
 def test_a_tool_the_projects_own_check_runs_is_not_run_again(make_client, wait_run, project_dir):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS])

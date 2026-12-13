@@ -708,7 +708,7 @@ def rule_from_before(monkeypatch):
 
 # B-336 (live): a delete in the scratch had "Deletes files or disks." at Full auto. `danger` stays
 # strict - no rule is offered for a delete, nor covers one -; the card is left out where it is
-# decided (`scratch_delete_only`, `AgentRunner._night_asks`).
+# decided (`scratch_delete_only`, `AgentRunner._harm_asks`).
 SCRATCH_DELETES = [
     "Remove-Item .koloni/tmp/not.txt",
     "rm .koloni/tmp/x",

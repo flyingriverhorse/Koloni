@@ -66,7 +66,7 @@ from app.shell.commands import recallable
 from app.teams import board, handoff, record
 from app.teams.roles import LEARN, find_role, shown_name, tools_off
 from app.teams.team import guide, quoted
-from app.todo import backlog, stories, topics
+from app.todo import stories, topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT
@@ -124,7 +124,7 @@ KEPT_ENGLISH = (
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
-    + f", `{backlog.NEEDS_PROJECT}`, `{stories.STORY_NOTE}`, "
+    + f", `{stories.STORY_NOTE}`, "
     f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found or nothing checked write exactly `Findings: none` or `Checked: none`"
 )
@@ -1318,7 +1318,7 @@ class ContextMixin:
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)
             system += "\n\n" + MCP_PROMPT.format(root=here)
         if (seen := self._git_of(ctx)) is not None:
-            system += "\n\n" + self._git_section(ctx, seen, copy)  # (a job's branch too)
+            system += "\n\n" + git_prompt(seen["branch"], copy is not None, self._reports_git(ctx))
             # A CLI told of git: one of the turn's, named for what git shows at its end.
             self._git_clis.setdefault(ctx.run_id, {})[ctx.agent_id] = ctx.provider or "A CLI"
         return system, write_in

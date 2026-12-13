@@ -147,7 +147,6 @@ SHOWN = "it is under a heading or in quotes: words they showed, not said"
 PIECE = "it is a piece of a sentence of theirs (after a ';', or a line going on from the one above)"
 CODE = "it names a command or code: their word on a card"
 LONGER = "their message is more than one short paragraph"
-AWAY = "the user is away from this chat"
 NOT_OWN = (SHOWN, PIECE)  # (never a project's rule by a click: `by_click`)
 # A card's note where its line is the Orchestrator's wording - its quote no one sentence of the
 # user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card, the Memory

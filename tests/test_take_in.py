@@ -1248,10 +1248,9 @@ def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, pr
 def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
     make_client, wait_run, project_dir
 ):
-    # (The review of B-160: a night job tried again is a turn on "KOLONİ: the last try of this job
-    # failed (...)", written as the user's - the commit is named by the chat's title, a backlog task's.)
+    # (The review of B-160: an old night's job tried again was a turn on "KOLONİ: the last try of
+    # this job failed (...)", written as the user's - the commit is named by the chat's title.)
     from app.db.models import Conversation
-    from app.nights import away
 
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)
@@ -1261,7 +1260,7 @@ def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
         [step(write("a.txt", "A")), text("A done")],
         project={"git_commit": True},
         permission_mode="ask",
-        content=away.RETRY.format(why="it timed out"),
+        content="KOLONİ: the last try of this job failed (it timed out). Try it once more.",
     )
     merge = card(client, cid)
     with client.app.state.session_factory() as session:

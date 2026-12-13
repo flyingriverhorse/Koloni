@@ -5,12 +5,13 @@ A chain is the turn of the user's own message and the answers its agents' report
 said (the roles it names, the clause take_in reads) count for all of them. Never the user's own
 word for a push: that stays the turn's own (`Run.by_user`, `JudgeMixin._push_leave`)."""
 
-from sqlalchemy import ColumnElement, literal_column, or_, select
+from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
 from app.agent.words import AGENT_TERMINAL
-from app.db.models import Agent, Run
+from app.db.models import Agent, Conversation, Merge, Run
+from app.teams.roles import title_of
 
 
 def chain_of(session: Session, run_id: str) -> list[str]:
@@ -83,3 +84,75 @@ def outliving(session: Session, *where: ColumnElement[bool]) -> str | None:
         .limit(1)
     ).first()
     return (found[0] or found[1]) if found else None
+
+
+def branch_held(
+    session: Session,
+    project_id: str,
+    but_run: str | None = None,
+    copies: bool = False,
+    but_agent: str | None = None,
+) -> tuple[str, str] | None:
+    """Whose work a switch of the project's branch would go under: (who, why), the why a
+    sentence saying what to wait for or do - an agent at work in a turn of the project that is
+    not over (the deepest one; "a turn" where a turn is running with no agent at work), a Take in
+    that waits, or a kept copy. None for none. `but_run`: a turn left out, the asking agent's
+    own; there, with `copies`, an agent at work in a working copy of its own counts, and with
+    `but_agent`, any agent but that one."""
+    runs = (
+        select(Run.id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project_id)
+    )
+    busy = runs.where(busy_runs(), Run.id != (but_run or ""))
+    if late := outliving(session, Run.id.in_(busy)):  # (its answer ended: its Stop ends it)
+        return late, STOP_IT_FIRST.format(name=late)
+    whose_work = Agent.run_id.in_(busy)
+    if copies:
+        whose_work = or_(
+            whose_work,
+            and_(Agent.run_id == (but_run or ""), Agent.copy["state"].as_string() == "own"),
+        )
+    if but_agent:
+        whose_work = or_(whose_work, and_(Agent.run_id == (but_run or ""), Agent.id != but_agent))
+    found = session.execute(
+        select(Agent.name, Agent.role_name)
+        .where(whose_work, Agent.status.not_in(AGENT_TERMINAL))
+        .order_by(Agent.depth.desc())
+        .limit(1)
+    ).first()
+    if found or session.scalar(busy.limit(1)):
+        whose = title_of(found.name or found.role_name) if found else "a turn"
+        return whose, (
+            f"{whose} is at work — wait for the turn to end"
+            if found
+            else "a turn of the project is running — wait for it to end"
+        )
+    # (Not a finished branch waiting on its card: its merge goes only into the branch it names
+    # and says so - it holds nothing, the project's branch neither: `waiting_branch`.)
+    from app.agent.take_in_mixin import waiting_branch  # (it reads this module)
+
+    merge = next(
+        (
+            (one, agent)
+            for one, agent in session.execute(
+                select(Merge, Agent)
+                .join(Agent, Agent.id == Merge.agent_id)
+                .where(
+                    Merge.run_id.in_(runs),
+                    or_(
+                        Merge.status == "pending",
+                        and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
+                    ),
+                )
+                .order_by(Merge.created_at.desc())
+            ).tuples()
+            if waiting_branch(one) is None
+        ),
+        None,
+    )
+    if merge:
+        whose = title_of(merge[1].name or merge[1].role_name)
+        held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
+        return whose, f"{whose}'s {held} — Take in or Discard it first"
+    return None

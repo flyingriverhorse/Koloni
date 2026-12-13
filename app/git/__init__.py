@@ -586,7 +586,6 @@ from app.git.copies import (  # noqa: E402, F401
     listed,
     merge_base_known,
     reopen_worktree,
-    task_branch,
 )
 from app.git.first import (  # noqa: E402, F401
     _FIRST_GUARD,

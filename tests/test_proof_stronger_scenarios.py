@@ -182,7 +182,7 @@ def test_an_approach_wrong_said_anyway_goes_on_from_the_work_as_fix_incomplete(
     wait_run,  # noqa: F811
     project_dir,
 ):
-    texts, _snap, _executor = one_tier(
+    texts, snap, _executor = one_tier(
         team,
         wait_run,
         project_dir,
@@ -196,6 +196,10 @@ def test_an_approach_wrong_said_anyway_goes_on_from_the_work_as_fix_incomplete(
     assert s11.NO_DIAGNOSIS.format(model="big-model") in texts, texts
     # (nothing passed: the failing line names every model that had rounds)
     assert s11.STILL_HANDED.format(by="fast-model and big-model") in texts, texts
+    # (a model's word drops no copy: no start-over, and no change of the work discarded)
+    assert not any(one.startswith("Started over") for one in texts), texts
+    changes = [(c["path"], c["status"]) for c in snap["file_changes"]]
+    assert changes and not any(status == "discarded" for _path, status in changes), changes
 
 
 def test_with_the_switch_off_no_stronger_model_is_handed_it(
@@ -238,20 +242,6 @@ def test_flaky_or_failing_before_is_not_handed_on(
     assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]
 
 
-def test_an_away_job_whose_tests_still_fail_ends_not_taken_in(make_client, project_dir):
-    # (decision 18: an Away job ends there - its work kept in its copy, its report says why)
-    from tests.test_proof_end_scenarios import away_job, job_rows
-
-    check = "import sys\nprint('FAILED test_x - no')\nprint('1 failed')\nsys.exit(1)\n"
-    client, _pid, job = away_job(
-        make_client, project_dir, "full_auto", check=check, check_command=CHECK, fix_rounds=1
-    )
-    _snap, rows = job_rows(client, job)
-    held = [r for one in rows for r in one if r["kind"] == "not_taken"]
-    assert held and held[0]["text"].startswith("Not taken in"), rows
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"  # (never taken in)
-
-
 def test_with_the_default_spawn_approval_the_hand_off_asks_nothing(
     team,
     wait_run,  # noqa: F811
@@ -274,64 +264,6 @@ def test_with_the_default_spawn_approval_the_hand_off_asks_nothing(
     snap = wait_run(client, cid, run_id, timeout=60)
     texts = [one[2] for one in rows_of(snap, run_id)]
     assert "Tests passed: python check.py - 4 passed in 0.1s" in texts, (texts, snap["agents"])
-
-
-def test_approach_wrong_in_a_copy_never_drops_the_copy(make_client, project_dir, monkeypatch):
-    # (0.1.14: a model's word drops no copy - decision 19's start-over is gone. Said anyway, its
-    # approach-wrong is no diagnosis line: the round goes on in the same copy, on the work as it is
-    # - here an Away job's copy; the tier given, as `make_client` has none)
-    from tests.test_agent_writes import edit
-    from tests.test_away_scenarios import evening, go_away, looked_at, night
-    from tests.test_backlog_auto import until
-    from tests.test_proof_end_scenarios import ONE_JOB, job_rows
-
-    monkeypatch.setattr(
-        s11.StrongerMixin,
-        "_stronger_tiers",
-        lambda _self, _ctx, _held, _first: ([("strongest", "Local", "big")], []),
-    )
-    check = (
-        "import sys\nok = 'bye' in open('hello.py').read()\n"
-        "print('3 passed' if ok else '1 failed')\nsys.exit(0 if ok else 1)\n"
-    )
-    (project_dir / "check.py").write_text(check, encoding="utf-8")
-    client, _model, pid, cid, _run = evening(
-        make_client,
-        project_dir,
-        [
-            edit(),
-            text("one done"),
-            text("good morning"),
-            said("approach-wrong", "printing hello was never the way"),
-            step(write("hello.py", "print('bye')\n", "wb").tool_calls[0]),
-            text("did it another way"),
-        ],
-        mode="full_auto",
-        plan=ONE_JOB,
-        lead_work="itself",
-        check_command=CHECK,
-        fix_rounds=1,
-    )
-    until(
-        lambda: client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
-    )
-    assert go_away(client, cid).status_code in (200, 201)
-    job = until(lambda: (n := night(client, pid)) and looked_at(n) and n, seconds=30)["jobs"][0]
-    snap, rows = job_rows(client, job)
-    texts = [r["text"] for one in rows for r in one]
-    assert s11.NO_DIAGNOSIS.format(model="big") in texts, texts
-    assert not any(one.startswith("Started over") for one in texts), texts
-    assert any(one.startswith("Tests passed") for one in texts), (
-        texts,
-        [(c["name"], c["status"], (c.get("result") or "")[:160]) for c in snap["tool_calls"]],
-    )
-    # (the first approach's edit stays a change of the work: its copy was never dropped)
-    first = [
-        c["status"]
-        for c in snap["file_changes"]
-        if c["agent_id"] == snap["agents"][0]["id"] and c["path"] == "hello.py"
-    ]
-    assert first and "discarded" not in first, snap["file_changes"]
 
 
 def test_a_tier_over_its_limit_is_skipped_and_said(
@@ -450,31 +382,6 @@ def test_s7s_failed_row_is_no_stronger_pass():
         proof.row("tests", "failed", "Fewer tests than the last green run: 3 of 4", CHECK),
     ]
     assert s11.StrongerMixin._handed_passed(held, [(run, "1 failed")]) is False
-
-
-def test_held_fix_refuses_another_origin_a_made_up_merge_and_a_second_click(
-    make_client, project_dir
-):
-    from tests.test_proof_end_scenarios import away_job, job_rows
-
-    check = "import sys\nprint('FAILED test_x - no')\nprint('1 failed')\nsys.exit(1)\n"
-    client, _pid, job = away_job(
-        make_client, project_dir, "full_auto", check=check, check_command=CHECK, fix_rounds=1
-    )
-    snap, _rows = job_rows(client, job)
-    row, run_id = next(
-        (r, m["run_id"])
-        for m in snap["messages"]
-        if m["role"] == "checked"
-        for r in m["checked"]
-        if r["kind"] == "not_taken"
-    )
-    body = {"merge_id": row["merge_id"], "reply": "the code"}
-    url = f"/api/runs/{run_id}/held/fix"
-    assert client.post(url, json=body, headers={"Origin": "http://evil.invalid"}).status_code == 403
-    assert client.post(url, headers=OWN, json={**body, "merge_id": "x" * 32}).status_code == 409
-    assert client.post(url, headers=OWN, json=body).status_code == 202
-    assert client.post(url, headers=OWN, json=body).status_code == 409  # (on its way, or taken up)
 
 
 WRONG = 'the request asks to "check my greeting", the test wants another'

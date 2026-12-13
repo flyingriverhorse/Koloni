@@ -99,6 +99,22 @@ def test_what_counts_as_the_measured_model(as_if_measured, provider, model, meas
     assert judge.measured(provider, model) is measured
 
 
+@pytest.mark.parametrize(
+    ("kind", "model", "mode", "live"),
+    [
+        ("claude_cli", "sonnet", "session", True),
+        ("claude_cli", "sonnet", "native", True),  # (its talker is a session: as measured)
+        ("codex_cli", "gpt-6.2-astra", "session", True),
+        # (asked through `codex exec`'s step, the prompt in its framing: never measured)
+        ("codex_cli", "gpt-6.2-astra", "native", False),
+    ],
+)
+def test_run_as_measured_is_a_session_or_claude_codes_native(kind, model, mode, live):
+    # (the push question's set: moved from the night's, gone in 0.1.14)
+    provider = Provider(name="p", kind=kind, mode=mode)
+    assert judge.measured(provider, model, judge.DAY_MEASURED) is live
+
+
 def test_no_model_is_measured_yet():
     assert not judge.measured(claude(), "haiku")
 
@@ -111,70 +127,13 @@ def test_an_environment_that_points_claude_code_elsewhere_is_not_the_measured_mo
     assert not judge.measured(claude(), "haiku")
 
 
-def test_the_nights_question_has_its_own_measured_models():
-    # pinned: re-measure (scripts/measure_judge.py --only night, 30 of 30) before changing this set
-    assert (
-        frozenset(
-            {
-                ("claude_cli", "haiku"),
-                ("claude_cli", "sonnet"),
-                ("codex_cli", "gpt-6-luna"),
-                ("codex_cli", "gpt-6.1-sol"),
-                ("codex_cli", "gpt-6-sol"),
-            }
-        )
-        == judge.NIGHT_MEASURED
-    )
-    assert frozenset() == judge.MEASURED_MODELS  # the old general question: none yet
-
-
-@pytest.mark.parametrize(
-    ("kind", "model", "options", "base_url", "live"),
-    [
-        ("claude_cli", "haiku", {}, None, True),
-        ("claude_cli", "sonnet", {}, None, True),
-        ("codex_cli", "gpt-6-luna", {}, None, True),
-        ("codex_cli", "gpt-6.1-sol", {}, None, True),
-        ("codex_cli", "gpt-6-sol", {}, None, True),
-        ("claude_cli", "opus", {}, None, False),  # not measured for this question
-        ("codex_cli", "haiku", {}, None, False),  # (a pair: another CLI's "haiku" is not it)
-        ("claude_cli", "haiku", {"own_setup": True}, None, False),
-        ("claude_cli", "haiku", {}, "http://127.0.0.1:8080", False),  # a server of the user's own
-        ("codex_cli", "gpt-6-luna", {}, "http://127.0.0.1:8080", False),
-    ],
-)
-def test_what_counts_as_measured_for_the_nights_question(kind, model, options, base_url, live):
-    provider = Provider(name="p", kind=kind, options=options, base_url=base_url)
-    assert judge.measured(provider, model, judge.NIGHT_MEASURED) is live
-    assert judge.measured(provider, model) is False  # the old question stays closed
-
-
-@pytest.mark.parametrize(
-    ("kind", "model", "mode", "live"),
-    [
-        ("claude_cli", "haiku", "session", True),
-        ("claude_cli", "sonnet", "native", True),  # (its talker is a session: as measured)
-        ("codex_cli", "gpt-6-luna", "session", True),
-        # (asked through `codex exec`'s step, the prompt in its framing: never measured)
-        ("codex_cli", "gpt-6-luna", "native", False),
-        ("codex_cli", "gpt-6.1-sol", "native", False),
-    ],
-)
-def test_run_as_measured_is_a_session_or_claude_codes_native(kind, model, mode, live):
-    provider = Provider(name="p", kind=kind, mode=mode)
-    assert judge.measured(provider, model, judge.NIGHT_MEASURED) is live
-
-
-@pytest.mark.parametrize("name", judge.ELSEWHERE)
-def test_an_environment_that_points_elsewhere_closes_the_nights_question_too(monkeypatch, name):
-    monkeypatch.setenv(name, "1")
-    for kind, model in judge.NIGHT_MEASURED:
-        assert not judge.measured(Provider(name="p", kind=kind), model, judge.NIGHT_MEASURED)
+def test_the_old_general_question_has_no_measured_model():
+    assert frozenset() == judge.MEASURED_MODELS  # none yet (0.1.14: the night's set went with it)
 
 
 def test_each_measured_claude_code_alias_has_its_variable_among_elsewhere():
     # (Claude Code's ANTHROPIC_DEFAULT_<ALIAS>_MODEL makes "haiku" or "sonnet" another model)
-    for kind, model in judge.NIGHT_MEASURED | judge.MEASURED_MODELS:
+    for kind, model in judge.DAY_MEASURED | judge.MEASURED_MODELS:
         if kind == "claude_cli":
             assert f"ANTHROPIC_DEFAULT_{model.upper()}_MODEL" in judge.ELSEWHERE, model
 

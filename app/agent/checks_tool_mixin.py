@@ -96,7 +96,7 @@ class ChecksToolMixin(StatusToolMixin):
     def _answer_end_free(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the Orchestrator's answer ends with nothing run by KOLONİ: a plain chat answer -
         the user's message from the page and the answers its work wakes (`_take_in_here`: not a
-        recipe's copy, a To-do task's, a story's, a ☾ Away job's, a plan's or held Fix it's)."""
+        recipe's copy, a To-do task's, a story's, a plan's or held Fix it's)."""
         # (S2, the owner, 12 Dec 2026: "each piece of work runs its own tests, the main test runs
         # last, as we do here". Off where take_in is off - the suite's older modules pin 0.1.13's
         # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)

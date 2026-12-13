@@ -31,7 +31,7 @@ const TREE_HINT =
 
 /**
  * The app's whole-number rows (0.1.11: each in the section it belongs to, saved by that section's Save; The app's
- * Agents section before). The ranges: app/nights/away.py STUCK_RANGE and CEILING_RANGE,
+ * Agents section before). The ranges: app/agent/limits_mixin.py STUCK_RANGE and CEILING_RANGE,
  * app/memory/knowledge.py FILES_RANGE and MB_RANGE, app/checked/proof.py TEST_RUNS_RANGE and TEST_WORKERS_RANGE - the
  * source of truth.
  */

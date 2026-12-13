@@ -47,9 +47,9 @@ branch_look branch_name changes changes_at commit commit_branch committed_since 
 drop_branch fed_to file_at find folder_at folder_key foreign_folder forget_worktrees gh gh_repo
 github_remote held_since holding ignored listed look merge_base merge_base_known merge_branch
 merge_file merge_in open_pr origin_held pr_ready push_address push_one recent reopen_worktree
-reported repository resolved restore_at run summary switch task_branch turn_note undo_merge_in
+reported repository resolved restore_at run summary switch turn_note undo_merge_in
 unpushed_count unpushed_places unsaved where
-""".split()  # noqa: SIM905  (197 names: a list of them would be 197 lines)
+""".split()  # noqa: SIM905  (196 names: a list of them would be 196 lines)
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -101,7 +101,7 @@ def _bare(node: ast.AST, names: set[str], local: frozenset[str], found: list[tup
 
 
 def test_every_name_of_the_old_file_is_the_packages_own():
-    assert len(NAMES) == 197
+    assert len(NAMES) == 196
     assert [name for name in NAMES if not hasattr(git, name)] == []
     # (and the two modules of the standard library tests reach through it: `git.shutil`, `git.time`)
     assert callable(git.shutil.which) and callable(git.time.monotonic)

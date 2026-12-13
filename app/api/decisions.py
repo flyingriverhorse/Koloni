@@ -13,10 +13,10 @@ from app.agent.words import KOLONIS
 from app.api.conversations import post_message, queue_or_start
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget
-from app.db.models import Conversation, Message, Project, Run, now, project_of
+from app.db.models import Conversation, Message, Project, Run, now
 from app.db.turn_models import NotedDecision
 from app.judge import masking
-from app.nights import away, decisions, not_done
+from app.nights import decisions, not_done
 from app.shapes.schemas_at_work import MessageIn, PostMessageOut
 from app.shapes.schemas_decisions import DecisionLog
 from app.shapes.serialize import message_out, run_out
@@ -65,7 +65,6 @@ CHANGE_LATER = (
     KOLONIS + ": the user changed your decision {what} (decision {id}): {words}. Take it into "
     "account and go on with the task."
 )
-JOB_CHAT = "it was decided in a job's chat while you were away: write your change in that chat"
 
 
 class NotedChangeIn(BaseModel):
@@ -96,15 +95,12 @@ async def noted_change(
 ):
     """The user's Change on a noted decision, in their own words: into its turn while that one is
     at work and takes a word - Send now's own way (`post_message`); else in a turn of KOLONİ's of
-    its chat, queued behind one at work - not a job's chat (`JOB_CHAT`). Seen once sent."""
+    its chat, queued behind one at work. Seen once sent."""
     row, turn = _noted(session, decision_id)
     words = " ".join(body.words.split())
     if not words:
         raise HTTPException(422, "say what you decide instead")
     cid = turn.conversation_id
-    project = project_of(session, session.get_one(Conversation, cid))
-    if project is not None and away.running(session, project.id) is not None:
-        raise HTTPException(409, away.AWAY_NOW)
     if over := over_budget(session, session.get_one(Conversation, cid)):
         raise HTTPException(409, f"KOLONİ is {over}.")
     into, _why = request.app.state.runner.takes_word(cid, turn.topic_id)
@@ -116,11 +112,6 @@ async def noted_change(
         row.seen_at = row.seen_at or now()  # (once the word is on record)
         session.commit()
         return posted
-    if away.job_of(session, cid) is not None:
-        # shortcut: a job's chat goes on in a job's turn - its branch, its work kept for Take in
-        # (`redo`'s); a plain turn there would be none. Refused, said why; go on as redo does
-        # if a Change of a job's noted decision is seen wanted.
-        raise HTTPException(409, JOB_CHAT)
     row.seen_at = row.seen_at or now()
     run = Run(conversation_id=cid, topic_id=turn.topic_id)
     queue_or_start(session, run)
@@ -161,15 +152,11 @@ async def not_done_said(
     router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
     going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
     and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
-    {"run": the going-on turn or None}. 404 no such line, 409 said already, the user away, or a
-    budget spent."""
+    {"run": the going-on turn or None}. 404 no such line, 409 said already or a budget spent."""
     try:
         turn = not_done.chat_of(session, run_id)
         cid = turn.conversation_id
-        project = project_of(session, session.get_one(Conversation, cid))
         allows = bool(body.allow)
-        if allows and project is not None and away.running(session, project.id) is not None:
-            raise not_done.Refused(409, away.AWAY_NOW)
         if allows and (over := over_budget(session, session.get_one(Conversation, cid))):
             raise not_done.Refused(409, f"KOLONİ is {over}.")
         allowed = not_done.decide(session, run_id, body.allow, body.leave)

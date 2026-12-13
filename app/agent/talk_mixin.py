@@ -206,8 +206,6 @@ class TalkMixin:
             return f"not to the {ctx.role} role"
         if ctx.answering:
             return "not while answering a message"
-        if ctx.run_id in self._away_jobs:
-            return "not in a turn nobody watches"
         return None
 
     def _serving_offered(self: "AgentRunner", ctx: Ctx, tools) -> list[dict]:

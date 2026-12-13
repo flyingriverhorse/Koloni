@@ -11,8 +11,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.agent import AgentRunner, take_in_gates
-from app.agent.away_mixin import branch_held
-from app.agent.chain import busy_runs, chain_of
+from app.agent.chain import branch_held, busy_runs, chain_of
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED, words_of_the_turn
 from app.agent.take_in_texts import MAY_IF_ASKED, MAY_IF_SAID

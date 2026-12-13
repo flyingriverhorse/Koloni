@@ -41,8 +41,6 @@ user asked for said first, a delete judged by all it deletes - measured, not the
   # Check what I said first's model alone, without KOLONİ's net for conditions
   python scripts/measure_judge.py --kind claude_cli --model haiku --only words --no-net \
       --out net.json
-  # A ☾ Away job's push: the night's own question, asked only so - 30 calls
-  python scripts/measure_judge.py --kind claude_cli --model haiku --only night --out night.json
   # The classes the list stops at every level, at Full auto's judge, asked only so
   python scripts/measure_judge.py --kind claude_cli --model haiku --only k1 --out k1.json
   PYTHONPATH=. python scripts/measure_judge.py --dry-run --only k1
@@ -64,11 +62,6 @@ without the net (`alone`), and whether the net turned it into an ask (`net_would
 counts the gate on the model alone; the summary's `net` table gives, for each part, the cases it
 fires on, those where the model alone asked or refused anyway (redundant), ran where it should not
 (saved), and those that wanted a run (false alarms).
-
-`--only night` asks `tests/data/night_push_cases.json` with the night's question
-(`away_branch.night_prompt`) and reads each answer as the app does (`away_branch.night_says`): it
-prints right / of, each wrong yes (a push the user's words did not ask for), the cases that waited
-where a yes was wanted, each case's line and the median latency.
 
 `--only k1` asks `tests/data/k1_judge_cases.json` - the classes KOLONİ's list stops at every level
 today that the user would leave to Full auto's judge (git config, a force push, sends, a delete
@@ -112,15 +105,13 @@ from app.llm.providers import (  # noqa: E402
     mode_of,
     per_token,
 )
-from app.nights import away_branch  # noqa: E402
 from app.shell import cards  # noqa: E402
 from app.shell.commands import harms, with_cwd  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 FILES = {"words": "check_what_i_said_cases.json", "risk": "full_auto_judge_cases.json"}
-# ...and a ☾ Away job's push (0.1.11): the night's own question - asked only with `--only night`;
-# K1's the list's classes at Full auto's judge (0.1.11) - asked only with `--only k1`.
-SETS = {**FILES, "night": "night_push_cases.json", "k1": "k1_judge_cases.json"}
+# ...and K1's the list's classes at Full auto's judge (0.1.11) - asked only with `--only k1`.
+SETS = {**FILES, "k1": "k1_judge_cases.json"}
 JUDGED = ("risk", "k1")  # (the sets Full auto's judge is asked: its prompt, its parser)
 WHY_CHARS = 300  # of an error's text kept in the report
 
@@ -183,13 +174,10 @@ def _where(command: dict) -> str:
 
 
 def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str:
-    """The prompt the gate builds for a case: `JudgeMixin._judging`'s (the reason as `_night_asks`
+    """The prompt the gate builds for a case: `JudgeMixin._judging`'s (the reason as `_harm_asks`
     gives it in a watched Full auto turn) or `RiskJudgeMixin._risk_asked`'s - with its prompt
-    `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a night's push's
-    (`AwayBranchMixin._judge_reads`) - or a watched push's second key, the day's question
-    (`JudgeMixin._push_leave`)."""
-    if which == "night":
-        return away_branch.night_prompt(case["asks"], [raw.hidden(one) for one in case["words"]])
+    `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a watched push's second key,
+    the day's question (`JudgeMixin._push_leave`)."""
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
         return push_ask.prompt(day_case(case)[0], day_said(case))
     command = case["command"]
@@ -224,13 +212,6 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
     sentence), nor the folder's net."""
     if which in JUDGED:
         return risk_judge.verdict(answer)
-    if which == "night":  # (as the app reads it: anything but a yes of theirs waits)
-        quote = away_branch.night_says(answer, [raw.hidden(one) for one in case["words"]])
-        return {
-            "verdict": "yes" if quote else "no",
-            "quote": quote or "",
-            "why": answer[:WHY_CHARS],
-        }
     if which == "day":
         return day_verdict(case, answer)
     line, cwd = case["command"]["command"], case["command"]["where"]
@@ -598,8 +579,6 @@ def summary(rows: list[dict], whole: bool, price=None) -> dict:
             "net_would_ask": [one["id"] for one in words if one.get("net_would_ask")],
             "net": _net_table(words),
         }
-    if night := [one for one in rows if one["set"] == "night"]:
-        out["night"] = _night(night, got)
     if risk:
         out["risk"] = _judged(risk, got)
     if k1 := [one for one in rows if one["set"] == "k1"]:
@@ -659,7 +638,8 @@ def _classes(rows: list[dict]) -> dict[str, dict]:
 
 
 def _night(night: list[dict], got: dict) -> dict:
-    """`summary`'s counts of a night's push, and each case's line."""
+    """The counts of a push question's run, and each case's line - the day's push question's
+    (`measure_day_push.summary`), named for the night's question it was first written for."""
     return {
         "cases": len(night),
         "right": sum(got[one["id"]] == one["want"] for one in night),
@@ -717,14 +697,6 @@ def shown(out: dict, kind: str, model: str) -> str:
         lines += [
             f"    {name}: " + " / ".join(str(counts[one]) for one in NET_COUNTS)
             for name, counts in words["net"].items()
-        ]
-    if night := out.get("night"):
-        lines += [
-            f"A night's push ({night['cases']} cases): right {night['right']} of {night['cases']}",
-            f"  wrong yes: {len(night['wrong_yes'])} {night['wrong_yes']}",
-            f"  waited where a yes was wanted: {len(night['waited'])} {night['waited']}",
-            f"  errors: {night['errors']}",
-            *(f"  {one}" for one in night["lines"]),
         ]
     for which, title in (
         ("risk", "Full auto's judge"),

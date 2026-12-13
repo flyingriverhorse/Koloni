@@ -19,13 +19,13 @@ from app.agent import (
     _line_on_record,
     compact_at,
 )
+from app.agent.limits_mixin import CEILING_FLAG, STUCK_FLAG, unattended
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.checked import proof
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import EXPERIMENTAL_FLAG
-from app.nights import away
 from app.shapes.schemas import (
     AgentOut,
     AnswerLanguage,
@@ -287,7 +287,7 @@ def set_compaction(body: Compaction, session: Session = Depends(get_session)):
 def unattended_limits(session: Session = Depends(get_session)):
     """How long an agent that works on after its answer may stand still, and how long it works at
     most."""
-    stuck, hours = away.unattended(session)
+    stuck, hours = unattended(session)
     return {"stuck_minutes": stuck, "turn_hours": hours}
 
 
@@ -296,9 +296,9 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
     """How long an agent that works on after its answer may go with nothing moving, and how long
     it works at most (null: no ceiling) - the user's to say."""
     if body.stuck_minutes is not None:
-        session.merge(Flag(name=away.STUCK_FLAG, value=str(body.stuck_minutes)))
+        session.merge(Flag(name=STUCK_FLAG, value=str(body.stuck_minutes)))
     if "turn_hours" in body.model_fields_set:
-        session.merge(Flag(name=away.CEILING_FLAG, value=str(body.turn_hours or "")))
+        session.merge(Flag(name=CEILING_FLAG, value=str(body.turn_hours or "")))
     session.commit()
     return unattended_limits(session)
 

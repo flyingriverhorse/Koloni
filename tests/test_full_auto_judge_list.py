@@ -14,7 +14,6 @@ import sys
 import threading
 
 import pytest
-from sqlalchemy import select
 
 from app.agent.ctx import Ctx
 from app.judge.risk_judge import judges
@@ -430,9 +429,8 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     assert len(judge.calls) == 1 and executor.started == []
 
 
-@pytest.mark.parametrize("where", ["gone from", "failed"])
-def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir, where):
-    # (a turn of the chat the user went away from, a look that failed)
+def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir):
+    # (a look that failed)
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
 
@@ -441,10 +439,7 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir, w
 
     monkeypatch.setattr("app.agent.risk_judge_mixin.ask_once", never)
     monkeypatch.setattr(runner, "_full_auto", lambda _ctx: True)
-    if where == "gone from":
-        monkeypatch.setattr("app.agent.risk_judge_mixin.away.gone_from", lambda *_: object())
-    else:
-        monkeypatch.setattr("app.agent.risk_judge_mixin.risk_judge.judges", never)
+    monkeypatch.setattr("app.agent.risk_judge_mixin.risk_judge.judges", never)
     found = ("Deletes files or disks.", None)
     ctx = Ctx(run_id="r", cid="c", root=None, agent_id="a", role="Lead", tools=(), depth=0)
     judged = functools.partial(runner._risk_judged, exempt=False)
@@ -582,33 +577,6 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, project_dir)
     assert asked["danger"] == "Deletes files or disks." and asked["judged"] is None
     assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert executor.started == []
-
-
-# (0.1.11, slice 4-D: a Full auto job's plain delete in its copy is the judge's -
-# test_full_auto_judge_night; a job below Full auto, and any push, keep the list's)
-@pytest.mark.parametrize(
-    "line, mode", [("rm -rf src", "auto_edit"), ("git push --force origin main", "full_auto")]
-)
-def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, line, mode):
-    from app.db.away_models import Parked
-    from tests.test_away_scenarios import ended, go_away, to_do
-
-    client, _lead, judge, executor = judging(
-        [to_do({"jobs": [{"title": "one"}]}), text("on your To-do"), cmd(line), text("one waits")],
-        [said("fine")] * 3,
-        [],
-    )
-    pid, cid, run_id = go(client, project_dir, "do one while I sleep", mode=mode)
-    wait_run(client, cid, run_id)
-    gone = go_away(client, cid)
-    assert gone.status_code == 200, gone.text
-    (one,) = ended(client, pid)["jobs"]
-    assert (one["state"], one["why"]) == ("waits", "1 parked")
-    assert executor.started == []
-    assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    with client.app.state.session_factory() as session:
-        (row,) = session.scalars(select(Parked)).all()
-        assert row.what == line
 
 
 # The review's end-to-end probes: each ran unasked on a judge's "fine" before the plain-line gate.

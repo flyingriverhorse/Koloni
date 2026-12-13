@@ -45,7 +45,6 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
-from app.nights import away
 from app.shapes.serialize import message_out
 from app.shell.commands import web_off_reason
 from app.teams import recipe_run
@@ -852,32 +851,17 @@ class ProofMixin:
         )
 
     def _answer_waits(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether somebody is there waiting for the answer: a turn the user watches - not an Away
-        job, nor a turn on a task's words outside its night (Try again): it waits for its
-        checks."""
-        return ctx.run_id not in self._away_jobs and ctx.run_id not in self._todo_turns
-
-    def _away_now(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the user is away from this turn: an Away job.
-        shortcut: Away is the one sign of absence KOLONİ has; keep a presence beat if one is
-        missed."""
-        return ctx.run_id in self._away_jobs
+        """Whether somebody is there waiting for the answer: a turn the user watches - not a turn
+        on a task's words: it waits for its checks."""
+        return ctx.run_id not in self._todo_turns
 
     def _runs_unasked(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
         """Whether KOLONİ's own run of `run` gets no card of the level's (`held.yes`): the user's
-        own command - or any while they are away (`away.gone_from`: the chat they went away from, or
-        a job's while its night runs): nobody is there to answer one. At Full auto a line not the
-        user's or CI's is judged as an agent's own command is (`_tests_judged`). Not `_away_now`: a
-        job still at work after the user is back, and its going-on turn after the morning's
-        decisions, are the user's again. What asks at every level still asks - and, below Full auto,
-        a line whose program an agent wrote (`commands.run`'s `planted`), as for the user's own
-        command. Not a line the Orchestrator named that is no ordinary work (`_named_unplain`):
-        asked as its own is."""
-        if run.yours:
-            return True
-        with self._factory() as session:
-            gone = away.gone_from(session, ctx.cid) is not None
-        return gone and not self._named_unplain(ctx, run)
+        own command. At Full auto a line not the user's or CI's is judged as an agent's own command
+        is (`_tests_judged`). What asks at every level still asks - and, below Full auto, a line
+        whose program an agent wrote (`commands.run`'s `planted`), as for the user's own
+        command."""
+        return run.yours
 
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
         """As the Orchestrator's own run_command would be: "ask" - the user's own command, an Always

@@ -57,7 +57,6 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.llm import raw
-from app.nights import away
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import candidates_chat, recipe_run
@@ -1295,7 +1294,7 @@ def running_docker_commands(session_factory) -> list[str]:
         )
 
 
-def recover_interrupted(session_factory, notes: list | None = None) -> int:
+def recover_interrupted(session_factory) -> int:
     """Settle work a previous process left open; nothing is ever re-run. The number of runs marked
     interrupted."""
     restarted = "interrupted: the server restarted before this tool call finished"
@@ -1305,8 +1304,7 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
             backlog.turn_ended(session, run, "interrupted")
-            away.cut_morning(session, run)  # (a morning a hard stop cut)
-        away.settle(session, notes)  # (nor is a night started again: `notes`, its notification)
+        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.1.14)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.

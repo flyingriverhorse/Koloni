@@ -19,7 +19,7 @@ Whom: the Judge role's own model where the user gave it one (its list, its model
 can answer with every tool off now (`judge_choices`); else the judges' model (`judge_pick`:
 Settings' Judge model, else the Fast tier's first) - never the strongest by default. The Judge
 role's switch is the user's word for asking it (Full auto's judge's switch in Settings is for
-commands); candidates never run in a job while the user is away (`CANDIDATES_WATCHED`). Before
+commands). Before
 each request: the month's budget, the provider's limits and the turn's token limit
 (`_risk_no_room`). Each request is KOLONİ's own, in the turn's usage, bounded as Full auto's
 judge's (`_judge_once`); at most two a round, never asked again for it: the verdict is kept on the
