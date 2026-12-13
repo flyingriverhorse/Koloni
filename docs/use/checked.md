@@ -13,7 +13,7 @@ change it says so in one line - "Not checked: no check ran after this answer's c
 agents' reports wake are the same. Each agent's own test runs are on its record under its report
 ("What it did … ran 2 commands (1 failed)"), and the tests an agent wrote run again on its card.
 
-**A recipe's, a To-do task's, a story's and a ☾ Away job's turn, and an approved plan's work**
+**A recipe's and a ☾ Away job's turn (its Try again too), and an approved plan's work**
 keep KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
 model's word. Before the Orchestrator's answer ends it, KOLONİ runs the project's tests once on
 the work as it now stands. Under the answer a **Checked** section says what ran, how it went, and
@@ -410,8 +410,7 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   morning](../automation/overnight.md)), and the job goes on; in a job at **Full auto** the judge
   looks at it as in a turn you watch, and a risky one is parked too. A line that names a place you
   kept out is refused, not asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
-  fail](#when-the-tests-fail).) A To-do task's turn in a chat asks as any turn of that chat does (a
-  chat's To-do queue waits while you're away).
+  fail](#when-the-tests-fail).)
 
 The run shows in the turn like any command, as KOLONİ's own. The Orchestrator does not see it
 in its history: it is told the result when the tests fail.

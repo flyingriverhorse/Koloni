@@ -48,7 +48,7 @@ from app.shapes.serialize import message_out
 from app.shell.commands import _words
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run
-from app.todo import backlog
+from app.todo import backlog, stories
 from app.toolbox import web
 
 log = logging.getLogger(__name__)
@@ -202,16 +202,21 @@ def _limits(given: dict) -> tuple[datetime | None, float | None]:
 
 
 def _picked(session: Session, project_id: str, given: object) -> list[BacklogTask]:
-    """The To-do tasks the user ticked, in the panel's order: open (proposed, or to do and not
-    started), of this project, each once. `Refused` for more than `MAX_JOBS`, a task ticked
-    twice, or one that is no open task of the project's."""
+    """The To-do tasks the user ticked, in the panel's order: open (proposed, to do, or marked
+    doing - a label - with no turn of its own at work: `stories.at_work`), of this project, each
+    once. `Refused` for more than `MAX_JOBS`, a task ticked twice, or one that is no open task of
+    the project's."""
     if not isinstance(given, list) or len(given) > MAX_JOBS:
         raise Refused(f"task_ids is a list of at most {MAX_JOBS} To-do tasks")
     if len(set(given)) != len(given):
         raise Refused("a task is ticked twice")
     tasks = [session.get(BacklogTask, one) if isinstance(one, str) else None for one in given]
+    working = stories.at_work(session, [task.id for task in tasks if task is not None])
     if any(
-        task is None or task.project_id != project_id or task.status not in ("proposed", "todo")
+        task is None
+        or task.project_id != project_id
+        or task.status not in ("proposed", "todo", "doing")
+        or task.id in working
         for task in tasks
     ):
         raise Refused(
@@ -263,7 +268,7 @@ def go(
     if backlog.held(session):
         raise Refused("everything is held (Stop everything): Resume first")
     if why := busy(session, project_id, waiting=True):
-        raise Refused(f"{why}: go away once nothing of the To-do list is at work")
+        raise Refused(f"{why}: go away once that turn of its task is over")
     run_id = session.scalar(
         select(Run.id)
         .where(Run.conversation_id == conversation.id)
@@ -293,7 +298,7 @@ def go(
     session.flush()
     jobs = []
     for task in tasks:
-        was_todo = task.status == "todo"
+        was_todo = task.status != "proposed"
         task.status = "todo"  # (a proposed one ticked: the user's OK - held by Away)
         task.away_state = task.away_why = task.conversation_id = None
         task.away_run_id = night.id
@@ -452,9 +457,11 @@ def _cut_over(session: Session, working: list[BacklogTask], runner, at: datetime
 
 
 def busy(session: Session, project_id: str, waiting: bool = False) -> str | None:
-    """Why no task of the backlog starts now - one is doing, or a task's own turn is still at
-    work (its task moved on by hand while its turn runs), or the project works while the user
-    is away (`backlog.away`) - or None: what a night waits for.
+    """Why no task of the backlog starts now - a task's own turn is still at work (a job of an
+    earlier night, its Try again), or the project works while the user is away (`backlog.away`) -
+    or None: what a night waits for. A task's doing alone holds nothing: the Orchestrator marks
+    it, and starts nothing by it; nor an agent of the project at work - a night's jobs work in a
+    copy or a worktree of their own, so only picking the same task would clash.
     `waiting`: a task whose turn waits for the user's word (a yes, an answer) is not at work,
     unless another agent of that turn still works - else an earlier night's job waiting for an
     approval would hold a new night off for good."""
@@ -506,15 +513,6 @@ def busy(session: Session, project_id: str, waiting: bool = False) -> str | None
             ):
                 at_work = title
                 break
-    task = backlog.doing(session, project_id)
-    waits = waiting and task is not None and at_work is None
-    if task is not None and not (
-        waits
-        and session.scalar(
-            select(Run.id).where(Run.task_id == task.id, Run.status == "waiting_approval").limit(1)
-        )
-    ):
-        return f"{task.title!r} is being worked on"
     return f"the conversation of {at_work!r} is at work" if at_work else None
 
 
@@ -1116,14 +1114,12 @@ def _close(
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
     """Away is over (why: a limit, Stop all, a failure to start): on record with why, its one
     summary in the chat it was gone from, and one notification where the app shows them on
-    the desktop. The chats' queues of To-do tasks, held meanwhile, go on. Committed."""
+    the desktop. Committed."""
     message, note = _close(session, away, why)
     session.commit()
     runner.bus.emit(away.conversation_id, None, "message.created", message_out(message))
     if note:
         send(note)
-    # (The chats' queues of To-do tasks waited while the user was away: they go on now.)
-    backlog.go_on(session, away.project_id, runner.bus, runner.start)
 
 
 def send(note: tuple) -> None:

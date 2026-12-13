@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 from alembic import command
+from sqlalchemy import select
 
-from app.agent import recover_interrupted
 from app.db import models
-from app.db.models import BacklogTask, Run
+from app.db.models import Agent, BacklogTask, Run
 from app.nights import away
 from app.teams import handoff
-from app.todo import backlog
+from app.todo import backlog, stories
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 
@@ -30,29 +30,61 @@ def setup(client, project_dir, *titles):
     ]
 
 
+def task_turn(client, cid, task_id) -> str:
+    """A turn of a To-do task's own in chat `cid` as the app starts one (Do in chat went in 0.1.14):
+    ☾ Away's Try again (`api.away.try_again`) - the task a job of an earlier night, over, that could
+    not be done, worked on again in its chat. The run's id."""
+    state = client.app.state
+    with state.session_factory() as session:
+        task = session.get_one(BacklogTask, task_id)
+        night = models.AwayRun(
+            project_id=task.project_id, conversation_id=cid, run_id="r", status="ended"
+        )
+        night.seen_at = models.now()
+        session.add(night)
+        session.flush()
+        task.away_run_id, task.conversation_id, task.away_state = night.id, cid, "failed"
+        session.commit()
+        url = f"/api/away/{night.id}/jobs/{task_id}/again"
+    again = client.post(url, headers=ORIGIN)
+    assert again.status_code == 200, again.text
+    with state.session_factory() as session:
+        return session.scalar(
+            select(Run.id).where(Run.task_id == task_id).order_by(Run.created_at.desc()).limit(1)
+        )
+
+
+def night_task(client, pid, task_id) -> None:
+    """The task as a job of an earlier night, over now: ☾ Away's Try again works such a task in
+    its chat, and only such a task's turn moves it as it ends (`backlog.turn_ended`)."""
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        night = models.AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="done")
+        session.add(night)
+        session.flush()
+        session.get_one(BacklogTask, task_id).away_run_id = night.id
+        session.commit()
+
+
 def run_todo(client, pid, mode=None) -> dict:
-    """Each task to do - not one waiting for your OK, nor a night's - goes into a new chat of its
-    own and starts there (Do in chat); at `mode` where given, else at the level `full_auto` set
-    for the client. The first's task id and chat."""
+    """Each task to do - not one waiting for your OK, nor a night's - gets a turn in a new chat of
+    its own (`task_turn`); at `mode` where given, else at the level `full_auto` set for the client.
+    The first's task id and chat."""
     mode = mode or getattr(client, "todo_mode", None)
     first = {"task_id": None, "conversation_id": None}
     for one in client.get(f"/api/projects/{pid}/backlog").json():
-        if one["status"] != "todo" or one["place"] is not None:
+        po = one["po"] or {}
+        if one["status"] != "todo" or po.get("lead") == "add" and not po.get("seen"):
             continue
-        cid = None
+        cid = client.post(f"/api/projects/{pid}/conversations", headers=ORIGIN).json()["id"]
         if mode:
-            cid = client.post(f"/api/projects/{pid}/conversations", headers=ORIGIN).json()["id"]
             changed = client.patch(
                 f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=ORIGIN
             )
             assert changed.status_code == 200, changed.text
-        answer = client.post(
-            f"/api/projects/{pid}/backlog/do-in-chat",
-            json={"task_ids": [one["id"]], "conversation_id": cid},
-            headers=ORIGIN,
-        )
-        if answer.status_code == 200 and first["task_id"] is None:
-            first = {"task_id": one["id"], "conversation_id": answer.json()["conversation_id"]}
+        task_turn(client, cid, one["id"])
+        if first["task_id"] is None:
+            first = {"task_id": one["id"], "conversation_id": cid}
     return first
 
 
@@ -83,6 +115,151 @@ def agent(client, pid, name, **args):
     return said
 
 
+def test_orchestrator_sets_doing_and_its_chat(client, project_dir):
+    """The Orchestrator marks a task doing with change_task: the task names the chat it is worked
+    on in, and nothing starts - no turn, no queue (0.1.14: To-do runs no work by itself)."""
+    pid, (mine,) = setup(client, project_dir, "mine")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        said = backlog.change_task(session, pid, {"task_id": mine, "status": "doing"}, chat=cid)
+        session.commit()
+        assert session.scalar(select(Run.id).where(Run.task_id == mine)) is None
+    assert said == f"changed task {mine}: status"
+    (row,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert (row["status"], row["conversation_id"]) == ("doing", cid)
+    assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
+
+
+def test_a_task_marked_doing_holds_no_go_away(client, project_dir):
+    """Go away waits for what is at work (a task's own turn), not for a task's word "doing" - which
+    the Orchestrator sets, and which starts nothing."""
+    pid, (mine,) = setup(client, project_dir, "mine")
+    with client.app.state.session_factory() as session:
+        session.get_one(BacklogTask, mine).status = "doing"
+        session.commit()
+        assert away.busy(session, pid) is None and away.busy(session, pid, waiting=True) is None
+
+
+def test_doing_on_a_nights_job_keeps_its_chat(client, project_dir):
+    """A job of an earlier night keeps its own chat (`away.job_of`): marked doing elsewhere, it is not
+    moved into that chat - an ordinary answer there is no job's turn."""
+    pid, (job,) = setup(client, project_dir, "job")
+    night_task(client, pid, job)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        backlog.change_task(session, pid, {"task_id": job, "status": "doing"}, chat=cid)
+        session.commit()
+        assert away.job_of(session, cid) is None
+    (row,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert (row["status"], row["conversation_id"]) == ("doing", None)
+
+
+def test_an_agent_at_work_past_its_answer_holds_no_go_away(client, project_dir):
+    """Away's jobs work in a copy or a worktree of their own: a living agent of the project clashes
+    with none of them, so it holds no Go away - only a task's own turn at work does."""
+    pid, _ = setup(client, project_dir)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        session.add(Agent(run_id=run.id, role_name="Coder", name="Coder", tools=[], depth=1))
+        session.commit()
+        assert away.busy(session, pid, waiting=True) is None
+
+
+def own_turn(client, cid, task_id, status="running") -> None:
+    """A turn of the task's own (`Run.task_id`, as a night's job or its Try again has) in `cid`."""
+    with client.app.state.session_factory() as session:
+        session.add(Run(conversation_id=cid, status=status, task_id=task_id))
+        session.commit()
+
+
+def test_a_task_marked_doing_is_ticked_for_a_night_and_one_at_work_is_not(client, project_dir):
+    """Doing is a label: a task the Orchestrator marked doing - its answer stopped, failed or long
+    over - is still open for ☾ Away; one whose own turn is at work is not."""
+    pid, (marked, working) = setup(client, project_dir, "marked", "working")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    own_turn(client, cid, working)
+    with client.app.state.session_factory() as session:
+        for one in (marked, working):
+            backlog.change_task(session, pid, {"task_id": one, "status": "doing"}, chat=cid)
+        session.commit()
+        assert [t.id for t in away._picked(session, pid, [marked])] == [marked]
+        with pytest.raises(away.Refused, match="started"):
+            away._picked(session, pid, [working])
+
+
+def test_a_story_runs_while_a_task_of_its_own_turn_works_not_by_the_label(client, project_dir):
+    pid, (a, b) = setup(client, project_dir, "a", "b")
+    sid = client.post(f"/api/projects/{pid}/stories", json={"title": "s"}).json()["id"]
+    for one in (a, b):
+        client.patch(f"/api/backlog/{one}", json={"story_id": sid})
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+
+    def state():
+        with client.app.state.session_factory() as session:
+            (story,) = stories.tree(session, pid)["stories"]
+            return story["state"]
+
+    agent(client, pid, "change_task", task_id=a, status="doing")
+    assert state() == "todo"
+    own_turn(client, cid, b)
+    assert state() == "running"
+
+
+def test_change_task_leaves_a_review_to_its_done_card(client, project_dir):
+    """A night's job waiting at "done?" is the user's to decide on its card: from another chat the
+    Orchestrator cannot move it to doing (which would hide that card) nor anywhere else."""
+    pid, (job,) = setup(client, project_dir, "job")
+    with client.app.state.session_factory() as session:
+        session.get_one(BacklogTask, job).status = "review"
+        session.commit()
+    for status in ("doing", "todo", "done"):
+        with pytest.raises(backlog.Refused, match="Done\\?"):
+            agent(client, pid, "change_task", task_id=job, status=status, evidence="e")
+    (row,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert row["status"] == "review"
+
+
+def test_doing_says_the_chat_a_task_was_linked_to(client, project_dir):
+    pid, (mine,) = setup(client, project_dir, "mine")
+    first, second = (client.post(f"/api/projects/{pid}/conversations").json()["id"] for _ in "12")
+    with client.app.state.session_factory() as session:
+        backlog.change_task(session, pid, {"task_id": mine, "status": "doing"}, chat=first)
+        said = backlog.change_task(session, pid, {"task_id": mine, "status": "doing"}, chat=second)
+        session.commit()
+    assert (
+        said
+        == f"changed task {mine}: status; it was linked to chat {first} before, now to this one"
+    )
+    (row,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert row["conversation_id"] == second
+
+
+def test_a_tasks_words_are_held_while_its_own_turn_works(client, project_dir):
+    """Its turn is given its words: another chat's model rewrites neither title nor criteria then;
+    the label doing alone holds nothing."""
+    pid, (marked, working) = setup(client, project_dir, "marked", "working")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    agent(client, pid, "change_task", task_id=marked, status="doing")
+    agent(client, pid, "change_task", task_id=marked, title="marked, reworded")
+    own_turn(client, cid, working)
+    with pytest.raises(backlog.Refused, match="being worked on"):
+        agent(client, pid, "change_task", task_id=working, criteria="other")
+    own_turn(client, cid, marked, status="completed")
+    agent(client, pid, "change_task", task_id=marked, criteria="still mine to word")
+
+
+def test_read_backlog_lists_what_a_task_waits_for(client, project_dir):
+    pid, (first, then) = setup(client, project_dir, "first", "then")
+    client.patch(f"/api/backlog/{then}", json={"after": [first]})
+    listed = agent(client, pid, "read_backlog")
+    assert f"- {then} [todo" in listed and f"; waits for: {first}" in listed
+    client.patch(f"/api/backlog/{first}", json={"status": "done"})
+    assert "waits for" not in agent(client, pid, "read_backlog")
+
+
 def test_each_decision_and_what_an_agent_is_refused(client, project_dir):
     pid, (mine,) = setup(client, project_dir, "mine")
     # (Another folder beside it: the one above holds the test's home, which is no project.)
@@ -95,8 +272,7 @@ def test_each_decision_and_what_an_agent_is_refused(client, project_dir):
         ("add_task", {"title": "x" * 201}),
         ("change_task", {"task_id": mine}),
         ("change_task", {"task_id": mine, "status": "proposed"}),
-        # doing and review are Work the backlog's
-        ("change_task", {"task_id": mine, "status": "doing"}),
+        # review is a night's job's
         ("change_task", {"task_id": mine, "status": "review"}),
         ("read_backlog", {"task_id": "nope"}),
         ("change_task", {"task_id": "nope", "title": "x"}),
@@ -162,6 +338,7 @@ def test_a_turn_that_did_not_complete_puts_its_task_back(client, project_dir):
         for task_id, status in ((failed, "doing"), (done, "done"), (other, "doing")):
             task = session.get_one(BacklogTask, task_id)
             task.status, task.conversation_id = status, "c1" if task_id != other else "c2"
+            task.away_run_id = "n1"  # (a night's job: only its turn moves its task)
         # A side of a comparison is not c1's own turn: it moves nothing.
         side = Run(conversation_id="c1", compare_id="x", task_id=failed)
         assert not backlog.turn_ended(session, side, "failed")
@@ -202,8 +379,9 @@ def test_work_opens_no_folder_a_task_names_and_says_who_wrote_it(
     cid = run_todo(client, pid)["conversation_id"]
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["conversation"]["also_in"] == []
-    assert snap["conversation"]["title"] == "tidy"  # its title comes first, on its own line
-    assert "added by an agent, not approved by you;" in snap["messages"][0]["content"]
+    with client.app.state.session_factory() as session:  # (what a night's job is first told)
+        (task,) = session.scalars(select(BacklogTask).where(BacklogTask.project_id == pid))
+        assert "added by an agent, not approved by you;" in backlog.first_message(task)
     # the same words from the user open it (what was kept from before)
     own = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.post(
@@ -214,9 +392,7 @@ def test_work_opens_no_folder_a_task_names_and_says_who_wrote_it(
     ]
 
 
-def test_a_tasks_chat_is_named_by_its_whole_title_and_listed_as_the_tasks(
-    make_client, wait_run, project_dir
-):
+def test_a_tasks_chat_is_listed_as_the_tasks(make_client, wait_run, project_dir):
     client, _model = make_client([text("ok")])
     title = (
         "Let the notes page export every note as CSV, with its tags and its dates kept as they are"
@@ -226,25 +402,10 @@ def test_a_tasks_chat_is_named_by_its_whole_title_and_listed_as_the_tasks(
     cid = run_todo(client, pid)["conversation_id"]
     wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
     listed = {c["id"]: c for c in client.get(f"/api/projects/{pid}/conversations").json()}
-    assert listed[cid]["title"] == title  # not cut at a chat's 60 characters (K-backlog-sohbet)
     assert listed[cid]["backlog_task"] == {"id": tid, "status": "review", "waiting": False}
     assert listed[own]["backlog_task"] is None
     every = {c["id"]: c["backlog_task"] for c in client.get("/api/conversations").json()}
     assert every[cid]["id"] == tid and every[own] is None
-
-
-def test_a_turn_the_restart_cut_short_puts_its_task_back(client, project_dir):
-    pid, (task_id,) = setup(client, project_dir, "work")
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    factory = client.app.state.session_factory
-    with factory() as session:
-        session.add(Run(conversation_id=cid, status="running", task_id=task_id))
-        task = session.get_one(BacklogTask, task_id)
-        task.status, task.conversation_id = "doing", cid
-        session.commit()
-    recover_interrupted(factory)
-    (seen,) = client.get(f"/api/projects/{pid}/backlog").json()
-    assert (seen["status"], seen["conversation_id"]) == ("todo", cid)
 
 
 # Read off the migration itself: it is renumbered when the slices are merged.
@@ -402,36 +563,3 @@ def test_a_tasks_changes_for_the_scout_are_masked_and_kept_to_one_budget(monkeyp
     assert "T0-SECRET" not in seen and "***" in seen
     assert seen.startswith('"a.txt" (add, applied): ') and "b.txt" not in seen
     assert seen.endswith(CUT)
-
-
-def test_to_dos_do_in_chat_starts_at_ask(make_client, project_dir, wait_run):
-    """Settings in one place, slice 4 (design §7 Q6): a chat KOLONİ opens itself starts at Ask
-    before changes whatever Settings say - Plan first, the model and automatic are Settings'. Its
-    To-do turn is no plan turn (`backlog.say` makes none)."""
-    from tests.conftest import set_settings
-    from tests.test_backlog_auto import until
-
-    client, _model = make_client([text("done"), text("done")])
-    pid, (task,) = setup(client, project_dir, "one")
-    second = client.post(
-        "/api/providers",
-        json={"name": "Second", "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"},
-    )
-    prov = second.json()["id"]
-    set_settings(
-        client,
-        new_chat_mode="full_auto",
-        new_chat_plan_first=True,
-        new_chat_provider_id=prov,
-        new_chat_model_id="big",
-    )
-    given = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [task]})
-    assert given.status_code == 200, given.text
-    cid = given.json()["conversation_id"]
-    snap = until(lambda: (s := client.get(f"/api/conversations/{cid}").json())["runs"] and s)
-    chat = snap["conversation"]
-    assert (chat["permission_mode"], chat["plan_first"]) == ("ask", True)
-    assert (chat["provider_id"], chat["model_id"]) == (prov, "big")
-    (run,) = snap["runs"]
-    assert run["plan_turn"] is False
-    wait_run(client, cid, run["id"])

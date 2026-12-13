@@ -3,7 +3,7 @@
 KOLONİ's words, each in two or three sentences, with a link to the page that goes deeper. The map shows
 how they hang together.
 
-[![Concept map: project, chat, turn, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug: ticked tasks run in a chat's queue), ☾ Away and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
+[![Concept map: project, chat, turn, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug), ☾ Away and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together.*
 
@@ -103,9 +103,8 @@ how they hang together.
 
 **To-do**
 : A project's tasks, in your order, on the **Work** page's **To-do** tab, beside **Ready for you**: a story holds tasks
-  and bugs. Tick tasks and
-  give them to a chat (**Do in chat**): they wait in its queue and run there one by one, each story in a
-  topic of its own, with a short notebook. The Orchestrator adds and changes tasks itself, each on the record, and marks one done only with its evidence; you delete or reopen what you do not want.
+  and bugs, with a short notebook. Nothing on it starts by itself: tell the Orchestrator in a chat which tasks to
+  work on. The Orchestrator adds and changes tasks itself, each on the record, and marks one done only with its evidence; you delete or reopen what you do not want.
   See [To-do](../automation/todo.md).
 
 **☾ Away**

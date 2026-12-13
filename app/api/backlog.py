@@ -1,7 +1,7 @@
 """A project's backlog, for the user: read it, write and order its tasks, decide on what
-agents proposed, and give tasks to a chat's queue. Every change here is the user's own, from
-the app's own page (`require_own_origin`): an agent's command against the app's address
-neither writes a task nor approves its own proposal. Reading is open."""
+agents proposed. Nothing here starts work: the Orchestrator does, when the user asks. Every change
+here is the user's own, from the app's own page (`require_own_origin`): an agent's command against
+the app's address neither writes a task nor approves its own proposal. Reading is open."""
 
 from typing import Literal
 
@@ -9,29 +9,24 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.agent import announce
-from app.api.conversations import refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.api.recipes import Asked, ask_in_turn, askers, chat_of
-from app.api.usage import over_budget, over_month
-from app.db.models import BacklogTask, Conversation, Project, Story, new_chat, now
+from app.api.usage import over_month
+from app.db.models import BacklogTask, Project, Story, now
 from app.memory import earlier
 from app.nights import decisions
 from app.shapes.schemas import (
     BacklogDecideIn,
-    BacklogDoIn,
-    BacklogDoOut,
     BacklogDrafter,
     BacklogDraftIn,
     BacklogDraftOut,
-    BacklogFixIn,
     BacklogTaskIn,
     BacklogTaskOut,
     BacklogTaskPatch,
     TodoTreeAdded,
     TodoTreeIn,
 )
-from app.shapes.serialize import conversation_out
-from app.todo import backlog, stories, topics
+from app.todo import backlog, stories
 
 router = APIRouter(prefix="/api", tags=["backlog"])
 OWN = [Depends(require_own_origin)]
@@ -73,11 +68,7 @@ def _in_story(session: Session, project_id: str, story_id: str | None) -> None:
 
 
 def _told(request: Request, session: Session, project_id: str) -> None:
-    """After the user's change, committed: a chat's queue may go on now (`backlog.go_on`, which
-    never raises - a task it waited for is done); whoever is watching is told the backlog
-    changed - once, after that."""
-    state = request.app.state
-    backlog.go_on(session, project_id, state.bus, state.runner.start)
+    """After the user's change, committed: whoever is watching is told the backlog changed."""
     announce(
         request.app.state.session_factory, request.app.state.bus, project_id, "backlog.changed"
     )
@@ -115,41 +106,6 @@ async def read_drafter(
         return {"why": found}
     provider, model_id = found[0][:2]
     return {"why": None, "provider_id": provider.id, "model_id": model_id}
-
-
-@router.delete("/backlog/{task_id}/queue", status_code=204, dependencies=OWN)
-async def unqueue(task_id: str, request: Request, session: Session = Depends(get_session)):
-    """Out of its chat's queue, back on To-do (the queue's Remove); 409 where it waits in none."""
-    task = _task(session, task_id)
-    if task.place is None:
-        raise HTTPException(409, "this task waits in no chat's queue")
-    backlog.unqueue(session, task)
-    session.commit()
-    _told(request, session, task.project_id)
-    return Response(status_code=204)
-
-
-@router.post("/backlog/{task_id}/fix", response_model=BacklogTaskOut, dependencies=OWN)
-async def fix_it(
-    task_id: str,
-    request: Request,
-    body: BacklogFixIn | None = None,
-    session: Session = Depends(get_session),
-):
-    """Fix it, on a stuck task's card: one more fix round in its chat, in its topic, on why it
-    is stuck - a turn the user pays for, by their click (`backlog.fix_again`). 409 with why
-    where it is not stuck in a chat."""
-    task = _task(session, task_id)
-    if body and task.conversation_id is not None:
-        refuse_above_shown(session.get_one(Conversation, task.conversation_id), body.shown_level)
-    try:
-        backlog.fix_again(session, task)
-    except backlog.Refused as exc:
-        raise HTTPException(409, str(exc)) from None
-    session.commit()
-    _told(request, session, task.project_id)
-    session.refresh(task)
-    return task
 
 
 @router.post(
@@ -202,52 +158,6 @@ async def add_tree(
     session.commit()
     _told(request, session, project_id)
     return added
-
-
-@router.post(
-    "/projects/{project_id}/backlog/do-in-chat", response_model=BacklogDoOut, dependencies=OWN
-)  # (turns the user pays for start from here: their click on the app's own page)
-async def do_in_chat(
-    project_id: str, body: BacklogDoIn, request: Request, session: Session = Depends(get_session)
-):
-    """Do in chat: the ticked tasks wait in a chat's queue - this one, or a new chat of the
-    project named by the first of them - and run there one by one, each story in a topic of its
-    own (`backlog.queue_in_chat`, `backlog.go_on`). Checked here as they stand now, not as the
-    page saw them: all of them or none (422 with why); an unknown chat is 404. Not over the
-    month's budget (409), as a message is not."""
-    project = _project(session, project_id)
-    ids = list(dict.fromkeys(body.task_ids))
-    tasks = [session.get(BacklogTask, task_id) for task_id in ids]
-    if any(task is None for task in tasks):
-        raise HTTPException(422, "a task you ticked is not on the To-do list any more")
-    found = [task for task in tasks if task is not None]
-    if over := over_budget(session):
-        raise HTTPException(409, f"KOLONİ is {over}")
-    if body.conversation_id is not None:
-        chat = session.get(Conversation, body.conversation_id)
-        if chat is None:
-            raise HTTPException(404, "conversation not found")
-        if chat.project_id != project.id:
-            raise HTTPException(422, "the chat is not one of this folder")
-        refuse_above_shown(chat, body.shown_level)
-    else:
-        chat = new_chat(session, project)
-        session.flush()
-    try:
-        backlog.queue_in_chat(session, chat, found)
-    except backlog.Refused as exc:
-        session.rollback()
-        raise HTTPException(422, str(exc)) from None
-    queued = backlog.chat_queue(session, chat.id)
-    if body.conversation_id is None:
-        first = queued[0]
-        story = stories.story_of(session, first.story_id, project.id)
-        # (Named by it whole, as a To-do chat was.)
-        chat.title = topics.one_line(story.title if story else first.title) or chat.title
-    session.commit()
-    request.app.state.bus.emit(chat.id, None, "conversation.updated", conversation_out(chat))
-    _told(request, session, project_id)
-    return {"conversation_id": chat.id, "queued": [task.id for task in queued if task.id in ids]}
 
 
 @router.get("/projects/{project_id}/backlog", response_model=list[BacklogTaskOut])
@@ -320,8 +230,6 @@ async def change_task(
             backlog.wait_for(session, task, after)
         except backlog.Refused as exc:
             raise HTTPException(422, str(exc)) from None
-    if changes.get("status", task.status) != task.status:
-        backlog.set_flow(task, stuck=None)  # (the user's word on it now)
     if "status" in changes:  # (an agent's done the user sets again - Done - is theirs: confirmed)
         task.po = {key: value for key, value in (task.po or {}).items() if key != "done"} or None
     for field, value in changes.items():

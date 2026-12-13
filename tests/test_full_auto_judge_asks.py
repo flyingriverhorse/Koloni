@@ -267,7 +267,7 @@ def test_a_to_do_tasks_turn_gets_no_rule_past_the_judge(judging, wait_run, proje
     rule(client, pid, cid, "make build")
     task = client.post(f"/api/projects/{pid}/backlog", json={"title": "build"}, headers=OWN)
     client.headers.update(OWN)
-    assert do_in_chat(client, pid, [task.json()["id"]], cid).status_code == 200
+    do_in_chat(client, pid, [task.json()["id"]], cid)
     asked = card(client, cid)
     ended(client, cid, 2)
     assert asked["command"] == "make build" and asked["danger"] == "KOLONİ's judge: Not asked for."

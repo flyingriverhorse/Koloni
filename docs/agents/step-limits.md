@@ -52,8 +52,7 @@ Like every agent, it counts no steps. What stops it:
 - a last resort: a To-do task's turn and a job while you're away end after **An unattended turn runs
   at most (hours)** (8 unless you change it; empty: no limit), however they go. A night's stop time
   holds as before;
-- either way the turn fails with the reason, its work kept - never cancelled: a To-do task gets its
-  fix round, then is stuck, and its chat's queue goes on; a night tries the job once more, then goes on;
+- either way the turn fails with the reason, its work kept - never cancelled: a night tries the job once more, then goes on;
 - money and tokens, where you set them: the token limit for a message, the Lead role's **At most this
   many tokens**, KOLONİ's monthly budget, a night's money;
 - **Stop**.
@@ -198,7 +197,7 @@ round in circles again, a card under the call asks you:
 - **No answer in 10 minutes**: the turn ends by itself. What is in the project stays, and work in
   agents' copies stays behind its cards, as at **Stop**. KOLONİ's line in the chat says how many
   agents it had opened, how many files it had changed in the project, and which call it repeated.
-  A message you sent meanwhile, the chat's To-do queue or the night then goes on.
+  A message you sent meanwhile or the night then goes on.
 
 Either way the turn ends there: nothing more is waited for, and no other card comes. Where this
 turn's work is already in the project, it ends **completed**, not red, with KOLONİ's line saying why
@@ -210,8 +209,7 @@ desktop, where you switched that on (Settings › Notifications):
 
 In a job while you're away there is no card: the Orchestrator
 fails with the reason on record, also where it had written something, and a night goes on with the
-next job. A To-do task's turn is its chat's, so the card comes there too; where the turn fails, the
-task gets its fix round, then is stuck with why, and the chat's queue goes on with the next task.
+next job.
 
 ### When an agent moves nothing
 

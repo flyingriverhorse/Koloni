@@ -6,7 +6,7 @@ import { CELL, STANDS_WORD, type Stands, taskStands } from '../ready/cells'
 import { Cell } from '../shell/Cell'
 import { NotebookNotes } from './Notebook'
 import { Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
-import { type Card, cardId, tickable } from './tree'
+import { type Card, cardId } from './tree'
 
 /** The panel's element: what an open card controls. */
 const PANEL = 'todo-panel'
@@ -173,7 +173,7 @@ function Facts({
   )
 }
 
-/** A story's own buttons: Continue in chat, Close story (or Open it again), and ⋯ for Rename and Delete.
+/** A story's own buttons: Open its chat, Close story (or Open it again), and ⋯ for Rename and Delete.
  *  `tasks`: all of its tasks, whatever a filter shows. */
 function StoryActs({
   story,
@@ -205,7 +205,7 @@ function StoryActs({
       )}
       {chat && (
         <button type="button" className="btn btn-small btn-primary" onClick={() => onOpenChat(chat)}>
-          Continue in chat
+          Open its chat
         </button>
       )}
       {closable(story, listed) && (
@@ -241,31 +241,6 @@ function StoryActs({
         </div>
       )}
     </div>
-  )
-}
-
-/** Its open tasks ticked at once, for Do in chat - all of them, or none. */
-function TickAll({
-  card,
-  selected,
-  onSelect,
-}: {
-  card: Card
-  selected: Set<string>
-  onSelect: (taskIds: string[], on: boolean) => void
-}) {
-  const open = card.tasks.filter(tickable).map(task => task.id)
-  if (!open.length) return null
-  return (
-    <label className="todo-tick-all">
-      <input
-        type="checkbox"
-        aria-label={card.story ? `Tick the story ${card.story.title}` : 'Tick the tasks of no story'}
-        checked={open.every(one => selected.has(one))}
-        onChange={e => onSelect(open, e.target.checked)}
-      />{' '}
-      Tick its open tasks
-    </label>
   )
 }
 
@@ -350,19 +325,17 @@ interface PanelProps {
   chats: Record<string, string>
   away?: Away | null
   actions: TreeActions
-  selected: Set<string>
-  onSelect: (taskIds: string[], on: boolean) => void
   onOpenChat: (conversationId: string) => void
   onClose: () => void
   /** Something open over it must be reached - the settings -, or its tab is not shown: the page around it is not shut. */
   covered?: boolean
-  /** Its tasks' rows, as To-do draws them, and the dock under them. */
+  /** Its tasks' rows, as To-do draws them. */
   children: ReactNode
 }
 
 /**
  * A story opened (0.1.10), over To-do: its branch, chat and state; its notebook, each note with when and who wrote it;
- * Continue in chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
+ * Open its chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
  * Esc - not one inside a form, which is the form's - close it. What it lies over is inert while it is open; on a narrow
  * window it is a modal dialog over the page, its Tab going round within it.
  */
@@ -374,8 +347,6 @@ export function StoryPanel({
   chats,
   away,
   actions,
-  selected,
-  onSelect,
   onOpenChat,
   onClose,
   covered = false,
@@ -425,7 +396,6 @@ export function StoryPanel({
       {card.story && (
         <StoryActs story={card.story} tasks={all} listed={listed} actions={actions} onOpenChat={onOpenChat} />
       )}
-      <TickAll card={card} selected={selected} onSelect={onSelect} />
       {children}
     </aside>
   )

@@ -22,7 +22,6 @@ const task = (over: Partial<BacklogTask>): BacklogTask => ({
   assessment: null,
   not_in: false,
   after: [],
-  stuck: null,
   waiting: false,
   kind: 'task',
   created_at: '2026-11-24T10:00:00Z',
@@ -44,22 +43,21 @@ const STORY: Story = {
   closed_at: null,
 }
 
-/** A story of two tasks in chat c1 - the first at work, the second waiting there - and a task of no story. */
+/** A story of two tasks in chat c1 - the first at work - and a task of no story. */
 const BACKLOG = [
   task({ id: 'a', title: 'Kodu üret ve doğrula', story_id: 's1', status: 'doing', conversation_id: 'c1' }),
-  task({ id: 'b', title: 'Ayarlarda aç / kapat', story_id: 's1', position: 1, conversation_id: 'c1', place: 1 }),
+  task({ id: 'b', title: 'Ayarlarda aç / kapat', story_id: 's1', position: 1, conversation_id: 'c1' }),
   task({ id: 'p', title: 'proposed', story_id: 's1', status: 'proposed', position: 2 }),
   task({ id: 'l', title: 'lone', status: 'doing', conversation_id: 'c2' }),
 ]
 
-test('the strip says the story, the place of its task at work, the next one and its notes, on one line', async () => {
+test('the strip says the story, the place of its task at work and its notes, on one line', async () => {
   const strip = stripOf(BACKLOG, [STORY], 'c1')
-  expect(strip).toEqual({ story: STORY, at: 1, of: 2, next: BACKLOG[1] })
+  expect(strip).toEqual({ story: STORY, at: 1, of: 2 })
   render(<StoryStrip strip={strip!} />)
   const region = screen.getByRole('region', { name: 'Story' })
-  expect(region).toHaveTextContent('Story · İki adımlı giriş · 1 / 2 · next: Ayarlarda aç / kapat · 📓 notes')
+  expect(region).toHaveTextContent('Story · İki adımlı giriş · 1 / 2 · 📓 notes')
   // narrow, only its title and place: the rest is what the container rule hides
-  expect(within(region).getByText(/next:/)).toHaveClass('story-strip-wide')
   const notes = within(region).getByRole('button', { name: 'notes' })
   expect(notes.closest('.story-strip-wide')).not.toBeNull()
   // closed until 📓 is pressed: then the notebook
@@ -68,12 +66,12 @@ test('the strip says the story, the place of its task at work, the next one and 
   expect(screen.getByRole('dialog', { name: 'Notebook of İki adımlı giriş' })).toHaveTextContent('TOTP, not SMS')
 })
 
-test('between its tasks the first waiting is the one shown; no next or notes part where there is none', () => {
+test('between its tasks no strip; no notes part where there is none', () => {
   const between = BACKLOG.map(one => (one.id === 'a' ? { ...one, status: 'review' as const } : one))
-  const strip = stripOf(between, [{ ...STORY, notes: [] }], 'c1')!
-  expect([strip.at, strip.of, strip.next]).toEqual([2, 2, null])
+  expect(stripOf(between, [STORY], 'c1')).toBeNull()
+  const strip = stripOf(BACKLOG, [{ ...STORY, notes: [] }], 'c1')!
   render(<StoryStrip strip={strip} />)
-  expect(screen.getByRole('region', { name: 'Story' })).toHaveTextContent(/^Story · İki adımlı giriş · 2 \/ 2$/)
+  expect(screen.getByRole('region', { name: 'Story' })).toHaveTextContent(/^Story · İki adımlı giriş · 1 \/ 2$/)
   expect(screen.queryByRole('button')).toBeNull()
 })
 

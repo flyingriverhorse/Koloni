@@ -40,8 +40,10 @@ It opens the Away panel:
 
 *The Away panel, opened from **☾ Away** on the chat's status line.*
 
-Go away is refused while **Stop everything** holds (press **Resume** first), while a To-do task is
-at work, and from a chat with no turn.
+Go away is refused while **Stop everything** holds (press **Resume** first), while a job of an
+earlier night is at work again (its **Try again**), and from a chat with no turn. A task marked
+*doing* is still yours to tick, and an agent at work in a chat holds nothing: the night's jobs
+work in a copy or a worktree of their own.
 
 ### Your word for tonight
 

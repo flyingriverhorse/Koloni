@@ -1,6 +1,6 @@
 """An agent's context: the history a step is sent (`_history`, with the prompts it is built
-from), compaction and the summary of a turn (`_compact`, `compact_now`, `_after_idle`), how a
-To-do task's turn is assessed (`_assess`) - `ContextMixin`.
+from), compaction and the summary of a turn (`_compact`, `compact_now`, `_after_idle`) -
+`ContextMixin`.
 """
 
 import asyncio
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
-from app.agent.ctx import Ctx, announce, announce_memory
+from app.agent.ctx import Ctx, announce_memory
 from app.agent.proof_mixin import PROOF_CALL
 from app.agent.summary import (
     _compacted,
@@ -45,7 +45,6 @@ from app.agent.words import (
 from app.checked import ledger, proof
 from app.db.models import (
     Agent,
-    BacklogTask,
     BoardPost,
     Conversation,
     FileChange,
@@ -56,7 +55,6 @@ from app.db.models import (
     Room,
     Run,
     ToolCall,
-    project_of,
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
@@ -66,13 +64,13 @@ from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import LEAD, LEARN, find_role, shown_name, tools_off
-from app.teams.team import asked_how_hard, guide, quoted, would_run
+from app.teams.roles import LEARN, find_role, shown_name, tools_off
+from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT
-from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
+from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -126,7 +124,7 @@ KEPT_ENGLISH = (
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
-    + f", `{backlog.NOT_FINISHED}`, `{backlog.NEEDS_PROJECT}`, `{stories.STORY_NOTE}`, "
+    + f", `{backlog.NEEDS_PROJECT}`, `{stories.STORY_NOTE}`, "
     f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found or nothing checked write exactly `Findings: none` or `Checked: none`"
 )
@@ -573,84 +571,6 @@ def _is_above(
 
 
 class ContextMixin:
-    async def _assess(self: "AgentRunner", ctx: Ctx, task_id: str) -> None:
-        """The Scout's view of a backlog task whose turn just ended: asked of the first fast model
-        with no tools (`asked_how_hard`), given the task, what was said in the turn and the
-        changes it took into the project - in two or three sentences, kept as the task's
-        `assessment`, an opinion. What it spent is KOLONİ's own request
-        (`_own_request`). Nobody to ask, no answer, or a turn over its token limit: no view -
-        nothing made up. It never fails the turn.
-        shortcut: with no fast model to ask (no model has the fast tier, ticked for
-        agents) no view is ever written and the page does not say why; fall back to the
-        Orchestrator's own model, as the day's words do (`app.api.day.day_words`), if users miss
-        it. Who wrote a view is not kept either: the card says "an agent's view" for this one and
-        assess_task's.
-        shortcut: this view replaces one an agent wrote with assess_task in the turn; keep
-        both if users want the agent's own word too."""
-        try:
-            self._give(ctx)  # (the turn is over: its Orchestrator holds no place)
-            with self._factory() as session:
-                conversation = session.get_one(Conversation, ctx.cid)
-                project = project_of(session, conversation)
-                if project is None:  # (a plain chat has no backlog)
-                    return
-                limit = app_settings(session).turn_token_limit
-                if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
-                    return
-                would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
-                fast = asked_how_hard(session, would, self.providers)
-                task = session.get(BacklogTask, task_id)
-                if fast is None or task is None:
-                    return
-                asking, mode = self._on(session, ctx, *fast)
-                # (a job while the user was away, what it kept in its copy too.)
-                seen = ("applied", "in_copy") if task.away_run_id else ("applied",)
-                given = backlog.to_assess(
-                    task,
-                    self._turn_in_words(session, ctx),
-                    [
-                        one
-                        for one in session.scalars(
-                            select(FileChange)
-                            .where(FileChange.run_id == ctx.run_id, FileChange.status.in_(seen))
-                            .order_by(literal_column("file_changes.rowid"))
-                        )
-                        if not in_scratch(one.path)
-                    ],
-                )
-                project_id = task.project_id
-            before = self._ctxs[ctx.agent_id]
-            self._ctxs[ctx.agent_id] = asking  # its place is counted where the request goes
-            try:
-                async with self._working(asking, shown=False):
-                    try:
-                        async with asyncio.timeout(earlier.SUMMARISER_SECONDS):
-                            said, answer = await ask_once(
-                                asking.model,
-                                fast[1],
-                                [
-                                    {"role": "system", "content": backlog.ASSESS},
-                                    {"role": "user", "content": given},
-                                ],
-                            )
-                    except BaseException:
-                        self._own_request(ctx, asking, mode, None)  # sent, not heard out
-                        raise
-                    self._own_request(ctx, asking, mode, answer)
-            finally:
-                self._ctxs[ctx.agent_id] = before
-            said = _answer(said).strip()[: backlog.MAX_ASSESSMENT]
-            with self._factory() as session:
-                task = session.get(BacklogTask, task_id)
-                # Not where the task has gone on since: another turn's, or deleted.
-                if not said or task is None or task.conversation_id != ctx.cid:
-                    return
-                task.assessment = said
-                session.commit()
-            announce(self._factory, self.bus, project_id, "backlog.changed")
-        except Exception as exc:  # (ModelUnavailable, a timeout, ...: no view)
-            log.warning("task %s: no assessment: %r", task_id, exc)
-
     async def _compact(
         self: "AgentRunner",
         ctx: Ctx,

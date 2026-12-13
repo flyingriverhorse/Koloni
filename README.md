@@ -89,7 +89,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
 - **Proven finish**: KOLONİ does not decide when the work is done - it shows what was checked and what
   was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
-  project's main check with `run_checks` once the work is together; a recipe's, a To-do task's, a story's
+  project's main check with `run_checks` once the work is together; a recipe's, a story's
   and a ☾ Away job's turn are checked by KOLONİ itself at their end. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
@@ -125,11 +125,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   without asking, its rules - in a window over the chat (⚙ beside the folder button); everything else is
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
-  as one by the Hive keeper - ticked tasks done in a chat one by one, at its level and on its model
-  (each story, and each task of no story, with a short notebook its turns go on from; each story in a
-  topic of its own, on a git branch of its own that is checked, then merged or sent as a pull request
-  when you close the story), with suggested tasks, and
-  **☾ Away**: your To-do tasks worked through one at a time, each in its own copy - in a git repository
+  as one by the Hive keeper - that you and the Orchestrator both edit: tell it which tasks to work
+  on, nothing starts by itself (each story, and each task of no story, with a short notebook), with
+  suggested tasks, and **☾ Away**: your To-do tasks worked through one at a time, each in its own copy - in a git repository
   on a branch of its own, its push waiting for your Run, or made by KOLONİ as the job ends where the job
   asked for it and its judge finds your own words do too - until you are back, then one summary of what
   is done, decided and waiting.

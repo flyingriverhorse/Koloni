@@ -56,7 +56,7 @@ unread and how many things wait for you.
   [Talking while agents work](talk-while-agents-work.md). **Stop**, on the line over the message, stops the work. If KOLONİ restarts before a queued message
   runs, it stays in the chat as "Not sent: KOLONİ restarted", with **Send** to send it now.
 - **Stop everything**, in the top bar on every page, stops every turn in every chat and holds what
-  starts by itself: the To-do tasks waiting in a chat's queue, and work while you're away. It asks first, saying
+  starts by itself: work while you're away. It asks first, saying
   what runs and what will be held. Then the button reads **Held · Resume**; its panel lists the chats it
   stopped and what is held, with **Resume**. Your own messages still run while it holds.
 - On **Stop** or **Stop everything**, an agent on a branch of its own keeps its work committed there, and
@@ -129,15 +129,11 @@ unread and how many things wait for you.
   **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its turn one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
   options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the turn.
-- A To-do task given to the chat (**Do in chat**, [To-do](../automation/todo.md#doing-tasks-in-a-chat))
-  shows as the task: **From To-do · task 2 / 3** (of its story; **task** or **bug** for one of no story), its
-  title and "Done when: …", its whole brief under **The whole brief**. A story's topic has the line
-  **Topic · Story · … · 📓 notes**; once the story's notebook has a note, its 📓 is a button that opens
-  it. Under a task's last turn the chat asks **Done? - "…"** (**Yes, done** /
-  **Not yet**) or, stuck, **Stuck - "…"** with why (**Fix it** / **Open it in To-do** / **Leave it**); once
-  every task of a story is done, **Story done? - "…"** (**Close the story** / **Add a task**). Above the
-  message box, **N wait** lists the chat's queue - the task at work, those waiting with **Remove** - and
-  "+ your message goes first when you send one".
+- A job of a night (☾ Away) shows as its task: **From To-do**, its title and "Done when: …", its whole
+  brief under **The whole brief**. Under its last turn the chat asks **Done? - "…"** (**Yes, done** /
+  **Not yet**); once every task of a story is done, **Story done? - "…"** (**Close the story**). Nothing
+  of To-do starts in a chat by itself: tell the Orchestrator which tasks to work on
+  ([To-do](../automation/todo.md#working-through-to-do)).
 - A link in an answer to a file of the project - Created `[sales-review.pptx](reports/sales-review.pptx)`, a
   path from the project's folder or one under it written in full - opens the
   [Workspace](workspace.md#show-in-folder) on that file, where **Show in folder** (and, for a document,
@@ -156,8 +152,7 @@ unread and how many things wait for you.
 - A message's **⋯** menu has **Copy**, **Restore to before this message** and **Show its work on the
   canvas**. The **↺** button on a message whose work changed files is **Undo these changes**.
 - While a story of To-do works in the chat, one line over the messages says so: **Story · Login · 2 / 3 ·
-  next: Add a test · 📓 notes** - the story, the place of its task at work among its tasks, and its next
-  task while one waits in the chat's queue. **📓 notes**, there once the notebook has a note, opens the
+  📓 notes** - the story and the place of its task at work among its tasks. **📓 notes**, there once the notebook has a note, opens the
   story's [notebook](../automation/todo.md#the-storys-notebook). In a narrow chat only the story and its place stay.
 - A long chat opens on its newest 40 turns, and on every older one that still waits for you (a card to take in, a
   question, a decision to OK). Over them, **Show 40 earlier turns** reads the 40 before, as often as you press it;

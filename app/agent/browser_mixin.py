@@ -10,8 +10,6 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
-
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.words import (
@@ -22,7 +20,7 @@ from app.agent.words import (
     NETWORK_OFF,
     WEB_REJECTED,
 )
-from app.db.models import AllowedWeb, BacklogTask, Conversation, ShownFile, WebRequest
+from app.db.models import AllowedWeb, Conversation, ShownFile, WebRequest
 from app.shell.commands import web_rules_here
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
@@ -283,18 +281,8 @@ class BrowserMixin:
 
     def _site_unwatched(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether nobody watches this turn as far as sites go: a night's job's, or a backlog
-        task's chat.
-        shortcut: a backlog task's chat is told by its task, so a turn the user starts there
-        by hand counts too; mark the turns the backlog starts if that is missed."""
-        if ctx.run_id in self._away_jobs:
-            return True
-        with self._factory() as session:
-            return (
-                session.scalar(
-                    select(BacklogTask.id).where(BacklogTask.conversation_id == ctx.cid).limit(1)
-                )
-                is not None
-            )
+        task's turn outside its night (☾ Away's Try again: `_todo_turns`)."""
+        return ctx.run_id in self._away_jobs or ctx.run_id in self._todo_turns
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
         """The sites the project's agents open, each with its Ask first mark, as they stand

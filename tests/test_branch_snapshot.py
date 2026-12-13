@@ -14,13 +14,11 @@ from app.agent import BRANCH_ON_YOURS, BRANCH_OVER_YOURS, FROM_HEAD, PR_SNAPSHOT
 from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate
-from tests.test_backlog_auto import worked
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, calls, write
 from tests.test_dal_takim import (
     GO_ON,
     STOP_ON_BRANCH,
-    beside,
     on_branch,
     pr_run,
     pushed_main,
@@ -567,20 +565,6 @@ def test_a_branch_whose_agent_changed_nothing_goes_with_its_snapshot(make_client
     assert snap["runs"][0]["status"] == "completed" and snap["merges"] == []
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
     assert porcelain(repo) == [" M a.txt", "?? notes.txt"]
-
-
-@needs_merge_base
-def test_a_task_beside_another_leaves_the_firsts_work_in_progress_alone(
-    make_client, wait_run, repo, gate
-):
-    (repo / "first.txt").write_text("the first task's, not done\n")  # (in the project: its own)
-    client, pid, _first, cid = beside(make_client, repo, gate)
-    merge = card(client, cid)
-    assert [f["path"] for f in merge["files"]] == ["b.txt"] and merge["branch"]["dirty"] == []
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    worked(client, wait_run, pid, "Second task")
-    assert landed(repo) == ["b.txt"] and porcelain(repo) == ["?? first.txt"]
-    gate.release()
 
 
 @needs_merge_base

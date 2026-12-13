@@ -24,6 +24,7 @@ from app.toolbox import signs
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
 from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
@@ -472,7 +473,9 @@ def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes
     pid, _ = backlog_setup(client, project_dir, "one")
     assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
     auto(client, pid, True)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert (
+        worked(client, wait_run, pid, "one")["status"] == "review"
+    )  # (a Try again's turn ended: its task waits at done?)
     cid, _run_id = first_run(client, pid)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
@@ -675,10 +678,13 @@ def test_the_unattended_limits_are_settings_of_the_app(client):
 
 
 def todo_held(make_client, project_dir, monkeypatch, *script):
-    """A To-do run of two tasks, its clock held: (client, clock, pid)."""
+    """A turn on a task's words outside its night (☾ Away's Try again: `night_task`) - of two
+    tasks, its clock held: (client, clock, pid)."""
     client, _model = make_client(list(script))
     clock = client.app.state.runner.call_later = HeldClock()
-    pid, _ = backlog_setup(client, project_dir, "one", "two")
+    pid, ids = backlog_setup(client, project_dir, "one", "two")
+    for task_id in ids:
+        night_task(client, pid, task_id)
     return client, clock, pid
 
 
@@ -707,7 +713,7 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
     # its 30 minutes start again at each file it changed; no hour holds it, only the ceiling
     assert len([t for t in stuck if t.cancelled]) >= 4
     assert not [t for t in clock.set if t.delay == 60 * 60]
-    assert [t.delay for t in clock.set if t.delay > 30 * 60] == [8 * 3600] * 2  # (one a task)
+    assert [t.delay for t in clock.set if t.delay > 30 * 60] == [8 * 3600]  # (its turn's ceiling)
 
 
 class Silent(ScriptedModel):
@@ -742,7 +748,7 @@ class Silent(ScriptedModel):
 
 @pytest.fixture
 def silent_todo(settings_env, project_dir, monkeypatch):
-    """A To-do run of two tasks on a Silent Lead, its clock held: (client, clock, pid)."""
+    """Turns on two tasks' words on a Silent Lead, its clock held: (client, clock, pid)."""
     opened = []
 
     def make(hangs):
@@ -784,29 +790,19 @@ def idle_run(client, clock, pid, ended=()):
     return cid, run_id
 
 
-def test_nothing_moving_for_its_minutes_blocks_the_task_and_the_next_one_runs(
-    silent_todo, wait_run
-):
+def test_nothing_moving_for_its_minutes_ends_the_turn_with_why(silent_todo, wait_run):
     from app.agent.limits_mixin import NO_PROGRESS
 
     client, clock, pid = silent_todo(hangs=2)
     auto(client, pid, True)
     ended: list[str] = []
-    for _ in range(2):  # (its turn, then its fix round: nothing moves in either)
-        cid, run_id = idle_run(client, clock, pid, ended)
-        fire(client, lead_timers(clock, 30 * 60.0)[-1])
-        run = next(
-            r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
-        )
-        ended.append(run_id)
-        assert (run["status"], run["error"]) == (
-            "failed",
-            NO_PROGRESS.format(minutes=30),
-        )  # (never cancelled: the run goes on)
-    one = task_until(lambda: (t := tasks(client, pid)["one"])["status"] == "blocked" and t)
-    assert one["stuck"] == NO_PROGRESS.format(minutes=30)
-    task_until(lambda: tasks(client, pid)["two"]["conversation_id"])
-    assert worked(client, wait_run, pid, "two")["status"] == "review"
+    cid, run_id = idle_run(client, clock, pid, ended)
+    fire(client, lead_timers(clock, 30 * 60.0)[-1])
+    run = next(r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id)
+    assert (run["status"], run["error"]) == (
+        "failed",
+        NO_PROGRESS.format(minutes=30),
+    )  # (never cancelled: its work kept)
 
 
 @pytest.mark.parametrize("what", ["command", "file", "agent"])
@@ -976,8 +972,7 @@ def test_the_ceiling_the_user_set_stops_a_turn_that_keeps_making_moves(
         "failed",
         "stopped after 2 hours, the longest a To-do task's turn works: what it did is kept",
     )
-    task_until(lambda: tasks(client, pid)["one"]["status"] == "review")  # (its fix round)
-    assert worked(client, wait_run, pid, "two")["status"] == "review"
+    task_until(lambda: tasks(client, pid)["one"]["status"] == "todo")  # (its work kept, for you)
 
 
 def test_with_no_ceiling_a_todo_tasks_turn_has_none(

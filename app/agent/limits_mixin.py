@@ -358,8 +358,7 @@ class LimitsMixin:
         is told to try another way and goes on, then the user is asked on a card
         (`_circling_goes_on`); on Go on it goes on (None), its counts started again. Otherwise it
         ends. In a night's job it ends failed with why on record, and the night goes on with the
-        next. A To-do task's turn that fails so gets its fix round, then is blocked, and its
-        chat's queue goes on (`backlog.turn_ended`). In a turn that is not a night's job, where
+        next. In a turn that is not a night's job, where
         work of it is in the project (a change applied), the value is "completed", with KOLONİ's
         line (CIRCLING_REPORT where nobody answered the card, else why in CIRCLING_LANDED): a
         guard does not make red a turn whose work landed. The Orchestrator's end is the turn's:
@@ -690,11 +689,11 @@ class LimitsMixin:
             away.send(note)
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:
-        """Start a To-do task's turn's clocks: nobody watches it, so the turn ends where nothing
-        moves (`_progress`) and, as a last resort, at Settings' ceiling of hours
-        (`away.unattended`; none where it is empty) - as one over its budget ends: failed with
-        why, its copies kept - so its task gets its fix round, then is blocked, and the run goes
-        on. No ceiling here for a night's job: it has its own (`_arm_deadline`)."""
+        """Start the clocks of a turn on a task's words outside its night (☾ Away's Try again):
+        nobody may watch it, so the turn ends where nothing moves (`_progress`) and, as a last
+        resort, at Settings' ceiling of hours (`away.unattended`; none where it is empty) - as one
+        over its budget ends: failed with why, its copies kept. No ceiling here for a night's job:
+        it has its own (`_arm_deadline`)."""
         self._progress(run_id, arm=True)
         with self._factory() as session:
             hours = away.unattended(session)[1]

@@ -25,7 +25,6 @@ from app.api.deps import (
 )
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
-from app.api.stories import branch_of
 from app.api.teams import chat_rows
 from app.api.usage import over_budget
 from app.db.models import (
@@ -51,7 +50,6 @@ from app.db.models import (
     Question,
     Role,
     Run,
-    Story,
     ToolCall,
     Topic,
     WebRequest,
@@ -100,7 +98,6 @@ from app.shapes.serialize import (
 from app.shell.commands import rules_here, search_reason, web_rules_here
 from app.teams import candidates_chat
 from app.teams.roles import ALL_TOOLS, LEAD, tools_off
-from app.teams.team import quoted
 from app.todo import backlog, topics
 from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
@@ -166,11 +163,8 @@ def _listed(session: Session, *where) -> list[dict]:
         )
     )
     waits = backlog.waiting(session, tasks) | backlog.not_in(session, tasks)
-    # (A chat holds many: its mark is the one at work, else the first queued, else
-    # the latest it worked on - the last of each chat's in this order wins.)
-    tasks.sort(
-        key=lambda task: (task.status == "doing", task.place is not None, -(task.place or 0))
-    )
+    # (A chat holds many: its mark is one marked doing, a label - the last of each chat's wins.)
+    tasks.sort(key=lambda task: task.status == "doing")
     of = {
         task.conversation_id: {"id": task.id, "status": task.status, "waiting": task.id in waits}
         for task in tasks
@@ -677,7 +671,7 @@ def _forget_files(request: Request, session: Session, ids: list[str], kept: list
 
 def _kept_from_deleting(session: Session, conversation: Conversation) -> str | None:
     """Why a conversation is not deleted (not archived, a turn at work, changes still to take
-    in, Away jobs running, an open story's branch), or None."""
+    in, Away jobs running), or None."""
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
@@ -693,21 +687,6 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
         .limit(1)
     ):
         return "its jobs are being worked on while you're away: stop it first"
-    return _story_branch_here(session, conversation)
-
-
-def _story_branch_here(session: Session, conversation: Conversation) -> str | None:
-    """Why a chat holding an open story's branch is not deleted - its turns' records say
-    where the story's work is (`stories.branch_lead`), which Close the story goes on from."""
-    for story in session.scalars(
-        select(Story).where(Story.project_id == conversation.project_id, Story.closed_at.is_(None))
-    ):
-        found = branch_of(session, story.id)
-        if found is not None and found[0].conversation_id == conversation.id:
-            return (
-                f"it holds the work of the story {quoted(story.title)} on its branch {found[1]}: "
-                "close the story, or delete it, first"
-            )
     return None
 
 
@@ -728,11 +707,9 @@ def _copy_waits(session: Session, runs) -> bool:
 
 
 def _delete_for_good(session: Session, ids: list[str]) -> None:
-    # (A To-do task waiting in their queue, or due its fix round there, is back on To-do.)
-    """Delete the conversations and everything that hangs off them; a To-do task in their
-    queue goes back on To-do, and what points at them by id alone is kept, pointing nowhere."""
+    """Delete the conversations and everything that hangs off them; a To-do task worked on in
+    them is todo again, and what points at them by id alone is kept, pointing nowhere."""
     for task in session.scalars(select(BacklogTask).where(BacklogTask.conversation_id.in_(ids))):
-        backlog.set_flow(task, place=None, fix=None, held=None)
         if task.status == "doing" and task.away_run_id is None:
             task.status = "todo"
     runs = select(Run.id).where(Run.conversation_id.in_(ids))
@@ -1100,27 +1077,15 @@ def queue_or_start(session: Session, run: Run) -> None:
         run.status, run.started_at = "running", now()
 
 
-def _back(request: Request, session: Session, project: Project | None, own: bool) -> bool:
+def _back(request: Request, session: Session, project: Project | None, own: bool) -> None:
     """Away: a message of the user's own (from the app's own page, `own`: not an agent's
-    command) ends the project's Away, its summary in the chat they went away from. Whether it
-    did."""
-    if project is None or not own:
-        return False
-    if (said := away.back(session, project.id)) is None:
-        return False
+    command) ends the project's Away, its summary in the chat they went away from."""
+    if project is None or not own or (said := away.back(session, project.id)) is None:
+        return
     request.app.state.bus.emit(said.conversation_id, None, "message.created", message_out(said))
     announce(
         request.app.state.session_factory, request.app.state.bus, project.id, "backlog.changed"
     )
-    return True
-
-
-def _queues_go_on(request: Request, session: Session, project_id: str | None, back: bool) -> None:
-    """Back from Away (`_back`): the chats' To-do queues, which waited while the user was away,
-    go on - after the user's message has its turn, which goes first in its chat."""
-    if back and project_id is not None:
-        state = request.app.state
-        backlog.go_on(session, project_id, state.bus, state.runner.start)
 
 
 def _users_own_message(
@@ -1351,7 +1316,7 @@ async def post_message(
         )
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
-    back = _back(request, session, project, own)  # (a message refused above ends nothing)
+    _back(request, session, project, own)  # (a message refused above ends nothing)
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
     _users_own_message(project, conversation, run, content, own)
@@ -1376,5 +1341,4 @@ async def post_message(
         request.app.state.runner.word_came(into, message.id, content, spoken)
     elif run.status == "running":
         request.app.state.runner.start(run.id)
-    _queues_go_on(request, session, conversation.project_id, back)
     return {"message": message_payload, "run": run_payload, "queued_why": why or None}

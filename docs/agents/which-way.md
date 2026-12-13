@@ -15,7 +15,7 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command (with none, in an Evolve, by the built-in Judge) and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change; in a recipe KOLONİ's Reviewer looks, before the pick, at the one KOLONİ would pick; the best of the rest goes on - at Full auto by itself only where a score or the Judge's two readings pick one with no flag and the Reviewer said MERGE (or no look was due), else on a card | each candidate in each round, plus the measure runs, Judge requests and the Reviewer's looks |
 | the same message tried several ways, from the chat | **Candidates** (`/candidates`, `/evolve`, or More) | the Orchestrator picks the role and has 2 to 5 of it try your message, each in its own copy, and the best that passes KOLONİ's gate goes on | each candidate's work |
 | several jobs done while you are away | **☾ Away** | your To-do tasks run one at a time, each in its own copy, and you decide when you're back what comes in | each job, within the spend limit you set, if any |
-| a list of tasks worked through in order | **To-do** | ticked tasks wait in a chat's queue and run there one by one, each story in a topic of its own | each task's turn |
+| a list of tasks worked through in order | **To-do** | a list you and the Orchestrator both edit; you tell it which tasks to work on, nothing starts by itself | each task's turn |
 
 ## Examples
 

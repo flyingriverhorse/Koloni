@@ -572,48 +572,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/backlog/{task_id}/fix": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fix It
-         * @description Fix it, on a stuck task's card: one more fix round in its chat, in its topic, on why it
-         *     is stuck - a turn the user pays for, by their click (`backlog.fix_again`). 409 with why
-         *     where it is not stuck in a chat.
-         */
-        post: operations["fix_it_api_backlog__task_id__fix_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backlog/{task_id}/queue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Unqueue
-         * @description Out of its chat's queue, back on To-do (the queue's Remove); 409 where it waits in none.
-         */
-        delete: operations["unqueue_api_backlog__task_id__queue_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/backlog/{task_id}/seen": {
         parameters: {
             query?: never;
@@ -1846,9 +1804,9 @@ export interface paths {
         put?: never;
         /**
          * Resume
-         * @description What was held goes on: each backlog that works itself with its next task, each night
-         *     with its next job. What was stopped stays stopped, and the answer says so (`stays_stopped`,
-         *     read before the hold that lists them goes).
+         * @description What was held goes on: each night with its next job, and a report that waited wakes its
+         *     answer. What was stopped stays stopped, and the answer says so (`stays_stopped`, read before
+         *     the hold that lists them goes).
          */
         post: operations["resume_api_hold_resume_post"];
         delete?: never;
@@ -2922,30 +2880,6 @@ export interface paths {
          *     404 for an unknown project.
          */
         post: operations["add_task_api_projects__project_id__backlog_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/backlog/do-in-chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Do In Chat
-         * @description Do in chat: the ticked tasks wait in a chat's queue - this one, or a new chat of the
-         *     project named by the first of them - and run there one by one, each story in a topic of its
-         *     own (`backlog.queue_in_chat`, `backlog.go_on`). Checked here as they stand now, not as the
-         *     page saw them: all of them or none (422 with why); an unknown chat is 404. Not over the
-         *     month's budget (409), as a message is not.
-         */
-        post: operations["do_in_chat_api_projects__project_id__backlog_do_in_chat_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5394,8 +5328,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Story
-         * @description Delete a story; its tasks stay, with no story. Its git branch is not deleted with it: the
-         *     chat it is in is told, for git to merge or drop.
+         * @description Delete a story; its tasks stay, with no story.
          */
         delete: operations["delete_story_api_stories__story_id__delete"];
         options?: never;
@@ -5404,10 +5337,8 @@ export interface paths {
          * Change Story
          * @description Change a story: its title, goal (null takes it out of its goal), position, or close and
          *     reopen it. 422 for a title nobody can see or one another story of the project has, or
-         *     another project's goal. A story is closed only once each of its tasks is done (409); where
-         *     its work waits on a git branch, closing it starts a turn in that branch's chat that merges
-         *     the branch or opens a pull request (409 while that chat is at work), and the story is done
-         *     once that went in.
+         *     another project's goal. A story is closed only once each of its tasks is done (409): a change
+         *     of its state, no more (work an earlier version left on a story's branch stays in git).
          */
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
@@ -6588,28 +6519,6 @@ export interface components {
             what: string;
         };
         /**
-         * BacklogDoIn
-         * @description Do in chat: the ticked tasks, for the queue of this chat - or of a new one (None).
-         */
-        BacklogDoIn: {
-            /** Conversation Id */
-            conversation_id?: string | null;
-            /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
-            /** Task Ids */
-            task_ids: string[];
-        };
-        /**
-         * BacklogDoOut
-         * @description The chat the tasks wait in, and the ids queued there, in their order.
-         */
-        BacklogDoOut: {
-            /** Conversation Id */
-            conversation_id: string;
-            /** Queued */
-            queued: string[];
-        };
-        /**
          * BacklogDoneOut
          * @description An agent's done of a task (change_task): its evidence (its words, never checked), and who.
          */
@@ -6656,14 +6565,6 @@ export interface components {
             provider_id?: string | null;
             /** Why */
             why: string | null;
-        };
-        /**
-         * BacklogFixIn
-         * @description Fix it on a stuck task's card, in its chat.
-         */
-        BacklogFixIn: {
-            /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * BacklogPoOut
@@ -6771,8 +6672,6 @@ export interface components {
             pending: {
                 [key: string]: unknown;
             } | null;
-            /** Place */
-            place?: number | null;
             po?: components["schemas"]["BacklogPoOut"] | null;
             /** Position */
             position: number;
@@ -6794,8 +6693,6 @@ export interface components {
             story_id?: string | null;
             /** Story Title */
             story_title?: string | null;
-            /** Stuck */
-            stuck?: string | null;
             /** Title */
             title: string;
             /**
@@ -9077,13 +8974,10 @@ export interface components {
         /**
          * HoldOut
          * @description Stop everything (`app.api.hold`): whether it holds, since when, how many turns of every
-         *     chat have not ended, and what a hold holds (the projects with To-do tasks
-         *     waiting in a chat's queue - `backlogs` - and the projects' nights while the user is away) -
+         *     chat have not ended, and what a hold holds (the projects' nights while the user is away) -
          *     and, while it holds, the turns it stopped.
          */
         HoldOut: {
-            /** Backlogs */
-            backlogs: string[];
             /** Held */
             held: boolean;
             /** Nights */
@@ -14536,70 +14430,6 @@ export interface operations {
             };
         };
     };
-    fix_it_api_backlog__task_id__fix_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["BacklogFixIn"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BacklogTaskOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unqueue_api_backlog__task_id__queue_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     seen_api_backlog__task_id__seen_post: {
         parameters: {
             query?: never;
@@ -18493,41 +18323,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BacklogTaskOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    do_in_chat_api_projects__project_id__backlog_do_in_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BacklogDoIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BacklogDoOut"];
                 };
             };
             /** @description Validation Error */

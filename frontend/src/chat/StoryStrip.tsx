@@ -5,12 +5,11 @@ import { type ChatTab, useApp } from '../state/store'
 import { type Strip, stripOf } from './strip'
 
 /**
- * One line over the chat while a story of To-do works in it (0.1.8): "Story · {title} · {i} / {n} · next: {title} ·
- * 📓 notes" - the next part only while one of its tasks waits in the chat's queue, the notebook's only while it has a
- * note; 📓 opens the notebook, closed until then. In a narrow chat (base.css `story-strip`) only its title and place.
+ * One line over the chat while a story of To-do works in it (0.1.8): "Story · {title} · {i} / {n} · 📓 notes" - the
+ * notebook's part only while it has a note; 📓 opens the notebook, closed until then. In a narrow chat (base.css `story-strip`) only its title and place.
  */
 export function StoryStrip({ strip }: { strip: Strip }) {
-  const { story, at, of, next } = strip
+  const { story, at, of } = strip
   return (
     <div role="region" aria-label="Story" className="story-strip">
       <span className="kicker">Story</span>
@@ -20,7 +19,6 @@ export function StoryStrip({ strip }: { strip: Strip }) {
         {' · '}
         {at} / {of}
       </span>
-      {next && <span className="story-strip-wide story-strip-next">{` · next: ${next.title}`}</span>}
       {story.notes.length > 0 && (
         <span className="story-strip-wide">
           {' · '}

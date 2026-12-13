@@ -162,10 +162,6 @@ def test_nothing_starts_before_go_away_and_go_away_works_the_to_do_in_copies(
     assert started["status"] == "running" and started["kept_out"] == ["secret"]
     assert [job["title"] for job in started["jobs"]] == ["one", "two"]
     assert started["money"] is None and started["until"] is None  # (no limits of their own)
-    # a job of the night is no task to give to a chat meanwhile
-    ids = [job["task_id"] for job in started["jobs"]]
-    given = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": ids[:1]})
-    assert given.status_code == 422
     done = ended(client, pid)
     assert done["why"] is None and done["counts"] == {
         "done": 2,
@@ -622,14 +618,12 @@ def test_a_model_that_still_calls_offer_away_is_told_there_is_no_such_tool(
 
 
 @pytest.mark.no_po  # (the fast model's answers are the views, in order)
-def test_each_job_is_assessed_on_its_copys_changes_and_the_report_follows_take_in(
-    team, wait_run, project_dir
-):  # noqa: F811
-    # B-123 (live): a copy job's view said it "worked directly in the project folder... no file change is
-    # on record"; the job allowed in the morning had no view; after Take in its row said "nothing changed".
+def test_a_jobs_report_follows_take_in(team, wait_run, project_dir):  # noqa: F811
+    # B-123 (live): after Take in its row said "nothing changed". (The fast model's view of each job at its
+    # end went in 0.1.14.)
     from tests.test_tier_scenarios import tiered
 
-    client, _default, fast = team(
+    client, _default, _fast = team(
         [
             to_do(),
             text("on your To-do"),
@@ -639,7 +633,7 @@ def test_each_job_is_assessed_on_its_copys_changes_and_the_report_follows_take_i
             text("two done"),
             text("one done"),
         ],
-        [text("Two looks met."), text("One looks met.")],
+        [],
     )
     tiered(team, client)
     client.headers.update(ORIGIN)
@@ -656,13 +650,7 @@ def test_each_job_is_assessed_on_its_copys_changes_and_the_report_follows_take_i
     go_away(client, cid, kept_out=PLAN["kept_out"])
     done = ended(client, pid)
     one, two = done["jobs"]
-    given = fast.calls[0][1]["content"]
-    assert "+print('hello')" in given and "its own copy of the project" in given
-    assert "No change of a file is on record" not in given
-    # the job that waited, allowed in the morning, is assessed too
-    ((ask),) = one["asks"]
-    client.post(f"/api/web-requests/{ask['id']}/reject")
-    until(lambda: night(client, pid)["jobs"][0]["assessment"] == "One looks met.")
+    assert one["assessment"] is None and two["assessment"] is None  # (no view written by KOLONİ)
     # Take in: its row says what went in, and nothing is left in its copy
     (kept,) = two["kept"]
     assert client.post(f"/api/merges/{kept}/approve").status_code == 200
@@ -819,8 +807,6 @@ def test_a_task_away_never_started_is_the_to_do_lists_again(make_client, wait_ru
     done = ended(client, pid)
     assert done["why"] and done["counts"]["not_started"] == 1
     assert [(job["task_id"], job["state"]) for job in done["jobs"]] == [(one, "next")]
-    started = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [one]})
-    assert started.status_code == 200, started.text
 
 
 # --- ☾ Away: Go away from the chat ------------------------------------------------------------

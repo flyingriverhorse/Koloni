@@ -576,7 +576,7 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, project_dir)
         f"/api/projects/{pid}/backlog", json={"title": "start over"}, headers=OWN
     ).json()["id"]
     client.headers.update(OWN)
-    assert do_in_chat(client, pid, [task_id], cid).status_code == 200
+    do_in_chat(client, pid, [task_id], cid)
     asked = card(client, cid)
     ended(client, cid, 1)
     assert asked["danger"] == "Deletes files or disks." and asked["judged"] is None
