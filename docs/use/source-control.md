@@ -286,7 +286,8 @@ reached through a link out of the project is not staged at all.
 
 Every agent the Orchestrator opens in a chat you write to works on a `koloni/…` branch of its own, in a
 worktree; its work waits on a card until it is merged ([Working copies](workspace.md#working-copies)).
-To take back work that was merged, revert its commit - Undo turn does not. Where git can hold no branch
+To take back work that was merged, revert its commit: ask the Orchestrator, whose git tool's
+`revert` does it, or run `git revert` yourself. Where git can hold no branch
 (no repository, no commit yet, a detached HEAD, a subfolder, a merge under way) the agent works in the
 project itself, and its changes are in your folder as it writes them.
 
@@ -299,7 +300,8 @@ project itself, and its changes are in your folder as it writes them.
 ## The Orchestrator's git tool
 
 In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
-one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `branch`
+one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `revert`
+(one new commit that takes a commit of the branch's history out again), `branch`
 (switch to a branch, or make one
 where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`,
 `stash` (save, list, apply, pop, drop)
@@ -313,10 +315,18 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `revert`, `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
-A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+
+`revert` (since 0.1.14, when Undo turn went) is `git revert --no-edit <commit>`: one new commit,
+as you, that takes the commit's changes out - with none of your hooks, no signing and no merge driver.
+It is refused, saying why, for a commit that is not in the branch's history (or a merge commit),
+while something is staged, while a merge, a rebase or a revert is under way, and where you have
+uncommitted changes in a file the commit touches - your own work is never written over. Where the
+commit does not revert cleanly, KOLONİ takes its own revert back at once (`git revert --abort`) and the
+Orchestrator is told "does not revert cleanly: form.py"; nothing is left half done.
 
 `status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
 says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a

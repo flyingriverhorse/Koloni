@@ -83,8 +83,8 @@ change until then. An agent you stop, an answer you stop while it works, an agen
 one at work as KOLONİ closes leave the work committed on its branch and on that card too; a worktree
 that still holds what is not committed (a secret's file KOLONİ held back) stays behind its card, never
 removed unseen.
-Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. **Undo turn**
-does not take merged work back out; the git tool reverts its commit.
+Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
+work back out, ask it too: the git tool reverts its commit.
 
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
 (a detached HEAD), is a subfolder of a repository, has a merge or rebase under way, or is too big - the
@@ -290,7 +290,7 @@ local branch, and a `git log -p` of it shows it to the model - you see the comma
 branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
 not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
 worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not
-show: the card says so, and the next **Discard** deletes what it shows; **Undo turn** of the turn it was made in does the same, and names the branch.
+show: the card says so, and the next **Discard** deletes what it shows.
 
 The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else

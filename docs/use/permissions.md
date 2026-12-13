@@ -515,8 +515,9 @@ get a card, at any level. You decide once, when their work comes back:
   brought in (where one cannot be written, the Orchestrator is told which went in and which
   waits). A team's branch waits the same way, on its card, and holds nothing open: `take_in`
   merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card-0114));
-  a pull request is only ever your click. **Undo turn** of the turn the work was made in takes it
-  out - and discards the work still waiting from that turn. Work stopped before its own tests ran
+  a pull request is only ever your click. Work merged is one commit: the git tool's `revert` of that
+  commit takes it out (ask the Orchestrator to take it back); work still waiting is discarded from its
+  card. Work stopped before its own tests ran
   says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
   for it: an agent KOLONİ opens by itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
@@ -530,7 +531,9 @@ The Orchestrator's own tools beside its agents - `agents_at_work`, `update_plan`
 `ask_advisor`, `note_decision` - ask no card at any level: they change nothing in
 the project. `ask_advisor` sends what it asks, masked, to your Advisor model (by default on another
 provider than the Orchestrator's). Its `git` tool is held as a command is - its `status` and
-`pr_comments` only read (the second with your own `gh`), its other actions go by your level; see
+`pr_comments` only read (the second with your own `gh`), its other actions go by your level - its
+`revert` (one new commit that takes a commit out, as you, none of your hooks) is gated as its `commit`
+is: a card at Ask and Auto-edit, done at Full auto unless a filter of yours would run; see
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 Its `try_changes_together` changes nothing in the project either, but runs the project's own test
