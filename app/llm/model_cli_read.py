@@ -45,21 +45,37 @@ class ClaudeRead(_Reads, ClaudeSearch):
     tool_result not an error, and the answer in the result."""
 
     TOOL = "WebFetch"
+    # How its WebFetch's result begins where the address redirects to another host: nothing fetched.
+    # shortcut: its own words as Claude Code writes them, not seen in a stream of KOLONİ's (the live
+    # try of 13 Dec read the model's answer, not the tool_result); measure it on the next live run.
+    REDIRECTED = "REDIRECT DETECTED"
 
     def _reads(self, stdout: str, url: str) -> tuple[bool, bool]:
         asked, answered, strayed = set(), set(), False
         for event in _events(stdout):
             content = _dict(event.get("message")).get("content")
             for block in content if isinstance(content, list) else []:
-                kind = (event.get("type"), _dict(block).get("type"))
-                if kind == ("assistant", "tool_use"):
-                    # Any tool but its fetch of that address, said in the stream, is something else.
-                    fetched = _dict(block.get("input")).get("url")
-                    strayed = strayed or (block.get("name"), fetched) != (self.TOOL, url)
-                    asked.add(block.get("id"))
-                elif kind == ("user", "tool_result") and not block.get("is_error"):
-                    answered.add(block.get("tool_use_id"))
+                said = _dict(block)
+                kind = (event.get("type"), said.get("type"))
+                if event.get("type") == "assistant" and str(kind[1]).endswith("tool_use"):
+                    # Anything but its fetch of that address - a server tool too - is a stray.
+                    fetched = _dict(said.get("input")).get("url")
+                    strayed = strayed or (kind[1], said.get("name"), fetched) != (
+                        "tool_use",
+                        self.TOOL,
+                        url,
+                    )
+                    asked.add(said.get("id"))
+                elif kind == ("user", "tool_result") and not self._failed(said):
+                    answered.add(said.get("tool_use_id"))
         return bool(asked & answered), strayed
+
+    def _failed(self, told: dict) -> bool:
+        """Whether its fetch's result says it got no page: an error, or a redirect elsewhere."""
+        text = told.get("content")
+        if isinstance(text, list):  # (a result given as blocks)
+            text = "".join(str(_dict(one).get("text") or "") for one in text)
+        return bool(told.get("is_error")) or str(text or "").lstrip().startswith(self.REDIRECTED)
 
 
 class CodexRead(_Reads, CodexSearch):
@@ -76,16 +92,19 @@ class CodexRead(_Reads, CodexSearch):
         for event in _events(stdout):
             item = _dict(event.get("item"))
             what = item.get("type")
-            if event.get("type") not in ("item.started", "item.completed") or what in self.SAYS:
+            if not str(event.get("type")).startswith("item.") or what in self.SAYS:
                 continue
             if what != "web_search":
-                strayed = True  # (a command, a file change, an MCP tool: stopped as it starts)
+                strayed = True  # (a command, a file change, an MCP tool: as it starts or updates)
             elif event.get("type") == "item.completed":
                 # shortcut: the address read where the Responses API puts it (action.url); measure
                 # where Codex's own item has it if a real read is seen not to count.
                 action = _dict(item.get("action"))
-                if (action.get("type"), action.get("url")) == ("open_page", url):
-                    read = True
-                else:
+                if (action.get("type"), action.get("url")) != ("open_page", url):
                     strayed = True  # a search, another page, a find in a page
+                # shortcut: a failed open as the Responses API marks one (`status`), not seen in
+                # Codex's stream (live, 13 Dec 2026, only its answer said so): measure what it
+                # carries; till then the result's head tells the agent what to do.
+                elif item.get("status") in (None, "completed"):
+                    read = True
         return read, strayed

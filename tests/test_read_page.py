@@ -277,3 +277,63 @@ def test_read_page_switches_off_with_web_requests(client):
     assert shown.status_code == 200 and "read_page" not in {t["name"] for t in shown.json()}
     with factory() as session:
         assert {"http_request", "read_page"} <= tools_off(session)
+
+
+# --- what the stream shows, by hand (review of 13 Dec 2026) --------------------------------
+
+
+def _stream(*events) -> str:
+    return "".join(json.dumps(event) + "\n" for event in events)
+
+
+def _claude(*blocks, result="a reading", failed=False):
+    use = {"type": "tool_use", "id": "t1", "name": "WebFetch", "input": {"url": URL, "prompt": "p"}}
+    told = {"type": "tool_result", "tool_use_id": "t1", "is_error": failed, "content": result}
+    return [
+        {"type": "assistant", "message": {"content": [use, *blocks]}},
+        {"type": "user", "message": {"content": [told]}},
+    ]
+
+
+def _codex(*events, status=None):
+    item = {"type": "web_search", "action": {"type": "open_page", "url": URL}}
+    return [
+        {"type": "item.completed", "item": {**item, **({"status": status} if status else {})}},
+        *events,
+    ]
+
+
+def test_claude_s_server_tool_is_a_stray():
+    reader = ClaudeRead()
+    assert reader._reads(_stream(*_claude()), URL) == (True, False)
+    other = {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "q"}}
+    assert reader._reads(_stream(*_claude(other)), URL)[1] is True
+
+
+def test_codex_s_command_seen_only_as_it_updates_is_a_stray():
+    reader = CodexRead()
+    assert reader._reads(_stream(*_codex()), URL) == (True, False)
+    ran = {"type": "item.updated", "item": {"type": "command_execution", "command": "cat .env"}}
+    assert reader._reads(_stream(*_codex(ran)), URL)[1] is True
+
+
+@pytest.mark.parametrize(
+    "stream",
+    [
+        _claude(failed=True),
+        # Claude Code's WebFetch, told a redirect to another host, says so and fetches nothing.
+        _claude(result="REDIRECT DETECTED: The URL redirects to a different host."),
+        _codex(status="failed"),
+    ],
+)
+def test_a_read_the_stream_shows_failed_is_no_read(stream):
+    reader = (ClaudeRead if stream[0]["type"] == "assistant" else CodexRead)()
+    assert reader._reads(_stream(*stream), URL)[0] is False
+
+
+@pytest.mark.anyio
+async def test_a_cli_s_reading_says_what_to_do_where_it_could_not_open_the_page(monkeypatch):
+    Readers(monkeypatch, said="I could not access the page.")
+    Net(monkeypatch)
+    head = (await app.toolbox.web.read_page(URL, "q")).split("\n")[0]
+    assert "if it says it could not open the page, call http_request for it" in head
