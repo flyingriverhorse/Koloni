@@ -19,7 +19,7 @@ from tests.test_recipe_run_scenarios import (
     own_test,
     row,
 )
-from tests.test_spawn import begin, spawn, step
+from tests.test_spawn import begin, call, spawn, step
 
 READY = "Ready for you"
 
@@ -252,3 +252,25 @@ def test_a_recipe_of_a_team_with_no_lead_is_refused_with_open_it_on_the_agents_p
     (refused,) = by_call(snap)
     assert refused[0] == "failed" and NO_LEAD.format(team="Web app") in refused[1], refused
     assert not (project_dir / "a.py").exists()
+
+
+def test_a_lead_opened_with_spawn_agents_default_runs_its_recipe_to_its_end(
+    make_client, wait_run, project_dir
+):
+    # As a model opens it - `background` left out (`tests/fakes.waited`: None is the default) -
+    # the lead of a recipe is still waited for: its row reaches Ready for you, not stopped at the
+    # answer's end.
+    opened = {"role": "Web app lead", "task": "the user's message", "background": None}
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", opened, "l1")), text("its lead reports")],
+            "Web app lead": [spawn("Coder", "build a.py", "c1"), text("at its end")],
+            "Coder": [step(write("a.py", "a\n")), text("built")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+
+    snap = take_in(client, wait_run, cid, run_id)
+    assert row(snap)["status"] == "in", row(snap)
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "a\n"

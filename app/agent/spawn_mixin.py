@@ -718,17 +718,21 @@ class SpawnMixin:
     def _to_its_lead(self: "AgentRunner", session, ctx: Ctx, role: Role) -> str | None:
         """A role the user's message names, of a chat team with a lead, is handed to that lead
         where the message's names pass for nobody (`_names_past`): what the Orchestrator is told,
-        refused it (`NAMED_TO_LEAD`). In a chat of one team whose recipe its lead runs, any role
-        but that lead is handed to it (`STEP_TO_LEAD`). None: not the Orchestrator, or no such
-        role."""
+        refused it (`NAMED_TO_LEAD`). In a chat of one team whose recipe its lead runs, a role
+        the door shuts is handed to it (`STEP_TO_LEAD`) - not one refused for another reason (its
+        tier). None: not the Orchestrator, or no such role."""
         rows = [] if ctx.depth else self._rows(session, ctx.cid)
-        if len(rows) == 1 and (lead := rows[0][2]) and lead.id != role.id:
+        if (
+            len(rows) == 1
+            and rows[0][2]
+            and closed(role, self._door(session, ctx), self._names_past(session, ctx))
+        ):
             found = self._recipe_of(session, rows[0][0], rows[0][1])
             return STEP_TO_LEAD.format(
                 role=role.name,
                 team=rows[0][1].name,
                 recipe=found[0] if found else "own",
-                lead=lead.name,
+                lead=rows[0][2].name,
             )
         if (
             ctx.depth
