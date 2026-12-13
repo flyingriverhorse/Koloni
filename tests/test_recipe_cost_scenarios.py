@@ -37,7 +37,10 @@ from tests.test_recipe_proof_scenarios import (
 from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, own_test, row
 from tests.test_recipes_scenarios import SMALL, graph, listed
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, opens, spawn, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+BACKEND, WEB = "Backend / API lead", "Web app lead"  # (they run their teams' recipes: T1)
 
 # Each ready recipe's (least, most), from the migrated drawings - a team's experts step one.
 COUNTS = {
@@ -140,14 +143,16 @@ def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_
     # would find no script)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])
     client, model = make_client(
-        {"Lead": THIN, "Debugger": list(REPRODUCES), "Coder": fixed()}, executor=executor
+        {"Lead": opens(BACKEND), BACKEND: THIN, "Debugger": list(REPRODUCES), "Coder": fixed()},
+        executor=executor,
     )
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
-    assert len(snap["agents"]) == 3, by_call(snap)  # (the Lead and its two: no helper)
-    assert len(model.calls_of["Lead"]) == 3  # (two spawn_agent calls, then the answer)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
+    assert len(snap["agents"]) == 4, by_call(snap)  # (the Lead, its team's lead and its two)
+    assert len(model.calls_of[BACKEND]) == 3  # (two spawn_agent calls, then the answer)
+    assert len(model.calls_of["Lead"]) == 2  # (it opens the lead, then answers)
     rows = texts(snap)
     assert rows[0] == f"Tests passed: {PYTEST} - 4 passed", rows
     assert review_mixin.SMALL.format(lines=3, files=2) in rows, rows
@@ -155,6 +160,7 @@ def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R6 - KOLONİ's fix round)
 def test_koloni_s_fix_round_goes_back_to_fix_it_not_to_reproduce_it(
     make_client, wait_run, project_dir
 ):
@@ -256,6 +262,7 @@ def test_integration_s_fix_round_goes_back_to_its_plan(make_client):
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R5 - KOLONİ's review)
 def test_a_bugfix_with_its_own_test_and_review_steps_gets_no_review_of_kolonis(
     make_client, wait_run, project_dir
 ):
@@ -276,6 +283,7 @@ def test_a_bugfix_with_its_own_test_and_review_steps_gets_no_review_of_kolonis(
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
 def test_the_users_ask_for_changes_goes_back_to_fix_it(make_client, wait_run, project_dir):
     # (At Auto-edit: the Debugger's run is asked first, R4; the project's own test command runs
     # unasked at every level.)
@@ -315,6 +323,9 @@ BIG2 = "".join(f"y{i} = {i}\n" for i in range(90))
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures(
+    "orchestrator_runs_row"
+)  # (T2 deletes it: R5 - KOLONİ's reviewer at the end)
 def test_a_big_fix_through_bugfix_gets_one_kolonis_reviewer_and_goes_in(make_client, project_dir):
     from tests.test_proof_review_scenarios import MERGE, reviewers
     from tests.test_recipe_review_once_scenarios import ended
@@ -339,6 +350,7 @@ def test_a_big_fix_through_bugfix_gets_one_kolonis_reviewer_and_goes_in(make_cli
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R5, R6 - the end gate's round)
 def test_a_hold_on_the_bugfix_goes_back_to_fix_it_and_its_fix_is_looked_at_once(
     make_client, project_dir
 ):
@@ -401,14 +413,19 @@ def test_a_steps_suggestions_reach_the_next_step_by_findings_from(
         text("done"),
     ]
     client, model = make_client(
-        {"Lead": lead, "Debugger": [*REPRODUCES[:2], text(said)], "Coder": fixed()},
+        {
+            "Lead": opens(BACKEND),
+            BACKEND: lead,
+            "Debugger": [*REPRODUCES[:2], text(said)],
+            "Coder": fixed(),
+        },
         # (and Take in's check of the Debugger's own test, tests/test_repro.py - 0.1.7)
         executor=ScriptedExecutor([REPRO, PASSED, PASSED]),
     )
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     first = model.calls_of["Coder"][0][1]["content"]
     assert "divides by x with no check for 0" in first, first[-600:]
     assert "the crash shows only with 0" in first and "README" not in first, first[-600:]
@@ -442,7 +459,8 @@ def test_a_steps_suggestions_reach_no_step_its_arrow_does_not_go_to(
     ]
     client, model = make_client(
         {
-            "Lead": lead,
+            "Lead": opens(BACKEND),
+            BACKEND: lead,
             "Reviewer": [text(said)],
             "Debugger": [text("reproduced")],
             "Coder": [text("fixed")],
@@ -526,7 +544,9 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
-            "Lead": feature_lead(),
+            # (the Ask me card is the Orchestrator's to answer at Full auto, its lead's call waiting)
+            "Lead": [*opens(WEB)[:1], feature_lead()[1], *opens(WEB)[1:]],
+            WEB: [one for at, one in enumerate(feature_lead()) if at != 1],
             "Spec writer": [text("the spec")],
             "Coder": built(),
             "UI designer": [text(LOOKED)],
@@ -537,9 +557,10 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert row(snap)["recipe"] == "Feature"
-    assert opened(snap) == ["Spec writer", "Coder", "UI designer"], by_call(snap)
-    assert len(snap["agents"]) == 4, by_call(snap)  # (the Lead and its three: no helper)
-    assert len(model.calls_of["Lead"]) == 5  # (three spawn_agent calls, Ask me, the answer)
+    assert opened(snap, 2) == ["Spec writer", "Coder", "UI designer"], by_call(snap)
+    assert len(snap["agents"]) == 5, by_call(snap)  # (the Lead, its team's lead, its three)
+    assert len(model.calls_of[WEB]) == 4  # (three spawn_agent calls, then the answer)
+    assert len(model.calls_of["Lead"]) == 3  # (it opens the lead, answers Ask me, then its own)
     rows = texts(snap)
     assert rows[0] == f"Tests passed: {PYTEST} - 4 passed", rows
     assert review_mixin.SMALL.format(lines=7, files=2) in rows, rows
@@ -547,6 +568,9 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures(
+    "orchestrator_runs_row"
+)  # (T2 deletes it: R5 - KOLONİ's reviewer at the end)
 def test_a_big_feature_still_gets_one_kolonis_reviewer(make_client, project_dir):
     # (The UI designer is none of KOLONİ's reviewers: its look keeps KOLONİ's from no change.)
     from tests.test_proof_review_scenarios import MERGE, reviewers
@@ -573,6 +597,7 @@ def test_a_big_feature_still_gets_one_kolonis_reviewer(make_client, project_dir)
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R6 - KOLONİ's fix round)
 def test_koloni_s_fix_round_sends_the_feature_back_to_build_it_and_its_ui_review_runs_again(
     make_client, wait_run, project_dir
 ):
@@ -660,6 +685,7 @@ def look_run(client, project_dir, mode="full_auto"):
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R6 - KOLONİ's fix round)
 def test_a_loop_run_out_gets_no_round_again_from_koloni_s_fix_round(
     make_client, wait_run, project_dir
 ):
@@ -695,6 +721,7 @@ def test_a_loop_run_out_gets_no_round_again_from_koloni_s_fix_round(
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R6 - Fix the findings)
 def test_a_last_reviews_findings_left_are_named_on_the_card_with_fix_the_findings(
     make_client, wait_run, project_dir
 ):
@@ -721,6 +748,7 @@ def test_a_last_reviews_findings_left_are_named_on_the_card_with_fix_the_finding
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R6 - KOLONİ's fix round)
 def test_upkeep_whose_fix_loop_ran_out_gets_no_fix_round_that_only_tests_again(
     make_client, wait_run, project_dir
 ):
@@ -784,6 +812,7 @@ def test_upkeep_whose_fix_loop_ran_out_gets_no_fix_round_that_only_tests_again(
 
 
 @pytest.mark.no_po
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R5, R6)
 def test_a_last_reviews_findings_are_no_failing_test_where_the_test_loop_ran_out(
     make_client, wait_run, project_dir
 ):
