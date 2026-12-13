@@ -376,9 +376,25 @@ YOU_STOPPED_BRANCH = (
 YOU_STOPPED_HERE = (
     "You stopped {name}. It worked in the project itself: what it wrote so far is in the project."
 )
+# ...one whose stop left nothing - no card: its branch or copy held no change (`_you_stopped`). Seen
+# live: a Coder that had only read was said "committed on its branch ... waits on its card".
+YOU_STOPPED_NOTHING = "You stopped {name}. It left no change: there is no work of it to take in."
+# ...one in the project itself, with no write on KOLONİ's record - which misses a command's.
+YOU_STOPPED_UNSEEN = (
+    "You stopped {name}. It worked in the project itself; KOLONİ's record shows no file written "
+    "by it."
+)
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
+# The Orchestrator's stop_agent, as the user's lines are chosen (`_you_stopped`).
 STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."
+)
+STOP_DONE_HERE = (
+    "Stopped {name}. It worked in the project itself: what it wrote so far is in the project."
+)
+STOP_DONE_NOTHING = "Stopped {name}. It left no change: there is no work of it to take in."
+STOP_DONE_UNSEEN = (
+    "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = (

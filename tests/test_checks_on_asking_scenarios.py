@@ -249,6 +249,31 @@ def test_run_checks_runs_no_reviewer(plain, make_client, wait_run, project_dir, 
 
 
 @pytest.mark.no_po
+@pytest.mark.parametrize("after", [True, False], ids=["looked after the change", "changed after"])
+def test_run_checks_names_the_orchestrators_reviewer_that_looked_after_the_last_change(
+    after, make_client, wait_run, project_dir
+):
+    """Seen live: "No review: run_checks runs none" beside a Security reviewer the Orchestrator
+    had opened, which reported - read as no review at all. The row names who looked after the
+    work's last change (an earlier run_checks' row replaced); what it found is not KOLONİ's to
+    judge. A look before the last change leaves the row as it was."""
+    spawn = step(call("spawn_agent", {"role": "Security reviewer", "task": "look at a.py"}, "s"))
+    change = write("a.py", "x = 1\n")
+    lead = [change, asked("k1"), spawn, asked("k2")] if after else [spawn, change, asked("k2")]
+    client, _model = make_client(
+        {"Lead": [*lead, text("done")], "Security reviewer": [text("Findings: none")]},
+        executor=ScriptedExecutor([PASS] * 2),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert reviewers(snap) == ["Security reviewer"]
+    review = [(r["state"], r["text"]) for r in checked(snap) if r["kind"] == "review"]
+    looked = checks_now.REVIEWED_ASKED.format(who="Security reviewer")
+    assert review == [("note", looked if after else checks_now.NO_REVIEW_ASKED)], review
+
+
+@pytest.mark.no_po
 def test_run_checks_after_the_ends_hold_reads_its_tests_alone(
     make_client, wait_run, project_dir, monkeypatch
 ):
