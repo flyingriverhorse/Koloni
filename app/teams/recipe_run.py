@@ -34,11 +34,11 @@ from app.shapes.schemas import (
 from app.teams.recipes import START
 
 RUNNING = "running"  # its step's roles are opened, or are to be
-# At an "in" end - or a loop's rounds over with findings left: waits for the user's word
-# (Ready for you).
+# Till 0.2.0, at an "in" end: waited for the user's word (Ready for you). An old row is read so
+# ("at its end, not taken in"); none is written now (T2).
 READY = "ready"
-DONE = "done"  # at a "report" end: nothing to take in
-IN = "in"  # the user took it in
+DONE = "done"  # at its end: its work on its lead's branch card, or nothing to take in
+IN = "in"  # its work was taken in (an old row: by the user, at Ready for you)
 FAILED = "failed"
 STOPPED = "stopped"
 INTERRUPTED = "interrupted"
@@ -46,8 +46,13 @@ INTERRUPTED = "interrupted"
 # shown - a run of its own begins over it (`begin`).
 WAITING = "waiting"
 # Its turn's agents still work on it.
-OPEN = (RUNNING, READY)
+OPEN = (RUNNING,)
 RESTARTED = "Interrupted by a server restart"
+# What its lead is told at its end (`advance`): the Orchestrator reads its report, then its branch.
+AT_END = (
+    "Report what each step found and which tests ran: your branch waits on one card, and the "
+    "Orchestrator reads your report and takes it in or sends it back"
+)
 BY_YOU = "Stopped by you"  # (the user reads it so; a model is told `told(why)`)
 FINISHED_BY_YOU = "finished by you at its {at} step: what was found so far is left to you"
 # Why a step that runs only if a problem was found (`when`) is passed: the strip's word - or,
@@ -147,7 +152,7 @@ def begin(graph: RecipeGraph, run_id: str, name: str, who: Slots) -> dict:
         "agents": [],
         "here": [],
         "unmet": {part: _skipped(graph, slots, part, NO_PROBLEM) for part in passed},
-        "status": RUNNING if end is None else READY if end.then == "in" else DONE,
+        "status": RUNNING if end is None else DONE,
         "why": None,
         "ended_ready": False,
     }
@@ -904,15 +909,15 @@ def fills_review(state: dict, role: str) -> bool:
 
 
 def not_checked(state: dict, why: str | None, entry: dict | None = None) -> None:
-    """Stop the run at Ready for you where the user declined a check's command.
-    Such a check checked nothing, and nothing a fixer could act on. Given `why` while the run is
-    at work, it sets the status to ready, `unchecked` and `why`, as a check that failed does at
-    Full auto (`unchecked` keeps Full auto from taking it in). At a step with the id "reproduce"
-    (`entry`'s) it is kept on the entry instead: its card asks first, its next step to come."""
+    """End the run where the user declined a check's command: such a check checked nothing, and
+    nothing a fixer could act on. Given `why` while the run is at work, it sets the status to
+    done, `unchecked` and `why`, as a check that failed does at Full auto - its lead's report and
+    its branch's card say so. At a step with the id "reproduce" (`entry`'s) it is kept on the
+    entry instead: its card asks first, its next step to come."""
     if why and entry is not None and entry["step"] == "reproduce":
         entry["unshown"] = why
     elif why and state["status"] == RUNNING:
-        state["status"], state["unchecked"], state["why"] = READY, True, why
+        state["status"], state["unchecked"], state["why"] = DONE, True, why
 
 
 def opened(state: dict, agent_id: str, role: str) -> dict:
@@ -1032,9 +1037,9 @@ def advance(state: dict) -> str:
     """Its part is done: move the run on, and return what its runner is told.
     It goes back along its loop where a review in it left findings and rounds are left, else on to
     the next part - or to its end. Findings left with no round to go back (or no loop) stop the run
-    before a next step, at Ready for you.
+    before a next step, at its end: its lead reports them, the Orchestrator decides.
     shortcut: rounds are counted for the run - a loop round an outer one does not give a
-    loop its rounds again (Ask for changes does: `back_to`)."""
+    loop its rounds again."""
     graph, at = graph_of(state), state["at"]
     # What a "first" group's stopped branches did or found counts for nothing.
     gone = lost(state)
@@ -1143,12 +1148,9 @@ def advance(state: dict) -> str:
     kept_why = "; ".join(filter(None, [state.get("unchecked") and state.get("why"), left_why]))
     if found and end is None and not fixes:
         # No round left (or no loop) with findings left - the work does not go on.
-        state["status"] = READY
+        state["status"] = DONE
         state["why"] = kept_why
-        return (
-            f"The recipe stops here: {left_why}. The user is asked what to do with "
-            "the work (Ready for you)."
-        )
+        return f"The recipe stops here: {left_why}. {AT_END}"
     state["done"] += [at, *passed]
     why = NOT_CHECKED if unchecked else NO_PROBLEM
     # One that ran in a round of this pass (its loop came back from it) is done, not
@@ -1198,25 +1200,12 @@ def advance(state: dict) -> str:
             + (f" - open {roles}" if roles else "")
             + f".{left}"
         )
-    # At a "report" end too, where a step that runs on a problem (Quality check's
-    # Debugger) did work: its fix is the user's to take in, not a copy kept at the turn's end.
-    # And where any step's agent changed a file (a Spec writer's docs/spec.md).
-    # shortcut: a fix that changed no file is asked about all the same.
-    ready = (
-        end.then == "in"
-        or state["changed"]
-        or any(roles and _if_found(graph, part) for part, roles in wrote.items())
-    )
-    state["status"] = READY if ready else DONE
-    if ready and found:
-        # (a last review's findings with no round left are said as above - its card names
-        # them and offers Fix the findings.)
+    # (Its work, where a step changed a file, waits on its lead's branch card - at a "report"
+    # end too: a Quality check's Debugger's fix, a Spec writer's docs/spec.md.)
+    state["status"] = DONE
+    if found:  # (a last review's findings with no round left: said in its why)
         state["why"] = kept_why
-    return (
-        "The recipe is at its end: the user is asked to take the work in."
-        if ready
-        else "The recipe is at its end: tell the user what was found."
-    ) + left
+    return f"The recipe is at its end. {AT_END}" + left
 
 
 def _anew(state: dict, other: bool) -> None:
@@ -1225,45 +1214,6 @@ def _anew(state: dict, other: bool) -> None:
     for part in [p for p in state.get("kept_best", {}) if other and p not in state["done"]]:
         state["kept_best"].pop(part)
         state.get("flat", {}).pop(part, None)
-
-
-def back_to(state: dict, anew: bool = True) -> str:
-    """Where Ask for changes sends a run back to: the name of that part (a step, a group or a fork).
-    It is the part its last loop goes back to, else its first - but past a first step with the id
-    "reproduce" that is done (the ready Bugfix's: its failing test showed the bug and stays - the
-    fix is what goes again), unless only its end is after it. Its loops have their rounds again
-    (`anew`): the user's word is a new start - and a step of candidates' kept best goes either
-    way: work changed as asked is not measured against work the user asked changes to. How many
-    times it was sent back is kept (`asked`): its runner's steps grow with it. KOLONİ's own fix
-    round sends a run back this way too, not `anew`: its loops keep the rounds they spent - a loop
-    run out leaves its findings to the user, not one more round of its reviews."""
-    graph, slots = graph_of(state), state["slots"]
-    if graph.loops:
-        back = part_of(graph, graph.loops[-1].to)
-    else:
-        back = _ahead(graph, slots, START)[1]
-        if back == "reproduce" and back in state["done"]:
-            after = _ahead(graph, slots, back)[1]
-            back = back if any(end.id == after for end in graph.ends) else after
-    if back in state["done"]:
-        state["done"] = state["done"][: state["done"].index(back)]
-    state.update(
-        status=RUNNING,
-        at=back,
-        here=[],
-        skipped=[],
-        why=state.get("why") if state.get("unchecked") else None,  # (still the user's to hear)
-        kept_best={},
-        flat={},
-        asked=state.get("asked", 0) + 1,
-    )
-    if anew:
-        state["rounds"] = {}
-    # (Sent back by a word, not along a loop: a turn that ends before the round says no loop's
-    # findings are left - `found_left`.)
-    state.pop("sent_back", None)
-    _reached(state)
-    return name_of(graph, back)
 
 
 def carried(old: dict | None, recipe: tuple[str, RecipeGraph] | None) -> dict:

@@ -349,13 +349,6 @@ NOT_WORK = frozenset(
     }
 )
 
-# A recipe's teams all work in its one copy, taken in at Ready for you - seen live: a
-# branch asked for one of them was never made, and the next lead was refused as if away.
-BRANCH_NOT_IN_RECIPE = (
-    "on_branch is not for a recipe's turn: a recipe's teams work in its one "
-    "copy, and the turn's work waits for the user's Take in at Ready for "
-    "you - leave on_branch out"
-)
 # To an agent told to go on that stopped on a branch, where it goes on in a copy
 # instead (`_branch_again`).
 NOT_ON_BRANCH_AGAIN = (

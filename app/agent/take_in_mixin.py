@@ -15,7 +15,8 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`); the
   record says the Orchestrator did it, which files it brought in, the words it quoted and its
   reason, and the turn's Checked row says so as after the user's own click.
-Recipe, To-do and story turns keep 0.1.13's way in until their slices."""
+A recipe's work is its team lead's branch, on one card (T2). To-do and story turns keep 0.1.13's
+way in until their slices."""
 
 import asyncio
 import contextlib
@@ -178,9 +179,8 @@ class TakeInMixin:
         (`Run.users_click`: the click is theirs, the plan's text the model's, so never their word)
         -, or an answer its work woke after it (`chain_of`) - whatever its provider - not a To-do
         task's or a story's, nor one on a branch of its own (`NOT_HERE`), nor a plan turn (it
-        changes nothing, and its candidates are waited for in its answer: `candidates_plans`); a
-        recipe's is held apart where it runs (`_recipe_copy`). Decided once a turn, as its tools
-        are first built."""
+        changes nothing, and its candidates are waited for in its answer: `candidates_plans`).
+        Decided once a turn, as its tools are first built."""
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         if not take_in_gates.ON or any(run_id in getattr(self, one) for one in NOT_HERE):
@@ -196,21 +196,23 @@ class TakeInMixin:
 
     def _gets_branch(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
-        6): one that may change things, opened by the Orchestrator of a turn that takes work in
-        itself (`_takes_in`: a plain chat answer of the user's or a woken one) - not a candidate's,
-        a recipe's, a job's or a story's turn's nor Fix it's (each still has a copy of its kind),
-        nor a CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer
-        whose commands only read (`_review_commands`: it runs where it reads, changing nothing)."""
+        6): one that may change things - or a team's lead, whatever its tools (T2): its helpers,
+        a recipe's steps' agents, write in its worktree -, opened by the Orchestrator of a turn
+        that takes work in itself (`_takes_in`: a plain chat answer of the user's or a woken one) -
+        not a candidate's, a job's or a story's turn's nor Fix it's (each still has a copy of its
+        kind), nor a CLI that works in the project itself (`only_in_project`: waited for), nor a
+        Reviewer whose commands only read (`_review_commands`: it runs where it reads)."""
+        lead = ctx.agent_id in self._leads
         return (
             ctx.depth == 1
             # shortcut: a part's agent keeps its part's copy; S2c starts it in its part of one.
             and not ctx.part
-            and can_change_things(ctx.tools)
+            and (lead or can_change_things(ctx.tools))
             and ctx.agent_id not in self._review_commands
             and not only_in_project(ctx.model, ctx.tools)
             and ctx.agent_id not in self._candidates
-            and ctx.agent_id not in self._in_recipe
-            and not any(ctx.run_id in held for held in (self._recipe_copy, self._resumed))
+            and (lead or ctx.agent_id not in self._in_recipe)
+            and ctx.run_id not in self._resumed
             and self._takes_in(ctx.run_id)
             and self._opened_by_lead(ctx)  # (not KOLONİ's own fix ladder's: 0.1.13's way in)
         )
@@ -257,13 +259,12 @@ class TakeInMixin:
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
-        work in (`_takes_in`), not a recipe's copy or one beside it, nor a candidate's, its copy of
-        the project itself - of an agent whose facts go to the one who can call take_in
-        (`_opened_by_lead`)."""
+        work in (`_takes_in`), not a candidate's, its copy of the project itself - of an agent
+        whose facts go to the one who can call take_in (`_opened_by_lead`): a recipe's lead's
+        branch too, one card a team."""
         return (
             bool(owner.depth)
             and self._takes_in(owner.run_id)
-            and owner.run_id not in self._recipe_copy
             and owner.agent_id not in self._candidates
             and owner.root is not None
             and _project_key(copy.project) == _project_key(owner.root)
@@ -988,11 +989,7 @@ class TakeInMixin:
     # --- the tool ---------------------------------------------------------------------
 
     def _take_in_here(self: "AgentRunner", ctx: Ctx) -> bool:
-        return (
-            ctx.root is not None
-            and self._takes_in(ctx.run_id)
-            and ctx.run_id not in self._recipe_copy
-        )
+        return ctx.root is not None and self._takes_in(ctx.run_id)
 
     def _take_in_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_lead_offered`'s part: take_in, where the turn takes work in (`_takes_in`)."""

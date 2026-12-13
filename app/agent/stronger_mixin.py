@@ -1,7 +1,8 @@
 """What a turn's end check holds back when its fix rounds leave the work failing - the turns that
-still run KOLONİ's end check and Fix rounds: a recipe's, and a redo that goes on in a kept copy (an
-approved plan's work no longer runs it, 0.1.14). Nothing repairs by itself (0.1.14): no stronger
-model is handed the work - the Orchestrator may open one itself. Failing work in a copy of the
+still run KOLONİ's end check and Fix rounds: a To-do task's, a story's, and a redo that goes on in a
+kept copy (an approved plan's work, a plain chat's and a recipe's no longer run it, 0.1.14).
+Nothing repairs by itself (0.1.14): no stronger model is handed the work - the Orchestrator may open
+one itself. Failing work in a copy of the
 turn's own is never taken in (`_held_back`, said in `_not_taken_row`): Take in anyway or Fix it
 (`held_fix`, `resume_on`, `_resume_held`). The change the user asked for is kept at every level: a
 request that the tests be left alone starts no round (`LEFT_ALONE`), and a round that undoes the
@@ -21,7 +22,6 @@ from app.checked.proof import Row
 from app.db.models import Agent, Merge, Message, Run, now
 from app.judge import injection
 from app.shapes.serialize import merge_out
-from app.teams import recipe_run
 from app.workspace import WorkspaceError, copies
 
 if TYPE_CHECKING:
@@ -61,7 +61,6 @@ UNDONE_KEPT = "a fix round put back what your request changed"
 NOT_LOOKED = "Not checked for an undo of your request: {why}"
 
 # Failing work is not taken in, at any level - its copy kept, said in Checked.
-RECIPE_FAILING = "the recipe's tests still fail after its fix rounds"
 TESTS_FAILING = "its tests still fail after its fix rounds"
 # ...where no round ran: the user asked that the tests be left alone.
 LEFT_ALONE_KEPT = "its tests fail, and you asked that they be left alone"
@@ -91,16 +90,6 @@ def held_said(why: str, held: "Proof | None") -> str:
     return why.removesuffix("," + AFTER_ROUNDS).removesuffix(AFTER_ROUNDS)
 
 
-NOT_TAKEN_TOLD = (
-    "\n\nNot taken in: {why}. The work stays in its copy, with no card at any "
-    "level: change it and KOLONİ checks it again at your answer's end; else the "
-    "user decides."
-)
-# A fix round of KOLONİ's checks at Ready for you, in the recipe - its roles fix it.
-FIX_IN_RECIPE = (
-    "\n\nKOLONİ's checks send the recipe back, as Ask for changes would: {back} Its "
-    "end runs them again before Ready for you."
-)
 NOT_TAKEN_KEPT = "not taken in: {why}"
 NOT_TAKEN_PLAIN = "Not taken in: {why}"
 ASK_DEFAULT = "Should the code change, or the test?"
@@ -194,7 +183,7 @@ class StrongerMixin:
         elif (
             held.left_failing
             and not (held.end_read or held.stopped)
-            and (held.rounds >= held.most or held.recipe_spent or held.halted == proof.NO_PROGRESS)
+            and (held.rounds >= held.most or held.halted == proof.NO_PROGRESS)
         ):
             held.end_read = True  # (the rounds spent, its tests still fail)
             if kept:  # (failing work in a copy of the turn's own is never taken in - kept)
@@ -235,9 +224,8 @@ class StrongerMixin:
     async def _on_hold(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
         """Hold back work in a copy of the turn's own that a look of KOLONİ's still holds after
         its fix rounds: it is never taken in by itself, at any level, but kept, as failing work is
-        ("Not taken in: on hold"; Take in anyway or Fix it). A later look's MERGE lets it go:
-        Ready for you asks now. Work taken in already (its
-        copy gone) is in the project: nothing to hold."""
+        ("Not taken in: on hold"; Take in anyway or Fix it). A later look's MERGE lets it go.
+        Work taken in already (its copy gone) is in the project: nothing to hold."""
         if self._copies.get(self._works_in(ctx) or "") is None:
             return
         if held.verdict == "HOLD" and not held.left_failing:
@@ -254,9 +242,7 @@ class StrongerMixin:
             if (kept := self._still_kept(held)) or unseen:
                 self._held_back[ctx.run_id] = kept or was
                 return
-            del self._held_back[ctx.run_id]  # (held at the end gate: never inside Ready for you)
-            self._mark_ready(ctx, held)
-            await self._ready_at_end(ctx)
+            del self._held_back[ctx.run_id]
 
     def held_fix(self: "AgentRunner", run_id: str, merge_id: str) -> str | None:
         """Why Fix it on this turn's "Not taken in" row cannot go on in its kept work; None: it
@@ -389,48 +375,6 @@ class StrongerMixin:
     def _tests_command(held: "Proof") -> str | None:
         """The pass's first test command (Fix it's), None where none ran."""
         return next((one["command"] for one in held.rows if one["kind"] == "tests"), None)
-
-    async def _not_yet_ready(self: "AgentRunner", ctx: Ctx, rows: list) -> str | None:
-        """Why Ready for you is not asked now: what the Orchestrator is told instead; None: it
-        is. KOLONİ's end checks run first, on the work where it is (the recipe's copy): a fix
-        round goes to the Orchestrator (its words, no card); work they left failing after the
-        rounds is never taken in nor carded. Asked: its Checked section
-        is said first, so the card comes after it. A fix round (one `_round_left` granted,
-        counted there alone: Fix rounds or until it passes; none once `held.halted`) sends the
-        rows back to work, as a wordless Ask for changes: at their end no role is opened, and
-        the Orchestrator may not write (it delegates), so the recipe's own roles fix it, in its
-        copy. Unlike the user's Ask for changes it gives their loops no rounds again: a review
-        whose loop ran out runs once more, its findings then the user's."""
-        rounds = was.rounds if (was := self._proofs.get(ctx.run_id)) else 0
-        if (said := await self._proof_left(ctx)) is not None:
-            fixing = (was := self._proofs.get(ctx.run_id)) is not None and was.rounds > rounds
-            back = self._rows_to(ctx, "Ask for changes", "", anew=False) if fixing else ""
-            return f"\n\n{said}" + (FIX_IN_RECIPE.format(back=back) if back else "")
-        if was := self._proofs.get(ctx.run_id):  # (not again at the end gate, `_proof_left`)
-            self._mark_ready(ctx, was)
-        if held := self._recipe_held(ctx, rows) or self._held_back.get(ctx.run_id):
-            self._held_back[ctx.run_id] = held
-            return NOT_TAKEN_TOLD.format(why=held_said(held, self._proofs.get(ctx.run_id)))
-        if ctx.run_id in self._proofs:
-            self._say_checked(ctx.cid, ctx.run_id, ctx.root is not None)
-        return None
-
-    def _recipe_held(self: "AgentRunner", ctx: Ctx, rows: list) -> str | None:
-        """Why a recipe's work is held back at Ready for you: its test-to-fix loop ran to its last
-        round and its newest test run on record failed - never taken in then, nor carded; None:
-        it may go in.
-        shortcut: a check that ran nothing still waits on its Ready for you card - never taken in
-        unasked either; fold it into this row if the card is felt."""
-        from app.agent import FINDINGS_LEFT  # (kept in `app.agent`; this module is imported first)
-
-        # (Stopped before a next step: a last review's findings, said at the end, are
-        # no failing test's.)
-        left = any(
-            (state.get("why") or "").startswith(FINDINGS_LEFT)
-            and state.get("at") not in {end.id for end in recipe_run.graph_of(state).ends}
-            for _team, state in rows
-        )
-        return RECIPE_FAILING if left and self._recipe_spent(ctx) else None
 
     def _not_taken_row(
         self: "AgentRunner", session, run_id: str, held: "Proof | None"

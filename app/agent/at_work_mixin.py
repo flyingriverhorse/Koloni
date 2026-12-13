@@ -598,7 +598,7 @@ class AtWorkMixin:
         return (
             self._background_offered(ctx)
             and self._takes_in(ctx.run_id)
-            and ctx.run_id not in self._recipe_copy
+            and not self._in_a_recipe(ctx)
         )
 
     def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
@@ -1296,28 +1296,6 @@ class AtWorkMixin:
                 watch.end(OwnStop("you stopped its command"))
                 return True
         return False
-
-    async def _ready_at_end(self: "AgentRunner", ctx: Ctx) -> str:
-        """Ready for you, asked before the Orchestrator's answer ends the turn: it is asked as
-        the Orchestrator hears back from an agent, and where another was still in the copy then (a
-        team lead's agent outliving it, one answering a message) it would be asked never. In the
-        call of the last team lead it opened, else of the last agent it opened - a card is always
-        in a call; "" with none: no recipe ran."""
-        mine = [one for one in self._ctxs.values() if one.run_id == ctx.run_id and one.depth == 1]
-        with self._factory() as session:
-            called = set(
-                session.scalars(
-                    select(Agent.id).where(
-                        Agent.id.in_([one.agent_id for one in mine]),
-                        Agent.tool_call_id.is_not(None),
-                    )
-                )
-            )
-        opened = [one for one in reversed(mine) if one.agent_id in called]
-        under = next(
-            (one for one in opened if one.agent_id in self._leads), opened[0] if opened else None
-        )
-        return "" if under is None else await self._ready_for_you(ctx, under)
 
     def _halt(
         self: "AgentRunner", run_id: str, agents: list[str], why: str, word: str = "Stop"

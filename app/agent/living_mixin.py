@@ -200,7 +200,7 @@ class LivingMixin:
             and not (ctx.depth or ctx.answering or ctx.discussion)
             and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
             and self._takes_in(ctx.run_id)
-            and ctx.run_id not in self._recipe_copy
+            and not self._in_a_recipe(ctx)
             and child.agent_id not in self._candidates
             and child.agent_id not in self._in_recipe
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
@@ -959,7 +959,6 @@ class LivingMixin:
         self._measure_yes.pop(run_id, None)
         self._measure_asking.pop(run_id, None)
         self._proofs.pop(run_id, None)
-        self._kept_word.pop(run_id, None)
         team_requests.ended(self, run_id)
         # (Cancelled here, waited for last: a second Stop skips none of what follows.)
         ended_later = self._cancel_later(run_id)
@@ -1003,6 +1002,7 @@ class LivingMixin:
         self._slow_dropped(run_id)
         self._worked_below.pop(run_id, None)
         self._recipe_copy.pop(run_id, None)
+        self._recipe_turns.discard(run_id)
         self._held_back.pop(run_id, None)
         self._resume_in.pop(run_id, None)
         self._resumed.pop(run_id, None)

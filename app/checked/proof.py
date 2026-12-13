@@ -24,7 +24,6 @@ from app.db.models import (
     Agent,
     Command,
     Conversation,
-    ConversationTeam,
     FileChange,
     Flag,
     Message,
@@ -896,8 +895,6 @@ def after_change_of(session: Session, conversation: Conversation, run: Run | Non
 # the config files, shell scripts and code style and types, "config", "scripts" and
 # "style").
 PARTS = ("tests", "review", "docs", "ui", "config", "scripts", "style")
-# (On in a recipe's Checks step unless unticked: a row's graph from before 0.1.7 has no such key.)
-ON_UNLESS_UNTICKED = ("config", "scripts", "style")
 # In a project's Check by kind of work, off unless ticked - Pages
 # (KOLONİ's browser at three widths). A project that never changed it has no key for it, so it
 # has it off; one ticked on keeps it. (A "test" key saved before 0.1.14, A test for the change's,
@@ -908,7 +905,7 @@ OFF_UNLESS_TICKED = ("ui",)
 class Checks(NamedTuple):
     """What a turn's end gate checks: its parts `on`; its Fix rounds (0: check only; None: until it
     passes); the After a change in force (`after_change_of`); whether a recipe of the turn set its
-    own (its Checks step's "Set for this recipe")."""
+    own - never since 0.2.0 (T2): a recipe's Checks step is read by nothing."""
 
     on: frozenset[str]
     rounds: int | None
@@ -921,44 +918,12 @@ class Checks(NamedTuple):
 UNTIL_CEILING = 20
 
 
-def _more(*rounds: int | None) -> int | None:
-    """The more of Fix rounds: until it passes (None) is more than any number."""
-    numbers = [one for one in rounds if one is not None]
-    return None if len(numbers) < len(rounds) else max(numbers, default=0)
-
-
-def _asked(asked: int | str | None, rounds: int | None) -> int | None:
-    """A recipe's Checks step's Fix rounds: None Settings', "until" until it passes."""
-    return rounds if asked is None else None if asked == "until" else int(asked)
-
-
-def recipe_checks(session: Session, run: Run | None) -> list[tuple[dict | None, str]]:
-    """The Checks step of each recipe run in this turn, as its row's copy of the graph has it
-    (`RecipeGraph.checks`; None: it follows Settings), and who picked the row ("user" in Manual,
-    "lead" where the Orchestrator decides)."""
-    if run is None or not run.teams:
-        return []
-    rows = session.execute(
-        select(ConversationTeam.state, ConversationTeam.picked_by).where(
-            ConversationTeam.conversation_id == run.conversation_id
-        )
-    )
-    return [
-        (state["graph"].get("checks"), picked)
-        for state, picked in rows
-        if state and state.get("run_id") == run.id and isinstance(state.get("graph"), dict)
-    ]
-
-
 def checks_of(session: Session, conversation: Conversation, run: Run | None = None) -> Checks:
     """What the end gate checks in this turn: the After a change in force (`after_change_of`:
     Settings', or the chat's switch; Test and review: the tests, the review and each kind its Check
     by kind of work leaves on; Tests only: the tests; Nothing / off: nothing) and Settings' Fix
-    rounds; or, in a recipe's turn whose Checks step is set for the recipe, what it sets (never the
-    chat's switch), where the user picked the recipe. One the Orchestrator picked only adds to
-    Settings'. Two recipes in one turn: what either checks, the more rounds of the two.
-    shortcut: a turn's recipe is known once it has started - the words its agents get before that
-    (`_checks_told`) follow `after_change_of`; tell them again if a recipe's own is missed."""
+    rounds. A recipe's Checks step (`RecipeGraph.checks`) is kept on its drawing and read by
+    nothing since 0.2.0 (T2): a recipe's turn runs no end check of its own."""
     setting = after_change_of(session, conversation, run)
     own = app_settings(session)
     rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})
@@ -967,21 +932,7 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
         (["tests"] if setting in ("check", "tests") else [])
         + (["review", *(kind for kind in PARTS[2:] if ticked[kind])] if setting == "check" else [])
     )
-    recipes = recipe_checks(session, run)
-    if all(one is None for one, _who in recipes):
-        return Checks(theirs, rounds, setting, False)
-    on: set[str] = set()
-    most: int | None = 0
-    for one, who in recipes:
-        parts = set() if one is None else {p for p in PARTS if one.get(p, p in ON_UNLESS_UNTICKED)}
-        asked = None if one is None else one.get("fix_rounds")
-        # (Only a recipe the user picked may lower the project's checks - one the
-        # Orchestrator picked only adds to them, or it would switch its own checks off.)
-        if one is not None and who == "user":
-            on, most = on | parts, _more(most, _asked(asked, rounds))
-        else:
-            on, most = on | parts | theirs, _more(most, rounds, _asked(asked, rounds))
-    return Checks(frozenset(on), most, setting, True)
+    return Checks(theirs, rounds, setting, False)
 
 
 def with_held(turn: Checks, held: Checks) -> Checks:
@@ -1094,7 +1045,6 @@ STILL_FAILING = "Still failing after {rounds}: you decide (Fix it)"  # ("1 fix r
 # fewer tests, more skipped - the only failure left: said so, not as tests that fail.
 COUNT_ROWS = ("Tests went from ", "Skipped rose from ")
 STILL_FEWER = "Still fewer tests, or more skipped, after {rounds}: you decide (Fix it)"
-RECIPE_SPENT = "Still failing after the recipe's fix rounds: you decide (Fix it)"
 WAITING = "Not in this run: {name}'s work waits in Ready for you"
 # A turn that changed nothing after one whose checks still failed - those rows, carried.
 UNCHANGED = "Still failing as last checked - this turn changed nothing"

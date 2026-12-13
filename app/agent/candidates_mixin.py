@@ -397,11 +397,18 @@ class CandidatesMixin:
         return NOT_BROUGHT.format(name=name[winner], files=_few(left)) if left else ""
 
     async def _candidate_copy(self: "AgentRunner", child: Ctx) -> str | None:
-        """A candidate's own copy, made before it starts and seeded from the recipe's
-        (`copies.seed`). Why it cannot start, where it cannot have one: a candidate never works
-        in the project, nor in a copy without the steps before."""
+        """A candidate's own copy, made before it starts and seeded from the recipe's place: its
+        team lead's worktree (made now where it is not yet), which the pick brings the winner into
+        (`copies.seed`, `copies.bring`). Why it cannot start, where it cannot have one: a candidate
+        never works in the project, nor in a copy without the steps before."""
         if child.agent_id not in self._candidates or child.agent_id in self._copies:
             return None  # (made already: it goes on, as moved to another model)
+        opener = self._ctxs.get(child.parent_id or "")
+        # (The Orchestrator running a row itself - the suite's old way - keeps a copy of its own.)
+        owner = opener and (self._copy_owner(opener) if opener.depth else opener.agent_id)
+        if owner and owner in self._ctxs:
+            self._recipe_copy[child.run_id] = owner
+            await self._working_copy(self._ctxs[owner], owner)
         copy = await self._working_copy(child, child.agent_id)
         source = self._copies.get(self._recipe_copy.get(child.run_id, ""))
         failed = (
