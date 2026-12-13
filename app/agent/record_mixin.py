@@ -313,8 +313,9 @@ class RecordMixin:
 
     def _roles_not_opened(self: "AgentRunner", run_id: str, cid: str, ctx: Ctx) -> None:
         """An Orchestrator's answer that claims a role's work ("Reviewer confirmed the change",
-        "I asked Tester to run it") while no agent of that role was opened this turn gets one
-        line of KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
+        "I asked Tester to run it") while no agent of that role was opened in its chain (the
+        user's turn and the answers its agents' reports woke, `chain_of`) gets one line of
+        KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
         is not told of a check that was not made. Role names as whole words, whatever their case;
         not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
         will / may / might / should, or a line ending with "?" is no claim - nor what stands in a
@@ -329,6 +330,8 @@ class RecordMixin:
         )
         i_had = r"\bI (?:asked|had|opened|let|got|told|sent|made)\b"
         modal = r"\b(?:could|would|can|will|may|might|should)\b"
+        from app.agent.chain import chain_of
+
         with self._factory() as session:
             message = self.last_answer(session, run_id, ctx.agent_id)
             if message is None:
@@ -336,7 +339,9 @@ class RecordMixin:
             opened = {
                 name.casefold()
                 for name in session.scalars(
-                    select(Agent.role_name).where(Agent.run_id == run_id, Agent.id != ctx.agent_id)
+                    select(Agent.role_name).where(
+                        Agent.run_id.in_(chain_of(session, run_id)), Agent.id != ctx.agent_id
+                    )
                 )
             }
             # (A fence left open: the rest of the answer is its code.)
@@ -361,7 +366,7 @@ class RecordMixin:
         self._koloni_line(
             cid,
             run_id,
-            (f"{', '.join(named)} {'was' if len(named) == 1 else 'were'} not opened this turn."),
+            f"{', '.join(named)} {'was' if len(named) == 1 else 'were'} not opened.",
         )
 
     def _closed_not_opened(self: "AgentRunner", run_id: str, cid: str | None) -> None:
