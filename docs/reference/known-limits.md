@@ -488,6 +488,8 @@ a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 
 ## Leaving work running { #work-while-youre-away }
 
+<a id="away-on-a-branch"></a>
+
 Work you leave running is held by the same rules as when you are there - the chat's permission
 level, the command gate, Full auto's judge ([Leaving work running](../automation/overnight.md)).
 Nothing is stricter because nobody watches. What that means for each kind of line is pinned, by
