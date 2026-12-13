@@ -59,7 +59,7 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
-from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
+from app.teams.roles import LEARN, LOOKUP, WEB, can_change_things, closed, list_roles, shown_name
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
@@ -369,9 +369,12 @@ class NativeMixin:
             )
         )
         # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
-        # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's).
-        bridged = COLLABORATION_TOOLS + tuple(
-            READ_TOOLS | WRITE_TOOLS if ro and collaborates else ()
+        # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's). One with no
+        # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`).
+        bridged = (
+            COLLABORATION_TOOLS
+            + tuple(READ_TOOLS | WRITE_TOOLS if ro and collaborates else ())
+            + (WEB if collaborates and not getattr(ctx.model, "own_web", True) else ())
         )
         offered = self._offered(ctx, [tool for tool in told.tools if tool in bridged], always=True)
         # (One that asks does so over its own protocol: `call_tool("approve", ...)` below.)

@@ -4397,6 +4397,7 @@ class CopilotNativeClient(CodexNativeClient):
     efforts = CopilotSessionClient.efforts
     effort_flag = CopilotSessionClient.effort_flag
     effort_words = CopilotSessionClient.effort_words
+    own_web = False  # no web tool of its own given: KOLONİ's are bridged (`NativeMixin`)
     # Seen live: it sent its patch as a command (`git apply`), refused, and gave up the
     # change. Its own file tools are file cards - create and edit, or apply_patch on models that
     # have no others; KOLONİ's write tools it has only read-only.
@@ -5206,8 +5207,7 @@ class CopilotNativeClient(CodexNativeClient):
                         **({"model": self._session.sent} if self._model else {}),
                         # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
                         # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
-                        # of its own only view - no shell, no edit (`_approve` refuses
-                        # them too).
+                        # of its own only view - no shell, no edit (`_approve` refuses them too).
                         "availableTools": [
                             *(COPILOT_READS if read_only else COPILOT_TOOLS),
                             *(COPILOT_PREFIX + name for name in self._offered),
