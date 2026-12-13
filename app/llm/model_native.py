@@ -374,8 +374,8 @@ def _heredoc_patch(command: str, cwd: str, powershell: bool = False) -> list[dic
 def _tool_patch(text: str, cwd: str) -> list[dict] | None:
     """The changes of Copilot's own apply_patch (its arguments are the patch's text).
     They are read as `_heredoc_patch` reads a patch's lines. None where it is anything more, holds a
-    control character (CR too: its grammar ends lines with LF) or names a path that is no plain one
-    in the folder it works in (`_odd_path`)."""
+    control character (CR too: its grammar ends lines with LF) or names a path its file tools'
+    would not be (`_tool_path`: a whole one is judged where it leads, `_approve`'s `inside`)."""
     lines = text.split("\n")
     if lines[-1] == "":
         lines.pop()  # (its grammar's last LF is its own)
@@ -385,10 +385,10 @@ def _tool_patch(text: str, cwd: str) -> list[dict] | None:
         or (lines[0], lines[-1]) != ("*** Begin Patch", "*** End Patch")
     ):
         return None
-    return _patch_lines(lines[1:-1], cwd)
+    return _patch_lines(lines[1:-1], cwd, lambda path: _tool_path(path, Path(cwd)) is None)
 
 
-def _patch_lines(lines: list[str], cwd: str) -> list[dict] | None:
+def _patch_lines(lines: list[str], cwd: str, odd: Callable[[str], bool] = _odd_path) -> list | None:
     """The changes a patch's lines say (between its Begin and End), as Codex says a patch's
     (`_files` reads them), its paths taken from `cwd`; None where a line is no patch's."""
     changes: list[dict] = []
@@ -401,7 +401,7 @@ def _patch_lines(lines: list[str], cwd: str) -> list[dict] | None:
         )
         text = header[2] if header else line[13:] if moved else ""
         named = Path(text.strip(" \t"))
-        if (header or moved) and _odd_path(text):
+        if (header or moved) and odd(text):
             return None  # (a path out of the folder it runs in stays a command's)
         if header:
             changes.append(

@@ -5,6 +5,8 @@ hook stops the turn. Only the stand-in (`fake_copilot_headless.py`) runs here.""
 
 import asyncio
 import json
+import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -242,7 +244,7 @@ def test_a_two_file_apply_patch_is_asked_at_its_hook_file_by_file(
     "patch",
     [
         "*** Begin Patch\n*** Add File: ../a.txt\n+x\n*** End Patch",
-        "*** Begin Patch\n*** Add File: C:/a.txt\n+x\n*** End Patch",
+        "*** Begin Patch\n*** Add File: a.txt:x\n+x\n*** End Patch",  # (a stream)
         "*** Begin Patch\n*** Add File: a.txt\n+x\r\n*** End Patch",
         "*** Add File: a.txt\n+x",
     ],
@@ -743,3 +745,30 @@ def test_a_record_that_never_ends_fails_the_run_with_why(
     finally:
         held.set()
     assert run["status"] == "failed" and "could not put all it did on record" in run["error"]
+
+
+def test_an_apply_patch_by_a_whole_path_through_a_link_out_of_its_folder_is_refused(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    away = project_dir.parent / "away"
+    away.mkdir()
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(away), str(project_dir / "j"))
+    else:
+        os.symlink(away, project_dir / "j")
+    patch = "*** Begin Patch\n*** Add File: {cwd}/j/x.txt\n+x\n*** End Patch"
+    client, provider = p4(copilot_native, [{"patch": patch}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)  # full_auto
+    # (as its create through the link: a write outside the project, a card at every level)
+    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
+    assert os.path.realpath(asked["outside_folder"]) == os.path.realpath(away), asked
+    client.post(
+        f"/api/tool-calls/{asked['id']}/reject", headers={"Origin": "http://127.0.0.1:8790"}
+    )
+    wait_run(client, cid, run_id)
+    assert answers(copilot_native) == [("hook", REJECT)]
+    assert not (away / "x.txt").exists()

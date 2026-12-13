@@ -6,6 +6,7 @@ the project itself and is waited for, as every agent. Its own file tool's write 
 is refused as Claude Code's is. Only the stand-in (`fake_copilot_headless.py`) runs here."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -129,6 +130,9 @@ def outside(project_dir, how):
         pytest.param("write", {}, id="its-write-request"),
         pytest.param("hook", {"protocol": 4, "version": "1.0.114"}, id="its-create-at-its-hook"),
         pytest.param("patch", {}, id="its-apply-patch"),
+        pytest.param(
+            "patch", {"protocol": 4, "version": "1.0.114"}, id="its-apply-patch-at-its-hook"
+        ),
     ],
 )
 def test_copilots_own_write_outside_its_worktree_is_refused(
@@ -149,7 +153,43 @@ def test_copilots_own_write_outside_its_worktree_is_refused(
     snap = until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=30)
     (said,) = copilot_native.record()["answers"]
     assert said["result"]["kind"] == REJECT, said
-    if how != "patch":  # (as Claude Code's Write is told: test_native_copies)
-        assert "outside your working copy" in said["result"]["feedback"], said
+    # (as Claude Code's Write is told: test_native_copies)
+    assert "outside your working copy" in said["result"]["feedback"], said
     assert hello(project_dir) == "print('hi')\n"
     assert not [f for f in snap["file_changes"] if f["status"] == "applied"], snap["file_changes"]
+
+
+INSIDE = {  # (its own file tools at protocol 4's hook, each naming a file by its whole path)
+    "create": {"tool_call": "create", "args": {"path": "{cwd}/new.py", "file_text": "x\n"}},
+    "edit": {
+        "tool_call": "edit",
+        "args": {"path": "{cwd}/hello.py", "old_str": "hi", "new_str": "hello"},
+    },
+    "patch": {"patch": PATCH["patch"].replace("File: hello.py", "File: {cwd}/hello.py")},
+}
+
+
+@pytest.mark.parametrize("how", list(INSIDE))
+def test_copilots_own_write_into_its_worktree_by_its_whole_path_is_a_write_in_its_copy(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    how,
+):
+    # (Seen live, 13 Dec 2026: a whole-path apply_patch into its worktree was declined.)
+    repository(project_dir)
+    client, provider = copilot_native(
+        [INSIDE[how], {"say": "Done."}],
+        default_steps=[step(bg("Coder", "Change the greeting", "s1")), text("asked")],
+        **P4,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    wait_run(client, cid, run_id, 30)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=30)
+    (said,) = copilot_native.record()["answers"]
+    assert said["result"]["kind"] != REJECT, said
+    worked_in = copilot_native.record()["create"]["workingDirectory"]
+    assert not same(worked_in, project_dir), worked_in
+    if how == "patch":  # (the stand-in writes only its patch's files)
+        assert (Path(worked_in) / "hello.py").read_text("utf-8") == "print('hello')\n"
+    assert hello(project_dir) == "print('hi')\n"
