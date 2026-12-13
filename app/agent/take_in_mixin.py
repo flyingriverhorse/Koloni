@@ -605,7 +605,6 @@ class TakeInMixin:
                 or unasked
                 and asks
             ):
-                into_was = await asyncio.to_thread(tip_now, copy.project, state.get("into") or "")
                 try:
                     sha = await to_its_end(
                         asyncio.to_thread(
@@ -622,9 +621,6 @@ class TakeInMixin:
                     why = str(exc)
                 else:
                     self._into_copies(copy.project, look["files"], copy)
-                    # (a squash that brought nothing makes no commit: git's HEAD then is not
-                    # the merge's, and take_in must not name it as the one to revert)
-                    state["nothing_new"] = sha == into_was
         if not moved and not busy and ctx.agent_id not in self._copies:
             self._way_saved(state, said, way, project_id)
         state.update(
@@ -736,7 +732,7 @@ class TakeInMixin:
                 if one["state"] == "ready":
                     one["state"], one["note"] = "applied", None
             line = _merge_line(ctx, copy, state)
-            done = {"state": "committed", "message": line, "sha": done, "holds": holds}
+            done = {"state": "committed", "message": line, "sha": done or None, "holds": holds}
         done["notes"] = await self._keep_branch(copy, said, look["tip"])
         holds = await asyncio.to_thread(git.unsaved, copy.root)  # (None: nothing but commits)
         if holds:
@@ -1143,17 +1139,18 @@ class TakeInMixin:
             left = [one for one in waiting.counted(merge.files) if one["state"] != "applied"]
             why = waiting.held_why(left) or NOT_ALONE  # (a closed card never comes this far)
             told = message_out(note) if note is not None else None
-            branch, sha = merge.branch or {}, (merge.commit or {}).get("sha")
+            branch, commit = merge.branch or {}, merge.commit or {}
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
         if told is not None:
             self.bus.emit(told["conversation_id"], told["run_id"], "message.completed", told)
         if not ours:
             return WAITS.format(why=why)
         fact = TAKEN_ON_REASON.format(fact=waiting.red_said(red)) if red else ""  # (rev-k1)
-        if branch and sha:  # (a waiting branch, merged: `_merge_waiting`)
-            into = branch.get("into")
-            merged = MERGED_NOTHING if branch.get("nothing_new") else MERGED
-            return merged.format(sha=sha[:7], branch=branch.get("name"), into=into) + fact
+        if branch and commit.get("state") == "committed":  # (merged: `_merge_waiting`)
+            # (no sha: the squash brought nothing new, and no commit is the work's to revert)
+            sha, into = commit.get("sha") or "", branch.get("into")
+            merged = MERGED if sha else MERGED_NOTHING
+            return merged.format(sha=sha[:12], branch=branch.get("name"), into=into) + fact
         if left:
             paths = ", ".join(one["path"] for one in left if one.get("note") != SECRET_IN_COPY)
             return (

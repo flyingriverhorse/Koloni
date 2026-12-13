@@ -1015,13 +1015,13 @@ def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
 
 def _taken_undo(merge: Merge) -> str:
     """What takes a take-in back out: the user's Revert of each change where it is not committed,
-    the git tool's revert of a merged branch's commit - none where its squash brought nothing."""
-    branch, sha = merge.branch or {}, (merge.commit or {}).get("sha")
-    if branch.get("nothing_new"):
-        return "the project held all of it already: no commit was made for it"
-    if branch and sha:
-        return f"it is commit {sha[:7]}: ask the Orchestrator to revert it"
-    return "not committed: each change's own Revert under Changes takes it back"
+    the git tool's revert of a merged branch's commit - none where its squash brought nothing (no
+    commit on its card)."""
+    if not merge.branch:
+        return "not committed: each change's own Revert under Changes takes it back"
+    if sha := (merge.commit or {}).get("sha"):
+        return f"it is commit {sha[:12]}: ask the Orchestrator to revert it"
+    return "the project held all of it already: no commit was made for it"
 
 
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:

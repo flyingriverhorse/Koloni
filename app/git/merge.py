@@ -800,7 +800,8 @@ def merge_branch(
     squash's own paths alone - what the user stages meanwhile stays out of it): what the
     agents left, not how they got there - a secret committed and taken out, a file made and
     deleted, stay out of the user's history. No hook, filter, signing, link, submodule update or
-    autostash of the repository's. Returns the commit's id.
+    autostash of the repository's. Returns the commit's id - "" where the squash brought nothing
+    new (the branch already held all of it): no commit is made, and HEAD is not the merge's.
     shortcut: with filters off a file Git LFS keeps comes in as its pointer text; turn the
     filters on for LFS paths alone if an LFS project is put on a branch.
 
@@ -873,7 +874,8 @@ def merge_branch(
         if code == 0 and not staged:  # (nothing came in: KOLONİ's own note of it goes)
             with contextlib.suppress(OSError):
                 (folder / "SQUASH_MSG").unlink()
-        elif code == 0:
+            return ""
+        if code == 0:
             code, out, said = core._fed(
                 project,
                 git,

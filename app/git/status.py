@@ -19,7 +19,10 @@ from app.workspace import in_scratch, is_secret, stray_in_koloni
 def summary(project: Path, sha: str) -> str | None:
     """What `git show --stat` says of a commit: the files it changed and by how many lines.
     That is what the commit holds, not the working tree, where the user's own edits stay. None
-    where git does not say. Refused where the project is no repository (`repository`)."""
+    where git does not say, and of no commit (""). Refused where the project is no repository
+    (`repository`)."""
+    if not sha:
+        return None
     git, _folder = core.repository(project)
     # (Taken by itself after a commit: it runs nothing of the repository's either - no
     # filter, no hook of an index it would write again, no fetch.)

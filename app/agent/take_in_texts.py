@@ -15,7 +15,8 @@ TAKE_IN_SCHEMA = _fn(
     "they say you may, and never where the user said they want to look at it first or that it "
     "should not go in yet. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
-    "which words. The answer's first line is TAKEN, MERGED <commit>, ALREADY IN or WAITS: <why> - "
+    "which words. The answer's first line is TAKEN, MERGED (with its commit, where one was made), "
+    "ALREADY IN or WAITS: <why> - "
     "then it is not in: tell the user so.",
     {
         "agent": {

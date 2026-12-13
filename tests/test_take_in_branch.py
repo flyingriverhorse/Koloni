@@ -113,7 +113,7 @@ def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
     )
     answer = result_of(model_of(client), "t")
-    sha = git(project_dir, "rev-parse", "--short=7", "HEAD")
+    sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main")
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["taken"]["by"] == "orchestrator"
@@ -126,7 +126,7 @@ def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
     client, _cid, _snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
     )
-    sha = git(project_dir, "rev-parse", "--short=7", "HEAD")
+    sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     answer = result_of(model_of(client), "t")
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main"), answer
     assert f"git tool with action revert and sha {sha}" in answer and "Undo" not in answer
@@ -182,6 +182,27 @@ def test_a_squash_that_brings_nothing_names_no_commit_of_the_user_s(
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert users not in row["undo_reason"], row["undo_reason"]
+    (merge,) = snap["merges"]  # (the card records no commit as the work's: none was made)
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["commit"]["sha"] is None and merge["commit"]["holds"] is None, merge["commit"]
+
+
+def test_the_user_s_merge_of_a_branch_that_brings_nothing_records_no_commit(
+    make_client, wait_run, project_dir
+):
+    """k-metin-geri, the card's own door: the user's Merge of a branch whose change they had
+    committed themselves records no commit as the merge's - never their own HEAD."""
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    meanwhile(project_dir, "two", "TWO-agent")
+    git(project_dir, "commit", "-q", "-am", "the user's own")
+    users = git(project_dir, "rev-parse", "HEAD")
+    (merge,) = snap["merges"]
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    merge = done.json()
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["commit"]["sha"] is None and merge["commit"]["holds"] is None, merge["commit"]
+    assert git(project_dir, "rev-parse", "HEAD") == users and branches(project_dir) == ""
 
 
 def test_take_in_of_a_later_turn_merges_the_waiting_branch(make_client, wait_run, project_dir):

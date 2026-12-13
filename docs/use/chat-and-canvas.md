@@ -168,8 +168,9 @@ in a terminal:
   auto's judge on, it goes to the judge, which may let it run, give it a card or refuse it
   ([the Orchestrator's git tool](source-control.md#the-orchestrators-git-tool)). The Orchestrator's
   take-in is told which commit that is and that the git tool's `revert` of it takes the work out; where
-  the merge brought nothing new (your branch held all of it already), no commit is made, and it is told
-  that instead - never a commit of yours as the one to revert.
+  the merge brought nothing new (your branch held all of it already), no commit is made: its card says
+  "Nothing new of Coder's: the project held all of it already, so no commit was made.", and the
+  Orchestrator is told so - never a commit of yours as the one to revert.
 - **What the Orchestrator wrote itself** in the project, and **work taken in but not committed** (an
   agent's copy taken in, or work in a folder with no git): KOLONİ commits neither. Each change has a
   **Revert** on its row in **Changes**, which puts that file back as it was, unless it was edited since.
