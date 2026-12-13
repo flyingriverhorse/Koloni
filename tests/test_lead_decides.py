@@ -28,6 +28,7 @@ from app.agent.questions_mixin import (
     LEAD_BEFORE,
     LEAD_COULD_NOT,
     LEAD_LANGUAGE,
+    TYPING_HOLD_SECONDS,
     USER_AGAIN,
 )
 from app.db.models import OwnRequest, ToolCall
@@ -191,6 +192,37 @@ def test_an_answer_of_the_users_first_stands_the_lead_down(make_client, wait_run
     )
     wait_run(client, cid, run_id)
     assert timer.cancelled and question_of(client, cid)["lead_why"] is None
+
+
+def test_typing_an_answer_holds_the_timeout(make_client, wait_run, project_dir):
+    client, model = make_client([CODER, ask(), text("ok"), text("done")])
+    clock = held(client)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="auto_edit",
+        spawn_approval="never",
+        when_away="lead",
+        away_minutes=10,
+    )
+    wait_status(client, cid, "waiting_approval")
+    (timer,) = lead_timers(clock, 600.0)
+    typing = f"/api/questions/{question_of(client, cid)['id']}/typing"
+    assert client.post(typing).status_code == 403  # (not from the app's own page)
+    assert client.post(typing, headers=OWN).status_code == 204
+    fire(client, timer)
+    (again,) = [t for t in clock.set if 0 < t.delay <= TYPING_HOLD_SECONDS and not t.cancelled]
+    assert len(model.calls) == 2  # (the Lead is not asked while you type)
+    client.post(
+        f"/api/questions/{question_of(client, cid)['id']}/answer",
+        json={"answer": "by name"},
+        headers=OWN,
+    )
+    (question,) = wait_run(client, cid, run_id)["questions"]
+    assert (question["answer"], question["lead_why"]) == ("by name", None) and again.cancelled
+    # a ping for a question nobody waits on is nothing kept
+    assert client.post(typing, headers=OWN).status_code == 204
+    assert client.app.state.runner._typing_at == {}
 
 
 # --- what it may answer, and how -------------------------------------------------------------

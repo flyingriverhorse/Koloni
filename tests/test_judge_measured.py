@@ -99,6 +99,22 @@ def test_what_counts_as_the_measured_model(as_if_measured, provider, model, meas
     assert judge.measured(provider, model) is measured
 
 
+@pytest.mark.parametrize(
+    ("kind", "model", "mode", "live"),
+    [
+        ("claude_cli", "sonnet", "session", True),
+        ("claude_cli", "sonnet", "native", True),  # (its talker is a session: as measured)
+        ("codex_cli", "gpt-6.2-astra", "session", True),
+        # (asked through `codex exec`'s step, the prompt in its framing: never measured)
+        ("codex_cli", "gpt-6.2-astra", "native", False),
+    ],
+)
+def test_run_as_measured_is_a_session_or_claude_codes_native(kind, model, mode, live):
+    # (the push question's set: moved from the night's, gone in 0.1.14)
+    provider = Provider(name="p", kind=kind, mode=mode)
+    assert judge.measured(provider, model, judge.DAY_MEASURED) is live
+
+
 def test_no_model_is_measured_yet():
     assert not judge.measured(claude(), "haiku")
 

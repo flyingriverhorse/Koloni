@@ -1,19 +1,85 @@
 """T1: a branch in a repository git checks out with CRLF (`core.autocrlf=true`, git's Windows
 default) where the project's files are LF: git stores the two alike (`copies._stored_alike`), so
-the project's file is not "changed on both sides". (`core.autocrlf` is read on every platform: a
-checkout with it true writes CRLF on Linux too. The night's end-to-end cases went with ☾ Away in
-0.1.14.)"""
+the project's file is not "changed on both sides". A chat's agent on its branch: its card's Merge
+brings in the line it changed, never the whole file's line ends - a file of CRLF lines arrives
+byte for byte - and a real change of the project's meanwhile is still in the way.
+(`core.autocrlf` is read on every platform: a checkout with it true writes CRLF on Linux too.)"""
 
+import subprocess
 from types import SimpleNamespace
 
 import pytest
 
 from app import git
 from app.workspace import copies
+from tests.test_chat_flow import text
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git_run
-from tests.test_take_in_scenarios import needs_git
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import CHECK, LINES, card, edit, needs_git, start
 
 pytestmark = needs_git
+LF = LINES.encode()
+CRLF = LINES.replace("\n", "\r\n").encode()
+
+
+def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
+    """notes.txt committed as `held`, git's `core.autocrlf` as given; a chat's Coder on its branch
+    `koloni/fix` changes its line two, and the user presses the card's Merge - after `meanwhile`
+    (what they do before it; then Discard, as the card still waits): (the card after its Merge,
+    what notes.txt holds as the turn is over)."""
+    (repo / "notes.txt").write_bytes(held)
+    (repo / "lines.txt").write_bytes(LF)  # (as `start` writes them: nothing of yours uncommitted)
+    (repo / "check.py").write_bytes(CHECK.encode())
+    git_run(repo, "add", "-A")
+    git_run(repo, "commit", "-qm", "notes")
+    git_run(repo, "config", "core.autocrlf", autocrlf)
+    assert git_run(repo, "status", "--porcelain") == ""
+    lead = [
+        step(call("spawn_agent", {"role": "Coder", "task": "fix two", "on_branch": "fix"}, "s")),
+        text("done"),
+    ]
+    coder = [step(edit("two", "TWO-agent", path="notes.txt")), text("A done")]
+    client, _pid, cid, run_id = start(make_client, repo, coder, lead=lead, permission_mode="ask")
+    merge = card(client, cid)
+    if meanwhile is not None:
+        meanwhile(repo)
+    went = client.post(f"/api/merges/{merge['id']}/approve")
+    assert went.status_code == 200, went.text
+    if meanwhile is not None:
+        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id)
+    return went.json(), (repo / "notes.txt").read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("autocrlf", "held"),
+    [("true", LF), ("false", LF), ("false", CRLF)],
+    ids=["autocrlf_true_lf", "autocrlf_false_lf", "autocrlf_false_crlf"],
+)
+def test_line_ends_alone_are_no_change_of_the_projects_and_merge_keeps_them(
+    make_client, wait_run, repo, autocrlf, held
+):
+    merge, after = merged(make_client, wait_run, repo, autocrlf, held)
+    assert merge["status"] == "applied" and merge["branch"]["dirty"] == [], merge
+    # (one line changed: never the whole file's line ends, in the card or in git's commit)
+    assert (merge["files"][0]["additions"], merge["files"][0]["deletions"]) == (1, 1), merge
+    stored = subprocess.run(["git", "show", "HEAD:notes.txt"], cwd=repo, capture_output=True)
+    assert stored.stdout == held.replace(b"two", b"TWO-agent")
+    if autocrlf == "false":  # (byte for byte: a file of CRLF lines keeps them)
+        assert after == held.replace(b"two", b"TWO-agent")
+    # (with autocrlf on, git's merge writes the file as git checks it out - CRLF - as a `git merge`
+    # of yours would: as git keeps it, nothing of it is changed)
+    assert git_run(repo, "status", "--porcelain") == ""
+
+
+def test_a_real_change_of_the_projects_is_still_in_the_way(make_client, wait_run, repo):
+    mine = LF.replace(b"five", b"five-mine")
+    merge, after = merged(
+        make_client, wait_run, repo, "true", LF, lambda repo: (repo / "notes.txt").write_bytes(mine)
+    )
+    assert merge["status"] == "pending" and merge["branch"]["dirty"] == ["notes.txt"], merge
+    assert after == mine  # (nothing merged over yours)
 
 
 @pytest.mark.parametrize(
