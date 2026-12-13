@@ -1332,19 +1332,30 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_ca
     assert answers(copilot_native) == [("shell", REJECT)]
 
 
-def test_in_a_working_copy_a_new_shells_work_in_the_scratch_is_still_a_card(
+@pytest.mark.parametrize(
+    "told", [{"version": READ}, P4], ids=["its-own-new-shell", "kolonis-prefix-at-its-hook"]
+)
+def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_prefix_put_it(
+    told,
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # (this guard alone makes the card, so this passes before k-copilot-cd too)
+    # (Protocol 4: KOLONİ's prefix puts it at the copy's root, judged there as a Claude Code
+    # Bash's in its copy - Full auto runs it. Protocol 3: its own new shell was read in the project
+    # only, so in a copy where it runs is not known - a card.)
     from tests.test_native_copies import LEAD, begin
 
     scratch(project_dir)
     client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, version=READ
+        [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, **told
     )
     cid, run_id = begin(client, project_dir, provider)
+    if told is P4:
+        snap = wait_run(client, cid, run_id)
+        assert answers(copilot_native) == [("hook", APPROVE)]
+        assert [(c["command"], c["cwd"]) for c in snap["commands"]] == [(SCRATCH_LINE, ".")]
+        return
     asked = card_for(client, cid, SCRATCH_LINE)
     assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
     client.post(f"/api/commands/{asked['id']}/reject")

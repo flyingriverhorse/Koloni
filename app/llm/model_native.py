@@ -5557,9 +5557,9 @@ class CopilotNativeClient(CodexNativeClient):
                             for one in request.get("commands") or []
                         ),
                         "urls": urls,
-                        # (KOLONİ's own word, last: nothing it was sent can be it.
-                        # `_approve_command`; Codex's `_decide` sends none.)
+                        # (KOLONİ's own words, last: none it was sent. `_approve_command`)
                         "new_shell": new_shell and not where,
+                        "at_root": kind == "hook" and new_shell and not where,
                     },
                 )
         elif named and what == "write":
