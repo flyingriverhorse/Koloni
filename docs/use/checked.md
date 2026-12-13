@@ -127,7 +127,7 @@ since 0.1.11; a chat with no folder checks nothing unless its own switch is on):
 - **Nothing** runs nothing and sends nothing back. The Checked section still says that nothing
   was checked, and names the last test run an agent made in the turn.
 
-![Settings at When the work is done: its sentence, After a change on Test and review with the line of what it does here (it runs the test command the Orchestrator names), Fix rounds on Until it passes, Then a stronger model ticked, what runs When a sub-agent's work is added, and More closed, which holds Check by kind of work and the test runs](../images/settings-checks.png)
+![Settings at When the work is done: its sentence, After a change on Test and review with the line of what it does here (it runs the test command the Orchestrator names), Fix rounds on Until it passes, what runs When a sub-agent's work is added, and More closed, which holds Check by kind of work and the test runs](../images/settings-checks.png)
 
 The line under the choice says what it does in this project now, from its real state - for
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in

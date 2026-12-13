@@ -218,7 +218,7 @@ team's finished branch reaches yours** are on the [Project page](use/project-pag
 
 ### After a turn that changed code { #checks-and-git }
 
-![Settings at When the work is done: its sentence, After a change on Test and review with the line of what it does here (it runs the test command the Orchestrator names), Fix rounds on Until it passes, Then a stronger model ticked, what runs When a sub-agent's work is added, Save each sub-agent's work as a git commit, and More closed](images/settings-checks.png)
+![Settings at When the work is done: its sentence, After a change on Test and review with the line of what it does here (it runs the test command the Orchestrator names), Fix rounds on Until it passes, what runs When a sub-agent's work is added, Save each sub-agent's work as a git commit, and More closed](images/settings-checks.png)
 
 | Setting | What it does |
 |---|---|
