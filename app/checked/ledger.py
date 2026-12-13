@@ -331,34 +331,40 @@ def _name(word: str) -> str:
 _REDIRECT = re.compile(r"[<>]+&?|&>+")  # (`>`, `>>`, `2>&1`'s `>&`, `&>`)
 
 
-# A quoted stretch as each shell KOLONİ runs lines in reads it: sh's `"..."` with `\` escapes and
-# `'...'`; PowerShell's `"..."` with backtick escapes or `""`, and `'...'` with `''` in it.
+# A quoted stretch as each shell KOLONİ runs lines in reads it, an escaped character first (one
+# outside quotes opens none): sh's `\x`, `"..."` with `\` escapes and `'...'`; PowerShell's
+# `` `x ``, `"..."` with backtick escapes or `""`, and `'...'` with `''` in it.
 _QUOTED = (
-    re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'""", re.S),
-    re.compile(r""""(?:`.|""|[^"`])*"|'(?:[^']|'')*'""", re.S),
+    re.compile(r"""\\.|"(?:\\.|[^"\\])*"|'[^']*'""", re.S),
+    re.compile(r"""`.|"(?:`.|""|[^"`])*"|'(?:[^']|'')*'""", re.S),
 )
 
 
 def _lexed(line: str) -> list[str]:
     """A line's words as its shell reads them, its operators and redirections words of their own
     (quotes kept: a quoted `">"` is no redirection; glued to a word too, `--name="a|b"`). Read by
-    each shell's quotes: of the readings whose quotes all pair, the one of more words - the one
-    that finds more operators, should both pair (`"C:\\x\\"` ends there to PowerShell alone). No
-    reading pairs: the quotes that do not pair are read as none - each `|` an operator."""
-    readings = [_held(line, quoted) for quoted in _QUOTED]
-    return max([words for words, paired in readings if paired] or [readings[0][0]], key=len)
+    each shell's quotes; where both pair and read apart, the cautious reading: the one of more
+    operators that mask an exit (all but `&&`), then of more operators (`"C:\\x\\"` ends there to
+    PowerShell alone). No reading pairs: nothing held - each `|` an operator, quoted or not."""
+    readings = [words for words, paired in (_held(line, one) for one in _QUOTED) if paired]
+
+    def operators(words: list[str]) -> tuple[int, int]:
+        ops = [word for word in words if word in _OPERATORS]
+        return sum(op != "&&" for op in ops), len(ops)
+
+    return max(readings, key=operators) if readings else _held(line, None)[0]
 
 
-def _held(line: str, quoted: re.Pattern[str]) -> tuple[list[str], bool]:
+def _held(line: str, quoted: re.Pattern[str] | None) -> tuple[list[str], bool]:
     """`_lexed`'s words by one shell's quotes (its stretches out of shlex's sight while it
-    splits), and whether every quote of the line paired."""
+    splits; None: none held), and whether every quote of the line paired."""
     stretches: list[str] = []
 
     def held(found: re.Match[str]) -> str:
         stretches.append(found[0])
         return f"\0{len(stretches) - 1}\0"
 
-    rest = quoted.sub(held, line)
+    rest = quoted.sub(held, line) if quoted else line
     lexer = shlex.shlex(rest.replace("\n", " ; "), posix=False, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.quotes = ""  # (none left but those that do not pair)

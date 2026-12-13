@@ -144,6 +144,46 @@ def test_an_operator_in_quotes_masks_nothing(command, masked):
     assert found is not None and found[1] is masked, found
 
 
+# Each exits 0 in its shell though the test fails: where the two shells could read a line apart,
+# it is read in the way its exit is masked.
+@pytest.mark.parametrize(
+    "command",
+    [
+        'pytest \\" ; true \\"',
+        'pytest -k \\"x ; true ; echo \\"',
+        "pytest don\\'t ; true ; echo \\'",
+        "bash -c \"pytest it\\'s ; true ; echo \\'\"",
+    ],
+)
+def test_an_escaped_quote_outside_quotes_hides_no_operator_from_sh(command):
+    assert ledger.read_test(command) == ("pytest", True)
+
+
+@pytest.mark.parametrize(
+    "command",
+    ['pytest `" ; true `"', 'pytest -k a`" ; true ; echo `"', "pytest it`'s ; true ; echo `'"],
+)
+def test_an_escaped_quote_outside_quotes_hides_no_operator_from_powershell(command):
+    assert ledger.read_test(command) == ("pytest", True)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest -k don\\'t_crash ; echo 'ok'",
+        "pytest $'\\'' ; true ; echo 'z'",
+        'pytest -k "a ; true ; echo " don\'t',  # (an unpaired quote beside quotes that pair)
+    ],
+)
+def test_where_no_reading_pairs_every_operator_counts(command):
+    assert ledger.read_test(command) == ("pytest", True)
+
+
+def test_where_both_readings_pair_the_one_that_masks_is_taken():
+    # (masked in PowerShell, where `\"` ends the quote; sh's reading has more words)
+    assert ledger.read_test('pytest "a\\" ; exit 0 ; echo " b c d e f g "\\""') == ("pytest", True)
+
+
 def test_a_redirection_after_a_powershell_path_in_quotes_is_still_read():
     assert ledger.written_to('cmd "C:\\out\\" > log.txt; echo "x|y"') == ["log.txt"]
 
