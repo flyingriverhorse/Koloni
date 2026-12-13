@@ -461,6 +461,18 @@ function nextStep(all, tools = [], model = '') {
       : m,
   )
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
+  // T1: a recipe's lead plays the part the Orchestrator played before - it opens the steps - so the branches below read
+  // it as the Orchestrator (its system line names it no sub-agent).
+  // (Not one opening the user's /candidates: it has a branch of its own.)
+  const task = String(messages[1]?.content)
+  if (
+    /Your team's recipe, which KOLONİ keeps you to one step after another/.test(task) &&
+    !/The user asked for candidates/.test(task)
+  )
+    messages[0] = {
+      ...messages[0],
+      content: String(messages[0].content).replace(/(You are the [^\n]*) sub-agent\./, '$1 lead.'),
+    }
   const last = messages.at(-1)
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
   // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY.
