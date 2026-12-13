@@ -804,10 +804,12 @@ class SpawnMixin:
         kept behind a kept card, as where it stops unfinished by itself (`_keep_stopped`) - nothing
         of it reaches the project unasked; a copy that changed nothing goes with the turn. Not a
         candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
-        app closes: its copy is kept on disk then (`_drop_copy`). The turn's end waits for it before
-        its copies go (`_saved`), however many Stops come meanwhile."""
+        app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
+        Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
+        copies go (`_saved`), however many Stops come meanwhile."""
         copy = self._copies.get(child.agent_id)
-        if copy is None or self._closing:
+        owner = self._ctxs.get(child.agent_id, child)
+        if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         if not copy.branch:
             if child.agent_id not in self._candidates and child.run_id not in self._away_jobs:
@@ -818,9 +820,7 @@ class SpawnMixin:
                         self._keep_copy(child.agent_id, f"interrupted by an error ({exc!r})")
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
-            said = await self._into_project(
-                self._ctxs.get(child.agent_id, child), copy, "cancelled", lambda: None
-            )
+            said = await self._into_project(owner, copy, "cancelled", lambda: None)
             if said:
                 self._koloni_line(child.cid, child.run_id, said)
 

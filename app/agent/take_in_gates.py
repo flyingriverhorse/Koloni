@@ -28,10 +28,6 @@ from app.agent.take_in_texts import (
 # The suite's switch: True - the Orchestrator takes work in (take_in); False - KOLONİ's own way in
 # of 0.1.13, which recipe, To-do, story and ☾ Away turns keep until their slices (`tests/conftest`).
 ON = True
-# Step 6 (S2b, cut short 12 Dec 2026): True - every agent the Orchestrator opens is on a branch of
-# its own (`TakeInMixin._gets_branch`); False - the plain copy of 0.1.13. shortcut: off until the
-# outlive, claims and e2e families read the branch card (S2b's second part); then it goes.
-BRANCH_ALWAYS = False
 VOUCHED = ("passed", "none")  # (`waiting.tests_of`'s words where the tests vouch for the work)
 
 

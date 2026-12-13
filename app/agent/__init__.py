@@ -749,9 +749,9 @@ IN_A_COPY = (
 )  # (the project's path named here too: agents asked which folder was the real one)
 # What agents side by side leave alone (`commands.copy_reason` asks the rest).
 ALONGSIDE = (
-    "Other agents may work at the same time, each in a copy of its own. Change only the files "
-    "your task needs. Write, move or delete nothing outside your copy: another agent's copy, the "
-    "project folder, another agent's worktree or branch is not yours - say in your report what "
+    "Other agents may work at the same time, each in a folder of its own. Change only the files "
+    "your task needs. Write, move or delete nothing outside your folder: another agent's folder, "
+    "the project folder, another agent's worktree or branch is not yours - say in your report what "
     "should go. Stop only processes you started; never kill programs by name (taskkill /IM, "
     "pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this "
     "machine. A server or test you start listens on a free port, never a fixed one."
@@ -791,10 +791,9 @@ NOT_LINKED_IN = (
 # A copy of what git tracks (`copies.make`): what it ignores, by its top names (`Copy.left`) -
 # with how it is reached where the agent has KOLONİ's read tools (`_reads_left_out`), else not.
 GIT_IGNORED_OUT = (
-    " The project is too big to copy whole: some files git ignores are not in this copy "
-    "({names}). {reach} A test or a command run in the copy does not find them, and a new file "
-    "git ignores is not taken into the project: say in your report what would have to be run "
-    "in the project itself."
+    " Some files git ignores are not in your folder ({names}). {reach} A test or a command run "
+    "here does not find them, and a new file git ignores is not taken into the project: say in "
+    "your report what would have to be run in the project itself."
 )
 GIT_IGNORED_READ = (
     "Read them in the project by their full paths, under {project}, with "
@@ -815,6 +814,7 @@ CHECK_WITHOUT_PARTS = (
 )
 MOST_LEFT = 5
 TAKEN_LATER = "the changes are taken into the project when {when} work is over"
+BRANCH_WAITS = "the changes are committed on {branch} and wait on a card until they are taken in"
 # In a turn's recipe.
 IN_A_RECIPE = (
     "the changes are taken into the project when the user says so, at the recipe's "
@@ -2442,7 +2442,6 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
-            self._card_back(kept_id)  # (its files its own again, as at work)
             self._bring_up(owner, copy, update)  # (its branch's clash: brought up to date)
             return copy
         if paths:
@@ -2463,8 +2462,8 @@ class AgentRunner(
         if ctx.agent_id in self._told_copy:
             return ""
         self._told_copy.add(ctx.agent_id)
-        name = self._name_of(owner)
-        mine = owner == ctx.agent_id
+        name, mine, copy = self._name_of(owner), owner == ctx.agent_id, self._copies.get(owner)
+        held = copy and copy.branch and self._held_for_lead(self._ctxs.get(owner, ctx), copy)
         taken = (
             IN_A_JOB
             if ctx.run_id in self._away_jobs
@@ -2472,12 +2471,13 @@ class AgentRunner(
             if owner in self._candidates
             else IN_A_RECIPE
             if owner == self._recipe_copy.get(ctx.run_id)
+            else BRANCH_WAITS.format(branch=copy and copy.branch)
+            if held
             else TAKEN_LATER.format(when="your" if mine else f"{name}'s")
         )
         # shortcut: by the model of the agent it was made for, as when it was made; put
         # it on the copy if an agent is ever seen to change provider with a copy in hand.
         linked = owner not in self._ctxs or _links_in_copy(self._ctxs[owner].model)
-        copy = self._copies.get(owner)
         said_of_git = NO_GIT
         if copy is not None and copy.branch:
             with self._factory() as session:
@@ -2709,9 +2709,6 @@ class AgentRunner(
             return await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
         finally:
             self._deciding.discard(merge_id)
-            self._card_let_go(
-                merge_id
-            )  # (each file its card holds no more, free - however it ended)
 
     async def _kept_taken(
         self,
@@ -5173,7 +5170,10 @@ class AgentRunner(
             own if own in self._candidates else self._away_jobs.get(ctx.run_id, "")
         )
         folder = str(night.root) if night is not None else ctx.folder
-        holder = self.claims.take(folder, path, ctx.agent_id, line)
+        # A branch's agents hold its files apart: two branches meet at the merge, not here.
+        # shortcut: one git then refuses its branch held its first file apart; fix if met.
+        apart = own if own in self._on_branch or getattr(self._copies.get(own), "branch", 0) else ""
+        holder = self.claims.take(folder, path, ctx.agent_id, line, apart)
         if holder is None:
             self._claims_changed(ctx.root, ctx.cid)
             return None
@@ -5193,7 +5193,7 @@ class AgentRunner(
                 )
             )
         woke = asyncio.Event()
-        wait = self.claims.wait(folder, path, ctx.agent_id, line, woke.set)
+        wait = self.claims.wait(folder, path, ctx.agent_id, line, woke.set, apart)
         waited_for = [holder]
         self._held_up[ctx.agent_id] = self._held_up.get(ctx.agent_id, 0) + 1
         try:
@@ -5255,8 +5255,8 @@ class AgentRunner(
                 waiting_for=None,
             )
             await self._settle(ctx, queued=False)
-        if wait.state != "held":  # ("refused": it would never end; "kept": `_card_bound`)
-            raise ToolError(self._not_waited(wait, path))
+        if wait.state != "held":  # ("refused": it would never end)
+            raise ToolError(self._never_ends(wait.through, path))
         return self._told_of(ctx, waited_for)
 
     def _record_calls(

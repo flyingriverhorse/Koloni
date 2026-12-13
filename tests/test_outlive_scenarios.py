@@ -9,6 +9,7 @@ still wait for their agents."""
 
 import asyncio
 import pathlib
+import shutil
 import time
 from dataclasses import replace
 from datetime import timedelta
@@ -25,6 +26,7 @@ from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
+from tests.test_take_in_scenarios import ready
 from tests.test_woken_chain import _agent, _chat, _turns
 
 
@@ -32,6 +34,14 @@ from tests.test_woken_chain import _agent, _chat, _turns
 def take_in_on(monkeypatch):
     # (a plain chat answer takes work in: the turns whose agents outlive them - off by default)
     monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+@pytest.fixture(autouse=True)
+def a_repository(request, project_dir):
+    # (an agent the Orchestrator opens works on a branch of its own, which git holds only in a
+    # repository; where it holds none the agent works in the project itself and is waited for)
+    if shutil.which("git") and "repo" not in request.fixturenames:
+        ready(project_dir)
 
 
 def outlived(make_client, wait_run, project_dir, lead=None, **more):
@@ -49,6 +59,8 @@ def outlived(make_client, wait_run, project_dir, lead=None, **more):
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert statuses(snap) == {"Lead": "completed", "Coder": "running"}
+    # (its answer over in memory too, not only on record: a repository's end reads git first)
+    until_true(lambda: run_id in client.app.state.runner._answer_over)
     return client, model, cid, run_id, gate
 
 
@@ -655,14 +667,14 @@ def test_two_stops_racing_keep_one_card_and_its_folder(
             "Coder": [step(write("shared.txt", "one")), gate.step(text("A done"))],
         }
     )
-    real, began = AgentRunner._keep_stopped, []
+    real, began = AgentRunner._branch_ready, []
 
-    async def slow_keep(self, owner, copy):  # (a big copy read on a slow disk)
-        began.append(owner)
+    async def slow_keep(self, owner, copy):  # (a big branch committed on a slow disk)
+        began.append(owner.agent_id)
         await asyncio.sleep(0.6)
         return await real(self, owner, copy)
 
-    monkeypatch.setattr(AgentRunner, "_keep_stopped", slow_keep)
+    monkeypatch.setattr(AgentRunner, "_branch_ready", slow_keep)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     coder = coder_of(wait_run(client, cid, run_id))
@@ -676,7 +688,10 @@ def test_two_stops_racing_keep_one_card_and_its_folder(
     with client.app.state.session_factory() as session:
         kept = [(m.status, m.kept_in) for m in session.query(Merge).all()]
     assert len(kept) == 1 and kept[0][0] == "interrupted", kept
-    assert pathlib.Path(kept[0][1]).is_dir(), kept  # (its folder, behind its card)
+    assert pathlib.Path(kept[0][1]).is_dir(), kept  # (its worktree, behind its card)
+    with client.app.state.session_factory() as session:
+        (card,) = session.query(Merge).all()
+        assert card.branch["name"].startswith("koloni/coder-"), card.branch
     assert not (project_dir / "shared.txt").exists()
     client.post("/api/hold/resume", headers=ORIGIN)
     gate.release()

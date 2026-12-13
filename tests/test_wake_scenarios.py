@@ -16,7 +16,13 @@ from app.db.models import Message, Run
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
-from tests.test_outlive_scenarios import coder_of, gone, outlived
+from tests.test_outlive_scenarios import (
+    a_repository,  # noqa: F401  (each agent's branch)
+    coder_of,
+    gone,
+    outlived,
+    until_true,
+)
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, step
 
@@ -211,7 +217,7 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     import asyncio
 
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED, words_of_the_turn
+    from app.agent.judge_mixin import PUSH_NOT_ASKED, words_of_the_turn
     from app.agent.push_words import _rows
 
     client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
@@ -226,7 +232,9 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
         run_id=woken.id, cid=cid, root=".", agent_id="x", role="Orchestrator", tools=(), depth=0
     )
     left = asyncio.run(runner._push_leave(lead, {}))
-    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), "")
+    # (no leave: without a repository the turn is no user's; in one, the chain head's words are
+    # read - here by a judge model measured for no such question)
+    assert left[0] is None and left[1].startswith(PUSH_NOT_ASKED.split("{")[0]), left
 
 
 SECRET = "s3cr3t-value-9f2"
@@ -260,7 +268,7 @@ def test_a_secret_given_in_the_head_is_masked_in_the_woken_answer(
     last.release()
     snap = settled(client, cid)
     assert runs_of(snap)[-1] == ("completed", True, False)
-    assert runner.given_spellings(woken.id) == []
+    until_true(lambda: runner.given_spellings(woken.id) == [])  # (its end let go in memory)
 
 
 def test_over_the_months_budget_nothing_wakes_and_the_chat_says_why(
@@ -460,7 +468,7 @@ def test_the_chains_secrets_wait_with_its_held_wake(make_client, wait_run, proje
     assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
     last.wait_partial()
     woken = woken_one(client, cid, over=False)
-    assert SECRET in runner.given_spellings(woken.id)
+    until_true(lambda: SECRET in runner.given_spellings(woken.id))
     last.release()
 
 

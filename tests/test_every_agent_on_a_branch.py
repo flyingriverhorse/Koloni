@@ -4,6 +4,8 @@ on no branch, no commit yet) it works in the project itself, as the owner's own 
 does in such a folder, and the Orchestrator is told the fact - never a plain copy. A candidate's, a recipe's, a job's and a To-do turn's agents keep the copy of
 their kind (unchanged here)."""
 
+import subprocess
+
 import pytest
 
 from app.agent import take_in_gates
@@ -22,7 +24,6 @@ pytestmark = needs_git
 @pytest.fixture(autouse=True)
 def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
-    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)  # (its rest of S2b turns it on)
 
 
 CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
@@ -183,3 +184,240 @@ def test_after_a_repository_is_made_the_next_coder_gets_a_branch(
     merge = waiting_card(client, again.json()["run"]["id"])
     assert merge.branch["name"].startswith("koloni/coder") and merge.taken.get("waits")
     assert "three" in (project_dir / "lines.txt").read_text()  # (on its card, not in the project)
+
+
+# --- the work ends on its branch and on a card, however the agent ends -------------------------
+
+
+def test_the_coders_own_stop_after_its_answer_leaves_a_commit_and_a_waiting_card(
+    make_client, wait_run, project_dir
+):
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    held = Gate()
+    ready(project_dir)
+    coder = [step(edit("two", "TWO-agent")), held.step(text("still at it"))]
+    lead = [step(bg("Coder", "do it", "s")), text("Coder is at work")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    held.wait_partial()
+    wait_run(client, cid, run_id, 30)  # (its answer over, the Coder at work on its branch)
+    stopped = client.post(f"/api/agents/{coder_of(client, cid).id}/stop")
+    assert stopped.status_code == 204, stopped.text
+    held.release()
+    merge = waiting_card(client, run_id)
+    branch = f"koloni/coder-{coder_of(client, cid).id[:6]}"
+    assert merge.branch["name"] == branch and merge.taken.get("waits"), merge.taken
+    assert "TWO-agent" in git(project_dir, "show", f"{branch}:lines.txt")
+    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
+
+
+def test_a_shutdown_leaves_a_living_coders_work_committed_on_its_card(settings_env, project_dir):
+    from app.config import load_settings
+    from app.main import create_app
+    from tests.conftest import Gate
+    from tests.fakes import ScriptedModel
+    from tests.keyed import TestClient
+    from tests.test_background_spawn import bg
+    from tests.test_spawn import begin
+
+    gate = Gate()
+    ready(project_dir)
+    model = ScriptedModel(
+        {
+            "Lead": [step(bg("Coder", "do it", "s")), text("Coder is at work")],
+            "Coder": [step(edit("two", "TWO-agent")), gate.step(text("done"))],
+        }
+    )
+    app = create_app(load_settings(settings_env), model=model)
+    client = TestClient(app, base_url="http://127.0.0.1:8790")
+    client.__enter__()
+    try:
+        _cid, _run_id = begin(client, project_dir, mode="full_auto")
+        gate.wait_partial()
+    finally:
+        client.__exit__(None, None, None)  # (KOLONİ closes under the living Coder)
+        gate.release()
+    with app.state.session_factory() as session:
+        (coder,) = session.query(Agent).filter(Agent.name == "Coder").all()
+        (merge,) = session.query(Merge).all()
+        assert coder.status == "interrupted" and merge.status == "interrupted", merge.status
+        branch = merge.branch["name"]
+    assert branch == f"koloni/coder-{coder.id[:6]}"
+    assert "TWO-agent" in git(project_dir, "show", f"{branch}:lines.txt")
+    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
+
+
+def test_a_worktree_holding_what_git_does_not_commit_stays_behind_its_card(
+    make_client, wait_run, project_dir
+):
+    # (nothing is removed that was not looked at: a secret's file KOLONİ's commit held back)
+    from pathlib import Path
+
+    ready(project_dir)
+    coder = [step(call("write_file", {"path": ".env", "content": "TOKEN=kept\n"}, "w")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=LEAD)
+    wait_run(client, cid, run_id, 30)
+    merge = waiting_card(client, run_id)
+    assert (Path(merge.kept_in) / ".env").read_text() == "TOKEN=kept\n", merge.kept_in
+    assert not (project_dir / ".env").exists()
+
+
+def test_a_branch_git_tells_nothing_of_still_leaves_its_work_in_sight(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (`_branch_ready` None: no start on record, or git did not say - never silence)
+    from app.agent import AgentRunner
+
+    async def says_nothing(self, owner, copy):
+        return None
+
+    monkeypatch.setattr(AgentRunner, "_branch_ready", says_nothing)
+    ready(project_dir)
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
+    wait_run(client, cid, run_id, 30)
+    with client.app.state.session_factory() as session:
+        cards = session.query(Merge).filter(Merge.run_id == run_id).all()
+        assert [one.branch["name"][:13] for one in cards] == ["koloni/coder-"], cards
+
+
+# --- where git holds no branch: in the project itself, said ------------------------------------
+
+
+def test_a_repository_with_no_commit_yet_its_coder_writes_in_the_project(
+    make_client, wait_run, project_dir
+):
+    git(project_dir, "init", "-q", "-b", "main")
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
+    in_the_project(client, cid, run_id, project_dir, wait_run, "no commit")
+
+
+def test_a_subfolder_of_a_repository_its_coder_writes_in_it(make_client, wait_run, project_dir):
+    sub = project_dir / "sub"
+    sub.mkdir()
+    (sub / "keep.txt").write_text("x\n")
+    ready(project_dir)  # (the repository's top is the folder above the project)
+    client, _pid, cid, run_id = start(make_client, sub, CODER, lead=LEAD)
+    in_the_project(client, cid, run_id, sub, wait_run, "subfolder")
+
+
+def test_a_merge_under_way_its_coder_writes_in_the_project(make_client, wait_run, project_dir):
+    ready(project_dir)
+    git(project_dir, "checkout", "-q", "-b", "side")
+    (project_dir / "check.py").write_text("print('side')\n")
+    git(project_dir, "commit", "-q", "-am", "side")
+    git(project_dir, "checkout", "-q", "main")
+    (project_dir / "check.py").write_text("print('main')\n")
+    git(project_dir, "commit", "-q", "-am", "main")
+    subprocess.run(["git", "merge", "side"], cwd=project_dir, capture_output=True)
+    assert (project_dir / ".git" / "MERGE_HEAD").exists()
+    # (waited for: its answer would be over before its first write - then it is stopped, said)
+    lead = [step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))]
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=[*lead, text("done")])
+    in_the_project(client, cid, run_id, project_dir, wait_run, "a merge is under way")
+
+
+# --- in the project itself, its rules are any in-project agent's -------------------------------
+
+
+def test_in_the_project_its_edit_waits_for_the_user_at_ask(make_client, wait_run, project_dir):
+    from tests.test_parallel import until
+
+    client, _pid, cid, _run_id = start(
+        make_client, project_dir, CODER, lead=LEAD, permission_mode="ask"
+    )
+    snap = until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["file_changes"]))
+    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
+    (change,) = [c for c in snap["file_changes"] if c["status"] == "proposed"]
+    assert change["path"] == "lines.txt", change
+
+
+def test_in_the_project_its_edit_is_on_the_ledger(make_client, wait_run, project_dir):
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
+    snap = wait_run(client, cid, run_id, 30)
+    (change,) = [c for c in snap["file_changes"] if c["path"] == "lines.txt"]
+    assert change["status"] == "applied", change
+
+
+def test_in_the_project_reading_its_secret_file_waits_on_a_card(make_client, project_dir):
+    from tests.test_parallel import until
+
+    (project_dir / ".env").write_text("OPENAI_API_KEY=sk-koloni-test-not-a-real-key\n")
+    coder = [step(call("read_file", {"path": ".env"}, "r")), text("read it")]
+    client, _pid, cid, _run_id = start(make_client, project_dir, coder, lead=LEAD)
+    snap = until(client, cid, lambda s: any(c["status"] == "pending" for c in s["tool_calls"]))
+    (pending,) = [c for c in snap["tool_calls"] if c["status"] == "pending"]
+    assert pending["name"] == "read_file" and pending["agent_id"] == coder_of(client, cid).id
+
+
+def test_a_second_stop_while_a_branch_holding_a_given_secret_is_saved_waits_and_leaves_nothing(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """`_secret_branch_gone` on an agent's own branch (the story branch's test of it went with
+    the story): a whole-answer Stop saves the branch - committed, then looked at for a secret
+    given this turn -, a second Stop lands while that look runs, and the turn's end waits for it.
+    A branch holding the secret is dropped whole: it is in no branch, on no card, and nothing is
+    left of it."""
+    import asyncio
+    import threading
+
+    from app.agent import AgentRunner
+    from tests.conftest import Gate, scaled
+
+    secret = "s3cr3t-given-4e1"
+    saving, go, released = threading.Event(), threading.Event(), threading.Event()
+    order: list[str] = []
+    whole: list[bool] = []
+    real_gone, real_release = AgentRunner._secret_branch_gone, AgentRunner._release_run
+
+    async def slow_save(self, ctx, copy, look=None):
+        saving.set()
+        while not go.is_set():
+            await asyncio.sleep(0.02)
+        whole.append(copy.root.exists())
+        order.append("saved")
+        return await real_gone(self, ctx, copy, look)
+
+    def release(self, run_id):
+        order.append("released")
+        released.set()
+        return real_release(self, run_id)
+
+    monkeypatch.setattr(AgentRunner, "_secret_branch_gone", slow_save)
+    monkeypatch.setattr(AgentRunner, "_release_run", release)
+    held = Gate()
+    ready(project_dir)
+    write = call("write_file", {"path": "deploy.cfg", "content": f"key={secret}\n"}, "w")
+    named = call("write_file", {"path": ".env", "content": f"DEPLOY_KEY={secret}\n"}, "n")
+    coder = [step(write), step(named), step(edit("two", "TWO-agent")), held.step(text("at it"))]
+    lead = [step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=[*lead, text("done")])
+    try:  # (a failed assert never leaves the save spinning)
+        held.wait_partial()
+        client.app.state.runner._secrets_given.setdefault(run_id, {})["DEPLOY_KEY"] = secret
+        # (the agent's own commit on its branch - git works there for it: KOLONİ's own commit
+        # holds such a file back, so only a commit of the agent's brings the secret onto it)
+        tree = coder_of(client, cid).copy["tree"]
+        git(tree, "add", "deploy.cfg")
+        git(tree, "commit", "-q", "-m", "mine")
+        assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+        held.release()
+        assert saving.wait(scaled(20))
+        order.clear()
+        assert client.post(f"/api/runs/{run_id}/cancel").status_code in (202, 409)  # (lands)
+        released.wait(scaled(1))  # (before: the turn ended at once, under the save)
+    finally:
+        go.set()
+        held.release()
+    wait_run(client, cid, run_id, 30)
+    until_true(lambda: "released" in order, 20)
+    assert order[:2] == ["saved", "released"] and whole == [True], (order, whole)
+    assert git(project_dir, "branch", "--list", "koloni/*") == ""  # (dropped whole: -D)
+    assert secret not in git(project_dir, "log", "--all", "-p")
+    with client.app.state.session_factory() as session:
+        cards = session.query(Merge).filter(Merge.run_id == run_id).all()
+        assert all(one.status not in ("pending", "interrupted") for one in cards), [
+            (one.status, one.kept_in) for one in cards
+        ]
+        assert all(secret not in str(one.files) for one in cards)
+    assert not (project_dir / "deploy.cfg").exists() and not (project_dir / ".env").exists()

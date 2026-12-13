@@ -743,6 +743,9 @@ class LivingMixin:
             making.cancel()  # (its thread runs on; what it finds is not kept for the turn)
         self._git_clis.pop(run_id, None)
         self._git_said.pop(run_id, None)
+        if cid is not None:  # (a report of its chain that came as it closed still wakes one)
+            with contextlib.suppress(Exception):
+                self._keep_chain_secrets(run_id, cid)
         self._secrets_given.pop(run_id, None)
         self._canaries.pop(run_id, None)
         for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:

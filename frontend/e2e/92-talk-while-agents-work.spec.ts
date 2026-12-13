@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, setProject, steps, putAppBack } from './helpers'
-import { PROJECT_DIR } from './paths.mjs'
+import { OWN, openFreshConversation, repoProject, setProject, steps, putAppBack } from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -10,10 +9,16 @@ test.afterAll(async ({ request }) => putAppBack(request))
 /** The project's files and what each holds: the same before and after, as nothing of the Coder reached it. */
 const files = () =>
   Object.fromEntries(
-    readdirSync(PROJECT_DIR)
+    readdirSync(root)
       .filter(name => name.endsWith('.py'))
-      .map(name => [name, readFileSync(path.join(PROJECT_DIR, name), 'utf8')]),
+      .map(name => [name, readFileSync(path.join(root, name), 'utf8')]),
   )
+// 0.1.14: an agent goes on after its answer on a git branch of its own - in a project that is a repository; where git
+// holds no branch it works in the project itself and is waited for.
+let root = ''
+test.beforeEach(() => {
+  root = repoProject('92')
+})
 
 // 0.1.14: the Orchestrator's answer ends while the agent it opened in the background works on - the line over the chat
 // says who is at work with no answer running, your next message is answered at once, Stop on the agent's node stops it
@@ -21,7 +26,7 @@ const files = () =>
 // it is stopped (fake-model.mjs, `talk92`).
 test('92: the answer ends and the agent works on, the line over the chat, and Stop on one agent', async ({ page }) => {
   await setProject(page, { spawn_approval: 'never' })
-  const id = await openFreshConversation(page)
+  const id = await openFreshConversation(page, { root })
   const patched = await page.request.patch(`/api/conversations/${id}`, {
     data: { permission_mode: 'full_auto' },
     headers: OWN,
@@ -73,7 +78,7 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
 // like any answer.
 test('92: a finished Coder’s report wakes an answer, and a woken answer is stopped like any', async ({ page }) => {
   await setProject(page, { spawn_approval: 'never' })
-  const id = await openFreshConversation(page)
+  const id = await openFreshConversation(page, { root })
   const patched = await page.request.patch(`/api/conversations/${id}`, {
     data: { permission_mode: 'full_auto' },
     headers: OWN,

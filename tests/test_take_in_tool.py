@@ -7,7 +7,7 @@ from functools import partial
 
 import pytest
 
-from app.agent import take_in_gates, take_in_texts
+from app.agent import take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
     FILES_ONE,
@@ -40,12 +40,6 @@ from tests.test_take_in_scenarios import (
 
 # Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
 start = partial(start, repo=True)
-
-
-@pytest.fixture(autouse=True)
-def branch_always(monkeypatch):
-    """Every agent the Orchestrator opens on a branch of its own (S2b; the switch goes with its rest)."""
-    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)
 
 
 LONG = 20.0
@@ -671,3 +665,118 @@ def test_a_turn_that_ends_in_an_internal_error_keeps_the_waiting_work_on_its_car
     assert lines(project_dir)[1] == "two"
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["taken"]["waits"] is True
+
+
+# --- a part's agent keeps the plain copy of its kind (0.1.14): take_in of such a card ------------
+# (Restored from before the flip on the one vehicle that still reaches it: an agent opened on one
+# part of the project, `folder`.)
+
+PART_SPAWN = step(
+    call("spawn_agent", {"role": "Coder", "task": "change it", "folder": "core"}, "s")
+)
+
+
+def part_run(make_client, project_dir, wait_run, lead, coder):
+    """A project with one part, core/, its lines.txt; a repository - the part's agent still gets
+    a plain copy of its part."""
+    from tests.test_take_in_scenarios import repository
+
+    (project_dir / "core").mkdir()
+    (project_dir / "core" / "pyproject.toml").write_text("")
+    (project_dir / "core" / "lines.txt").write_text("one\ntwo\nthree\n")
+    (project_dir / "core" / "other.txt").write_text("a\nb\n")
+    repository(project_dir)
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return client, cid, snap
+
+
+def core_line(project_dir, n=1):
+    return (project_dir / "core" / "lines.txt").read_text().split("\n")[n]
+
+
+PART_CODER = [step(edit("two", "TWO-agent", path="core/lines.txt")), text("Done.")]
+
+
+def test_a_parts_card_taken_in_is_taken_out_by_undo_turn(make_client, wait_run, project_dir):
+    client, cid, snap = part_run(
+        make_client, project_dir, wait_run, [PART_SPAWN, take(), text("in")], PART_CODER
+    )
+    assert not snap["merges"][0].get("branch"), snap["merges"]  # (a plain copy's card)
+    assert core_line(project_dir) == "TWO-agent"
+    assert client.post(f"/api/runs/{snap['runs'][0]['id']}/undo").status_code == 200
+    assert core_line(project_dir) == "two"
+
+
+def test_a_parts_card_taken_in_by_a_later_turn_is_not_taken_out_by_its_undo(
+    make_client, wait_run, project_dir
+):
+    client, cid, snap = part_run(
+        make_client, project_dir, wait_run, [PART_SPAWN, text("ready")], PART_CODER
+    )
+    first = snap["runs"][0]["id"]
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(id="t2"), text("in")]
+    snap = again(client, cid, "take it", wait_run)
+    assert core_line(project_dir) == "TWO-agent"
+    (later,) = [r["id"] for r in snap["runs"] if r["id"] != first]
+    client.post(f"/api/runs/{later}/undo")
+    assert core_line(project_dir) == "TWO-agent"
+
+
+def test_a_parts_file_that_cannot_be_written_is_said_and_only_the_other_is_on_record(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    from app.agent import AgentRunner
+    from app.agent.take_in_texts import TAKEN_PART
+
+    real = AgentRunner._apply_file
+
+    def one_fails(self, ctx, copy, ws, path, together):
+        if path == "core/other.txt":
+            raise PermissionError(13, "made-up: the file is open elsewhere")
+        return real(self, ctx, copy, ws, path, together)
+
+    monkeypatch.setattr(AgentRunner, "_apply_file", one_fails)
+    coder = [
+        step(edit("two", "TWO-agent", path="core/lines.txt")),
+        step(edit("a", "A-agent", id="e2", path="core/other.txt")),
+        text("done"),
+    ]
+    client, _cid, snap = part_run(
+        make_client, project_dir, wait_run, [PART_SPAWN, take(id="t", said="ok"), text("in")], coder
+    )
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith(TAKEN_PART.split("{")[0]) and "lines.txt" in answer, answer
+    assert "other.txt" in answer and "made-up: the file is open elsewhere" in answer
+    assert core_line(project_dir) == "TWO-agent"
+    assert (project_dir / "core" / "other.txt").read_text() == "a\nb\n"
+    (merge,) = snap["merges"]
+    assert merge["taken"]["by"] == "orchestrator" and merge["status"] == "kept"
+
+
+def test_a_parts_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in_brought(
+    make_client, wait_run, project_dir
+):
+    coder = [
+        step(edit("two", "TWO-agent", path="core/lines.txt")),
+        step(edit("a", "A-agent", id="e2", path="core/other.txt")),
+        text("done"),
+    ]
+    client, cid, snap = part_run(
+        make_client, project_dir, wait_run, [PART_SPAWN, text("ready")], coder
+    )
+    (merge,) = snap["merges"]
+    done = client.post(f"/api/merges/{merge['id']}/approve", json={"files": ["core/other.txt"]})
+    assert done.status_code == 200, done.text
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(id="t2"), text("in")]
+    snap = again(client, cid, "the rest too", wait_run)
+    assert result_of(model, "t2").startswith("TAKEN: ")
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied"
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (row,) = [one for one in rows if one["kind"] == "take_in"]
+    assert row["what"].startswith("Took Coder's work into the project (1 file,"), row["what"]

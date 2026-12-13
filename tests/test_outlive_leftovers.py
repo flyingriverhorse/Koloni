@@ -13,7 +13,7 @@ from tests.test_background_spawn import ORIGIN, bg
 from tests.test_branches import repo  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_outlive_scenarios import coder_of, gone
+from tests.test_outlive_scenarios import a_repository, coder_of, gone  # noqa: F401
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
 

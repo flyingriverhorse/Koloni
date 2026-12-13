@@ -54,12 +54,6 @@ from tests.test_take_in_tool import (
 start = partial(start, repo=True)
 
 
-@pytest.fixture(autouse=True)
-def branch_always(monkeypatch):
-    """Every agent the Orchestrator opens on a branch of its own (S2b; the switch goes with its rest)."""
-    monkeypatch.setattr(take_in_gates, "BRANCH_ALWAYS", True)
-
-
 WAITS_HEAD = WAITS.split("{why}")[0]
 
 
