@@ -66,7 +66,7 @@ export function afterChangeSaid(
   return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests, and for a whole suite whose last run here took at most ${minutes(WAITS.short)} (with no related tests, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
-/** The permission menu's switch, of what runs: "runs <command> after each change, and the Orchestrator has big or security changes read by a Reviewer. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */
+/** The permission menu's switch, of what runs: "runs <command> after each change, and the Orchestrator is told to have big or security changes read by a Reviewer. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */
 export function runsSaid(command: string, review: boolean, rounds: number | null): string {
-  return `runs ${command} after each change${review ? ', and the Orchestrator has big or security changes read by a Reviewer' : ''}. Failing work goes back to be fixed, ${goesBack(rounds)}.`
+  return `runs ${command} after each change${review ? ', and the Orchestrator is told to have big or security changes read by a Reviewer' : ''}. Failing work goes back to be fixed, ${goesBack(rounds)}.`
 }

@@ -165,7 +165,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
   const row = screen.getByRole('switch', { name: 'Test and review changes' })
   expect(row).toBeChecked()
   expect(row).toHaveAccessibleDescription(
-    'As Settings: runs python -m pytest -q after each change, and the Orchestrator has big or security changes read by a Reviewer. Failing work goes back to be fixed, up to 2 times.',
+    'As Settings: runs python -m pytest -q after each change, and the Orchestrator is told to have big or security changes read by a Reviewer. Failing work goes back to be fixed, up to 2 times.',
   )
   await userEvent.click(row)
   expect(onChange).toHaveBeenLastCalledWith('off')
@@ -210,7 +210,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'On for this chat · Settings say Nothing: runs python -m pytest -q after each change, and the Orchestrator has big or security changes read by a Reviewer. Failing work goes back to be fixed, up to 2 times.',
+    'On for this chat · Settings say Nothing: runs python -m pytest -q after each change, and the Orchestrator is told to have big or security changes read by a Reviewer. Failing work goes back to be fixed, up to 2 times.',
   )
 })
 

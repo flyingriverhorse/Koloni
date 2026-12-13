@@ -144,11 +144,11 @@ named". Its ⓘ leads here.
 
 ### For one chat
 
-![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line, "As Settings: runs the test command the Orchestrator names after each change, and the Orchestrator has big or security changes read by a Reviewer" - failing work goes back until it passes](../images/level-menu-checks.png)
+![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line, "As Settings: runs the test command the Orchestrator names after each change, and the Orchestrator is told to have big or security changes read by a Reviewer" - failing work goes back until it passes](../images/level-menu-checks.png)
 
 **Test and review changes**, in the permission level's menu beside **Plan first**, turns it on
 or off for this chat only. Its line says what this chat's changes get: "As Settings: runs
-python -m pytest -q after each change, and the Orchestrator has big or security changes read by a
+python -m pytest -q after each change, and the Orchestrator is told to have big or security changes read by a
 Reviewer. Failing work goes back to be fixed, up to 2 times.", "Off for this chat: nothing is tested or reviewed; each
 answer says “Not checked”.", or "On for this chat · Settings say Nothing: runs …" (on where
 Settings say Nothing is Test and review for this chat). Its ⓘ leads here. Off, the level's button
@@ -952,8 +952,10 @@ read by a Reviewer of its own before you call it done." Whether a change is big 
 call - no line count is read for it -, and the Reviewer it opens is an agent like any other: its
 report and findings come back to the Orchestrator. What you
 lose: no Reviewer of KOLONİ's reads a chat's change by itself; a model that skips the review says
-nothing of one under Checked. Ask for one in words ("have it reviewed") whenever you want it. What
+nothing of one under Checked, which says "No review: run_checks runs none" after a `run_checks`. Ask for one in words ("have it reviewed") whenever you want it. What
 follows is the review of **a recipe's turn and an approved plan's work**, whose end KOLONİ checks.
+There `run_checks` can answer green while the end's hold stands: its green means the tests and the
+checks passed, not the review.
 
 Under **Test and review**, once the tests pass, a change of more than **80 lines** or **3 files** of code,
 config or screens - or one that touches security - is looked over by the **Reviewer**, an agent
