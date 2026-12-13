@@ -848,7 +848,9 @@ browser tools.
 
 ## New and removed tests
 
-The tests a turn added or changed are named under the answer: "New tests: tests/test_a.py". No
+The tests a turn added or changed are named under the answer: "New tests: tests/test_a.py". A test
+file is one by its name (`test_x.py`, `x.test.ts`, `FooTest.java`) or its folder (`tests/`, `test/`,
+`__tests__/`, `e2e/`) - the one rule the facts on an agent's waiting work and `take_in` read too. No
 turn is asked for a test at its end (the setting **A test for the change** went in 0.1.14):
 instead every agent that writes and runs code is told, while it works, "If you changed code, add
 or update a test for it, or say why none fits." - under **Test and review** and **Tests only**,

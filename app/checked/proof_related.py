@@ -16,7 +16,7 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from app.checked.proof import NO_TESTS, TestRun, kind_of
+from app.checked.proof import NO_TESTS, TestRun, is_test, kind_of
 
 # A file name put on the command line as it is - nothing for sh or PowerShell to read otherwise:
 # plain ASCII parts, none that starts with a dot (no `..`, no hidden folder). (A changed file's
@@ -521,12 +521,6 @@ SCRIPT_CHANGED = (
     "before it is added"
 )
 NPM_TESTS = (["npm", "test"], ["npm", "t"], ["npm", "run", "test"])
-# Test files of languages the end gate's narrowing knows no more of than their names:
-# JUnit's `*Test.java`, xUnit's `*Tests.cs`, Rust's integration `tests/*.rs`, RSpec's and
-# Minitest's `*_spec.rb`, `*_test.rb` - beside `proof_before.TEST_FILE`'s.
-_MORE_TESTS = re.compile(
-    r"(?:^|/)(?:[^/]+Tests?\.(?:java|cs)|tests/[^/]+\.rs|[^/]+_(?:spec|test)\.rb)$"
-)
 
 
 class Own(NamedTuple):
@@ -537,24 +531,16 @@ class Own(NamedTuple):
     run: TestRun
 
 
-def is_test_file(path: str) -> bool:
-    """Whether a path is a test file by its name: the end gate's names (`proof_before.TEST_FILE`),
-    or JUnit's, xUnit's, Rust's, RSpec's and Minitest's (`_MORE_TESTS`)."""
-    from app.checked.proof_before import TEST_FILE
-
-    return bool(TEST_FILE.search(path) or _MORE_TESTS.search(path))
-
-
 def own_tests(
     runs: list[TestRun], paths: list[str], root: Path, project: Path | None = None
 ) -> tuple[list[Own], list[str]]:
     """The take-in check's runs: of `paths` (what a sub-agent changed, from the root) its test
-    files (`is_test_file`), each with the runner of the part it is in (`runs`: the project's by
+    files (`proof.is_test`), each with the runner of the part it is in (`runs`: the project's by
     part - its map's, the Orchestrator's - the deepest folder holding it), narrowed to them
     (`related`, in `root`: where the copy is) - and what is said instead, with why: none written,
     a part with no runner, one that cannot be narrowed (never the whole suite), an `npm test`
     whose scripts the copy changed from the `project`'s (they would run in its stead)."""
-    tests = [path for path in paths if is_test_file(path)]
+    tests = [path for path in paths if is_test(path)]
     if not tests:
         return [], [NO_OWN_TESTS]
     by_run: dict[TestRun, list[str]] = {}

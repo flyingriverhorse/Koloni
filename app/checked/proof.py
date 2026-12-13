@@ -227,9 +227,18 @@ def changes(
     return found
 
 
+# Test files `code_map.tested` does not know by name or folder: JUnit's `*Test.java`, xUnit's
+# `*Tests.cs`, RSpec's `*_spec.rb`.
+_MORE_TESTS = re.compile(r"(?:^|/)(?:[^/]+Tests?\.(?:java|cs)|[^/]+_spec\.rb)$")
+
+
 def is_test(path: str) -> bool:
-    """Whether a path is a test file, by its name or folder (`code_map.tested`)."""
-    return tested(path.replace("\\", "/")) is not None
+    """Whether a path is a test file - the one rule (G20: Checked's "New tests", the waiting work's
+    facts and Take in's own tests read it): by its name or folder (`code_map.tested`: `test_x.py`,
+    `x.test.ts`, anything under a `tests/`, `test/`, `__tests__/` or `e2e/` folder), or
+    `_MORE_TESTS`'."""
+    path = path.replace("\\", "/")
+    return tested(path) is not None or bool(_MORE_TESTS.search(path))
 
 
 def new_tests(changes: list[Change]) -> list[Change]:
