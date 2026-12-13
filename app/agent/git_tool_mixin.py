@@ -211,8 +211,9 @@ def _secret_in_push(
     return sorted(name for name in names if is_secret(name))
 
 
-def _looked_again(root: Path, to: dict, tip: str = "HEAD") -> None:
-    """The push's last look, at both doors of the git tool (its own push, a pinned one): what it
+def _looked_again(root: Path, to: dict, tip: str = "HEAD", then: str = f": {THE_USERS}") -> None:
+    """The push's last look, at both doors of the git tool (its own push, a pinned one) and a
+    typed push on both keys (`RiskJudgeMixin._push_goes`, `then` "": its card): what it
     sends checked for a secret by its name against what the remote itself says it holds, not the
     repository's refs of it (`git.remote_held`) - Refused for one; where the remote holds commits
     not fetched here, what it sends cannot be told from those (`FETCH_FIRST`)."""
@@ -221,8 +222,7 @@ def _looked_again(root: Path, to: dict, tip: str = "HEAD") -> None:
         if listed - here:
             raise git.Refused(FETCH_FIRST)
         raise git.Refused(
-            f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]})"
-            f": {THE_USERS}"
+            f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]}){then}"
         )
 
 
@@ -805,7 +805,7 @@ class GitToolMixin:
         night = ours or self._night_asks(ctx, line, ".", ctx.root)
         night, judged = await self._judged(ctx, line, ".", night, asked_anyway=bool(always or ours))
         night, judged = await self._risk_judged(
-            ctx, line, ".", root, (night, judged), exempt=bool(always or ours)
+            ctx, line, ".", root, (night, judged), exempt=bool(always or ours), tool=True
         )
         if night:  # (on its card)
             self._set_call(ctx.cid, call_id, why_asked=night)

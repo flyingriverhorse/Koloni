@@ -48,6 +48,7 @@ from tests.test_push_judge import (  # noqa: F401  (a fixture)
     bare,
     card,
     card_says,
+    commit,
     git,
     pushed,
     sent_on_word,
@@ -1354,3 +1355,94 @@ def test_a_run_s_uncommitted_changes_are_git_s_whole_answer_secret_named_files_t
     (pushed / "build").mkdir()
     (pushed / "build" / "out.txt").write_text("x\n")  # (ignored, as git says: no change)
     assert proof.sources_before(pushed).dirty is False
+
+
+# --- the last look: a secret by its name in what a push on your word brings in -------------------
+
+
+def env_commit(project, message="the env"):
+    (project / ".env").write_text("TOKEN=x\n")
+    git(project, "add", "-f", ".env")
+    git(project, "commit", "-q", "-m", message)
+
+
+def origin_holds_env(project):
+    """Whether any commit origin holds has `.env`."""
+    held = git(project.parent / "origin.git", "log", "--all", "--format=", "--name-only")
+    return ".env" in held.split()
+
+
+def push_it(measured, pushed, script):  # noqa: F811
+    """A turn at Full auto whose agent types `git push`: the judge calls it fine, your sentence
+    asks for it - both keys held."""
+    client, _lead, _judged, executor = measured(
+        [cmd("git push"), text("done")], [said("fine"), day("yes", "Push it.")], script
+    )
+    return client, executor, *go(client, pushed, "Fix the footer. Push it.")[1:]
+
+
+@pytest.mark.parametrize("how", ["a commit", "a branch merged", "added in the merge"])
+def test_a_push_on_your_word_that_brings_in_a_secret_by_its_name_is_its_card(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    how,
+):
+    # (an agent's branch merged by hand, `.env` in it: the git tool's push never sends it - nor,
+    # on both keys, a typed one; its card names the file, never what is in it)
+    if how == "a commit":
+        env_commit(pushed)
+    else:
+        git(pushed, "switch", "-q", "-c", "side", "main")
+        if how == "a branch merged":
+            env_commit(pushed)
+        else:
+            commit(pushed, "n.txt", "x\n", "side")
+        git(pushed, "switch", "-q", BRANCH)
+        git(pushed, "merge", "-q", "--no-ff", "--no-commit", "side")
+        if how == "added in the merge":  # (the merge's own commit alone shows it: `-c`)
+            (pushed / ".env").write_text("TOKEN=x\n")
+            git(pushed, "add", "-f", ".env")
+        git(pushed, "commit", "-q", "-m", "merge side")
+    client, executor, cid, run_id = push_it(measured, pushed, [])
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    said_ = "the commits to push bring in a secret by its name (.env)"
+    assert card_says(client, cid, asked) == said_, asked
+    assert executor.started == [] and not origin_holds_env(pushed)
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["no secret", "origin holds it already"])
+def test_a_push_on_your_word_that_brings_no_secret_in_goes(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    held,
+):
+    if held:  # (pushed by the user before: what the push brings in is looked at, not the branch)
+        env_commit(pushed)
+        git(pushed, "push", "-q", "origin", BRANCH)
+        commit(pushed, "footer.py", "x = 1\n", "the footer")
+    client, executor, cid, run_id = push_it(measured, pushed, [Script([])])
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
+
+
+def test_a_push_on_your_word_whose_last_look_is_not_read_is_its_card(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    def unread(root, remote):
+        raise app_git.Refused("origin did not say what it holds: no answer")
+
+    monkeypatch.setattr(app_git, "remote_held", unread)
+    client, executor, cid, run_id = push_it(measured, pushed, [])
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == "origin did not say what it holds: no answer"
+    assert executor.started == [] and not origin_has(pushed)

@@ -230,9 +230,11 @@ messages.
   waits for your click, at Full auto too. KOLONİ's git tool refuses a push whose commits bring in a file
   named as a secret by the names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`,
   which only its commit leaves out), and looks again, against what the remote says it holds, right
-  before it sends. A `git push` a model types is not looked at for names: it waits on its card at every
-  level, or at Full auto goes only on [two keys](../use/permissions.md#two-keys-for-a-push), where
-  KOLONİ looks in what it sends for a secret's value it knows.
+  before it sends. A `git push` a model types waits on its card at every level, or at Full auto goes
+  only on [two keys](../use/permissions.md#two-keys-for-a-push) - and there KOLONİ takes that same
+  look for names, against what the remote says it holds, just before it sends, besides its look for a
+  secret's value it knows: where the commits bring in such a file, or what they send cannot be read,
+  the push is your card, naming the file.
 - KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
   the file on your local branch (with the agent's commits, also one that added and then removed it),
   and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.
