@@ -1363,11 +1363,6 @@ class AgentRunner(
         ] = {}
         # run -> (agent, question, options) -> how often it was asked, and its answer.
         self._asked_again: dict[str, dict[tuple[str, str, tuple[str, ...]], tuple[int, str]]] = {}
-        # run -> (command, its folder, a digest of the user's words) -> what the check
-        # of the user's words said of it (None: it failed), asked once a turn (`_judged`).
-        self._judge_cache: dict[str, dict[tuple[str, str | None, str], dict | None]] = {}
-        # ...and run -> how many it refused in a row and in all (`_judgement`).
-        self._judge_refused: dict[str, tuple[int, int]] = {}
         # Full auto's judge: run -> a line's key -> its record or "approved"; -> why it stood aside
         self._risk_cache: dict[str, dict[tuple, dict | str]] = {}
         # run -> how often a failing check went back to the Lead (`_merge`).
@@ -5403,18 +5398,12 @@ class AgentRunner(
             if in_a_copy or free
             else self._harm_asks(ctx, planned.command, planned.cwd_rel, None if owner else ctx.root)
         )
-        # The user's words checked (not a skill's script they let run unasked: nobody is asked)
-        night, judged = (
-            (night, None)
-            if unasked
-            else await self._judged(ctx, planned.command, planned.cwd_rel, night)
-        )
         night, judged = await self._risk_judged(  # (Full auto's judge: it only adds a card)
             ctx,
             planned.command,
             planned.cwd_rel,
             place or ws.root,
-            (night, judged),
+            (night, None),
             exempt=unasked or free or bool(in_a_copy),
             shell=self._own_shell(ctx),
         )

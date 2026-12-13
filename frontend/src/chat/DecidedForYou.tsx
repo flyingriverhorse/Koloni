@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { errorText } from '../api/client'
 import type { BacklogTask, Command, Question } from '../api/types'
-import { JUDGED_FROM } from '../commands/commandStatus'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -193,35 +192,18 @@ function DecidedTask({ task }: { task: BacklogTask }) {
   )
 }
 
-/** K-yargıç: a command Full auto's check of your words let run with no card, or did not run, and the line of yours it
- *  rested on - or one Full auto's judge refused (`kind` "risk"), and its sentence. OK only: it ran already, or its agent
- *  went its way (no "Run it" yet: you can tell it to). */
+/** A command Full auto's judge refused (Refuse and go on), and its sentence. OK only: its agent went its way (no "Run
+ *  it" yet: you can tell it to). */
 function DecidedCommand({ command, state }: { command: Command; state: ConvState }) {
   const { busy, error, ask } = useAsk()
   const agent = state.agents.find(a => a.id === command.agent_id)
   const name = agent?.name || agent?.role_name || 'An agent'
-  const { quote = '', source = '', kind = '', why = '' } = command.judged ?? {}
+  const why = command.judged?.why ?? ''
   return (
     <div className="decided-item">
-      <div className="decided-who">{kind === 'risk' ? WHO.judge : WHO.your_words}</div>
-      <div className="decided-q">
-        {command.status === 'refused'
-          ? `KOLONİ did not run ${command.command} for ${name}`
-          : `${name} ran ${command.command} without asking`}
-      </div>
-      <div className="decided-why">
-        {kind === 'risk' ? (
-          why ? (
-            `“${why}”`
-          ) : (
-            'it gave no reason'
-          )
-        ) : (
-          <>
-            Your rule: “{quote}” ({source && JUDGED_FROM[source]})
-          </>
-        )}
-      </div>
+      <div className="decided-who">{WHO.judge}</div>
+      <div className="decided-q">{`KOLONİ did not run ${command.command} for ${name}`}</div>
+      <div className="decided-why">{why ? `“${why}”` : 'it gave no reason'}</div>
       <div className="decided-btns">
         <button
           type="button"

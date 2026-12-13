@@ -24,11 +24,12 @@ class AppSettings(Base):
     # since 0.1.14 (the Orchestrator proposes what is left with add_task; no migration).
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
-    # When you're asked: Full auto's judge, its box for your words and its "risky"; the old
-    # choice "ask" / "judge", a carrier only (`judge.words_on`): nothing writes it.
+    # Check what I said first (its old choice "ask" / "judge", and its box under the judge), gone in
+    # 0.2.0: kept for old databases, never read - no migration; the fields left the API.
     full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
-    full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # When you're asked: Full auto's judge, and its "risky".
+    full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
     # Who answers while the user is away ("lead", "waits"), after how many minutes;
     # and when opening a sub-agent asks ("auto", "always", "never").

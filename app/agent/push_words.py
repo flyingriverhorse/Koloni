@@ -50,6 +50,7 @@ def _rows(session, cid: str) -> list:
             # (a click's turn - an approved plan's work - asks by what they typed alone: the
             # request the plan answers, never the plan's text, `runs.start_work`)
             or_(Run.by_user, Run.users_click),
+            Run.users_click,
         )
         .join(Run, Run.id == Message.run_id)
         .where(
@@ -75,11 +76,13 @@ def read(
     ask older than it does not exist - and whether their newest words alone were too long.
     `woken`: for an answer an agent's report started, `run_id` its chain's head - only that
     message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`)."""
-    items = [
-        (at, id_, _parts_of(typed, pasted, content, bool(by_user) and status != "queued"), row)
-        for row in _rows(session, cid)
-        for id_, _t, typed, pasted, content, status, at, by_user in [row]
-    ]
+    items = _once(
+        [
+            (at, id_, _parts_of(typed, pasted, content, bool(by_user) and status != "queued"), row)
+            for row in _rows(session, cid)
+            for id_, _t, typed, pasted, content, status, at, by_user, _click in [row]
+        ]
+    )
     items += [
         (at, id_, [push_ask.Said(False, text or "")], None)
         for at, id_, text in _others(session, cid)
@@ -98,7 +101,7 @@ def read(
         push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, turn == run_id)
         for *_k, row in kept
         if row is not None and row[7] and row[5] != "queued"
-        for id_, turn, typed, pasted, _c, status, _at, _b in [row]
+        for id_, turn, typed, pasted, _c, status, _at, _b, _click in [row]
         if (text := _typed_of(typed, pasted)).strip() and (turn == run_id or not woken)
     ]
     said = [
@@ -110,6 +113,33 @@ def read(
         if part.text.strip()
     ]
     return words, said, short
+
+
+def _once(items: list) -> list:
+    """`read`'s messages with an approved plan's work's (`Run.users_click`: its `typed` the request
+    the plan answers, `runs.start_work`) read once, where the request was typed: at the time of the
+    newest message of a turn of theirs before it that says the same - that one left out -, so what
+    they answered the planner after it ("no, don't push") stays after it, as it came."""
+    out, gone = list(items), set()
+    for i, (at, id_, parts, row) in enumerate(items):
+        if row is None or not row[8] or row[2] is None:
+            continue
+        asked = [
+            (one[0], j)
+            for j, one in enumerate(items)
+            # (a message of a turn their page started, read as one that may ask: never one that
+            # can only take an ask back is left out)
+            if one[3] is not None
+            and one[3][7]
+            and not one[3][8]
+            and one[3][5] != "queued"
+            and one[0] <= at
+            and (one[3][4] if one[3][2] is None else one[3][2]) == row[2]
+        ]
+        if asked:
+            when, j = max(asked)
+            out[i], gone = (when, id_, parts, row), gone | {j}
+    return [one for j, one in enumerate(out) if j not in gone]
 
 
 def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:

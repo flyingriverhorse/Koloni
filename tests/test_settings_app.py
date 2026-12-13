@@ -14,7 +14,6 @@ from tests.keyed import NO_ORIGIN, OWN
 ONE_EACH = {
     "lead_work": "itself",
     "full_auto_judge": False,
-    "judge_words": True,
     "judge_risky": "ask",
     "when_away": "waits",
     "away_minutes": 30,
@@ -48,7 +47,6 @@ ONE_EACH = {
 SLICE_2 = {
     "lead_work",
     "full_auto_judge",
-    "judge_words",
     "judge_risky",
     "when_away",
     "away_minutes",
@@ -91,9 +89,7 @@ def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
         "lead_work": "delegates",
-        "full_auto_check": "ask",
         "full_auto_judge": True,
-        "judge_words": False,
         "judge_risky": "refuse",
         "when_away": "lead",
         "away_minutes": 5,
@@ -175,8 +171,9 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"longest_command": 1441},
         {"longest_command": True},
         {"longest_command": 30.5},
-        # (the old carrier is read only; a project's own setting is not one of these)
+        # (Check what I said first, gone in 0.2.0, and a project's own setting are not of these)
         {"full_auto_check": "judge"},
+        {"judge_words": True},
         {"pass_env": "X"},
         {"merged": {}},
         {"merged_seen_at": None},

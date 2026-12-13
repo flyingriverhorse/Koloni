@@ -87,7 +87,6 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
 const APP = new Set([
   'lead_work',
   'full_auto_judge',
-  'judge_words',
   'judge_risky',
   'when_away',
   'away_minutes',
@@ -147,7 +146,6 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
  *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
-  judge_words: false,
   disposable_deletes: false,
   longest_command: 0,
   canary: true,

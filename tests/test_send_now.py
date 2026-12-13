@@ -171,7 +171,7 @@ def test_send_now_from_another_origin_is_403_and_not_the_users_word(
     wait_run(client, cid, run_id)
     runner = client.app.state.runner
     with runner._factory() as session:
-        words = runner._users_words(session, cid, None)
+        words = runner._users_said(session, cid, None)[0]
     assert "mine" in str(words)  # the user's own word, as theirs
     assert "do more" not in str(words)
 

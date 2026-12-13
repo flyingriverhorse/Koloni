@@ -57,16 +57,6 @@ KOLONİ's own words, as they appear on screen.
   **Run once**, **Always run …** and **Reject**. There are cards for file changes, commands, web
   searches, secret files, opening a sub-agent, plans and more.
 
-**Check what I said first**
-: Full auto's judge's question of your words (its box in Settings › When you're asked,
-  since 0.1.9): at Full auto, before a delete, a push or a send waits for you on a card - or a delete
-  in the project, or a plain push of your feature branch, goes to Full auto's judge -, a fast model
-  reads your own words, and the command runs without a card only where a line of yours names it - never
-  a force push. A line of your preferences can only stop a command, and of your messages only this
-  turn's run a push, a pull request or a merge. Until a model has passed its
-  measurement, a push, a pull request or a merge you asked for gets a card that quotes you instead, one
-  click. See [Permission levels](../use/permissions.md#check-what-i-said-first).
-
 **Candidates (from the chat)**
 : `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
   Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
@@ -92,8 +82,7 @@ KOLONİ's own words, as they appear on screen.
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
   with **Allow and go on** and **Leave**; a turn's commands that ran as with the judge off where every
   judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
-  through at Full auto; the candidates it picked with no card on the Judge's word; and the commands **Check what
-  I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
+  through at Full auto; and the candidates it picked with no card on the Judge's word. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
 **Discussion**

@@ -60,10 +60,10 @@ def said(verdict, why="It runs the user's script."):
 
 
 def go(client, project_dir, content="add a CSV export", **more):
-    """A project (its judge on; the check of the user's words off; a "risky" as `risky` says -
+    """A project (its judge on; a "risky" as `risky` says -
     unsaid, the app's own: Refuse and go on, a new install's default since 0.1.13), a chat at Full
     auto (or `mode`) and its first message: (pid, cid, run_id)."""
-    return begin(client, project_dir, content, check="ask", **more)
+    return begin(client, project_dir, content, **more)
 
 
 def waiting(client, cid, seconds=5.0):
@@ -839,18 +839,6 @@ def test_a_script_in_the_scratch_is_shown_only_as_an_agent_wrote_it(judging, wai
     assert '{"path": ".koloni/tmp/x.py"}' in first
     shown = json.dumps({"path": ".koloni/tmp/y.py", "text": "print('MINE-7731')\n"})
     assert shown in second
-
-
-def test_a_line_the_check_of_your_words_let_run_is_not_judged_again(judging, wait_run, project_dir):
-    from tests.test_judge_scenarios import RULE, verdict_line
-
-    client, _lead, judge, executor = judging(
-        [cmd("rm -rf build"), text("cleaned")], [verdict_line("run", RULE)], [Script([])]
-    )
-    _, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)  # (check: "judge")
-    (ran,) = wait_run(client, cid, run_id)["commands"]
-    assert ran["status"] == "exited" and ran["judged"]["verdict"] == "run"
-    assert len(judge.calls) == 1 and executor.started[0][0] == "rm -rf build"
 
 
 def test_where_a_clis_folder_is_not_known_nothing_is_kept_for_the_line(

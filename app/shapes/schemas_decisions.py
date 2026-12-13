@@ -38,7 +38,7 @@ class DecisionLine(BaseModel):
 
 class Decision(BaseModel):
     """One thing decided for the user. `what` is KOLONİ's own sentence; `quote`, `answer` and `why`
-    are agents' and models' words (and, of Check what I said first, the user's own line): every
+    are agents' and models' words: every
     secret KOLONİ knows masked, on one line, cut, and after `injection.NOTE` where they read like
     orders."""
 
@@ -56,12 +56,12 @@ class Decision(BaseModel):
     answer: str | None = None
     # An answer's row: the other answers Change can give, each as it is kept; None on the others.
     options: list[str] | None = None
-    # The model's reason - of Check what I said first, the line of yours it rested on; None: none.
+    # The model's reason; None: none.
     why: str | None
     conversation_id: str | None
     chat: str | None = None  # (its chat's title, as `quote` is shown; None for a To-do task's)
-    # A rule of yours (`who` "your_words"): where its line is - your preferences, the project's
-    # rules or your message; None on the others, and on a record from before 0.1.9 that says not.
+    # A push let go on your word (`who` "your_words"): "message", where its sentence is; None on the
+    # others.
     source: Literal["preferences", "rules", "message"] | None = None
     link: DecisionLink
     # "change": today's Change still works (an answer while its agent works; a To-do choice).

@@ -758,27 +758,26 @@ def test_your_push_it_goes_to_the_judge_on_the_feature_branch(
     assert len(judge.calls) == 1
 
 
-def test_your_push_it_the_judge_does_not_call_fine_is_k5s_quoted_card(judging, wait_run, pushed):
-    # (never refused: you asked for it - the one-click card quotes you, as before the judge)
+def test_your_push_it_the_judge_does_not_call_fine_is_its_card(judging, wait_run, pushed):
+    # (never refused: you asked for it - its card, saying why; 0.2.0: it quotes you no more)
     client, _lead, judge, executor = judging(
         [cmd("git push"), text("left")], [said("risky", "Not sure it was asked.")], []
     )
     _, cid, run_id = go(client, pushed, "Push it.")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
-    assert (asked["judged"]["kind"], asked["judged"]["quote"]) == ("said", "Push it."), asked
+    assert (asked["judged"]["kind"], asked["judged"]["quote"]) == ("risk", ""), asked
     assert card_says(client, cid, asked) == "KOLONİ's judge: Not sure it was asked."
     assert len(judge.calls) == 1 and executor.started == []
 
 
-def test_your_push_it_on_main_keeps_k5s_quoted_card(judging, wait_run, pushed):
+def test_your_push_it_on_main_keeps_its_card(judging, wait_run, pushed):
     git(pushed, "switch", "-q", "main")
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
-    assert (asked["judged"]["kind"], asked["judged"]["quote"]) == ("said", "Push it."), asked
-    assert executor.started == []
+    assert asked["judged"] is None and executor.started == [], asked
 
 
 @pytest.mark.parametrize("changed", ["level", "switch"])

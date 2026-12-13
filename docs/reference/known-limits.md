@@ -395,7 +395,7 @@ messages.
       to its origin: a "fine" pushes with no card. Its words since 0.1.11 ("D2") count such a push as
       ordinary work, and pushes were among the cases [measured on 28 Nov
       2026](../use/permissions.md#full-autos-judge); a push it calls risky waits on its card (never
-      refused: one you asked for quotes you). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
+      refused). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
       switch of the project's branch by your own hand in that moment is not seen. The judge is not
       told the branch's name, only the line and what the agent did before it. Before it is asked,
       and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as
@@ -409,8 +409,8 @@ messages.
       git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
       asked about.
 - The words of a turn you stopped, that failed or that a restart cut off are shown to the judge as
-  any of yours - a "don't" there holds back -, but since 0.1.11 no run or push rests on them alone
-  (Check what I said first gives its card). Full auto's judge reads a stopped
+  any of yours - a "don't" there holds back -, but since 0.1.11 no push rests on them alone.
+  Full auto's judge reads a stopped
   turn's words like any other: its answer quotes none of yours, so KOLONİ cannot tell whether it
   rested on them, and a "fine" may. A turn ends "failed" without your doing too (a provider's error,
   a budget reached): its words are no leave all the same - say them again. [More](../use/permissions.md#a-turn-you-stopped).
@@ -548,10 +548,6 @@ file:
   disposable (`rm -rf build`) runs with no card and no judge, at Auto-edit too - in an agent's own copy
   and in the project, you there or not. The **disposable delete** bullet above holds only with that
   setting off (its default).
-- **With the older Full auto choice [Check what I said first](../use/permissions.md#check-what-i-said-first)**,
-  the check of your words can let a delete or a send run on a sentence of yours - in an agent working
-  on after its answer and in an answer a report wakes too: it reads your words, not whether you are
-  there.
 
 ### Away on a branch
 

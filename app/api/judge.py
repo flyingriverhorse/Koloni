@@ -1,5 +1,5 @@
-"""The Judge model: whom KOLONİ's judges ask - Full auto's, and the check of the user's
-words. The user's choice in Settings, for every project; none chosen, the Fast tier's first
+"""The Judge model: whom KOLONİ's judges ask - Full auto's, and the day's push question. The
+user's choice in Settings, for every project; none chosen, the Fast tier's first
 model that answers with no tools (`team.judge_pick`). Beside it, the Advisor model."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from app import judge
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Provider, UserPreferences
 from app.llm.model_client import OwnStop
@@ -20,18 +19,13 @@ router = APIRouter(prefix="/api/judge", tags=["judge"], dependencies=[Depends(re
 
 
 class JudgeModel(BaseModel):
-    """A model a judge may ask: its provider and name, whether it is a CLI, and whether it
-    runs as its measurement of Check what I said first passed."""
+    """A model a judge may ask: its provider and name, and whether it is a CLI."""
 
     provider_id: str
     provider_name: str
     model_id: str
     # Whether it is a CLI: its one-shot start makes each judged command wait for it.
     cli: bool
-    # Whether it runs as its measurement of Check what I said first passed (`judge.measured`) -
-    # the judge's box for the user's words works on it; never for `now` asked in the chosen one's
-    # place (the gate's `fallback`).
-    measured: bool
 
 
 class JudgeChoice(JudgeModel):
@@ -61,15 +55,14 @@ class JudgeIn(BaseModel):
     model_id: str | None = Field(default=None, max_length=200)
 
 
-def _model(session: Session, one: Entry, name: str, fallback: bool = False) -> dict:
-    """One model as the page is told of it; `fallback`: asked in the chosen one's place."""
+def _model(session: Session, one: Entry, name: str) -> dict:
+    """One model as the page is told of it."""
     provider = session.get_one(Provider, one.provider_id)
     return {
         "provider_id": one.provider_id,
         "provider_name": one.name,
         "model_id": name,
         "cli": mode_of(provider) is not None,
-        "measured": judge.measured(provider, name) and not fallback,
     }
 
 
@@ -85,9 +78,7 @@ def _judge(session: Session, request: Request) -> dict:
     return {
         "provider_id": chosen[0] if chosen else None,
         "model_id": chosen[1] if chosen else None,
-        "now": _model(session, *now, chosen is not None and (now[0].provider_id, now[1]) != chosen)
-        if now
-        else None,
+        "now": _model(session, *now) if now else None,
         "choices": [
             {**_model(session, one, name), "tier": tier}
             for one, name, tier in (judge_choices(session, would, providers) if would else [])

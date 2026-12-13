@@ -794,9 +794,9 @@ export interface paths {
         put?: never;
         /**
          * Seen
-         * @description The user's OK on a command the check of their words let run without a card, or
-         *     did not run, or one run as with Full auto's judge off as every judge was refused for want of
-         *     room - it leaves Decided for you.
+         * @description The user's OK on a command Full auto's judge refused, or one run as with it off as every
+         *     judge was refused for want of room - it leaves Decided for you. (A record of the check of the
+         *     user's words, gone in 0.2.0, kept from before: its "run" too.)
          */
         post: operations["seen_api_commands__command_id__seen_post"];
         delete?: never;
@@ -5744,11 +5744,6 @@ export interface components {
             evolve_rounds: number;
             /** Fix Rounds */
             fix_rounds: number | null;
-            /**
-             * Full Auto Check
-             * @enum {string}
-             */
-            full_auto_check: "ask" | "judge";
             /** Full Auto Judge */
             full_auto_judge: boolean;
             /** Git Commit */
@@ -5760,8 +5755,6 @@ export interface components {
              * @enum {string}
              */
             judge_risky: "refuse" | "ask";
-            /** Judge Words */
-            judge_words: boolean;
             /**
              * Lead Work
              * @enum {string}
@@ -5860,8 +5853,6 @@ export interface components {
             hide_secrets?: boolean | null;
             /** Judge Risky */
             judge_risky?: ("refuse" | "ask") | null;
-            /** Judge Words */
-            judge_words?: boolean | null;
             /** Lead Work */
             lead_work?: ("delegates" | "decides" | "itself") | null;
             /** Longest Command */
@@ -7328,7 +7319,7 @@ export interface components {
         /**
          * Decision
          * @description One thing decided for the user. `what` is KOLONİ's own sentence; `quote`, `answer` and `why`
-         *     are agents' and models' words (and, of Check what I said first, the user's own line): every
+         *     are agents' and models' words: every
          *     secret KOLONİ knows masked, on one line, cut, and after `injection.NOTE` where they read like
          *     orders.
          */
@@ -8486,8 +8477,6 @@ export interface components {
         JudgeChoice: {
             /** Cli */
             cli: boolean;
-            /** Measured */
-            measured: boolean;
             /** Model Id */
             model_id: string;
             /** Provider Id */
@@ -8509,14 +8498,11 @@ export interface components {
         };
         /**
          * JudgeModel
-         * @description A model a judge may ask: its provider and name, whether it is a CLI, and whether it
-         *     runs as its measurement of Check what I said first passed.
+         * @description A model a judge may ask: its provider and name, and whether it is a CLI.
          */
         JudgeModel: {
             /** Cli */
             cli: boolean;
-            /** Measured */
-            measured: boolean;
             /** Model Id */
             model_id: string;
             /** Provider Id */
@@ -8573,28 +8559,22 @@ export interface components {
         };
         /**
          * Judged
-         * @description What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
-         *     At Full auto the judge also checks the user's words: `kind` "words" ("" on a record from
-         *     before 0.1.9). Its `verdict` is "run" (the command ran with no card, on `quote`, a line of the
-         *     user's found in `source`), "refuse" (it was not run and its agent was told that line) or "ask"
-         *     (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
-         *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
+         * @description What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran), "risky"
+         *     (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
          *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
          *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
          *     off: every judge model asked was refused by its provider for want of room - `why` names the
          *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
-         *     the same line and file, in the going-on turn they opened).
-         *     `kind` "said" is a verdict "ask" - the command still got its
-         *     card, one click - whose card quotes the sentence of the user's own message in this turn
-         *     (`quote`, `source` "message") that asked for this push, pull request or merge
-         *     (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
-         *     record. `model` is who was asked; `seen` is the user's OK on a command that ran or was not
-         *     run (Decided for you).
+         *     the same line and file, in the going-on turn they opened). A push let go on two keys also
+         *     has `quote` and `source` "message": the user's sentence the push question found.
+         *     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
+         *     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
+         *     quoted the user): such a record still loads, and its card is the plain one.
+         *     `model` is who was asked; `seen` is the user's OK on a command that ran or was not run
+         *     (Decided for you).
          */
         Judged: {
-            /** Action */
-            action?: ("push" | "pr" | "merge") | null;
             /**
              * Kind
              * @default

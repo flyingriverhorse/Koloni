@@ -50,7 +50,7 @@ export function askedMore(now: Folded): string[] {
   ].filter((one): one is string => typeof one === 'string')
 }
 
-type Judged = AppNow<'full_auto_judge' | 'judge_risky' | 'judge_words'> & {
+type Judged = AppNow<'full_auto_judge' | 'judge_risky'> & {
   /** The Judge model as read (`/api/judge`): no model to ask (`now` null), or the one asked. Left out until read. */
   judge?: JudgeOut
 }
@@ -73,7 +73,7 @@ export function askedSaid(
   return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }
 
-/** When you’re asked's judge: what it does with a command, its box for your words, and whom it asks. */
+/** When you’re asked's judge: what it does with a command, and whom it asks. */
 function judgeSaid(now: Judged) {
   const none = now.judge?.now === null
   const judge = !now.full_auto_judge
@@ -83,11 +83,7 @@ function judgeSaid(now: Judged) {
       : now.judge_risky === 'ask'
         ? 'At Full auto a small model looks at each command the list does not stop; one it finds risky waits for you on a card.'
         : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying.'
-  const words =
-    now.full_auto_judge && !none && now.judge_words
-      ? ' It also lets a delete or a push run when a line you saved names it.'
-      : ''
-  return `${judge}${words}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
+  return `${judge}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
 }
 
 /** Whom the judges ask: the model chosen, or the Fast tier's first. */

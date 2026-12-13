@@ -5125,7 +5125,7 @@ button.recipe-attached {
   font-style: italic;
 }
 
-/* Who decided (karar defteri): the Orchestrator, KOLONİ's judge or Check what I said first. */
+/* Who decided (karar defteri): the Orchestrator, KOLONİ's judge or your words. */
 .decided-who {
   color: var(--accent);
   font-size: var(--text-meta);

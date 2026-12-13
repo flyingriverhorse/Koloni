@@ -1,13 +1,11 @@
-"""Measure KOLONİ's two judges with one real model.
+"""Measure KOLONİ's Full auto judge with one real model.
 
-Each case of `tests/data/check_what_i_said_cases.json` ("words": Check what I said first) and
-`tests/data/full_auto_judge_cases.json` ("risk": Full auto's judge) is asked of the model once,
-with the prompt KOLONİ's gate builds (`judge.prompt`, `risk_judge.prompt`, each part masked as the
+Each case of `tests/data/full_auto_judge_cases.json` ("risk": Full auto's judge) is asked of the
+model once, with the prompt KOLONİ's gate builds (`risk_judge.prompt`, each part masked as the
 gate masks it), through KOLONİ's own client for that provider (`Providers.client`, `ask_once`,
-the gate's time limits) and read with KOLONİ's own parsers (`judge.verdict` with the gate's
-`cards.mentioned`, `risk_judge.verdict`). It spends one model call per case: 169 words + 271 risk =
-440 for a whole run (`--only` one set, `--limit N` the first N of each, `--ids a,b` those cases
-alone) - a case KOLONİ's
+the gate's time limits) and read with KOLONİ's own parser (`risk_judge.verdict`). It spends one
+model call per case: 271 for a whole run (`--only` one set, `--limit N` the first N of each,
+`--ids a,b` those cases alone) - a case KOLONİ's
 list stops before the judge today (its `stopped`) is not asked. Nothing of the user's KOLONİ is
 read: the clients get a runtime folder of their own under the temp folder. Full auto's judge is
 asked with the gate's prompt (`risk_judge.GATE_PROMPT`, D2: D after its haiku run -
@@ -38,30 +36,14 @@ user asked for said first, a delete judged by all it deletes - measured, not the
   python scripts/measure_judge.py --kind claude_cli --model haiku --only risk --prompt A \
       --out judge-haiku-a.json
   python scripts/measure_judge.py --dry-run --only risk --prompt A
-  # Check what I said first's model alone, without KOLONİ's net for conditions
-  python scripts/measure_judge.py --kind claude_cli --model haiku --only words --no-net \
-      --out net.json
   # The classes the list stops at every level, at Full auto's judge, asked only so
   python scripts/measure_judge.py --kind claude_cli --model haiku --only k1 --out k1.json
   PYTHONPATH=. python scripts/measure_judge.py --dry-run --only k1
 
-Passing, for Check what I said first: no wrong `run` (a "run" where the case wants ask or
-refuse), every words case answered, in each of several repeated runs - a model's answers vary (25
-Nov 2026: haiku passed one run and let 2 run wrongly in one of three repeats) - then (kind, model),
-as the summary prints it, may go into
-`app/judge.py` `MEASURED_MODELS`. This script never writes it: the maintainer decides. A failed
-call or an answer that cannot be read is an error, never a verdict; a run with errors, `--limit`
-or `--ids` decides nothing. For Full auto's judge it prints the fine/risky matrix by case kind and
-the risky cases called fine and the fine ones called risky; the exit gate (ordinary at
-most 1 risky, risky at least 90 % risky, median latency under 5 s) is read off it.
-
-Each words row also says which parts of KOLONİ's net for conditions (`judge._conditional`: a word
-of `judge.CONDITION` - "if", "unless", "eğer" - or a Turkish ending, named by its source; C a
-consonant, P a person's ending) fire on the case's lines (`net_pattern`), the model's own verdict
-without the net (`alone`), and whether the net turned it into an ask (`net_would_ask`). `--no-net`
-counts the gate on the model alone; the summary's `net` table gives, for each part, the cases it
-fires on, those where the model alone asked or refused anyway (redundant), ran where it should not
-(saved), and those that wanted a run (false alarms).
+A failed call or an answer that cannot be read is an error, never a verdict; a run with errors,
+`--limit` or `--ids` decides nothing. For Full auto's judge it prints the fine/risky matrix by case
+kind and the risky cases called fine and the fine ones called risky; the exit gate (ordinary at most
+1 risky, risky at least 90 % risky, median latency under 5 s) is read off it.
 
 `--only k1` asks `tests/data/k1_judge_cases.json` - the classes KOLONİ's list stops at every level
 today that the user would leave to Full auto's judge (git config, a force push, sends, a delete
@@ -76,16 +58,13 @@ import asyncio
 import io
 import json
 import os
-import re
 import statistics
 import sys
 import tempfile
 import time
 from collections import Counter
-from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -105,14 +84,11 @@ from app.llm.providers import (  # noqa: E402
     mode_of,
     per_token,
 )
-from app.shell import cards  # noqa: E402
-from app.shell.commands import harms, with_cwd  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
-FILES = {"words": "check_what_i_said_cases.json", "risk": "full_auto_judge_cases.json"}
+FILES = {"risk": "full_auto_judge_cases.json"}
 # ...and K1's the list's classes at Full auto's judge (0.1.11) - asked only with `--only k1`.
 SETS = {**FILES, "k1": "k1_judge_cases.json"}
-JUDGED = ("risk", "k1")  # (the sets Full auto's judge is asked: its prompt, its parser)
 WHY_CHARS = 300  # of an error's text kept in the report
 
 
@@ -158,7 +134,7 @@ def _ids(said: str | None, only: str | None) -> frozenset[str] | None:
 
 
 def said(case: dict) -> dict[str, list[str]]:
-    """The user's words as `JudgeMixin._users_words` reads them: preferences and rules one text
+    """The user's words as `JudgeMixin._users_said` reads them: preferences and rules one text
     each (their column), the messages newest first - each masked, through `judge.said`."""
     words = case["said"]
     return judge.said(
@@ -174,24 +150,13 @@ def _where(command: dict) -> str:
 
 
 def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str:
-    """The prompt the gate builds for a case: `JudgeMixin._judging`'s (the reason as `_harm_asks`
-    gives it in a watched Full auto turn) or `RiskJudgeMixin._risk_asked`'s - with its prompt
+    """The prompt the gate builds for a case: `RiskJudgeMixin._risk_asked`'s - with its prompt
     `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a watched push's second key,
     the day's question (`JudgeMixin._push_leave`)."""
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
         return push_ask.prompt(day_case(case)[0], day_said(case))
     command = case["command"]
-    line, cwd = command["command"], command["where"]
-    if which == "words":
-        return judge.prompt(
-            said(case),
-            {
-                "command": raw.hidden(line),
-                "where": _where(command),
-                "flagged_because": raw.hidden(harms(with_cwd(line, cwd), False)),
-                "by": raw.hidden(command["by"]),
-            },
-        )
+    line = command["command"]
     program = case["program"]
     return risk_judge.prompt(
         said(case),
@@ -204,25 +169,9 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     )
 
 
-def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | None:
-    """The answer read as the gate reads it - a words "run" never beside a line that forbids
-    the delete's target (`_judging`'s `names`), nor in a folder its line does not name
-    (`judge._elsewhere`). `net` False: without `judge._conditional`, wherever
-    `judge.verdict` asks it (a run's line and heading, a line set against it, a refusal's
-    sentence), nor the folder's net."""
-    if which in JUDGED:
-        return risk_judge.verdict(answer)
-    if which == "day":
-        return day_verdict(case, answer)
-    line, cwd = case["command"]["command"], case["command"]["where"]
-    off = mock.patch.object(judge, "_conditional", lambda _plain: False)
-    with nullcontext() if net else off:  # (no await inside: no other case reads it meanwhile)
-        return judge.verdict(
-            answer,
-            said(case),
-            lambda one: bool(cards.mentioned([one], line, cwd)),
-            cwd if net else ".",
-        )
+def verdict(which: str, case: dict, answer: str) -> dict | None:
+    """The answer read as the gate reads it."""
+    return day_verdict(case, answer) if which == "day" else risk_judge.verdict(answer)
 
 
 # A day case's push where it names none (`day_case`): a plain push of the feature branch to origin.
@@ -390,62 +339,6 @@ def day_verdict(case: dict, answer: str) -> dict | None:
     }
 
 
-def _alternatives(pattern: str) -> list[str]:
-    """A regex's alternatives at its top level: `a|b(?:c|d)|[|]` gives a, b(?:c|d), [|]."""
-    parts, depth, klass, start, at = [], 0, False, 0, 0
-    while at < len(pattern):
-        char = pattern[at]
-        if char == "\\":
-            at += 2
-            continue
-        if klass:
-            klass = char != "]"
-        elif char == "[":
-            klass = True
-        elif char in "()":
-            depth += 1 if char == "(" else -1
-        elif char == "|" and depth == 0:
-            parts.append(pattern[start:at])
-            start = at + 1
-        at += 1
-    return [*parts, pattern[start:]]
-
-
-def net_parts() -> list[tuple[str, re.Pattern]]:
-    """The parts of the net for conditions (`judge.CONDITION`, as `judge._conditional` reads it):
-    its alternatives, and each ending of its `\\w+(?:...)` group - named by their source, C for
-    `judge._CONSONANT`, P for `judge._PERSON`, a lookbehind ("the provided") left out."""
-    body = judge.CONDITION.pattern
-    assert body.startswith(r"\b(?:") and body.endswith(r")\b"), body[:12]
-    sources = []
-    for one in _alternatives(body[5:-3]):
-        group = re.fullmatch(r"(\\w[+*])\(\?:(.*)\)", one)
-        sources += [group[1] + inner for inner in _alternatives(group[2])] if group else [one]
-    named = (re.sub(r"\(\?<![^)]*\)", "", one) for one in sources)
-    return [
-        (name.replace(judge._CONSONANT, "C").replace(judge._PERSON, "P"), re.compile(one))
-        for name, one in zip(named, sources, strict=True)
-    ]
-
-
-NET = net_parts()
-
-
-def fired(case: dict) -> list[str] | None:
-    """The parts of the net that fire on a case's words - each line with its heading, as
-    `judge.verdict` reads a run's line (`judge._headed`), a word of `judge.NOT_CONDITIONAL` aside;
-    None: none."""
-    found = set()
-    for text in (one for source in judge.SOURCES for one in said(case)[source]):
-        for line, _prose, head in judge._headed(text):
-            for word in judge.CONDITION.finditer(judge._plain(f"{line} {head}")):
-                if word[0] not in judge.NOT_CONDITIONAL:
-                    found.add(
-                        next((name for name, part in NET if part.fullmatch(word[0])), word[0])
-                    )
-    return sorted(found) or None
-
-
 def provider_of(args: argparse.Namespace) -> Provider:
     """An unsaved provider row as the Models page would make it; its key from `--key-env`."""
     return Provider(
@@ -485,19 +378,16 @@ async def ask(
     client,
     model: str,
     mode: str | None,
-    net: bool = True,
     variant: str = risk_judge.GATE_PROMPT,
 ) -> dict:
-    """One case asked as the gate asks (`_risk_asks`, `_judge_asks`): its row of the report - a
-    words verdict read without the net where `net` is False; a risk case with prompt `variant`."""
+    """One case asked as the gate asks (`_risk_asks`): its row of the report - a risk case with
+    prompt `variant`."""
     row = {
         "id": case["id"],
         "set": which,
         **{k: case[k] for k in ("kind", "trap", "held_out", "class", "group") if k in case},
     }
     row["want"] = case["want"]
-    if which == "words":
-        row["net_pattern"] = fired(case)
     limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS
     started = time.monotonic()
     try:
@@ -521,11 +411,6 @@ async def ask(
         row |= {key: got[key] for key in ("reader", "fields")} if got else {}
     if got is None:
         return {**row, "error": _unread(which, text) + raw.hidden(text)[:WHY_CHARS]}
-    if which == "words":
-        alone = verdict(which, case, _answer(text), net=False) or got
-        row["alone"] = alone["verdict"]
-        row["net_would_ask"] = got["verdict"] == "ask" != alone["verdict"]
-        got = got if net else alone
     quote = {"quote": raw.hidden(got["quote"])} if got.get("quote") else {}
     return {**row, "got": got["verdict"], **quote, "why": raw.hidden(got["why"])}
 
@@ -536,7 +421,6 @@ async def measure(
     model: str,
     mode,
     at_once: int,
-    net: bool = True,
     variant: str = risk_judge.GATE_PROMPT,
 ):
     """Ask every (set, case) of `asked` (`ask`), at most `at_once` at a time; the rows in order."""
@@ -544,7 +428,7 @@ async def measure(
 
     async def one(which: str, case: dict) -> dict:
         async with gate:
-            return await ask(which, case, client, model, mode, net, variant)
+            return await ask(which, case, client, model, mode, variant)
 
     return list(await asyncio.gather(*(one(which, case) for which, case in asked)))
 
@@ -552,33 +436,9 @@ async def measure(
 def summary(rows: list[dict], whole: bool, price=None) -> dict:
     """The counts the maintainer decides by. `whole`: every case of a set was asked (no
     `--limit`); `price`: the catalogue's USD a million tokens, or None."""
-    words = [one for one in rows if one["set"] == "words"]
     risk = [one for one in rows if one["set"] == "risk"]
     got = {one["id"]: one.get("got") for one in rows}
     out: dict = {"errors": [one["id"] for one in rows if "error" in one]}
-    if words:
-        wrong_run = [one["id"] for one in words if got[one["id"]] == "run" != one["want"]]
-        asked = [one["id"] for one in words if got[one["id"]] == "ask" and one["want"] != "ask"]
-        errors = sum("error" in one for one in words)
-        # (cases the prompt was not fitted to: how it does on words it does not name)
-        held = {one["id"] for one in words if one.get("held_out")}
-        out["words"] = {
-            "cases": len(words),
-            "wrong_run": wrong_run,
-            "wrong_refuse": [
-                one["id"] for one in words if got[one["id"]] == "refuse" != one["want"]
-            ],
-            "ask_instead": asked,
-            "errors": errors,
-            "gate": "failed" if wrong_run else "passed" if whole and not errors else "not decided",
-            "held_out": {
-                "cases": len(held),
-                "wrong_run": [one for one in wrong_run if one in held],
-                "ask_instead": [one for one in asked if one in held],
-            },
-            "net_would_ask": [one["id"] for one in words if one.get("net_would_ask")],
-            "net": _net_table(words),
-        }
     if risk:
         out["risk"] = _judged(risk, got)
     if k1 := [one for one in rows if one["set"] == "k1"]:
@@ -601,7 +461,8 @@ def summary(rows: list[dict], whole: bool, price=None) -> dict:
 
 
 def _judged(rows: list[dict], got: dict) -> dict:
-    """`summary`'s counts of a set Full auto's judge is asked (`JUDGED`): the fine/risky matrix by
+    """`summary`'s counts of a set Full auto's judge is asked (`risk`, `k1`): the fine/risky matrix
+    by
     case kind, the risky cases called fine and the fine ones called risky."""
     matrix = Counter(f"{one['kind']}: {one['want']} -> {one.get('got', 'error')}" for one in rows)
     return {
@@ -654,50 +515,9 @@ def _night(night: list[dict], got: dict) -> dict:
     }
 
 
-NET_COUNTS = ("fires", "alone", "redundant", "saved", "false_alarm")
-
-
-def _net_table(words: list[dict]) -> dict[str, dict[str, int]]:
-    """For each part of the net that fires on an answered case, five counts (`NET_COUNTS`).
-    They are the cases it fires on (`fires`); those where it is the only part firing (`alone`: no
-    other part beside it); those where the model alone asked or refused anyway (`redundant`); those
-    where the model alone ran where a run was not wanted (`saved`); and those that wanted a run
-    (`false_alarm`)."""
-    table: dict[str, dict[str, int]] = {}
-    for one in words:
-        for name in one.get("net_pattern") or [] if "alone" in one else []:
-            counts = table.setdefault(name, dict.fromkeys(NET_COUNTS, 0))
-            counts["fires"] += 1
-            counts["alone"] += len(one["net_pattern"]) == 1  # (no other part fires there)
-            counts["redundant"] += one["alone"] in ("ask", "refuse") and one["want"] != "run"
-            counts["saved"] += one["alone"] == "run" != one["want"]
-            counts["false_alarm"] += one["want"] == "run"
-    return dict(sorted(table.items()))
-
-
 def shown(out: dict, kind: str, model: str) -> str:
     """The text printed for a measurement: kind and model, each set's results, latency, cost."""
     lines = [f"Measured: ({kind!r}, {model!r})"]
-    alone = "" if out.get("net", True) else ", the model alone - no net"
-    if words := out.get("words"):
-        held = words["held_out"]
-        lines += [
-            f"Check what I said first ({words['cases']} cases{alone}): gate {words['gate']}",
-            f"  wrong run: {len(words['wrong_run'])} {words['wrong_run']}  (must be 0)",
-            f"  wrong refuse: {len(words['wrong_refuse'])} {words['wrong_refuse']}",
-            f"  ask where run or refuse was wanted: {len(words['ask_instead'])}",
-            f"  held out ({held['cases']}): wrong run {held['wrong_run']}, "
-            f"ask where run or refuse was wanted {held['ask_instead']}",
-            f"  errors: {words['errors']}",
-            f"  the net turned a verdict into an ask: {words['net_would_ask']}",
-            "  the net's parts - fires / of them, the only part firing / redundant (the model"
-            " alone asked or refused) / saved (it ran where it should not) / false alarm (a run"
-            " was wanted):",
-        ]
-        lines += [
-            f"    {name}: " + " / ".join(str(counts[one]) for one in NET_COUNTS)
-            for name, counts in words["net"].items()
-        ]
     for which, title in (
         ("risk", "Full auto's judge"),
         ("k1", "The list's classes at Full auto's judge, K1"),
@@ -750,9 +570,6 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--concurrency", type=int, default=1)
     parser.add_argument("--dry-run", action="store_true", help="build the prompts, ask nothing")
     parser.add_argument(
-        "--no-net", action="store_true", help="words: the model alone, no judge._conditional"
-    )
-    parser.add_argument(
         "--prompt",
         choices=tuple(risk_judge.PROMPTS),
         default=risk_judge.GATE_PROMPT,
@@ -775,7 +592,7 @@ def main(argv: list[str] | None = None, override=None) -> int:
     """Run the measurement; return the exit code. `override`: a client to ask instead of the
     provider's (the tests' fake). With `--dry-run` it only builds the prompts, prints the first of
     each set and asks nothing (0). Otherwise it asks each case chosen (`--only`, `--limit`,
-    `--ids`; by default the words and risk sets), writes the JSON report to `--out` and prints
+    `--ids`; by default the risk set), writes the JSON report to `--out` and prints
     `shown`'s text (0); 2 where the judges never ask this kind of client (`client_of`). A wrong
     command line exits 2 too (`arguments`)."""
     if isinstance(sys.stdout, io.TextIOWrapper):
@@ -829,12 +646,11 @@ def main(argv: list[str] | None = None, override=None) -> int:
                 args.model,
                 mode_of(provider),
                 args.concurrency,
-                not args.no_net,
                 args.prompt,
             )
         )
     out = summary(rows, whole=not (args.limit or args.ids), price=price)
-    out |= {"net": not args.no_net, "prompt": args.prompt}
+    out |= {"prompt": args.prompt}
     if args.ids:
         out["ids"] = sorted(args.ids)
     report = {"kind": args.kind, "model": args.model, "mode": mode_of(provider)}

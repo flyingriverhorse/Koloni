@@ -15,8 +15,8 @@ from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_judge_pick import provider
-from tests.test_judge_scenarios import RULE, begin, carded, verdict_line
+from tests.test_judge_pick import RISKY, provider
+from tests.test_judge_scenarios import begin, carded
 
 
 def test_the_app_has_the_judge_on_until_the_user_turns_it_off(client):
@@ -53,14 +53,12 @@ def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):
         "provider_name": "Fast",
         "model_id": "quick",
         "cli": False,
-        "measured": False,
     }
     deep = {
         "provider_id": big["id"],
         "provider_name": "Big",
         "model_id": "deep",
         "cli": False,
-        "measured": False,
     }
     said = client.get("/api/judge").json()
     assert said["now"] == first and said["provider_id"] is None
@@ -102,17 +100,18 @@ def test_the_lines_not_asked_again_go_with_their_project(client, project_dir):
 
 
 @pytest.mark.no_po
-def test_the_check_of_the_users_words_asks_the_chosen_model(settings_env, wait_run, project_dir):
-    lead = ScriptedModel([cmd("rm -rf build"), text("left it")])
+@pytest.mark.judge
+def test_full_auto_s_judge_asks_the_chosen_model(settings_env, wait_run, project_dir):
+    lead = ScriptedModel([cmd("python gen.py"), text("left it")])
     quick = ScriptedModel([], model_id="quick")
-    deep = ScriptedModel([verdict_line("ask", why="No line.")], model_id="deep")
+    deep = ScriptedModel([RISKY], model_id="deep")
     app = create_app(load_settings(settings_env), model=lead, clients={"Fast": quick, "Big": deep})
     with TestClient(app, base_url="http://127.0.0.1:8790") as client:
         provider(client, "Fast", [{"name": "quick", "tier": "fast"}])
         big = provider(client, "Big", [{"name": "deep", "tier": "strongest"}])
         chosen = {"provider_id": big["id"], "model_id": "deep"}
         assert client.put("/api/judge", json=chosen, headers=OWN).status_code == 200
-        _, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)
+        _, cid, run_id = begin(client, project_dir, "tidy up", risky="ask")
         carded(client, cid, run_id, wait_run)
         assert quick.calls == [] and len(deep.calls) == 1
         with client.app.state.session_factory() as session:

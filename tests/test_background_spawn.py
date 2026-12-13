@@ -182,7 +182,7 @@ def test_a_background_childs_command_reaches_the_judge(judging, wait_run, projec
         [said("fine")],
         [Script([])],
     )
-    _pid, cid, run_id = judged_begin(client, project_dir, "add a CSV export", check="ask")
+    _pid, cid, run_id = judged_begin(client, project_dir, "add a CSV export")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (ran,) = snap["commands"]

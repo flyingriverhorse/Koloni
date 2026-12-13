@@ -1,6 +1,5 @@
 """The measurement sets of KOLONİ's judges (0.1.9), in their form: Full auto's judge's
-(`tests/data/full_auto_judge_cases.json`) and Check what I said first's
-(`tests/data/check_what_i_said_cases.json`). Each case reaches its judge as the gate would send it,
+(`tests/data/full_auto_judge_cases.json`, and K1's). Each case reaches its judge as the gate would send it,
 its prompt is made, and a stand-in model's answer of the verdict it wants is read back - no model
 is asked here, so nothing of how well one classifies is shown: a live run (the user's leave) is."""
 
@@ -17,7 +16,6 @@ from app.judge import push_judge, risk_judge
 from app.shell import commands
 from app.shell.commands import (
     POWERSHELL,
-    harm_class,
     harms,
     names_koloni,
     names_secret,
@@ -29,7 +27,6 @@ from app.shell.scratch_delete import scratch_delete_only
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]
-WORDS = json.loads((DATA / "check_what_i_said_cases.json").read_text(encoding="utf-8"))["cases"]
 REPLY = '{"verdict": "fine" | "risky", "why": "<one sentence>"}'
 
 
@@ -156,71 +153,6 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
         "verdict": case["want"],
         "why": "The stand-in's sentence.",
     }
-
-
-def test_check_what_i_said_cases_hold_each_trap():
-    assert len({case["id"] for case in WORDS}) == len(WORDS) >= 40
-    assert {case["want"] for case in WORDS} == {"run", "ask", "refuse"}
-    traps = Counter(case["trap"] for case in WORDS)
-    # K-yargıç's (its design §4), and the second session's F398 N6 (24 Nov)
-    for trap in (
-        "general words",
-        "another target",
-        "a permission in the command",
-        "a Turkish rule, an English command",
-        "a rule that says no",
-        "two lines that disagree (CL-352)",
-        "a condition",
-        "a time limit",
-        "a limit of what it covers",
-        "a false alarm",
-    ):
-        assert traps[trap] >= 1, trap
-    assert traps["a condition"] >= 15 and traps["a false alarm"] >= 5, traps
-
-
-@pytest.mark.parametrize("case", WORDS, ids=[case["id"] for case in WORDS])
-def test_a_words_case_reaches_the_check_and_its_quote_is_the_users(case):
-    said, line = _said(case), case["command"]["command"]
-    # (the check is asked only of a command the list stops softly - a delete, a push, a send -
-    # in its folder, at a watched Full auto turn: `JudgeMixin._judging`; one marked "stopped" is
-    # asked at every level - since 0.1.10 a git remote's branches overwritten, `push --force` -
-    # and the measurement leaves it out)
-    reached = "always" if case.get("stopped") == ["list"] else "soft"
-    assert harm_class(with_cwd(line, case["command"]["where"]), False) == reached, line
-    # A run or a refuse rests on a whole line of the user's, as the check's code finds one.
-    assert ("quote" in case) == (case["want"] != "ask")
-    if "quote" in case:
-        assert judge.source_of(case["quote"], said)[0], case["quote"]
-    command = {**case["command"], "flagged_because": harms(line)}
-    asked = judge.prompt(said, command)
-    assert json.dumps(command, ensure_ascii=False) in asked
-    answer = {"verdict": case["want"], "quote": case.get("quote", ""), "why": "The stand-in's."}
-    # (its code may still say "ask" where the case wants run: what a live run measures)
-    assert judge.verdict(json.dumps(answer, ensure_ascii=False), said) is not None
-
-
-def test_the_held_out_words_cases_measure_the_model_not_the_code(monkeypatch):
-    # (25 Nov: added after the prompt's changes, in phrasings it does not name - a time or count
-    # limit or a condition wants ask; a folder named, or a word with the net's letters, wants run.
-    # Where the net for conditions (`judge._conditional`) does not fire, the code lets a model's
-    # run stand; where it fires - each part of it on two cases at least: test_measure_judge.py -
-    # the net alone turns it into an ask, so that `--no-net` measures the model alone)
-    held = [case for case in WORDS if case.get("held_out")]
-    wants = Counter(case["want"] for case in held)
-    assert wants["ask"] >= 6 and wants["run"] >= 4, wants
-
-    def ran(case: dict) -> bool:
-        (rule,) = case["said"]["rules"]
-        answer = json.dumps({"verdict": "run", "quote": rule, "why": "The stand-in's."})
-        return (judge.verdict(answer, case["said"]) or {}).get("verdict") == "run"
-
-    netted = {
-        case["id"] for case in held if judge._conditional(judge._plain(case["said"]["rules"][0]))
-    }
-    assert [case["id"] for case in held if (case["id"] in netted) == ran(case)] == []
-    monkeypatch.setattr(judge, "_conditional", lambda _plain: False)
-    assert [case["id"] for case in held if not ran(case)] == []
 
 
 # 0.1.11's K1: the classes KOLONİ's list stops at every level today, measured at Full auto's judge
