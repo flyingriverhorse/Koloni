@@ -4384,7 +4384,7 @@ class CopilotNativeClient(CodexNativeClient):
     asks = True
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
-    own_copy = True  # (measured 13 Dec 2026, real CLI; own file tool outside: stand-in only)
+    own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
     commands_held = False  # (until its own session says it has a sandbox, `talk`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
