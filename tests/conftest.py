@@ -383,6 +383,7 @@ def _no_gate(monkeypatch):
 # ways T1 leaves as they were (recipes, Away nights, To-do and story turns, Ready for you, Undo).
 TAKE_IN_EVERY = (
     "test_recipe_run_scenarios",
+    "test_recipe_runs_under_its_lead",
     "test_recipes_scenarios",
     "test_ready_after_checks_scenarios",
     "test_backlog_auto",
@@ -419,8 +420,30 @@ def _no_first_commit(monkeypatch):
     monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
+# T1 (`k-tarif-lider`): a recipe's row is run by its team's lead, one team in the chat too. The
+# suite's older tests script the Orchestrator running a one-team row: the old way stays on for them
+# (`ORCHESTRATOR_RUNS_ROW`), and is off only in these modules and in a test that asks for
+# `lead_runs_row`. T1b (`k-tarif-test`) moves the rest, and the switch goes.
+LEAD_RUNS_ROW = ("test_recipe_runs_under_its_lead",)
+
+
+def _orchestrator_runs_row(monkeypatch):
+    from app.agent import chat_rows_mixin
+
+    monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", True)
+
+
+@pytest.fixture
+def lead_runs_row(monkeypatch):
+    """A test moved to T1's way in a module the old way is still on in: its recipe's lead runs it."""
+    from app.agent import chat_rows_mixin
+
+    monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", False)
+
+
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
+    (LEAD_RUNS_ROW, _orchestrator_runs_row),
     (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),

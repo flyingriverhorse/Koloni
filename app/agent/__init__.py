@@ -71,6 +71,7 @@ from app.agent import (
     candidates_plans,
     candidates_review,
     card_closed,
+    chat_rows_mixin,
     reproduce_step,
 )
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
@@ -308,7 +309,6 @@ from app.agent.words import (
     REPRODUCE_FIRST,
     RUN_THERE,
     RUN_TO_PASS,
-    SAME_MESSAGE,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
     SOME_NOT_HERE,
@@ -389,8 +389,6 @@ from app.teams.roles import (
     LEARN,
     LOOKUP,
     READ,
-    Door,
-    chat_teams,
     find_role,
     list_roles,
     shown_name,
@@ -550,14 +548,6 @@ KEPT_APART = (
 NO_RECIPE_COPY = (
     "this project could not be copied ({why}): a recipe needs a copy, so that "
     "nothing lands in the project before the user's Take in"
-)
-LEADS_RUN = (
-    "this chat's teams are run by their leads ({leads}): open only those the user's "
-    f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
-    "teams' roles; a message none of them is for, answer yourself; where two teams' "
-    "work meets (one file, API or contract), say so in both leads' tasks: a team's "
-    "coordinator writes the contract into the shared folder (contracts/) and asks the "
-    "other team for its part with request_work"
 )
 # A lead's report that says it could not do the work itself (seen live: "I have no write tool").
 COULD_NOT = re.compile(
@@ -5909,8 +5899,10 @@ class AgentRunner(
 
     @staticmethod
     def _runs_it(ctx: Ctx, lead: Role | None, state: dict | None) -> bool:
-        """Whether this agent runs the row: the Orchestrator runs a row no lead runs; an agent of
-        the row's run in this turn (its lead among them) runs that row."""
+        """Whether this agent runs the row: the Orchestrator runs a row no lead runs - one with No
+        recipe, and (till T5) the chat's team-less /candidates entry, which has no lead: a recipe's
+        row is its team's lead's (`_own_rows`); an agent of the row's run in this turn (its lead
+        among them) runs that row."""
         return (ctx.depth == 0 and lead is None) or (
             state is not None and ctx.agent_id in state["agents"]
         )
@@ -6241,43 +6233,6 @@ class AgentRunner(
             f"{recipe_run.cap(graph, state['slots'])} in all for the run{split}"
         )
 
-    def _door(self, session, ctx: Ctx) -> Door:
-        """`chat_teams`, narrowed where this agent runs a recipe: to its step's roles (a row
-        not started in this turn, to its first step's); for the Orchestrator beside another team,
-        to the teams' leads. A row with no recipe adds its team's roles; one ended adds none."""
-        door = chat_teams(session, session.get_one(Conversation, ctx.cid))
-        leads = (
-            [lead.name for _r, _t, lead in self._rows(session, ctx.cid) if lead]
-            if (ctx.depth == 0)
-            else []
-        )
-        allowed, said = {lead.casefold() for lead in leads}, []
-        narrowed = bool(leads)
-        for row, team in self._runs(session, ctx):
-            state = self._live_state(row, ctx.run_id)
-            if state is None:
-                found = self._recipe_of(session, row, team)
-                # shortcut: a row with no recipe (nor a team default) keeps its team's roles,
-                # in no order KOLONİ holds; hold them to its stages' order if that is missed.
-                if found is None:
-                    allowed |= {name.casefold() for name in team_roles(session, team)}
-                    continue
-                state = recipe_run.begin(
-                    found[1], ctx.run_id, found[0], self._slots_of(session, team, ctx.root, ctx.cid)
-                )
-            elif state["status"] in (recipe_run.IN, recipe_run.DONE):
-                # Its recipe has ended in this turn - a small follow-up (seen live: a finding
-                # it left) is opened outside it, by the chat's teams as without one.
-                # shortcut: a Take in that left something out ends "stopped" and stays shut;
-                # lift that too if a follow-up is wanted there.
-                continue
-            narrowed = True
-            allowed |= recipe_run.allowed(state)
-            said.append(self._where(team.name, state, _cli(ctx)))
-        if leads:
-            said.append(LEADS_RUN.format(leads=", ".join(leads)))
-        return door._replace(step=(frozenset(allowed), "; ".join(said))) if narrowed else door
-
     def _outrun_role(self, session, ctx: Ctx, role: Role) -> str | None:
         """Why a role whose branch of a "first" group KOLONİ stopped is not opened again in this
         turn - once the group is decided, and after the recipe ended too (else it is opened again
@@ -6412,6 +6367,11 @@ class AgentRunner(
             found = self._recipe_of(session, row, team)
             if found is None or self._live_state(row, ctx.run_id):
                 continue
+            if not (ctx.depth or chat_rows_mixin.ORCHESTRATOR_RUNS_ROW) and (
+                row.team_id != chat_rows_mixin.CANDIDATES_TEAM
+                and session.get(Role, team.lead_role_id or "") is None
+            ):
+                raise ToolError(chat_rows_mixin.NO_LEAD.format(team=team.name))  # (none to run it)
             name, graph = found
             state = recipe_run.begin(
                 graph, ctx.run_id, name, self._slots_of(session, team, ctx.root, ctx.cid)
@@ -6699,9 +6659,9 @@ class AgentRunner(
         )
 
     def _level(self, ctx: Ctx) -> int:
-        """How many levels below the Orchestrator an agent is, for the chat's limit on them: in work
-        of two or more teams counted from its team's lead, which is to its team what the
-        Orchestrator is to one - so a step's agent may open helpers as it may with one team."""
+        """How many levels below the Orchestrator an agent is, for the chat's limit on them: under a
+        team's lead (a recipe's, or beside another team) counted from that lead, which is to its
+        team what the Orchestrator is to a chat - so a step's agent may open helpers."""
         at: Ctx | None = ctx
         while at is not None:
             if at.agent_id in self._leads:

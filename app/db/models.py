@@ -262,6 +262,9 @@ class Run(Base):
     # The user's own message, from the app's own page: a role it names opens though off or out of
     # the team. Never a trigger's, a plan's, a task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The user's click started it, with no words of theirs (an approved plan's work, Change and
+    # redo): it takes work in as a plain chat's turn (`_takes_in`) - never the user's word.
+    users_click: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # An agent's report started it, no message; `woken_by`: that agent's turn (`app.agent.chain`);
     # `outlived`: an agent of it worked on past its answer - what alone may wake one (`_wake`).
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -1349,8 +1352,8 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(60), unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
     # Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
-    # it, in no list of roles; it runs the team where the chat has another team too.
-    # Off: the Lead always runs the team itself.
+    # it, in no list of roles; it runs the team's recipe, and with none where the chat
+    # has another team too. Off: the Lead runs a team with no recipe itself.
     lead_role_id: Mapped[str | None] = mapped_column(String(32), default=None)
     lead_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether the Lead may pick this team itself, where it decides a chat's teams.

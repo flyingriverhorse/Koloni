@@ -12,14 +12,16 @@ change it says so in one line - "Not checked: no check ran after this answer's c
 (run_checks was not called)" - and you can say "run the tests" at any time. The answers its
 agents' reports wake are the same. Each agent's own test runs are on its record under its report
 ("What it did … ran 2 commands (1 failed)"), and the tests an agent wrote run again on its card.
+The work of a plan you approved ([Plan first](plan-first.md#after-you-approve)) and the turn
+**Change and redo** starts are the same: your click started them.
 `run_checks` only measures - your tests and the type and style checks; under **Test and review**
 the Orchestrator is also told "Have a big change, or one that touches security, read by a Reviewer
 of its own before you call it done.": a review is an agent it opens where it judges one worth it,
 as a session in Claude Code sends a change to an independent reviewer. KOLONİ opens no Reviewer in
 such a chat ([The review](#the-review)).
 
-**A recipe's turn and an approved plan's work**
-keep KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
+**A recipe's turn**
+keeps KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
 model's word. Before the Orchestrator's answer ends it, KOLONİ runs the project's tests once on
 the work as it now stands. Under the answer a **Checked** section says what ran, how it went, and
 what was not checked. KOLONİ writes it from its own records, not from the model's words, and no
@@ -906,7 +908,7 @@ call - no line count is read for it -, and the Reviewer it opens is an agent lik
 report and findings come back to the Orchestrator. What you
 lose: no Reviewer of KOLONİ's reads a chat's change by itself; a model that skips the review says
 nothing of one under Checked, which says "No review: run_checks runs none" after a `run_checks`. Ask for one in words ("have it reviewed") whenever you want it. What
-follows is the review of **a recipe's turn and an approved plan's work**, whose end KOLONİ checks.
+follows is the review of **a recipe's turn**, whose end KOLONİ checks.
 There `run_checks` can answer green while the end's hold stands: its green means the tests and the
 checks passed, not the review.
 
@@ -1039,7 +1041,7 @@ own look first where it judges it so.
 - **In a chat you start, it is the check:** nothing runs at the answer's end, and a red answer
   sends nothing back - it says what failed, as data, under "What failed (data):", and the
   Orchestrator judges. In the turns that keep the end check (a recipe's, a To-do task's, a
-  story's, an approved plan's work), what follows holds.
+  story's), what follows holds.
 - **The end runs its own checks too:** asking is an extra pass, never the end's. Whatever an answer
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have

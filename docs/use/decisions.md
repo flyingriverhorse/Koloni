@@ -94,7 +94,10 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   in" or "discarded" below speak of that work alone. Where **Fix it** or an earlier Change and redo went on in that copy since,
   it says "its work was discarded": KOLONİ keeps no record of which copy such a turn went on in -
   change a card of that later turn instead. The turn is a turn of that chat, its work going into the
-  project as the chat's level says. In the chat of a ☾ Away job from before 0.1.14 it is refused, and
+  project as the chat's level says: your click started it, so (0.1.14) its agents work on branches of
+  their own and their work waits on its card for the Orchestrator's `take_in`, as in a chat you write
+  to ([Sub-agents](permissions.md#sub-agents)) - where it goes on in a kept copy, as **Fix it** on held
+  work does, it keeps that way, the end check with it. In the chat of a ☾ Away job from before 0.1.14 it is refused, and
   the row says why: "this was a ☾ Away job of an earlier version: its work is on its card or branch -
   take it in there or ask in a new message". A chat you archived comes back. It is done only from
   KOLONİ's own page, once for a decision, not while a turn of its chat is at work, nor over the month's

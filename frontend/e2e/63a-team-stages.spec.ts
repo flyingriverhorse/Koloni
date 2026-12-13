@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(team.getByRole('region', { name: /^Stage \d/ })).toHaveCount(4)
     const leadLine = team.locator('.team-lead-row')
     await expect(leadLine).toContainText(
-      'Steps in only when this team works beside another team; else the Orchestrator runs it.',
+      'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.',
     )
 
     // A stage added, a role put in it, then in another: one stage of a team.
@@ -104,7 +104,9 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('button', { name: 'Save' }).click()
     await expect(panel).toContainText('Run the playtest last.')
     await team.getByRole('switch', { name: `${TEAM} lead on` }).click()
-    await expect(leadLine).toContainText(`Off: the Orchestrator always runs ${TEAM} itself`)
+    await expect(leadLine).toContainText(
+      `Off: with no recipe the Orchestrator runs ${TEAM} itself; a recipe still runs under its lead`,
+    )
     await team.scrollIntoViewIfNeeded()
     await shot(page, `63a-teams-${theme}`)
     expect(await lowContrast(page)).toEqual([])

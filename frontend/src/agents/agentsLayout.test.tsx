@@ -289,7 +289,7 @@ test('an open team: its lead as a line, saying when it steps in, its stages with
   const name = within(web).getByRole('button', { name: 'Web app lead' })
   expect(name.closest('.team-lead-row')).toHaveTextContent('Orchestrator · balanced–strongest')
   expect(name.closest('.team-lead-row')).toHaveTextContent(
-    'Steps in only when this team works beside another team; else the Orchestrator runs it.',
+    'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.',
   )
   const recipe = within(web).getByRole('combobox', { name: "Web app's default recipe" })
   expect(recipe.closest('label')).toHaveTextContent(/^Default recipe/)
@@ -333,11 +333,13 @@ test('a role whose kind no category has is in a group of that name, and a role a
   expect(within(panel).getByRole('button', { name: 'Delete role' })).toBeInTheDocument()
 })
 
-test('an off lead says the Lead runs the team itself', async () => {
+test('an off lead says the Orchestrator runs the team itself with no recipe, and a recipe still under the lead', async () => {
   render(<AgentsPage roles={[lead, coder]} teams={[{ ...teams[1], lead_on: false }]} {...handlers()} />)
   const api = await openTeam('Backend / API')
   const line = within(api).getByRole('button', { name: 'Backend / API lead' }).closest('.team-lead-row')
-  expect(line).toHaveTextContent('Off: the Orchestrator always runs Backend / API itself')
+  expect(line).toHaveTextContent(
+    'Off: with no recipe the Orchestrator runs Backend / API itself; a recipe still runs under its lead',
+  )
   expect(line).toHaveClass('team-lead-off')
   expect(within(api).getByText('lead off')).toBeInTheDocument()
 })
@@ -843,9 +845,9 @@ test('a lead that is on says when it steps in, and its row is marked once it is 
   expect(line.className).toBe('team-lead-row')
   expect(name).not.toHaveAttribute('aria-current')
   expect(line).toHaveTextContent('— shown as Backend / API coordinator')
-  expect(line).not.toHaveTextContent('Off: the Orchestrator always runs')
+  expect(line).not.toHaveTextContent('Off: with no recipe')
   expect(line.querySelector('.team-lead-when')).toHaveTextContent(
-    'Steps in only when this team works beside another team; else the Orchestrator runs it.',
+    'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.',
   )
   expect(Array.from(line.querySelectorAll('.team-lead-links > button'), button => button.textContent)).toEqual([
     'Instructions',
