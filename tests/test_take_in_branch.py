@@ -655,8 +655,9 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
 def test_fix_it_is_the_users_turn_and_offers_take_in_a_turn_not_by_the_user_does_not(
     make_client, wait_run, project_dir
 ):
-    """d_q/q5: a Fix it the user clicked is the user's turn (`Run.by_user`); a held Fix it and an
-    approved plan's turn are not, and keep 0.1.13's way."""
+    """d_q/q5: a Fix it the user clicked is the user's turn (`Run.by_user`); a held Fix it's is not,
+    and keeps 0.1.13's way. (An approved plan's work takes in by the user's click, never as their
+    word: `test_plan_take_in`.)"""
     from app.db.models import Run
     from tests.test_take_in_tool import SPAWN, run
 
@@ -673,7 +674,7 @@ def test_fix_it_is_the_users_turn_and_offers_take_in_a_turn_not_by_the_user_does
     assert any("take_in" in names for names in offered)
     runner = client.app.state.runner
     with runner._factory() as session:
-        session.get_one(Run, fix).by_user = False  # (as a held Fix it's or a plan's turn is)
+        session.get_one(Run, fix).by_user = False  # (as a held Fix it's turn is)
         session.commit()
     runner._take_in_turns.pop(fix, None)
     assert runner._takes_in(fix) is False

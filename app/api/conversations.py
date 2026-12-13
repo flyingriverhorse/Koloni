@@ -13,7 +13,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, folders_of, prune_commit_sides
-from app.agent.chain import busy_runs, outlived
+from app.agent.chain import busy_runs, chain_of, outlived
 from app.agent.living_mixin import LivingMixin
 from app.agent.words import AGENT_TERMINAL
 from app.api.deps import (
@@ -839,8 +839,9 @@ def _no_page_turn_open(
     session: Session, request: Request, conversation: Conversation, was: str
 ) -> None:
     """A level raised from `was` waits while a turn of a message sent from no page of the app is
-    open in the chat (`post_message`), or the work of a plan such a turn wrote (`approve_plan`),
-    or while that plan waits to be approved: taken at Ask, it would run above Ask - the level is
+    open in the chat (`post_message`), or the work of a plan such a turn wrote (`approve_plan`) -
+    or an answer that work's agents woke (`chain_of`: its head's mark holds it) -, or while that
+    plan waits to be approved: taken at Ask, it would run above Ask - the level is
     read at each command, not when a message comes. (A turn is open only in this process: a
     restart interrupts it, and only the user's own is sent again. A plan waits on record.)"""
     if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
@@ -852,7 +853,10 @@ def _no_page_turn_open(
     on_record = set(
         session.scalars(select(Run.id).where(Run.conversation_id == conversation.id, busy_runs()))
     )
-    held = [run_id for run_id in mine if run_id in on_record or runner.is_active(run_id)]
+    heads = {chain_of(session, one)[0] for one in on_record}  # (a woken answer's: its head's)
+    # shortcut: a mark goes once its chain is idle - a report that wakes an answer only later finds
+    # it gone; keep it while its head `outlived` and a report waits, if that is ever seen.
+    held = [one for one in mine if one in on_record or one in heads or runner.is_active(one)]
     for run_id in set(mine) - set(held):
         del marks[run_id]
     # (Only the newest turn's plan can be approved: `approve_plan`.)

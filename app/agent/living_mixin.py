@@ -154,8 +154,8 @@ class LivingMixin:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
         or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
-        plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, a plan's work, Fix
-        it, nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
+        plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, Fix it on held work,
+        nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
         in a place of its own - its own copy or branch, or one that changes nothing. An agent that
         writes in the project itself shares the place with the next answer: it is waited for - one
         on a branch whose git holds none here too (`_in_project`)."""
@@ -588,8 +588,9 @@ class LivingMixin:
                     Run.conversation_id == cid,
                     Run.id != (but or ""),
                     Run.status.in_(TERMINAL),
-                    or_(Run.by_user, Run.woken),  # (a plain chat answer's: never a job's,
-                    Run.task_id.is_(None),  # a To-do task's, a plan's or its work's)
+                    # (a plain chat answer's - an approved plan's work's too -: never a job's,
+                    or_(Run.by_user, Run.users_click, Run.woken),
+                    Run.task_id.is_(None),  # a To-do task's, nor a plan's own)
                     Run.plan_turn.is_(False),
                     Agent.depth == 0,
                     or_(

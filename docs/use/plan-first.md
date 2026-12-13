@@ -29,6 +29,31 @@ plan was not decided": reject it, or ask again.
 If KOLONİ is over its monthly budget, approving asks "Start the work anyway?" with **Go on anyway**
 and **Cancel**.
 
+## After you approve
+
+Your click starts the work, and it runs as a message you write does (0.1.14):
+
+- Each agent the Orchestrator opens works on a git branch of its own (`koloni/coder-3f2a91`), in the
+  background where it may; the Orchestrator's answer can end while it works, and its report wakes a
+  new answer ([Leaving work running](../automation/overnight.md)). In a folder that is no git
+  repository there is no branch: the agents write in the project itself, and there is no card.
+- An agent's finished work waits on its card. The Orchestrator takes it in with `take_in` - at Full
+  auto on its own judgement, below it only where it reads that you asked for the work to be put
+  in: it reads the chat - your request, and the plan you approved as the work's message - and
+  KOLONİ does not check which. It runs the project's main check with `run_checks` once the work is
+  together. Or use the card's buttons ([Sub-agents](permissions.md#sub-agents)).
+- Nothing runs by itself at the end of an answer: no end check, no fix rounds, no stronger model
+  taking over (before 0.1.14 the plan's work was checked at its end and failing work sent back in
+  rounds). Say "run the tests" and it does. See [Checked](checked.md).
+- Whose words count: the request you typed - the message the plan answers - is your word in the
+  work, as a message is in a plain chat: "Add a CSV export and push it to origin." lets the push go
+  at Full auto as it would there (Full auto's judge and the push question, both). The plan's words
+  are the model's, even once you approve them, and so is an edit you make to the plan before
+  approving it: a push, a pull request, a role the plan names or a line it says to keep as a
+  preference rests on nothing the plan says - say it in the chat instead. A push nobody typed for
+  waits on its card; in an answer an agent's report woke it is no card you click there: the
+  Orchestrator is told it waits for you, and it is listed under **Decided for you**.
+
 ## On the canvas
 
 A plan turn shows a small **Plan** node under your message, on a short dashed line down from it. It

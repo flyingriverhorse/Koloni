@@ -262,6 +262,9 @@ class Run(Base):
     # The user's own message, from the app's own page: a role it names opens though off or out of
     # the team. Never a trigger's, a plan's, a task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The user's click started it, with no words of theirs (an approved plan's work, Change and
+    # redo): it takes work in as a plain chat's turn (`_takes_in`) - never the user's word.
+    users_click: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # An agent's report started it, no message; `woken_by`: that agent's turn (`app.agent.chain`);
     # `outlived`: an agent of it worked on past its answer - what alone may wake one (`_wake`).
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
