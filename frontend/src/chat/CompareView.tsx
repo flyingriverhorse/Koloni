@@ -5,7 +5,6 @@ import type { SpawnDecision } from '../agents/SpawnApproval'
 import { isKept } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
 import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
-import { UndoCard } from '../changes/UndoCard'
 import { modelName } from '../shell/modelName'
 import type { ConvState } from '../state/applyEvent'
 import { money } from '../usage/cost'
@@ -63,7 +62,6 @@ const sideMeta = (side: CompareSide) => (
 export function CompareView({ compareId, state, providers, onLoad, onDecide, onDecideMerge, onCommitMerge }: Props) {
   const [compare, setCompare] = useState<Compare | null>(null)
   const [busy, setBusy] = useState(false)
-  const [undoing, setUndoing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const runs = state.runs.filter(r => r.compare_id === compareId)
   const merges = state.merges.filter(m => runs.some(r => r.id === m.run_id))
@@ -117,20 +115,6 @@ export function CompareView({ compareId, state, providers, onLoad, onDecide, onD
           ? `${short(chosen)}’s work was taken`
           : `${short(chosen)}’s answer goes on; it changed no files`}
         ; the other’s was thrown away.
-      </div>
-    )
-
-  // The pick undone: what the chosen side's work changed in the project is taken back, as a message's is.
-  // shortcut: once undone and closed, the button comes back (its card then says "Nothing to take back"); hide it if that confuses.
-  const undoButton = () =>
-    chosen &&
-    !left &&
-    chosen.changed_files.length > 0 &&
-    !undoing && (
-      <div className="change-actions">
-        <button type="button" className="btn btn-small" onClick={() => setUndoing(true)}>
-          Undo these changes
-        </button>
       </div>
     )
 
@@ -232,15 +216,6 @@ export function CompareView({ compareId, state, providers, onLoad, onDecide, onD
         <div className="muted cmd-approval-note">Files they write stay in their own copies until you pick one.</div>
       )}
       {takenNote()}
-      {undoButton()}
-      {chosen && undoing && (
-        <UndoCard
-          path={`/runs/${chosen.run_id}/undo`}
-          title="Undo these changes"
-          confirm="Undo"
-          onClose={() => setUndoing(false)}
-        />
-      )}
       {compare.status === 'discarded' && (
         <div role="status" className="muted cmd-approval-note">
           Both were thrown away: nothing reached the project.

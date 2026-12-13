@@ -1250,14 +1250,7 @@ export function CanvasView({
     <div className="canvas">
       {turnsIn &&
         createPortal(
-          <TurnList
-            rows={rows}
-            current={current}
-            onPick={pick}
-            conversationId={conversationId}
-            topic={topic}
-            onRename={onRenameTopic}
-          />,
+          <TurnList rows={rows} current={current} onPick={pick} topic={topic} onRename={onRenameTopic} />,
           turnsIn,
         )}
       <div

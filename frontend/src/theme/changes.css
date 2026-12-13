@@ -314,17 +314,3 @@
   border-top: 1px solid var(--border);
   overflow-x: auto;
 }
-
-/* Undoing a turn, or restoring to before one (slice 50): the look ahead, then what was done. */
-.undo-card section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.undo-list {
-  margin: 0;
-  padding-left: 18px;
-  font-size: var(--text-mono);
-  overflow-wrap: anywhere;
-}

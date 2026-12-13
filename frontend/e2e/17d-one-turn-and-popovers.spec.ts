@@ -217,7 +217,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(requests).toHaveText(['review the port of hello.py'])
   await chat
     .locator('.msg-user', { hasText: 'search fourteen times' })
-    .getByRole('button', { name: /^Copy, restore, show its work/ })
+    .getByRole('button', { name: /^Copy, show its work/ })
     .click()
   await page.getByRole('menuitem', { name: 'Show its work on the canvas' }).click()
   await expect(requests).toHaveText(['search fourteen times'])
