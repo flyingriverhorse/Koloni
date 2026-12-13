@@ -267,6 +267,18 @@ def test_a_reader_runs_only_on_a_model_the_user_left_on(client):
     assert readers() == [] and search_clients(factory) == []
 
 
+def test_a_cli_with_no_list_and_no_default_model_neither_reads_nor_searches(client):
+    # (it ran on the CLI's own model before - one KOLONİ does not know, never one left on)
+    from app.llm.providers import READERS, search_clients
+
+    client.headers.update(ORIGIN)
+    for kind in ("claude_cli", "codex_cli", "copilot_cli"):
+        done = client.post("/api/providers", json={"name": kind, "kind": kind})
+        assert done.status_code == 201, done.text
+    factory = client.app.state.session_factory
+    assert search_clients(factory, READERS) == [] and search_clients(factory) == []
+
+
 # --- B. a native Copilot is given KOLONİ's web tools ----------------------------------------
 
 BRIDGED = {"koloni-web_search", "koloni-read_page", "koloni-http_request"}

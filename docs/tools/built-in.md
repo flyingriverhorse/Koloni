@@ -73,8 +73,8 @@ with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch
 search, read-only), and only after them your GitHub Copilot CLI (its `web_fetch` alone, allowed for that
 address's site only) - each Copilot read is one premium request of your Copilot plan, counted whether or
 not its read counts -, on the provider's first **Fast** model you left on, else its default, else the
-first model of its list you left on; a provider with no model left on reads nothing (never on a model the
-CLI would pick itself). A search answered by a CLI names which one answered. Each
+first model of its list you left on; a provider with no model left on - or with no list and no default
+model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
 read is a model run on your plan - one more for each further reader tried where the first does not get
 the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
 reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
