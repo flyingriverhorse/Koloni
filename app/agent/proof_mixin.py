@@ -298,11 +298,11 @@ class ProofMixin:
             # (A change a command made is on no record - the gate opens for it.)
             by = {ctx.agent_id, *self._sharing(ctx)}
             ran = proof.unrecorded(session, ctx.run_id, by, ctx.root)
-            tool_only = ran is not None and not proof.unrecorded(
-                session, ctx.run_id, by, ctx.root, own=False
-            )
+            # (the line names a model's own command where there is one, never the git tool's)
+            theirs = ran and proof.unrecorded(session, ctx.run_id, by, ctx.root, own=False)
+        tool_only = ran is not None and theirs is None
         unrecorded, gone = (
-            await self._what_it_touched(ctx, ran, found) if ran is not None else (None, [])
+            await self._what_it_touched(ctx, theirs or ran, found) if ran else (None, [])
         )
         if (copy := self._kept_work(ctx)) is not None:  # (Fix it: the whole kept work)
             found = [

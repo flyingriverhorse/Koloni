@@ -6,6 +6,7 @@ a file, it is an agent that writes, as any (`_runs_held`).
 Live, such a Reviewer had no run_command and walked `.git/` file by file to find the Coder's work."""
 
 import json
+import sys
 
 import pytest
 
@@ -457,6 +458,9 @@ PIPED_REFUSED = [
     "rg -z x lines.txt",
     "grep -rn url .",
     "grep -r url .git",
+    "git log | Format-Hex lines.txt",  # (it opens a file: not every Format-* only lays out)
+    "rg url lines.txt .g*",  # (sh makes `.g*` `.git`)
+    "rg url lines.txt ~/x",
     "tree",
 ]
 
@@ -481,7 +485,9 @@ def test_a_reviewer_runs_the_coders_reads_and_the_test_run_checks_ran(make_clien
     # 175` and the test run_checks ran (`node --test ...`, no approved one set) were refused.
     secret_in(repo, "ignored")  # (a secret on disk: the shield as every agent's)
     checks = {"tests": [{"command": TESTS, "folder": "."}]}
+    # (a test line never run, and the one that ran with an option added: refused)
     lines = [*PIPED, TESTS, "grep -rn KEY .", "rg KEY .", "git log | Out-File x.txt"]
+    lines += ["python other_check.py", f"{TESTS} --all"]
     runs = [call("run_command", {"command": line}, f"p{i}") for i, line in enumerate(lines)]
     task = f"Review the Coder's work on branch {BRANCH}."
     client, _model = make_client(
@@ -502,7 +508,9 @@ def test_a_reviewer_runs_the_coders_reads_and_the_test_run_checks_ran(make_clien
     for i in range(ran):
         checks_said = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
         assert said[f"p{i}"][1] == "succeeded", (lines[i], said[f"p{i}"], checks_said)
-    assert "TWO-agent" in said["p1"][2] and "checked two" in said[f"p{ran - 1}"][2], said
+    # (PowerShell's lines print only there: sh has no Select-Object)
+    assert "TWO-agent" in said["p1" if sys.platform == "win32" else "p2"][2], said
+    assert "checked two" in said[f"p{ran - 1}"][2], said
     for i in range(ran, len(lines)):
         assert said[f"p{i}"][1] == "failed", (lines[i], said[f"p{i}"])
         assert "KEY=1" not in said[f"p{i}"][2]

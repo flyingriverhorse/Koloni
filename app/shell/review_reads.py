@@ -15,6 +15,8 @@ from app.shell.read_edges import SINKS
 
 # rg's options that run a program: a decompressor (`-z`; `--pre` is `only_searches`').
 _RUNS = re.compile(r"-[^-\s]*z\S*|--search-zip")
+# PowerShell's Format-* that only lay out what they are handed (not Format-Hex: it takes a path).
+_FORMATS = frozenset({"format-table", "format-list", "format-wide", "format-custom"})
 # What a later stage may be beside a sink: POSIX's filters of the text a pipe hands them, judged
 # as each is alone (`only_reads`: `grep -r`, `head *` are not).
 _FILTERS = frozenset({"head", "tail", "wc", "grep", "egrep", "fgrep", "findstr"})
@@ -67,6 +69,12 @@ def _search(part: str, root: Path, cwd: str) -> bool:
         bool(words)
         and commands._program(words[0]) in ("rg", "ripgrep")
         and not any(_RUNS.fullmatch(word) for word in words[1:])
+        # (a wildcard or `~` sh expands - `.g*` is `.git` - only quoted)
+        and not any(
+            re.search(r"[*?\[]|^~", word)
+            for word in commands._words(part)[1:]
+            if word[:1] not in "'\""
+        )
         and not any(".git" in re.split(r"[\\/]", word.casefold()) for word in words)
         and commands.only_searches(part)
         and not commands._harm(part)
@@ -94,7 +102,7 @@ def _picks(stage: str, root: Path, cwd: str) -> bool:
     program = commands._program(words[0]) if words else ""
     if program in ("select-string", "sls"):
         return commands._sink(stage) and _pattern_only(words[1:])
-    if program in SINKS or program.startswith("format-"):
+    if program in SINKS | _FORMATS:  # (not every Format-*: Format-Hex opens a file)
         return commands._sink(stage)
     return (
         program in _FILTERS
