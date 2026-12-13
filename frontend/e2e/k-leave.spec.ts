@@ -1,8 +1,7 @@
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, putAppBack, rail, setProject } from './helpers'
-import { PROJECT_DIR } from './paths.mjs'
+import { OWN, openFreshConversation, putAppBack, rail, repoProject, setProject } from './helpers'
 
 // (The app's settings outlive the spec: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -15,10 +14,11 @@ test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided
   page,
 }) => {
   test.setTimeout(90_000)
-  const bye = path.join(PROJECT_DIR, 'bye.py')
-  rmSync(bye, { force: true })
+  // (a repository: each agent works on a branch of its own, and its work waits on a card to take in)
+  const root = repoProject('k-leave')
+  const bye = path.join(root, 'bye.py')
   await setProject(page, { spawn_approval: 'never' })
-  const id = await openFreshConversation(page)
+  const id = await openFreshConversation(page, { root })
   // (below Full auto: Tester's command is a card - the level a chat had while you were there)
   const patched = await page.request.patch(`/api/conversations/${id}`, {
     data: { permission_mode: 'auto_edit' },
@@ -59,5 +59,4 @@ test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided
       { timeout: 30_000 },
     )
     .toBe(true)
-  rmSync(bye, { force: true })
 })

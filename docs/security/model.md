@@ -172,8 +172,9 @@ only its own agent; nothing is parked and nothing runs later on a click of a nig
 night's own rules held and the day's now hold alone - a line that runs another program, an install in
 the project, a CLI agent's own shell, an MCP tool - is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). A push of a woken answer goes only on
-your own message's words, through the same measured check as when you are there. A judge that cannot
-answer - every judge's provider out of room included - gives the card, so such work waits for you. With
+your own message's words, through the same measured check as when you are there. A judge that gives no
+verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
+goes as with the judge switched off, and the chat says so. With
 Full auto's judge switched off, Full auto runs what the list does not hold - a hidden program, an install
 into the project, an edit of an instruction file - you there or not: that is the accepted cost of
 turning it off.
@@ -389,11 +390,13 @@ What is not framed:
   remembered for that provider to its named reset, ten minutes at most; nothing else writes that memory (no
   reading, not the status line - whose key is on its command line, so a local program could send one; a
   reset further off than its window is long is refused); a throttle to retry in seconds is no want of
-  room. A judge that answers with no verdict is asked once more, then the card - never another judge. Where every judge was refused for room, the
-  command is its card, saying so - it fails closed, as with a judge that errors (since 0.1.14; 0.1.13 ran
-  it as with the judge's switch off). An agent that uses up every judge provider's room - by working or on
-  purpose - then makes its own work wait for you; a Judge model on a provider your agents do not use keeps
-  the judge looking. A refused agent is told a general reason, never the judge's sentence (it read your messages,
+  room. A judge that answers with no verdict is asked once more, then the card - never another judge. Where every judge was refused for room, on your word, the
+  command is done as with the judge's switch off - one it would have looked at runs unlooked-at, you there
+  or not; what asks at every level, the list's own cards, a line it called risky that turn whose verdict
+  was kept and one that reads like orders stay cards. The accepted cost: an agent that uses up every judge
+  provider's room - by working or on purpose - has such commands run unlooked-at until one has room; the
+  turn lists them once (one chat line, one row under Decided for you), and a Judge model on a provider your
+  agents do not use keeps the judge looking. Its agent is told nothing of it. A refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
   in a turn, by any of its agents, it is told once to stop trying such commands, and the rest of the
   turn's judge-only commands are refused without asking the judge, never a card. At Full auto in a chat you watch, a read outside the project the judge does not

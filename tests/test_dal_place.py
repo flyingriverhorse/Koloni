@@ -203,7 +203,10 @@ def test_at_a_long_project_path_an_agent_is_on_a_branch_or_in_the_project_never_
     snap = wait_run(client, cid, run_id, 60)
     record = coder_of(client, cid).copy
     worktrees = git(project_dir, "worktree", "list", "--porcelain")
-    left = git(project_dir, "branch", "--list", "koloni/*").replace("*", "").split()
+    # (`branch --list` marks a branch checked out in a worktree with "+": read the names alone)
+    left = git(
+        project_dir, "for-each-ref", "--format=%(refname:short)", "refs/heads/koloni/"
+    ).split()
     assert all(f"refs/heads/{one}" in worktrees for one in left), (left, worktrees)
     if record.get("on_branch"):
         assert waiting_card(client, run_id).branch["name"] == record["on_branch"]

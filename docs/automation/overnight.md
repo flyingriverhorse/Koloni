@@ -28,9 +28,10 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
   "fine" runs it. A push and a request that sends something off the machine wait on their card, and
   so do a delete and an install in an agent's own copy; the answer a report wakes works in the project
-  itself, where a delete or an install goes to the judge like any other line. A judge that cannot
-  answer - no model, an error, a timeout, or **no room** at its provider (a quota or a rate limit,
-  likely late at night) - gives the card: the work waits for you rather than going on unlooked-at.
+  itself, where a delete or an install goes to the judge like any other line. A judge that gives no
+  verdict - no model, an error, a timeout - gives the card: the work waits for you. Where every judge's
+  provider has **no room** (a quota or a rate limit, likely late at night), the line goes as with the
+  judge switched off (below), and the chat says so once a turn.
 - **With the judge switched off** (Settings › When you're asked) Full auto runs everything the list
   does not hold, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
   the project, an edit of `AGENTS.md`. Leave it on when you leave work running
