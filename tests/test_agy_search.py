@@ -123,7 +123,7 @@ class Stand:
     """A CLI asked to search, as `app.web.searchers` lists it."""
 
     def __init__(self, name, held=True):
-        self.name, self.held_to_search = name, held
+        self.name, self.held_to_search, self.label = name, held, name
 
     async def search(self, query):
         asked.append(self.name)
@@ -139,8 +139,8 @@ async def test_agy_is_asked_to_search_only_where_the_project_lets_it(monkeypatch
     monkeypatch.setattr(
         app.toolbox.web, "searchers", lambda: [Stand("agy", held=False), Stand("codex")]
     )
-    assert (await app.toolbox.web.cli_search("q"))[0]["title"] == "codex" and asked == ["codex"]
-    assert (await app.toolbox.web.cli_search("q", agy=True))[0]["title"] == "agy"
+    assert (await app.toolbox.web.cli_search("q"))[1][0]["title"] == "codex" and asked == ["codex"]
+    assert (await app.toolbox.web.cli_search("q", agy=True))[1][0]["title"] == "agy"
     # and the whole search, as an agent's tool makes it
     monkeypatch.setattr(app.toolbox.web, "_duckduckgo", lambda query: _none())
     assert "agy.org" not in await app.toolbox.web.search("q", None, "cli")

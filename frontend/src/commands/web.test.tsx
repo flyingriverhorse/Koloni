@@ -469,8 +469,13 @@ test('a page read is asked as a GET, with its question and who reads it', () => 
   render(<WebApproval request={get} call={read} onDecide={vi.fn()} />)
   expect(screen.getByText('GET https://docs.example.com/x')).toBeInTheDocument()
   expect(screen.getByLabelText('The question it asks')).toHaveTextContent('install?')
+  // (Copilot reads too, last - and a read of its is a premium request: said, as it costs.)
   expect(
-    screen.getByText(/^Read by Claude Code or Codex on your plan: the address and this question go to it\./),
+    screen.getByText(
+      'Read by a CLI you set up - Claude Code, Codex or GitHub Copilot CLI - on your plan: the address and this ' +
+        'question go to it (where it is Copilot, the read is one premium request). Where none can read it, ' +
+        'KOLONİ fetches the page itself.',
+    ),
   ).toBeInTheDocument()
 })
 

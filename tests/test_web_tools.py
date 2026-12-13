@@ -145,10 +145,10 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
 
     class Client:
         def __init__(self, name, found):
-            self.name, self.found = name, found
+            self.label, self.found = name, found
 
         async def search(self, query):
-            asked.append((self.name, query))
+            asked.append((self.label, query))
             if isinstance(self.found, Exception):
                 raise self.found
             return self.found
@@ -163,10 +163,25 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
             Client("never", FOUND),
         ],
     )
-    assert await app.toolbox.web.cli_search("q") == FOUND
+    # (which one answered, named: the search row says it - "answered by third")
+    assert await app.toolbox.web.cli_search("q") == ("third", FOUND)
     assert asked == [("broken", "q"), ("silent", "q"), ("third", "q")]
     monkeypatch.setattr(app.toolbox.web, "searchers", list)
     assert await app.toolbox.web.cli_search("q") is None
+
+
+@pytest.mark.anyio
+async def test_a_search_a_cli_answered_names_that_cli(monkeypatch):
+    # (seen live: the row said "answered by a CLI" - which one, and so whose plan, was not said)
+    class Codex:
+        label = "Codex"
+
+        async def search(self, query):
+            return FOUND
+
+    monkeypatch.setattr(app.toolbox.web, "searchers", lambda: [Codex()])
+    said = await app.toolbox.web.search("q", None, "cli", paid=False)
+    assert said.startswith('Web search for "q": answered by Codex.\n'), said
 
 
 def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client):
