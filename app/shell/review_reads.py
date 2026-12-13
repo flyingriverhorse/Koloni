@@ -46,10 +46,10 @@ _FINDSTR = re.compile(r"(?i)/[inr]|/c:.+")
 def reviewer_reads(command: str, root: Path, cwd: str = ".") -> bool:
     """Whether a Reviewer's command only reads: a plain read (`reads_here`) or a search of named
     files (`_search`), alone or piped into stages that only pick from its text (`_picks`) - each
-    stage's program a plain name, no word naming `.git` (`_odd`). Blocking: it follows the paths
-    named, as `reads_here` does."""
+    stage's program a plain name, no word of a piped one naming `.git` (`_odd`). Blocking: it
+    follows the paths named, as `reads_here` does."""
     stages = _stages(command)
-    if not stages or any(map(_odd, stages)):
+    if not stages or any(_odd(stage, len(stages) > 1) for stage in stages):
         return False
     first, *rest = stages
     if not (commands.reads_here(first, root, cwd == ".", cwd) or _search(first, root, cwd)):
@@ -62,22 +62,24 @@ def reviewer_reads(command: str, root: Path, cwd: str = ".") -> bool:
 def _stages(command: str) -> list[str] | None:
     """A line's stages, split at each `|` outside quotes; None where it is more than one pipeline
     or redirects (`;`, `&`, a line break, `<`, `>` outside quotes), has an empty stage, or may be
-    read otherwise by sh and PowerShell: past ASCII (PowerShell's curly quotes), `$` or a backtick,
+    read otherwise by sh and PowerShell: any character but a printable ASCII one (PowerShell's
+    curly quotes; a tab, a line break, 0x1C - Python splits at it, PowerShell does not), `$`, a
+    backtick,
     a backslash before a quote, a `|`, a space or the end (sh's `\\"` is no quote, `x\\|` one
     word), a quote not paired or one a word goes on past (PowerShell's `"url"src` is two words,
-    sh's one; `"a""b"` is its `a"b`) - or, piped, a `;`, `&`, `|` or line break inside quotes."""
-    if re.search(r"[^\x00-\x7f]|[$`]|\\(?=['\"|\s]|$)", command) or re.search(
-        rf"(?:{_QUOTED.pattern})[^\s|]", command
+    sh's one; `"a""b"` is its `a"b`) - or, piped, a `;`, `&` or `|` inside quotes."""
+    if re.search(r"[^\x20-\x7e]|[$`]|\\(?=['\"| ]|$)", command) or re.search(
+        rf"(?:{_QUOTED.pattern})[^ |]", command
     ):
         return None
     stages, stage, quote, inside = [], "", "", False
     for char in command:
         if quote:
             quote = "" if char == quote else quote
-            inside |= bool(quote) and char in ";&|\r\n"
+            inside |= bool(quote) and char in ";&|"
         elif char in "'\"":
             quote = char
-        elif char in ";&<>\r\n":
+        elif char in ";&<>":
             return None
         elif char == "|":
             stages, stage = [*stages, stage.strip()], ""
@@ -87,15 +89,20 @@ def _stages(command: str) -> list[str] | None:
     return None if quote or not all(stages) or inside and len(stages) > 1 else stages
 
 
-def _odd(stage: str) -> bool:
+def _odd(stage: str, piped: bool) -> bool:
     """Whether a stage's program is no plain name (by a path, an extension or quoted - `.\\ft`,
-    `head.exe`, `"head"` - it may be a file of the folder's own) or a word of it names `.git` in
-    a shell's spelling (`.git/config` may hold a remote's token)."""
+    `head.exe`, `"head"` - it may be a file of the folder's own) or, `piped`, a word of it names
+    `.git` in a shell's spelling (a filter may open what `ls .git` lists: `.git/config` may hold a
+    remote's token; alone, a listing is names, and a lone read's paths are `reads_here`'s)."""
     words = commands._joined_words(stage)
-    return not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", words[0]) or any(
-        ".git" in (piece.casefold().rstrip(". ") for piece in re.split(r"[\\/:=,]", spelt))
-        for word in words
-        for spelt in commands._read_spellings(word)
+    return (
+        not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", words[0])
+        or piped
+        and any(
+            ".git" in (piece.casefold().rstrip(". ") for piece in re.split(r"[\\/:=,]", spelt))
+            for word in words
+            for spelt in commands._read_spellings(word)
+        )
     )
 
 

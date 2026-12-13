@@ -494,6 +494,12 @@ PIPED_REFUSED = [
     'rg "url"src lines.txt',
     'git log | sls "url".git\\config',
     'rg "a""b" lines.txt',
+    # (a control character Python splits at and the shell does not: rg gets no path, the folder)
+    'rg -uuu u"rl|x"\x1clines.txt',
+    'rg -uuu u"rl|x"\x0clines.txt',
+    'rg -uuu u"rl|x"\x1flines.txt',
+    "rg\tTWO lines.txt",
+    "rg TWO\x00 lines.txt",
     # (rg's folder spelt so the rule did not see it; a pattern given by an option: no pattern word)
     'rg url lines.txt s"rc"',
     "rg -uuu url lines.txt s\\rc/..",
@@ -519,6 +525,7 @@ PIPED_TOO = [
     "rg tests lines.txt",  # (rg's first word is its pattern: a folder's name is no folder there)
     "rg -n -C 8 src lines.txt",
     'rg "\\[tool" lines.txt',
+    "ls .git",  # (a bare listing: names only, as before; piped on, a filter could open them)
     "Get-ChildItem | Select-Object -First 5",
     "git log | sort",
     "git log | sort | uniq",
