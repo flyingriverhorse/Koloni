@@ -280,7 +280,9 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
     for table, status in (
         (Merge, ("pending", "interrupted")),
         (Question, ("pending",)),
-        (Command, ("proposed", "parked")),
+        # (not "parked": nothing answers one - Approve is 409, recovery skips it - an older night's
+        # or one a crash left as `_waits_you` closed a woken answer's card)
+        (Command, ("proposed",)),
         (FileChange, ("proposed",)),
         (WebRequest, ("proposed",)),
     ):

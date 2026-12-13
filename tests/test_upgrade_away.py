@@ -203,3 +203,39 @@ def test_go_away_is_gone(make_client, project_dir):
     with client.app.state.session_factory() as session:
         assert session.scalars(select(AwayRun)).all() == []
         assert session.get_one(Conversation, cid) is not None
+
+
+def test_a_parked_command_holds_no_older_turn_on_the_first_page(make_client, project_dir):
+    # (nothing answers a "parked" command - Approve is 409, recovery skips it: an older night's, or
+    # one a crash left as `_waits_you` closed a woken answer's card - so its turn is no turn that
+    # still waits; a "proposed" one's is)
+    client, _model = make_client([])
+    client.headers.update(OWN)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    turns = {}
+    with client.app.state.session_factory() as session:
+        for status in ("parked", "proposed", None):  # (None: the newest turn, the page's own)
+            turn = Run(conversation_id=cid, status="completed")
+            session.add(turn)
+            session.flush()
+            turns[status] = turn.id
+            if status is not None:
+                lead = Agent(run_id=turn.id, role_name="Lead", tools=[], status="completed")
+                session.add(lead)
+                session.flush()
+                session.add(
+                    Command(
+                        run_id=turn.id,
+                        agent_id=lead.id,
+                        command="rm -rf b",
+                        location="host",
+                        status=status,
+                        cwd=".",
+                        timeout_seconds=0,
+                    )
+                )
+            session.commit()
+    snap = client.get(f"/api/conversations/{cid}", params={"turns": 1}).json()
+    assert {r["id"] for r in snap["runs"]} == {turns["proposed"], turns[None]}, snap["runs"]
+    assert snap["older"] == 2
