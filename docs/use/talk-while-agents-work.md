@@ -156,16 +156,31 @@ Claude Code session does:
   "Reports wait: over …" and the report waits for your next message. **With no limit set, nothing but your
   provider's own limit stops a chain.** Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
   KOLONİ closes, in a chat you put away (the chat list says "1 report waits"; it reaches the next answer
-  once you write there again), or where the chat's Orchestrator is a CLI whose own session KOLONİ does not
-  go on in (see below: your next answer reads the report), or whose plan last said its limit is reached
-  ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
+  once you write there again), or where the chat's Orchestrator is a CLI whose plan last said its limit is
+  reached ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
   nothing wakes by itself: the line over the message box says how many reports wait for your next message.
-- **A CLI as the Orchestrator.** Codex, Claude Code and Copilot run natively and signed in for KOLONİ alone
-  (their provider's own sign-in folder) keep their session between answers; with them the answer ends too,
-  the agent works on, and its report wakes the next answer **in the same session** - handed to it framed,
-  as data, in KOLONİ's conversation, never as a line of yours. Any other CLI (one signed in with your own
-  account folder, a CLI run one session per agent, agy, Qoder) keeps its agents inside its answer, as
-  before; a report that waits in such a chat is read by your next answer.
+- **A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
+  session per agent, the default; Claude Code step by step; Native), the answer ends too, the agent works
+  on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
+  line of yours. On your own sign-in (**Sign-in: My own**, the default) the woken answer starts anew and is
+  sent the chat, as your next message would be: KOLONİ starts Claude Code so that it keeps no session
+  (`--no-session-persistence`) and Codex with a thread kept nowhere (`ephemeral`). Claude Code or Codex run
+  **Native** and signed in for KOLONİ alone (the provider's own sign-in folder) go on in the same session
+  instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
+  KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
+  without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's own
+  tools other than reading the project and opening its sub-agents are not run - its web tools and your own
+  MCP servers' tools (with **Use my own Claude Code setup**: a pull request, a chat post) among them: the CLI
+  is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). That holds for
+  the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
+  use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
+  at Full auto they run. agy does not wake yet: an agy Orchestrator
+  waits for its agents and reads their reports in its answer.
+- **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
+  for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run
+  as a session reports nothing of that limit itself, so KOLONİ's reading is only as fresh as its last look
+  at the plan's meter; a CLI on a model server of your own gives no reading at all. Set **Settings ›
+  Limits** if that matters.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
@@ -177,9 +192,8 @@ Claude Code session does:
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
 - What still waits for its agents, as before: a recipe's step, a To-do task's or a story's
-  turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
-  its own), and a CLI's Orchestrator whose session KOLONİ does not go on in - it reads its agents'
-  reports once all of them are back.
+  turn, a plan and its work, **Fix it**, and an agent that writes in the project itself (no copy of
+  its own). A CLI's Orchestrator there reads its agents' reports once all of them are back.
 
 Background agents are held to the chat's limits as any agent: how many work at once, how many a turn
 opens, how deep ([What stops an agent](../agents/step-limits.md)). Their cards come to you as usual, and

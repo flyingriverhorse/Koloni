@@ -138,7 +138,11 @@ chat runs on the default; and if it is your only provider, add another: the last
 folder for this provider alone, so that several accounts can run side by side. For its own, save the
 provider, then the window gives the command to log in to it in your own terminal. "KOLONİ never sees the
 token." Run **Native**, a provider on its own sign-in goes on in its session (Claude Code's) or thread (Codex's)
-from a topic's previous turn; on yours, the default, each turn starts anew and is sent the whole chat.
+from a topic's previous turn; on yours, the default, each turn starts anew and is sent the whole chat. So
+does an answer an agent's report wakes ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
+on its own sign-in Native it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
+it keeps no session (Claude Code's `--no-session-persistence`, Codex's `ephemeral` thread). Each wake is a
+full run of the CLI on your plan.
 
 Claude Code and Codex can also **Use a model server of your own instead (optional)**: a **Model server
 address** on this machine or your network.

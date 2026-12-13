@@ -140,8 +140,10 @@ messages.
   **Native** (`session.send` with mode "immediate"; 1.0.114) - each measured on 27 Nov 2026. agy
   takes it only after its turn (1.5.18): an agy agent's box sends your word to the Orchestrator, and
   an agy Orchestrator reads it in one more run of the same turn. A CLI run as a session reads it at
-  its next run too. That a CLI Orchestrator wakes for each of its agents' ends is not done: it reads
-  their reports once all are back (each wake would be a run of its CLI).
+  its next run too. Where a CLI Orchestrator waits for its agents (a recipe's step, a To-do task, an
+  agent that works in the project itself) it reads their reports once all are back; in a chat whose agents
+  outlive its answer each report wakes a new run of its CLI - not agy's: a woken agy run is not measured
+  (reading only, it has no hook), so an agy Orchestrator waits for its agents.
 - What came of a word written into a CLI's turn - taken, not sent, unknown - is read from the CLI's
   own signs, measured on 27 Nov 2026 with short turns and tested with stand-ins only, not yet in a
   long live turn: Claude Code's echo of the line before its result (`--replay-user-messages`; the

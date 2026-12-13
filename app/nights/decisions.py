@@ -493,20 +493,47 @@ def _waited_rows(session: Session, project_id: str, window: Window) -> list[Late
             *window(Command.created_at),
         )
     ).all()
+    # (and a tool of a CLI's own it was not let use there: KOLONİ's denied row of it, `_approve`)
+    tools = session.execute(
+        select(
+            ToolCall.id, ToolCall.name, ToolCall.ended_at, ToolCall.agent_id, Run.conversation_id
+        )
+        .add_columns(Conversation.title)
+        .join(Run, Run.id == ToolCall.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            Run.woken.is_(True),
+            Run.by_user.is_(False),
+            ToolCall.status == "denied",
+            ToolCall.result.startswith(WAITS_YOU.partition("{")[0], autoescape=True),
+            ToolCall.ended_at.is_not(None),
+            *window(cast(When, ToolCall.ended_at)),  # (not None: the line above)
+        )
+    ).all()
     return [
         (utc(at), None, partial(_waited, command_id, line, utc(at), (cid, title)))
         for command_id, line, at, cid, title in found
+    ] + [
+        (utc(at), None, partial(_waited, call_id, name, utc(at), (cid, title), agent_id))
+        for call_id, name, at, agent_id, cid, title in tools
     ]
 
 
-def _waited(command_id: str, line: str, at: datetime, chat: tuple[str, str]) -> Decision:
-    """The row of a command a woken answer left waiting for the user (`WAITED`): no OK, no undo."""
-    sends = _SENDS.match(line)
+def _waited(
+    command_id: str, line: str, at: datetime, chat: tuple[str, str], agent: str | None = None
+) -> Decision:
+    """The row of a command a woken answer left waiting for the user (`WAITED`): no OK, no undo.
+    `agent`: a tool of its CLI's own instead (`line` its call's name, `command_id` the call's),
+    linked to that agent."""
+    sends = None if agent else _SENDS.match(line)
     what = "A command" if sends is None else "A push" if "push" in sends[1] else "A pull request"
+    what = "A tool" if agent else what
+    line = line.partition("__")[2] if agent else line  # (its CLI's name off: `claude__`)
     shown = json.dumps(said(line) or "", ensure_ascii=False)
     cid, title = chat
     return Decision(
-        id=f"command:{command_id}",
+        id=f"{'tool' if agent else 'command'}:{command_id}",
         at=at,
         kind="command",
         who="orchestrator",
@@ -515,7 +542,9 @@ def _waited(command_id: str, line: str, at: datetime, chat: tuple[str, str]) -> 
         why=None,
         conversation_id=cid,
         chat=said(title),
-        link=DecisionLink(kind="command", id=command_id),
+        link=DecisionLink(kind="agent", id=agent)
+        if agent
+        else DecisionLink(kind="command", id=command_id),
         undo="none",
         undo_reason=WAITED_WHY,
         seen=None,
