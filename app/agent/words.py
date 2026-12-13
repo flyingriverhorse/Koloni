@@ -369,10 +369,21 @@ YOU_STOPPED_BRANCH = (
 YOU_STOPPED_HERE = (
     "You stopped {name}. It worked in the project itself: what it wrote so far is in the project."
 )
+# ...one that wrote nothing on KOLONİ's record (`ledger.changed_nothing`): no branch or copy holds
+# work of it, and no card comes. Seen live: a Coder that had only read was said "committed on its
+# branch ... waits on its card".
+YOU_STOPPED_NOTHING = (
+    "You stopped {name} before it wrote anything: its stop leaves no work to take in."
+)
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
+# The Orchestrator's stop_agent, as the user's lines are chosen (`_you_stopped`).
 STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."
 )
+STOP_DONE_HERE = (
+    "Stopped {name}. It worked in the project itself: what it wrote so far is in the project."
+)
+STOP_DONE_NOTHING = "Stopped {name} before it wrote anything: its stop leaves no work to take in."
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = (
     "{name} is KOLONİ's - a step of a recipe or its own check, not one you opened: the user's "

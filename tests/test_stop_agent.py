@@ -2,7 +2,16 @@
 the Orchestrator that opened it (`stop_agent`): its work so far kept for the user's Take in,
 nothing of it in the project, its cards closed, the rest of the turn going on."""
 
-from app.agent.words import STOP_DONE, USER_STOPPED, YOU_STOPPED
+import pytest
+
+from app.agent.words import (
+    STOP_DONE,
+    STOP_DONE_NOTHING,
+    USER_STOPPED,
+    YOU_STOPPED,
+    YOU_STOPPED_BRANCH,
+    YOU_STOPPED_NOTHING,
+)
 from app.db.models import Agent, ToolCall
 from tests.conftest import Gate
 from tests.test_agent_commands import cmd
@@ -11,6 +20,7 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, setup, write
 from tests.test_parallel import statuses, until
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git, ready
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -223,6 +233,77 @@ def test_the_orchestrators_stop_agent_stops_its_own(make_client, wait_run, proje
     # Offered to the Orchestrator, not to its agents.
     names = [t["function"]["name"] for t in model.tool_args[0]]
     assert "stop_agent" in names
+
+
+READ = step(call("read_file", {"path": "lines.txt"}, "r1"))
+
+
+@needs_git
+@pytest.mark.parametrize("wrote", [True, False], ids=["wrote", "only read"])
+def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
+    make_client, wait_run, project_dir, wrote, monkeypatch
+):
+    """Seen live: a Coder that had read files and written none, stopped, was said "committed on
+    its branch ... waits on its card" - no branch held work of it, and no card came."""
+    from app.agent import take_in_gates
+
+    monkeypatch.setattr(take_in_gates, "ON", True)  # (0.1.14's way: an agent on a branch)
+    ready(project_dir)  # (a repository: the Coder works on a branch of its own)
+    a = Gate()
+    first = step(write("a.txt", "A")) if wrote else READ
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("heard"), text("read")],
+            "Coder": [first, a.step(text("A done"))],
+        },
+    )
+    a.wait_partial()
+    snap = wait_run(client, cid, run_id)  # (its answer over: the Coder works on past it)
+    assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
+    a.release()
+    living = client.app.state.runner._living
+    # (its work saved - a card, or none - once it is no longer at work past its answer)
+    snap = until(
+        client, cid, lambda s: statuses(s)["Coder"] == "cancelled" and run_id not in living
+    )
+    said = lines(snap)
+    branch = YOU_STOPPED_BRANCH.split("{branch}")[0].format(name="Coder")
+    if wrote:
+        assert any(one.startswith(branch) for one in said), said
+        assert YOU_STOPPED_NOTHING.format(name="Coder") not in said
+        assert snap["merges"], snap["merges"]  # (its card)
+    else:
+        assert YOU_STOPPED_NOTHING.format(name="Coder") in said, said
+        assert not any(one.startswith(branch) for one in said), said
+        assert snap["merges"] == []  # (no card)
+
+
+def test_the_orchestrators_stop_of_one_that_wrote_nothing_says_so(
+    make_client, wait_run, project_dir
+):
+    a, then = Gate(), Gate()
+    (project_dir / "lines.txt").write_text("one\n", encoding="utf-8")
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                then.step(step(call("stop_agent", {"name": "Coder"}, "x1"))),
+                text("stopped it"),
+            ],
+            "Coder": [READ, a.step(text("A done"))],
+        },
+    )
+    a.wait_partial()
+    then.release()
+    snap = wait_run(client, cid, run_id)
+    a.release()
+    stopped = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "x1")
+    assert stopped["result"] == STOP_DONE_NOTHING.format(name="Coder")
+    assert snap["merges"] == []
 
 
 def test_the_turns_stop_still_stops_everything_after_one_stop(make_client, wait_run, project_dir):

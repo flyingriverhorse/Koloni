@@ -29,10 +29,15 @@ from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
 from app.agent.words import (
     AGENT_TERMINAL,
     NOT_ON_BRANCH_AGAIN,
+    STOP_DONE,
+    STOP_DONE_HERE,
+    STOP_DONE_NOTHING,
     YOU_STOPPED,
     YOU_STOPPED_BRANCH,
     YOU_STOPPED_HERE,
+    YOU_STOPPED_NOTHING,
 )
+from app.checked.ledger import changed_nothing
 from app.db.models import Agent, Command, Conversation, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.limits import at_limit
@@ -255,14 +260,26 @@ class LivingMixin:
             return self._copies[child.agent_id] is None
         return not self._git_holds(ctx.run_id)
 
-    def _you_stopped(self: "AgentRunner", agent_id: str, name: str) -> str:
-        """The chat's line on an agent the user stopped, as its place is: its branch's card, the
-        project itself (git holding no branch for it), or a copy kept for Take in."""
+    def _you_stopped(self: "AgentRunner", agent_id: str, name: str, lead: bool = False) -> str:
+        """The chat's line on an agent the user stopped - `lead`: the Orchestrator's stop_agent's
+        answer -, as its work stands: none written (KOLONİ's record: `changed_nothing`), in the
+        project itself (git holding no branch for it), on its branch's card, or a copy kept for
+        Take in.
+        shortcut: a CLI's write the record misses reads as none (`changed_nothing`'s own limit);
+        look at its copy too if a card is seen after this line."""
+        nothing, here, branch, kept = (
+            (STOP_DONE_NOTHING, STOP_DONE_HERE, STOP_DONE, STOP_DONE)
+            if lead
+            else (YOU_STOPPED_NOTHING, YOU_STOPPED_HERE, YOU_STOPPED_BRANCH, YOU_STOPPED)
+        )
+        with self._factory() as session:
+            if changed_nothing(session, agent_id):
+                return nothing.format(name=name)
         if agent_id in self._copies and self._copies[agent_id] is None:
-            return YOU_STOPPED_HERE.format(name=name)
+            return here.format(name=name)
         if (copy := self._copies.get(agent_id)) is not None and copy.branch:
-            return YOU_STOPPED_BRANCH.format(name=name, branch=copy.branch)
-        return YOU_STOPPED.format(name=name)
+            return branch.format(name=name, branch=copy.branch)
+        return kept.format(name=name)
 
     def _lives(
         self: "AgentRunner", ctx: Ctx, child_id: str, later: asyncio.Future, work: asyncio.Future

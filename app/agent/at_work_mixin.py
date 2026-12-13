@@ -38,7 +38,6 @@ from app.agent.words import (
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
-    STOP_DONE,
     STOP_FINISHED,
     STOP_KOLONIS,
     STOP_NONE,
@@ -451,7 +450,7 @@ class AtWorkMixin:
             raise ToolError(STOP_NONE.format(name=named))
         if why := await self.stop_agent(found, by=ctx):
             raise ToolError(why)
-        return STOP_DONE.format(name=named)
+        return self._you_stopped(found, named, lead=True)
 
     async def stop_agent(
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
