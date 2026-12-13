@@ -10,11 +10,10 @@ from app.teams import recipe_run
 from app.teams.evolve import ROUND_RESULT, lessons
 from tests.test_chat_flow import text
 from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import run_of
 from tests.test_recipe_evolve_models import ORIGIN, WHY, coder, drawn
 from tests.test_recipe_evolve_rounds import picked, rounds, writes
 from tests.test_recipe_evolve_scenarios import ONE, TWO, approve_measures, scripts, started
-from tests.test_recipe_run_scenarios import answer, asked, row
+from tests.test_recipe_run_scenarios import answer, asked, row, run_of
 from tests.test_spawn import call, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 

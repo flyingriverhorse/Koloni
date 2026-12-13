@@ -9,10 +9,7 @@ from tests.test_candidates_chat import offered
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
-from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
-    answer,
-    asked,
     by_call,
     manual,
     one_step,
@@ -21,12 +18,10 @@ from tests.test_recipe_run_scenarios import (
 )
 from tests.test_spawn import begin, call, depths, led, spawn, step
 
-READY = "Ready for you"
-
 
 def take_in(client, wait_run, cid, run_id):
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
+    """The turn's end: the lead's work in the project - in these modules (take_in off) by 0.1.13's
+    way in at the lead's end, no card asked (T2: no Ready for you)."""
     return wait_run(client, cid, run_id)
 
 
@@ -53,7 +48,7 @@ def test_one_team_recipe_is_run_by_its_lead_not_the_orchestrator(
     assert depths(snap)["Coder"] == (2, "Web app lead")
     state = row(snap)
     ids = {a["name"]: a["id"] for a in snap["agents"]}
-    assert state["status"] == "in" and {ids["Web app lead"], ids["Coder"]} <= set(state["agents"])
+    assert state["status"] == "done" and {ids["Web app lead"], ids["Coder"]} <= set(state["agents"])
     # The Orchestrator is told to open the lead, not the step's role.
     told = LEAD_RUNS_RECIPE.format(team="Web app", recipe="Just build", lead="Web app lead")
     assert told in offered(model)[0][1], offered(model)[0][1]
@@ -99,7 +94,7 @@ def test_a_team_with_its_lead_off_runs_its_recipe_under_its_lead(
     snap = take_in(client, wait_run, cid, run_id)
     assert depths(snap)["Web app lead"] == (1, "Lead")
     assert depths(snap)["Coder"] == (2, "Web app lead")
-    assert row(snap)["status"] == "in"
+    assert row(snap)["status"] == "done"
 
 
 def test_a_team_with_no_recipe_and_lead_off_is_run_as_before(make_client, wait_run, project_dir):
@@ -212,7 +207,7 @@ def test_a_lead_opened_with_spawn_agents_default_runs_its_recipe_to_its_end(
     cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
 
     snap = take_in(client, wait_run, cid, run_id)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "a\n"
 
 
@@ -257,7 +252,7 @@ def test_after_its_recipe_ended_the_orchestrator_opens_a_team_role_as_with_no_re
     cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
 
     snap = take_in(client, wait_run, cid, run_id)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     follow = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "t9")
     assert follow["status"] == "succeeded", follow["result"]
     assert depths(snap)["Tester"] == (1, "Lead")

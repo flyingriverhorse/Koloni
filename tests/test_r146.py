@@ -5,8 +5,16 @@ from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import build_review_ship
-from tests.test_recipe_run_scenarios import FOUND, READY, answer, asked, by_call, manual, row
+from tests.test_recipe_run_scenarios import (
+    FOUND,
+    READY,
+    answer,
+    asked,
+    build_review_ship,
+    by_call,
+    manual,
+    row,
+)
 from tests.test_spawn import call, spawn, step
 
 SCRIPTS = {

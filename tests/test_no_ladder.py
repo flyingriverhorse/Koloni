@@ -14,7 +14,6 @@ from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write as write_call
 from tests.test_proof_end_scenarios import OWN, checked, failing, texts
-from tests.test_recipe_end_checks_scenarios import begin_at
 from tests.test_recipe_run_scenarios import made
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
@@ -26,6 +25,21 @@ from tests.test_tier_scenarios import spawn as tier_spawn
 pytestmark = pytest.mark.no_po
 
 CHECK = "python check.py"
+
+
+def begin_at(client, project_dir, project, chat, content="fix it"):
+    """A chat in a project set as `project` says, at the chat's `chat` settings, its message sent."""
+    from tests.conftest import set_settings
+    from tests.test_recipes_scenarios import OWN
+
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    set_settings(client, pid, **project)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert client.patch(f"/api/conversations/{cid}", json=chat, headers=OWN).status_code == 200
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": content}, headers=OWN
+    ).json()
+    return cid, posted["run"]["id"]
 
 
 def test_no_stronger_model_after_failing_rounds(team, wait_run, project_dir):  # noqa: F811

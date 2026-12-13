@@ -362,58 +362,6 @@ def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "in"
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
-def test_a_failed_step_asks_and_ready_for_you_can_send_it_back_with_the_users_words(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build", "c1"),
-                spawn("Coder", "build again", "c2"),
-                spawn("Coder", "make it blue", "c3"),
-                text("done"),
-            ],
-            "Coder": [RuntimeError("its model broke")],
-            "Coder 2": [step(write("a.py", "red\n")), text("built")],
-            "Coder 3": [step(write("a.py", "blue\n", id="w2")), text("blue now")],
-        }
-    )
-    web, build = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    cid, run_id = manual(client, project_dir, (web, build))
-
-    snap = until(client, cid, asked)
-    assert asked(snap)["options"] == ["Try again", "Skip", "Stop"]
-    answer(client, asked(snap), "Try again")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    answer(client, asked(snap), "make it blue")
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            asked(s)
-            and "Ready for you" in asked(s)["question"]
-            and len([q for q in s["questions"] if "Ready for you" in q["question"]]) == 2
-        ),
-    )
-    assert not (project_dir / "a.py").exists()
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").read_bytes() == b"blue\n"
-    calls = by_call(snap)
-    assert "Open Coder again" in calls[0][1]
-    # (B-115: the words to its step and to the Lead as the user's, not in the call's result)
-    assert "Ask for changes at Ready for you" in calls[1][1] and "make it blue" not in calls[1][1]
-    assert "goes on from Just build - KOLONİ adds the user's words to its task" in calls[1][1]
-    assert '"make it blue"' in {a["name"]: a["task"] for a in snap["agents"]}["Coder 3"]
-    card = {
-        "role": "user",
-        "content": "The user answered KOLONİ's card (Ready for you): make it blue",
-    }
-    assert card in model.calls_of["Lead"][2]
-    assert row(snap)["status"] == "in"
-
-
 def test_a_failed_steps_card_takes_only_one_of_its_options(make_client, wait_run, project_dir):
     # B-326 (live): any other word was taken, and the card asked again at once - 25 times in 3 minutes.
     client, _model = make_client(
@@ -571,76 +519,6 @@ def test_a_row_running_when_koloni_restarted_says_so(tmp_path):
     }
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
-def test_in_ask_mode_the_recipe_asks_once_at_ready_for_you(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    web, build = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="ask",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
-    )
-    snap = until(client, cid, asked)
-    # The Coder's write went into the recipe's copy unasked; the one card is Ready for you.
-    assert READY in asked(snap)["question"] and not (project_dir / "a.py").exists()
-    assert [m for m in snap["merges"] if m["status"] == "pending"] == []
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").read_bytes() == b"a\n" and row(snap)["status"] == "in"
-    assert len(snap["questions"]) == 1
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R8 - taken in by itself)
-def test_at_full_auto_the_recipes_work_is_taken_in_by_itself_with_no_card(
-    make_client, wait_run, project_dir
-):
-    """K-fullauto-sorma 2: Ready for you asks nobody at Full auto; the Lead hears it was taken in."""
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    web, build = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
-    )
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").read_bytes() == b"a\n" and row(snap)["status"] == "in"
-    assert snap["questions"] == []
-    assert "Full auto: the work is taken into the project" in by_call(snap)[0][1]
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
-def test_a_recipe_that_changed_no_file_ends_with_no_take_in_card(
-    make_client, wait_run, project_dir
-):
-    """B-359 (live): a Room-only recipe agreed and wrote nothing, and Ready for you still asked
-    "Take the work into the project?" - with nothing to take in, nobody is asked."""
-    client, _model = make_client(
-        {"Lead": [spawn("Coder", "look"), text("done")], "Coder": [text("nothing to change")]}
-    )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["questions"] == [] and snap["merges"] == [] and row(snap)["status"] == "done"
-    assert "it changed no file - nothing to take in" in by_call(snap)[0][1]
-
-
 def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
     make_client, wait_run, project_dir
 ):
@@ -724,57 +602,6 @@ def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card
     assert ": Skip." in second[1] and row(snap)["status"] == "done"  # (K-r144: nothing to take in)
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7, R8 - Ready for you)
-def test_at_full_auto_a_check_step_that_keeps_failing_is_never_skipped_and_the_user_decides(
-    make_client, wait_run, project_dir
-):
-    """Review of K-fullauto-sorma 2: a review / tests step is tried once more, then the work
-    stands unchecked - Ready for you stays the user's card, nothing is taken in by itself."""
-    client, _model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build", "c1"),
-                spawn("Reviewer", "check", "r1"),
-                spawn("Reviewer", "check again", "r2"),
-                text("done"),
-            ],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-            "Reviewer": [RuntimeError("its model broke")],
-            "Reviewer 2": [RuntimeError("broke again")],
-        }
-    )
-    recipe = made(
-        client,
-        "Build and review",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("check", "Check it", {"role": "Reviewer"}, done_when="no_findings"),
-            ],
-            [("start", "build"), ("build", "check"), ("check", "end")],
-        ),
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=10)
-    assert not (project_dir / "a.py").exists()
-    assert (row(snap)["status"], row(snap)["why"]) == (
-        "ready",
-        "Check it failed (Reviewer 2), and nothing was checked",
-    )
-    said = [result or "" for _status, result in by_call(snap)]  # (the card holds the last call)
-    assert any(": Try again." in one for one in said) and not any(": Skip." in one for one in said)
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").exists() and row(snap)["status"] == "in"
-
-
 def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_work(
     make_client, wait_run, project_dir
 ):
@@ -818,124 +645,6 @@ def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_wo
     assert not (project_dir / "a.py").exists()
     # What it made is a kept copy's card: the user's to take in or throw away.
     assert [m["status"] for m in snap["merges"]] == ["kept"]
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R10 - the kept card)
-def test_a_recipe_turn_ended_midway_keeps_its_work_and_take_in_takes_it_in(
-    make_client, wait_run, project_dir
-):
-    # B-67 (live, 25 Oct): the Lead asked the user mid-recipe, then ended its turn - the work is not lost.
-    from pathlib import Path
-
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build"),
-                step(
-                    call(
-                        "ask_user",
-                        {"question": "Go on?", "options": ["go on with the recipe", "stop"]},
-                        "q",
-                    )
-                ),
-                *[text("I stop here")] * 3,
-            ],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    two = made(
-        client,
-        "Build then test",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("test", "Test it", {"role": "Tester"}),
-            ],
-            [("start", "build"), ("build", "test"), ("test", "end")],
-        ),
-    )
-    cid, run_id = manual(client, project_dir, (web, two))
-    answer(
-        client,
-        asked(until(client, cid, lambda s: asked(s) and "Go on?" in asked(s)["question"])),
-        "go on with the recipe",
-    )
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "stopped" and not (project_dir / "a.py").exists()
-    # Its copy stays on disk, for the user's Take in (or Discard) on Ready for you.
-    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-    assert kept["kept_in"] and Path(kept["kept_in"]).exists()
-    taken = client.post(f"/api/merges/{kept['id']}/approve", json={"choices": {}}, headers=OWN)
-    assert taken.status_code == 200, taken.text
-    assert (project_dir / "a.py").read_bytes() == b"a\n"
-    assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
-    # The Lead is told the recipe asks the user itself, and that Take in is the only way in.
-    offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
-    assert "ask_user" in offered["description"] and "Take in" in offered["description"]
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R10 - the kept card)
-@pytest.mark.parametrize("mid", [False, True])
-def test_a_recipes_kept_work_outlives_a_restart_and_take_in_puts_its_rows_in(
-    settings_env, project_dir, mid
-):
-    # B-67: "the copy is deleted when the server stops". Kept after its turn ended (or with the turn
-    # still at work, `mid`), it is there after a restart; Take in brings it in and the row is in.
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.conftest import Gate
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-    from tests.test_copy_later_scenarios import again
-
-    held = Gate()
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [spawn("Coder", "build"), *[text("I stop here")] * 3],
-                "Coder": [
-                    step(write("a.py", "a\n")),
-                    held.step(text("built")) if mid else text("built"),
-                ],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers.update(OWN)
-        web = teams_of(client)["Web app"]
-        two = made(
-            client,
-            "Build then test",
-            graph(
-                [
-                    part("build", "Build it", {"role": "Coder"}),
-                    part("test", "Test it", {"role": "Tester"}),
-                ],
-                [("start", "build"), ("build", "test"), ("test", "end")],
-            ),
-        )
-        cid, _run_id = manual(client, project_dir, (web, two))
-        if mid:
-            held.wait_partial()
-        else:
-            until(client, cid, lambda s: s["runs"][0]["status"] == "completed")
-    held.release()
-    with again(settings_env) as client:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        assert (
-            row(snap)["status"] == ("interrupted" if mid else "stopped")
-            and not (project_dir / "a.py").exists()
-        )
-        (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-        assert kept["kept_in"]
-        taken = client.post(f"/api/merges/{kept['id']}/approve", json={"choices": {}})
-        assert taken.status_code == 200, taken.text
-        assert (project_dir / "a.py").read_bytes() == b"a\n"
-        assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
 
 
 def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
@@ -1162,40 +871,6 @@ def test_a_recipe_deleted_mid_run_runs_on_as_it_started(make_client, wait_run, p
     wait_run(client, cid, run_id)
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you's Take in)
-def test_take_in_that_leaves_files_out_is_not_in_the_project(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [
-                step(
-                    call(
-                        "edit_file",
-                        {"path": "hello.py", "old_string": "hi", "new_string": "yo"},
-                        "e",
-                    )
-                ),
-                text("built"),
-            ],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    snap = until(client, cid, asked)
-    (project_dir / "hello.py").write_bytes(
-        b"print('ho')\n"
-    )  # the same line, changed in the project meanwhile
-    answer(client, asked(snap), "Take in")
-    snap = until(client, cid, lambda s: any(m["status"] == "pending" for m in s["merges"]))
-    merge = next(m for m in snap["merges"] if m["status"] == "pending")
-    # B-128: the clash's card waits for the user in the Lead's name (the page's list has it as a
-    # decision, frontend/src/chat/waiting.ts).
-    assert merge["agent_id"] == next(a["id"] for a in snap["agents"] if a["depth"] == 0)
-    assert client.post(f"/api/merges/{merge['id']}/reject", headers=OWN).status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "stopped" and row(snap)["why"]
-
-
 def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     make_client, wait_run, project_dir
 ):
@@ -1234,26 +909,6 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert [status for status, _ in by_call(snap)[1:]] == ["failed", "failed", "succeeded"]
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
-def test_stop_is_refused_once_the_work_waits_for_take_in(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [step(write("c.txt", "c\n")), text("built")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    snap = until(client, cid, asked)
-    stopped = client.post(f"/api/conversations/{cid}/teams/{web['id']}/stop", headers=OWN)
-    assert stopped.status_code == 409 and "Take in" in stopped.json()["detail"]
-    answer(
-        client, asked(snap), "Ask for changes: Take in"
-    )  # (the user's own words, even these, are no Take in)
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] != "in"
 
 
 def test_only_skip_skips_and_a_step_nobody_can_open_is_refused(make_client, wait_run, project_dir):
@@ -1771,3 +1426,46 @@ def test_the_ready_quality_check_recipe_runs_the_tests_then_two_reviews_at_once_
     assert [s["unmet"] for s in row(snap)["steps"]] == [None, "no problem found", None, None]
     assert "Skipped, no problem found: Find and fix the cause." in by_call(snap)[1][1]
     assert row(snap)["status"] == "done"
+
+
+def build_review_ship(client):
+    return made(
+        client,
+        "Build review ship",
+        graph(
+            [
+                part("build", "Build it", {"role": "Coder"}),
+                part("review", "Code review", {"role": "Reviewer"}, done_when="no_findings"),
+                part("ship", "Ship it", {"role": "Tester"}),
+            ],
+            [("start", "build"), ("build", "review"), ("review", "ship"), ("ship", "end")],
+            loops=[{"from": "review", "to": "build", "rounds": 1}],
+        ),
+    )
+
+
+def reviews_at_once(client):
+    return made(
+        client,
+        "Reviews at once",
+        graph(
+            [
+                part(
+                    "code", "Code review", {"role": "Reviewer"}, group="g", done_when="no_findings"
+                ),
+                part("tests", "Test it", {"role": "Tester"}, group="g", done_when="no_findings"),
+            ],
+            [("start", "g"), ("g", "end")],
+            groups=[{"id": "g", "name": "All at once"}],
+        ),
+    )
+
+
+def run_of(drawn, picks=("Coder", "Reviewer")):
+    from app.shapes.schemas import RecipeGraph, WhoRole
+    from app.teams import recipe_run
+
+    def who(one):
+        return [(one.who.role,)] if isinstance(one.who, WhoRole) else [picks]
+
+    return recipe_run.begin(RecipeGraph.model_validate(drawn), "r", "x", who)

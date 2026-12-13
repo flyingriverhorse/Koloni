@@ -1339,32 +1339,26 @@ class AtWorkMixin:
 
     def stop_team(self: "AgentRunner", cid: str, team_id: str, finish: bool = False) -> str | None:
         """The user's Stop on a team of the chat: its row stops, and so does each of its
-        agents at its next step (`_hold_to_role`); the other teams go on. Not once its work
-        waits at Ready for you. A card its step waits on is answered "Stop" for the user: the
-        spawn call it is put in goes on; and a wait for a limit's reset ends (`_go_on_again`).
-        Returns why it is not stopped; None: it is. `finish`: the user's Finish now on a
-        recipe's row - its loop goes round no more: the row is at Ready for you with what was
-        found so far, its agents stopped as for Stop.
+        agents at its next step (`_hold_to_role`); the other teams go on. A card its step waits
+        on is answered "Stop" for the user: the spawn call it is put in goes on; and a wait for
+        a limit's reset ends (`_go_on_again`). Returns why it is not stopped; None: it is.
+        `finish`: the user's Finish now on a recipe's row - its loop goes round no more: the row
+        is at its end with what was found so far (its lead's branch card), its agents stopped as
+        for Stop.
         shortcut: an agent stops at its next model step - a long command, a card it waits on,
-        or a CLI between its messages runs on till then; and what the team changed stays in
-        the turn's one copy, taken in with the other teams' at Take in. Cancel its calls and
-        give each team a copy if felt. Finish now with no agent at work asks Ready for you
-        only as the Orchestrator hears back - else the turn ends with its work kept for Take in."""
+        or a CLI between its messages runs on till then. Cancel its calls if felt."""
         run_id = next((c.run_id for c in self._ctxs.values() if c.cid == cid), None)
         why: list[str | None] = ["this team is at work in no turn now"]
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             if row.team_id != team_id:
                 return False
-            if state["status"] == recipe_run.READY:
-                why[0] = "its work waits for your Take in or Ask for changes"
-                return False
             if state["status"] != recipe_run.RUNNING:
                 return False
             at = recipe_run.name_of(recipe_run.graph_of(state), state["at"]) if finish else ""
             state["status"], state["why"] = (
                 (
-                    recipe_run.READY,
+                    recipe_run.DONE,
                     recipe_run.FINISHED_BY_YOU.format(at=at),
                 )
                 if finish

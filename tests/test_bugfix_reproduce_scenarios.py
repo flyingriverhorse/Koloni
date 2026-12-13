@@ -175,22 +175,6 @@ def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, proj
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", BY_YOU), row(snap)
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7, R8 - Ready for you)
-def test_at_full_auto_the_orchestrator_may_go_on_but_the_work_is_not_taken_in_unasked(
-    make_client, wait_run, project_dir
-):
-    # (By the user's Full auto the Orchestrator answers the card - its word on record; with no bug
-    # shown, Ready for you still asks the user.)
-    lead = [THIN[0], text('{"answer": "Go on", "why": "the fix is asked for"}'), *THIN[1:]]
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": passing(), "Coder": fixed()}, executor=ScriptedExecutor([GREEN])
-    )
-    cid, _run_id = bugfix_run(client, project_dir, ready=True)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-
-
 def test_a_row_with_no_step_open_tells_no_role_to_open():
     # (Seen live: "the Bugfix recipe ... is ready: the Debugger role is not one of its roles now -
     # open the step's role named there now" - a ready row offers none.)
@@ -356,58 +340,10 @@ def test_fix_it_hears_the_fix_may_be_in_not_on_a_loops_round(make_client, wait_r
     assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
-def test_ask_for_changes_after_go_on_keeps_why_no_bug_was_shown(make_client, wait_run, project_dir):
-    lead = [*THIN[:2], THIN[1], text("done")]
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": passing(), "Coder": fixed(), "Coder 2": fixed()},
-        executor=ScriptedExecutor([GREEN]),
-    )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
-    snap = card_at_reproduce(client, cid)
-    answer(client, asked(snap), "Go on")
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Ask for changes: zero too")
-    snap = approving(
-        client,
-        cid,
-        lambda s: asked(s) and READY in asked(s)["question"] and len(opened(s)) >= 3,
-    )
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-    assert NOT_SHOWN in asked(snap)["question"], asked(snap)
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
-def test_fix_it_hears_the_fix_may_be_in_only_at_its_first_round(make_client, wait_run, project_dir):
-    debugger = [
-        step(write(TEST, "def test_calc(): 1 / 0\n", "wr")),
-        cmd(RUN, "kr"),
-        step(write("calc.py", "def calc(x):\n    return 0\n", "wf")),
-        cmd(RUN, "kr2"),
-        text("Reproduced and fixed."),
-    ]
-    lead = [*THIN[:2], THIN[1], text("done")]  # (Fix it again, after Ask for changes)
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": debugger, "Coder": fixed(), "Coder 2": fixed()},
-        executor=ScriptedExecutor([REPRO, GREEN]),
-    )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Ask for changes: zero too")
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder", "Coder"], by_call(snap)
-    assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
-    assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
-
-
 def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
     # (Two agents at the step, the one that showed no bug back first: the card still asks.)
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_conditions import done
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 

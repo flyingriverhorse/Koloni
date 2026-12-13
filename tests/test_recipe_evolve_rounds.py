@@ -19,9 +19,8 @@ from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import run_of
 from tests.test_recipe_evolve_scenarios import TWO, approve_measures, scripts, started
-from tests.test_recipe_run_scenarios import answer, asked, row, strip
+from tests.test_recipe_run_scenarios import answer, asked, row, run_of, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, step

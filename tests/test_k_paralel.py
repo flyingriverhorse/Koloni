@@ -554,7 +554,7 @@ def _beside_leads(app, project_dir, script, reviewer, tester, **settings):
     """A CLI Lead in a chat whose Web app team's "all at once" group opens a Tester beside the
     Reviewer the Lead asks for (B-87): two leads opened under one MCP call."""
     from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_recipe_checks_scenarios import reviews_at_once
+    from tests.test_recipe_run_scenarios import reviews_at_once
     from tests.test_spawn import begin
 
     client, provider, _default = app(

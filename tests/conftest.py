@@ -270,11 +270,9 @@ NAME_ON: set[str] = set()
 # test, a scripted agent more (and its row) in every turn that writes much. On only where tested.
 REVIEW_ON = {
     "test_proof_review_scenarios",
-    "test_recipe_end_checks_scenarios",
     "test_recipe_cost_scenarios",
     "test_small_work_scenarios",
     "test_proof_until_scenarios",
-    "test_recipe_review_once_scenarios",
     "test_look_where_scenarios",
     "test_before_gates_scenarios",
     "test_checks_passes_scenarios",
@@ -303,7 +301,6 @@ ASK_ON = {
 KINDS_ON = {
     "test_proof_kinds_scenarios",
     "test_checks_red_inputs",
-    "test_recipe_end_checks_scenarios",
     "test_proof_pages",
     "test_proof_config",
     "test_proof_scripts",
@@ -386,7 +383,6 @@ TAKE_IN_EVERY = (
     "test_recipe_run_choices",  # (out of test_recipe_run_scenarios, its size: T1b)
     "test_recipe_runs_under_its_lead",
     "test_recipes_scenarios",
-    "test_ready_after_checks_scenarios",
     "test_backlog_auto",
     "test_backlog_scenarios",
     "test_story_branch",

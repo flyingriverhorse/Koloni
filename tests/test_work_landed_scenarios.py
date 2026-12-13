@@ -24,7 +24,6 @@ from tests.test_recipe_run_scenarios import (
     made,
     manual,
     one_step,
-    row,
 )
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
@@ -82,37 +81,6 @@ def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_ru
     # The Lead is told what Take in put in the project, for its answer (Ready for you asked in its
     # call that opened the team's lead, at the lead's end).
     assert "In the project: a.py (+1 −0)." in by_call(snap)[0][1]
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R10 - the kept card)
-def test_a_turn_that_ends_before_its_recipes_end_keeps_its_work_for_take_in(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            # (The Lead answers before it opens the Reviewer: the row is still at work.)
-            "Lead": [spawn("Coder", "build", "c1"), text("Implemented and tested.")],
-            "Coder": [step(write("a.py", "a = 1\n")), text("built")],
-        }
-    )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], build_and_review(client))
-    )
-    snap = wait_run(client, cid, run_id)
-    assert not (project_dir / "a.py").exists()
-    assert row(snap)["status"] == "stopped"
-    merge = next(m for m in snap["merges"] if m["run_id"] == run_id)
-    # A kept copy with its file: its Take in card waits on Ready for you (`keptToTake`).
-    assert merge["status"] == "kept" and [f["path"] for f in merge["files"]] == ["a.py"]
-    assert landed(snap) == [
-        "Not in the project yet: a.py waits in Ready for you - Take in to apply it."
-    ]
-    # After the Lead's answer: the turn's last word in the chat is KOLONİ's.
-    # (What KOLONİ checked stands in the turn's foot, not in the chat's line of words.)
-    assert [m["role"] for m in snap["messages"] if m["role"] != "checked"][-2:] == [
-        "assistant",
-        "landed",
-    ]
 
 
 def test_a_rejected_card_says_nothing_reached_the_project(make_client, wait_run, project_dir):

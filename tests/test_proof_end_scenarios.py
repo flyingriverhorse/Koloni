@@ -747,8 +747,7 @@ def test_a_capped_review_loop_leaves_the_end_checks_own_rounds(make_client, wait
     # rounds.)
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_claim_scenarios import write as written
-    from tests.test_recipe_checks_scenarios import build_review_ship
-    from tests.test_recipe_run_scenarios import FOUND, READY, manual, row
+    from tests.test_recipe_run_scenarios import FOUND, READY, build_review_ship, manual, row
     from tests.test_spawn import call, spawn, step
 
     # (k-sira-016: the end check runs first, on the recipe's copy, and fails - before any Ready

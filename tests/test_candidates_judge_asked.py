@@ -451,8 +451,8 @@ def test_whom_the_judge_is_never_the_strongest_unless_the_user_set_the_role_so(
 
 @pytest.mark.usefixtures("no_look")
 def test_the_card_built_twice_is_the_same_card_and_its_unopened_lines_go_at_the_pick(make_client):
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_evolve_scenarios import ONE
+    from tests.test_recipe_run_scenarios import run_of
 
     client, _model = make_client({})
     runner = client.app.state.runner
@@ -473,8 +473,8 @@ def test_the_card_built_twice_is_the_same_card_and_its_unopened_lines_go_at_the_
 
 @pytest.mark.usefixtures("no_look")
 def test_the_judge_due_card_writes_nothing_before_the_judge(make_client):
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_evolve_scenarios import ONE
+    from tests.test_recipe_run_scenarios import run_of
 
     client, _model = make_client({})
     runner = client.app.state.runner
@@ -709,7 +709,7 @@ def test_with_no_request_typed_the_judge_is_shown_the_step_s_task_said_so(
 
 @pytest.mark.usefixtures("no_look")
 def test_a_declined_candidate_s_line_is_said_once_and_the_judge_is_due_for_the_rest(make_client):
-    from tests.test_recipe_checks_scenarios import run_of
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
@@ -895,7 +895,7 @@ def test_a_koloni_note_on_what_the_judge_read_makes_its_word_a_recommendation(
 @pytest.mark.usefixtures("no_look")
 def test_a_pick_whose_sentence_is_not_the_judge_s_asks(make_client):
     from app.teams.candidates_judge import Judged
-    from tests.test_recipe_checks_scenarios import run_of
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 

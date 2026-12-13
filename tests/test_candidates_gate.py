@@ -760,8 +760,8 @@ def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
 def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     from types import SimpleNamespace
 
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_evolve_scenarios import ONE
+    from tests.test_recipe_run_scenarios import run_of
 
     client, _model = make_client({})
     runner = client.app.state.runner

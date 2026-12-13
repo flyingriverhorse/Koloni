@@ -15,13 +15,13 @@ from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import build_review_ship
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
     READY,
     answer,
     asked,
+    build_review_ship,
     by_call,
     manual,
     one_step,
@@ -371,7 +371,7 @@ def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_
 
 def test_a_writer_only_review_fits_nobody_till_the_user_says_who_checks():
     from app.teams import recipe_run
-    from tests.test_recipe_checks_scenarios import done, run_of
+    from tests.test_recipe_run_scenarios import done, run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 

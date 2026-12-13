@@ -2670,8 +2670,8 @@ class RecipeLoop(Shut):
 
 
 class RecipeChecks(Shut):
-    """What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
-    step's "Set for this recipe"; each part on or off."""
+    """What a recipe's Checks step set - each part on or off. Kept as saved and read by nothing
+    since 0.2.0: a recipe's turn runs no end check of its own (T2)."""
 
     # (A recipe saved before 0.1.14 may tick Slides, Diagrams or Data, which KOLONİ no longer reads:
     # read as it was, those left out.)
