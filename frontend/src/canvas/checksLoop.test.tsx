@@ -42,8 +42,6 @@ export const pass = (n: number, more: Partial<Pass> = {}): Pass => ({
   why: null,
   sent: null,
   fixers: [],
-  diagnosis: null,
-  tier: null,
   ...more,
 })
 export const looked = (agent_id: string, role: string, verdict: string | null) => ({ agent_id, role, verdict })
@@ -146,7 +144,7 @@ const SKETCHED: Pass[] = [
   }),
   pass(3, { looks: [looked('rv3', 'Reviewer', 'HOLD'), looked('sr3', 'Security reviewer', 'HOLD')] }),
 ]
-const ROUND = { kind: 'check', tier: null, tests: 'passed', diagnosis: null }
+const ROUND = { kind: 'check', tests: 'passed' }
 
 const dataIn = (graph: ReturnType<typeof deriveGraph>) => graph.nodes.find(n => n.kind === 'checks')!.data as ChecksData
 const loopIn = (graph: ReturnType<typeof deriveGraph>) => dataIn(graph).loop as Loop

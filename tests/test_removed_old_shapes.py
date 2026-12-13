@@ -120,3 +120,79 @@ def test_an_old_checked_section_still_shows(client, tmp_path):
     assert [one["text"] for one in checked["checked"]] == [one["text"] for one in OLD_ROWS]
     # (the Orchestrator's later turns are told a kind's problem still held: the page's, as data)
     assert told is not None and "index.html" in told
+
+
+# --- 0.1.14, step 5 (S3): the fix ladder is gone -------------------------------------------------
+
+# A Checked section the ladder wrote: its rows with their reason codes (a code it alone set is
+# unknown now) and a pass of a stronger tier, with its diagnosis and tier.
+LADDER_ROWS = [
+    proof.row("tests", "failed", "Tests failed: pytest -q - 1 failed, 3 passed", "pytest -q"),
+    proof.row("stronger", "note", "Handed to big-model (Strongest) after 2 rounds by quick"),
+    {
+        **proof.row("stronger", "failed", "Not a pass: big-model changed a test without leave"),
+        "command": "pytest -q",
+        "reason": "touched",
+    },
+    {
+        **proof.row("rounds", "failed", "Still failing after rounds by quick and big-model"),
+        "reason": "still",
+    },
+    {**proof.row("not_taken", "failed", "Not taken in: on hold"), "reason": "on_hold"},
+]
+LADDER_PASSES = [
+    {
+        "n": 1,
+        "kind": "check",
+        "tests": "failed",
+        "looks": [],
+        "why": "tests fail",
+        "sent": "fix",
+        "fixers": [],
+    },
+    {
+        "n": 2,
+        "kind": "stronger",
+        "tests": "failed",
+        "looks": [],
+        "why": "tests fail",
+        "sent": "fix",
+        "fixers": [],
+        "diagnosis": "a1",
+        "tier": "strongest",
+    },
+]
+
+
+@pytest.mark.parametrize("was", [True, False], ids=["stronger model on", "off"])
+def test_old_settings_with_stronger_model_load(was, client):
+    with client.app.state.session_factory() as session:
+        app_settings(session).stronger_model = was  # (the column stays: no migration)
+        session.commit()
+    shown = client.get("/api/settings")
+    assert shown.status_code == 200 and "stronger_model" not in shown.json(), shown.text
+    done = client.patch("/api/settings", json={"fix_rounds": 2}, headers=OWN)
+    assert done.status_code == 200, done.text
+
+
+def test_an_old_checked_row_with_a_ladder_reason_reads(client, tmp_path):
+    _pid, cid = chat(client, tmp_path / "a")
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        blocks = {"rows": LADDER_ROWS, "passes": LADDER_PASSES}
+        session.add(
+            Message(conversation_id=cid, run_id=run.id, role="checked", content="", blocks=blocks)
+        )
+        session.commit()
+    shown = client.get(f"/api/conversations/{cid}")
+    assert shown.status_code == 200, shown.text
+    (checked,) = [one for one in shown.json()["messages"] if one["role"] == "checked"]
+    rows = checked["checked"]
+    assert [one["text"] for one in rows] == [one["text"] for one in LADDER_ROWS]
+    # (a code the ladder alone set reads as no code - the row as its text; one that stays, kept)
+    assert [one.get("reason") for one in rows] == [None, None, None, None, "on_hold"]
+    # (a stronger tier's pass reads as a pass of the checks, its diagnosis and tier gone)
+    assert [one["kind"] for one in checked["passes"]] == ["check", "check"]
+    assert not {"diagnosis", "tier"} & set(checked["passes"][1]), checked["passes"]

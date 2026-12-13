@@ -49,14 +49,13 @@ export function afterChangeSaid(
   project: Testing & Pick<AppSettings, 'review_lines' | 'review_files'>,
   after: AppSettings['after_change'],
   fix: number | null,
-  stronger = true,
 ): string {
   if (after === 'nothing') return 'Nothing is tested or reviewed; each answer says Not checked.'
   const review =
     after === 'check'
-      ? `; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s or a plan’s turn, a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request)`
+      ? `; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s turn, a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request)`
       : '; no review'
-  const back = `Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  const back = `In a recipe’s turn failing work goes back ${goesBack(fix)}.`
   // (slice 3a review: no tests has no related tests, no suite and no wait to say)
   const none = {
     [NO_TESTS]: 'the Orchestrator says the project has none',

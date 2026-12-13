@@ -39,8 +39,6 @@ const pass = (n: number, more: Partial<Pass> = {}): Pass => ({
   why: null,
   sent: null,
   fixers: [],
-  diagnosis: null,
-  tier: null,
   ...more,
 })
 const looked = (agent_id: string, role: string, verdict: string | null) => ({ agent_id, role, verdict })
