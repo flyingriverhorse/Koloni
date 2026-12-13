@@ -201,20 +201,7 @@ class AtWorkMixin:
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
         if self._wish_open(ctx):
-            self._wish_offered(ctx, [s["function"] for s in schemas])
-
-    def _wish_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
-        """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent says
-        what the wish asks now - of ordinary agents (`chat_candidates`), or, Plan first's, with
-        `ways`, which alone opens them (a CLI's too)."""
-        now = chat_candidates.told(self, ctx)
-        told = self._wish_told(ctx) if now is None else now
-        for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
-            if now is None:
-                spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
-                    self, ctx.run_id
-                )
-            spawn["description"] += f"\nNow: {told}." if told else ""
+            chat_candidates.offered(self, ctx, [s["function"] for s in schemas])
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with

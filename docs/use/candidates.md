@@ -18,7 +18,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
 ### The Orchestrator opens them, each on a branch of its own
 
-Since 0.2.0 candidates are **ordinary agents**. The Orchestrator picks the role the task needs, how
+Since 0.1.14 candidates are **ordinary agents**. The Orchestrator picks the role the task needs, how
 many and their models, and opens them all at once - it may look around first. How many is 2 up to
 **Candidates at most** in Settings › Limits and money › **More limits** (3 unless you change it). A
 number right after the command is how many (`/candidates 3 fix it` asks for 3, so
@@ -587,7 +587,7 @@ on disk: after a KOLONİ restart, send it again.
 
 - **With [Plan first](plan-first.md) on**, `/candidates` has its candidates write plans
   ([above](#with-plan-first-on-the-candidates-write-plans)) - that one still runs as a step of the
-  turn, with its card, as before 0.2.0; `/evolve` is not planned first.
+  turn, with its card, as before; `/evolve` is not planned first.
 - **The chat's teams** sit out the answers of the wish, whether their leads are on or not: the
   Orchestrator opens the role itself. Candidates are of a role this chat's teams hold (in a chat with
   no teams: any role that is on); a role that is off is never one.

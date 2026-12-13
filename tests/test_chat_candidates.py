@@ -1,4 +1,4 @@
-"""The user's /candidates and /evolve in a chat (0.2.0, `app.agent.chat_candidates`): ordinary
+"""The user's /candidates and /evolve in a chat (0.1.14, `app.agent.chat_candidates`): ordinary
 agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures each as it ends and,
 with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
@@ -276,7 +276,7 @@ def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir)
 
 def test_plan_candidates_still_wait_for_the_users_pick(make_client, project_dir):
     # (Plan first on: /candidates' candidates write plans and the user picks one - a step of the turn
-    # as before 0.2.0, its card the user's at every level, Full auto too)
+    # as before, its card the user's at every level, Full auto too)
     from tests.test_candidates_plans import PLANS, QUESTION, card_of, ways, writers
 
     client, _model = make_client(

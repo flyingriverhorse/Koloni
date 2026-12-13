@@ -1184,7 +1184,7 @@ test.describe('Candidates from the chat (0.1.12)', () => {
   })
 
   test("two candidates on their branches, and KOLONİ's order of them", async ({ page }) => {
-    // (0.2.0: ordinary agents, each on a git branch of its own - in a project that is a repository)
+    // (0.1.14: ordinary agents, each on a git branch of its own - in a project that is a repository)
     const root = repoProject('shots-54')
     await setProject(page, { spawn_approval: 'never' }, root)
     const cid = await openFreshConversation(page, { leadWrites: false, root })

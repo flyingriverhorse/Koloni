@@ -1,4 +1,4 @@
-"""The user's `/candidates` and `/evolve` in a chat (0.2.0): no row and no step of their own. The
+"""The user's `/candidates` and `/evolve` in a chat (0.1.14): no row and no step of their own. The
 Orchestrator opens the candidates as ordinary agents - each on a git branch of its own, as every
 agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch, as a
 recipe's candidate is measured (`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's
@@ -186,6 +186,22 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
             else ONE_ROUND
         )
     return WISH_TOLD.format(how=how, count=count)
+
+
+def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
+    """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent says
+    what the wish asks now (`told`) - or, Plan first's, a step of the turn's, with `ways`, which
+    alone opens them (a CLI's too: `_wish_told`)."""
+    from app.agent import candidates_plans  # (it imports the agent's modules)
+
+    now = told(runner, ctx)
+    said = runner._wish_told(ctx) if now is None else now
+    for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
+        if now is None:
+            spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
+                runner, ctx.run_id
+            )
+        spawn["description"] += f"\nNow: {said}." if said else ""
 
 
 def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:

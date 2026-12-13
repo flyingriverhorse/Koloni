@@ -1,4 +1,4 @@
-// Candidates from the chat (0.2.0): "/candidates 2 try it, c1e" is sent as typed, the wish with it (no dialog). The
+// Candidates from the chat (0.1.14): "/candidates 2 try it, c1e" is sent as typed, the wish with it (no dialog). The
 // Orchestrator opens two Coders as ordinary agents, each on a git branch of its own; KOLONİ measures each as it ends
 // and, with the last report, says its order of them; the woken answer takes Coder 2's work in - c1e.py in the project -
 // and the other waits on its card. More's Evolve puts /evolve in the box. KOLONİ's lines read at 4.5 in both themes.
