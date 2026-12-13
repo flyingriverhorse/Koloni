@@ -755,7 +755,7 @@ class SpawnMixin:
         found = self._recipe_of(session, row[0], row[1])
         steps = {(recipe_run.role_of(s) or "").casefold() for s in found[1].steps} if found else ()
         wanted = role.name.casefold()
-        return bool(
+        return (
             wanted in steps
             and role.enabled
             and not is_judge(role)
