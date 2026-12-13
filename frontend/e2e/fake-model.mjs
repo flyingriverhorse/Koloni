@@ -437,13 +437,16 @@ function toItsLead(messages, last, tools) {
   if (lead && last.role === 'user' && !/make farewell/i.test(String(last.content)))
     return toolCall('lead1', 'spawn_agent', { role: lead[1], task: String(last.content) })
   if (last.role === 'tool' && last.tool_call_id === 'lead1') return say(LEAD_REPORT(String(last.content)))
-  // Refused a step's role itself, it opens the lead it is told to.
+  // Refused a step's role itself, it says so and opens the lead it is told to (a step of words: 84b's fold).
   const told = /is not yours to open: .+? is run by its lead - open (.+?) with spawn_agent/.exec(String(last.content))
   if (told && last.role === 'tool')
-    return toolCall('lead1', 'spawn_agent', {
-      role: told[1],
-      task: String(messages.findLast(m => m.role === 'user')?.content),
-    })
+    return [
+      ...say('Its coordinator runs the recipe: I open it.').slice(0, -1),
+      ...toolCall('lead1', 'spawn_agent', {
+        role: told[1],
+        task: String(messages.findLast(m => m.role === 'user')?.content),
+      }),
+    ]
   return null
 }
 

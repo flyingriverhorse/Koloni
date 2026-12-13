@@ -64,7 +64,7 @@ LEADS_RUN = (
 LEAD_RUNS_RECIPE = (
     "the {team} team works by its {recipe} recipe: open {lead} with the user's message and your "
     "brief; it runs the recipe's steps and reports at its end - do not open the steps' roles "
-    "yourself"
+    "yourself; a message the team is not for, answer yourself"
 )
 # ... and opening a step's role itself all the same (`_to_its_lead`).
 STEP_TO_LEAD = (
@@ -72,7 +72,10 @@ STEP_TO_LEAD = (
     "{lead} with spawn_agent, with the user's message and your brief, and it opens the steps' roles"
 )
 # A row whose team has no lead (none is made but with the team) is run by nobody (`_start_runs`).
-NO_LEAD = "the {team} team has no lead: open it on the Agents page"
+NO_LEAD = (
+    "the {team} team has no lead: the user deletes the team and makes it again on the Agents "
+    "page, which gives it one"
+)
 
 
 class ChatRowsMixin:
@@ -240,6 +243,9 @@ class ChatRowsMixin:
         door = chat_teams(session, session.get_one(Conversation, ctx.cid))
         rows = self._rows(session, ctx.cid)
         leads = [lead.name for _r, _t, lead in rows if lead] if ctx.depth == 0 else []
+        one = self._live_state(rows[0][0], ctx.run_id) if len(rows) == 1 and leads else None
+        if one and one["status"] in (recipe_run.IN, recipe_run.DONE):
+            leads = []  # (its recipe has ended in this turn: a follow-up opens as with no recipe)
         allowed, said = {lead.casefold() for lead in leads}, []
         narrowed = bool(leads)
         for row, team in self._runs(session, ctx):
@@ -263,7 +269,10 @@ class ChatRowsMixin:
             narrowed = True
             allowed |= recipe_run.allowed(state)
             said.append(self._where(team.name, state, _cli(ctx)))
-        if len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
+        if len(rows) == 1 and one and one["status"] != recipe_run.RUNNING:
+            # Stopped, failed, at Ready for you: said as where the recipe is, its lead not again.
+            allowed, said = recipe_run.allowed(one), [self._where(rows[0][1].name, one)]
+        elif len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
             found = self._recipe_of(session, rows[0][0], rows[0][1])
             said.append(
                 LEAD_RUNS_RECIPE.format(

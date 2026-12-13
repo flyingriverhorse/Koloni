@@ -109,6 +109,7 @@ from app.teams.roles import (
     effective_tools,
     find_agent_role,
     find_role,
+    is_judge,
     list_roles,
     names_said,
     shown_name,
@@ -707,10 +708,12 @@ class SpawnMixin:
         Orchestrator where a chat team has a lead, in a turn the teams were picked for
         (`_teams_of_turn`): a team's work is its lead's (else the Orchestrator would open its
         roles itself, by the names, and the lead never run); a later turn opens whom it needs."""
+        rows = self._rows(session, ctx.cid) if ctx.depth == 0 else []
+        # (A lead that runs only its one team's recipe takes no names: the user's still pass.)
         if (
-            ctx.depth == 0
+            len(rows) > 1
             and self._teams_of_turn(session, ctx)
-            and any(lead for _r, _t, lead in self._rows(session, ctx.cid))
+            and any(lead and team.lead_on for _r, team, lead in rows)
         ):
             return frozenset()
         return self._named(session, ctx.run_id)
@@ -718,15 +721,11 @@ class SpawnMixin:
     def _to_its_lead(self: "AgentRunner", session, ctx: Ctx, role: Role) -> str | None:
         """A role the user's message names, of a chat team with a lead, is handed to that lead
         where the message's names pass for nobody (`_names_past`): what the Orchestrator is told,
-        refused it (`NAMED_TO_LEAD`). In a chat of one team whose recipe its lead runs, a role
-        the door shuts is handed to it (`STEP_TO_LEAD`) - not one refused for another reason (its
-        tier). None: not the Orchestrator, or no such role."""
+        refused it (`NAMED_TO_LEAD`). In a chat of one team whose recipe its lead runs, a step's
+        role the door shuts for that alone is handed to it (`STEP_TO_LEAD`); any other refusal
+        keeps its own words. None: not the Orchestrator, or no such role."""
         rows = [] if ctx.depth else self._rows(session, ctx.cid)
-        if (
-            len(rows) == 1
-            and rows[0][2]
-            and closed(role, self._door(session, ctx), self._names_past(session, ctx))
-        ):
+        if len(rows) == 1 and rows[0][2] and self._a_step_shut(session, ctx, role, rows[0]):
             found = self._recipe_of(session, rows[0][0], rows[0][1])
             return STEP_TO_LEAD.format(
                 role=role.name,
@@ -747,6 +746,22 @@ class SpawnMixin:
                 if lead and role.name in team_roles(session, team)
             ),
             None,
+        )
+
+    def _a_step_shut(self: "AgentRunner", session, ctx: Ctx, role: Role, row) -> bool:
+        """Whether the door's refusal of `role` is the recipe's step's own (`closed`): a role of a
+        step of the row's recipe, on, not the Judge, not named by the user, not open now."""
+        door, named = self._door(session, ctx), self._names_past(session, ctx)
+        found = self._recipe_of(session, row[0], row[1])
+        steps = {(recipe_run.role_of(s) or "").casefold() for s in found[1].steps} if found else ()
+        wanted = role.name.casefold()
+        return bool(
+            wanted in steps
+            and role.enabled
+            and not is_judge(role)
+            and wanted not in named
+            and door.step is not None
+            and wanted not in door.step[0]
         )
 
     def _open_roles(self: "AgentRunner", session, ctx: Ctx, now: bool = False) -> list[str]:

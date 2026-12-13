@@ -85,18 +85,8 @@ def test_the_orchestrator_opening_a_steps_role_is_refused_with_open_its_lead(
     script = led("Web app lead", spawn("Coder", "build a.py", "c1"))
     script["Lead"].insert(0, spawn("Coder", "build a.py", "c0"))
     client, _model = make_client({**script, "Coder": [step(write("a.py", "a\n")), text("built")]})
-    web, recipe = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    own_test(client, project_dir)
-    # (The message names the Coder: a role it names passes for nobody where a lead runs the team.)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        content="have the Coder build a.py",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe["id"]}],
-    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
 
     snap = take_in(client, wait_run, cid, run_id)
     refused = by_call(snap)[0]
@@ -212,7 +202,7 @@ def test_chat_candidates_with_no_team_still_run_by_the_orchestrator(
 
 
 def test_stop_on_the_team_stops_its_lead_and_its_step(make_client, wait_run, project_dir, gate):
-    client, _model = make_client(
+    client, model = make_client(
         {
             **led("Web app lead", spawn("Coder", "build a.py", "c1")),
             "Coder": [gate.step(step(write("a.py", "a\n"))), text("never said")],
@@ -232,6 +222,9 @@ def test_stop_on_the_team_stops_its_lead_and_its_step(make_client, wait_run, pro
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert coder["status"] == "failed" and "stopped" in coder["error"].lower()
     assert not (project_dir / "a.py").exists()
+    # After the Stop the Orchestrator hears where the recipe is, not "open its lead".
+    after = offered(model)[-1][1]
+    assert "is stopped" in after and "works by its Just build recipe" not in after, after
 
 
 def test_a_recipe_of_a_team_with_no_lead_is_refused_with_open_it_on_the_agents_page(
@@ -274,3 +267,72 @@ def test_a_lead_opened_with_spawn_agents_default_runs_its_recipe_to_its_end(
     snap = take_in(client, wait_run, cid, run_id)
     assert row(snap)["status"] == "in", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "a\n"
+
+
+def test_a_role_the_users_message_names_still_opens_in_a_one_team_recipe_chat(
+    make_client, wait_run, project_dir
+):
+    # As before T1: the user's own names pass the door - its lead runs only the recipe.
+    client, _model = make_client(
+        {"Lead": [spawn("Tester", "look at a.py", "t1"), text("looked")], "Tester": [text("fine")]}
+    )
+    web, recipe = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
+    own_test(client, project_dir)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="auto_edit",
+        content="have the Tester look at a.py",
+        spawn_approval="never",
+        teams_mode="manual",
+        teams=[{"team_id": web["id"], "recipe_id": recipe["id"]}],
+    )
+
+    snap = wait_run(client, cid, run_id)
+    assert by_call(snap)[0][0] == "succeeded", by_call(snap)
+    assert depths(snap)["Tester"] == (1, "Lead")
+    assert "not yours to open" not in str(by_call(snap))
+
+
+def test_after_its_recipe_ended_the_orchestrator_opens_a_team_role_as_with_no_recipe(
+    make_client, wait_run, project_dir
+):
+    script = led("Web app lead", spawn("Coder", "build a.py", "c1"))
+    script["Lead"].insert(1, spawn("Tester", "a small follow-up", "t9"))
+    client, _model = make_client(
+        {
+            **script,
+            "Coder": [step(write("a.py", "a\n")), text("built")],
+            "Tester": [text("followed up")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+
+    snap = take_in(client, wait_run, cid, run_id)
+    assert row(snap)["status"] == "in", row(snap)
+    follow = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "t9")
+    assert follow["status"] == "succeeded", follow["result"]
+    assert depths(snap)["Tester"] == (1, "Lead")
+
+
+def test_a_refusal_that_is_no_step_of_the_recipe_keeps_its_own_words(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn("Judge", "compare", "j1"),
+                spawn("Tester", "test it", "t1"),
+                text("refused twice"),
+            ]
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+
+    snap = wait_run(client, cid, run_id)
+    judge, tester = by_call(snap)
+    assert judge[0] == "failed" and "asked by KOLONİ itself" in judge[1], judge
+    assert tester[0] == "failed" and "not one of its roles now" in tester[1], tester
+    assert "not yours to open" not in judge[1] + tester[1]
