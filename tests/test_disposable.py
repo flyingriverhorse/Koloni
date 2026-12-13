@@ -32,6 +32,7 @@ from tests.test_claim_scenarios import write
 from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import start as start_copilot
+from tests.test_copilot_headless_scenarios import P4
 from tests.test_copy_scenarios import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
@@ -795,18 +796,20 @@ def test_a_delete_whose_folder_changed_while_the_turn_waited_is_asked(
 
 
 @needs_git
-def test_copilots_delete_from_a_new_shell_is_never_disposable(copilot_native, wait_run, at_git):  # noqa: F811
-    # (as a delete in the scratch: 1.0.67 has no sandbox, and a link a script makes after the
-    # look is followed by the delete - `commands.scratch_delete_only`)
-    client, provider = copilot_native(
-        [{"shell": "git branch -D old"}, {"say": "ok"}], version="1.0.105"
-    )
+@pytest.mark.parametrize(
+    "told", [{"version": "1.0.105"}, P4], ids=["its-new-shell", "kolonis-prefix"]
+)
+def test_copilots_delete_where_kolonis_own_word_put_it_is_disposable_as_codexs(
+    copilot_native, wait_run, at_git, told
+):  # noqa: F811
+    # (A git delete reads no link a script made after the look; a folder delete is read in no
+    # shell of Copilot's, as of Codex's: `cli_shell`.)
+    client, provider = copilot_native([{"shell": "git branch -D old"}, {"say": "ok"}], **told)
     allowing(client, at_git, True)
     cid, run_id = start_copilot(client, at_git, provider)
-    card = proposed(client, cid, "git branch -D old")
-    assert (card["cwd"], card["disposable"]) == (".", None)
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["cwd"], ran["status"]) == (".", "exited")
+    assert ran["disposable"] == {"what": "branch old", "unasked": True}
 
 
 # --- the adversarial review's round: what git and the file system read past the checks ----------

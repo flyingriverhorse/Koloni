@@ -554,17 +554,15 @@ class ApprovalsMixin:
         )
         # Where it runs when it names no cwd: the root (Claude Code's Bash tool alone, measured;
         # not its PowerShell or Monitor, nor a sub-agent of its own - `under` -, which may
-        # start elsewhere; and a Copilot command KOLONİ read to start a new shell in the project,
-        # not a copy - `new_shell`, read only where the input is KOLONİ's own, "cli", never the
-        # model's: `model_native._ShellPatches`) or not known (None: `with_cwd`). A cwd the
+        # start elsewhere; and a Copilot command KOLONİ read to start a new shell in the project -
+        # `new_shell`, read only where the input is KOLONİ's own, "cli", never the model's:
+        # `model_native._ShellPatches` - or, in its worktree too, one KOLONİ's own prefix puts at
+        # the root at its hook, `at_root`) or not known (None: `with_cwd`). A cwd the
         # model wrote (agy's) is judged as not known as well.
         kind = getattr(ctx.model, "cwd_from", "none")
         new_shell = kind == "cli" and given.get("new_shell") is True
-        unnamed = (
-            "."
-            if under is None and (kind == "root" and tool == "Bash" or (new_shell and copy is None))
-            else None
-        )
+        at_root = new_shell and (copy is None or given.get("at_root") is True)
+        unnamed = "." if under is None and (kind == "root" and tool == "Bash" or at_root) else None
         claimed = kind == "model" and isinstance(cwd, str) and bool(cwd)
         if claimed and not searched:
             searched = await asyncio.to_thread(search_reason, command, root, ".")
@@ -590,16 +588,16 @@ class ApprovalsMixin:
         # KOLONİ's own commands are.
         always = self._read_named(ctx, command) is not None or where is None
         # What of a delete is disposable, as for KOLONİ's own commands - only where its folder is
-        # known, and not by its model's word; never GitHub Copilot CLI's, which may report a
-        # folder for a shell it keeps, with no sandbox: a link a script makes after this look is
-        # followed (as a delete in the scratch from its new shell is not let go: `scratch_of`).
+        # known, and not by its model's word; nor by the folder GitHub Copilot CLI reports, which
+        # may be that of a shell it keeps, moved since - only where KOLONİ's own word put it
+        # (`unnamed`). It names no shell, as Codex: so only git's own deletes (`cli_shell`).
         cli = getattr(ctx.model, "command", "")
         found = await self._disposable(
             ctx,
             command,
             root,
             None
-            if claimed or cli == "copilot"
+            if claimed or (cli == "copilot" and bool(cwd))
             else (where if isinstance(cwd, str) and cwd else unnamed),
             copy is not None,
             disposable.cli_shell(cli, tool),

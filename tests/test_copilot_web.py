@@ -24,6 +24,7 @@ from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotN
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
+from tests.test_copilot_headless_scenarios import P4
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, step
 from tests.test_web_tool_scenarios import Net, results
@@ -285,7 +286,8 @@ def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
     net = Net(monkeypatch)
     url = "https://docs.example.com/guide"
     client, provider = copilot_native(
-        [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}]
+        [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}],
+        **P4,  # (below Full auto a Copilot on protocol 3 runs as its session)
     )
     cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     _snap, asked = asked_of(client, cid)

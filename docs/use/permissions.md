@@ -459,7 +459,7 @@ its card. A disposable delete that ran and then failed says so on its row: "Ran 
 disposable (…) and failed: exit 1". Anything else on the line, a forced worktree
 remove, a path above the folder or with a link in it, a line the shell continues, a command of a CLI
 whose folder KOLONİ does not know or that its model names, and any of GitHub Copilot CLI's own
-commands (it has no sandbox) asks as before. A delete whose folder changed
+commands but git's own delete of a branch or worktree (it has no sandbox) asks as before. A delete whose folder changed
 between KOLONİ's look and its run - a card of the turn was answered meanwhile - asks too. At
 **Ask before changes**, no delete runs as disposable: each asks as before. No **Always run** rule covers a delete either way.
 

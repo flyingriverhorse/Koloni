@@ -71,6 +71,9 @@ messages.
   goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
   is asked about, but a script that writes `~/.claude/settings.json` is not. Such a file in the project
   is put back, and you are asked whether to keep it; one outside the project is not.
+- A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
+  with its own instruction files off (`--no-custom-instructions`), so that only what KOLONİ gives it
+  steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. A write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at
@@ -95,14 +98,15 @@ messages.
   `.koloni/tmp/` by Claude Code's PowerShell tool is still asked. A command of its that
   itself names a folder to run in is asked at every level: KOLONİ cannot check it.
 - GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
-  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the project folder itself
-  (a `Set-Location` into it before each, through its hook: where it cannot go there, the command
-  does not run) and judges it there, so a
+  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
+  project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
+  go there, the command does not run) and judges it there, so a
   `cd` into `.koloni/tmp/` runs without a card at Full auto; a delete inside `.koloni/tmp/` is still a
   card. Bash (Linux, macOS) gets no such prefix: there the `cd` is asked as before. On the older
   protocol, a Copilot version measured with KOLONİ - 1.0.105 so far, by the version Copilot itself
   reports - starts a command that names no shell of its own in a new shell in the project folder, with
-  the same result; once a command has named a shell, the `cd` is asked as before. Any other version of
+  the same result (in a worktree that was not measured: there it is asked as before); once a command
+  has named a shell, the `cd` is asked as before. Any other version of
   the older protocol, and a Copilot that does not say its version, runs the old way (One session per
   agent), and its Models card says so. Copilot
   updates itself when you run it yourself, and that update reaches KOLONİ too: what KOLONİ judges is
