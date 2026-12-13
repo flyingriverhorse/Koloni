@@ -105,7 +105,7 @@ projects.
 ## A job's budget
 
 Settings › Limits and money › **Stop the work on a message over this many tokens**, in sight next to the
-monthly budget - in every project and in chats with no folder. A job is the work on one message of yours. KOLONİ checks
+monthly budget - in every project and in chats with no folder. A job is the work on one message. KOLONİ checks
 it before each model step (and as a CLI session's messages arrive) and stops the job once all its agents together
 have gone over it: "this turn used N tokens, over the limit of M". It counts tokens, not money, so it holds a
 CLI on a plan too, where the CLI reports them. A job tried again, or a message that goes on with it, starts from zero.

@@ -173,9 +173,8 @@ and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). With Settings › When you're asked ›
 **When you're away** at **The Orchestrator answers what it safely can**, an agent's question that has
 waited your minutes is answered by the Orchestrator, and the row under
-[Decided for you](../use/decisions.md) says what it chose and why; a move onto another model that may
-cost money, a command it may not run, a delete, a reach outside the project and Take in still wait for
-you ([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
+[Decided for you](../use/decisions.md) says what it chose and why
+([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
 your own message's words, through the same measured check as when you are there. A judge that gives no
 verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
 goes as with the judge switched off, and the chat says so. With
