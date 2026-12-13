@@ -656,13 +656,13 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
 - **To-do: Run the backlog, Runs by itself and Run settings are gone.** Tick tasks on To-do and press
   **Do in chat**: they wait in that chat's queue and run there one by one, your own messages first. A
   project whose To-do ran by itself stops; the Run settings (level, model, who changes the files) are
-  not kept anywhere. See [Doing tasks in a chat](../automation/todo.md#doing-tasks-in-a-chat).
+  not kept anywhere. See [Doing tasks in a chat](../automation/todo.md).
 - **A To-do task's turn is its chat's**: at that chat's permission level and on its model (a CLI with
   tools of its own too), asking on its cards there - no longer under a night's rules. Look at the level
   of a chat before you give it tasks.
 - **A story works on its own git branch** (`koloni/…`) in a project in git: nothing of it is in your
   project until **Close the story** checks the branch and merges it or opens a pull request. See
-  [A story's branch](../automation/todo.md#a-storys-branch).
+  [A story's branch](../automation/todo.md).
 - **☾ Away** runs its jobs at the level of the chat you go away from, no longer the lower of it and the
   To-do page's. See [Work while you're away](../automation/overnight.md).
 - **Copilot on your GitHub account**: once the Models page or the chat's model panel opens, KOLONİ asks

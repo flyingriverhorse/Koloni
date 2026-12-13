@@ -61,7 +61,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(toasts.getByText(`Orchestrator waits for you · ${title}`)).toBeVisible({ timeout: 15_000 })
     await expect.poll(() => waiting(page)).toBe(before + 1)
     await expect(rail(page, 'Work')).toHaveAccessibleName('Work')
-    await expect(toasts.locator('.toast')).toHaveCount(1)
+    // This chat's toast, once (the backend is shared: another chat's agent may still report and toast on its own).
+    await expect(toasts.locator('.toast', { hasText: title })).toHaveCount(1)
     await readable(toasts)
     await readable(page.locator('.rail-badge'))
     await shot(page, `38f2-toast-${theme}`)
