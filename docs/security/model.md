@@ -163,15 +163,19 @@ as it is then - KOLONİ's own command a second time just before it runs: one swa
 after that look is not seen. Windows PowerShell 5.1.26100, PowerShell 7 and Git Bash delete through
 no junction; older Windows 10 builds of PowerShell 5.1 do.
 
-### While you're away
+### Work you leave running
 
-There is no away mode (since 0.1.14): work you leave running - an agent that works on after its
-answer, an answer its report wakes - is held by the same level, command gate and Full auto's judge as
-when you are there ([Leaving work running](../automation/overnight.md)). A card waits for you and holds
-only its own agent; nothing is parked and nothing runs later on a click of a night's list. What the
-night's own rules held and the day's now hold alone - a line that runs another program, an install in
-the project, a CLI agent's own shell, an MCP tool - is listed in
-[Known limits](../reference/known-limits.md#work-while-youre-away). A push of a woken answer goes only on
+Work you leave running - an agent that works on after its answer, an answer its report wakes - is held
+by the same level, command gate and Full auto's judge as when you are there
+([Leaving work running](../automation/overnight.md)). A card waits for you and holds only its own
+agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
+and an MCP tool is listed in
+[Known limits](../reference/known-limits.md#work-while-youre-away). With Settings › When you're asked ›
+**When you're away** at **The Orchestrator answers what it safely can**, an agent's question that has
+waited your minutes is answered by the Orchestrator, and the row under
+[Decided for you](../use/decisions.md) says what it chose and why; a move onto another model that may
+cost money, a command it may not run, a delete, a reach outside the project and Take in still wait for
+you ([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
 your own message's words, through the same measured check as when you are there. A judge that gives no
 verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
 goes as with the judge switched off, and the chat says so. With
@@ -382,7 +386,7 @@ What is not framed:
   card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
   for a sub-agent in its working copy (the copy's disk looked at; a sub-agent's first command, which
   makes its copy, and a recursive delete where dependency folders are linked in keep the card). With the
-  judge off, no model to answer, at Ask or Auto-edit or in a To-do task's turn those are the list's
+  judge off, no model to answer, at Ask or Auto-edit those are the list's
   cards as before. Its own "risky" is a refusal (Refuse and go on, a new KOLONİ's default since 0.1.13) or
   a card (Ask me) - an error, a slow answer, an unreadable one, no model to ask or the turn past its token
   limit is a card, never a run nor a refusal (it fails closed). Since 0.1.13 the judge is always asked: no
