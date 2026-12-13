@@ -1713,8 +1713,7 @@ class SpawnMixin:
             self._on_branch[child.agent_id] = on_branch
         elif self._gets_branch(child):  # (step 6: every agent it opens is on one)
             self._branch_unasked(child)
-        if self._takes_in(ctx.run_id):  # (a candidate of the user's /candidates, on its branch)
-            chat_candidates.joins(self, ctx, child)
+        chat_candidates.joins(self, ctx, child)  # (a candidate of the user's /candidates)
         if opened is not None:
             opened.set()
         if put is not None:

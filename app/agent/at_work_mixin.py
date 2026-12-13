@@ -167,10 +167,8 @@ class AtWorkMixin:
         self._stopped_roles: dict[str, Counter[str]] = {}
         self._agent_stamps: dict[str, datetime] = {}
         # The chat -> its turn whose message asked for candidates, while it runs
-        # (`ChatRowsMixin._wish_begins`); a `ways` call -> its turn, and what its opener is told of
-        # the user's number (`_ways_taken`).
+        # (`ChatRowsMixin._wish_begins`).
         self._wish_turns: dict[str, str] = {}
-        self._ways_said: dict[str, tuple[str, str]] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
@@ -574,9 +572,6 @@ class AtWorkMixin:
             if ended == "completed" and child.agent_id in self._candidates:
                 # Measured, and its tests run, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
-                if (planned := await candidates_plans.written(self, child)) is not None:
-                    self._scored[child.agent_id] = planned  # (a plan: no measure, no test)
-                    return ended, error
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
             elif ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
@@ -610,8 +605,11 @@ class AtWorkMixin:
         """Whether this call is a spawn_agent that goes on, by one it is offered to
         (`_background_offered`): asked for (`background: true`: True), or by default where it
         goes on (`_goes_on`; None: unless the agent may not outlive the answer, `_cli_call`) -
-        else (False) it waits as ever, whoever asks; `background: false` waits too."""
+        else (False) it waits as ever, whoever asks; `background: false` waits too - and in a plan
+        turn, whose answer is its plan (`candidates_plans`)."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
+            return False
+        if candidates_plans.of(self, ctx.run_id):
             return False
         try:
             asked = parse_arguments(request.arguments)

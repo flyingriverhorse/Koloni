@@ -95,7 +95,6 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.shell.commands import rules_here, search_reason, web_rules_here
-from app.teams import candidates_chat
 from app.teams.roles import ALL_TOOLS, LEAD, tools_off
 from app.todo import backlog, topics
 from app.todo.topics import title_from
@@ -1195,14 +1194,14 @@ def _users_turn(
         content,
         spoken=body.spoken.model_dump(exclude_none=True) if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
-        # approved plan never plan first - nor a plain chat, with no project to plan in, nor a
-        # message that asked for candidates: with Plan first on, its candidates write the plans
-        # (`candidates_plans`; not `/evolve`), and the turn's Orchestrator opens them.
-        plan_turn=conversation.plan_first and project is not None and body.candidates is None,
+        # approved plan never plan first - nor a plain chat, with no project to plan in, nor
+        # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
+        # its candidates each writing a plan (`chat_candidates`).
+        plan_turn=conversation.plan_first
+        and project is not None
+        and (body.candidates is None or _plans(conversation, body)),
     )
-    if body.candidates is not None and _plans(conversation, body):  # (a step of the turn's)
-        run.teams = [candidates_chat.entry(run.id, body.candidates, True)]
-    elif body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
+    if body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
         wish = body.candidates
         chat_candidates.asked(
             request.app.state.runner, run.id, conversation.id, wish.kind, wish.most
@@ -1224,18 +1223,19 @@ def _wish_refused(
     most = app_settings(session).candidates_most
     lead = session.scalar(select(Role).where(Role.name == LEAD))
     why = (
-        candidates_chat.NEEDS_A_FOLDER
+        chat_candidates.NEEDS_A_FOLDER
         if project_of(session, conversation) is None
-        else candidates_chat.NOT_NOW
+        else chat_candidates.NOT_NOW
         if body.now
-        else candidates_chat.ABOVE_SETTINGS.format(n=wish.most, most=most)
+        else chat_candidates.ABOVE_SETTINGS.format(n=wish.most, most=most)
         if wish.most is not None and wish.most > most
-        else candidates_chat.NO_SPAWN
+        else chat_candidates.NO_SPAWN
         if "spawn_agent" not in (lead.tools if lead else ALL_TOOLS)
         or "spawn_agent" in tools_off(session)
         else None
     )
-    # (Not on a branch, N candidates would write in one folder: none is opened that way.)
+    # (Not on a branch, N candidates would write in one folder: none is opened that way - but
+    # plans' candidates, which write nothing.)
     if not why and not _plans(conversation, body) and not _branches(session, conversation):
         why = chat_candidates.NO_GIT
     if why:
@@ -1243,8 +1243,8 @@ def _wish_refused(
 
 
 def _plans(conversation: Conversation, body: MessageIn) -> bool:
-    """Whether the wish's candidates write plans (Plan first on, `/candidates`): a step of the
-    turn's (`candidates_plans`); else ordinary agents (`chat_candidates`)."""
+    """Whether the wish's candidates write plans (Plan first on, `/candidates`): its turn plans
+    (`candidates_plans`)."""
     return bool(
         body.candidates and conversation.plan_first and body.candidates.kind == "candidates"
     )

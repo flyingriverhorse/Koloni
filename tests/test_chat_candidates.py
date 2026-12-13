@@ -258,8 +258,6 @@ def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, proj
 
 def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir):
     # (a 0.1.14 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
-    from app.shapes.schemas_at_work import CandidatesWish
-
     client, _model = make_client({})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -267,35 +265,23 @@ def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir)
         run = Run(conversation_id=cid, status="completed")
         session.add(run)
         session.flush()
-        entry = candidates_chat.entry(run.id, CandidatesWish(kind="evolve", most=2))
-        entry["state"]["status"] = "done"
-        run.teams = [entry]
+        run.teams = [
+            {
+                "team_id": candidates_chat.CANDIDATES_TEAM,
+                "recipe_id": None,
+                "no_recipe": False,
+                "picked_by": "user",
+                "why": None,
+                "state": {"run_id": run.id, "team": "Evolve", "recipe": "", "status": "done"},
+                "wish": {"kind": "evolve", "most": 2},
+            }
+        ]
         session.commit()
         run_id = run.id
     shown = client.get(f"/api/conversations/{cid}")
     assert shown.status_code == 200, shown.text
     (turn,) = [one for one in shown.json()["runs"] if one["id"] == run_id]
     assert turn["teams"][0]["team_id"] == candidates_chat.CANDIDATES_TEAM, turn
-
-
-def test_plan_candidates_still_wait_for_the_users_pick(make_client, project_dir):
-    # (Plan first on: /candidates' candidates write plans and the user picks one - a step of the turn
-    # as before, its card the user's at every level, Full auto too)
-    from tests.test_candidates_plans import PLANS, QUESTION, card_of, ways, writers
-
-    client, _model = make_client(
-        {"Lead": [step(ways(2)), text("two plans"), text("ok")], **writers()}
-    )
-    cid = chat(client, project_dir, measure=None)
-    done = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
-    assert done.status_code == 200, done.text
-    run_id = send(client, cid, most=2)
-    card, snap = card_of(client, cid)
-    assert QUESTION in card["question"] and card["status"] == "pending", card
-    assert card["options"][:2] == [f"{name}'s plan" for name in list(PLANS)[:2]], card
-    with client.app.state.session_factory() as session:
-        assert candidates_chat.wish_of(session.get_one(Run, run_id))["plans"] is True
-    assert not chat_candidates._wishes(client.app.state.runner)
 
 
 def test_the_order_comes_however_many_the_orchestrator_opened(make_client, wait_run, project_dir):

@@ -1,15 +1,14 @@
-"""Candidates from the chat with Plan first on, through the real runner with the fake model: a
-message whose wish asks for candidates (`MessageIn.candidates`, the app's own page only) lets its
-turn's Orchestrator open them with spawn_agent's `ways` - the role, how many (the user's number
-kept). KOLONİ opens the others beside the call; each writes a plan and the user picks one
-(`candidates_plans`). The turn's Run holds it all (`Run.teams`): no team, no row of the chat's.
-A chat's other wishes open ordinary agents, each on its branch: `tests/test_chat_candidates.py`;
-the helpers here are shared by the suite's tests of a recipe's pick."""
+"""Candidates from the chat, through the real runner with the fake model: only the wish field of
+the app's own page (`MessageIn.candidates`) starts them, never words; the chat's teams sit out the
+wish's turn. The runs themselves: `tests/test_chat_candidates.py` and, with Plan first on,
+`tests/test_plan_candidates.py`; the helpers here are shared by the suite's tests of a recipe's
+pick."""
 
 import time
 
 from sqlalchemy import select
 
+from app.agent import chat_candidates
 from app.db.models import ConversationTeam, Run
 from app.teams import candidates_chat
 from tests.test_chat_flow import text
@@ -126,64 +125,19 @@ def spawns(snap):
 # --- the Orchestrator never starts it by itself ---------------------------------------------
 
 
-def test_ways_outside_such_a_turn_is_refused_with_why_and_opens_nothing(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client({"Lead": [step(ways(3)), text("done")], **coders(5, 6, 7)})
-    cid = chat(client, project_dir)
-    run_id = sent(client, cid, "/candidates 3 fix it")  # (the words alone: no wish)
-    snap = wait_run(client, cid, run_id)
-    (refused,) = spawns(snap)
-    assert refused["status"] == "failed"
-    assert refused["result"] == f"error: {candidates_chat.WAYS_NOT_HERE}"
-    assert not [a for a in snap["agents"] if a["name"].startswith("Coder")]
-    assert turn(snap, run_id)["teams"] is None
-
-
 def test_a_message_that_says_candidates_in_words_starts_none(make_client, wait_run, project_dir):
     """Words alone never start candidates: only the field of the app's own page does - no entry,
     no wish held, and spawn_agent says nothing of one."""
-    from app.agent import chat_candidates
-
-    client, model = make_client({"Lead": [step(ways(2)), text("done")]})
+    client, model = make_client({"Lead": [text("done")]})
     cid = chat(client, project_dir)
     run_id = sent(client, cid, "/candidates 2 x")
     snap = wait_run(client, cid, run_id)
-    (refused,) = spawns(snap)
-    assert refused["result"] == f"error: {candidates_chat.WAYS_NOT_HERE}"
     assert turn(snap, run_id)["teams"] is None
     assert not chat_candidates._wishes(client.app.state.runner)
     assert "the user asked for" not in offered(model)[0][1]
 
 
 # --- the user's number is kept -------------------------------------------------------------
-
-
-def test_a_role_off_or_not_here_is_refused_with_problems_words(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(ways(2, role="Nobody", id="nobody")),
-                step(ways(2, role="Tester", id="off")),
-                text("done"),
-            ]
-        }
-    )
-    with client.app.state.runner._factory() as session:
-        from app.db.models import Role
-
-        session.scalars(select(Role).where(Role.name == "Tester")).one().enabled = False
-        session.commit()
-    cid = chat(client, project_dir, plan_first=True)
-    run_id = sent(client, cid, wish={"kind": "candidates", "most": 2})
-    snap = wait_run(client, cid, run_id, timeout=30)
-    said = {t["provider_call_id"]: t["result"] for t in spawns(snap)}
-    assert said["nobody"] == "error: " + candidates_chat.WAYS_WRONG.format(
-        why="“Nobody” is no role here"
-    )
-    assert said["off"] == "error: " + candidates_chat.WAYS_OFF.format(role="Tester")
-    assert not [a for a in snap["agents"] if a["depth"] > 0]
-    assert not held(client, run_id).get("graph")  # (refused: `ways` may be given again)
 
 
 # --- what the Orchestrator is told -----------------------------------------------------------
@@ -249,7 +203,7 @@ def test_pick_teams_is_refused_in_a_wish_turn(make_client, wait_run, project_dir
     run_id = sent(client, cid, wish={"kind": "candidates", "most": None})
     snap = wait_run(client, cid, run_id)
     (picked,) = [t for t in snap["tool_calls"] if t["name"] == "pick_teams"]
-    assert picked["result"] == f"error: {candidates_chat.NO_PICK_HERE}"
+    assert picked["result"] == f"error: {chat_candidates.NO_PICK_HERE}"
     assert snap["conversation"]["teams"] == []
     first_tools = model.tool_args[0]
     assert "pick_teams" not in [t["function"]["name"] for t in first_tools]

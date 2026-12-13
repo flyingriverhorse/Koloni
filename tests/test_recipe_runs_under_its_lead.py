@@ -4,10 +4,8 @@ team's lead, never by the Orchestrator - one team in the chat too, and the team'
 (the turn's one copy, Ready for you: T2). The holdout: the chat's team-less /candidates entry, which
 has no team and no lead, is still run by the Orchestrator (till T5)."""
 
-import pytest
-
 from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, NO_LEAD, STEP_TO_LEAD
-from tests.test_candidates_chat import chat, coders, drawn, offered, sent, ways
+from tests.test_candidates_chat import offered
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
@@ -148,45 +146,6 @@ def test_step_agents_under_a_lead_may_open_helpers(make_client, wait_run, projec
     assert "Coder 3" not in depths(snap)
     helped = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "h2")
     assert helped["status"] == "failed" and "depth limit" in helped["result"]
-
-
-@pytest.mark.skip(reason="T5: /candidates opens ordinary agents; Plan first's is the holdout")
-def test_chat_candidates_with_no_team_still_run_by_the_orchestrator(
-    make_client, wait_run, project_dir
-):
-    # The holdout (till T5): a /candidates message in a chat of one team is the Orchestrator's to
-    # run - its entry has no team and no lead - and the next message is the team lead's again.
-    client, _model = make_client(
-        {
-            "Web app lead": [spawn("Spec writer", "the spec", "s1"), text("at its end")],
-            "Lead": [
-                step(ways(2)),
-                text("tried"),
-                spawn("Web app lead", "write the spec", "l1"),
-                text("its lead reports"),
-            ],
-            **coders(5, 30),
-            "Spec writer": [step(write("spec.md", "the spec\n", id="ws")), text("written")],
-        }
-    )
-    web = teams_of(client)["Web app"]["id"]
-    spec = one_step(client, "Spec it", "Spec writer")
-    cid = chat(
-        client, project_dir, teams_mode="manual", teams=[{"team_id": web, "recipe_id": spec["id"]}]
-    )
-    first = sent(client, cid, wish={"kind": "candidates", "most": 2})
-    snap = wait_run(client, cid, first, timeout=90)
-    assert drawn(snap, first)["status"] == "in"
-    assert (depths(snap)["Coder"], depths(snap)["Coder 2"]) == ((1, "Lead"), (1, "Lead"))
-    assert "Web app lead" not in depths(snap)
-
-    second = sent(client, cid, "write the spec")
-    snap = wait_run(client, cid, second, timeout=60)
-    mine = {a["name"]: a for a in snap["agents"] if a["run_id"] == second}
-    assert mine["Web app lead"]["depth"] == 1
-    assert depths(snap)["Spec writer"] == (2, "Web app lead")
-    (row_now,) = snap["conversation"]["teams"]
-    assert (row_now["state"]["run_id"], row_now["state"]["recipe"]) == (second, "Spec it")
 
 
 def test_stop_on_the_team_stops_its_lead_and_its_step(make_client, wait_run, project_dir, gate):

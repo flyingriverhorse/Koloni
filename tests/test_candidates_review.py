@@ -1073,9 +1073,19 @@ def test_candidates_typed_in_the_chat_are_known_by_koloni_s_own_step_not_by_a_na
     from types import SimpleNamespace
 
     from app.agent import candidates_review
+    from app.shapes.schemas import RecipeGraph
     from app.teams import candidates_chat
 
-    wish = candidates_chat.graph_of("Coder", 2)
+    # (the one step 0.1.12 to 0.1.14 built for a chat's /candidates, kept on old turns' entries)
+    wish = RecipeGraph.model_validate(
+        {
+            "steps": [
+                {"id": "try", "name": "Try it 2 ways", "who": {"candidates": "Coder", "most": 2}}
+            ],
+            "ends": [{"id": "end", "then": "in"}],
+            "arrows": [{"from": "start", "to": "try"}, {"from": "try", "to": "end"}],
+        }
+    )
     run = SimpleNamespace(
         teams=[
             {

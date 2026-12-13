@@ -1684,13 +1684,13 @@ class AgentRunner(
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
-            if t.planning or t.root is None or candidates_plans.of(self, run_id):
+            if t.planning or t.root is None:
                 # No MCP server's tool either: such a tool may change anything (`_mcp`), and
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
                 self._set_agent(cid, ctx.agent_id, mcp=[])
             if (
-                (t.planning or candidates_plans.of(self, run_id))
+                t.planning
                 and getattr(t.model, "native", False)
                 and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
             ):
@@ -1851,7 +1851,7 @@ class AgentRunner(
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
-        lead_tools = candidates_plans.lead_tools(run, list(lead.tools if lead else ALL_TOOLS))
+        lead_tools = list(lead.tools if lead else ALL_TOOLS)
         if project is None:  # a plain chat: what needs no folder, and so for all under it
             lead_tools = [tool for tool in lead_tools if tool in PLAIN_TOOLS]
         elif not app_settings(session).notify_desktop:
@@ -1868,7 +1868,7 @@ class AgentRunner(
                 and "spawn_agent" in lead_tools
                 and app_settings(session).lead_work == "delegates"
             )
-            lead_tools = [tool for tool in lead_tools if tool in PLAN_TOOLS]
+            lead_tools = candidates_plans.lead_tools(self, run.id, lead_tools)
             plan = f"{PLAN_TURN} {PLAN_DELEGATES}" if delegates else PLAN_TURN
             instructions = f"{instructions}\n\n{plan}".strip()
         if part_gone:
@@ -2385,7 +2385,7 @@ class AgentRunner(
         name, mine, copy = self._name_of(owner), owner == ctx.agent_id, self._copies.get(owner)
         held = copy and copy.branch and self._held_for_lead(self._ctxs.get(owner, ctx), copy)
         taken = (
-            candidates_plans.in_a_candidate(self, ctx)
+            IN_A_CANDIDATE + self._measure_as_is(ctx)
             if owner in self._candidates
             else IN_A_RECIPE
             if owner == self._recipe_copy.get(ctx.run_id)
@@ -5505,7 +5505,7 @@ class AgentRunner(
         """The rest of `_run_call`'s tools, in its order: a name an earlier one takes is not
         looked at here (the same goes for each part after this one)."""
         if request.name == "spawn_agent":
-            status, output = await self._spawn(ctx, call_id, self._ways_taken(ctx, call_id, args))
+            status, output = await self._spawn(ctx, call_id, args)
         elif request.name == "create_role":
             status, output = await self._create_role(ctx, call_id, args)
         elif request.name == LEARN:
@@ -5900,9 +5900,8 @@ class AgentRunner(
     @staticmethod
     def _runs_it(ctx: Ctx, lead: Role | None, state: dict | None) -> bool:
         """Whether this agent runs the row: the Orchestrator runs a row no lead runs - one with No
-        recipe, and (till T5) the chat's team-less /candidates entry, which has no lead: a recipe's
-        row is its team's lead's (`_own_rows`); an agent of the row's run in this turn (its lead
-        among them) runs that row."""
+        recipe, or whose team has none (`NO_LEAD` refuses it): a recipe's row is its team's lead's
+        (`_own_rows`); an agent of the row's run in this turn (its lead among them) runs it."""
         return (ctx.depth == 0 and lead is None) or (
             state is not None and ctx.agent_id in state["agents"]
         )
@@ -5975,7 +5974,7 @@ class AgentRunner(
                 lead and self._without_its_work(session, ctx.run_id, lead.name)
             ):
                 continue
-            left.append((row, team, lead.name if lead else self._to_open(session, row, roles)))
+            left.append((row, team, lead.name if lead else self._to_open(roles)))
         return left
 
     def _left_to_do(self, ctx: Ctx) -> str | None:
@@ -6034,7 +6033,7 @@ class AgentRunner(
             ctx.answering
             or ctx.discussion
             or not self._gives_slots(ctx)
-            or candidates_plans.reads_only(session.get_one(Run, ctx.run_id))
+            or session.get_one(Run, ctx.run_id).plan_turn
         )
 
     @staticmethod
@@ -6139,7 +6138,7 @@ class AgentRunner(
         """The chat's rows this agent runs in this turn (`_runs_it`)."""
         return [
             (row, team)
-            for row, team, lead in self._rows_here(session, ctx)
+            for row, team, lead in self._rows(session, ctx.cid)
             if self._runs_it(ctx, lead, self._live_state(row, ctx.run_id))
         ]
 
@@ -6182,7 +6181,8 @@ class AgentRunner(
         # Candidates do not split it - each does all of it, its own way.
         split += "".join(
             f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
-            + candidates_plans.step_said(state["run_id"])
+            + "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
+            "each as it finishes, and the best one's work goes on"
             + (  # (whose their models are; then what the step can cost, the recipe's numbers)
                 ". Their models are yours to choose where spawn_agent takes tier or provider: the "
                 "same for all, or each its own, with why, in each call; left out, the role's own"
@@ -6368,8 +6368,7 @@ class AgentRunner(
             if found is None or self._live_state(row, ctx.run_id):
                 continue
             if not (ctx.depth or chat_rows_mixin.ORCHESTRATOR_RUNS_ROW) and (
-                row.team_id != chat_rows_mixin.CANDIDATES_TEAM
-                and session.get(Role, team.lead_role_id or "") is None
+                session.get(Role, team.lead_role_id or "") is None
             ):
                 raise ToolError(chat_rows_mixin.NO_LEAD.format(team=team.name))  # (none to run it)
             name, graph = found
@@ -6393,7 +6392,7 @@ class AgentRunner(
             # (The user's Ask for changes words, a turn ended before their part ran again: kept
             # for it, and given its agents once this run is there - `_spawn_one`.)
             carried = self._carried(session, row, found, ctx.run_id)
-            self._save_row(row, team, {**state, **carried}, session)
+            self._save_row(row, team, {**state, **carried})
             if carried:  # (to the Orchestrator as the user's own, not as KOLONİ's claim of them)
                 _part, words, name = carried["carried"]
                 self._users_card(ctx, f"an earlier turn, for {name}", f"Ask for changes: {words}")
@@ -6429,7 +6428,7 @@ class AgentRunner(
                     if c.run_id == ctx.run_id and not c.depth
                 ),
             )
-            self._rows_changed(session, ctx.cid, ctx.run_id)
+            self._rows_changed(session, ctx.cid)
 
     def _lead_asks_not(self, ctx: Ctx) -> str | None:
         """Why a team's lead's ask_user is refused - a recipe of its runs, and where it is

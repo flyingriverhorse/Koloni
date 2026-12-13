@@ -9,10 +9,14 @@ wait on their cards: nothing is discarded by itself. `/evolve`: round after roun
 the Orchestrator from the project as it is then, up to Settings' rounds and the target - one round
 where the project has no measure command (nothing tells a round better).
 
+With Plan first on, `/candidates` is a plan turn (0.2.0): the Orchestrator opens agents that only
+read (`candidates_plans`), each answering with a plan, and waits for them in the same answer - no
+branch, no measure; KOLONİ says only who reported (`PLANS_REPORTED`), and the Orchestrator's own
+answer is the turn's one plan, which waits for the user's approval as any plan's does.
+
 The wish lives in memory from its message's send (`asked`) to its last order (`Wish`): never read
 from the message's text, and a restart ends its agents anyway - their cards stay. The chat's teams
-sit its turns out (`ChatRowsMixin._rows`). A wish with Plan first on - candidates that write plans,
-the user's pick - still runs as its turn's step (`candidates_chat`, `candidates_plans`)."""
+sit its turns out (`ChatRowsMixin._rows`)."""
 
 import contextlib
 import re
@@ -33,7 +37,12 @@ if TYPE_CHECKING:
     from app.agent.ctx import Ctx
 
 TARGET = 80  # (the wish's own target, as a recipe's Evolve step gives one)
-# Refused at send (`app.api.conversations._wish_refused`): each candidate works on a branch.
+# Refused at send, before anything is written (`app.api.conversations._wish_refused`).
+NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
+NOT_NOW = "Candidates start a turn of their own: send it without Send now"
+ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
+NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
+# ... and but with Plan first on (plans change nothing): each candidate works on a branch.
 NO_GIT = (
     "Candidates need the project to be a git repository (its top folder, a commit, on a branch) "
     "and the chat on the whole project: each candidate works on a git branch of its own"
@@ -50,6 +59,19 @@ WISH_TOLD = (
 EVOLVE_HOW = "/evolve - round after round, up to {rounds} rounds, until one scores {target}"
 ONE_ROUND = "/evolve - one round only: the project has no measure command"
 COUNT_USERS = "{n} (the user's number)"
+# With Plan first on (`Wish.plans`): what spawn_agent says, and KOLONİ's fact once they are back.
+PLANS_TOLD = (
+    "the user asked for /candidates in this message, with Plan first on: open {count} agents of "
+    "the role the task needs at once with spawn_agent - each reads the project and answers with "
+    "its own plan for the whole task, changing nothing; their reports come back to you in this "
+    "answer. Then tell the user each plan in short, and end your answer with the one plan you "
+    "take, written out whole - it is this turn's plan, which the user approves: say whose it is "
+    "and why. Say in your first words how many of which role you open"
+)
+PLANS_OPENED = "the user's plan candidates were opened ({names}): open no more of them"
+PLANS_REPORTED = "{n} of {m} plan candidates reported: {names}."
+PLANS_NONE = "None of the {m} plan candidates reported."
+PLANS_STOPPED = " {names} ended before its plan was done."
 COUNT_YOURS = "2 to {most}"
 AT_WORK = (
     "the user's candidates are at work ({names}): KOLONİ tells you its order of them once all "
@@ -94,6 +116,11 @@ AGAIN = "Take in the one you judge best, then open round {next} as you were told
 REACHED = "It reached the target: the evolve ends here."
 LAST = "That was its last round: the evolve ends here."
 UNSCORED = "No candidate has a score: the evolve ends here."
+# pick_teams in a turn of a wish (`_wish_turn`): the chat's teams sit it out.
+NO_PICK_HERE = (
+    "this message is the user's Candidates: the chat's teams sit it out - open them with "
+    "spawn_agent as it says"
+)
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this turn: the Orchestrator answered without them."
 # `ways` given anyway in such a turn (`CandidatesMixin._ways_taken`): each is its own call now.
@@ -113,6 +140,7 @@ class Wish:
     most: int | None
     rounds: int = 1
     target: float | None = None
+    plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
     round: int = 1
     runs: set[str] = field(default_factory=set)
     opened: list[str] = field(default_factory=list)
@@ -153,6 +181,7 @@ def begins(runner: "AgentRunner", session, run) -> bool:
     if wish is None:
         return False
     if not wish.runs:
+        wish.plans = run.plan_turn
         conversation = session.get_one(Conversation, run.conversation_id)
         project = session.get(Project, conversation.project_id or "")
         measured = bool(project and (project.measure_command or "").strip())
@@ -169,10 +198,16 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     if wish is None:
         return None
     if wish.opened:
-        return AT_WORK.format(names=", ".join(_shown(runner, wish, one) for one in wish.opened))
+        said = PLANS_OPENED if wish.plans else AT_WORK
+        return said.format(names=", ".join(_shown(runner, wish, one) for one in wish.opened))
     with runner._factory() as session:
         most = app_settings(session).candidates_most
-    count = COUNT_USERS.format(n=wish.most) if wish.most else COUNT_YOURS.format(most=most)
+    # (The user's number held to Settings as they stand now: they may be lower than at send.)
+    count = (
+        COUNT_USERS.format(n=min(wish.most, most)) if wish.most else COUNT_YOURS.format(most=most)
+    )
+    if wish.plans:
+        return PLANS_TOLD.format(count=count)
     if wish.round > 1:
         return NEXT_ROUND.format(round=wish.round, rounds=wish.rounds, count=count, role=wish.role)
     how = "/candidates"
@@ -187,15 +222,9 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
 
 def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
     """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent says
-    what the wish asks now (`told`) - or, Plan first's, a step of the turn's, with `ways`, which
-    alone opens them (a CLI's too: `_wish_told`)."""
-    from app.agent import candidates_plans  # (it imports the agent's modules)
-
-    now = told(runner, ctx)
-    said = runner._wish_told(ctx) if now is None else now
+    what the wish asks now (`told`) - a CLI's too, over the bridge."""
+    said = told(runner, ctx)
     for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
-        if now is None:
-            spawn["parameters"]["properties"]["ways"] = dict(candidates_plans.WAYS_PLANS)
         spawn["description"] += f"\nNow: {said}." if said else ""
 
 
@@ -203,13 +232,12 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
     """An agent the Orchestrator opens in a turn of an open wish, on a branch of its own: one more
     candidate of the round. One that gets no branch - it changes nothing, or git holds none for it
     (a CLI that works in the project itself) - is no candidate: KOLONİ measures none it cannot
-    keep apart."""
+    keep apart. With Plan first on, every agent it opens is one (they all only read)."""
     wish = of_run(runner, ctx.run_id)
-    if (
-        wish is None
-        or ctx.depth
-        or child.agent_id not in runner._on_branch
-        or not can_change_things(child.tools)
+    if wish is None or ctx.depth:
+        return
+    if not wish.plans and (
+        child.agent_id not in runner._on_branch or not can_change_things(child.tools)
     ):
         return
     wish.opened.append(child.agent_id)
@@ -219,7 +247,10 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
 async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
     """A candidate that finished, measured on its branch: the project's measure command and its
     evidence (`_measure`, `_evidence`) from where its branch began - the worktree's own start
-    (`Copy.base`). One that wrote nothing has no copy: it changed nothing."""
+    (`Copy.base`). One that wrote nothing has no copy: it changed nothing. A plan's: none."""
+    wish = of_agent(runner, child.agent_id)
+    if wish is not None and wish.plans:
+        return {}
     copy = runner._copies.get(child.agent_id)
     if copy is None:  # (None on record: it wrote in the project itself - not known)
         wrote = child.agent_id in runner._copies
@@ -259,6 +290,8 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool) -> str:
     if wish is None or child.agent_id in wish.done:
         return ""
     wish.done[child.agent_id] = finished
+    if wish.plans:
+        return _reported(runner, wish, child.run_id)
     name = _shown(runner, wish, child.agent_id)
     line = (
         MEASURED.format(name=name, said=_said(runner, child.agent_id))
@@ -273,6 +306,24 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool) -> str:
     if len(wish.opened) >= 2 and all(one in wish.done for one in wish.opened):
         told += "\n\n" + _order(runner, wish, child.run_id)
     return told
+
+
+def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
+    """With Plan first on, once every one of them is back: KOLONİ's fact of who reported - said in
+    the chat and returned; no rank, no pick. The wish let go. "" before."""
+    if not all(one in wish.done for one in wish.opened):
+        return ""
+    names = [_shown(runner, wish, one) for one in wish.opened]
+    done = [name for one, name in zip(wish.opened, names, strict=True) if wish.done[one]]
+    lost = [name for name in names if name not in done]
+    said = (
+        PLANS_REPORTED.format(n=len(done), m=len(names), names=", ".join(done))
+        if done
+        else PLANS_NONE.format(m=len(names))
+    ) + (PLANS_STOPPED.format(names=", ".join(lost)) if lost else "")
+    runner._koloni_line(wish.cid, run_id, said)
+    _close(runner, wish)
+    return f"\n\n{said}"
 
 
 def _on_card(runner: "AgentRunner", agent: str, line: str) -> None:

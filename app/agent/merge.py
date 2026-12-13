@@ -59,7 +59,7 @@ from app.db.settings_models import app_settings
 from app.llm import raw
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
-from app.teams import candidates_chat, recipe_run
+from app.teams import recipe_run
 from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
@@ -1393,7 +1393,6 @@ def _recover_teams(session) -> None:
         if row.state and row.state.get("status") in recipe_run.OPEN:
             row.state = {**row.state, "status": recipe_run.INTERRUPTED, "why": recipe_run.RESTARTED}
             keep_turn(row)
-    candidates_chat.interrupted(session)  # (and a turn's Candidates: `Run.teams` holds them)
 
 
 def keep_turn(row: ConversationTeam) -> None:

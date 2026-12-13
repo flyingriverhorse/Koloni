@@ -12,14 +12,13 @@ from sqlalchemy import select
 
 from app.db.models import Merge, Run
 from app.teams import recipe_run
-from tests.conftest import Gate
-from tests.test_candidates_chat import OWN, chat, sent, turn, ways
-from tests.test_candidates_led_scenarios import WISH, led, plain
+from tests.test_candidates_chat import OWN, chat, sent, turn
+from tests.test_candidates_led_scenarios import led, plain
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_kept_candidates import LEFTOVER, Phased
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
+from tests.test_recipe_run_scenarios import asked
 from tests.test_spawn import step
 
 FILL = [text("ok")] * 8
@@ -116,34 +115,6 @@ def ended(client, cid, run_id):
 
 
 # --- the record at every stage, and what may change it inside the turn --------------------------
-
-
-def test_the_users_teams_saved_while_a_led_wishs_candidates_work_keep_them_on_record(
-    make_client, project_dir
-):
-    hold = Gate()
-    client, _model = make_client(
-        {
-            "Lead": [step(ways(2, id="o1")), *FILL],
-            "Web app lead": [step(plain("Coder", "c")), *FILL],
-            "Coder": [hold.step(step(write("a.py", "x" * 5, id="w5"))), text("built"), *FILL],
-            **coder("Coder 2", 30),
-        }
-    )
-    cid = led(client, project_dir)
-    run_id = sent(client, cid, "/candidates build it", WISH)
-    hold.wait_partial()
-    teams = client.get(f"/api/conversations/{cid}").json()["conversation"]["teams"]
-    rows = [{"team_id": one["team_id"], "no_recipe": True} for one in teams]
-    saved = client.patch(f"/api/conversations/{cid}", json={"teams": rows}, headers=OWN)
-    hold.release()
-    snap = until(client, cid, lambda s: asked(s) or turn(s, run_id)["status"] in DONE, 60)
-    if asked(snap):
-        answer(client, asked(snap), "Stop")
-    ended(client, cid, run_id)
-    assert saved.status_code == 200, saved.text  # (not refused while a turn runs)
-    assert record(client, run_id) >= {"Coder", "Coder 2"}
-    assert offered(client, run_id) == set()
 
 
 # --- what the Orchestrator is told of them later ---------------------------------------------------
