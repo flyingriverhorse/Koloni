@@ -180,8 +180,8 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
         assert found[name].status == "interrupted" and found[name].taken.get("waits"), found[name]
         assert git(project_dir, "branch", "--list", found[name].branch["name"])
     # KOLONİ's measure stays on the winner's card as take_in writes its record.
-    assert found["Coder 2"].taken["by"] == "orchestrator", found["Coder 2"].taken
-    measured = found["Coder 2"].taken["measured"]
+    until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 20)
+    measured = cards(client, cid)["Coder 2"].taken["measured"]
     assert measured.startswith("KOLONİ measured Coder 2's work on its branch: score 30"), measured
     assert any(line.startswith("KOLONİ's order of the 3") for line in said(client, cid))
     assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)

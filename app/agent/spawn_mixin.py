@@ -2428,9 +2428,9 @@ class SpawnMixin:
                     ),
                 )
                 looked = moved
-            except BaseException:
-                # (A candidate of the user's /candidates cancelled before it was measured: its
-                # round's order is still said, without it.)
+            except asyncio.CancelledError:
+                # (A candidate of the user's /candidates cancelled before it was measured - the
+                # turn's Stop, Stop everything: its round's order is still said, without it.)
                 chat_candidates.after(self, child, False)
                 raise
             finally:
