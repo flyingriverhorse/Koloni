@@ -179,6 +179,15 @@ def test_where_no_reading_pairs_every_operator_counts(command):
     assert ledger.read_test(command) == ("pytest", True)
 
 
+def test_where_both_readings_pair_either_ones_mask_after_the_test_counts():
+    # (PowerShell exits 0 after a failing test; the sh reading's `;` are all before it)
+    assert ledger.read_test('echo \\" ; echo a ; echo \\" ; pytest `" ; exit 0 `"') == (
+        "pytest",
+        True,
+    )
+    assert ledger.read_test('Set-Location "C:\\proj\\"; pytest -q ; true') == ("pytest", True)
+
+
 def test_where_both_readings_pair_the_one_that_masks_is_taken():
     # (masked in PowerShell, where `\"` ends the quote; sh's reading has more words)
     assert ledger.read_test('pytest "a\\" ; exit 0 ; echo " b c d e f g "\\""') == ("pytest", True)

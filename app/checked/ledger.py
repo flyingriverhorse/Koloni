@@ -342,17 +342,17 @@ _QUOTED = (
 
 def _lexed(line: str) -> list[str]:
     """A line's words as its shell reads them, its operators and redirections words of their own
-    (quotes kept: a quoted `">"` is no redirection; glued to a word too, `--name="a|b"`). Read by
-    each shell's quotes; where both pair and read apart, the cautious reading: the one of more
-    operators that mask an exit (all but `&&`), then of more operators (`"C:\\x\\"` ends there to
-    PowerShell alone). No reading pairs: nothing held - each `|` an operator, quoted or not."""
+    (quotes kept: a quoted `">"` is no redirection; glued to a word too, `--name="a|b"`): its
+    first reading (`_readings`)."""
+    return _readings(line)[0]
+
+
+def _readings(line: str) -> list[list[str]]:
+    """A line's words by each shell's quotes whose quotes all pair - sh's, then PowerShell's
+    (`"C:\\x\\"` ends there to PowerShell alone); none pairs: one reading, nothing held - each
+    `|` an operator, quoted or not. `_test_of` reads the exit masked if either reading does."""
     readings = [words for words, paired in (_held(line, one) for one in _QUOTED) if paired]
-
-    def operators(words: list[str]) -> tuple[int, int]:
-        ops = [word for word in words if word in _OPERATORS]
-        return sum(op != "&&" for op in ops), len(ops)
-
-    return max(readings, key=operators) if readings else _held(line, None)[0]
+    return readings or [_held(line, None)[0]]
 
 
 def _held(line: str, quoted: re.Pattern[str] | None) -> tuple[list[str], bool]:
@@ -423,7 +423,11 @@ def _split(line: str) -> list[tuple[list[str], str]]:
     a redirection off them (`> out.txt`, `2>&1`: no word of the command's; `written_to` reads
     what they write).
     shortcut: a number before one is taken as its stream (`2>`), also one spaced off (`-n 2 >`)."""
-    words = _lexed(line)
+    return _parts(_lexed(line))
+
+
+def _parts(words: list[str]) -> list[tuple[list[str], str]]:
+    """`_split`'s parts of a line's words."""
     parts: list[tuple[list[str], str]] = []
     part: list[str] = []
     target = False
@@ -530,8 +534,14 @@ _ADDOPTS = re.compile(r"ADDOPTS\s*=", re.IGNORECASE)  # (`PYTEST_ADDOPTS=-k x`, 
 def _test_of(command: str) -> _Test | None:
     """The test run a command line holds, or None: its first part that runs a test tool, also inside
     a line it hands to a shell, with the folders `cd` went to before it, whether an operator other
-    than `&&` after it masks its exit, and whether `*_ADDOPTS` was set before it."""
-    parts = _split(command)
+    than `&&` after it masks its exit, and whether `*_ADDOPTS` was set before it. Where shells
+    read the line apart (`_readings`): the first reading that finds a test, masked if any is."""
+    found = [one for words in _readings(command) if (one := _test_in(_parts(words)))]
+    return found[0]._replace(masked=any(one.masked for one in found)) if found else None
+
+
+def _test_in(parts: list[tuple[list[str], str]]) -> _Test | None:
+    """`_test_of` by one reading's parts."""
     cds: list[str] = []
     addopts = False
     for at, (words, _after) in enumerate(parts):
