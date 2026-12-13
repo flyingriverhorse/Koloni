@@ -361,8 +361,10 @@ class ProofMixin:
         is replaced. Who looked: the Orchestrator's own Reviewer or Security reviewer of this
         answer (`opened`) that finished, opened after the last call that changed a file on record
         - never what it found.
-        shortcut: a change a command made (no call on record) is not seen as later than the look;
-        compare the commands' too if a look is said beside a change made after it."""
+        shortcut: a change no call of this answer made - a command's, a CLI's with no call on
+        record, a living agent's of an earlier answer - is not seen as later than the look; compare
+        those too if a look is said beside a change made after it. A change after the last
+        run_checks leaves its line, beside "Tests not run on the last change"."""
         from app.agent.review_mixin import REVIEWERS  # (here: it imports this module's)
 
         held.rows = [one for one in held.rows if not checks_now.is_review_note(one)]

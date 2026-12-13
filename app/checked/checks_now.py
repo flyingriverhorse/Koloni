@@ -22,8 +22,8 @@ FAILED = "What failed (data):"
 # Checked's review line after run_checks (S4): it measures, a review is an agent the Orchestrator
 # opens - never read as a look of KOLONİ's.
 NO_REVIEW_ASKED = "No review: run_checks runs none"
-# ...where a Reviewer or Security reviewer the Orchestrator opened in this answer finished after
-# the work's last recorded change: who looked, never what it found - its findings are the
+# ...where a Reviewer or Security reviewer the Orchestrator opened in this answer, after the work's
+# last recorded change, has finished: who looked, never what it found - its findings are the
 # Orchestrator's to read. Seen live: "No review" beside such a look read as no review at all.
 REVIEWED_ASKED = "Review: by {who}, opened by the Orchestrator - run_checks itself runs none"
 
