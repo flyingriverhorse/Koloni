@@ -227,9 +227,9 @@ class BrowserMixin:
         too, and not put on the list; a site marked Ask first on the web card at every level,
         Full auto too; any other below Full auto on the card.
         True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
-        marked site, or Full auto's. Never in a turn nobody watches - a night's job, a backlog
-        task's: refused there, not asked. A project that runs in Docker with no network is
-        refused too (`NETWORK_OFF`). A no on the card is refused as the user's decision."""
+        marked site, or Full auto's. Never in a backlog task's turn: refused there, not asked. A
+        project that runs in Docker with no network is refused too (`NETWORK_OFF`). A no on the
+        card is refused as the user's decision."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
         # (As `_web`: the user took the network from this project - no tool is a way round.)
@@ -280,9 +280,9 @@ class BrowserMixin:
             one.posting = time.monotonic() + browser.LOAD_WAIT
 
     def _site_unwatched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether nobody watches this turn as far as sites go: a night's job's, or a backlog
-        task's turn outside its night (☾ Away's Try again: `_todo_turns`)."""
-        return ctx.run_id in self._away_jobs or ctx.run_id in self._todo_turns
+        """Whether nobody watches this turn as far as sites go: a backlog task's turn
+        (`_todo_turns`)."""
+        return ctx.run_id in self._todo_turns
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
         """The sites the project's agents open, each with its Ask first mark, as they stand

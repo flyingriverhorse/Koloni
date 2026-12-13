@@ -178,6 +178,30 @@ def test_fix_it_on_kept_work_changed_after_its_check_says_so(make_client, wait_r
     assert "Not checked on the last change: documents" in rows, rows
 
 
+def test_held_fix_refuses_another_origin_a_made_up_merge_and_a_second_click(
+    make_client, wait_run, project_dir
+):
+    # (a second click while the first Fix it's turn waits its turn behind one of the chat's: that
+    # turn holds the kept work already - `ON_ITS_WAY`, never a second turn on one copy)
+    from app.db.models import Run
+    from tests.test_proof_end_scenarios import OWN
+
+    client, _model, cid, run_id, kept = held_docs(make_client, wait_run, project_dir)
+    with client.app.state.session_factory() as session:
+        session.add(Run(conversation_id=cid, status="running"))  # (the chat's turn not over yet)
+        session.commit()
+    body = {"merge_id": kept["merge_id"], "reply": "fix the link"}
+    url = f"/api/runs/{run_id}/held/fix"
+    assert client.post(url, json=body, headers={"Origin": "http://evil.invalid"}).status_code == 403
+    assert client.post(url, headers=OWN, json={**body, "merge_id": "x" * 32}).status_code == 409
+    first = client.post(url, headers=OWN, json=body)
+    assert first.status_code == 202, first.text
+    queued = client.get(f"/api/conversations/{cid}").json()["runs"]
+    assert [r["status"] for r in queued if r["id"] == first.json()["run_id"]] == ["queued"]
+    again = client.post(url, headers=OWN, json=body)
+    assert again.status_code == 409 and stronger_mixin.ON_ITS_WAY in again.text, again.text
+
+
 def test_take_in_anyway_says_anew_where_the_work_is(make_client, wait_run, project_dir):
     # (N3: the turn's line of where its work is, written again once it is taken in - never "Not
     # in the project yet" beside work that is in)

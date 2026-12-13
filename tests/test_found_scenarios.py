@@ -6,13 +6,11 @@ import json
 import sys
 
 import pytest
-from sqlalchemy import select
 
 from app.agent import found_mixin
 from app.checked import proof, test_found
-from app.db.models import Command, Project
+from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
-from app.shell import cards
 from tests.conftest import named
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
@@ -445,41 +443,6 @@ def test_a_users_map_command_set_later_wins_over_no_tests(make_client, wait_run,
     snap = wait_run(client, cid, run_id)
     assert [command for command, _cwd in executor.started] == ["python check.py"]
     assert found_mixin.NAMED_NONE not in texts(snap), texts(snap)
-
-
-def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
-    from tests.test_agent_writes import edit
-    from tests.test_away_scenarios import evening, go_away, looked_at, night
-    from tests.test_backlog_auto import until
-    from tests.test_proof_end_scenarios import ONE_JOB, PASSES
-
-    (project_dir / "check.py").write_text(PASSES, encoding="utf-8")
-    answer = '{"tests": [{"command": "python check.py", "folder": "."}]}'
-    client, model, pid, cid, _run = evening(
-        make_client,
-        project_dir,
-        [edit(), text("one done"), text(answer), text("good morning")],
-        mode="ask",
-        plan=ONE_JOB,
-        lead_work="itself",
-    )
-    until(
-        lambda: client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
-    )
-    assert go_away(client, cid).status_code in (200, 201)
-    (job,) = until(lambda: (n := night(client, pid)) and looked_at(n) and n, seconds=30)["jobs"]
-    snap = client.get(f"/api/conversations/{job['conversation_id']}").json()
-    (rows,) = [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
-    assert any(QUESTION in str(m) for one in model.calls for m in one if m["role"] == "user")
-    # (review 1: below Full auto a named line that is no ordinary work is the agent's own command
-    # while away - parked for the morning, not run unasked)
-    (row,) = [r for r in rows if r["kind"] == "tests"]
-    assert row["state"] == "not_run" and "parked" in row["text"], (job, rows)
-    assert 'run "python check.py"' in row["text"], rows
-    with client.app.state.session_factory() as session:  # (slice 3b: a job's card is today's)
-        line = select(Command.asked_reason).where(Command.command == "python check.py")
-        asked = set(session.scalars(line))
-    assert asked and cards.USE_IT not in asked, asked
 
 
 # --- slice 3a: a named command's card - Always makes it yours, Run once keeps it named ---------

@@ -813,7 +813,7 @@ class SpawnMixin:
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         if not copy.branch:
-            if child.agent_id not in self._candidates and child.run_id not in self._away_jobs:
+            if child.agent_id not in self._candidates:
                 try:
                     await self._keep_stopped(child.agent_id, copy)
                 except Exception as exc:  # (not thrown away for that: kept whole, unread)
@@ -2150,8 +2150,8 @@ class SpawnMixin:
         where `chosen` is a candidate's model from its recipe: True, a recipe the user chose - asked
         as the level says, paid per token or not; False, one the Orchestrator picked - asked as a
         pick is, and as a move onto a provider paid per token. None: no such. ToolError, among them:
-        the turn answered already, the user's no to that paid provider in this turn, a limit, a
-        third opening in a night's job (`THIRD_REFUSED`). Nothing here waits (no await): two asked
+        the turn answered already, the user's no to that paid provider in this turn, a limit.
+        Nothing here waits (no await): two asked
         for at once cannot both be the last a limit allows."""
         # (once: Reviewer 4 opened after the last answer - not by one that outlives it)
         if ctx.run_id in self._answered and not self._lives_on(ctx.agent_id):

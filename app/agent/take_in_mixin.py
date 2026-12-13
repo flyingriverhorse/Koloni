@@ -15,7 +15,7 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`); the
   record says the Orchestrator did it, which files it brought in, the words it quoted and its
   reason, and the turn's Checked row says so as after the user's own click.
-Recipe, To-do, story and ☾ Away turns keep 0.1.13's way in until their slices."""
+Recipe, To-do and story turns keep 0.1.13's way in until their slices."""
 
 import asyncio
 import contextlib
@@ -85,8 +85,8 @@ HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked and cut)
-# Turns whose way in is not this slice's (`_takes_in`): ☾ Away jobs and their Try again.
-NOT_HERE = ("_away_jobs", "_todo_turns")
+# Turns whose way in is not this slice's (`_takes_in`): a task's turn.
+NOT_HERE = ("_todo_turns",)
 
 
 # Where git holds no branch for an agent the Orchestrator opens, it works in the project itself (the
@@ -175,10 +175,9 @@ class TakeInMixin:
         plain chat turn the user started from the app's own page (`Run.by_user`) or by their click
         there with no words of theirs - an approved plan's work, Change and redo's
         (`Run.users_click`: the click is theirs, the plan's text the model's, so never their word)
-        -, or an answer its work woke after it (`chain_of`) - whatever its provider - not a ☾ Away
-        job's, a To-do task's or a story's, nor one on a branch of its own (`NOT_HERE`); a recipe's
-        is held apart where it runs (`_recipe_copy`). Decided once a turn, as its tools are first
-        built."""
+        -, or an answer its work woke after it (`chain_of`) - whatever its provider - not a To-do
+        task's or a story's, nor one on a branch of its own (`NOT_HERE`); a recipe's is held apart
+        where it runs (`_recipe_copy`). Decided once a turn, as its tools are first built."""
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         if not take_in_gates.ON or any(run_id in getattr(self, one) for one in NOT_HERE):
@@ -204,9 +203,7 @@ class TakeInMixin:
             and not only_in_project(ctx.model, ctx.tools)
             and ctx.agent_id not in self._candidates
             and ctx.agent_id not in self._in_recipe
-            and not any(
-                ctx.run_id in held for held in (self._recipe_copy, self._away_jobs, self._resumed)
-            )
+            and not any(ctx.run_id in held for held in (self._recipe_copy, self._resumed))
             and self._takes_in(ctx.run_id)
             and self._opened_by_lead(ctx)  # (not KOLONİ's own fix ladder's: 0.1.13's way in)
         )
@@ -668,10 +665,10 @@ class TakeInMixin:
         """What a pull request's click asks of git and gh now, as 0.1.13's card does before its
         push: the repository and why none can be opened (`git.pr_ready`), git's config, and
         why it waits for a click (`_pr_asks`)."""
-        from app.nights import away_branch
+        from app.judge.push_judge import config_digest
 
         repo, pr_off = await asyncio.to_thread(git.pr_ready, copy.project)
-        config = await asyncio.to_thread(away_branch.config_digest, copy.project)
+        config = await asyncio.to_thread(config_digest, copy.project)
         return {"repo": repo, "off": pr_off, "config": config, "asks": await self._pr_asks(copy)}
 
     async def _pr_waiting(

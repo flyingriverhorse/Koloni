@@ -79,8 +79,8 @@ WEB_REJECTED = (
     "not make it another way. " + CARRY_ON
 )
 
-# How KOLONİ's own words begin where it writes them as the user's (`away.RETRY`, `away.AGAIN`):
-# no words of the user's.
+# How KOLONİ's own words begin where it writes them as the user's (Change and redo's, a going-on
+# turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 
 # A model other than the role's own is asked about, and the user reads why on the card.
@@ -284,13 +284,19 @@ OWN_TESTS = (
     "which you did not run; the Orchestrator runs the project's whole test command once the work "
     "is together. If you changed code, add or update a test for it, or say why none fits."
 )
+# ...under Test and review (S4, 0.1.14: run_checks has no Reviewer of KOLONİ's in it), that a
+# review is an agent it opens itself where it judges one is worth it - as the owner's own session
+# decides when to send a change to an independent reviewer.
+REVIEW_YOURS = (
+    "Have a big change, or one that touches security, read by a Reviewer of its own before you "
+    "call it done."
+)
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.
 RUN_CHECKS_LEAD = (
-    'When the user ties a step to a condition ("if the tests pass / no problems are found / it '
-    'is clean, commit / push / merge"), call run_checks, wait for its answer, and take that step '
-    "only on `CHECKS: green`; otherwise fix the work or tell the user - never assume the "
-    "condition holds."
+    'When the user ties a step to a condition ("if the tests pass, commit / push / merge"), call '
+    "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
+    "the work or tell the user - never assume the condition holds."
 )
 # What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
 # under its task (`AgentRunner._step_says`).

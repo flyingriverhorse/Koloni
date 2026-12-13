@@ -18,7 +18,6 @@ from app.agent.words import CANARY_STOPPED
 from app.checked import ci_commands, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Message, Project, now
-from app.judge import risk_judge
 from app.shell.cards import USE_IT
 from app.shell.commands import sends_canary, suggest_prefix
 from app.workspace import project_map
@@ -212,25 +211,6 @@ class FoundMixin:
             self._over_budget(ctx.run_id, CANARY_STOPPED)
             raise asyncio.CancelledError  # (here, as `_refuse_call` does: not at a later wait)
 
-    def _named_unplain(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
-        """Whether `run` is the very line the Orchestrator named for its folder (the project's kept
-        entry, `from` "orchestrator") and no ordinary work (`risk_judge.ordinary` with `npm_run`, as
-        `_risk_line` reads it, but not given `here`: a venv's Python by its path is not ordinary to
-        it). The user's absence gives such a line no leave (`ProofMixin._runs_unasked`): it is asked
-        as an agent's own command is. Below Full auto it gets a card unless a rule of the chat or a
-        yes this turn covers it (never where it runs a program an agent wrote); at Full auto it is
-        judged as any command of an agent's, and runs with no card where neither the list nor the
-        judge finds harm. A card while a job's night runs is parked. The user's, CI's, one an
-        earlier KOLONİ kept itself: no."""
-        if run.yours or run.ci or risk_judge.ordinary(run.command, npm_run=True):
-            return False
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            off = project is None or proof.root_off(project)
-            kept = test_found.saved(project.tests_found if project else None, off)
-        one = kept.get(test_found.folder_key(run.cwd)) or {}  # (`saved` keys by `folder_key`)
-        return one.get("from") == "orchestrator" and one.get("command") == run.command
-
     async def _ci_runs(self: "AgentRunner", ctx: Ctx, held: "Proof", root: str) -> None:
         """Say what is known of the lint, typecheck and test lines of the project's CI workflows
         - run where the user approved exactly these once (Run these) and no workflow changed
@@ -336,16 +316,15 @@ class FoundMixin:
     ) -> None:
         """Make the card of `run` - the line the Orchestrator named, as this pass runs it
         (`line`) - ask "Use it?" in place of Run once · Always run · Reject (`USE_IT`, where
-        nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, and not in an
-        Away job's turn, parked or not (`_away_now`), for the very line named (none of the
-        coverage flags), one an Always run rule could cover (`suggest_prefix`), in a folder the
-        map has a part for (the root is one). Else its card is the usual one.
+        nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, for the very line
+        named (none of the coverage flags), one an Always run rule could cover (`suggest_prefix`),
+        in a folder the map has a part for (the root is one). Else its card is the usual one.
         shortcut: a line run with the coverage flags (pytest-cov or Vitest's coverage named in
         the project: `coverage.tool_of`) keeps the usual card, which names the flagged line; run
         that pass without the flags if such projects are seen to miss the card."""
         if not run.named or line != run.command or not suggest_prefix(line):
             return
-        if self._away_now(ctx) or self._full_auto(ctx):
+        if self._full_auto(ctx):
             return
         with self._factory() as session:
             project = self._project(session, ctx.cid)

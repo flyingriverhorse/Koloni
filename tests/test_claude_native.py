@@ -1516,29 +1516,6 @@ def test_no_role_is_offered_inside_past_the_depth_limit(claude_app, wait_run, pr
         assert offered(claude_app) == given
 
 
-def test_no_role_is_offered_inside_a_job_done_while_the_user_is_away(
-    claude_app, wait_run, project_dir, monkeypatch
-):
-    client, provider, _ = claude_app([{"say": "Done."}], version=MEASURED)
-    client.post("/api/roles", json=CHECKER, headers={"Origin": ORIGIN})
-    runner = client.app.state.runner
-    inside = runner._inside_roles
-
-    def at_night(ctx, *args):  # its turn taken for a night's job (`_away_jobs`)
-        runner._away_jobs[ctx.run_id] = ctx.agent_id
-        try:
-            return inside(ctx, *args)
-        finally:
-            runner._away_jobs.pop(ctx.run_id, None)
-
-    monkeypatch.setattr(runner, "_inside_roles", at_night)
-    turn(client, project_dir, provider, wait_run)
-    assert offered(claude_app) == []
-    monkeypatch.setattr(runner, "_inside_roles", inside)
-    turn(client, project_dir, provider, wait_run)
-    assert offered(claude_app) == ["koloni-checker"]
-
-
 def test_a_lead_that_hands_code_on_offers_no_role_inside_that_would_change_things(
     claude_app, wait_run, project_dir
 ):

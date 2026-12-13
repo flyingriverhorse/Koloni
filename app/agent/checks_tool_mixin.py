@@ -1,16 +1,14 @@
 """The run_checks tool: the Orchestrator asks for KOLONİ's checks in the middle of its turn.
-It waits for them - the end gate's own pass (`ProofMixin._proof_pass`) run now: the tests, the
-types and style, the Reviewer. The answer's first line is green, red or not
-complete (`checks_now.verdict`): a step the user tied to a condition ("if the tests pass,
-commit") is taken on green alone. It is an extra pass, never the end's: a red answer is no fix
-round, and the turn's end always runs its own checks (a pass reused for "the same work" would
-skip what could not be read whole - a command, a hook, a process going on) - but for its
-Reviewer's look where it passed the very same work, shown the same part (`Proof.passed`). It is
-offered to the Orchestrator at its own work in a project only, and to a CLI Orchestrator over
-KOLONİ's bridge as any of its tools. `ChecksToolMixin` holds the offer, the schema and the call."""
+It waits for them - the end gate's own pass (`ProofMixin._proof_pass`) run now, measuring only: the
+tests and the types and style - no Reviewer (S4: a review is an agent the Orchestrator opens where
+it judges one is worth it). The answer's first line is green, red or not complete
+(`checks_now.verdict`): a step the user tied to the tests ("if the tests pass, commit") is taken on
+green alone. Where a turn keeps its end gate (a recipe's, a plan's) it is an extra pass, never the
+end's: a red answer is no fix round, and the end runs its own checks and review. It is offered to
+the Orchestrator at its own work in a project only, and to a CLI Orchestrator over KOLONİ's bridge
+as any of its tools. `ChecksToolMixin` holds the offer, the schema and the call."""
 
 import asyncio
-import copy as copying
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,9 +22,10 @@ from app.agent.words import (
     CHECKS_NO_TOOL,
     CHECKS_YOURS,
     PROOF_LEAD,
+    REVIEW_YOURS,
     RUN_CHECKS_LEAD,
 )
-from app.checked import checks_now
+from app.checked import checks_now, proof
 from app.db.models import Merge, Message, Run, ToolCall, now
 from app.toolbox.tools import ToolError, _fn
 
@@ -35,13 +34,12 @@ if TYPE_CHECKING:
 
 RUN_CHECKS_SCHEMA = _fn(
     "run_checks",
-    "Run the project's checks now - its tests, its type and style checks, the Reviewer - on the "
-    "work as it stands in the project, and wait for the result. The first line of "
-    "the answer is `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`. When "
-    'the user tied a step to a condition ("if the tests pass", "if no problems are found", "if '
-    'it is clean" ... commit / push / merge), call this first, wait for its answer and take that '
-    "step only on `CHECKS: green`; otherwise fix the work or tell the user. Never assume the "
-    "condition holds.",
+    "Run the project's checks now - its tests, its type and style checks - on the work as it "
+    "stands in the project, and wait for the result. The first line of the answer is "
+    "`CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`. When the user tied a step to "
+    'a condition ("if the tests pass" ... commit / push / merge), call this first, wait for its '
+    "answer and take that step only on `CHECKS: green`; otherwise fix the work or tell the "
+    "user. Never assume the condition holds.",
     {
         "tests": {
             "type": "array",
@@ -62,18 +60,6 @@ GOING = "run_checks is already running in this turn: wait for its answer"
 READYING = (
     "KOLONİ's checks of Ready for you run in this turn now, or its card waits: call run_checks "
     "again once they end"
-)
-# What an asked pass leaves as it found it: what the end's own pass does
-# once a turn, or pins at its first look - the Reviewer's verdict and look, the reviewers taken,
-# the documents read - and its rounds. The end looks afresh at its own work, but
-# for a look that passed that very work, shown the same part (`Proof.passed`, not kept: it stands).
-KEPT = (
-    "verdict",
-    "looked",
-    "looked_at",
-    "lookers",
-    "docs_read",
-    "review_rounds",
 )
 
 
@@ -110,7 +96,7 @@ class ChecksToolMixin(StatusToolMixin):
     def _answer_end_free(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the Orchestrator's answer ends with nothing run by KOLONİ: a plain chat answer -
         the user's message from the page and the answers its work wakes (`_take_in_here`: not a
-        recipe's copy, a To-do task's, a story's, a ☾ Away job's, a plan's or held Fix it's)."""
+        recipe's copy, a To-do task's, a story's, a plan's or held Fix it's)."""
         # (S2, the owner, 12 Dec 2026: "each piece of work runs its own tests, the main test runs
         # last, as we do here". Off where take_in is off - the suite's older modules pin 0.1.13's
         # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)
@@ -169,14 +155,18 @@ class ChecksToolMixin(StatusToolMixin):
     def _proof_lead(self: "AgentRunner", ctx: Ctx) -> str:
         """What an agent is told of the checks: at a plain chat answer (`_answer_end_free`, S2) the
         Orchestrator that the main check is its run_checks (`CHECKS_YOURS`; its agents, what they
-        run: `ContextMixin._history_sub`'s `OWN_TESTS`); elsewhere what KOLONİ checks at the end
+        run: `ContextMixin._history_sub`'s `OWN_TESTS`) and, under Test and review, that a review
+        is a Reviewer it opens (`REVIEW_YOURS`, S4); elsewhere what KOLONİ checks at the end
         (`PROOF_LEAD`) - and, where it has run_checks, that a step tied to a condition waits for
         its green."""
         free = self._answer_end_free(ctx)
-        if free and not self._checks_offered(ctx):
-            return CHECKS_NO_TOOL
-        lead = CHECKS_YOURS if free else PROOF_LEAD
-        return lead + (" " + RUN_CHECKS_LEAD if self._checks_offered(ctx) else "")
+        offered = self._checks_offered(ctx)
+        if free:  # (`_checks_said`: the checks of the turn, read once by `_checks_told`)
+            review = " " + REVIEW_YOURS if "review" in self._checks_said.get(ctx.run_id, ()) else ""
+            lead = (CHECKS_YOURS if offered else CHECKS_NO_TOOL) + review
+        else:
+            lead = PROOF_LEAD
+        return lead + (" " + RUN_CHECKS_LEAD if offered else "")
 
     def _proof_message(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """The message KOLONİ's own runs of a pass are on record under (its id).
@@ -202,7 +192,7 @@ class ChecksToolMixin(StatusToolMixin):
         """The run_checks tool: a pass of the end gate's on the work as it stands, waited for.
         Each command runs until it ends (no time limit but the app's Longest command, where one
         is set), none goes on after the answer, no fix round is spent (`Proof.asked_call` while
-        it runs) and nothing of the end's own is left spent (`KEPT`). What the model gets is the
+        it runs), and no review is had (`ProofMixin._proof_pass`). What the model gets is the
         pass's answer (`_checks_answer`). It is told in an error that run_checks is not its
         (`NOT_HERE`), that one is already running in this turn (`GOING`), or that Ready for
         you's checks run now or its card waits (`READYING`): one at a time, and never beside
@@ -219,7 +209,6 @@ class ChecksToolMixin(StatusToolMixin):
         held = self._proofs.setdefault(ctx.run_id, Proof())
         if held.asked_call is not None:  # (a CLI may call twice at once)
             raise ToolError(GOING)
-        kept = {name: copying.copy(getattr(held, name)) for name in KEPT}
         held.asked_call = call_id
         self._readying.add(ctx.run_id)
         try:
@@ -229,8 +218,6 @@ class ChecksToolMixin(StatusToolMixin):
         finally:
             self._readying.discard(ctx.run_id)
             held.asked_call = None
-            for name, value in kept.items():
-                setattr(held, name, value)
             if new and not held.passes:  # (nothing checked: no trace for the end to read)
                 self._proofs.pop(ctx.run_id, None)
 
@@ -253,21 +240,27 @@ class ChecksToolMixin(StatusToolMixin):
         return await self._checks_answer(ctx, held, said)
 
     async def _checks_answer(self: "AgentRunner", ctx: Ctx, held: Proof, said: str | None) -> str:
-        """run_checks' answer from the pass's rows (`checks_now.answer`).
+        """run_checks' answer from the pass's rows (`checks_now.answer`) - a copy: a review's rows
+        (an end gate's look of a holdout turn) are no part of it, and each test file the work
+        deleted - on record (`proof.removed_tests`) or by a command (`Proof.gone_tests`) - is a
+        failed "Test removed" row. The turn's own rows stay as they are (its Checked, Fix it).
         It ends with where the checked work stands in git: in the agent's working copy where it
         works in one, else in its folder; git is asked off the event loop."""
+        gone = [*held.gone_tests]
+        gone += [path for path in proof.removed_tests(held.changes) if path not in gone]
+        rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
+        rows += [proof.row("test", "failed", proof.TEST_REMOVED.format(path=one)) for one in gone]
         verdict = checks_now.verdict(
-            held.rows,
+            rows,
             said,
-            review=held.verdict,
-            gone_tests=held.gone_tests,
+            review=None,  # (S4: run_checks has no review)
+            gone_tests=gone,
             loosened=held.loosened,
             halted=held.halted,
         )
-        gone, loosened = len(held.gone_tests), len(held.loosened)  # (as it said: `_tests_fact`)
-        held.answered = (verdict, list(held.rows), held.verdict, gone, loosened, held.look)
+        held.answered = (verdict, list(rows), len(gone), len(held.loosened), held.look)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)
         head = checks_now.FAILED if self._answer_end_free(ctx) else checks_now.SENT_BACK
-        return checks_now.answer(verdict, held.rows, said, where, head=head)
+        return checks_now.answer(verdict, rows, said, where, head=head)

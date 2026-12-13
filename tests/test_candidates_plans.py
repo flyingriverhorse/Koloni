@@ -420,21 +420,18 @@ class Native:
 
 
 @pytest.mark.parametrize("level", ["ask", "auto_edit", "full_auto"])
-@pytest.mark.parametrize("night", [False, True], ids=["watched", "away or unwatched"])
 @pytest.mark.parametrize("lead", [None, Native()], ids=["API model", "CLI"])
-def test_the_card_kind_is_never_the_orchestrators_to_answer(
-    plans_app, project_dir, level, night, lead
-):
+def test_the_card_kind_is_never_the_orchestrators_to_answer(plans_app, project_dir, level, lead):
     # The plans' card is kept out of `_pick_names`: its kind is None, never "card" - so neither
     # Full auto's word nor the Orchestrator's answer for the user (`_decide_after`) takes it, at
-    # any level, gone from or not, whatever the Orchestrator runs on.
+    # any level, whatever the Orchestrator runs on.
     client, _model = plans_app({"Lead": [text("hi")]}, Judge())
     runner = client.app.state.runner
     cid = chat(client, project_dir, mode=level, measure=None, plan_first=True)
     ctx = Ctx("r", cid, str(project_dir), "a", "Lead", (), 0, model=lead)
     with runner._factory() as session:
         conversation = session.get_one(Conversation, cid)
-        assert runner._decide_after(ctx, None, conversation, night) is None
+        assert runner._decide_after(ctx, None, conversation) is None
     assert None not in FULL_AUTO_CARDS and "r" not in runner._pick_names
 
 

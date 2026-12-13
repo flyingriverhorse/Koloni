@@ -1294,3 +1294,110 @@ def test_more_names_a_branch_leaves_out(path):
 def test_code_and_docs_named_like_secrets_go_into_a_branch(path):
     # (...and source and docs in a credentials or secrets folder were left out with them)
     assert not secret_in_branch(path)
+
+
+# --- a team's pull request (push_one): origin's branches as origin says, never as refs here ---------
+# (Moved from the old `test_away_branch.py` as ☾ Away went (0.1.14): they guard the day's push.)
+
+
+def with_origin(repo):
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True, capture_output=True)
+    run(repo, "remote", "add", "origin", str(origin))
+    run(repo, "push", "-q", "origin", "main")
+    return origin
+
+
+def branch_on(repo, runtime):
+    """KOLONİ's branch made from the project's main as it is, with an agent's commit on it."""
+    copy = copies.make_branch(repo, runtime, "agent1", "pr")
+    (copy.root / "agent.txt").write_text("agent\n")
+    assert git.commit_branch(copy.root, copy.branch, ["agent.txt"], "agent", runtime / "no-hooks")
+    return copy
+
+
+def users_unpushed(repo):
+    (repo / "u.txt").write_text("yours, not pushed\n")
+    run(repo, "add", "u.txt")
+    run(repo, "commit", "-qm", "U")
+    return run(repo, "rev-parse", "HEAD")
+
+
+def test_git_reads_no_replace_object_for_koloni(repo):
+    head = run(repo, "rev-parse", "HEAD")
+    run(repo, "replace", head, run(repo, "commit-tree", "HEAD^{tree}", "-m", "other"))
+    code, out, _said = git._in(repo, git.find(), "log", "-1", "--format=%s", "HEAD")
+    assert code == 0 and out.decode().strip() == "as it was"
+
+
+def test_a_symbolic_remote_tracking_ref_never_sends_your_unpushed_commit(repo, runtime):
+    # (H-A: refs/remotes/origin/main -> refs/heads/main once "proved" your commit pushed)
+    origin = with_origin(repo)
+    users = users_unpushed(repo)
+    run(repo, "symbolic-ref", "refs/remotes/origin/main", "refs/heads/main")
+    copy = branch_on(repo, runtime)
+    with pytest.raises(git.Refused, match="push main first"):
+        push_pr(repo, runtime, copy)
+    assert subprocess.run(["git", "cat-file", "-e", users], cwd=origin).returncode != 0
+    assert git.unpushed_count(repo, copies.folders(runtime)) == (1, 0)  # (yours: noted)
+
+
+@pytest.mark.parametrize("target", ["refs/heads/main", "refs/heads/made-by-a-push"])
+def test_a_symbolic_tracking_ref_of_the_branch_stops_its_push(repo, runtime, target):
+    # (the review: git writes through a symbolic ref it updates - main moved to the pushed commit,
+    # a dangling one made a branch; `for-each-ref` does not even list a dangling one)
+    origin = with_origin(repo)
+    run(repo, "remote", "add", "other", str(origin))
+    main = run(repo, "rev-parse", "main")
+    copy = branch_on(repo, runtime)
+    run(repo, "symbolic-ref", f"refs/remotes/other/{copy.branch}", target)
+    with pytest.raises(git.Refused, match="points at another ref"):
+        push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+    assert run(repo, "rev-parse", "main") == main
+    assert run(repo, "branch", "--list", "made-by-a-push") == ""
+
+
+def test_a_branch_deleted_on_origin_and_not_pruned_stops_no_pull_request(repo, runtime):
+    # (M-A: a stale remote-tracking ref is no ref of origin's - it is not read, nor refused)
+    origin = with_origin(repo)
+    run(repo, "push", "-q", "origin", "main:refs/heads/old-feature")
+    run(repo, "fetch", "-q", "origin")
+    run(origin, "update-ref", "-d", "refs/heads/old-feature")
+    copy = branch_on(repo, runtime)
+    sha = push_pr(repo, runtime, copy)
+    assert run(origin, "rev-parse", f"refs/heads/{copy.branch}") == sha
+    assert git.unpushed_count(repo, copies.folders(runtime)) == (0, 0)
+
+
+def test_an_address_git_rewrites_pushes_nothing(repo, runtime):
+    # (H-B: ls-remote takes insteadOf, push takes pushInsteadOf - two repositories)
+    origin = with_origin(repo)
+    url = run(repo, "config", "remote.origin.url")
+    run(repo, "config", f"url.{url}.pushInsteadOf", url)
+    copy = branch_on(repo, runtime)
+    with pytest.raises(git.Refused, match="git's config rewrites the address"):
+        push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+
+
+def test_an_empty_rewrite_rule_rewrites_every_address_and_pushes_nothing(repo, runtime):
+    # (L-1: `url.<x>.pushInsteadOf=` - an empty prefix - is a rule like any)
+    origin = with_origin(repo)
+    copy = branch_on(repo, runtime)
+    run(repo, "config", "url.elsewhere:.pushInsteadOf", "")
+    with pytest.raises(git.Refused, match="git's config rewrites the address"):
+        push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+
+
+def test_a_graft_never_makes_your_commit_look_pushed(repo, runtime):
+    # (L-2: info/grafts once made U an ancestor of origin's main - KOLONİ's git reads none)
+    origin = with_origin(repo)
+    pushed = run(repo, "rev-parse", "HEAD")
+    users = users_unpushed(repo)
+    (repo / ".git" / "info" / "grafts").write_text(f"{pushed} {users}\n")
+    copy = branch_on(repo, runtime)
+    with pytest.raises(git.Refused, match="push main first"):
+        push_pr(repo, runtime, copy)
+    assert subprocess.run(["git", "cat-file", "-e", users], cwd=origin).returncode != 0

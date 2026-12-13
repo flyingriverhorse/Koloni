@@ -6,7 +6,7 @@ waiting in a database from before is still answered as it was."""
 import pytest
 from sqlalchemy import select
 
-from app.db.models import AwayRun, BacklogTask, Event, Story
+from app.db.models import BacklogTask, Event, Story
 from app.judge import injection
 from app.todo import backlog
 from tests.test_background_spawn import tool_result
@@ -205,14 +205,7 @@ def test_read_backlog_filters_by_status_and_story(client, project_dir):
 
 
 def test_what_change_task_is_refused(client, project_dir):
-    pid, (mine, closed, night) = setup(client, project_dir, "mine", "closed", "night")
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        away = AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running")
-        session.add(away)
-        session.flush()
-        session.get_one(BacklogTask, night).away_run_id = away.id  # (a job of the night under way)
-        session.commit()
+    pid, (mine, closed) = setup(client, project_dir, "mine", "closed")
     (project_dir.parent / "theirs").mkdir()
     other, _ = setup(client, project_dir.parent / "theirs", "theirs")
     client.patch(f"/api/backlog/{closed}", json={"status": "done"})  # the user's done
@@ -221,9 +214,6 @@ def test_what_change_task_is_refused(client, project_dir):
         (pid, {"task_id": mine, "status": "done", "evidence": " "}, "done needs its evidence"),
         (pid, {"task_id": closed, "status": "todo"}, "the user marked this task done"),
         (pid, {"task_id": mine, "status": "review"}, "status must be one of"),
-        (pid, {"task_id": night, "status": "done", "evidence": "x"}, "a job of the night"),
-        # A night under way is given the task's words: no model rewrites them under it.
-        (pid, {"task_id": night, "title": "other"}, "a job of the night under way"),
     ):
         with pytest.raises(backlog.Refused, match=says):
             agent(client, where, "change_task", **args)
@@ -298,14 +288,6 @@ def test_done_in_a_task_turn_is_a_record_kept_at_its_end(make_client, wait_run, 
     assert client.patch(f"/api/backlog/{a}", json={"status": "done"}).status_code == 200
     done = client.get(f"/api/projects/{pid}/backlog").json()[0]["po"]
     assert done is None or done.get("done") is None
-
-
-def test_a_task_whose_words_an_agent_changed_is_not_said_to_be_the_users(client, project_dir):
-    pid, (tid,) = setup(client, project_dir, "Tidy")
-    agent(client, pid, "change_task", task_id=tid, detail="and the footer")
-    with client.app.state.session_factory() as session:
-        said = backlog.first_message(session.get_one(BacklogTask, tid))
-    assert "written by you, its words changed by an agent since;" in said
 
 
 def test_the_log_of_a_task_keeps_who_added_it_and_the_newest(client, project_dir):

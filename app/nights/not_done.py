@@ -2,7 +2,7 @@
 watched (Refuse and go on: a `Command` whose record is the judge's own "refuse") and the reads
 outside the project that were not read (`JudgedRead.unread`). Nothing in it is ever done by
 itself. The user's Leave marks a line seen; their Allow marks it seen too and gives the chat ONE
-going-on turn on KOLONİ's message (`told`, as ☾ Away's morning does: `parked.told`), in which the
+going-on turn on KOLONİ's message (`told`), in which the
 agent may make that exact call once more and it passes - a one-use allowance of that turn
 (`NotDoneMixin`), never a run of the line from the page. Every word here is KOLONİ's; a line, a
 path is data, quoted."""

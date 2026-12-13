@@ -840,9 +840,7 @@ class LivingMixin:
         for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:
             del self._secret_asks[call_id]  # (no card of it is answered any more)
         self._saving.pop(run_id, None)
-        self._away_jobs.pop(run_id, None)
         self._todo_turns.discard(run_id)
-        self._lead_asked.pop(run_id, None)
         self._lead_slots.pop(run_id, None)
         self._lead_spent.pop(run_id, None)
         self._lead_said.pop(run_id, None)
@@ -851,7 +849,6 @@ class LivingMixin:
         self._judge_refused.pop(run_id, None)
         self._risk_cache.pop(run_id, None)
         self._check_rounds.pop(run_id, None)
-        self._away_cut.pop(run_id, None)
         if (timer := self._away_timers.pop(run_id, None)) is not None:
             timer.cancel()
         if (timer := self._progress_timers.pop(run_id, None)) is not None:

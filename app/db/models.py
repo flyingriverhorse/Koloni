@@ -1674,7 +1674,7 @@ class AwayRun(Base):
     # Its report first on the user's screen (KOLONİ opened goes to it until then, not again).
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
     tried: Mapped[list] = mapped_column(JSON, default=list)  # kept out, refused: {task_id, what}
-    # What its chat had spent at Go away: not counted to its money (`app.nights.away.spent`).
+    # What its chat had spent at Go away: not counted to its money (before 0.1.14).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
     # Go away's "Your word for tonight", stripped; None: the box was empty, or an old offer.
     word: Mapped[str | None] = mapped_column(Text, default=None)

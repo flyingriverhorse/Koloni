@@ -110,7 +110,7 @@ test('After a change saves after_change', async () => {
   ).toEqual(['Test and review', 'Tests only', 'Nothing'])
   // (One line, live: what it runs now, when the Reviewer reads, the Fix rounds.)
   expect(box).toHaveAccessibleDescription(
-    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). Failing work goes back up to 2 times, then to a stronger model.',
+    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s or a plan’s turn, a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). Failing work goes back up to 2 times, then to a stronger model.',
   )
   await userEvent.selectOptions(box, 'tests')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -521,7 +521,7 @@ test('After a change names a command the Orchestrator named as its, and its word
   const none = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); a change over/,
+    /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); in a chat you start, the Orchestrator is told/,
   )
   expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
   none.unmount()
@@ -529,7 +529,7 @@ test('After a change names a command the Orchestrator named as its, and its word
   renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': { ...named('make test'), refused: true } } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); a change over/,
+    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); in a chat you start, the Orchestrator is told/,
   )
 })
 

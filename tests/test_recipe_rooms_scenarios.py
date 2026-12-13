@@ -142,7 +142,6 @@ def test_no_cli_that_works_in_the_project_itself_joins_a_discussion_in_a_recipe(
 ):
     # (Gone on with later, such a member would write in the project itself: no Take in.)
     monkeypatch.setattr("app.agent.only_in_project", lambda model, tools=None: True)
-    monkeypatch.setattr("app.agent.cards.only_in_project", lambda model, tools=None: True)
     monkeypatch.setattr(
         "app.agent.discussions_mixin.only_in_project", lambda model, tools=None: True
     )

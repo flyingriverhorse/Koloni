@@ -18,7 +18,6 @@ from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands, proof_before
 from app.db.models import Agent, Conversation, Message, Run, now, project_of
-from app.nights import away
 from app.shapes.schemas import (
     BoardPostIn,
     BoardPostOut,
@@ -136,8 +135,7 @@ async def put_back_check(run_id: str, request: Request, session: Session = Depen
 def stop(session: Session, request: Request, run: Run) -> None:
     """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`)."""
     runner = request.app.state.runner
-    # (a going-on turn is "queued" while what the user said Run runs - that is cut too)
-    if (run.status != "queued" or away.going_on(session, run)) and runner.cancel(run.id):
+    if run.status != "queued" and runner.cancel(run.id):
         return
     # Never started, or its task is gone (the server restarted): settle it here.
     was_queued = run.status == "queued"
@@ -145,7 +143,6 @@ def stop(session: Session, request: Request, run: Run) -> None:
     run.ended_at = now()
     if not was_queued:  # (a queued one is not the turn a backlog task is worked in)
         backlog.turn_ended(session, run, run.status)
-        away.turn_ended(session, run, run.status)
     settled = _recover_agents(session, Agent.run_id == run.id)  # (as a restart leaves them)
     session.commit()
     bus = request.app.state.bus

@@ -96,7 +96,7 @@ def _allowed(
 def redo(session: Session, project_id: str, question_id: str, answer: str, runner) -> str:
     """The user's Change and redo: their answer on record in place of the Orchestrator's - looked
     at, as Change leaves it - and a going-on turn of its chat on KOLONİ's message, started; the
-    chat is out of the archive, and in a job's chat its job is at work again. Its run's id;
+    chat is out of the archive. Its run's id;
     `Refused`: why not. Nothing awaited between the last look and the commit: a second click
     finds it changed (and the record's own condition holds it besides)."""
     question, turn = _decision(session, project_id, question_id)

@@ -604,18 +604,17 @@ def test_a_sub_agent_is_neither_offered_nor_given_it(make_client, wait_run, gh, 
 
 
 @pytest.mark.parametrize(
-    "away, todo, native, copy, on_github, offered_it",
+    "todo, native, copy, on_github, offered_it",
     [
-        (False, False, False, None, True, True),
-        (True, False, False, None, True, False),  # an Away job: nobody watches, no push waits
-        (False, True, False, None, True, False),  # a To-do task's turn
-        (False, False, True, None, True, False),  # a CLI's tools: its time limit not measured
-        (False, False, False, "a1", True, False),  # a turn that works in a copy
-        (False, False, False, None, False, False),  # no gh, or origin not GitHub's
+        (False, False, None, True, True),
+        (True, False, None, True, False),  # a To-do task's turn
+        (False, True, None, True, False),  # a CLI's tools: its time limit not measured
+        (False, False, "a1", True, False),  # a turn that works in a copy
+        (False, False, None, False, False),  # no gh, or origin not GitHub's
     ],
 )
 def test_offered_only_in_a_watched_turn_of_an_api_orchestrator(
-    away, todo, native, copy, on_github, offered_it
+    todo, native, copy, on_github, offered_it
 ):
     ctx = SimpleNamespace(
         run_id="r",
@@ -625,7 +624,6 @@ def test_offered_only_in_a_watched_turn_of_an_api_orchestrator(
         model=SimpleNamespace(native=native, session=False),
     )
     runner = SimpleNamespace(
-        _away_jobs={"r": "a"} if away else {},
         _todo_turns={"r"} if todo else set(),
         _on_github={"r": on_github},
     )

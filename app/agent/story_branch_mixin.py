@@ -15,7 +15,7 @@ from app.agent.ctx import Ctx
 from app.agent.merge import _secret_forms
 from app.agent.waiting import paths_said
 from app.db.models import Agent, Message
-from app.nights import away_branch
+from app.git import pr_words
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -37,18 +37,6 @@ BRANCH_STAYS = (
     "{branch} stays in git: its card did not record which commit it showed, so KOLONİ deleted "
     "nothing - delete it with git once you have looked"
 )
-
-
-def branch_there(root: str, branch: str) -> bool:
-    """Whether the project's git still has the branch (`refs/heads/<branch>`). Where git cannot
-    be asked, it counts as there: nothing is taken for gone on a guess."""
-    try:
-        exe, _folder = git.repository(Path(root))
-        return (
-            git._in(Path(root), exe, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] == 0
-        )
-    except (git.Refused, OSError):
-        return True
 
 
 class StoryBranchMixin:
@@ -104,7 +92,7 @@ class StoryBranchMixin:
         if not ctx.depth:
             return f"{self._shown_name(ctx)}: {first}\n\nKoloni-Agent: {ctx.name}"
         named = (copy.branch or "").removeprefix(git.BRANCH_PREFIX).replace("-", " ")
-        named = away_branch.titled(named, copy.every_secret())  # (as the task line is: `first`)
+        named = pr_words.titled(named, copy.every_secret())  # (as the task line is: `first`)
         return f"{self._shown_name(ctx)}: {named}\n\n{first}\n\nKoloni-Agent: {ctx.name}"
 
     def _kept_branch_gone(
@@ -120,8 +108,7 @@ class StoryBranchMixin:
         user turned it down, or took all of it in and no go-on is on record to open it again
         (`tip`), or squash-merged it (`_merge_waiting`: "merged" - unless the user kept it,
         `_keep_branch`); else only where git finds it merged. Where git will not, the branch
-        stays, as unmerged work does. A night's job's branch that went is marked on its record,
-        for its morning row (`away_branch.row`)."""
+        stays, as unmerged work does."""
         if on_branch is None:
             return
         # (Deleted only at the commit its card shows - "shown", in one step: a commit made since
@@ -146,11 +133,6 @@ class StoryBranchMixin:
             return
         if not shown and on_branch["branch"] not in self._keep_branches:
             self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
-            return
-        with self._factory() as session:
-            record = session.get_one(Agent, ctx.agent_id).copy or {}
-        if isinstance(away := record.get("away"), dict):
-            self._set_agent(ctx.cid, ctx.agent_id, copy={**record, "away": {**away, "gone": True}})
 
     async def _secret_branch_gone(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict | None = None
@@ -195,7 +177,7 @@ class StoryBranchMixin:
                     .limit(1)
                 )
         first = ((task or "").strip().splitlines() or [copy.branch or ""])[0]
-        return away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
+        return pr_words.titled(first, copy.every_secret())[:COMMIT_LINE]
 
     def _merge_asks(
         self: "AgentRunner",

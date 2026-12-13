@@ -1,5 +1,5 @@
 """A branch's worktree for an agent, and what git ignores or lists for a copy.
-The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`, `task_branch`),
+The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`),
 made from a snapshot of the user's folder as it is, opened again where an agent goes on, and
 forgotten by git once its folder is gone; KOLONİ's own commit of the agents' work in it. Part of
 `app.git`.
@@ -129,25 +129,6 @@ def branch_name(said: str) -> str:
     if not name:
         raise ValueError("on_branch: give a short name of letters and digits, as login-form")
     return name
-
-
-def task_branch(title: str, task_id: str) -> str:
-    """A task's branch name: its title's, as `branch_name` leaves it, and 4 characters of its id's.
-    The title's part is "task" where the title has no letter or digit, or holds a secret KOLONİ
-    checks (any case, or spelt as a name) or one's shape: a name is pushed.
-    shortcut: a secret's head alone is not seen; look if titles hold it."""
-    from app.shell import secret_set  # (here: it reads app.shell.commands, which reads this module)
-
-    said, slug = title.casefold(), core._slugged(title)
-    known = [(one.casefold(), core._slugged(one)) for one in secret_set.checked()]
-    held = secret_set.shaped(title) or any(one in said or bit and bit in slug for one, bit in known)
-    try:
-        if held:
-            raise ValueError(title)
-        name = core.branch_name(title)[: core.BRANCH_CHARS - 5].strip("-")
-    except ValueError:
-        name = "task"  # (a title of no letter or digit, or holding a secret)
-    return f"{name}-{task_id[:4]}"
 
 
 def _on_a_branch(project: Path) -> tuple[str, Path, str]:

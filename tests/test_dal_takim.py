@@ -465,19 +465,6 @@ def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(r
     assert files["b.txt"]["state"] == "ready" and files["b.txt"]["note"] is None
 
 
-# --- the backlog: a task started while another works goes on a branch ------------------------
-
-
-def test_two_tasks_of_one_title_get_two_branch_names():
-    # R165: two backlog tasks of one long title both got `koloni/in-server-py-make-every-json-
-    # error-respo`; 4 of each one's id tell them apart, and add_worktree's own cut keeps them.
-    title = "In server.py make every JSON error response say what went wrong"
-    one, two = git.task_branch(title, "a1b2c3d4"), git.task_branch(title, "e5f6a7b8")
-    assert one == "in-server-py-make-every-json-error-a1b2" and two.endswith("-e5f6")
-    assert one != two and git.branch_name(one) == one and git.branch_name(two) == two
-    assert git.task_branch("!!!", "c0ffee00") == "task-c0ff"
-
-
 # --- the security review's findings ------------------------------------------------------------
 
 

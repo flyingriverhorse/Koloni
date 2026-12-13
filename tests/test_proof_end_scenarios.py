@@ -20,7 +20,6 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import named, scaled, set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status, write
-from tests.test_away_park import parked_rows
 from tests.test_backlog_auto import run_todo
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -559,71 +558,6 @@ def test_claude_code_lead_is_checked_once_by_the_end_gate(claude_app, wait_run, 
     assert texts(snap) == ["Tests passed: python check.py - 3 passed"]
 
 
-ONE_JOB = {"jobs": [{"title": "one"}], "kept_out": []}
-# A job's test script: it passes (the default), or fails.
-PASSES = "print('3 passed')\n"
-FAILS = "import sys\nprint('1 failed, 2 passed')\nsys.exit(1)\n"
-
-
-def away_job(make_client, project_dir, mode, check=PASSES, ready=None, **project):
-    """An Away night of one job whose Lead edits hello.py; the job's chat id, once looked at.
-    `ready(client, pid)`: before the user goes away."""
-    from tests.test_agent_writes import edit
-    from tests.test_away_scenarios import evening, go_away, looked_at, night
-    from tests.test_backlog_auto import until
-
-    (project_dir / "check.py").write_text(check, encoding="utf-8")
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [edit(), text("one done"), text("good morning")],
-        mode=mode,
-        plan=ONE_JOB,
-        lead_work="itself",
-        **project,
-    )
-    until(
-        lambda: client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
-    )
-    if ready is not None:
-        ready(client, pid)
-    assert go_away(client, cid).status_code in (200, 201)
-    found = until(lambda: (n := night(client, pid)) and looked_at(n) and n, seconds=30)
-    return client, pid, found["jobs"][0]
-
-
-def job_rows(client, job):
-    snap = client.get(f"/api/conversations/{job['conversation_id']}").json()
-    return snap, [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
-
-
-def test_an_away_job_checks_its_own_copy(make_client, project_dir):
-    client, _pid, job = away_job(
-        make_client, project_dir, "full_auto", check_command="python check.py"
-    )
-    snap, (rows,) = job_rows(client, job)
-    assert job["state"] == "done" and rows[0]["state"] == "passed", (job, rows)
-    (ran,) = [c for c in snap["commands"] if c["command"] == "python check.py"]
-    assert ran["exit_code"] == 0
-    # (in the job's copy: the project is as it was)
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
-
-
-@pytest.mark.parametrize("check", [PASSES, FAILS])
-def test_while_away_your_own_command_runs_at_any_level(make_client, project_dir, check):
-    # (The user, 28 Nov: nobody is there for a card - your own command runs while away at Ask
-    # too; its row is the tests' own.)
-    client, _pid, job = away_job(
-        make_client, project_dir, "ask", check=check, check_command="python check.py"
-    )
-    snap, (rows,) = job_rows(client, job)
-    ran = [c for c in snap["commands"] if c["command"] == "python check.py"]
-    state = "passed" if check == PASSES else "failed"
-    assert (rows[0]["state"], job["asks"]) == (state, []), (rows, job)
-    assert ran and all(one["status"] == "exited" for one in ran), ran
-    assert parked_rows(client) == []  # (its job's checks: `test_proof_away_scenarios`)
-
-
 def test_a_turn_that_fails_before_its_end_says_the_tests_were_not_run(
     make_client, wait_run, project_dir
 ):
@@ -682,20 +616,6 @@ def test_a_change_after_the_last_run_is_said_untested(make_client, wait_run, pro
         "Sent back to fix: 1 of 2 rounds",
         "Tests not run on the last change: the turn failed before its end",
     ]
-
-
-def test_an_away_jobs_tests_leave_nothing_of_their_own_in_its_copy(make_client, project_dir):
-    client, _pid, job = away_job(
-        make_client,
-        project_dir,
-        "full_auto",
-        check="open('report.xml', 'w').write('x')\nprint('3 passed')\n",
-        check_command="python check.py",
-    )
-    _snap, (rows,) = job_rows(client, job)
-    assert rows[0]["state"] == "passed", rows
-    # (the report the tests wrote is no work of the job's: never offered for Take in)
-    assert job["files"] == ["hello.py"], job
 
 
 def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp_path):

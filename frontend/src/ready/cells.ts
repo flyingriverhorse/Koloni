@@ -4,7 +4,7 @@ import type { CellFill, CellTone } from '../shell/Cell'
 /** How a task stands, as its cell says it. */
 export type Stands = 'done' | 'running' | 'yours' | 'stuck' | 'queued' | 'proposed'
 
-/** Each state's cell: done green, at work honey, your word a honey rim lightly filled, stuck red-orange, queued empty,
+/** Each state's cell: done green, at work honey, your word a honey rim lightly filled, blocked red-orange, to do empty,
  *  proposed a thin rim. */
 export const CELL: Record<Stands, { tone: CellTone; fill: CellFill }> = {
   done: { tone: 'ok', fill: 'full' },
@@ -20,8 +20,8 @@ export const STANDS_WORD: Record<Stands, string> = {
   done: 'done',
   running: 'at work',
   yours: 'waits for your word',
-  stuck: 'stuck',
-  queued: 'queued',
+  stuck: 'blocked',
+  queued: 'to do',
   proposed: 'proposed',
 }
 

@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app import memory as kept
-from app.agent.cards import outside_a_copy
 from app.agent.ctx import Ctx
 from app.agent.model_gate import reported_off
 from app.agent.words import MAX_WHY
@@ -42,12 +41,6 @@ log = logging.getLogger("app.agent")
 
 # Cards that start to wait within this of the first are one desktop notice.
 WAITS_SECONDS = 2.0
-
-# A job of a night's run while the user is away (`app.nights.away`): its one copy.
-OUTSIDE_A_JOB = (
-    "{provider} works with tools of its own that could change the project from outside a "
-    "working copy: it cannot work on a job while you're away"
-)
 
 # Why a model was switched off, on its row on the Models page.
 REFUSED_OFF = "{provider} refused it: not available on your account"
@@ -301,16 +294,8 @@ class TiersMixin:
 
     def _still_allowed(self: "AgentRunner", ctx: Ctx) -> None:
         """Before an agent takes a turn - its first, or one on a message - refuse what it may not
-        do: its provider may have been told since to run only the models listed for it (NotListed).
-        In a job done while the user is away, one that could change the project from outside its
-        copy does not run (OwnStop)."""
-        # shortcut: a night lets a CLI lead that works in its copy (Claude Code, Codex), each tool
-        # it asks about judged; but Claude Code's Bash is not sandboxed - a command that writes
-        # outside the copy without naming a path (`cd $HOME\...`, `%USERPROFILE%`) runs at Full
-        # auto. Only Codex's sandbox keeps a CLI in its copy; hold Claude Code's Bash to the
-        # copy (or ask its every command at night) if that is ever needed.
-        if ctx.run_id in self._away_jobs and outside_a_copy(ctx.model):
-            raise OwnStop(OUTSIDE_A_JOB.format(provider=shown_name(ctx.provider or "")))
+        do: its provider may have been told since to run only the models listed for it
+        (NotListed)."""
         if ctx.provider_id is None:
             return
         with self._factory() as session:

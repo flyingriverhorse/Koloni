@@ -1285,8 +1285,7 @@ export interface paths {
          *     router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
          *     going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
          *     and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
-         *     {"run": the going-on turn or None}. 404 no such line, 409 said already, the user away, or a
-         *     budget spent.
+         *     {"run": the going-on turn or None}. 404 no such line, 409 said already or a budget spent.
          */
         post: operations["not_done_said_api_decisions_not_done__run_id__post"];
         delete?: never;
@@ -1308,7 +1307,7 @@ export interface paths {
          * Noted Change
          * @description The user's Change on a noted decision, in their own words: into its turn while that one is
          *     at work and takes a word - Send now's own way (`post_message`); else in a turn of KOLONİ's of
-         *     its chat, queued behind one at work - not a job's chat (`JOB_CHAT`). Seen once sent.
+         *     its chat, queued behind one at work. Seen once sent.
          */
         post: operations["noted_change_api_decisions__decision_id__change_post"];
         delete?: never;
@@ -1586,7 +1585,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Everything
-         * @description Hold first - a turn that ends starts no next task, no night's job - then stop.
+         * @description Hold first - a report that comes wakes no answer - then stop.
          */
         post: operations["stop_everything_api_hold_post"];
         delete?: never;
@@ -1606,8 +1605,8 @@ export interface paths {
         put?: never;
         /**
          * Resume
-         * @description What was held goes on: each night with its next job, and a report that waited wakes its
-         *     answer. What was stopped stays stopped, and the answer says so (`stays_stopped`, read before
+         * @description What was held goes on: a report that waited wakes its answer. What was stopped stays stopped,
+         *     and the answer says so (`stays_stopped`, read before
          *     the hold that lists them goes).
          */
         post: operations["resume_api_hold_resume_post"];
@@ -7384,8 +7383,6 @@ export interface components {
              * @enum {string}
              */
             undo: "change" | "change_and_redo" | "none";
-            /** Undo Note */
-            undo_note?: string | null;
             /** Undo Reason */
             undo_reason: string | null;
             /** What */
@@ -8460,14 +8457,11 @@ export interface components {
         /**
          * HoldOut
          * @description Stop everything (`app.api.hold`): whether it holds, since when, how many turns of every
-         *     chat have not ended, and what a hold holds (the projects' nights while the user is away) -
-         *     and, while it holds, the turns it stopped.
+         *     chat have not ended - and, while it holds, the turns it stopped.
          */
         HoldOut: {
             /** Held */
             held: boolean;
-            /** Nights */
-            nights: string[];
             /** Running */
             running: number;
             /** Since */
@@ -12650,10 +12644,11 @@ export interface components {
         /**
          * Unattended
          * @description An agent that works on after its answer (0.1.14: nobody may watch it) stops where nothing of
-         *     its work moved for `stuck_minutes`, and after `turn_hours` (`away.unattended`, the
+         *     its work moved for `stuck_minutes`, and after `turn_hours` (`limits_mixin.unattended`, the
          *     `LimitsMixin` clocks): settings of the whole app. Their
-         *     ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
-         *     one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling.
+         *     ranges are `limits_mixin.STUCK_RANGE` and `CEILING_RANGE`, written again here and in
+         *     Settings.tsx. Sent one at a time - the one not sent stays as it is; `turn_hours` null is no
+         *     ceiling.
          */
         Unattended: {
             /** Stuck Minutes */

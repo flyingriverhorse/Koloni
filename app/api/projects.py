@@ -26,7 +26,6 @@ from app.db.models import (
     Agent,
     AllowedCommand,
     AllowedWeb,
-    AwayRun,
     BacklogTask,
     Base,
     Conversation,
@@ -300,7 +299,7 @@ async def delete_project(
 
 def _at_work(session: Session, project: Project, chats: list[str], runner) -> str | None:
     """Why the project is not deleted now: a turn of it at work or waiting, a command it
-    started still running, work of it waiting to be applied, a night of it, or knowledge of
+    started still running, work of it waiting to be applied, or knowledge of
     it learning."""
     if held := branch_held(session, project.id):
         return held[1]
@@ -309,12 +308,6 @@ def _at_work(session: Session, project: Project, chats: list[str], runner) -> st
         return "a command it started is still running: stop it first"
     if why := runner.checks_in(project.id):  # (one waiting for the machine starts later)
         return why
-    if session.scalar(
-        select(AwayRun.id)
-        .where(AwayRun.project_id == project.id, AwayRun.status == "running")
-        .limit(1)
-    ):
-        return "its jobs are being worked on while you're away: stop them first"
     rows = session.scalars(
         select(ProjectKnowledge).where(ProjectKnowledge.project_id == project.id)
     )

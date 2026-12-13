@@ -34,11 +34,6 @@ from tests.test_topic_scenarios import turn
 from tests.test_topics import db
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-# What a candidates step is refused with where nobody watches (`CANDIDATES_WATCHED`), as said.
-REFUSED = (
-    "Build it: candidates need the user watching and the recipe's own copy - not in a job while "
-    "the user is away or a turn on a branch of its own"
-)
 
 
 # --- a To-do task's turn ------------------------------------------------------------------------

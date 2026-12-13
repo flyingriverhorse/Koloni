@@ -1,23 +1,28 @@
 """Pushes KOLONİ does not read as one it knows (0.1.14, `app.shell.push_forms`): git's plumbing,
 git told an alias on its line, `git subtree push`, `git lfs push`, `git svn dcommit`, `hub push`,
 glab's `--push`. Each is asked at every level - Ask, Auto-edit and Full auto, never put to a judge,
-neither Full auto's nor the check of your words - and refused in a ☾ Away job on its branch
-(`away_branch.pushes`). Before, the first three had no harm at all and ran at Full auto on the
-judge's "fine" alone; the review's probes, 11 Dec 2026."""
+neither Full auto's nor the check of your words (`push_judge.pushes` reads each as a push).
+Before, the first three had no harm at all and ran at Full auto on the judge's "fine" alone; the
+review's probes, 11 Dec 2026."""
+
+import subprocess
+import sys
 
 import pytest
 
-from app.nights import away_branch
+from app.judge.push_judge import config_digest, pushes
 from app.shell.commands import harm_class, harms
 from app.shell.push_forms import unread_push
+from tests.conftest import scaled
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go, said
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
+from tests.test_git_view import run
 from tests.test_judge_scenarios import begin, judging, verdict_line  # noqa: F401  (a fixture)
 from tests.test_push_judge import card, pushed  # noqa: F401  (a fixture)
-from tests.test_take_in_scenarios import needs_git
+from tests.test_take_in_scenarios import needs_git, repository
 
 UNREAD = [
     "git send-pack origin HEAD:refs/heads/main",
@@ -40,7 +45,7 @@ UNREAD = [
 @pytest.mark.parametrize("line", UNREAD)
 def test_a_push_kolonis_gates_do_not_read_is_asked_at_every_level(line):
     assert harm_class(line, False) == "always" and "does not read" in harms(line, False), line
-    assert away_branch.pushes(line), line  # (a job on its branch refuses it)
+    assert pushes(line), line  # (the check of your words lets none go: `JudgeMixin._judged`)
 
 
 @pytest.mark.parametrize(
@@ -94,3 +99,56 @@ def test_the_older_check_of_your_words_does_not_run_one(judging, wait_run, pushe
     wait_run(client, cid, run_id, 30)
     assert asked["command"] == line and executor.started == [], asked
     assert judge_model.calls == []
+
+
+# What `pushes` reads as a push (moved with it from ☾ Away's tests in 0.1.14).
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git push",
+        "git push origin HEAD",
+        "git -C . push",
+        'bash -c "git push origin x"',
+        "cmd /c git push",
+        "/usr/lib/git-core/git-push origin HEAD",
+        "git status && git push",
+    ],
+)
+def test_pushes(line):
+    assert pushes(line)
+
+
+@pytest.mark.parametrize("line", ["git status", 'git commit -m "push"', "npm run push", "git log"])
+def test_not_pushes(line):
+    assert not pushes(line)
+
+
+def test_pushes_reads_16kb_in_a_child_process_in_time():
+    # (a bomb try: ~16 KB of nested wrappers and parts, read in a child process with a time limit)
+    line = ("bash -c 'cmd /c " * 200 + "git status") + " && git log" * 900
+    assert len(line) <= 16 * 1024
+    probe = f"from app.judge.push_judge import pushes; print(pushes({line!r}))"
+    done = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, timeout=scaled(30)
+    )
+    assert done.returncode == 0 and done.stdout.strip() in ("True", "False"), done.stderr
+
+
+@needs_git
+def test_the_config_digest_reads_every_scope_a_worktrees_config_too(project_dir, monkeypatch):
+    # (nothing of the user's own git settings)
+    config = project_dir.parent / "gitconfig"
+    config.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    (project_dir / "a.txt").write_text("one\n")
+    repository(project_dir)
+    run(project_dir, "config", "extensions.worktreeConfig", "true")
+    before = config_digest(project_dir)
+    (project_dir / ".git" / "config.worktree").write_text(
+        '[remote "origin"]\n\tpushurl = /elsewhere\n'
+    )
+    assert before is not None and config_digest(project_dir) != before
+    later = config_digest(project_dir)
+    config.write_text('[url "/elsewhere"]\n\tpushInsteadOf = /x\n')
+    assert config_digest(project_dir) != later  # (the user's global one)

@@ -1147,8 +1147,8 @@ What counts as your word for a push:
   own session. With every push on your word KOLONİ states, from its own record, what this work's
   newest run_checks answer had (in an answer an agent's report started, that answer's): its verdict
   as Checked showed it; how many test commands ran and how each ended - passed (by its exit code),
-  failed, timed out, not run -, the project's own or named in the chat; tests deleted or loosened and
-  a Reviewer's hold, where there were; the commit its run began on and whether that run saw
+  failed, timed out, not run -, the project's own or named in the chat; tests deleted or loosened,
+  where there were (since 0.1.14 run_checks has no Reviewer: no review is part of it); the commit its run began on and whether that run saw
   uncommitted changes (unknown where KOLONİ could not read it - in a copy, or on an agent's run); the
   commit this push sends; and whether KOLONİ recorded a change in this chat since. The commands
   themselves, and what their output printed, go to the model as data, never in KOLONİ's sentences.
@@ -1159,7 +1159,10 @@ What counts as your word for a push:
   push go, and its row in Decided for you shows what it was told ("… - the tests as KOLONİ had them
   then: its verdict, as the Checked section shows it: green; test commands: 1 - 1 passed …").
   "When you are done" is no condition: an order of steps. Any other condition ("after Ayşe reviews
-  it", "tomorrow") is a card.
+  it", "tomorrow") is a card. A sentence that ties the push to a review ("push it if nothing is
+  wrong") is meant to be read by the push's question as such a condition, which KOLONİ cannot check -
+  a review is no part of the tests' fact -, and where the question reads it so the push waits on its
+  card; that reading is the judge model's (not yet measured for these words).
 - **What leaves is what was looked at**: a push on your word is run by KOLONİ's own git, as a list of
   arguments with no shell in between - the commit it looked at, by its sha, to its ref (`git push
   origin <sha>:refs/heads/<branch>`; a tag by the object it read once, `<object>:refs/tags/<tag>`; a

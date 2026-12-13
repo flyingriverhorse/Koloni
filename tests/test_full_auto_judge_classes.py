@@ -262,7 +262,7 @@ NAMES = {"claude_cli": "Claude", "codex_cli": "Codex"}
 @pytest.fixture
 def measured(settings_env, monkeypatch):
     """`judging`, its judge a model K1 measured (Claude Code's haiku; or `kind` / `model`), the
-    Fast tier's first - a scripted model stands in for it (`test_away_push_night.judge_on`)."""
+    Fast tier's first - a scripted model stands in for it."""
     for name in judge.ELSEWHERE:
         monkeypatch.delenv(name, raising=False)
     opened = []
@@ -479,9 +479,8 @@ def test_ask_and_auto_edit_never_call_the_judge(measured, wait_run, pushed, mode
     assert judged.calls == [] and executor.started == []
 
 
-@pytest.mark.parametrize("where", ["a job while away", "the chat they went away from"])
 def test_a_force_push_is_never_the_judges_where_the_turn_is_not_watched_here(
-    judging, monkeypatch, pushed, where
+    judging, monkeypatch, pushed
 ):
     from app.agent.ctx import Ctx
 
@@ -495,10 +494,7 @@ def test_a_force_push_is_never_the_judges_where_the_turn_is_not_watched_here(
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms(FORCE, False), None)
     assert runner._risk_takes(ctx, FORCE, ".", pushed, found, True, push=True)
-    if where == "a job while away":
-        monkeypatch.setattr(runner, "_away_jobs", {**runner._away_jobs, "r": "a"})
-    else:
-        monkeypatch.setattr("app.agent.risk_judge_mixin.away.gone_from", lambda *_: object())
+    monkeypatch.setattr(runner, "_todo_turns", {"r"})  # (a To-do task's turn: nobody watches)
     assert not runner._risk_takes(ctx, FORCE, ".", pushed, found, True, push=True)
 
 

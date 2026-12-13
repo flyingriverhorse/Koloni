@@ -27,14 +27,16 @@ none can be answered. Send a message to go on. Nothing on disk is removed by it:
 branches stay where they are.
 
 **☾ Away is gone.** No night starts any more: to leave work running, say so in the chat and go
-([Leaving work running](../automation/overnight.md)). A night that was running when you upgraded is over
-when KOLONİ starts, as any restart ended one, and its job at work was stopped; nothing of it runs again.
-What it parked for you stays on record and never runs - run the command yourself, or ask in its chat;
+([Leaving work running](../automation/overnight.md)). A night that was running when you upgraded stays on
+record as it was - nothing ends it and nothing reads it: it holds no project, chat or delete, and Stop
+everything lists none -, and its job at work was stopped as any restart stops a turn; nothing of it runs
+again. `KOLONI_CLOCK` is no longer read. What it parked for you stays on record and never runs - run the command yourself, or ask in its chat;
 there is no **Run**, **Try again** or **Stop this task** any more, and no morning report: an older
 night's report, its strip on Ready for you and its summary in the chat are gone, its one line in the
 chat you went away from reads as written. Its jobs' chats, kept
-copies and branches stay: take a kept copy in from its card. **Change and redo** of a question in a
-job's chat starts a plain turn of that chat. Below Full auto, work you leave running now stops at the
+copies and branches stay: take a kept copy in from its card. A message, or **Change** of a decision
+noted there, in a job's chat starts a plain turn of that chat; **Change and redo** of a question there
+is refused (its work is on its card). Below Full auto, work you leave running now stops at the
 first command its level asks about (the night parked it and went on): choose the level before you go.
 
 **Undo these changes and Restore to before are gone.** A message has no **↺** any more, and neither its
