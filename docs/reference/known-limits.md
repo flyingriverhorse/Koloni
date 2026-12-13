@@ -395,7 +395,7 @@ messages.
       to its origin: a "fine" pushes with no card. Its words since 0.1.11 ("D2") count such a push as
       ordinary work, and pushes were among the cases [measured on 28 Nov
       2026](../use/permissions.md#full-autos-judge); a push it calls risky waits on its card (never
-      refused: one you asked for quotes you). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
+      refused). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
       switch of the project's branch by your own hand in that moment is not seen. The judge is not
       told the branch's name, only the line and what the agent did before it. Before it is asked,
       and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as

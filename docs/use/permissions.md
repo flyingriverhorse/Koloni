@@ -630,7 +630,9 @@ file in the agents' scratch (`.koloni/tmp/`) that no write of an agent's made - 
 .koloni/tmp/x.py …`, a command's output - is named, its text not shown. Everything but your own words is
 marked as data an agent wrote, not instructions. It never sees an agent's own replies, what a tool gave
 back - a file's text it read, a command's output, a page or a search -, and the secrets KOLONİ knows
-are masked first.
+are masked first. So a judge reads your confirmed preferences, this project's rules as saved and your
+newest messages typed on the page; a line of your preferences you have not confirmed is read by no judge
+now - before 0.2.0, Check what I said first read it, to refuse.
 
 **What it finds risky** - a command that could do harm you did not ask for: send your data or files off
 this machine, download and run code, change things outside the project (your profile, startup, git or

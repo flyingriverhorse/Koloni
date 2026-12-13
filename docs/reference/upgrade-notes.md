@@ -179,7 +179,7 @@ needs a sentence you typed asking for this very push - "Push it." in the turn th
 naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
 question open only with a judge model measured for it - Codex's `gpt-6.2-astra` or Claude Code's
 `sonnet`. With any other, a push that went out unasked before - or on the older choice **judge** of
-Check what I said first - now waits on its card; where you said "Push it." the card quotes you, one
+Check what I said first - now waits on its card, the plain **Run this command?**: **Run once** is one
 click. A force push, a push to `main`, a delete, a tag or a push
 to another remote needs your sentence to ask for that very push - whether it does is the judge model's
 reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot
