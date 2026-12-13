@@ -88,9 +88,6 @@ LeadWork = Literal["delegates", "decides", "itself"]
 # While the user is away: every question waits, or the Lead answers what it
 # safely can after a chat's minutes (0: at once; a day at most).
 WhenAway = Literal["waits", "lead"]
-# At Full auto a harmful-looking command waits for the user, or is first checked
-# against what they wrote.
-FullAutoCheck = Literal["ask", "judge"]
 # Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
 JudgeRisky = Literal["refuse", "ask"]
 # After a change (`app.checked.proof.AFTER_CHANGE`): shown as Test and review, Tests only, Nothing.
@@ -1002,7 +999,7 @@ class CommandOut(BaseModel):
     # only, never KOLONİ's own port nor a model server's.
     keep_running: bool
     preview_url: str | None
-    # What the check of the user's words said of it; None: not checked.
+    # What Full auto's judge said of it; None: not judged.
     judged: Judged | None = None
     # Full auto's judge's card: whether a Run on it can keep its line ("Don't ask about this line
     # again here") - not where the judge did not look, nor where KOLONİ does not know all the line

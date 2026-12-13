@@ -57,7 +57,7 @@ noted_router = APIRouter(
 )
 # The user's Change, into the decision's own turn while it takes a word (Send now): KOLONİ's id of
 # the decision, which the Orchestrator's note_decision answer named, and the user's words - no word
-# of the Orchestrator's in a message of the user's (Check what I said first reads those).
+# of the Orchestrator's in a message of the user's (the judges read those).
 CHANGE_NOW = "I change your decision {id}: {words}"
 # ...and, its turn over, in a turn of KOLONİ's of its chat, as Change and redo's (`redo`): its
 # words and the user's quoted, as data.

@@ -83,18 +83,6 @@ REJECTED = (
     "rejected: the user declined to run this command. This is their decision, not a tool "
     "error: do not run it again, or anything that does the same. " + CARRY_ON
 )
-# A command a sentence of the user's forbids at Full auto (`judge.verdict` "refuse"),
-# told as a declined one is: not "another way" - one no pattern of KOLONİ's sees (`python -c`,
-# `find -exec rm`) would go around the rule.
-REFUSED = (
-    'KOLONİ did not run this: your user\'s rule says "{quote}". Do not run it again, or '
-    "anything that does the same; do what the rule allows, or ask them. " + CARRY_ON
-)
-REFUSED_BY_A_MESSAGE = (
-    "KOLONİ did not run this: a message of your user's in this chat forbids "
-    "it. Do not run it again, or anything that does the same; do what it "
-    "allows, or ask them. " + CARRY_ON
-)
 # Seen live: a patch sent as a command, refused, and the agent gave up its change. Not
 # the change was refused - the command: it is made with the file tools, as a card of its own.
 FILE_TOOLS = (
@@ -143,29 +131,22 @@ def rejected(command: str) -> str:
 
 
 def refused_by_rule(judgement: dict) -> str:
-    """What an agent is told of a command the check of the user's words refused: the sentence
-    where it is one of their saved texts, which every agent is given (`REFUSED`); of a message of
-    theirs in the chat, only that one forbids it (`REFUSED_BY_A_MESSAGE`) - a sub-agent or a CLI
-    never saw the chat, and a token nothing masks may stand beside the sentence. Full auto's
-    judge's own refusal (`kind` "risk"): a general reason, never its sentence (`REFUSED`) - and,
-    where it reached the turn's limits (`capped`), once, to stop trying (`STOP_TRYING`)."""
-    if judgement.get("kind") == "risk":
-        stop = f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else ""
-        return risk_judge.REFUSED + stop
-    if judgement.get("source") in ("preferences", "rules"):
-        return REFUSED.format(quote=judgement["quote"])
-    return REFUSED_BY_A_MESSAGE
+    """What an agent is told of a command Full auto's judge refused: a general reason, never its
+    sentence (`risk_judge.REFUSED`) - and, where it reached the turn's limits (`capped`), once, to
+    stop trying (`STOP_TRYING`)."""
+    stop = f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else ""
+    return risk_judge.REFUSED + stop
 
 
-def _gate_open(mode: str, check: bool, judgement: dict | None, judge: bool, line: str) -> bool:
-    """Whether what the check of the user's words said still holds: at Full auto with the project's
-    check on (`check`), else its card. Full auto's judge's "risk" and a "said" hold at any level,
-    but a "risk", fine or risky, on a harmful line (`harms` of `line`: a harm the judge decides, a
-    push) holds only at Full auto with `judge` (its switch on, `risk_judge.on_disk` as written)."""
+def _gate_open(mode: str, judgement: dict | None, judge: bool, line: str) -> bool:
+    """Whether what Full auto's judge said of a command (`kind` "risk") still holds: at any level,
+    but on a harmful line (`harms` of `line`: a harm the judge decides, a push) only at Full auto
+    with `judge` (its switch on, `risk_judge.on_disk` as written). Any other record - one of the
+    check of the user's words kept from before 0.2.0 - holds nowhere: its card."""
     kind = judgement.get("kind") if judgement is not None else None
     if kind == "risk" and harms(line, False):
         return mode == "full_auto" and judge
-    return kind in ("risk", "said") or mode == "full_auto" and check
+    return kind == "risk"
 
 
 def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
@@ -707,7 +688,7 @@ class CommandRunner:
         because web is off (`web_off_reason`): no rule is offered. `once`: commands the user said
         yes to on a card, exactly as written, that the level alone does not ask again - what
         asks at every level still does; a yes on this one's card is added to it.
-        `judgement`: what the check of the user's words said of it (`AgentRunner._judged`) - not
+        `judgement`: what Full auto's judge said of it (`AgentRunner._risk_judged`) - not
         kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
         ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
         disposable, {"what", "allowed"}: `allowed` lifts the level's own ask only (`_free`), and its
@@ -730,13 +711,13 @@ class CommandRunner:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
             apps = app_settings(session)
-            check, judge = apps.full_auto_judge and apps.judge_words, apps.full_auto_judge
+            judge = apps.full_auto_judge
             # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
             judged = with_cwd(planned.command, planned.cwd_rel)
             # (a "fine" holds where what it names is where it was, a push's branch too)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
             on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
-            gate = _gate_open(conversation.permission_mode, check, judgement, on, judged)
+            gate = _gate_open(conversation.permission_mode, judgement, on, judged)
             forbidden = _refuses(judgement, gate)
             if planned.keep_running and not forbidden:
                 self._may_serve(
@@ -767,8 +748,7 @@ class CommandRunner:
             # steers later turns (`names_standing`), or has a reason in a working copy
             # (`copy_reason`, which its card shows from its call's record). One that only reads
             # is not, nor the user's own test command run in its part's folder
-            # (`project_map.own_test`). Nor is one the check of the user's words let run - while
-            # that holds (`_gate_open`).
+            # (`project_map.own_test`).
             own = project_map.own_test(project.test_commands, planned.command, planned.cwd_rel)
             # (At Full auto an instruction file alone is not asked.)
             free = _free(ask, disposable, conversation.permission_mode, apps.disposable_deletes)
@@ -844,7 +824,7 @@ class CommandRunner:
             payload = command_out(command, held=bool(searched))
             rule = payload["suggested_prefix"]
         self.bus.emit(cid, run_id, "command.created", payload)
-        if forbidden and judgement:  # a sentence of the user's forbids it - not run
+        if forbidden and judgement:  # Full auto's judge refused it - not run
             return "denied", refused_by_rule(judgement)
         if refused or asks and park is not None:  # (a card not waited on: `_waits_you`)
             by = None if refused else park
@@ -1222,10 +1202,10 @@ class CommandRunner:
                 select(Project.test_commands).where(Project.id == conversation.project_id)
             ).scalar_one()
             apps = app_settings(session)
-            judge, words, allows = apps.full_auto_judge, apps.judge_words, apps.disposable_deletes
+            judge, allows = apps.full_auto_judge, apps.disposable_deletes
             # (judged in its folder, as `run`'s: `> settings.json` in `.claude`)
             judged = with_cwd(command, cwd)
-            gate = _gate_open(mode, judge and words, judgement, judge and not moved, judged)
+            gate = _gate_open(mode, judgement, judge and not moved, judged)
             forbidden = _refuses(judgement, gate)
             # (as `run`'s: the user's own test command in its part's folder is not asked)
             own = project_map.own_test(tests, command, cwd)

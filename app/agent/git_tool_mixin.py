@@ -4,11 +4,11 @@ pull request's comments.
 
 Held as a command is. For each action that changes something KOLONİ writes the command line it
 stands for itself (`git add -- a.txt`, `git push origin feat/x`: never the model's words), and that
-line goes the way a command's does - KOLONİ's own reasons to ask, the check of the user's words,
-Full auto's judge, the card, the park while the user is away (`CommandRunner.ask_for`). Once it
-may run, KOLONİ does it with the engine of Source Control (`app.git.control`, `app.git.sync`):
-paths on git's stdin, a message on its stdin, no shell. So a line that reads oddly can make a
-card that need not have been, never an action nobody was asked about.
+line goes the way a command's does - KOLONİ's own reasons to ask, Full auto's judge, the card, the
+park while the user is away (`CommandRunner.ask_for`). Once it may run, KOLONİ does it with the
+engine of Source Control (`app.git.control`, `app.git.sync`): paths on git's stdin, a message on its
+stdin, no shell. So a line that reads oddly can make a card that need not have been, never an action
+nobody was asked about.
 
 What no level and no word opens: a secret by its name (or a hard link) is not staged, nothing is
 committed while one is staged, and nothing is pushed whose commits bring one in - the user does
@@ -870,9 +870,8 @@ class GitToolMixin:
             or (always if isinstance(always, str) else "")
         )
         night = ours or self._harm_asks(ctx, line, ".", ctx.root)
-        night, judged = await self._judged(ctx, line, ".", night, asked_anyway=bool(always or ours))
         night, judged = await self._risk_judged(
-            ctx, line, ".", root, (night, judged), exempt=bool(always or ours), tool=True
+            ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
         )
         if night:  # (on its card)
             self._set_call(ctx.cid, call_id, why_asked=night)

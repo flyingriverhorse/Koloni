@@ -10,7 +10,6 @@ from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
     AfterChange,
     CheckKind,
-    FullAutoCheck,
     JudgeRisky,
     LeadWork,
     Out,
@@ -45,11 +44,8 @@ class AppSettingsOut(Out):
 
     # How agents work: who changes the files.
     lead_work: LeadWork
-    # When you're asked: Full auto's judge, its box for your words, its "risky"; the old
-    # choice "judge" lets the box work unmeasured (`judge.words_on`) - read only.
-    full_auto_check: FullAutoCheck
+    # When you're asked: Full auto's judge, and its "risky".
     full_auto_judge: bool
-    judge_words: bool
     judge_risky: JudgeRisky
     # Who answers while the user is away, after how many minutes; when opening a sub-agent asks.
     when_away: WhenAway
@@ -133,7 +129,6 @@ class AppSettingsPatch(BaseModel):
 
     lead_work: LeadWork | None = None
     full_auto_judge: bool | None = None
-    judge_words: bool | None = None
     judge_risky: JudgeRisky | None = None
     when_away: WhenAway | None = None
     # Minutes, 0 (at once) to a day: a whole number as such - not `true`, not "5".
@@ -178,10 +173,10 @@ class AppSettingsPatch(BaseModel):
     new_chat_model_id: str | None = Field(default=None, max_length=200)
 
 
-# What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their
-# read-only carrier - but a chat keeps its own Test and review changes (`after_change`, "on" /
-# "off"), and is refused the old `lead_hands_code` switch besides.
-_APPS = frozenset({*AppSettingsPatch.model_fields, "full_auto_check"})
+# What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings - but a chat
+# keeps its own Test and review changes (`after_change`, "on" / "off"), and is refused the old
+# `lead_hands_code` switch besides.
+_APPS = frozenset(AppSettingsPatch.model_fields)
 NOT_OWN = {
     "project": _APPS,
     "chat": (_APPS - {"after_change"}) | {"lead_hands_code"},
