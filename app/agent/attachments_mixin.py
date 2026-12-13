@@ -510,7 +510,7 @@ class AttachmentsMixin:
         """The user's "Save these to the project too", done by KOLONİ before the Orchestrator's
         first step: each file a new one in docs/attachments/, as an ordinary change - no card,
         the tick was the user's word (but one at every level for a name later turns would obey),
-        on the change record, undone with the turn. Under a name no file there has, vetted as any
+        on the change record (its row's Revert takes it back). Under a name no file there has, vetted as any
         written name is; a program and a secret file (by its name) are not saved."""
         with self._factory() as session:
             wanted = [one for one in self._files_of(session, ctx) if one.keep_in_project]

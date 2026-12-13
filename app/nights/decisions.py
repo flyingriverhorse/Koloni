@@ -990,7 +990,7 @@ TESTS_SAID = {"passed": "tests passed", "failed": "tests failed", "none": "no te
 def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
     """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.1.14):
     who, on which words of the user's - its own, masked and cut as every row's -, or on its own
-    judgement. No OK (nothing to say OK to: it is in, and Undo turn takes it out)."""
+    judgement. No OK (nothing to say OK to: it is in, and git's revert takes it out)."""
     found = session.execute(
         select(Merge, Agent.name, Run.conversation_id, Conversation.title)
         .join(Run, Run.id == Merge.run_id)
@@ -1039,6 +1039,6 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
         chat=said(title),
         link=DecisionLink(kind="agent", id=merge.agent_id),
         undo="none",
-        undo_reason="Undo turn in its chat takes it out",
+        undo_reason="git's revert of its commit takes it out",
         seen=None,
     )

@@ -65,7 +65,7 @@ IN_COPY = "in its copy"
 # later chat message's release; C: the user's up-front word, the same turn below Full auto) are
 # measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
-# Orchestrator takes work in; a wrong take-in shows on its card and Undo takes it out).
+# Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
 # `take_in_gates.clause` picks the clause; what KOLONİ itself closes is apart: a clash, a secret, a
 # steering file, a lockfile, a pull request's project (`WAITS_FOR_USER`). Tests that do not vouch
 # for the work - failed, not run, stale, or a part copy's root file - are a fact, not a lock (the
@@ -122,10 +122,11 @@ WAITING_HEAD = (
 WAITING_LINE = "- {name} ({task}): {files} {place}; own tests: {tests}; clashes: {clashes}. {may}"
 
 # take_in's answers.
-TAKEN = "TAKEN: {name}'s work is in the project now ({files}). Undo turn takes it out again."
-MERGED = (
-    "MERGED {sha}: {branch} is merged into {into}. git revert takes it out; Undo turn does not."
+TAKEN = (
+    "TAKEN: {name}'s work is in the project now ({files}), not committed: once it is, git's "
+    "revert of that commit takes it out."
 )
+MERGED = "MERGED {sha}: {branch} is merged into {into}. git's revert of {sha} takes it out."
 PULL_REQUEST = (
     "PULL REQUEST {url}: {branch} is pushed and waits there for review; nothing is merged here."
 )
@@ -172,7 +173,7 @@ RECIPE_WAITS = (
 NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
 # handles the waiting list gives them ("Coder #3f2a91"); and the answer of a take-in whose work
-# was made in an earlier turn - its Undo is that turn's.
+# was made in an earlier turn.
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
@@ -243,8 +244,8 @@ ROOT_OF_PART = (
     "vouch for"
 )
 TAKEN_EARLIER = (
-    "TAKEN: {name}'s work is in the project now ({files}). It was made in an earlier turn: that "
-    "turn's Undo takes it out, this turn's does not."
+    "TAKEN: {name}'s work is in the project now ({files}), made in an earlier turn; not "
+    "committed: once it is, git's revert of that commit takes it out."
 )
 # T1, round 5: a take-in some of whose files went in and some did not (one could not be written):
 # what went in, and what waits on the card, with why.
