@@ -153,7 +153,7 @@ class LivingMixin:
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
-        or a CLI's in any mode, whose spawns are never waited for (`_cli_call`) -, in a
+        or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
         plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, a plan's work, Fix
         it, nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
         in a place of its own - its own copy or branch, or one that changes nothing. An agent that
@@ -163,6 +163,7 @@ class LivingMixin:
             child is not None
             and child.depth == 1
             and not (ctx.depth or ctx.answering or ctx.discussion)
+            and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
             and self._takes_in(ctx.run_id)
             and ctx.run_id not in self._recipe_copy
             and child.agent_id not in self._candidates
@@ -678,8 +679,10 @@ class LivingMixin:
         its limits says reached (`limits.at_limit`: the user's subscription, never spent past it).
         A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
         new run sent the chat, as the user's next message would be. None: not woken - no
-        Orchestrator, none it could run on (`client` refuses it).
-        shortcut: agy's wake is unmeasured, it wakes as native; look at it in a live try."""
+        Orchestrator, none it could run on (`client` refuses it), agy.
+        shortcut: agy is never woken, and its agents are waited for (`_outlives`): reading only, its
+        default, it has no hook, and its own reads (a secret file, outside the project, the web)
+        would run unasked in an answer nobody typed for. Measure a woken agy run, then admit it."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
             return None
@@ -687,6 +690,8 @@ class LivingMixin:
             would = would_run(session, lead, conversation, tools=lead.tools)
             if would.provider is None or would.provider.kind not in CLI_KINDS:
                 return ""
+            if would.provider.kind == "agy_cli":
+                return None
             self.providers.client(would.provider, would.model_id)  # (refuses one it cannot run)
         except Exception:
             return None  # (none it could run on: the user's next message says why)

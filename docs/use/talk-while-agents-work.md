@@ -163,10 +163,19 @@ Claude Code session does:
   session per agent, the default; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
   line of yours. On your own sign-in (**Sign-in: My own**, the default) the woken answer starts anew and is
-  sent the chat, as your next message would be: nothing of it is kept in your `claude --resume` list or
-  your Codex history. Run **Native** and signed in for KOLONİ alone (the provider's own sign-in folder), it
-  goes on in the same session instead. Either way each wake is a full run of the CLI on your plan. agy
-  wakes the same way, not yet tried live.
+  sent the chat, as your next message would be: KOLONİ starts Claude Code so that it keeps no session
+  (`--no-session-persistence`) and Codex with a thread kept nowhere (`ephemeral`). Claude Code or Codex run
+  **Native** and signed in for KOLONİ alone (the provider's own sign-in folder) go on in the same session
+  instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
+  KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
+  without asking - in a woken answer too, as in any answer. In a woken answer a tool of the CLI's own that
+  KOLONİ does not know (one of your own MCP servers', with **Use my own Claude Code setup**: a pull request,
+  a chat post) is not run: the CLI is told it waits for you. agy does not wake yet: an agy Orchestrator
+  waits for its agents and reads their reports in its answer.
+- **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
+  for one message (the default) nothing but your plan's own limit bounds a chain of reports, and Copilot
+  run as a session, or a CLI on a model server, gives KOLONİ no reading of that limit: set **Settings ›
+  Limits** if that matters.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
