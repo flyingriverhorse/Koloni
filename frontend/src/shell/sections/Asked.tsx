@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { AppSettings, AppSettingsPatch, ChatRules } from '../../api/types'
-import { useJudgeMeasured } from '../../chat/judgeMeasured'
-import { wordsMeasured } from '../../chat/levels'
 import { ProjectRules } from '../../commands/ProjectRules'
 import { ProjectSites } from '../../commands/Sites'
 import { GUIDE } from '../guide'
@@ -18,9 +16,6 @@ const AWAY_WHY =
   'Once a card has waited this many minutes the Orchestrator picks, says why, and you see it under “Decided for you”: its agents’ questions. It opens a sub-agent on its role’s own model unless that model is at its limit, out of credit, or over this month’s budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait.'
 const OPENING_WHY =
   'Ask when it matters: only when you approve everything and the sub-agent could write files or run commands. Always: before every sub-agent. Never: sub-agents open on their own.'
-/** §8: the judge's box for your words (Check what I said first, K-yargıç) - behind its ⓘ. */
-const WORDS_WHY =
-  'At Full auto a command that deletes, overwrites or sends something off this machine is put to the judge too: your preferences, this project’s rules as saved on the Memory page (not the folder’s .koloni/rules.md) and your own messages in this chat are read, and it runs without a card only when a line of yours names it; one a line of yours forbids is not run. Secret files, .koloni, files that steer later turns and paths outside the folder are always asked; anything that goes wrong opens the card as before. It works once your Judge model’s measurement has passed - none has yet - or where Check what I said first was kept on from before 0.1.9.'
 
 /** Full auto's judge (0.1.9): what it does and costs, in sight under its box; the rest behind ⓘ. */
 const JUDGE_SHOWN =
@@ -191,48 +186,29 @@ function useOpening(settings: AppSettings) {
 }
 
 /** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -
- *  under it its box for your words (§8), which may be ticked only once measured, and always unticked; and, for More
- *  (`risky`, 0.1.11), what it does with a command it finds risky (refused unless you say Ask me, 0.1.13; not while it
- *  is off). */
+ *  and, for More (`risky`, 0.1.11), what it does with a command it finds risky (refused unless you say Ask me, 0.1.13;
+ *  not while it is off). */
 function useFullAutoJudge(settings: AppSettings) {
   const [on, setOn] = useField(settings.full_auto_judge)
-  const [words, setWords] = useField(settings.judge_words)
   const [risky, setRisky] = useField(settings.judge_risky)
-  const measured = useJudgeMeasured(!wordsMeasured(settings)) || wordsMeasured(settings)
-  const locked = !measured && !words
   return {
     patch: {
       ...(on !== settings.full_auto_judge && { full_auto_judge: on }),
-      ...(words !== settings.judge_words && { judge_words: words }),
       ...(risky !== settings.judge_risky && { judge_risky: risky }),
     },
-    // (Its box for your words does nothing until its measurement has passed: the sentence says what is so.)
-    now: { full_auto_judge: on, judge_words: words && measured, judge_risky: risky },
+    now: { full_auto_judge: on, judge_risky: risky },
     row: (
-      <>
-        <Marked from={fromOf(on, settings.full_auto_judge, USUAL.full_auto_judge)}>
-          <label className="choice">
-            <input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />
-            <span>
-              Full auto’s judge
-              <span className="choice-note">
-                {JUDGE_SHOWN} <Hint doc={GUIDE.fullAutoJudge}>{JUDGE_REST}</Hint>
-              </span>
+      <Marked from={fromOf(on, settings.full_auto_judge, USUAL.full_auto_judge)}>
+        <label className="choice">
+          <input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />
+          <span>
+            Full auto’s judge
+            <span className="choice-note">
+              {JUDGE_SHOWN} <Hint doc={GUIDE.fullAutoJudge}>{JUDGE_REST}</Hint>
             </span>
-          </label>
-        </Marked>
-        <div className="set-sub">
-          <Marked from={fromOf(words, settings.judge_words, USUAL.judge_words)}>
-            <label className={`choice${locked ? ' choice-disabled' : ''}`}>
-              <input type="checkbox" checked={words} disabled={locked} onChange={e => setWords(e.target.checked)} />
-              <span>
-                It also lets a delete or a push run when a line you saved names it
-                {measured ? '' : ' (after its measurement)'} <Hint doc={GUIDE.checkWhatISaid}>{WORDS_WHY}</Hint>
-              </span>
-            </label>
-          </Marked>
-        </div>
-      </>
+          </span>
+        </label>
+      </Marked>
     ),
     risky: (
       <Row

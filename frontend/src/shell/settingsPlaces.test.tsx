@@ -162,7 +162,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Name', 'How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'When you’re asked'],
   ['When the judge finds a command risky', 'When you’re asked'], // under More (0.1.11)
-  [/^It also lets a delete or a push run/, 'When you’re asked'],
   ['Judge model', 'When you’re asked'], // # The app › Agents
   ['When you’re away', 'When you’re asked'],
   ['Minutes before the Orchestrator answers', 'When you’re asked'],

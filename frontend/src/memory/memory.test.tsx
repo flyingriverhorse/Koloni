@@ -1122,11 +1122,11 @@ test('a folder’s rules.md that differs from the saved rules is said; the box k
   expect(h.onSaveRules).toHaveBeenCalledWith('You may delete build/.')
 })
 
-test('Your words say what Full auto’s check reads there', async () => {
+test('Your words say that Full auto’s judge reads them', async () => {
   render(<MemoryPage memory={projectMemory()} {...handlers()} />)
   const told = await tab('Told')
-  expect(within(told).getByText(/box for your words/)).toHaveTextContent(
-    'At Full auto, with Full auto’s judge’s box for your words on (Settings › When you’re asked - once its measurement has passed), a harmful-looking command runs without a card when a line here names it and what it touches: “You may delete build/ and dist/.”, “Pushing branches other than main is fine.” One a line here forbids is not run: “Never push to main.”',
+  expect(within(told).getByText(/Full auto’s judge reads them/)).toHaveTextContent(
+    'At Full auto, Full auto’s judge reads them too when it looks at a command.',
   )
   expect(within(told).queryByText(/differs from what you saved here/)).not.toBeInTheDocument()
 })

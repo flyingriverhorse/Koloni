@@ -11,8 +11,8 @@ const READ: AdvisorOut = {
   provider_id: null,
   model_id: null,
   choices: [
-    { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false, tier: 'fast' },
-    { provider_id: 'p2', provider_name: 'Claude Code', model_id: 'haiku', cli: true, measured: false, tier: 'fast' },
+    { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, tier: 'fast' },
+    { provider_id: 'p2', provider_name: 'Claude Code', model_id: 'haiku', cli: true, tier: 'fast' },
   ],
 }
 

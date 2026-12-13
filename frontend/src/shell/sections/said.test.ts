@@ -18,7 +18,7 @@ import {
 const judge: JudgeOut = {
   provider_id: null,
   model_id: null,
-  now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false },
+  now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false },
   choices: [],
 }
 
@@ -37,7 +37,6 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
   const now = {
     full_auto_judge: true,
     judge_risky: 'refuse',
-    judge_words: false,
     when_away: 'lead',
     away_minutes: 5,
     spawn_approval: 'auto',
@@ -45,17 +44,15 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
   expect(askedSaid(now)).toBe(
     'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes, the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
   )
-  expect(askedSaid({ ...now, judge_risky: 'ask', judge_words: true })).toMatch(
-    /^At Full auto a small model .*; one it finds risky waits for you on a card\. It also lets a delete or a push run when a line you saved names it\./,
+  expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
+    /^At Full auto a small model .*; one it finds risky waits for you on a card\. When a card/,
   )
-  // Off: no judge - and its box for your words says nothing then, whatever it holds.
-  expect(
-    askedSaid({ ...now, full_auto_judge: false, judge_words: true, when_away: 'waits', spawn_approval: 'never' }),
-  ).toBe(
+  // Off: no judge.
+  expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
     'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you. Sub-agents open without asking.',
   )
-  // No model to ask: every such command waits for you, whatever Refuse and go on says - and so the box for your words.
-  expect(askedSaid({ ...now, judge: { ...judge, now: null }, judge_words: true })).toMatch(
+  // No model to ask: every such command waits for you, whatever Refuse and go on says.
+  expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
     /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. When a card/,
   )
   // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
@@ -94,7 +91,6 @@ test('When you’re asked › More: what of it is not its default, in words - sa
   const now = {
     full_auto_judge: true,
     judge_risky: 'refuse',
-    judge_words: false,
     when_away: 'waits',
     away_minutes: 5,
     spawn_approval: 'auto',
