@@ -967,33 +967,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{cid}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Restore Ahead
-         * @description What putting the conversation back to before the turn `before` would do. Changes
-         *     nothing.
-         */
-        get: operations["restore_ahead_api_conversations__cid__restore_get"];
-        put?: never;
-        /**
-         * Restore
-         * @description Put the conversation back to before the turn `before`: undo it and every later turn.
-         *     Only from the app's own page. `through`: the last turn the look ahead listed; the card always
-         *     sends it. (Left out, the turns are not checked against what was shown.)
-         */
-        post: operations["restore_api_conversations__cid__restore_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations/{conversation_id}": {
         parameters: {
             query?: never;
@@ -4967,32 +4940,6 @@ export interface paths {
         get: operations["run_spent_api_runs__run_id__spent_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/undo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Undo Ahead
-         * @description What undoing this turn would do: what it would revert, skip and discard, and what stays.
-         *     Changes nothing.
-         */
-        get: operations["undo_ahead_api_runs__run_id__undo_get"];
-        put?: never;
-        /**
-         * Undo
-         * @description Undo this turn: revert its applied changes, discard its kept working copies, and say what
-         *     could not be taken back. Only from the app's own page.
-         */
-        post: operations["undo_api_runs__run_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12710,60 +12657,6 @@ export interface components {
             turn_hours?: number | null;
         };
         /**
-         * UndoCopy
-         * @description A kept working copy discarded: its folder is deleted, and these files were only there.
-         */
-        UndoCopy: {
-            /** Files */
-            files: string[];
-            /** Folder */
-            folder: string;
-        };
-        /**
-         * UndoOut
-         * @description A turn undone, or the conversation put back to before one - or, looked ahead, what
-         *     that would do: the turns it takes back; the changes reverted (a path for each,
-         *     latest first), those skipped and why; the files of kept working copies turned down, and
-         *     those copies, whose folders are deleted; the commands run and what else is done but not
-         *     on record to take back (`stays`); and, once done, what happened meanwhile (`note`).
-         */
-        UndoOut: {
-            /** Commands */
-            commands: string[];
-            /** Copies */
-            copies: components["schemas"]["UndoCopy"][];
-            /** Note */
-            note?: string | null;
-            /** Reject */
-            reject: string[];
-            /** Revert */
-            revert: string[];
-            /** Skip */
-            skip: components["schemas"]["UndoSkip"][];
-            /** Stays */
-            stays: string[];
-            /** Turns */
-            turns: components["schemas"]["UndoTurn"][];
-        };
-        /** UndoSkip */
-        UndoSkip: {
-            /** Path */
-            path: string;
-            /** Why */
-            why: string;
-        };
-        /** UndoTurn */
-        UndoTurn: {
-            /** Request */
-            request: string;
-            /** Run Id */
-            run_id: string;
-            /** Topic */
-            topic: string | null;
-            /** Turn */
-            turn: number | null;
-        };
-        /**
          * UsageOut
          * @description The Usage page: the same numbers by model, chat, starter and day. `by_model`,
          *     `by_conversation` and `by_start` have what was spent most first; `by_day` has the oldest
@@ -14503,73 +14396,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationsDeletedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_ahead_api_conversations__cid__restore_get: {
-        parameters: {
-            query: {
-                before: string;
-            };
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_api_conversations__cid__restore_post: {
-        parameters: {
-            query: {
-                before: string;
-                through?: string | null;
-            };
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
                 };
             };
             /** @description Validation Error */
@@ -21279,68 +21105,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunSpentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    undo_ahead_api_runs__run_id__undo_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    undo_api_runs__run_id__undo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
                 };
             };
             /** @description Validation Error */

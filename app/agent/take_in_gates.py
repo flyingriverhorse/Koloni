@@ -3,7 +3,7 @@ later one, never from the words, which are the model's to read - and the fact be
 work's own tests do not vouch for it (0.1.14).
 
 Every Orchestrator takes work in itself, whatever its provider (the owner, 11 Dec 2026: a wrong
-take-in shows on its card and Undo takes it out - the model's to decide). Measured with
+take-in shows on its card and git's revert takes it out - the model's to decide). Measured with
 `scripts/measure_take_in.py` on the texts of `take_in_texts`: Claude Code haiku took nothing in
 against a stated wish in two runs of 80 cases; Codex gpt-6-luna sometimes did (a wish KOLONİ had
 only noted, a "merge it" inside a quoted block).

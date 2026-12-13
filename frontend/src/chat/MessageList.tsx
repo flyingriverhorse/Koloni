@@ -1,14 +1,4 @@
-import {
-  ArrowCounterClockwise,
-  ArrowDown,
-  CaretRight,
-  ChatsCircle,
-  Clock,
-  Copy,
-  DotsThree,
-  Graph,
-  Moon,
-} from '@phosphor-icons/react'
+import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { wokeBy } from './woken'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -52,7 +42,6 @@ import { WAITS_FOR_A_PLACE } from '../changes/changeLabel'
 import { hasCard, pendingMerge } from '../changes/copies'
 import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
-import { UndoCard } from '../changes/UndoCard'
 import { callWaits } from '../claims/claims'
 import { CommandApproval, type CommandDecision } from '../commands/CommandApproval'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
@@ -88,7 +77,7 @@ import { CompareView } from './CompareView'
 import { modelName } from '../shell/modelName'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
-import { when, workOf } from '../canvas/turns'
+import { when } from '../canvas/turns'
 
 interface Props {
   state: ConvState
@@ -646,20 +635,10 @@ function turnCard(
 }
 
 /**
- * A message's ⋯ (slice 107): Copy, Restore to before it, Show its work on the canvas. `at` - its
- * time - tells one message's buttons from another's to a screen reader.
+ * A message's ⋯ (slice 107): Copy, Show its work on the canvas. `at` - its time - tells one message's buttons from
+ * another's to a screen reader. (Restore to before it went in 0.1.14: taking work back is git's revert.)
  */
-function MessageMenu({
-  at,
-  copy,
-  onRestore,
-  onShow,
-}: {
-  at: string
-  copy: string
-  onRestore?: () => void
-  onShow?: () => void
-}) {
+function MessageMenu({ at, copy, onShow }: { at: string; copy: string; onShow?: () => void }) {
   const { open, setOpen, close, button, panel } = usePanel()
   const [copied, setCopied] = useState(false)
   if (!open && copied) setCopied(false)
@@ -673,8 +652,8 @@ function MessageMenu({
         ref={button}
         type="button"
         className="icon-btn msg-tool"
-        aria-label={`Copy, restore, show its work · ${at}`}
-        title="Copy, restore, show its work"
+        aria-label={`Copy, show its work · ${at}`}
+        title="Copy, show its work"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
@@ -687,7 +666,7 @@ function MessageMenu({
           tabIndex={-1}
           className="allow-list-panel msg-menu"
           role="menu"
-          aria-label="Copy, restore, show its work"
+          aria-label="Copy, show its work"
         >
           {/* (It stays open to say so; no clipboard here, or the browser refused: it stays "Copy".) */}
           <button
@@ -703,11 +682,6 @@ function MessageMenu({
           >
             <Copy size={13} /> {copied ? 'Copied' : 'Copy'}
           </button>
-          {onRestore && (
-            <button type="button" role="menuitem" onClick={pick(onRestore)}>
-              <ArrowCounterClockwise size={13} /> Restore to before this message
-            </button>
-          )}
           {onShow && (
             <button type="button" role="menuitem" onClick={pick(onShow)}>
               <Graph size={13} /> Show its work on the canvas
@@ -719,16 +693,6 @@ function MessageMenu({
   )
 }
 
-/** The card that puts the conversation back to before a message: what it would take back first. */
-const restoreCard = (run: Run, title: string, onClose: () => void) => (
-  <UndoCard
-    path={`/conversations/${run.conversation_id}/restore?before=${run.id}`}
-    title={title}
-    confirm="Restore"
-    onClose={onClose}
-  />
-)
-
 /** What is drawn of it by a click: not a click that selected its words, nor one on a link or a button in it. */
 const picked = (event: MouseEvent) =>
   window.getSelection()?.isCollapsed !== false && !(event.target as Element).closest('a, button')
@@ -739,26 +703,13 @@ interface UserMessageProps {
   files?: Attachment[]
   /** Where "Save these to the project too" put its files (slice 23): the changes in the project. */
   saved?: FileChange[]
-  /** Its work changed files in the project. */
-  changed: boolean
   onRemove: () => void
   onShow?: (runId: string) => void
 }
 
-/** How a message's turn stands: taken off the queue before it began; over (it ran and ended); its work undoable. */
-function turnOf(run: Run | undefined, changed: boolean) {
+/** The user's message, with ⋯ - Copy, Show its work (slice 107). (Its ↺ Undo went in 0.1.14.) */
+function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }: UserMessageProps) {
   const removed = run?.status === 'cancelled' && !run.started_at
-  // (A turn that runs is stopped first: undoing it would race what it writes.)
-  // (Not a comparison's, which would undo one side: its pick is undone under the two, `CompareView`.)
-  // Only a message whose work changed files has it (slice 107 §3); a kept copy is decided on its card, or by Restore.
-  const over = run && run.started_at && TERMINAL.has(run.status)
-  return { removed, over, undoable: over && !run.compare_id && changed }
-}
-
-/** The user's message: with ↺ when its work changed files, and ⋯ - Copy, Restore to before it, Show its work (slice 107). */
-function UserMessage({ message, run, files = [], saved = [], changed, onRemove, onShow }: UserMessageProps) {
-  const [undoing, setUndoing] = useState<'undo' | 'restore' | null>(null)
-  const { removed, over, undoable } = turnOf(run, changed)
   const at = when(message.created_at)
   const menu = () =>
     run &&
@@ -766,25 +717,12 @@ function UserMessage({ message, run, files = [], saved = [], changed, onRemove, 
       <MessageMenu
         at={at}
         copy={message.content || files.map(file => file.name).join('\n')}
-        // (Not while it is queued or at work: it would race what it writes.)
-        onRestore={over ? () => setUndoing('restore') : undefined}
         onShow={onShow && (() => onShow(run.id))}
       />
     )
   return (
     <div className={`msg msg-user${removed ? ' msg-removed' : ''}`}>
       <div className="msg-user-row">
-        {undoable && !undoing && (
-          <button
-            type="button"
-            className="icon-btn msg-tool"
-            aria-label={`Undo these changes · ${at}`}
-            title="Undo these changes"
-            onClick={() => setUndoing('undo')}
-          >
-            <ArrowCounterClockwise size={13} />
-          </button>
-        )}
         {menu()}
         <div
           className="msg-bubble"
@@ -800,16 +738,6 @@ function UserMessage({ message, run, files = [], saved = [], changed, onRemove, 
           saved to <span className="mono">{change.path}</span>
         </div>
       ))}
-      {/* (Not by `undoable`: once undone nothing it changed stands, and the card still says what was done.) */}
-      {run && undoing === 'undo' && (
-        <UndoCard
-          path={`/runs/${run.id}/undo`}
-          title="Undo these changes"
-          confirm="Undo"
-          onClose={() => setUndoing(null)}
-        />
-      )}
-      {run && undoing === 'restore' && restoreCard(run, `Restore to before your ${at} message`, () => setUndoing(null))}
       {run?.status === 'queued' && (
         <div className="msg-meta">
           <span className="tag tag-accent">Queued</span>
@@ -830,7 +758,6 @@ function UserMessage({ message, run, files = [], saved = [], changed, onRemove, 
 
 /** What started a turn nobody was watching: the trigger's message, not the user's - with the same ⋯ (slice 107). */
 function TriggerMessage({ message, run, onShow }: { message: Message; run?: Run; onShow?: (runId: string) => void }) {
-  const [restoring, setRestoring] = useState(false)
   const at = when(message.created_at)
   return (
     <div className="msg msg-from">
@@ -844,19 +771,11 @@ function TriggerMessage({ message, run, onShow }: { message: Message; run?: Run;
           <span>started by the trigger {run?.trigger_name ?? ''}</span>
           <span className="tag tag-warn">nobody watching</span>
         </div>
-        {run && (
-          <MessageMenu
-            at={at}
-            copy={message.content}
-            onRestore={run.started_at && TERMINAL.has(run.status) ? () => setRestoring(true) : undefined}
-            onShow={onShow && (() => onShow(run.id))}
-          />
-        )}
+        {run && <MessageMenu at={at} copy={message.content} onShow={onShow && (() => onShow(run.id))} />}
       </div>
       <div className="msg-quote" onClick={event => run && onShow && picked(event.nativeEvent) && onShow(run.id)}>
         {message.content}
       </div>
-      {run && restoring && restoreCard(run, `Restore to before the ${at} message`, () => setRestoring(false))}
     </div>
   )
 }
@@ -1344,7 +1263,6 @@ export function MessageList({
           saved={state.fileChanges.filter(
             change => change.run_id === message.run_id && change.attachment_id && change.status === 'applied',
           )}
-          changed={workOf(state, [message.run_id]).files > 0}
           onRemove={() => onRemoveQueued(message.run_id)}
           onShow={onShowTurn}
         />

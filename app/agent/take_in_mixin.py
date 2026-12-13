@@ -874,7 +874,7 @@ class TakeInMixin:
     ) -> bool | None:
         """`_decide_kept` of a waiting branch: Merge (the user's click, `said["click"]`) or take_in
         (`said["take_in"]`, past `_take_kept`) is its one step (`_merge_waiting`) - any other caller
-        decides nothing here (False). Discard, and Undo, of a branch whose tip is not the one its
+        decides nothing here (False). Discard of a branch whose tip is not the one its
         card showed: not discarded - the card shown again as it is now (`git.Refused`, MOVED); the
         next Discard deletes what it shows. None: Discard goes on as any kept card's. `kept`: the
         copy as `_decide_kept` found it on record (its project, name, tree, paths, part, branch).
@@ -917,7 +917,7 @@ class TakeInMixin:
     async def _discard_waiting(
         self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy
     ) -> bool | None:
-        """Discard - and Undo - of a waiting branch: deleted only as its card shows it. Where its
+        """Discard of a waiting branch: deleted only as its card shows it. Where its
         tip moved since (read from the ref, whatever branch the project is on), or its worktree
         holds what the card does not show (`git.unsaved`: a file written after it, said once
         - "unsaved_shown"), not discarded: the card is shown again (`git.Refused`) and the next
@@ -1110,7 +1110,7 @@ class TakeInMixin:
         what they did (`red`) - and, as after the user's own Take in, the card held for a drop in
         tests moves the last green state (`proof_before.green_taken_in`), never on such a reason:
         red work taken in stays red. The answer: TAKEN (`TAKEN_EARLIER` where the work was made in
-        an earlier turn: Undo is that turn's), TAKEN IN PART (what went in, what waits and why),
+        an earlier turn), TAKEN IN PART (what went in, what waits and why),
         or WAITS - nothing went in."""
         note = None
         with self._factory() as session:

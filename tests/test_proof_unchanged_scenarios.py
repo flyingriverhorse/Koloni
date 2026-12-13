@@ -39,6 +39,15 @@ def failed_then(make_client, wait_run, project_dir, *after):
     return client, cid, run_id, checked(wait_run(client, cid, run_id))
 
 
+def reverted(client, cid, run_id):
+    """Each applied change of the turn taken back by its row's Revert (no Undo turn since 0.1.14)."""
+    snap = client.get(f"/api/conversations/{cid}").json()
+    for one in snap["file_changes"]:
+        if one["run_id"] == run_id and one["status"] == "applied":
+            done = client.post(f"/api/file-changes/{one['id']}/revert", headers=OWN)
+            assert done.status_code == 200, done.text
+
+
 def again(client, wait_run, cid, content):
     went = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()
     wait_run(client, cid, went["run"]["id"])
@@ -71,26 +80,27 @@ def test_a_turn_that_changes_nothing_after_a_pass_says_nothing(make_client, wait
     assert again(client, wait_run, cid, "and?") == []
 
 
-def test_after_its_failing_turn_is_undone_a_question_says_nothing(
+def test_after_its_failing_turn_is_reverted_a_question_says_nothing(
     make_client, wait_run, project_dir
 ):
-    # (review: the failing work was undone - nothing of it is in the project to still fail)
+    # (review: the failing work was taken back - nothing of it is in the project to still fail)
     client, cid, run_id, _first = failed_then(make_client, wait_run, project_dir, text("x is 1"))
-    assert client.post(f"/api/runs/{run_id}/undo", headers=OWN).status_code == 200
+    reverted(client, cid, run_id)
     assert not (project_dir / "a.py").exists()
     assert again(client, wait_run, cid, "what is x?") == []
 
 
-def test_undone_after_turns_that_said_it_again_a_question_says_nothing(
+def test_reverted_after_turns_that_said_it_again_a_question_says_nothing(
     make_client, wait_run, project_dir
 ):
     # (N10: U1 fails, U2 and U3 change nothing - each says it still fails -, U1 undone: U5 read
-    # only U3's section, said again, and still said "Still failing" of work that is gone)
+    # only U3's section, said again, and still said "Still failing" of work that is gone; U1's
+    # change taken back by its row's Revert since Undo turn went)
     asked = [text("x is 1"), text("x is 1, still"), text("x was 1")]
     client, cid, run_id, _first = failed_then(make_client, wait_run, project_dir, *asked)
     for question in ("what is x?", "and now?"):
         assert again(client, wait_run, cid, question)[0]["text"] == proof.UNCHANGED
-    assert client.post(f"/api/runs/{run_id}/undo", headers=OWN).status_code == 200
+    reverted(client, cid, run_id)
     assert not (project_dir / "a.py").exists()
     assert again(client, wait_run, cid, "what was x?") == []
 

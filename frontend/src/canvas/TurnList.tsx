@@ -1,8 +1,7 @@
 import { CaretDown, PencilSimple } from '@phosphor-icons/react'
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import { StatusLabel } from '../shell/StatusLabel'
-import { UndoCard } from '../changes/UndoCard'
 import { ENDED_COLOR, type TurnRow, when, workText } from './turns'
 
 /** How many of the newest messages "Recent" lists. */
@@ -14,30 +13,14 @@ interface Props {
   /** The message whose work the canvas draws. */
   current: string | null
   onPick: (runId: string) => void
-  /** The conversation: with it, each message can be restored to before. */
-  conversationId?: string
   /** The topic of the message drawn, where the user can rename it. */
   topic?: { id: string; title: string } | null
   /** Give a topic another name. Throws with the server's reason. */
   onRename?: (topicId: string, title: string) => Promise<void>
 }
 
-/** What a message is restored to before, by its time: "Restore to before your 10:42 message". */
-const restoreTitle = (row: Pick<TurnRow, 'unattended' | 'at'>) =>
-  `Restore to before ${row.unattended ? 'the' : 'your'} ${when(row.at)} message`
-
-/** A message's row: its time, its first words, its work and how it stands - and Restore to before it. */
-function Row({
-  row,
-  current,
-  onPick,
-  restore,
-}: {
-  row: TurnRow
-  current: boolean
-  onPick: () => void
-  restore: ReactNode
-}) {
+/** A message's row: its time, its first words, its work and how it stands. */
+function Row({ row, current, onPick }: { row: TurnRow; current: boolean; onPick: () => void }) {
   const work = workText(row)
   return (
     <li className="recent-row">
@@ -53,7 +36,6 @@ function Row({
         {row.waits && <span className="tag tag-warn turn-row-waits">waits for you</span>}
         {row.kept && <span className="tag turn-row-waits">changes kept</span>}
       </button>
-      {restore}
     </li>
   )
 }
@@ -146,19 +128,15 @@ const topicSection = (
 
 /**
  * "Recent", in the top bar (slice 107): the last few messages of the conversation, newest
- * first. A row picked is the one whose work the canvas draws; each can be restored to before.
+ * first. A row picked is the one whose work the canvas draws.
  * Older ones are in the chat, from a message's ⋯. Picking a row, Esc, the button or a click
  * elsewhere closes the list.
  */
-export function TurnList({ rows, current, onPick, conversationId, topic, onRename }: Props) {
+export function TurnList({ rows, current, onPick, topic, onRename }: Props) {
   const [open, setOpen] = useState(false)
-  const [restoring, setRestoring] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
-  // The list closed: its card and its box are not there when it opens again.
-  if (!open && (restoring || renaming)) {
-    setRestoring(null)
-    setRenaming(false)
-  }
+  // The list closed: its box is not there when it opens again.
+  if (!open && renaming) setRenaming(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const recent = rows.slice(-RECENT).reverse()
@@ -192,24 +170,6 @@ export function TurnList({ rows, current, onPick, conversationId, topic, onRenam
     button.current?.focus()
   }
 
-  // (Not while it is queued or at work: it would race what it writes.)
-  const restore = (row: TurnRow) =>
-    conversationId &&
-    row.ended !== 'queued' &&
-    row.ended !== 'working' &&
-    (restoring === row.runId ? (
-      <UndoCard
-        path={`/conversations/${conversationId}/restore?before=${row.runId}`}
-        title={restoreTitle(row)}
-        confirm="Restore"
-        onClose={() => setRestoring(null)}
-      />
-    ) : (
-      <button type="button" className="link-btn recent-restore" onClick={() => setRestoring(row.runId)}>
-        Restore to before this
-      </button>
-    ))
-
   return (
     <div className="turns" ref={box} onKeyDown={onKeyDown}>
       <button
@@ -230,13 +190,7 @@ export function TurnList({ rows, current, onPick, conversationId, topic, onRenam
           {rows.length === 0 && <p className="muted turn-list-empty">No message yet.</p>}
           <ul className="turn-rows">
             {recent.map(row => (
-              <Row
-                key={row.runId}
-                row={row}
-                current={row.runId === current}
-                onPick={() => pick(row.runId)}
-                restore={restore(row)}
-              />
+              <Row key={row.runId} row={row} current={row.runId === current} onPick={() => pick(row.runId)} />
             ))}
           </ul>
           {older.length > 0 && (
@@ -244,13 +198,7 @@ export function TurnList({ rows, current, onPick, conversationId, topic, onRenam
               <h3 className="kicker">Older · waits for you</h3>
               <ul className="turn-rows">
                 {older.map(row => (
-                  <Row
-                    key={row.runId}
-                    row={row}
-                    current={row.runId === current}
-                    onPick={() => pick(row.runId)}
-                    restore={restore(row)}
-                  />
+                  <Row key={row.runId} row={row} current={row.runId === current} onPick={() => pick(row.runId)} />
                 ))}
               </ul>
             </section>

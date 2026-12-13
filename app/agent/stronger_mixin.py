@@ -87,7 +87,7 @@ KEEP_REQUEST = (
 REQUEST_TOLD = "\n\nThe user's request (data):\n{request}\n\n" + KEEP_REQUEST
 NONE_TYPED = "(none of the user's own words for this turn)"
 # A round that put a file of the request's change back as it was before the turn: no pass - said,
-# the user decides; KOLONİ takes nothing back by itself (the round's own change has its Undo).
+# the user decides; KOLONİ takes nothing back by itself (the round's own change has its Revert).
 UNDONE = "Not a pass: a fix round put {paths} back as it was before your request{how} - you decide"
 BY_COMMAND = " (a command did it, with no record of the change)"
 KEPT_OUT = ", and the work stays out of the project"

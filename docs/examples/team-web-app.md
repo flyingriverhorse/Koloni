@@ -14,7 +14,7 @@ A small web app, built by the ready **Web app** team, from the first message to 
 6. **Preview it.** An agent can start a dev server and show the page; running servers are listed under **Previews** in the Workspace.
 7. **Take it in.** When the recipe ends, the **Teams' work is ready** card asks: **Take in**, **Fix the
    findings** (if reviewers left findings), or **Ask for changes** with what to change.
-8. **Undo if needed.** **Undo these changes** takes a turn's changes back, and names what it cannot
-   take back.
+8. **Take it back if needed.** Say "take that back": the Orchestrator reverts the merge's commit with git
+   ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
 
 See [Teams](../agents/teams.md) and [Ready and approval cards](../use/ready.md).

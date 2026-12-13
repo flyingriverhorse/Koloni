@@ -1,6 +1,6 @@
 """The Orchestrator's `git` tool: the project's own repository through KOLONİ, one action a call -
-status, log, stage, unstage, commit, branch, fetch, pull, push, pull_request, stash, and a pull
-request's comments.
+status, log, stage, unstage, commit, revert, branch, fetch, pull, push, pull_request, stash, and a
+pull request's comments.
 
 Held as a command is. For each action that changes something KOLONİ writes the command line it
 stands for itself (`git add -- a.txt`, `git push origin feat/x`: never the model's words), and that
@@ -89,6 +89,7 @@ ACTIONS = (
     "stage",
     "unstage",
     "commit",
+    "revert",
     "branch",
     "fetch",
     "pull",
@@ -268,13 +269,17 @@ FILTER_NOW = "a filter is named for files here now: git may run it - call the ac
 
 def _filter_asks(root: Path, action: str, args: dict) -> list[str] | None:
     """The filter drivers an action may run as it writes the index - a commit, a stash set aside,
-    a new branch where the project stands (`git.filters_on_index`). A switch to a branch that
+    a new branch where the project stands (`git.filters_on_index`); a revert, those and what it
+    brings back or changes (`git.filters_on_revert`). A switch to a branch that
     is there, a stash brought back and a pull write files through the drivers their attributes
     name: where a `.gitattributes` in the folder is changed or new (an agent's), what it names
     for any file. None for an action not read so.
     shortcut: those three's files take attributes from the other tree or the remote too, which
     are not read - a committed `.gitattributes` (Git LFS's) asks nothing; read the incoming
     ones if that bites."""
+    if action == "revert":
+        full = git.may_revert(root, str(args.get("sha") or "").strip())
+        return git.filters_on_revert(root, full, every=_attributes_moved(root))
     if action == "commit" or (action == "branch" and args.get("new") is True):
         return git.filters_on_index(root)
     if action == "stash" and args.get("what") == "save":
@@ -535,6 +540,8 @@ class GitToolMixin:
             return self._git_staging(root, action, args)
         if action == "commit":
             return _filters_asked(root, action, args, self._git_commit(root, args))
+        if action == "revert":
+            return _filters_asked(root, action, args, self._git_revert(root, args))
         if action == "branch":
             return _filters_asked(root, action, args, self._git_branch(root, args))
         if action == "fetch":
@@ -637,6 +644,24 @@ class GitToolMixin:
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit
+
+    def _git_revert(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """Plan a revert of the commit `sha` (`git.revert`: one new commit that takes its changes
+        out, as the user, none of the repository's hooks). Refused by what `git.may_revert`
+        refuses, before anyone is asked and again as it is done. Its line goes as a command does:
+        at Full auto to the judge where it is on (not ordinary local git, as a commit is)."""
+        sha = args.get("sha")
+        if not isinstance(sha, str) or not sha.strip():
+            raise ToolError("sha: the commit to revert, as log shows it")
+        full = git.may_revert(root, sha.strip())
+
+        def revert() -> str:
+            made = git.revert(root, full, self.settings.runtime_root / "no-hooks")
+            return f"Reverted {full[:12]}: its revert is commit {made[:12]}."
+
+        return _line("git", "revert", "--no-edit", full[:12]), False, revert
 
     def _git_branch(
         self: "AgentRunner", root: Path, args: dict

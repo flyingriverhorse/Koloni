@@ -10,7 +10,6 @@ import time
 from dataclasses import replace
 
 from app.agent.words import LISTEN, STILL_AT_WORK
-from app.api import undo
 from app.db.models import Message, Run
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
@@ -456,7 +455,6 @@ def test_the_turns_request_stays_its_first_message(make_client, wait_run, projec
     wait_run(client, cid, run_id)
     runner = client.app.state.runner
     with runner._factory() as session:
-        assert undo._asked(session, run_id) == "go"
         first = session.scalar(
             Message.__table__.select()
             .with_only_columns(Message.content)

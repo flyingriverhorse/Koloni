@@ -256,11 +256,11 @@ test('once one is used, the other side’s rows are one closed row, and the pick
   expect(folded).toHaveTextContent('alpha.py')
   expect(container.querySelectorAll('details.tool-run')).toHaveLength(1) // the used side's rows stand as they were
   expect(screen.getByText(/beta\.py/)).toBeVisible()
-  await userEvent.click(screen.getByRole('button', { name: 'Undo these changes' }))
-  expect(screen.getByRole('region', { name: 'Undo these changes' })).toBeInTheDocument()
+  // (0.1.14: no Undo of the pick - git's revert takes work back)
+  expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
 })
 
-test('two sides of one provider go by their models; a pick that changed no files says its answer goes on, with nothing to undo', async () => {
+test('two sides of one provider go by their models; a pick that changed no files says its answer goes on', async () => {
   const ready: Compare = {
     id: 'k',
     conversation_id: 'c',

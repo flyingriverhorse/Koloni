@@ -102,25 +102,6 @@ def changed_since(change: FileChange, current: str | None) -> str | None:
     )
 
 
-def would_revert(changes: list[FileChange], ws_for) -> list[str | None]:
-    """Why each of some changes would not be reverted, if they were reverted in this order.
-    The list has one entry per change: None where it would be reverted. Each is judged as if
-    every change before it had been reverted. Nothing is written. `ws_for(path)` gives the
-    workspace that a path is in."""
-    files: dict[str, str | None] = {}
-    whys = []
-    for change in changes:
-        if change.path not in files:
-            files[change.path] = _current_sha(ws_for(change.path), change.path, change)
-        why = changed_since(change, files[change.path])
-        if why is None:  # what `revert_change` would leave
-            files[change.path] = sha256_text(
-                None if change.kind == "create" else change.before_content or ""
-            )
-        whys.append(why)
-    return whys
-
-
 def revert_change(session: Session, ws: Workspace, change: FileChange) -> None:
     """Put back what an applied change replaced, unless the file was edited since.
     ValueError for a change that is not applied; ChangeConflict when the file changed since."""

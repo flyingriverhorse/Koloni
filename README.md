@@ -82,7 +82,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   ends that command alone (a CLI's own: that CLI's turn), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded; a link to a project file in an answer opens it in the Workspace, with **Show in folder** and
-  **Open** for a document or a picture. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
+  **Open** for a document or a picture. Say "take that back" and the Orchestrator reverts the commit with git; Stop or Stop everything keeps half-done work behind a card.
   [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
 - **Source Control**: your repository in a bar at the right - what is staged and what is not, each
   file's diff wide in the Workspace, stage, commit as yourself, sync, fetch, pull and push, stashes, the
