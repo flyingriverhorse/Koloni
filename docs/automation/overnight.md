@@ -28,7 +28,16 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
   "fine" runs it. A push and a request that sends something off the machine wait on their card, and
   so do a delete and an install in an agent's own copy; the answer a report wakes works in the project
-  itself, where a delete or an install goes to the judge like any other line.
+  itself, where a delete or an install goes to the judge like any other line. A judge that cannot
+  answer - no model, an error, a timeout, or **no room** at its provider (a quota or a rate limit,
+  likely late at night) - gives the card: the work waits for you rather than going on unlooked-at.
+- **With the judge switched off** (Settings › When you're asked) Full auto runs everything the list
+  does not hold, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
+  the project, an edit of `AGENTS.md`. Leave it on when you leave work running
+  ([Known limits](../reference/known-limits.md#work-while-youre-away)).
+- A card holds only the agent that asked. In an answer a report wakes nobody is there to say yes, so
+  its card is closed at once - not run - and the Orchestrator is told it waits for you; it goes on with
+  the rest and says so. Ask for that line again in your next message.
 - A **push or a pull request** goes only where your own message asked for it by name, through the
   same measured check as when you are there; otherwise it waits on its card
   ([Permissions](../use/permissions.md)).
@@ -52,8 +61,12 @@ was refused. What it notes is under [Decided for you](../use/decisions.md).
   long - and **An unattended turn runs at most (hours)** - it is stopped after those hours however it
   goes, its work kept. An agent on a CLI has no idle clock of its own: the hours are its only clock.
   Neither stops an agent while a card of it waits for you. Empty hours: no ceiling.
+  Neither reaches an answer a report wakes nor an agent that answer waits for: those end as any
+  answer you are there for, bounded by the tokens per message - and a CLI agent the answer waits
+  for by its tokens and its provider alone.
 
-When a limit stops an agent its report says why; no new answer is woken for it.
+When a limit stops an agent its work is kept on a card and its report says why; no new answer is
+woken for it.
 
 ## Questions and approvals
 

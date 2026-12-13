@@ -4,6 +4,8 @@ import type { ConvState } from '../state/applyEvent'
 
 /** The text KOLONİ's card starts with where a chat's recipes meet (app/agent.py READY_FOR_YOU). */
 export const READY_FOR_YOU = 'Ready for you'
+/** How a question of a ☾ Away job (before 0.1.14) parked for the morning ended: that list is gone. */
+export const PARKED_ENDED = 'not answered: it waited for a ☾ Away morning - ask again in a new message'
 /** That card's title as shown (sample A): "Ready for you" is left to the panel; the card is still known by its prefix. */
 export const TEAMS_READY = "Teams' work is ready"
 /** KOLONİ's own Ready for you card: KOLONİ's (`leave`), and by its prefix - an agent's question that starts so is the agent's. */

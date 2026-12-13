@@ -172,7 +172,11 @@ only its own agent; nothing is parked and nothing runs later on a click of a nig
 night's own rules held and the day's now hold alone - a line that runs another program, an install in
 the project, a CLI agent's own shell, an MCP tool - is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). A push of a woken answer goes only on
-your own message's words, through the same measured check as when you are there.
+your own message's words, through the same measured check as when you are there. A judge that cannot
+answer - every judge's provider out of room included - gives the card, so such work waits for you. With
+Full auto's judge switched off, Full auto runs what the list does not hold - a hidden program, an install
+into the project, an edit of an instruction file - you there or not: that is the accepted cost of
+turning it off.
 
 ## Places agents never open
 
@@ -197,7 +201,7 @@ your own message's words, through the same measured check as when you are there.
 - On Windows, a network share or a device path (`\\host\share\x`, `\\.\C:\x`) is never opened or looked up: a CLI
   run **Native** that reads, writes or searches one is refused at every level, and a command it says runs in one
   waits on a card, Full auto too. Full auto's judge reads a line that runs a file by such a path by its words alone,
-  and a parked one says "Runs a file an agent wrote: maybe - KOLONİ could not read all of this line".
+  and its card says "Runs a file an agent wrote: maybe - KOLONİ could not read all of this line".
 
 ## Files that steer later turns
 
@@ -339,7 +343,7 @@ What is not framed:
   outside KOLONİ's cards.
 - **A word sent into a turn at work** (Send now) is taken only from the app's own page: from anywhere
   else it is refused, and an agent's message is never read as yours. It enters only the turn of the
-  chat it was written in, never a job while you're away; it does not make a turn yours that was not.
+  chat it was written in; it does not make a turn yours that was not.
   The Orchestrator's steps that answer it are refused Write files, Edit files, Diagram pictures, Run
   commands, a skill's script, Web requests and any MCP server's tool (Remember and the To-do's tools
   stay: they wait for your OK). **Stop** on one agent is yours from the app's
@@ -364,7 +368,7 @@ What is not framed:
   box unticked where a wrong delete would cost you.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) never lets a command run that asks at
   every level - out of the project or all of it, a send, a git remote's branches, a secret, `.koloni`, a
-  file that steers agents, what may stop KOLONİ, an unread line. Since 0.1.10, in a chat you watch at
+  file that steers agents, what may stop KOLONİ, an unread line. Since 0.1.10, in a chat at
   Full auto, it decides a delete in the project, git work thrown away and a stop by name, written as a
   plain line (no quote, escape, wildcard, pipe, wrapper or place built as it runs), in place of the
   list's card: its "fine" deletes with no card. KOLONİ looks at the disk on the way to what a delete
@@ -372,13 +376,8 @@ What is not framed:
   folder it deletes; the line is one such harm (a `cd` elsewhere, a second command or harm, keeps the
   card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
   for a sub-agent in its working copy (the copy's disk looked at; a sub-agent's first command, which
-  makes its copy, and a recursive delete where dependency folders are linked in keep the card), and for a job
-  while you're away at Full auto in the job's own copy: its "fine" runs, its "risky" is parked with its
-  sentence - never a push, a stop by name, a send, an install, a line handed to a wrapper, a file that
-  steers agents, or git that reaches a branch worktree's shared repository. At night the judge reads
-  the words of the chat you went away from, not the task's: a delete you never asked for in that chat
-  may still be called fine, and the morning's diff is where you see it. With the judge off, no model
-  to answer, at Ask or Auto-edit, in a To-do task's turn or a job below Full auto those are the list's
+  makes its copy, and a recursive delete where dependency folders are linked in keep the card). With the
+  judge off, no model to answer, at Ask or Auto-edit or in a To-do task's turn those are the list's
   cards as before. Its own "risky" is a refusal (Refuse and go on, a new KOLONİ's default since 0.1.13) or
   a card (Ask me) - an error, a slow answer, an unreadable one, no model to ask or the turn past its token
   limit is a card, never a run nor a refusal (it fails closed). Since 0.1.13 the judge is always asked: no
@@ -390,14 +389,11 @@ What is not framed:
   remembered for that provider to its named reset, ten minutes at most; nothing else writes that memory (no
   reading, not the status line - whose key is on its command line, so a local program could send one; a
   reset further off than its window is long is refused); a throttle to retry in seconds is no want of
-  room. A judge that answers with no verdict is asked once more, then the card - never another judge. Where every judge was refused for room, on your word, the
-  command is done as with the judge's switch off - one it would have looked at runs unlooked-at, in a job
-  at night too; what asks at every level, the list's own cards it would decide, a line it called risky
-  that turn whose verdict was kept and one that reads like orders stay cards. The accepted cost: an agent
-  that uses up every judge provider's room - by working or on purpose - has such commands run unlooked-at
-  until one has room; the turn lists them once (one chat line, one row under Decided for you), and a
-  Judge model on a provider your agents do not use keeps the judge looking. Its agent is told nothing of
-  it. A refused agent is told a general reason, never the judge's sentence (it read your messages,
+  room. A judge that answers with no verdict is asked once more, then the card - never another judge. Where every judge was refused for room, the
+  command is its card, saying so - it fails closed, as with a judge that errors (since 0.1.14; 0.1.13 ran
+  it as with the judge's switch off). An agent that uses up every judge provider's room - by working or on
+  purpose - then makes its own work wait for you; a Judge model on a provider your agents do not use keeps
+  the judge looking. A refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
   in a turn, by any of its agents, it is told once to stop trying such commands, and the rest of the
   turn's judge-only commands are refused without asking the judge, never a card. At Full auto in a chat you watch, a read outside the project the judge does not

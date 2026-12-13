@@ -10,10 +10,8 @@ import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
 
 from app.agent.not_done_mixin import NONE_PREFIX, identity
-from app.db.models import Message
 from app.judge import no_room, risk_judge
 from app.llm.model_cli import _first_line_room
 from app.llm.model_client import ModelUnavailable
@@ -157,32 +155,7 @@ def test_a_long_cli_complaint_is_classed_by_its_first_line_alone():
     assert no_room.refused_for_room(failed)[0] is True
 
 
-# --- 6: the chat's count at the turn's end; the user's word told apart ---------------------------
-
-
-def test_the_chats_count_is_taken_again_from_the_records_at_the_turns_end(
-    chained, wait_run, project_dir
-):
-    client, *_ = chained(
-        [cmd("python a.py", id="k1"), cmd("python b.py", id="k2"), text("done")],
-        {"Fast": [FULL]},
-        [Script([])] * 2,
-    )
-    _, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    runner = client.app.state.runner
-    with client.app.state.session_factory() as session:
-        (note,) = session.scalars(
-            select(Message).where(Message.run_id == run_id, Message.role == "koloni")
-        ).all()
-        note.blocks = {"unasked": {**note.blocks["unasked"], "count": 1}}  # (as a race left it)
-        session.commit()
-    runner._unasked_said(cid, run_id, [], coming=False)
-    with client.app.state.session_factory() as session:
-        (note,) = session.scalars(
-            select(Message).where(Message.run_id == run_id, Message.role == "koloni")
-        ).all()
-    assert note.blocks["unasked"]["count"] == 2 and "2 commands ran" in note.content
+# --- 6: the user's word told apart ---------------------------------------------------------------
 
 
 def test_the_users_word_on_each_line_is_told_apart_and_an_allowed_run_says_so(
@@ -315,7 +288,7 @@ def test_a_line_refused_at_the_cap_runs_once_on_its_allow(chained, wait_run, pro
 def test_a_refusal_for_room_then_no_verdict_from_the_next_judge_is_the_card(
     chained, wait_run, project_dir, monkeypatch, second
 ):
-    # (the border between the card and "as off": only every judge refused for room is "as off")
+    # (a refusal for room, then a judge that answers nothing: its card, as every refusal is)
     from tests.test_full_auto_judge import hang
 
     monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
@@ -365,27 +338,6 @@ def test_qoders_measured_words_on_its_first_line_are_a_refusal_for_room():
     failed = ModelUnavailable("Qoder exited with code 1: more lines")
     failed.failure = said_
     assert no_room.refused_for_room(failed)[0] is True
-
-
-def test_the_turns_end_is_never_held_by_its_line_of_unasked_commands(
-    chained, wait_run, project_dir, monkeypatch, caplog
-):
-    from app.agent.judge_room_mixin import JudgeRoomMixin
-
-    real = JudgeRoomMixin._unasked_said
-
-    def broken(self, cid, run_id, names, coming=True):
-        if not coming:
-            raise RuntimeError("the database is gone")
-        return real(self, cid, run_id, names, coming)
-
-    monkeypatch.setattr(JudgeRoomMixin, "_unasked_said", broken)
-    client, *_ = chained([cmd("python a.py"), text("done")], {"Fast": [FULL]}, [Script([])])
-    _, cid, run_id = go(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    run = next(one for one in snap["runs"] if one["id"] == run_id)
-    assert run["status"] == "completed", run
-    assert "not said anew" in caplog.text
 
 
 def test_allow_all_covers_the_lines_past_the_fifty_shown(chained, wait_run, project_dir):

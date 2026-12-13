@@ -136,6 +136,12 @@ def offered(question: Question) -> list[str]:
 TAKEN_IN = "its work was taken in"
 DISCARDED = "its work was discarded"
 WAITS_TAKE_IN = "its work waits for your Take in in its chat"
+# ...and in a ☾ Away job's chat (0.1.14: nothing of an old night runs - its kept work never lands
+# through a click here).
+OLD_JOB = (
+    "this was a ☾ Away job of an earlier version: its work is on its card or branch - take it in "
+    "there or ask in a new message"
+)
 
 
 def work(session: Session, question: Question) -> tuple[str | None, str | None]:
@@ -160,8 +166,17 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     shortcut: an agent's own card is its own copy's alone - an Orchestrator that works in the
     project, its sub-agents each in a copy of their own, has none: a fresh turn, none of theirs
     taken for its work; read the line down too if an Orchestrator's own card is seen to want one
-    of them."""
+    of them. In a ☾ Away job's chat, none: `OLD_JOB`."""
     turn = session.get_one(Run, question.run_id)
+    if session.scalar(
+        select(BacklogTask.id)
+        .where(
+            BacklogTask.conversation_id == turn.conversation_id,
+            BacklogTask.away_run_id.is_not(None),
+        )
+        .limit(1)
+    ):
+        return None, OLD_JOB
     agents = {
         one: (parent, (copy or {}).get("state"))
         for one, parent, copy in session.execute(

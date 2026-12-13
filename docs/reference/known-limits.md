@@ -278,11 +278,12 @@ messages.
       no answer in time or none it could read, its program changed while it looked - is never kept: a
       Run on its card runs it once, and its card has no box. With no model to ask at all, every command
       it would look at is such a card (it fails closed): pick a Judge model, or turn the judge off.
-    - Where every judge's provider refuses it for want of room (since 0.1.13), the commands only the
-      judge would look at run as with its switch off - unlooked-at - until one has room again, in a job
-      while you're away too. An agent can bring that about by using up that room, by working or on
-      purpose. The turn lists them once (one line in the chat, one row under Decided for you); a Judge
-      model on a provider your agents do not use keeps the judge looking.
+    - Where every judge's provider refuses it for want of room - a quota or a rate limit, likely late
+      at night - each command only the judge would look at is its card ("it has no room right now …
+      this waits for you"), as with a judge that errors or times out (since 0.1.14; in 0.1.13 such
+      commands ran as with its switch off). An agent can bring that about by using up that room, by
+      working or on purpose: work left running then waits for you rather than going on unlooked-at. A
+      Judge model on a provider your agents do not use keeps the judge looking.
     - What a kept program imports in turn is not looked at - not even a file in its folder that shadows
       a standard module (a `json.py` beside `x.py`): a changed import does not make `python x.py`
       another line.
@@ -422,28 +423,47 @@ a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 ## Leaving work running { #work-while-youre-away }
 
 Since 0.1.14 there is no away mode: work you leave running is held by the same rules as when you are
-there ([Leaving work running](../automation/overnight.md)). The night's own tightenings went with ☾ Away,
-and what each held is now held by the day's rules alone - pinned, by running each case, in
+there - the chat's permission level, the command gate, Full auto's judge
+([Leaving work running](../automation/overnight.md)). The night's own tightenings went with ☾ Away,
+and what each held is now held by those rules alone - pinned, by running each case, in
 `tests/test_unattended_rules.py`:
 
-- **A line that runs another program** (`bash -c …`, `python -c …`, `npx …`): at Full auto it goes to
-  the judge, and its "fine" runs it - for an agent working on after its answer and for an answer a
-  report wakes alike; the night always parked it. The judge reads the line, not what the program it
-  starts will do. A line of that kind that sends something off the machine in words the gate reads
-  (`bash -c 'curl -X POST …'`) is still a card; one that does it inside the program's own code
-  (`python -c "…urlopen(…)"`) is the judge's alone. Below Full auto every such line is a card.
+- **With Full auto's judge switched off** in Settings (your own choice), Full auto runs what the
+  command list does not hold - you there or not, nothing asks: a line that runs another program
+  (`bash -c …`, `python -c "…urlopen(…)"`, `node -e "fetch(…)"`, `npx …`, `curl … | sh`), an install
+  into the project (`npm install`, `pip install` in an answer a report wakes, which works in the
+  project itself) and an edit of an instruction file (`echo … >> AGENTS.md`, `CLAUDE.md`). What the
+  list holds stays a card: a push, a POST it reads (`curl -X POST`), KOLONİ's own files (`.koloni/`),
+  git's hooks, a delete or an install in an agent's copy.
+- **With the judge on**, each of those lines goes to it, and only its "fine" runs it - for an agent
+  working on after its answer and for an answer a report wakes alike; the night always parked them.
+  The judge reads the line, not what the program it starts will do: one that sends something off
+  the machine inside the program's own code (`python -c "…urlopen(…)"`) is the judge's alone, one in
+  words the gate reads (`bash -c 'curl -X POST …'`) is still a card. **With the judge on and out of
+  room** (every judge's provider refusing it), each is its card - it fails closed. Below Full auto every
+  such line is a card.
+- A card holds only the agent that asked: an agent working on after its answer waits on it. In an answer
+  a report wakes, the card is closed at once - nobody is there to say yes - and the Orchestrator is told
+  "Not run: … waits for the user - nobody is here to say yes to it now, and nothing was sent or changed.
+  Say in your answer what waits for them, and go on with what does not need it."; it goes on with the
+  rest, and you ask for the line again in your next message.
 - **An install**: in an agent's own copy it waits on its card at Full auto too; in the project
-  itself - an answer the report wakes works there, as any answer - `npm install` or `pip install` at
-  Full auto goes to the judge and runs on its "fine", into the project's own dependency folder.
+  itself - an answer the report wakes works there, as any answer - it is the judge's, as above.
 - **A CLI agent's own shell** (Claude Code's Bash is not held to its copy): at Full auto its line goes
   to the judge like any other and runs on its "fine" - one that writes outside the copy without naming
   a path (`cd ~ && …`) included; the night refused such an agent outright. Below Full auto it is a card.
+  A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
+  recorded as it reports it.
 - **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.
 - **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
-- A push and a POST wait on their card at every level, as when you are there.
+- **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
+  that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
+  neither clock - as any answer you are there for; a CLI agent that is waited for is bounded by its
+  tokens and its provider alone. An agent a limit stops keeps its work on a card, and its report says
+  why it stopped.
 
 ### Away on a branch
 

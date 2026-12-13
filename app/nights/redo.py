@@ -1,7 +1,7 @@
 """Change and redo: on a card the Orchestrator answered for the user, its agent finished since,
 the user's own answer in its place - and a going-on turn of its chat: on KOLONİ's message, never
-the user's; in the turn's kept copy, where one is kept. In an earlier night's job's chat too it
-is a plain turn of that chat (0.1.14: no night starts or goes on any more - never a job's). The
+the user's; in the turn's kept copy, where one is kept. Never in an earlier ☾ Away job's chat
+(0.1.14: nothing of an old night runs - `decisions.OLD_JOB`). The
 question and both answers are agents' and models' words: masked, cut, marked where they read like
 orders and quoted - data, never an instruction. Only from the app's own page
 (`app.api.questions`); not twice for one decision."""
