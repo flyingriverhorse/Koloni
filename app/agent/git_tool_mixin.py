@@ -269,14 +269,18 @@ FILTER_NOW = "a filter is named for files here now: git may run it - call the ac
 
 def _filter_asks(root: Path, action: str, args: dict) -> list[str] | None:
     """The filter drivers an action may run as it writes the index - a commit, a stash set aside,
-    a new branch where the project stands (`git.filters_on_index`). A switch to a branch that
+    a new branch where the project stands (`git.filters_on_index`); a revert, those and what it
+    brings back or changes (`git.filters_on_revert`). A switch to a branch that
     is there, a stash brought back and a pull write files through the drivers their attributes
     name: where a `.gitattributes` in the folder is changed or new (an agent's), what it names
     for any file. None for an action not read so.
     shortcut: those three's files take attributes from the other tree or the remote too, which
     are not read - a committed `.gitattributes` (Git LFS's) asks nothing; read the incoming
     ones if that bites."""
-    if action in ("commit", "revert") or (action == "branch" and args.get("new") is True):
+    if action == "revert":
+        full = git.may_revert(root, str(args.get("sha") or "").strip())
+        return git.filters_on_revert(root, full, every=_attributes_moved(root))
+    if action == "commit" or (action == "branch" and args.get("new") is True):
         return git.filters_on_index(root)
     if action == "stash" and args.get("what") == "save":
         return git.filters_on_index(root, untracked=args.get("untracked") is True)

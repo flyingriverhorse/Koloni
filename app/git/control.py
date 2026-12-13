@@ -823,8 +823,9 @@ def may_revert(project: Path, sha: str) -> str:
     """The full id of the commit `sha` names, where `revert` would make one revert commit of it;
     else Refused, saying why: a merge, a rebase, a revert or the like under way, no identity, a
     sha that is no commit of HEAD's history (only hex: never an option, never `HEAD~1`), a merge
-    commit, something staged, or the user's uncommitted work in a file it touches - changed, or
-    any file (new, ignored) standing where git does not track one. Read only."""
+    commit, something staged, or the user's uncommitted work in a file it touches - changed, any
+    file (new, ignored) standing where git does not track one, or a folder above it that is no
+    plain folder git does not track (a file, a link, a junction: `_in_the_way`). Read only."""
     git, folder = core.repository(project)
     if under_way := core._under_way(folder):
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
@@ -832,7 +833,7 @@ def may_revert(project: Path, sha: str) -> str:
         raise core.Refused(core.NO_IDENTITY)
     code, out, _said = (
         core._in(project, git, "rev-parse", "--verify", "-q", f"{sha}^{{commit}}")
-        if _HEX.fullmatch(sha)
+        if core._HEX.fullmatch(sha)
         else (1, b"", b"")
     )
     full = out.decode("ascii", "replace").strip()
@@ -840,29 +841,50 @@ def may_revert(project: Path, sha: str) -> str:
         code != 0
         or core._in(project, git, *core.NO_GRAPH, "merge-base", "--is-ancestor", full, "HEAD")[0]
     ):
-        raise core.Refused(NOT_IN_HISTORY.format(sha=sha[:64] or "''"))
+        raise core.Refused(core.NOT_IN_HISTORY.format(sha=sha[:64] or "''"))
     if len(core._in(project, git, "rev-list", "--parents", "-n", "1", full)[1].split()) > 2:
-        raise core.Refused(A_MERGE_COMMIT)
+        raise core.Refused(core.A_MERGE_COMMIT)
     seen = core.state(project)
-    if seen is None:
+    touched = core._reverted(project, git, full)
+    if seen is None or touched is None:
         raise core.Refused(core.NO_ANSWER_HERE)
     if seen["staged"]:
-        raise core.Refused(STAGED_FIRST)
-    words = ("diff-tree", "--root", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z")
-    touched = core._in(project, git, *words, full)[1].decode("utf-8", "surrogateescape")
-    touched = touched.split("\0")[:-1]
-    # (the index is HEAD's here: nothing is staged)
-    listed = core._in(project, git, "ls-files", "-z")[1].decode("utf-8", "surrogateescape")
-    tracked = set(listed.split("\0"))
+        raise core.Refused(core.STAGED_FIRST)
     changed = {one["path"] for name in ("changed", "conflicted") for one in seen[name]}
-    yours = [
-        path
-        for path in touched
-        if path in changed or path not in tracked and os.path.lexists(project / path)
-    ]
-    if yours:
-        raise core.Refused(YOURS_IN_IT.format(files=", ".join(yours)[:300]))
+    way = core._in_the_way(project, git, touched)
+    if yours := [path for path in touched if path in changed or path in way]:
+        raise core.Refused(core.YOURS_IN_IT.format(files=", ".join(yours)[:300]))
     return full
+
+
+def _reverted(project: Path, git: str, sha: str) -> list[str] | None:
+    """The paths the commit `sha` (a full id) touches - those its revert brings back, changes or
+    takes out. None where git does not answer."""
+    words = ("diff-tree", "--root", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z")
+    code, out, _said = core._in(project, git, *core.UNASKED, *words, sha, **core.UNASKED_ENV)
+    return out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else None
+
+
+def filters_on_revert(project: Path, sha: str, every: bool = False) -> list[str]:
+    """`filters_on_index`, and the drivers the attributes name for a path the revert of `sha` (a
+    full id) brings back or changes - every driver with a program where the commit touches a
+    `.gitattributes` (`check-attr` reads them as they are, not as the revert leaves them), where
+    `every` (a `.gitattributes` changed in the folder: git's checkout reads the index's), or where
+    git does not answer. Read only, no driver run."""
+    git, _folder = core.repository(project)
+    drivers = core._drivers(project, git, core.SHORT_SECONDS, "clean|process|smudge")
+    if not drivers:
+        return []
+    touched = core._reverted(project, git, sha)
+    named = (
+        core._filtered(project, git, touched)
+        if touched is not None and len(touched) <= core.FILTERS_LOOKED and not every
+        else None
+    )
+    if named is None or any(path.rpartition("/")[2] == ".gitattributes" for path in named):
+        return sorted(drivers)
+    found = drivers.intersection(named.values()).union(core.filters_on_index(project))
+    return sorted(found)
 
 
 def revert(project: Path, sha: str, no_hooks: Path) -> str:
@@ -902,7 +924,7 @@ def revert(project: Path, sha: str, no_hooks: Path) -> str:
         clashed = core._in(project, git, *words, seconds=core.SHORT_SECONDS, **off)[1]
         aborted = core._in(project, git, *own, "revert", "--abort", seconds=seconds, **more)
     names = clashed.decode("utf-8", "surrogateescape").split("\0")[:-1]
-    said = NOT_CLEAN.format(files=", ".join(names)[:300] or "its changes are no longer there")
+    said = core.NOT_CLEAN.format(files=", ".join(names)[:300] or "its changes are no longer there")
     if aborted[0] != 0:  # (said plainly: the revert is still under way)
-        said += f"; and git revert --abort failed, the revert is still under way: {THE_ABORT}"
+        said += f"; and git revert --abort failed, the revert is still under way: {core.THE_ABORT}"
     raise core.Refused(said)

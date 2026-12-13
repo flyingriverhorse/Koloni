@@ -467,6 +467,7 @@ def _said_or_refused(project: Path, git: str, stdin: bytes | None, *args: str) -
 
 # The rest of the package, by its own names here too (after the above: each module reads this one).
 from app.git.control import (  # noqa: E402, F401
+    _HEX,
     _NOT_IN_A_NAME,
     A_MERGE,
     A_MERGE_COMMIT,
@@ -495,6 +496,7 @@ from app.git.control import (  # noqa: E402, F401
     PENDING,
     STAGED_FIRST,
     STASH_COUNTED,
+    THE_ABORT,
     YOURS_IN_IT,
     Discarded,
     _as_read,
@@ -515,6 +517,7 @@ from app.git.control import (  # noqa: E402, F401
     _raw_staged,
     _rel,
     _restored,
+    _reverted,
     _settled,
     _sha,
     _thrown,
@@ -522,6 +525,7 @@ from app.git.control import (  # noqa: E402, F401
     commit_own,
     discard,
     filters_on_index,
+    filters_on_revert,
     identity,
     left_after,
     may_revert,

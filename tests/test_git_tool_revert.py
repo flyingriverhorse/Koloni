@@ -5,7 +5,9 @@ where the user's uncommitted work is in a file the commit touches. One that does
 taken back with `git revert --abort` - only a revert KOLONİ itself started in that call. Its gate is
 the commit's. Real git in a temporary repository; no model."""
 
+import os
 import subprocess
+import sys
 
 import pytest
 
@@ -13,6 +15,7 @@ from app import git
 from app.checked import ledger
 from app.git import control
 from tests.test_agent_writes import wait_status
+from tests.test_branch_snapshot_review import junction
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_tool import acts, commands, told
@@ -158,6 +161,63 @@ def test_the_user_s_uncommitted_work_in_a_touched_file_refuses_the_revert(repo, 
     assert head(repo) == before and path.read_bytes() == mine
 
 
+def removed_in_a_folder(repo, folder):  # noqa: F811
+    """A commit that adds `folder`/x.txt, then the commit that removes it - the one to revert -,
+    `folder` then kept out by the repository's exclude (as a link is: no trailing slash)."""
+    (repo / folder).mkdir()
+    made(repo, f"{folder}/x.txt", "git's\n", f"add {folder}/x.txt")
+    run(repo, "rm", "-q", "-r", folder)
+    run(repo, "commit", "-q", "-m", f"remove {folder}")
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text(f"{folder}\n")
+    return head(repo)
+
+
+def refused_untouched(repo, tmp_path, monkeypatch, sha, path):  # noqa: F811
+    """The revert of `sha` refused for `path` before git's revert ran, HEAD as it was."""
+    before, ran = head(repo), []
+    real = git._in
+    monkeypatch.setattr(
+        git, "_in", lambda *a, **k: (ran.append(a) if "revert" in a else None) or real(*a, **k)
+    )
+    with pytest.raises(git.Refused) as refused:
+        git.revert(repo, sha, tmp_path / "no-hooks")
+    assert str(refused.value) == control.YOURS_IN_IT.format(files=path)
+    assert ran == [] and head(repo) == before
+
+
+def test_an_ignored_file_where_the_revert_needs_a_folder_refuses_it(repo, tmp_path, monkeypatch):  # noqa: F811
+    sha = removed_in_a_folder(repo, "d")
+    (repo / "d").write_bytes(b"mine, \r\nnot git's")
+    refused_untouched(repo, tmp_path, monkeypatch, sha, "d/x.txt")
+    assert (repo / "d").is_file() and (repo / "d").read_bytes() == b"mine, \r\nnot git's"
+
+
+def test_an_ignored_link_where_the_revert_needs_a_folder_refuses_it(repo, tmp_path, monkeypatch):  # noqa: F811
+    sha = removed_in_a_folder(repo, "nm")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "theirs.txt").write_bytes(b"outside")
+    if (
+        sys.platform == "win32"
+    ):  # (a symlink needs a privilege there: a junction, as an install makes)
+        junction(repo / "nm", outside)
+    else:
+        os.symlink(outside, repo / "nm", target_is_directory=True)
+    refused_untouched(repo, tmp_path, monkeypatch, sha, "nm/x.txt")
+    assert sorted(os.listdir(outside)) == ["theirs.txt"]
+    assert (outside / "theirs.txt").read_bytes() == b"outside"
+
+
+def test_a_revert_brings_a_file_back_into_a_real_folder(repo, tmp_path):  # noqa: F811
+    sha = removed_in_a_folder(repo, "d")
+    (repo / "d").mkdir()
+    (repo / "d" / "mine.txt").write_bytes(b"mine")
+    git.revert(repo, sha, tmp_path / "no-hooks")
+    assert (repo / "d" / "x.txt").read_text() == "git's\n"
+    assert (repo / "d" / "mine.txt").read_bytes() == b"mine"
+
+
 def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F811
     run(repo, "switch", "-q", "-c", "side")
     made(repo, "side.txt", "side\n", "on side")
@@ -213,6 +273,52 @@ def test_a_revert_where_a_filter_is_attached_is_a_card_at_full_auto(make_client,
     assert [one["status"] for one in snap["commands"]] == ["proposed"]
     assert "filter mark" in why_asked(snap, snap["commands"][-1])
     assert not (repo / "filter-ran.txt").exists()
+
+
+def filtered_then(repo, how):  # noqa: F811
+    """A filter of the user's (clean and smudge, each leaving a mark), `*.dat` named for it, and
+    the commit to revert: one that removed the only x.dat ("gone"), x.dat and the attributes
+    ("both gone"), x.dat with the attributes' line taken out in the folder since ("folder"), or
+    one that touches only c.txt while x.dat stays ("other")."""
+    for key in ("clean", "smudge"):
+        run(repo, "config", "--global", f"filter.mark.{key}", f"echo {key} >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "x.dat").write_text("x\n")
+    run(repo, "add", "x.dat", ".gitattributes")
+    run(repo, "commit", "-q", "-m", "x")
+    if how == "other":
+        sha = made(repo, "c.txt", "c\n", "Add c")
+        run(repo, "rm", "-q", "x.dat")  # (no file of the index the filter is named for)
+        run(repo, "commit", "-q", "-m", "x goes")
+    else:
+        run(repo, "rm", "-q", "x.dat", *([".gitattributes"] if how == "both gone" else []))
+        run(repo, "commit", "-q", "-m", "x goes")
+        sha = head(repo)
+    if how == "folder":
+        (repo / ".gitattributes").write_text("# nothing named here now\n")
+    (repo / "filter-ran.txt").unlink(missing_ok=True)
+    return sha
+
+
+@pytest.mark.parametrize("how", ["gone", "both gone", "folder", "other"])
+def test_a_revert_asks_for_a_filter_of_what_it_brings_back(repo, how):  # noqa: F811
+    from app.agent.git_tool_mixin import _filter_asks
+
+    sha = filtered_then(repo, how)
+    assert _filter_asks(repo, "revert", {"sha": sha[:7]}) == ([] if how == "other" else ["mark"])
+    assert not (repo / "filter-ran.txt").exists()
+
+
+@pytest.mark.parametrize("how", ["gone", "both gone"])
+def test_a_revert_that_brings_back_a_filtered_file_is_a_card_at_full_auto(make_client, repo, how):  # noqa: F811
+    from tests.test_full_auto_harm import why_asked
+
+    sha = filtered_then(repo, how)
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "revert", "sha": sha}))
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [one["status"] for one in snap["commands"]] == ["proposed"]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "x.dat").exists() and not (repo / "filter-ran.txt").exists()
 
 
 def test_a_revert_refused_before_anyone_is_asked_makes_no_card(make_client, wait_run, repo):  # noqa: F811
