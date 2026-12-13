@@ -16,9 +16,9 @@ from app.checked import ledger
 from app.db.models import Command, ConversationTeam, Run, ToolCall
 from app.teams import candidates, evolve
 from app.teams.candidates import Change, Ran
-from tests.test_candidates_chat import OWN, sent, ways
-from tests.test_candidates_kept_record import FILL, GO_ON, world
-from tests.test_candidates_led_scenarios import WISH, card, plain
+from tests.test_candidates_chat import OWN
+from tests.test_candidates_kept_record import FILL
+from tests.test_candidates_led_scenarios import card
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -676,78 +676,6 @@ def test_three_candidates_tests_run_one_after_another(make_client, wait_run, pro
     assert len(lines_run(client)) == 3
     said = log.read_text(encoding="utf-8").split()
     assert said[:6] == ["start", "end"] * 3 and said == ["start", "end"] * (len(said) // 2), said
-
-
-def wish_scores(client, run_id):
-    """A message's candidates' records on the row they ran on, by name: the chat's row (led), or
-    the turn's own Candidates row on its entry."""
-    from app.teams import candidates_chat
-
-    runner = client.app.state.runner
-    with runner._factory() as session:
-        run = session.get_one(Run, run_id)
-        one = candidates_chat.wish_of(run) or {}
-        states = [one.get("live") or one.get("state") or {}] + [
-            state for state in session.scalars(select(ConversationTeam.state)) if state
-        ]
-        cid = run.conversation_id
-    names = {a["id"]: a["name"] for a in client.get(f"/api/conversations/{cid}").json()["agents"]}
-    return {
-        names[agent]: kept.get("evidence")
-        for state in states
-        for agent, kept in (state.get("scores") or {}).items()
-        if agent in names
-    }
-
-
-@pytest.mark.parametrize("which", ["led", "synthetic"])
-def test_candidates_a_message_asked_for_get_the_same_evidence(
-    make_client, wait_run, project_dir, which
-):
-    from tests.test_candidates_kept_record import setup
-
-    two = [step(plain("Web app lead" if which == "led" else "Coder", "l2")), GO_ON]
-    client, _model, _lead, _web = setup(make_client, [step(ways(2, id="o1"))], two)
-    project(client, project_dir, test=check_py(project_dir))
-    cid = world(client, project_dir, which)
-    first = sent(client, cid, "/candidates build it", WISH)
-    pick, _met = through_cards(client, cid)
-    assert pick["question"].count("tests passed: 1; 1 file, +1 −2") == 2, pick["question"]
-    assert {one["tests"] for one in wish_scores(client, first).values()} == {"passed"}
-    answer(client, pick, "Stop")
-    until(
-        client,
-        cid,
-        lambda s: next(r for r in s["runs"] if r["id"] == first)["status"] != "running",
-        60,
-    )
-
-
-@pytest.mark.parametrize("which", ["led", "synthetic"])
-def test_the_evidence_outlives_a_restart_at_the_pick(settings_env, project_dir, which):
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-    from tests.test_candidates_kept_record import coder
-
-    first_steps = {
-        "Lead": [step(ways(2, id="o1")), *FILL],
-        "Web app lead": [step(plain("Coder", "c")), *FILL],
-        **coder("Coder", 5),
-        **coder("Coder 2", 30),
-    }
-    app_ = create_app(load_settings(settings_env), model=ScriptedModel(first_steps))
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        project(client, project_dir, test=check_py(project_dir))
-        cid = world(client, project_dir, which)
-        first = sent(client, cid, "/candidates build it", WISH)
-        through_cards(client, cid)  # (KOLONİ stops while it waits at the pick)
-        before = wish_scores(client, first)
-    assert {one["tests"] for one in before.values()} == {"passed"}
-    app_ = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": FILL}))
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        assert wish_scores(client, first) == before
 
 
 def test_a_test_line_that_needs_the_web_is_not_run_while_the_web_is_off(

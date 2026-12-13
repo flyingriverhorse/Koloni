@@ -69,8 +69,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Candidates (from the chat)**
 : `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
-  Orchestrator picks a role and has 2 to 5 of it try the task, each in its own working copy; the best that
-  passes KOLONİ's gate goes on. A number you type is kept. With Plan first on, each writes a plan and
+  Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
+  measures each and tells its order, and the Orchestrator takes in the one it judges best. A number you type is kept. With Plan first on, each writes a plan and
   you pick one. See [Candidates from the chat](../use/candidates.md).
 
 **Compare**
@@ -115,8 +115,7 @@ KOLONİ's own words, as they appear on screen.
   with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
   each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
   **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
-  the Fast tier's first. It also scores an Evolve with no measure command, and reads the plans of
-  `/candidates` with Plan first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
+  the Fast tier's first. It also scores an Evolve with no measure command. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
   and [Roles](../agents/roles.md#the-roles).
 
 **Journal**

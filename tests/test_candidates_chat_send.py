@@ -1,15 +1,20 @@
 """A message's wish for candidates at send (`post_message`): it fans out agent runs, so it is taken
 only from the app's own page, never read from the message's text, and refused - before anything is
-written - where it cannot run. The turn holds it (`Run.teams`); it is no plan turn (with Plan
-first on, its candidates write the plans: `candidates_plans`)."""
+written - where it cannot run. The runner holds it (`chat_candidates`), never the message's words;
+with Plan first on, `/candidates` is a plan turn whose candidates write the plans
+(`candidates_plans`)."""
 
 from sqlalchemy import func, select
 
+from app.agent import chat_candidates
 from app.db.models import Message, Role, Run
-from app.teams import candidates_chat
 from tests.keyed import NO_ORIGIN
 from tests.test_candidates_chat import OWN, chat, held, send, sent
+from tests.test_chat_candidates import chat as git_chat
+from tests.test_chat_candidates import said
 from tests.test_chat_flow import text
+from tests.test_outlive_scenarios import until_true
+from tests.test_take_in_scenarios import needs_git
 
 WISH = {"kind": "candidates", "most": None}
 
@@ -44,22 +49,23 @@ def test_refused_without_a_folder_with_now_or_an_orchestrator_that_opens_no_agen
     no_folder = send(client, plain, wish=WISH)
     assert (no_folder.status_code, no_folder.json()["detail"]) == (
         422,
-        candidates_chat.NEEDS_A_FOLDER,
+        chat_candidates.NEEDS_A_FOLDER,
     )
     now = send(client, cid, wish=WISH, now=True)
-    assert (now.status_code, now.json()["detail"]) == (422, candidates_chat.NOT_NOW)
+    assert (now.status_code, now.json()["detail"]) == (422, chat_candidates.NOT_NOW)
     with client.app.state.runner._factory() as session:
         lead = session.scalars(select(Role).where(Role.name == "Lead")).one()
         lead.tools = [tool for tool in lead.tools if tool != "spawn_agent"]
         session.commit()
     no_spawn = send(client, cid, wish=WISH)
-    assert (no_spawn.status_code, no_spawn.json()["detail"]) == (422, candidates_chat.NO_SPAWN)
+    assert (no_spawn.status_code, no_spawn.json()["detail"]) == (422, chat_candidates.NO_SPAWN)
     assert counted(client) == before
 
 
+@needs_git
 def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [text("done")] * 6})
-    cid = chat(client, project_dir)
+    cid = git_chat(client, project_dir)
     above = send(client, cid, wish={"kind": "candidates", "most": 4})
     assert (above.status_code, above.json()["detail"]) == (
         422,
@@ -74,21 +80,20 @@ def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_ru
     )
     run_id = sent(client, cid, wish={"kind": "candidates", "most": 4})
     wait_run(client, cid, run_id)
-    assert held(client, run_id)["wish"] == {"kind": "candidates", "most": 4}
+    # (Taken: its answer opened none of them, and the chat says so - as the turn is let go.)
+    until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid), 10)
 
 
-def test_the_turn_holds_the_wish_and_the_page_sees_it_waiting(make_client, wait_run, project_dir):
+@needs_git
+def test_the_wish_is_no_row_and_no_word_of_the_message(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [text("done")] * 3})
-    cid = chat(client, project_dir)
+    cid = git_chat(client, project_dir)
     posted = send(client, cid, "/evolve make it fast", {"kind": "evolve", "most": 2})
     assert posted.status_code == 201, posted.text
     run = posted.json()["run"]
-    (entry,) = run["teams"]
-    assert entry["team_id"] == candidates_chat.CANDIDATES_TEAM
-    assert (entry["state"]["status"], entry["state"]["team"]) == ("waiting", "Evolve")
-    assert "wish" not in entry  # (the page is given what it draws: `ChatTeamOut`)
+    assert not run["teams"]  # (ordinary agents: no Candidates entry on the turn)
     wait_run(client, cid, run["id"])
-    assert held(client, run["id"])["wish"] == {"kind": "evolve", "most": 2}
+    assert held(client, run["id"]) is None
     # The message reads as typed: nothing of the wish is put in its words.
     snap = client.get(f"/api/conversations/{cid}").json()
     assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == [
@@ -96,16 +101,19 @@ def test_the_turn_holds_the_wish_and_the_page_sees_it_waiting(make_client, wait_
     ]
 
 
-def test_a_plan_first_chat_has_its_candidates_write_plans_in_no_plan_turn(
+def test_a_plan_first_chat_has_its_candidates_write_plans_in_a_plan_turn(
     make_client, wait_run, project_dir
 ):
     client, _model = make_client({"Lead": [text("done")] * 3})
     cid = chat(client, project_dir, plan_first=True)
     posted = send(client, cid, wish=WISH)
     assert posted.status_code == 201, posted.text
-    # (Its Orchestrator opens them: no plan turn - their plans are the user's look, 0.1.12.)
-    assert posted.json()["run"]["plan_turn"] is False
-    assert held(client, posted.json()["run"]["id"])["plans"] is True
+    # (0.2.0: a plan turn as any message's there; no entry on its Run)
+    assert posted.json()["run"]["plan_turn"] is True
+    assert held(client, posted.json()["run"]["id"]) is None
+    evolve = send(client, cid, wish={"kind": "evolve", "most": None})
+    # (/evolve is measured, never planned: it still needs a repository)
+    assert evolve.status_code == 422 and chat_candidates.NO_GIT in evolve.text, evolve.text
     plain = send(client, cid, "plan this")
     assert plain.json()["run"]["plan_turn"] is True  # (a message with no wish is, as ever)
 
