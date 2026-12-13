@@ -110,15 +110,14 @@ test('After a change saves after_change', async () => {
   ).toEqual(['Test and review', 'Tests only', 'Nothing'])
   // (One line, live: what it runs now, when the Reviewer reads, the Fix rounds.)
   expect(box).toHaveAccessibleDescription(
-    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s or a plan’s turn, a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). Failing work goes back up to 2 times, then to a stronger model.',
+    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s or a plan’s turn, a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). In a recipe’s or a plan’s turn failing work goes back up to 2 times.',
   )
   await userEvent.selectOptions(box, 'tests')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ after_change: 'tests' })
 })
 
-test('S11: Then a stronger model is on, and saves off', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
+test('0.1.14: Then a stronger model is gone - When the work is done has no such box', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
       (path === '/compaction'
@@ -129,16 +128,10 @@ test('S11: Then a stronger model is on, and saves off', async () => {
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  renderApp(onSave, { fix_rounds: 2 })
+  renderApp(vi.fn(), { fix_rounds: 2 })
   await choose(/^When the work is done/)
-  const box = screen.getByRole('checkbox', { name: /Then a stronger model/ })
-  expect(box).toBeChecked()
-  await userEvent.click(box)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    expect.stringMatching(/Failing work goes back up to 2 times\.$/),
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ stronger_model: false })
+  expect(screen.getByLabelText('Fix rounds')).toHaveValue('2')
+  expect(screen.queryByRole('checkbox', { name: /stronger model/ })).toBeNull()
 })
 
 test('the old Finish only when the tests pass switch is gone', async () => {
@@ -577,7 +570,7 @@ test('k-canli-016: Fix rounds Until it passes - Settings’ null - is chosen and
   expect(screen.getByLabelText('Fix rounds')).toHaveValue('until')
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     expect.stringMatching(
-      /Failing work goes back until it passes, while each round makes progress, then to a stronger model\.$/,
+      /In a recipe’s or a plan’s turn failing work goes back until it passes, while each round makes progress\.$/,
     ),
   )
   unmount()
