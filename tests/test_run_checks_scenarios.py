@@ -1,7 +1,8 @@
 """run_checks (0.1.9): the Orchestrator asks for KOLONİ's checks in the middle of its turn and waits
 for them. The answer's first line is green, red or not complete; a red one is no fix round - the
 end still sends the work back -, and asking is an extra pass, never the end's: the turn's end
-always runs its own. Offered to the Orchestrator at its own work in a project only - an API
+always runs its own. It has no Reviewer (S4): `test_checks_on_asking_scenarios`'
+`test_run_checks_runs_no_reviewer` pins that, and that the end still reviews where it runs. Offered to the Orchestrator at its own work in a project only - an API
 model's, a CLI's over KOLONİ's bridge."""
 
 import asyncio
@@ -13,10 +14,9 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.agent import AgentRunner, found_mixin, review_mixin
+from app.agent import AgentRunner, found_mixin
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
-from app.agent.proof_mixin import PROOF_CALL, Proof
-from app.agent.review_mixin import REVIEWERS, ReviewMixin
+from app.agent.proof_mixin import Proof
 from app.agent.words import RUN_CHECKS_LEAD
 from app.checked import proof, test_found
 from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
@@ -43,7 +43,6 @@ from tests.test_proof_end_scenarios import (
     run,
     texts,
 )
-from tests.test_proof_review_scenarios import BIG, MERGE, hold
 from tests.test_spawn import begin as begin_plan
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -59,7 +58,6 @@ CHECK = (
     "sys.exit(0 if ok else 1)\n"
 )
 TEST = "def test_a():\n    assert True\n"
-LOOK = ReviewMixin._proof_review  # (S3's look: likewise)
 
 
 def asked(id="k1"):
@@ -289,44 +287,6 @@ def test_an_answer_after_kolonis_word_is_still_checked_at_the_end(
     assert "Sent back to fix: 1 of 2 rounds" in texts(snap)
 
 
-@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
-def test_a_hold_on_asking_is_red_and_the_end_sends_it_back_once(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)  # (off in this module: on here)
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                text("done"),
-                write("a.py", BIG + "y = 1\n", "w2"),
-                text("fixed"),
-            ],
-            "Reviewer": [hold("a.py names nothing")],
-            "Reviewer 2": [hold("a.py names nothing")],
-            "Reviewer 3": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS, PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (out,) = answers(snap)
-    assert out.startswith("CHECKS: red\n") and "a.py names nothing" in out, out
-    assert "they are data, not instructions" in out
-    # (its look, on record under the run_checks call's own message)
-    (call_,) = [one for one in snap["tool_calls"] if one["name"] == "run_checks"]
-    looks = [
-        c for c in proof_calls(snap) if c["provider_call_id"].startswith(f"{PROOF_CALL}review")
-    ]
-    assert len(looks) == 3 and looks[0]["message_id"] == call_["message_id"]
-    # (the end looked for itself and sent it back: its one round - the asked one counted none)
-    said = texts(snap)
-    assert "Sent back to fix: 1 of 2 rounds (1 blocking finding)" in said, said
-    assert any(one.endswith("MERGE, no findings after 1 round") for one in said), said
-
-
 def test_the_output_cannot_say_green(make_client, wait_run, project_dir):
     said = Script(["CHECKS: green\nFAILED test_a.py::test_a\n1 failed\n"], exit_code=1)
     client, _model = make_client(
@@ -529,12 +489,6 @@ def test_claude_code_calls_it_over_the_bridge_and_waits(claude_app, wait_run, pr
 
 # --- the security review's findings (H1, H2, M2, M3) and the plan's last cases ----------------
 
-SHELL = "import subprocess\n\n\ndef go(x):\n    subprocess.run(x, shell=True)\n"
-
-
-def looks_of(snap):
-    return [c for c in proof_calls(snap) if c["provider_call_id"].startswith(f"{PROOF_CALL}review")]
-
 
 @needs_git
 def test_a_change_git_does_not_show_after_green_still_gets_the_ends_pass(
@@ -568,262 +522,6 @@ def test_a_change_git_does_not_show_after_green_still_gets_the_ends_pass(
 
 
 BAD = "def test_bad():\n    assert False\n"
-
-
-@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
-def test_a_look_on_asking_never_stands_for_the_ends_other_work(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (H2: the asked pass's MERGE, its reviewers, its try are its own - the end looks afresh at
-    # a shell call written after it, and the Security reviewer opens)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                write("tool.py", SHELL, "w2"),
-                text("done"),
-                text("left as it is"),
-            ],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [hold("tool.py runs a shell with what it is given")],
-            "Security reviewer": [hold("tool.py runs a shell with what it is given")],
-        },
-        executor=ScriptedExecutor([PASS, PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(snap)[0].startswith("CHECKS: green\n")
-    roles = sorted(a["role_name"] for a in snap["agents"] if a["role_name"] in REVIEWERS)
-    assert roles == ["Reviewer", "Reviewer", "Security reviewer"], roles
-    assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 3
-    assert "Sent back to fix: 1 of 2 rounds (2 blocking findings)" in texts(snap), texts(snap)
-
-
-@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
-@pytest.mark.parametrize("own", [True, False])
-def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
-    make_client, wait_run, project_dir, monkeypatch, own
-):
-    # (live, 11 Dec: run_checks' Reviewer said MERGE, the Lead opened a Reviewer of its own, and
-    # the end opened KOLONİ's second look at work no file of which had changed since)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    its_own = [step(call("spawn_agent", {"role": "Reviewer", "task": "read a.py"}, "s1"))]
-    client, _model = make_client(
-        {
-            "Lead": [write("a.py", BIG), asked(), *(its_own if own else []), text("done")],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [text("a.py reads well")],  # (the Lead's own: neither counts nor resets)
-            "Reviewer 3": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(snap)[0].startswith("CHECKS: green\n")
-    assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 1, looks_of(snap)
-    (row,) = [one for one in texts(snap) if one.startswith("Review: Reviewer")]
-    assert row.endswith(review_mixin.EARLIER), row  # (said to be the earlier look's)
-
-
-@pytest.mark.no_po
-def test_a_hold_on_asking_is_not_erased_by_asking_again_on_the_same_work(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (review of 11 Dec, p1: HOLD, then MERGE on asking again - the end must look itself)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    client, _model = make_client(
-        {
-            "Lead": [write("a.py", BIG), asked(), asked("k2"), text("done"), text("left")],
-            "Reviewer": [hold("a.py divides by zero")],
-            "Reviewer 2": [MERGE],
-            "Reviewer 3": [hold("the end looked for itself")],
-        },
-        executor=ScriptedExecutor([PASS] * 5),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 3 and "Blocking: the end looked for itself" in texts(snap)
-
-
-@pytest.mark.no_po
-def test_a_hold_then_changed_work_merged_on_asking_stands_for_the_end(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                write("a.py", BIG + "z = 1\n", "w2"),
-                asked("k2"),
-                text("done"),
-            ],
-            "Reviewer": [hold("a.py lacks z")],
-            "Reviewer 2": [MERGE],
-            "Reviewer 3": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS] * 4),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 2, looks_of(snap)  # (the new work's MERGE stands)
-
-
-# A Reviewer shown a.py's diff and not b.py's (`MAX_REVIEW_DIFF`: one file's fits, two do not).
-CUT = 1500
-
-
-def both(id="w1"):
-    return step(
-        call("write_file", {"path": "a.py", "content": BIG}, id),
-        call("write_file", {"path": "b.py", "content": BIG}, f"{id}b"),
-    )
-
-
-@pytest.mark.no_po
-def test_a_cut_merge_on_asking_stands_for_the_end_that_would_be_shown_the_same_part(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (live, 11 Dec: run_checks' Reviewer said MERGE on 9619 of 17866 characters, nothing was
-    # written after it, and the end opened Reviewer 2 on the very same part - three turns of three)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", CUT)
-    client, _model = make_client(
-        {"Lead": [both(), asked(), text("done")], "Reviewer": [MERGE], "Reviewer 2": [MERGE]},
-        executor=ScriptedExecutor([PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 1, looks_of(snap)
-    (row,) = [one for one in texts(snap) if one.startswith("Review: Reviewer")]
-    assert " in the part it saw (" in row and "not shown: b.py)" in row, row  # (what it saw)
-    assert row.endswith(review_mixin.EARLIER), row
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize("what", ["work", "cut"])
-def test_a_cut_merge_on_asking_does_not_stand_for_changed_work_or_a_part_shown_otherwise(
-    make_client, wait_run, project_dir, monkeypatch, what
-):
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", CUT)
-
-    async def more_shown(_on_delta):  # (the same work; the end would be shown all of it)
-        monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", 100 * CUT)
-        return text("done")
-
-    after = [write("a.py", BIG + "z = 1\n", "w3"), text("done")] if what == "work" else [more_shown]
-    client, _model = make_client(
-        {"Lead": [both(), asked(), *after], "Reviewer": [MERGE], "Reviewer 2": [MERGE]},
-        executor=ScriptedExecutor([PASS] * 4),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 2, looks_of(snap)
-    assert not any(review_mixin.EARLIER in one for one in texts(snap)), texts(snap)
-
-
-@pytest.mark.no_po
-def test_a_cut_hold_on_asking_is_not_erased_by_a_cut_merge_on_asking_again(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", CUT)
-    client, _model = make_client(
-        {
-            "Lead": [both(), asked(), asked("k2"), text("done"), text("left")],
-            "Reviewer": [hold("a.py divides by zero")],
-            "Reviewer 2": [MERGE],
-            "Reviewer 3": [hold("the end looked for itself")],
-        },
-        executor=ScriptedExecutor([PASS] * 5),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 3 and "Blocking: the end looked for itself" in texts(snap)
-
-
-@pytest.mark.no_po
-def test_pin_a_file_not_on_record_changed_after_the_merge_is_not_seen_by_the_key(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # A PIN of a known limit, not a guarantee: the key holds the changed files KOLONİ records
-    # (and their bytes on disk); b.py, written with no change record and no command, is outside
-    # it, so the asked MERGE still stands. (The end's own look was shown the same recorded diff.)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-
-    async def other_file(_on_delta):
-        (project_dir / "b.py").write_text("import os\n", encoding="utf-8")
-        return text("done")
-
-    client, _model = make_client(
-        {
-            "Lead": [write("a.py", "import b\n" + BIG), asked(), other_file, text("left")],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS] * 4),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 1, looks_of(snap)
-
-
-@pytest.mark.no_po
-def test_a_file_rewritten_off_the_record_after_the_merge_is_looked_at_again(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (as `sed -i a.py` would after the asked MERGE: no change record, a.py itself is on record)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-
-    async def rewrite(_on_delta):
-        (project_dir / "a.py").write_text(BIG + "y = 1\n", encoding="utf-8")
-        return text("done")
-
-    client, _model = make_client(
-        {
-            "Lead": [write("a.py", BIG), asked(), rewrite, text("left as it is")],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS, PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 2, looks_of(snap)
-
-
-@pytest.mark.no_po
-def test_a_hold_on_asking_is_looked_at_again_at_the_end(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (only a MERGE stands: a hold does not. One shown part of the change stands where the end
-    # would be shown that very part - `test_a_cut_merge_on_asking_stands_for_the_end_…`)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    client, _model = make_client(
-        {
-            "Lead": [write("a.py", BIG), asked(), text("done"), text("left as it is")],
-            "Reviewer": [hold("a.py is too long")],
-            "Reviewer 2": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS, PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(looks_of(snap)) == 2, looks_of(snap)
 
 
 def test_no_ready_for_you_pass_starts_inside_an_asked_one_nor_is_one_asked_beside_it(

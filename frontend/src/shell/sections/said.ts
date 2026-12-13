@@ -97,7 +97,8 @@ function judgeAsks(judge: JudgeOut) {
 }
 
 const AFTER: Record<AppSettings['after_change'], string> = {
-  check: 'After a change tests run, and a Reviewer reads a big or security-touching one',
+  check:
+    'After a change tests run, and a Reviewer reads a big or security-touching one (in a chat, one the Orchestrator opens)',
   tests: 'After a change tests run',
   nothing: 'Nothing is tested or reviewed after a change.',
 }

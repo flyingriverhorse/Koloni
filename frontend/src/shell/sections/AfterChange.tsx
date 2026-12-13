@@ -14,7 +14,7 @@ export const AFTER_CHANGE: [value: AppSettings['after_change'], label: string][]
 ]
 /** Behind ⓘ: what a turn's answer then says, and where the guide says the rest. */
 export const AFTER_CHANGE_WHY =
-  'After a turn that changed code KOLONİ tests the work as it now stands - and, under Test and review, a Reviewer reads a big or security-touching change - then says under the answer what was checked and what was not.'
+  'After a turn that changed code KOLONİ tests the work as it now stands - and, under Test and review, a Reviewer reads a big or security-touching change (in a chat you start, one the Orchestrator opens) - then says under the answer what was checked and what was not.'
 /** S3 (decisions 14a, 19): how often work goes back - failing tests and the Reviewer's findings, one count a turn. */
 /** The Fix rounds one may choose (k-canli-016: up to 10, the user's). */
 export const FIX_ROUNDS = Array.from({ length: 10 }, (_, n) => n + 1)

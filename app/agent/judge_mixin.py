@@ -551,8 +551,8 @@ class JudgeMixin:
     def _tests_fact(self: "AgentRunner", session, ctx: Ctx, sends: str) -> str:
         """The project's tests as the day's question states them (`push_ask.tests_fact`): this
         turn's newest run_checks answer as it gave it (`Proof.answered`; in a woken answer, that
-        answer's, over its chain's work) - its verdict, all its rows, the Reviewer's hold, tests
-        deleted and loosened, and git's state as its pass's first run of KOLONİ's began (its
+        answer's, over its chain's work) - its verdict, all its rows, tests deleted and loosened,
+        and git's state as its pass's first run of KOLONİ's began (its
         look: unknown where none was taken - in a copy, or on runs of an agent's) -, the commit
         the push sends (`sends`), and whether a change was recorded after its pass began
         (`proof.last_change` of what run_checks checks now - `_checked_scope` - past
@@ -560,7 +560,7 @@ class JudgeMixin:
         held = self._proofs.get(ctx.run_id)
         if held is None or held.answered is None:
             return push_ask.tests_fact(None, sends, False)
-        verdict, rows, review, gone, loosened, look = held.answered
+        verdict, rows, gone, loosened, look = held.answered
         before = look[0] if look else None
         later = proof.last_change(
             session, ctx.run_id, also=self._checked_scope(session, ctx.run_id)
@@ -568,7 +568,6 @@ class JudgeMixin:
         ran = {
             "verdict": verdict,
             "rows": [dict(one) for one in rows],
-            "held": review == "HOLD",
             "gone": gone,
             "loosened": loosened,
             "head": before.head if before else None,
