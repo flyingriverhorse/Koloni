@@ -319,6 +319,8 @@ test.each([
     'Not run · your rule: “Never push to main.” (This project’s rules)',
   ],
   [judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }), 'exited', null],
+  // (a record of the two keys on a command that was not let go - refused, turned down, on its card - says nothing)
+  [judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }), 'refused', null],
 ] as const)('a record’s line under its row says what happened (%#)', (record, status, line) => {
   render(<CommandRow command={command('k', 'r', { status, command: 'git push', judged: record })} />)
   if (line) expect(screen.getByText(line)).toBeInTheDocument()

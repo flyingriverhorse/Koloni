@@ -40,7 +40,7 @@ export function CommandRow({
         </button>
         <StopCommand command={command} />
       </div>
-      <OnYourWords judged={command.judged} />
+      <OnYourWords command={command} />
       <JudgedRisky command={command} />
       <RanDisposable command={command} />
       {open && <CommandOutput command={command} />}
@@ -49,12 +49,16 @@ export function CommandRow({
 }
 
 const CLI_FAILED = { label: 'failed (its CLI said so)', tone: 'del' as const }
+// A command never let go (`decisions._NOT_LET`): no word of yours sent it.
+const NOT_LET: readonly string[] = ['refused', 'rejected', 'proposed', 'parked']
 
 /** A push let go at Full auto on two keys (the judge's "fine" and a sentence of the user's): the sentence it went on. An
  *  older record of the check of the user's words (gone in 0.2.0) reads as it was kept: ran or not run, on its line. */
-function OnYourWords({ judged }: { judged: Command['judged'] }) {
-  if (judged?.kind === 'risk' && judged.verdict === 'fine' && judged.quote)
-    return <div className="tool-row-note muted">Ran on your word: “{judged.quote}” (your message)</div>
+function OnYourWords({ command: { judged, status } }: { command: Command }) {
+  if (judged?.kind === 'risk')
+    return judged.verdict === 'fine' && judged.quote && !NOT_LET.includes(status) ? (
+      <div className="tool-row-note muted">Ran on your word: “{judged.quote}” (your message)</div>
+    ) : null
   if (!judged || (judged.kind !== 'words' && judged.kind !== '') || judged.verdict === 'ask' || !judged.source)
     return null
   return (
