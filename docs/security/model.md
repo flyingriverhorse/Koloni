@@ -41,7 +41,7 @@ way, and where that ends.
   programs' data, a list of such a folder or of one program's folder in it, a file holding a key and a
   folder too wide to judge are not read, the agent told why
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
-  read outside, Check what I said first, the Orchestrator's answer for you on a card and the
+  read outside, the day's push question, the Orchestrator's answer for you on a card and the
   candidates' Judge read an answer only where it is the JSON object alone: one an answer
   quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
   page, in a chat with a project folder, is your word: that file's folder is read in that chat with
@@ -368,10 +368,6 @@ What is not framed:
 
 ## Where protection ends
 
-- [Check what I said first](../use/permissions.md#check-what-i-said-first), when you turn it on, lets a
-  model decide whether a harmful-looking command at Full auto runs: it reads only your own words, never
-  an agent's, and asks on a card when anything is unclear, but a model can misread a line. Leave its
-  box unticked where a wrong delete would cost you.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) never lets a command run that asks at
   every level - out of the project or all of it, a send, a git remote's branches, a secret, `.koloni`, a
   file that steers agents, what may stop KOLONİ, an unread line. Since 0.1.10, in a chat at

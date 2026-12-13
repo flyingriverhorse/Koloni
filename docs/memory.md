@@ -72,8 +72,8 @@ range of lines. The core holds at most 4 000 characters of facts; **Facts** show
 The rules you save here are also written to the folder's `.koloni/rules.md`. When that file says
 something else (a `git pull` or a script changed it), **Your words** say so - "The folder's
 rules.md differs from what you saved here; Full auto's check goes by what you saved." - and shows the
-folder's text, with **Use the folder's rules here** to take it into the box. Full auto's
-[Check what I said first](use/permissions.md#check-what-i-said-first) reads the rules saved here.
+folder's text, with **Use the folder's rules here** to take it into the box.
+[Full auto's judge](use/permissions.md#full-autos-judge) reads the rules saved here.
 
 The Orchestrator may also suggest a preference, from your own words, where it does not add them at
 once ([how](#who-writes-what)). A suggestion shows
@@ -91,7 +91,7 @@ worded (one at **Ask me first**, or KOLONİ's summariser's from before 0.1.14) m
 The **Project notes** box under **This project's rules**, in **Your words**, holds what is worth
 knowing about the project, a line each (`- <line>`). Write, correct or take out a line, then press **Save
 Project notes**. The Orchestrator is given them every turn, each line in quotes, as notes: they are not
-your instructions. They are not written to `.koloni/rules.md`, and Full auto's check of your words does
+your instructions. They are not written to `.koloni/rules.md`, and Full auto's judge does
 not read them. They hold at most 4 000 characters.
 
 Until 0.1.14 a card at the end of a turn, **Add to Project notes?**, offered the findings the turn fixed
@@ -256,8 +256,7 @@ your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the 
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
 a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
-mine**. Where a line can only stop something (the check of your words, a push held back),
-every line counts, so a "never" added by itself still holds. The mark is kept with the line itself:
+mine**. Every agent is still told every line as your instructions. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
@@ -278,8 +277,7 @@ way a line is masked, one that reads like orders to an agent is refused, a
 line you have or that waits already is not kept twice, and at most 3 are kept in a turn; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
-project or every project), what KOLONİ did and your answer. A line of Your preferences never lets Full auto run
-a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).
+project or every project), what KOLONİ did and your answer.
 
 Until 0.1.14 a setting, **Note what the work found, by itself**, had a fast model write at most three
 notes after each message's work - one more model request after every message - and suggest preferences

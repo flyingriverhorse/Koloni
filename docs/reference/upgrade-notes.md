@@ -31,6 +31,16 @@ Claude Code or Codex provider a Fast model on the Models page if its default is 
 ([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
 want it. It asks as a GET does.
 
+**Check what I said first is gone.** Its box under Full auto's judge (Settings › When you're asked, **It also
+lets a delete or a push run when a line you saved names it**) and its rows under Decided for you are removed. At
+Full auto a command is looked at by [Full auto's judge](../use/permissions.md#full-autos-judge) and, for a push,
+by the [push question](../use/permissions.md#two-keys-for-a-push); everything else is a card. Where you had the
+box ticked and the judge off, such a delete, push or send is a card, as it was. Where the box worked (ticked
+before 0.1.9) and a line of yours let one run with no card, a delete in the project, git work thrown away or a
+stop by name now goes to the judge, and any other send is a card. A push, pull request or merge card no
+longer quotes your sentence: it is the plain **Run this command?** with **Run once**. A card or a row kept from
+before is shown the plain way.
+
 ### 0.1.14
 
 **Chats from before 0.1.14 may show cards that no longer work.** KOLONİ changes shape in this version

@@ -100,9 +100,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   in your message starts none; everywhere,
   fewer tests than at the last green run is a failure whatever the agent says - the new count is kept on your click. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
-  delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
-  said first** finds a line of yours that allows it; in a chat you watch at Full auto the judge decides a plain push of
-  your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
+  delete out of the project or of all of it ask at every level (in a chat you watch at Full auto the judge decides a
+  plain push of your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and refuses one it finds risky, the agent going on another way
