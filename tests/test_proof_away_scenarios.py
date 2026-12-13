@@ -16,9 +16,7 @@ from tests.conftest import named
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import ONE, repo  # noqa: F401  (a fixture)
-from tests.test_away_park import run
-from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, night
-from tests.test_away_waiting import decide, waiting
+from tests.test_away_scenarios import come_back, ended, evening, go_away, night
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_proof_background_scenarios import approve_write
@@ -134,30 +132,6 @@ def test_the_chat_you_went_away_from_holds_a_named_line_that_is_no_ordinary_work
     ended(client, pid)
 
 
-def test_after_im_back_the_going_on_turns_named_line_waits_on_its_card(
-    make_client, wait_run, project_dir
-):
-    # (review S1: the night over, a job's going-on turn after the morning's decisions is the
-    # user's again - in `_away_jobs` all the same, so that is not what decides)
-    (project_dir / "check.py").write_text(PASSES, encoding="utf-8")
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [run("echo hi"), text("one done"), edit(), text("went on")],
-        mode="auto_edit",
-        plan=ONE_JOB,
-        lead_work="itself",
-    )
-    wait_run(client, cid, run_id)
-    named(client, project_dir, "python check.py")
-    assert go_away(client, cid).status_code == 200
-    done = ended(client, pid)
-    (row,) = waiting(client, done["id"])
-    assert decide(client, done["id"], row["id"], "run").status_code == 200
-    rows = card_then_yes(client, done["jobs"][0]["conversation_id"])
-    assert rows[0]["state"] == "passed", rows
-
-
 def test_back_while_a_job_is_at_work_its_named_line_waits_on_its_card(
     make_client, wait_run, project_dir, gate
 ):
@@ -175,8 +149,8 @@ def test_back_while_a_job_is_at_work_its_named_line_waits_on_its_card(
     named(client, project_dir, "python check.py")
     assert go_away(client, cid).status_code == 200
     gate.wait_partial()
-    found = night(client, pid)
-    assert client.post(f"/api/away/{found['id']}/back", headers=ORIGIN).status_code == 200
+    night(client, pid)
+    come_back(client, pid)
     gate.release()
     job_cid = until(lambda: night(client, pid)["jobs"][0]["conversation_id"])
     rows = card_then_yes(client, job_cid)

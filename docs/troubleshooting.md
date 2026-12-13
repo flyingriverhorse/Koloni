@@ -159,7 +159,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 
 **"stopped: nothing of its work moved for 10 minutes"**
 : A sub-agent changed no file, passed no failing command, opened no agent and got nothing new from a call for 10
-  minutes (in a job while you're away, for Settings' **Stuck after this many minutes with no progress**), twice - it
+  minutes (for an agent that works on after its answer, Settings' **Stuck after this many minutes with no progress**), twice - it
   was told once in between. It fails, and its Orchestrator is told and goes on; no card asks you. See
   [What stops an agent](agents/step-limits.md#when-an-agent-moves-nothing).
 
@@ -256,9 +256,8 @@ requests and tools you allow. See [Data and privacy](security/privacy.md).
 **Can I give a running command some input?**
 No. A command gets no input: what it reads from its input ends at once, so most that ask for some stop there.
 One that waits all the same - for a window it opened, or the network - has no time limit since 0.1.11 unless you
-set one: it runs until you press **Stop** on its row (or on the turn); in a To-do task's turn or a job while
-you're away, the turn ends at **An unattended turn runs at most (hours)** (8 by default) - or a night's stop time -
-and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
+set one: it runs until you press **Stop** on its row (or on the turn); an agent that works on after its
+answer is stopped at **An unattended turn runs at most (hours)** where you set it, and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
 ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Why can an agent still read `.env` at Full auto?**
@@ -274,8 +273,8 @@ Since 0.1.12 Full auto's judge decides a plain read outside the project in a cha
 and the read is a line of the turn's [Not done this turn](use/permissions.md#not-done-this-turn), where
 **Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
 a turn, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
-outside the project?** card still comes with Full auto's judge switched off, in a turn nobody watches (a
-To-do task's, a chat you went away from, a ☾ Away job), and, at every level, for a store of logins, cookies
+outside the project?** card still comes with Full auto's judge switched off, in a
+To-do task's turn, and, at every level, for a store of logins, cookies
 or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
 another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
 user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the

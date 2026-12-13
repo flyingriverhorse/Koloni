@@ -853,47 +853,6 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// Last: its two To-do tasks would wait in Ready for you in the videos above.
-test('☾ Away: the Away panel, and the summary when you are back', async ({ page }) => {
-  test.setTimeout(90_000)
-  // (A little taller than the others: the panel whole, with its Go away.)
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await openFreshConversation(page)
-  await say(
-    page,
-    "I'm going away for the night, guide: add a bye line and say hello twice",
-    'Two tasks are on your To-do: press Go away when you go.',
-  )
-  const chat = page.getByRole('region', { name: 'Chat' })
-  // (From ☾ Away on the status line: the panel whole, over the message box.)
-  await page.locator('.away-chip').click()
-  const panel = page.getByRole('dialog', { name: 'Away' })
-  await expect(panel.getByRole('checkbox', { name: 'Say hello twice' })).toBeChecked()
-  await panel.getByLabel('Until').fill('08:00')
-  await panel.getByLabel(/spend at most/).fill('2')
-  await panel
-    .getByRole('textbox', { name: 'Your word for tonight' })
-    .fill("Finish both. Push each branch when its tests pass - no pull request. Don't touch the CI files.")
-  // (Taller still for this one picture since 0.1.11's box: the panel whole, down to its Go away.)
-  await page.setViewportSize({ width: 1280, height: 1080 })
-  await picture(page, 'away-panel')
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await panel.getByRole('button', { name: 'Go away' }).click()
-  await expect(page.locator('.composer-status')).toContainText('Away · To-do 2 of 2 looked at', { timeout: 30_000 })
-  await page.getByRole('button', { name: 'I’m back' }).first().click()
-  const summary = chat.getByRole('region', { name: 'While you were away' })
-  await expect(summary).toContainText('2 of 2 To-do done', { timeout: 10_000 })
-  await picture(page, 'away-summary')
-  // (0.1.10: the morning's Work, on Ready for you - the night's report, what waits for your word.)
-  await rail(page, 'Work').click()
-  await expect(page.getByRole('region', { name: /^Last night, / })).toContainText('2 of 2 jobs done.')
-  await picture(page, 'ready-morning')
-  await rail(page, 'Canvas').click()
-  // (Seen: KOLONİ goes to the report once, and not again in the tests after this one.)
-  await summary.getByRole('button', { name: 'On the canvas' }).click()
-  await expect(page.locator('.away-node')).toBeVisible()
-})
-
 // --- 0.1.6, proven finish: what KOLONİ checks after a change, where it is set, and what it says --------------------------
 // (The backend is shared: what these set and write in the e2e project is put back after each.)
 // (The e2e project's own check.py and slow.py: the Checks node names a command by its script.)

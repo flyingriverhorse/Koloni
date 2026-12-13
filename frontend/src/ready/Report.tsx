@@ -83,6 +83,8 @@ function useNews(away: Away | null): boolean {
   return news || (id !== null && shown === id)
 }
 
+const NO_ROWS: Waiting[] = []
+
 /**
  * Ready for you's "what was done" (0.1.10): the project's last ☾ Away, while it works and once it ended - one sentence,
  * a row per job, the night's lanes on its clock, what was decided for you and what it spent; Copy report as Markdown.
@@ -91,13 +93,14 @@ function useNews(away: Away | null): boolean {
  */
 export function Report({
   away,
-  parked,
+  parked = NO_ROWS,
   onReport,
   onOpen,
   hidden,
 }: {
   away: Away | null
-  parked: Waiting[]
+  /** (What a night parked: since 0.1.14 nothing reads it - no Run of it; S5a takes the strip.) */
+  parked?: Waiting[]
   onReport?: () => void
   onOpen: (conversationId: string) => void
   hidden?: boolean

@@ -66,7 +66,7 @@ nav = [
   ] },
   { "Automation" = [
     { "To-do" = "automation/todo.md" },
-    { "Work while you're away" = "automation/overnight.md" },
+    { "Leaving work running" = "automation/overnight.md" },
     { "Answering for you" = "automation/answering-for-you.md" },
   ] },
   { "Money and quota" = [
@@ -78,7 +78,7 @@ nav = [
   { "Troubleshooting and FAQ" = "troubleshooting.md" },
   { "Examples" = [
     { "A web app with a team" = "examples/team-web-app.md" },
-    { "A job while you're away" = "examples/overnight-job.md" },
+    { "Leaving work for the night" = "examples/overnight-job.md" },
     { "Picking the best of several candidates" = "examples/candidates.md" },
     { "Adding an MCP server safely" = "examples/mcp-safely.md" },
     { "Teaching an expert" = "examples/teach-an-expert.md" },

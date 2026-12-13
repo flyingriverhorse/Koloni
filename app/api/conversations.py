@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
+from app.agent import NEW_CONVERSATION, TERMINAL, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived
 from app.agent.living_mixin import LivingMixin
 from app.agent.words import AGENT_TERMINAL
@@ -1077,17 +1077,6 @@ def queue_or_start(session: Session, run: Run) -> None:
         run.status, run.started_at = "running", now()
 
 
-def _back(request: Request, session: Session, project: Project | None, own: bool) -> None:
-    """Away: a message of the user's own (from the app's own page, `own`: not an agent's
-    command) ends the project's Away, its summary in the chat they went away from."""
-    if project is None or not own or (said := away.back(session, project.id)) is None:
-        return
-    request.app.state.bus.emit(said.conversation_id, None, "message.created", message_out(said))
-    announce(
-        request.app.state.session_factory, request.app.state.bus, project.id, "backlog.changed"
-    )
-
-
 def _users_own_message(
     project: Project | None, conversation: Conversation, run: Run, content: str, own: bool
 ) -> None:
@@ -1316,7 +1305,6 @@ async def post_message(
         )
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
-    _back(request, session, project, own)  # (a message refused above ends nothing)
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
     _users_own_message(project, conversation, run, content, own)

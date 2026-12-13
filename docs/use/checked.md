@@ -13,7 +13,7 @@ change it says so in one line - "Not checked: no check ran after this answer's c
 agents' reports wake are the same. Each agent's own test runs are on its record under its report
 ("What it did … ran 2 commands (1 failed)"), and the tests an agent wrote run again on its card.
 
-**A recipe's and a ☾ Away job's turn (its Try again too), and an approved plan's work**
+**A recipe's turn and an approved plan's work**
 keep KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
 model's word. Before the Orchestrator's answer ends it, KOLONİ runs the project's tests once on
 the work as it now stands. Under the answer a **Checked** section says what ran, how it went, and
@@ -101,7 +101,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   is said "Test removed", as one deleted on record is. A turn whose commands only read or ran tests
   is still a turn that changed nothing.
 - Where the work now is: in the project, or in the Orchestrator's own working copy (a team's
-  branch, or a job while you're away). Work that waits in **Ready for you** is not part of it.
+  branch). Work that waits in **Ready for you** is not part of it.
 - Once, after the turn's work is in: the agents run only the tests near their change while
   they work, and KOLONİ runs the whole test command at the end, like a pull request's CI - in a
   turn you watch, the tests related to the change first and the whole suite after, in the
@@ -173,7 +173,7 @@ KOLONİ never guesses a project's test command (since 0.1.11). It runs, in this 
 3. Otherwise the test command the Orchestrator named for each other folder ([Named by the
    Orchestrator](#named-by-the-orchestrator)) - or one KOLONİ kept itself before 0.1.11 (below).
    Where none is known, KOLONİ asks the Orchestrator
-   once, at the end of the turn - a turn you watch or a job while you're away: "Not the end yet:
+   once, at the end of the turn: "Not the end yet:
    KOLONİ knows no test command for this project. Read the project (README, CI file, scripts) and
    …" - and it answers through `run_checks`' `tests`, or, where it has no such tool, in one JSON
    object. The question spends no fix round, and comes once a turn. Only what it says after the
@@ -200,8 +200,7 @@ on the map, the whole project's row - so an agent's run of that very line at the
 card too, in every chat. Every other command it saved (a part's folder's with Always too) is kept as
 it was, said "kept by KOLONİ before 0.1.11": it runs as a named one does - on its card at **Ask
 before changes** and **Auto-edit files**, its pass green only with a count, shown to Full auto's
-judge at **Full auto** where it is no ordinary work - but while you're away it runs with no card
-whatever it is, as it did; **Always** on its card makes it yours on the map.
+judge at **Full auto** where it is no ordinary work; **Always** on its card makes it yours on the map.
 
 Every check that runs the project's tests reads this one list: the check at the turn's end, the
 check before a sub-agent's work is added (each line narrowed to that sub-agent's own tests - of your
@@ -239,7 +238,7 @@ the lines that row shows.
 ![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these); a change to a workflow asks again; No test command: nothing was run - the Orchestrator named none (set one on the project map, on the Project page: the whole project's row or a part's); the folded line Not checked · 2; with the Run these button under it](../images/checked-ci-offer.png)
  If the workflow files changed since, or another turn offered other lines,
 nothing is approved and they are offered again after the next change. From the next change on they are the turn's test run, one line each, said "(from
-CI)". Until you approve them they are not run - at **Full auto** and while you're away too. A
+CI)". Until you approve them they are not run - at **Full auto** too. A
 change to a workflow file asks again; a workflow changed in the turn itself is not used ("CI
 commands not used: a workflow changed in this turn"). Each still goes through KOLONİ's reading of commands: a harmful one is asked as your
 level says. An approved line runs as your own command does: `make test`, `npm test` or `tox` run
@@ -371,7 +370,7 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 
     Elsewhere the card is the ordinary one (**Run once**, **Always run …**, **Reject**): a folder the
     map has no part for, a line no rule could cover (`pytest -q && echo done`), one KOLONİ kept before
-    0.1.11, one run with KOLONİ's coverage flags, a job of **Away** (parked or not). **Always** on it
+    0.1.11, one run with KOLONİ's coverage flags. **Always** on it
     makes it your own command on the project map (for a folder the map has as a part): from then on
     it runs without a card, in every chat. Only you answer either card, from KOLONİ's own page: a
     card closed any other way - the turn stopped, you went away - turns nothing down. An **Always
@@ -385,31 +384,17 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   KOLONİ's default since 0.1.13): not run, and the section says the judge refused it, never the judge's
   own sentence; **Ask me**: its card, which shows the sentence. Where no judge model can answer, or its answer
   cannot be read, its card. Your own command and approved CI lines are not judged.
-- While you're away - a job of **Away** while its night runs, or the chat you went away from -
-  KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
-  command, one KOLONİ kept itself before 0.1.11 whatever it is - and one the Orchestrator named
-  only where it is ordinary work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
-  agent's own command would be: below **Full auto** it is parked in a job, and waits for you on its
-  card in the chat you went away from. Nobody is there to answer a card, and a card would hold
-  the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn
-  that goes on after your decisions in the morning, ask as a turn you watch.
+- Work you leave running is checked as when you are there: an answer a report wakes, and an agent
+  that works on after its answer, run the project's tests at the chat's level, your own command and
+  approved CI lines with no card, a named line through Full auto's judge or on its card below Full auto.
+  In an answer a report wakes a check's card is waited on as when you are there: the answer holds
+  until you answer it ([Leaving work running](../automation/overnight.md)).
   A named command's pass is green where KOLONİ reads a count of tests that ran from its output
-  ([What a pass counts](#what-a-pass-counts)).
-  What it still does not run unasked: a command that reaches the internet while web is off on the
-  Tools page (the section says why); the lines of your CI until you approve them once (**Run
-  these**); a line that asks at every level - it deletes, sends something off this machine, names a
-  secret, `.koloni/` or a file that steers later turns, or searches a folder that holds a secret -
-  and, in a job, also one that hands a command to a shell or another program (`cmd /c …`, `bash -c
-  …`, a pipe into anything but a filter), one that installs packages or deletes where the job's copy
-  links your project's dependency folders, one that names your project's own folder from the copy,
-  and,
-  on a job's branch, one that reaches your repository's shared git; and, below **Full auto** as for
-  your own command, a line whose program an agent wrote (`./run.sh` it made that night). Those wait
-  for you on a card, and the job with them - but in a job of **Away**, where the line is not your
-  own (one the Orchestrator named), it is parked for the morning, as an agent's command is ([Run or Reject in the
-  morning](../automation/overnight.md)), and the job goes on; in a job at **Full auto** the judge
-  looks at it as in a turn you watch, and a risky one is parked too. A line that names a place you
-  kept out is refused, not asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
+  ([What a pass counts](#what-a-pass-counts)). What is never run unasked, you there or not: a command
+  that reaches the internet while web is off on the Tools page (the section says why); the lines of
+  your CI until you approve them once (**Run these**); a line that asks at every level - it deletes,
+  sends something off this machine, names a secret, `.koloni/` or a file that steers later turns, or
+  searches a folder that holds a secret. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
   fail](#when-the-tests-fail).)
 
 The run shows in the turn like any command, as KOLONİ's own. The Orchestrator does not see it
@@ -465,11 +450,7 @@ level (where your CI's lines stand your own command is beside them; a CI lint li
 a test); a line not yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - at **Full
 auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Ask before changes** and
 **Auto-edit files** on its own card first ("a test command that is not yours: below Full auto it
-runs on its card" - **Run once** or **Reject**; no rule is offered there). In the chat you went away
-from, your own, your CI's, KOLONİ's old saves and a named line that is ordinary work run it with no
-card - at **Auto-edit** the work goes in where it passes -, and any other named line waits on its
-card. A ☾ Away job takes nothing into the project at night: its work is kept for your Take in in the
-morning, and that Take in runs no check of its own - the job's end check ran in its copy. Declined on
+runs on its card" - **Run once** or **Reject**; no rule is offered there). Declined on
 its card, or refused by the judge, it is not run: the work's card says so ("not run: declined on its
 card - …"), and nothing of it is taken unasked. There is no **Run the test** button (since 0.1.11):
 where the result is of an earlier state - a file changed since it ran, or sides you chose where files
@@ -549,7 +530,7 @@ no night - and only while the count is still the one the row was measured agains
 written anew since (a later turn put the test back, or ran with other numbers) is refused, "the
 count has changed since this row"; a later green run with the same numbers keeps its time, and the
 row stays true. A Take in anyway then takes the work in and keeps no count, and the turn's Checked
-says so ("Taken in - the count of tests was not kept: …"). ☾ Away's **Take in** and **Take in all**
+says so ("Taken in - the count of tests was not kept: …"). An older night's (☾ Away's) **Take in** and **Take in all**
 say beside the button, before the click, the count they keep - only where the click will keep it;
 the chat's Take in anyway says it with "unless the count changed since". **Undo these changes** on
 the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
@@ -663,7 +644,7 @@ changed - you decide. Its question: “…”", and no stronger tier is tried af
 **Your request, as the fix rounds read it.** What counts is what you typed for the turn: your own
 message from KOLONİ's page, or - where KOLONİ wrote the message around your words - those words
 alone: your answer on a "Not taken in" row's Fix it, the request of the turn whose plan you
-approved. A Fix it button's own sentence, a trigger's, a To-do task's, a night's or an agent's words
+approved. A Fix it button's own sentence, a trigger's, a To-do task's or an agent's words
 are never taken for yours: such a turn has no request here - nothing is left alone, and a test-wrong
 cannot quote it (you are asked instead).
 
@@ -732,7 +713,7 @@ Work its rounds make pass gets the look the failing tests held back, once, by th
 big or security-touching change): its Review line takes the place of "No review: the tests still
 fail"; a hold that stands keeps work in a copy out, as below.
 
-Failing work is never taken in, at any level - Full auto and while you're away too. Where nothing
+Failing work is never taken in, at any level - Full auto too, you there or not. Where nothing
 passes after the strongest tier (or none is set, or the switch is off), the work stays in its
 copy and the section says "Not taken in: 2 tests still fail after rounds by `A` and `B`", with
 what the stronger model found as one question to you, and two buttons on that line: **Take in
@@ -742,8 +723,7 @@ its tests pass. Once the kept work is taken in, Take in anyway goes, the line sa
 anyway." and **Fix it** asks for the fix as for work in the project; discarded, or gone on in a Fix
 it turn, both buttons go (after a reload as well). Taken in, discarded or gone on in a Fix it turn,
 the turn's line of where its work is ("Not in the project yet: …") is written anew.
-An Away job ends
-there, and its report lists it. Work that is already in the project (no copy) gets the stronger
+Work that is already in the project (no copy) gets the stronger
 model's rounds, then the failing line: "Still failing after rounds by `A` and `B`" - or, where its
 tests pass but its round was no pass (a test changed without leave, your change undone), "Not a pass
 after rounds by `A` and `B`": never "Still failing" beside tests that passed. A round's tests that
@@ -817,8 +797,7 @@ Auto-edit it waits on a card - your yes covers that very line in that folder for
 the turn, and **Always** keeps that line (the program and its options, never the bare program:
 a line that adds another config, a plugin, parser or formatter, a plugin folder, `--fix`, a
 report or trace elsewhere, or tells tsc to build or write (`--incremental`, `--noEmit false`, `-b`)
-asks again); in a ☾ Away job it is ordinary work and runs with no card (since 0.1.11 - it said
-"needs your leave once" before). A program an agent wrote - this turn, or an earlier turn in an install
+asks again). A program an agent wrote - this turn, or an earlier turn in an install
 folder (`node_modules`, `.venv`, `site-packages`), in the project or in a working copy, taken in or
 not, while the file still holds what it wrote - in any case of its name, or through a link, is never run and
 offers no card, nor one whose real place is outside the project, nor eslint or tsc where the turn wrote in a
@@ -1042,9 +1021,6 @@ also what does not fit in the diff the Reviewer is shown.
   **Fix it** of its own: read the report, then tell the Orchestrator what to change, or leave it.
   Where the work waits in a recipe's copy, it is not taken in by itself: "Not taken in: on hold -
   …", with **Take in anyway** and **Fix it**.
-- A job while you're away does not look again: its branch's checks are red, its push waits, and
-  the morning's report lists the row under the job's **Not checked** ("Review gave no verdict line
-  (…): not counted as a pass - …").
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
   that were failing before this turn: said, not sent back, they hold no look back), a turn
@@ -1092,7 +1068,7 @@ work or tells you. It never assumes the condition holds.
 - **In a chat you start, it is the check:** nothing runs at the answer's end, and a red answer
   sends nothing back - it says what failed, as data, under "What failed (data):", and the
   Orchestrator judges. In the turns that keep the end check (a recipe's, a To-do task's, a
-  story's, a ☾ Away job's, an approved plan's work), what follows holds.
+  story's, an approved plan's work), what follows holds.
 - **The end runs its own checks too:** asking is an extra pass, never the end's. Whatever an answer
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
@@ -1237,7 +1213,7 @@ turn ends without it.
   no clock.
 - **Stop everything** and putting the chat away stop it too. If KOLONİ closes while it runs,
   the next start says "Tests not finished: KOLONİ restarted".
-- A job while you're away and a To-do task's turn have nobody waiting for
+- A To-do task's turn has nobody waiting for
   the answer, and their fix rounds need the result: they wait for the whole suite, up to the
   app's **Longest command** where you set one (no limit by default), with no related step.
 - A turn whose work is in its own working copy (a team's branch) cannot leave its tests running
@@ -1433,7 +1409,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Strongest skipped: over its limit | That tier's provider is past its limit of spend: it is not handed the fix. |
 | ✗ Not taken in: 2 tests still fail after rounds by `A` and `B` | The work stays in its copy, with the stronger model's question: **Take in anyway** or **Fix it** with your answer. |
 | ✗ Not taken in: on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no verdict line | Work in a copy (a recipe's) that the Reviewer or Security reviewer still holds - or whose look gave no verdict line - stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
-| ✗ Not taken in: KOLONİ's checks of what it wrote still fail after its fix rounds | Work in a copy (a recipe's, an Away job's, a branch turn's) whose page, document, config file or script still fails its check by kind of work stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
+| ✗ Not taken in: KOLONİ's checks of what it wrote still fail after its fix rounds | Work in a copy (a recipe's, a branch turn's) whose page, document, config file or script still fails its check by kind of work stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | Taken in anyway. | You took the held work in as it was: said under the lines, not as a line of its own. **Fix it** now asks for the fix as for work in the project, where a line still fails; a turn that changes nothing after it says the work still fails. |
 | ✗ Still failing after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; the stronger models' rounds did not make it pass. |
 | ✗ Not a pass after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; its tests pass, but a round was no pass (a test changed without leave, your change undone). |

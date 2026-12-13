@@ -481,23 +481,6 @@ def test_an_archived_chats_report_wakes_nothing_and_its_list_says_it_waits(
     assert listed["reports"] == 1
 
 
-def test_a_night_over_its_limit_wakes_nothing(make_client, wait_run, project_dir, monkeypatch):
-    from types import SimpleNamespace
-
-    from app.nights import away
-
-    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
-    monkeypatch.setattr(away, "gone_from", lambda session, chat: SimpleNamespace(id="n"))
-    monkeypatch.setattr(away, "over", lambda session, night, at=None: "the night's spend limit")
-    gate.release()
-    until(
-        client,
-        cid,
-        lambda s: any("the night's spend limit" in str(m["content"]) for m in s["messages"]),
-    )
-    assert woken_runs(client, cid) == []
-
-
 def test_no_wake_where_the_chats_orchestrator_is_now_a_cli(make_client, wait_run, project_dir):
     from app.db.models import Conversation, Provider
 

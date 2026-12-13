@@ -28,7 +28,6 @@ from app.db.settings_models import app_settings
 from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
-from app.nights import away
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEAD
@@ -53,8 +52,10 @@ WOKEN = (
     "(message_agent), open the next agent, run the checks. A push or a pull request the user's "
     "message asked for: ask for it in the normal way - it goes where KOLONİ finds their own words "
     "asking for it, else it waits for them. Nothing that waits for the user holds you: KOLONİ "
-    "says so at once - go on with the rest. Keeping a preference or raising the permission level "
-    "is theirs alone. Say plainly what came back and what waits for the user."
+    "says so at once - go on with the rest. Decide yourself what can be taken back, and note each "
+    "such decision with note_decision; ask the user nothing you can decide, and do not do another "
+    "way what was refused. Keeping a preference or raising the permission level is theirs alone. "
+    "Say plainly what came back and what waits for the user."
 )
 # How many chains' starts are kept for their woken answers' pushes (`_chain_git`).
 KEPT_CHAINS = 64
@@ -156,6 +157,7 @@ class LivingMixin:
         left and its work - saving its copy on a Stop too - is done."""
         self._living.setdefault(ctx.run_id, set()).add(child_id)
         self._living_later[child_id] = (ctx.agent_id, later)
+        self._arm_living_ceiling(child_id)  # (its hours, nobody watching: Settings' ceiling)
         with self._factory() as session:  # (on record: what alone may wake an answer, `_wake`)
             session.execute(update(Run).where(Run.id == ctx.run_id).values(outlived=True))
             session.commit()
@@ -234,6 +236,8 @@ class LivingMixin:
         living = self._living.get(run_id, set())
         living.discard(child_id)
         self._living_later.pop(child_id, None)
+        if (timer := self._away_timers.pop(child_id, None)) is not None:
+            timer.cancel()
         with contextlib.suppress(Exception):  # (what it opened ends with it: no row left at work)
             self._close_line(run_id, cid, child_id)
         if living:
@@ -570,18 +574,14 @@ class LivingMixin:
 
     def _wake_bound(self: "AgentRunner", session, conversation: Conversation, run_id: str) -> str:
         """What a user's answer in this chat would be held by, for a wake of `run_id`'s chain:
-        the token limit over the chain, the month's budget or the provider's limit, the night's
-        time or money where the user went away from this chat. "": none."""
+        the token limit over the chain, the month's budget or the provider's limit. "": none."""
         from app.api.usage import over_budget  # (it imports this package)
 
         limit = app_settings(session).turn_token_limit
         spent = self._turn_spent(session, run_id)[0] if limit else 0
         if limit and spent > limit:
             return WAKE_LIMIT.format(spent=spent, limit=limit)
-        if why := over_budget(session, conversation):
-            return why
-        night = away.gone_from(session, conversation.id)
-        return (away.over(session, night) if night is not None else None) or ""
+        return over_budget(session, conversation) or ""
 
     def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
         """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""

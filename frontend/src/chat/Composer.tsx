@@ -113,12 +113,9 @@ function placeholderOf(
   compact: boolean,
   tab: ChatTab,
   running: boolean,
-  away: boolean,
 ): string {
   if (!compact && tab === 'Chat' && conv && leadQuestion(conv))
     return 'Answer the question above, or write to the Orchestrator…'
-  // (☾ Away: a message of yours ends it.)
-  if (away) return 'Write to come back…'
   if (running) return 'Write to the Orchestrator - it reads it in this turn…'
   return projectId
     ? 'Ask about this project or request a change…'
@@ -177,7 +174,6 @@ export function Composer({
   const { fresh, setFreshIn } = useFresh(topic, scope)
   const conv = useApp(s => (scope && s.conv?.conversation.id === scope ? s.conv : null))
   const tab = useApp(s => s.chatTab)
-  const away = useApp(s => !!projectId && s.away?.status === 'running' && s.away.project_id === projectId)
   // Plan first, from its switch or `/plan`: what failed is said over the box, as for the level.
   const planFirstSet = failureSaid(onPlanFirst, setError)
   // Where the `/` menu's commands press their buttons; the level's chooser.
@@ -372,7 +368,7 @@ export function Composer({
             }}
             onPaste={onPaste}
             onKeyDown={onKeyDown}
-            placeholder={placeholderOf(conv, projectId, compact, tab, running, away)}
+            placeholder={placeholderOf(conv, projectId, compact, tab, running)}
           />
           <PastedNote
             noted={noted}

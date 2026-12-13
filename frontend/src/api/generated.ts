@@ -380,68 +380,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/away/{away_id}/back": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Come Back
-         * @description I'm back: Away ends, its summary in the chat; the job at work finishes.
-         */
-        post: operations["come_back_api_away__away_id__back_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/jobs/{task_id}/again": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Try Again
-         * @description Try again: a job that could not be done or was stopped, worked on in its chat again - a
-         *     turn of the user's own, the night over.
-         */
-        post: operations["try_again_api_away__away_id__jobs__task_id__again_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/jobs/{task_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Task
-         * @description Stop this task: what it parked is closed, it is stopped - no going-on turn; one under way
-         *     is cut (what was Run and runs now is killed).
-         */
-        post: operations["stop_task_api_away__away_id__jobs__task_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/away/{away_id}/seen": {
         parameters: {
             query?: never;
@@ -456,27 +394,6 @@ export interface paths {
          * @description The night's report was on the user's screen: KOLONİ opened from now on does not go to it.
          */
         post: operations["seen_api_away__away_id__seen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop All
-         * @description Stop all: the job at work stops, its copy kept, and no other starts - one that waits for
-         *     the user's word too, and the chat gone from's turn.
-         */
-        post: operations["stop_all_api_away__away_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -498,26 +415,6 @@ export interface paths {
         get: operations["read_waiting_api_away__away_id__waiting_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/waiting/{item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Decide Waiting
-         * @description The user's Run, Reject or answer of a parked row - only from the app's own page.
-         */
-        post: operations["decide_waiting_api_away__away_id__waiting__item_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1124,14 +1021,7 @@ export interface paths {
          */
         get: operations["read_cards_api_conversations__cid__away_get"];
         put?: never;
-        /**
-         * Go Away
-         * @description The user's Go away from this chat: the only way Away begins. 409 where `away.go`
-         *     refuses. How its jobs work on the project (a copy, a branch, a branch pushed in the morning)
-         *     is read from the project's folder, and on a branch, what every job's push is compared with
-         *     is the repository as it is now.
-         */
-        post: operations["go_away_api_conversations__cid__away_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5604,13 +5494,14 @@ export interface paths {
         };
         /**
          * Unattended Limits
-         * @description How long a turn nobody watches may stand still, and how long such a turn works at most.
+         * @description How long an agent that works on after its answer may stand still, and how long it works at
+         *     most.
          */
         get: operations["unattended_limits_api_unattended_get"];
         /**
          * Set Unattended
-         * @description How long a turn nobody watches may go with nothing moving, and how long a night's
-         *     job or a To-do task's turn works at most (null: no ceiling) - the user's to say.
+         * @description How long an agent that works on after its answer may go with nothing moving, and how long
+         *     it works at most (null: no ceiling) - the user's to say.
          */
         put: operations["set_unattended_api_unattended_put"];
         post?: never;
@@ -6319,35 +6210,6 @@ export interface components {
             tip: string | null;
             /** Why */
             why?: string | null;
-        };
-        /**
-         * AwayGoIn
-         * @description The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-         *     places kept out, the limits - none unless named: `until` (HH:MM) and `money` null - and
-         *     `word`, the user's word for tonight, read by each job and by the night's judge.
-         */
-        AwayGoIn: {
-            /**
-             * Kept Out
-             * @default []
-             */
-            kept_out: string[];
-            /** Money */
-            money?: number | null;
-            /**
-             * Order
-             * @default []
-             */
-            order: string[];
-            /**
-             * Task Ids
-             * @default []
-             */
-            task_ids: string[];
-            /** Until */
-            until?: string | null;
-            /** Word */
-            word?: string | null;
         };
         /**
          * AwayJobOut
@@ -7829,28 +7691,6 @@ export interface components {
             text: string;
         };
         /**
-         * DecideIn
-         * @description The user's word on a parked row: run, reject or answer (`answer` for an answer). On a
-         *     push's row, `tip` is the commit the row showed - a Run of another commit is 409 - and `seen`
-         *     the notes its first Run answered with 409, which the user saw, sent with its second Run.
-         */
-        DecideIn: {
-            /** Answer */
-            answer?: string | null;
-            /**
-             * Seen
-             * @default []
-             */
-            seen: string[];
-            /** Tip */
-            tip?: string | null;
-            /**
-             * Word
-             * @enum {string}
-             */
-            word: "run" | "reject" | "answer";
-        };
-        /**
          * Decision
          * @description One thing decided for the user. `what` is KOLONİ's own sentence; `quote`, `answer` and `why`
          *     are agents' and models' words (and, of Check what I said first, the user's own line): every
@@ -9111,10 +8951,11 @@ export interface components {
          *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
          *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
-         *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
-         *     off: every judge model asked was refused by its provider for want of room - `why` names the
-         *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
-         *     the same line and file, in the going-on turn they opened).
+         *     app's setting Refuse and go on) or "unasked" (before 0.1.14: it ran unlooked-at, as with the
+         *     judge's switch off, every judge model asked refused by its provider for want of room - `why`
+         *     names the providers; `model` ""; since, that is "risky", its card) or "allowed" (it ran on
+         *     the user's Allow on "Not done this turn": once, the same line and file, in the going-on turn
+         *     they opened).
          *     `kind` "said" is a verdict "ask" - the command still got its
          *     card, one click - whose card quotes the sentence of the user's own message in this turn
          *     (`quote`, `source` "message") that asked for this push, pull request or merge
@@ -13170,8 +13011,9 @@ export interface components {
         };
         /**
          * Unattended
-         * @description A turn nobody watches ends where nothing real moved for `stuck_minutes`, and a night's job or
-         *     a To-do task's turn after `turn_hours` (`away.unattended`): settings of the whole app. Their
+         * @description An agent that works on after its answer (0.1.14: nobody may watch it) stops where nothing of
+         *     its work moved for `stuck_minutes`, and after `turn_hours` (`away.unattended`, the
+         *     `LimitsMixin` clocks): settings of the whole app. Their
          *     ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
          *     one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling.
          */
@@ -14109,101 +13951,6 @@ export interface operations {
             };
         };
     };
-    come_back_api_away__away_id__back_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    try_again_api_away__away_id__jobs__task_id__again_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_task_api_away__away_id__jobs__task_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     seen_api_away__away_id__seen_post: {
         parameters: {
             query?: never;
@@ -14233,37 +13980,6 @@ export interface operations {
             };
         };
     };
-    stop_all_api_away__away_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     read_waiting_api_away__away_id__waiting_get: {
         parameters: {
             query?: never;
@@ -14274,42 +13990,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    decide_waiting_api_away__away_id__waiting__item_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DecideIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -15281,41 +14961,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AwayOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    go_away_api_conversations__cid__away_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AwayGoIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,63 @@
+import { existsSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import { expect, test } from './fixtures'
+import { OWN, openFreshConversation, putAppBack, rail, setProject } from './helpers'
+import { PROJECT_DIR } from './paths.mjs'
+
+// (The app's settings outlive the spec: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
+
+// 0.1.14 (step 8, S4): ☾ Away is gone - leaving work running is a sentence you type. "do these two, I'm going": the
+// Orchestrator opens two agents in the background and its answer ends. Coder's report wakes an answer that takes its work
+// in and notes the decision under Decided for you; Tester's command waits on its card and holds Tester alone - Coder
+// finished meanwhile. The stand-in model: fake-model.mjs, `leave`.
+test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided for you, a card holds its agent alone', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const bye = path.join(PROJECT_DIR, 'bye.py')
+  rmSync(bye, { force: true })
+  await setProject(page, { spawn_approval: 'never' })
+  const id = await openFreshConversation(page)
+  // (below Full auto: Tester's command is a card - the level a chat had while you were there)
+  const patched = await page.request.patch(`/api/conversations/${id}`, {
+    data: { permission_mode: 'auto_edit' },
+    headers: OWN,
+  })
+  expect(patched.ok()).toBe(true)
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const box = page.getByRole('textbox', { name: 'Message', exact: true })
+  await box.fill("do these two, I'm going")
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByText('Coder and Tester are at work; go.')).toBeVisible({ timeout: 15_000 })
+  // Coder's report woke an answer that took its work in - while Tester's card still waits
+  await expect(chat.getByText('Took in Coder’s bye.py; Tester waits on your card.')).toBeVisible({ timeout: 30_000 })
+  await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  expect(existsSync(bye)).toBe(true)
+  const snap = await (await page.request.get(`/api/conversations/${id}`)).json()
+  const tester = snap.agents.find((one: { name: string }) => one.name === 'Tester')
+  const coder = snap.agents.find((one: { name: string }) => one.name === 'Coder')
+  expect(coder.status).toBe('completed')
+  expect(tester.status).not.toBe('completed')
+  const card = snap.commands.find((one: { command: string }) => one.command === 'python check.py')
+  expect(card.status).toBe('proposed')
+  // what was decided for you while nobody watched, on Work
+  await rail(page, 'Work').click()
+  const decided = page.getByRole('region', { name: /^Decided for you/ })
+  await expect(decided.getByRole('listitem').filter({ hasText: 'Took bye.py in as Coder wrote it' })).toBeVisible({
+    timeout: 20_000,
+  })
+  // your no to Tester's card: it finishes, and its report wakes one more answer
+  const refused = await page.request.post(`/api/commands/${card.id}/reject`, { headers: OWN, data: {} })
+  expect(refused.ok()).toBe(true)
+  await expect
+    .poll(
+      async () => {
+        const now = await (await page.request.get(`/api/conversations/${id}`)).json()
+        return now.messages.some((m: { content: string }) => m.content === 'Tester is done too.')
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true)
+  rmSync(bye, { force: true })
+})

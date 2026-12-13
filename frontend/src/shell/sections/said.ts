@@ -65,10 +65,10 @@ export function askedSaid(
 ) {
   const away =
     now.when_away !== 'lead'
-      ? 'Every card waits for you, while you’re away too.'
+      ? 'Every card waits for you.'
       : now.away_minutes === 0
         ? 'The Orchestrator answers what it safely can of a card at once.'
-        : `When a card has waited ${times(now.away_minutes, 'minute')} - at once while you’re away - the Orchestrator answers what it safely can.`
+        : `When a card has waited ${times(now.away_minutes, 'minute')}, the Orchestrator answers what it safely can.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
   return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }

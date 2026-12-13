@@ -1044,14 +1044,14 @@ def test_claude_codes_bash_run_once_the_check_was_turned_off_is_a_card(
 def away_with(client, project_dir, wait_run, mode, rules=RULE, todo=None):
     """The user's chat (at `mode`, the To-do page's level `todo` - `mode` without it -, the check
     on, `rules` saved) puts one task on To-do, and they go away; returns (pid, the night)."""
-    from tests.test_away_scenarios import proposed_in
+    # (0.1.14: no route starts a night - the night's code, unreachable until S5b deletes it, is
+    # called as the route called it: `test_away_scenarios.go_away`)
+    from tests.test_away_scenarios import go_away
 
     pid, cid, run_id = begin(client, project_dir, "tidy up while I sleep", rules=rules, mode=mode)
     client.todo_mode = todo or mode
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     return pid, gone.json()
 

@@ -285,15 +285,16 @@ def set_compaction(body: Compaction, session: Session = Depends(get_session)):
 
 @router.get("/unattended", response_model=Unattended)
 def unattended_limits(session: Session = Depends(get_session)):
-    """How long a turn nobody watches may stand still, and how long such a turn works at most."""
+    """How long an agent that works on after its answer may stand still, and how long it works at
+    most."""
     stuck, hours = away.unattended(session)
     return {"stuck_minutes": stuck, "turn_hours": hours}
 
 
 @router.put("/unattended", response_model=Unattended, dependencies=[Depends(require_own_origin)])
 def set_unattended(body: Unattended, session: Session = Depends(get_session)):
-    """How long a turn nobody watches may go with nothing moving, and how long a night's
-    job or a To-do task's turn works at most (null: no ceiling) - the user's to say."""
+    """How long an agent that works on after its answer may go with nothing moving, and how long
+    it works at most (null: no ceiling) - the user's to say."""
     if body.stuck_minutes is not None:
         session.merge(Flag(name=away.STUCK_FLAG, value=str(body.stuck_minutes)))
     if "turn_hours" in body.model_fields_set:

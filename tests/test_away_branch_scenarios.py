@@ -17,15 +17,14 @@ from app import git
 from app.agent import AgentRunner
 from app.agent.story_branch_mixin import BRANCH_SECRET_GONE
 from app.db.away_models import Parked
-from app.db.models import Agent, AwayRun, Merge
+from app.db.models import Agent, AwayRun
 from app.llm.model_client import ModelUnavailable
-from app.nights import parked
 from app.nights.away_branch import AWAY_BRANCH_JOB, NOT_ON_BRANCH_NOW, PUSH_REFUSED
 from tests.conftest import Gate
 from tests.test_agent_writes import edit, write
 from tests.test_away_park import call_result, chat, commands_in, run
 from tests.test_away_scenarios import ended, evening, go_away, night
-from tests.test_away_waiting import decide, waiting
+from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
@@ -320,65 +319,6 @@ def test_the_report_never_shows_origins_password(make_client, wait_run, repo):
 MORNING = "git -c core.quotepath=false commit --allow-empty -m morning"
 
 
-def test_a_parked_line_runs_in_its_worktree_and_the_job_goes_on_on_its_branch(
-    make_client, wait_run, repo, monkeypatch
-):
-    origin_of(repo)
-    main = git_run(repo, "rev-parse", "main")
-    monkeypatch.setattr(AgentRunner, "_merge_branch", never)
-    client, _model, _pid, done, job = branch_night(
-        make_client,
-        wait_run,
-        repo,
-        [
-            edit(),
-            run(MORNING, "c1"),
-            text("one done"),
-            # (the going-on turn)
-            write("later.txt", "later\n"),
-            text("went on"),
-        ],
-    )
-    name, cid = name_of(job), job["conversation_id"]
-    assert (job["state"], job["why"]) == ("waits", "1 parked")
-    line, push = waiting(client, done["id"])
-    assert (line["kind"], line["closed"], line["place"]) == ("command", None, "copy")
-    assert (push["kind"], push["closed"]) == ("push", parked.LAST)
-    night_tip = git_run(repo, "rev-parse", name)
-    assert decide(client, done["id"], line["id"], "run").status_code == 200
-    until(lambda: len(chat(client, cid)["runs"]) == 2)
-    until(lambda: chat(client, cid)["runs"][1]["status"] == "completed")
-    # the morning's line ran in the worktree: its commit is on the branch
-    log = git_run(repo, "log", "--format=%s", f"{night_tip}..{name}").splitlines()
-    assert "morning" in log and len(log) == 2  # (and KOLONİ's of the going-on turn's work)
-    assert git_run(repo, "show", f"{name}:later.txt") == "later"
-    assert git_run(repo, "rev-parse", "main") == main and not (repo / "later.txt").exists()
-    # the push row made again with the new tip, open now
-    (push,) = [one for one in waiting(client, done["id"]) if one["kind"] == "push"]
-    assert push["closed"] is None and git_run(repo, "rev-parse", name)[:7] in push["what"]
-    with client.app.state.session_factory() as session:
-        (row,) = session.scalars(select(Parked).where(Parked.kind == "push")).all()
-        assert row.data["tip"] == git_run(repo, "rev-parse", name)
-        (kept,) = [
-            one
-            for one in session.scalars(select(Merge).where(Merge.kept_in.is_not(None)))
-            if one.status == "interrupted"
-        ]
-        assert kept.kept_in == row.data["tree"]
-
-
-def test_a_parked_line_is_closed_once_the_worktree_changed_after_it(make_client, wait_run, repo):
-    client, _model, _pid, done, _job = branch_night(
-        make_client,
-        wait_run,
-        repo,
-        [run(MORNING, "c1"), edit(), text("one done")],
-    )
-    (line,) = [one for one in waiting(client, done["id"]) if one["kind"] == "command"]
-    assert line["closed"] == parked.WROTE_SINCE
-    assert decide(client, done["id"], line["id"], "run").status_code == 409
-
-
 # A script of the project's that pushes, as a test or a build step might (H1).
 PUSHES = (
     "import subprocess\n"
@@ -400,23 +340,6 @@ def test_a_jobs_script_push_fails_by_h1_through_run_command(make_client, wait_ru
     assert ran["status"] == "exited" and "push exit 0" not in ran["output"], ran["output"]
     assert "koloni-no-push" in ran["output"]
     assert git_run(origin, "branch", "--list", "x") == ""
-
-
-def test_a_morning_line_in_a_jobs_worktree_pushes_nothing_after_a_restart_too(
-    make_client, wait_run, repo
-):
-    from app.workspace import copies
-
-    # (git's config is the shared repository's: parked at every level, so at Full auto too)
-    line = "git config --get url.koloni-no-push://.pushinsteadof"
-    client, _model, _pid, done, _job = branch_night(
-        make_client, wait_run, repo, [run(line, "c1"), text("one done"), text("went on")]
-    )
-    (row,) = waiting(client, done["id"])
-    copies._NO_PUSH.clear()  # (a restart: this process's trees forgotten)
-    assert decide(client, done["id"], row["id"], "run").status_code == 200
-    ran = until(lambda: (one := waiting(client, done["id"])[0])["result"] and one)
-    assert ran["result"].startswith("exit code 0"), ran["result"]  # (set: the line found H1's)
 
 
 # --- L6, L10: a Fix it turn on a job's kept worktree, back from Away ---------------------------
@@ -471,22 +394,3 @@ def test_fix_it_on_a_jobs_kept_branch_never_merges_and_pushes_nothing_after_a_re
 
 
 # --- L7: after some of its work was taken in, a branch job's git line never runs in the project ---
-
-
-@pytest.mark.parametrize("line", [MORNING, 'cmd /c "git stash"'])
-def test_a_branch_jobs_git_line_never_runs_in_the_project_after_a_take_in(
-    make_client, wait_run, repo, line
-):
-    # (L-A: any line of the job's worktree - a git in a wrapper too, which no reading finds)
-    client, _model, _pid, done, job = branch_night(
-        make_client, wait_run, repo, [edit(), run(line, "c1"), text("one done")]
-    )
-    (line,) = [one for one in waiting(client, done["id"]) if one["kind"] == "command"]
-    assert line["closed"] is None and line["place"] == "copy"
-    with client.app.state.session_factory() as session:  # (some of it taken in: hello.py)
-        merge = session.get_one(Merge, job["kept"][0])
-        merge.files = [{**one, "state": "applied"} for one in merge.files]
-        session.commit()
-    (line,) = [one for one in waiting(client, done["id"]) if one["kind"] == "command"]
-    assert (line["place"], line["closed"]) == ("project", parked.BRANCH_GIT)
-    assert decide(client, done["id"], line["id"], "run").status_code == 409

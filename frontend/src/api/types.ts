@@ -165,8 +165,6 @@ export type Away = Schemas['AwayOut']
 export type AwayJob = Schemas['AwayJobOut']
 /** What a waiting job asks: a yes or a no at its own endpoint, or answered in its chat. */
 export type AwayAsk = Schemas['AwayAsk']
-/** Your Go away: the To-do tasks ticked, the panel's order, the places kept out and the limits. */
-export type AwayGo = Schemas['AwayGoIn']
 /** ☾ Away (§10): a row of Waiting for you - what a job parked for you, and your word on it. */
 export type Waiting = Schemas['WaitingOut']
 export type Day = Schemas['DayOut']

@@ -89,8 +89,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
 - **Proven finish**: KOLONİ does not decide when the work is done - it shows what was checked and what
   was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
-  project's main check with `run_checks` once the work is together; a recipe's, a story's
-  and a ☾ Away job's turn are checked by KOLONİ itself at their end. **Checked** under the answer says what
+  project's main check with `run_checks` once the work is together; a recipe's turn is checked by
+  KOLONİ itself at its end. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
   needs a count of tests that ran, unless the command is yours or an approved CI line. In the turns KOLONİ
@@ -118,7 +118,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   and you approve - one Memory page, with what the project knows and its sources, and one tool,
   Recall, that looks in both; the Orchestrator keeps a wish you state, from your own words only - for
   every project in your preferences, for this project in its rules on your click. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
-- **Work**: one page of two tabs - **Ready for you**, what was done (the last ☾ Away's report), one list
+- **Work**: one page of two tabs - **Ready for you**, one list
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
   Settings pages say how each thing stands in the same honeycomb cells. [Ready for you](docs/use/ready.md)
 - **Project page**: what belongs to one project - where its commands run, its map and tests, what runs
@@ -127,11 +127,10 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
   as one by the Hive keeper - that you and the Orchestrator both edit: tell it which tasks to work
   on, nothing starts by itself (each story, and each task of no story, with a short notebook), with
-  suggested tasks, and **☾ Away**: your To-do tasks worked through one at a time, each in its own copy - in a git repository
-  on a branch of its own, its push waiting for your Run, or made by KOLONİ as the job ends where the job
-  asked for it and its judge finds your own words do too - until you are back, then one summary of what
-  is done, decided and waiting.
-  [To-do](docs/automation/todo.md) · [☾ Away](docs/automation/overnight.md)
+  suggested tasks. Going away? Say so - "do these two, I'm going": the agents work on in the background,
+  each report wakes the Orchestrator's next answer, and a card holds only its own agent; one rule set
+  holds whether you are there or not, and the token limit for one message bounds the whole night.
+  [To-do](docs/automation/todo.md) · [Leaving work running](docs/automation/overnight.md)
 - **Git and GitHub**: a branch per team, started from your folder as it is (uncommitted work too), its
   worktree in your project's `.koloni/worktrees/`, and merged or sent as a pull request from the card,
   carrying the agent's work alone; a push or a pull request you asked for in your message is one click on

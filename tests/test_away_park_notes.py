@@ -8,34 +8,11 @@ import pytest
 from app.agent.risk_judge_mixin import MOST_PARTS, named_files
 from app.nights import parked
 from tests.test_agent_writes import write
-from tests.test_away_going_on import going_on_turn, morning
+from tests.test_away_going_on import morning
 from tests.test_away_park import run
-from tests.test_away_waiting import decide, waiting
+from tests.test_away_waiting import waiting
 from tests.test_chat_flow import text
 from tests.test_spawn import spawn
-
-
-def test_the_secrets_held_back_are_said_once_not_in_each_result(
-    make_client, wait_run, project_dir, monkeypatch
-):  # P4
-    monkeypatch.setenv("PARK_NOTES_TOKEN", "a-value-never-said")
-    client, _pid, done, cid = morning(
-        make_client,
-        wait_run,
-        project_dir,
-        [run("echo first"), run("echo second", "c2"), text("one done"), text("went on")],
-    )
-    rows = waiting(client, done["id"])
-    for row in rows:
-        assert decide(client, done["id"], row["id"], "run").status_code == 200
-    said, _going = going_on_turn(client, cid)
-    assert said.count("held back") == 1, said
-    # (KOLONİ's own sentence, after the decisions - not in a line's quoted output)
-    assert "PARK_NOTES_TOKEN" in said.split("Go on with the task.")[-1]
-    assert said.endswith(" - the user can pass one on the Project page, under Commands)")
-    results = [row["result"] for row in waiting(client, done["id"])]
-    assert all(result and "held back" not in result for result in results), results
-
 
 FORMS = [
     "python hello.py && python q096.py",  # (a chain)

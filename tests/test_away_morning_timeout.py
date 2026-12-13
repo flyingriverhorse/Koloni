@@ -51,24 +51,3 @@ def parked_at(make_client, wait_run, project_dir, kept, now=10):
             return session.scalars(select(Command).where(Command.status != "parked")).first()
 
     return until(ran), executor
-
-
-def test_a_line_parked_with_a_longer_limit_runs_with_todays_longest(
-    make_client, wait_run, project_dir
-):
-    command, executor = parked_at(make_client, wait_run, project_dir, 1800)
-    assert [line for line, _cwd in executor.started] == ["echo hi"]
-    assert command.timeout_seconds == 600  # (10 minutes, not refused: "between 1 and 600")
-
-
-def test_with_no_longest_now_the_kept_limit_stands(make_client, wait_run, project_dir):
-    command, executor = parked_at(make_client, wait_run, project_dir, 1800, now=0)
-    assert [line for line, _cwd in executor.started] == ["echo hi"]
-    assert command.timeout_seconds == 1800
-
-
-def test_a_line_with_no_limit_kept_runs_as_before(make_client, wait_run, project_dir):
-    # (as a command that asks for no limit: today's longest - `plan_command`)
-    command, executor = parked_at(make_client, wait_run, project_dir, None)
-    assert [line for line, _cwd in executor.started] == ["echo hi"]
-    assert command.timeout_seconds == 600

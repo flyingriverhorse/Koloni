@@ -1103,8 +1103,8 @@ function TodoNotes() {
         <Hint doc={GUIDE.todoInChat}>
           The Orchestrator reads To-do with its tools, adds and changes tasks, and marks a task doing in the chat it
           works on it in - that starts nothing by itself: it opens agents as for any message. A task that waits for
-          others (⋯, Waits for) says so to it. Going away? ☾ Away on a chat’s line works through the tasks you tick,
-          each in a copy of its own, until you are back.
+          others (⋯, Waits for) says so to it. Going away? Say so in the chat - “do these two, I’m going” - and its
+          agents work on after its answer.
         </Hint>
       </div>
     </>

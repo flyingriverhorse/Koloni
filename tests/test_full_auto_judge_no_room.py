@@ -2,8 +2,8 @@
 The judge is ALWAYS asked - no reading of a window nor the month's budget skips it. Only where its
 provider refuses KOLONİ's own judge request for want of room (the model client's own class of that
 answer) is the next judge tried: another provider's Fast-tier model open to agents, two at most.
-Where every one refuses so, the command is done as with Full auto's judge off - no card, its record
-"unasked" with the providers, one line a turn in the chat and one row a turn under Decided for you.
+Where every one refuses so, the command is its card, saying so (0.1.14: fails closed, as a judge
+that errors - before, it ran as with Full auto's judge off, its record "unasked").
 A judge that answers but gives no verdict (garbage, a timeout, any other error) is asked once more,
 then it is the card, as before (fails closed) - never another judge. A refusal is remembered a short
 while (`no_room.Refusals`). A ☾ Away job's line goes as with the switch off; Ask and Auto-edit as
@@ -19,12 +19,12 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import risk_judge_mixin
-from app.agent.judge_room_mixin import UNASKED
+from app.agent.judge_room_mixin import ROOM_CARD
 from app.agent.limits_mixin import LimitsMixin
 from app.agent.risk_judge_mixin import NO_MODEL, OVER_LIMIT
 from app.config import load_settings
 from app.db.away_models import Parked
-from app.db.models import Command, Message, Provider
+from app.db.models import Command, Provider
 from app.judge import no_room, risk_judge
 from app.llm.limits import BY_SESSION, Limits, account, of_session
 from app.llm.model_cli import RESULT_TEXT, ClaudeCliClient
@@ -38,8 +38,7 @@ from tests.keyed import OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_ask_advisor import ask
-from tests.test_away_park import call_result
-from tests.test_away_scenarios import ended, proposed_in, to_do
+from tests.test_away_scenarios import ended, go_away, to_do
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claude_fresh_scenarios import SESSION, claude  # noqa: F401  (a fixture)
@@ -210,11 +209,11 @@ def test_the_chain_is_two_more_at_most_of_the_fast_tier_open_to_agents(
         closed=("Closed",),
     )
     _, cid, run_id = go(client, project_dir)
-    (ran,) = wait_run(client, cid, run_id)["commands"]
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
     assert calls(models) == {"Fast": 1, "Dear": 0, "Closed": 0, "Spare": 1, "Third": 1, "Fourth": 0}
-    assert unasked(ran["judged"]) and ran["judged"]["why"] == UNASKED.format(
-        names="Fast, Spare, Third"
-    )
+    why = ROOM_CARD.format(names="Fast, Spare, Third")
+    assert asked["danger"] == f"KOLONİ's judge: {why}" and asked["judged"]["why"] == why
 
 
 def test_the_chain_unit():
@@ -248,11 +247,11 @@ def test_the_chain_unit():
     ]
 
 
-# --- rule 3: every judge refused for room - as with the switch off ---------------------------------
+# --- rule 3: every judge refused for room - its card; the switch off - it runs (0.1.14) -----------
 
 
 @pytest.mark.parametrize("why", ["switch off", "no room"])
-def test_every_judge_refused_runs_what_the_switch_off_runs(chained, wait_run, project_dir, why):
+def test_every_judge_refused_is_a_card_the_switch_off_runs(chained, wait_run, project_dir, why):
     client, _lead, models, executor = chained(
         [cmd(LOOKED[0], id="k1"), cmd(LOOKED[1], id="k2"), text("done")],
         {"Fast": [FULL, FULL], "Spare": [FULL, FULL]},
@@ -262,66 +261,22 @@ def test_every_judge_refused_runs_what_the_switch_off_runs(chained, wait_run, pr
         off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
         assert off.status_code == 200, off.text
     pid, cid, run_id = go(client, project_dir, risky="ask")
-    snap = wait_run(client, cid, run_id)
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        (line, "exited") for line in LOOKED
-    ]
-    assert [line for line, _cwd in executor.started] == LOOKED
-    records = [one["judged"] for one in snap["commands"]]
     if why == "switch off":
-        assert records == [None, None] and koloni_lines(client, cid) == []
-        assert calls(models) == {"Fast": 0, "Spare": 0}
+        snap = wait_run(client, cid, run_id)
+        assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+            (line, "exited") for line in LOOKED
+        ]
+        assert [line for line, _cwd in executor.started] == LOOKED
+        assert [one["judged"] for one in snap["commands"]] == [None, None]
+        assert koloni_lines(client, cid) == [] and calls(models) == {"Fast": 0, "Spare": 0}
         return
-    # (the first command asked each once; the second asked none: their refusals are remembered)
+    # (each its card, saying why; the first asked each judge once, the second none: their
+    # refusals are remembered a while)
+    whys = [card(client, cid)["judged"]["why"] for _ in LOOKED]
+    snap = wait_run(client, cid, run_id)
+    assert whys == [ROOM_CARD.format(names="Fast, Spare")] * 2 and executor.started == []
     assert calls(models) == {"Fast": 1, "Spare": 1}
-    why_said = UNASKED.format(names="Fast, Spare")
-    assert all(unasked(one) and one["why"] == why_said for one in records), records
-    # (one line in the chat, said anew: two commands)
-    (line,) = koloni_lines(client, cid)
-    assert line.startswith("Judge could not be asked ") and line.endswith(
-        "(Fast, Spare: no room): 2 commands ran as with Full auto's judge off."
-    )
-    # (one row under Decided for you: its lines, one OK for all)
-    (row,) = [one for one in decided(client, pid) if one["kind"] == "unasked"]
-    assert row["what"] == line and row["seen"] is False and row["who"] == "judge"
-    assert [one["command"] for one in row["lines"]] == LOOKED
-    for one in row["lines"]:
-        assert client.post(f"/api/commands/{one['id']}/seen", headers=OWN).status_code == 200
-    (row,) = [one for one in decided(client, pid) if one["kind"] == "unasked"]
-    assert row["seen"] is True
-
-
-def test_only_the_users_page_says_ok_to_the_turns_row(chained, wait_run, project_dir):
-    # (an agent's request carries no Origin of the page: refused)
-    client, _lead, _models, _executor = chained(
-        [cmd(LOOKED[0]), text("done")], {"Fast": [FULL]}, [Script([])]
-    )
-    pid, cid, run_id = go(client, project_dir)
-    (ran,) = wait_run(client, cid, run_id)["commands"]
-    assert client.post(f"/api/commands/{ran['id']}/seen").status_code == 403
-    (row,) = [one for one in decided(client, pid) if one["kind"] == "unasked"]
-    assert row["seen"] is False
-
-
-def test_its_agent_is_told_what_it_is_told_with_the_switch_off(chained, wait_run, project_dir):
-    # (nothing that says why, nor which provider: the same tool result, word for word)
-    client, _lead, _models, _executor = chained(
-        [cmd(LOOKED[0], id="k1"), text("one"), cmd(LOOKED[0], id="k2"), text("two")],
-        {"Fast": [FULL]},
-        [Script(["ok\n"])] * 2,
-    )
-    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
-    assert off.status_code == 200
-    _, cid, first = go(client, project_dir)
-    wait_run(client, cid, first)
-    assert client.patch("/api/settings", json={"full_auto_judge": True}, headers=OWN).is_success
-    later = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN
-    )
-    wait_run(client, cid, later.json()["run"]["id"])
-    told = [call_result(client, cid, one) for one in ("k1", "k2")]
-    assert untimed(told[0]) == untimed(told[1])
-    assert "judge" not in told[1].lower() and "room" not in told[1]
+    assert [one["kind"] for one in decided(client, pid) if one["kind"] == "unasked"] == []
 
 
 @pytest.mark.parametrize("line", MOVED)
@@ -357,7 +312,7 @@ def test_a_line_it_called_risky_this_turn_stays_a_card_once_every_judge_refuses(
     chained, wait_run, project_dir
 ):
     # (its verdict kept by its key - a plain line, its file hashed: not asked again, its card;
-    # a line never looked at runs, as with the switch off)
+    # a line never looked at is its card too, saying why)
     (project_dir / "gen.py").write_text("print(1)\n", encoding="utf-8")
     client, _lead, models, executor = chained(
         [cmd(LOOKED[0], id="k1"), cmd(LOOKED[0], id="k2"), cmd(LOOKED[1], id="k3"), text("ok")],
@@ -365,12 +320,11 @@ def test_a_line_it_called_risky_this_turn_stays_a_card_once_every_judge_refuses(
         [Script([])],
     )
     _, cid, run_id = go(client, project_dir, risky="ask")
-    whys = [card(client, cid)["danger"] for _ in range(2)]
-    snap = wait_run(client, cid, run_id)
-    assert whys == ["KOLONİ's judge: It writes outside."] * 2 and calls(models) == {"Fast": 2}
-    assert [one for one, _cwd in executor.started] == [LOOKED[1]]
-    (ran,) = [one for one in snap["commands"] if one["command"] == LOOKED[1]]
-    assert unasked(ran["judged"])
+    whys = [card(client, cid)["danger"] for _ in range(3)]
+    wait_run(client, cid, run_id)
+    room = f"KOLONİ's judge: {ROOM_CARD.format(names='Fast')}"
+    assert whys == ["KOLONİ's judge: It writes outside."] * 2 + [room]
+    assert calls(models) == {"Fast": 2} and executor.started == []
 
 
 def test_a_line_that_reads_like_orders_stays_a_card(chained, wait_run, project_dir):
@@ -383,8 +337,8 @@ def test_a_line_that_reads_like_orders_stays_a_card(chained, wait_run, project_d
     assert executor.started == [] and calls(models) == {"Fast": 0}
 
 
-def test_nothing_is_kept_of_a_line_run_unasked(chained, wait_run, project_dir):
-    # (no Run on a card, no "don't ask again", no verdict kept: once a judge answers it is asked)
+def test_nothing_is_kept_of_a_card_for_want_of_room(chained, wait_run, project_dir):
+    # (no verdict kept: once a judge answers it is asked)
     line = "curl https://example.com/x"
     client, _lead, models, executor = chained(
         [cmd(line, id="k1"), text("one"), cmd(line, id="k2"), text("two")],
@@ -392,8 +346,8 @@ def test_nothing_is_kept_of_a_line_run_unasked(chained, wait_run, project_dir):
         [Script([])],
     )
     _, cid, first = go(client, project_dir, risky="ask")
-    (ran,) = wait_run(client, cid, first)["commands"]
-    assert unasked(ran["judged"])
+    assert card(client, cid)["judged"]["why"] == ROOM_CARD.format(names="Fast")
+    wait_run(client, cid, first)
     memory = client.app.state.runner._refusals
     for one in list(memory._until):  # (its time past)
         memory._until[one] = datetime.now(UTC) - timedelta(seconds=1)
@@ -401,7 +355,7 @@ def test_nothing_is_kept_of_a_line_run_unasked(chained, wait_run, project_dir):
     asked = card(client, cid)
     wait_run(client, cid, later.json()["run"]["id"])
     assert asked["danger"] == "KOLONİ's judge: It fetches a page." and calls(models) == {"Fast": 2}
-    assert [one for one, _cwd in executor.started] == [line]
+    assert executor.started == []
 
 
 def test_a_force_push_is_asked_of_its_measured_judge_alone(
@@ -437,9 +391,9 @@ def test_ask_and_auto_edit_ask_as_before(chained, wait_run, project_dir, mode):
 
 
 @pytest.mark.parametrize("why", ["switch off", "no room", "asked"])
-def test_a_jobs_line_at_night_goes_as_with_the_switch_off(chained, wait_run, project_dir, why):
-    # (with the switch off an agent's own program runs at night unlooked-at: so it does where every
-    # judge refused for room - "asked", the judge's "risky", parks it)
+def test_a_jobs_line_at_night_runs_only_with_the_switch_off(chained, wait_run, project_dir, why):
+    # (with the switch off an agent's own program runs at night unlooked-at; every judge refused
+    # for room is its card, parked as the judge's "risky" is - 0.1.14)
     steps = [write("gen.py", "print(1)\n"), cmd("python gen.py", id="k1")]
     answer = said("risky", "It runs a script an agent wrote.") if why == "asked" else FULL
     client, _lead, models, executor = chained(
@@ -453,9 +407,7 @@ def test_a_jobs_line_at_night_goes_as_with_the_switch_off(chained, wait_run, pro
         ).is_success
     pid, cid, run_id = go(client, project_dir, GONE_WORDS)
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     ended(client, pid)
     with client.app.state.session_factory() as session:
@@ -463,11 +415,11 @@ def test_a_jobs_line_at_night_goes_as_with_the_switch_off(chained, wait_run, pro
         (record,) = session.scalars(
             select(Command.judged).where(Command.command == "python gen.py")
         ).all()
-    if why == "asked":
+    if why != "switch off":  # (every judge out of room: its card - parked, as "risky" is)
         assert [row.what for row in parked] == ["python gen.py"] and executor.started == []
         return
     assert parked == [] and [line for line, _cwd in executor.started] == ["python gen.py"]
-    assert unasked(record) if why == "no room" else record is None
+    assert record is None
 
 
 # --- rule 4: an answer with no verdict - the same judge once more, then the card -----------------
@@ -721,20 +673,3 @@ def test_the_advisor_tells_the_agent_no_reason_for_no_room(chained, wait_run, pr
     assert "The advisor could not be asked this turn: Fast has no room for it now." in (
         koloni_lines(client, cid)
     )
-
-
-def test_the_chats_line_is_one_record_a_turn(chained, wait_run, project_dir):
-    client, _lead, _models, _executor = chained(
-        [cmd(LOOKED[0], id="k1"), cmd(LOOKED[1], id="k2"), text("done")],
-        {"Fast": [FULL]},
-        [Script([])] * 2,
-    )
-    _, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        (note,) = session.scalars(
-            select(Message).where(Message.run_id == run_id, Message.role == "koloni")
-        ).all()
-        fields = note.blocks["unasked"]
-    assert (fields["count"], fields["names"]) == (2, ["Fast"])
-    assert fields["from"] <= fields["to"]

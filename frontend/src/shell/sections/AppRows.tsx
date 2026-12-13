@@ -57,7 +57,7 @@ const WHOLES = {
     id: 'stuck-minutes',
     label: 'Stuck after this many minutes with no progress',
     short: 'Stuck after (minutes)',
-    why: 'For every project, in a To-do task’s turn and in a job while you’re away: the Orchestrator’s turn ends, its work kept, once nothing has moved for this long - no file of the turn changed, no agent finished its work, no failing command passed. A card waiting for you, a command or a model step under way, or an agent below it at work is not nothing.',
+    why: 'For every project: an agent that works on after the Orchestrator’s answer - one it opened in the background - is told, then stopped, its work kept, once nothing of its work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way is not nothing. (An agent below an answer that is still at work: 10 minutes.)',
     doc: GUIDE.settingsLimits,
   },
   ceiling: {
@@ -69,7 +69,7 @@ const WHOLES = {
     id: 'turn-hours',
     label: 'An unattended turn runs at most (hours)',
     short: 'An unattended turn at most (hours)',
-    why: 'For every project: a To-do task’s turn or a job while you’re away ends after this many hours however it goes, its work kept - a last resort. Empty: no limit - a turn that keeps working (changes, agents at work, messages between agents) can then run without end.',
+    why: 'For every project: an agent that works on after the Orchestrator’s answer is stopped after this many hours however it goes, its work kept - a last resort, and the only clock of a CLI’s agent (it has no idle one); not while a card of it waits for you. Empty: no limit - such an agent then runs until it ends, Stop everything or your provider’s limit stops it.',
     doc: GUIDE.settingsLimits,
     empty: true,
   },

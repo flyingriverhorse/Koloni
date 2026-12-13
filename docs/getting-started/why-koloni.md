@@ -16,8 +16,8 @@ use, and the models you choose, in one place on your own machine, and shows you 
   runs without asking.
 - **Memory with sources.** Facts rest on lines of files and are checked again each time; a fact whose
   source changed is not used until you look.
-- **Work that goes on.** Teams follow recipes, and with **☾ Away**
-  your To-do tasks are worked through in copies while you are away.
+- **Work that goes on.** Teams follow recipes, and work you leave running goes on: say "do these two,
+  I'm going" and the agents work on in their copies, each report waking the Orchestrator's next answer.
 - **Local.** KOLONİ listens on `127.0.0.1` only, keeps its data in a folder on your machine, and sends no
   telemetry.
 

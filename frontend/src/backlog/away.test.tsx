@@ -7,7 +7,7 @@ import { type AwayJobData, deriveGraph } from '../canvas/deriveGraph'
 import { AwayJobNode } from '../canvas/nodes'
 import { useApp } from '../state/store'
 import { agent, convState, run, userMessage } from '../test-fixtures'
-import { AwayFrom, AwayReport, AwayStatus, AwaySummary, JobRow } from './Away'
+import { AwayFrom, AwayReport, AwaySummary, JobRow } from './Away'
 
 const job = (over: Partial<AwayJob>): AwayJob => ({
   title: 'job',
@@ -64,32 +64,13 @@ const card = (over: Partial<Away>): Away => ({
 })
 
 const stub = () => {
-  const awayDo = vi.fn(async () => {})
   const answerAsk = vi.fn(async () => {})
   const takeIn = vi.fn(async () => {})
-  useApp.setState({ awayDo, answerAsk, takeIn })
-  return { awayDo, answerAsk, takeIn }
+  useApp.setState({ answerAsk, takeIn })
+  return { answerAsk, takeIn }
 }
 
 afterEach(() => useApp.setState({ conv: null }))
-
-test('the top bar says which To-do task of how many and until when, with I’m back and Stop all - only while away', async () => {
-  const { awayDo } = stub()
-  const comeBack = vi.fn(async () => {})
-  useApp.setState({ comeBack })
-  const night = card({
-    status: 'running',
-    jobs: [job({ state: 'done' }), job({ state: 'working' }), job({ state: 'next' })],
-  })
-  const { rerender } = render(<AwayStatus away={night} onOpen={() => {}} />)
-  expect(screen.getByRole('button', { name: /^☾ Away · To-do 2 of 3 · until \d\d:\d\d$/ })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Stop all' }))
-  expect(awayDo).toHaveBeenCalledWith('a1', 'stop')
-  await userEvent.click(screen.getByRole('button', { name: 'I’m back' }))
-  expect(comeBack).toHaveBeenCalledWith('a1')
-  rerender(<AwayStatus away={{ ...night, status: 'ended' }} onOpen={() => {}} />)
-  expect(screen.queryByRole('button', { name: 'Stop all' })).toBeNull()
-})
 
 /** A night's jobs as rows, as a report lists them (0.1.10: To-do's own part of the night is gone). */
 function Night({ away, onOpen }: { away: Away; onOpen: (cid: string) => void }) {
@@ -102,8 +83,8 @@ function Night({ away, onOpen }: { away: Away; onOpen: (cid: string) => void }) 
   )
 }
 
-test('each job as it stands: what waits is answered here, what is done is taken in by you, what failed is tried again once the night is over', async () => {
-  const { awayDo, answerAsk, takeIn } = stub()
+test('each job as it stands: what waits is answered here, what is done is taken in by you, what failed has no Try again (0.1.14)', async () => {
+  const { answerAsk, takeIn } = stub()
   const ask = { kind: 'commands' as const, id: 'k1', text: 'Coder asks to run "npm test"' }
   const night = card({
     status: 'ended',
@@ -135,8 +116,7 @@ test('each job as it stands: what waits is answered here, what is done is taken 
   await userEvent.click(within(row(/^two/)).getByRole('button', { name: 'Open its chat' }))
   expect(onOpen).toHaveBeenCalledWith('c3')
   expect(row(/^three: Could not be done/)).toHaveTextContent('model server unreachable')
-  await userEvent.click(within(row(/^three/)).getByRole('button', { name: 'Try again' }))
-  expect(awayDo).toHaveBeenCalledWith('a1', 'jobs/t3/again')
+  expect(within(row(/^three/)).queryByRole('button', { name: 'Try again' })).toBeNull()
 })
 
 test('a job row while the night runs: what it spent, what it does now, its view, a file shared, See the changes, Not started, Refuse, no Try again yet', async () => {
@@ -244,8 +224,7 @@ test('the report follows Take in, and a job that changed nothing says so, with n
   expect(within(three).queryByRole('button', { name: 'Take in' })).toBeNull()
 })
 
-test("a job cut by the night's stop is stopped, not one that could not be done, and is tried again (B-148)", async () => {
-  const { awayDo } = stub()
+test("a job cut by the night's stop is stopped, not one that could not be done (B-148)", () => {
   const night = card({
     status: 'ended',
     why: 'Stopped by you.',
@@ -261,8 +240,6 @@ test("a job cut by the night's stop is stopped, not one that could not be done, 
   expect(document.querySelector('.away-stopped')).toHaveTextContent('1 stopped')
   const one = screen.getByRole('listitem', { name: 'one: Stopped' })
   expect(one).toHaveTextContent('Stopped by you.')
-  await userEvent.click(within(one).getByRole('button', { name: 'Try again' }))
-  expect(awayDo).toHaveBeenCalledWith('a1', 'jobs/t1/again')
   const node = { id: 'j', data: { job: night.jobs[0] }, selected: false } as unknown as NodeProps<
     Node<AwayJobData & Record<string, unknown>>
   >

@@ -5,7 +5,6 @@ import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { STATE_WORD, amount, clock, doneSaid } from './awayText'
-import { WaitingForYou } from './WaitingForYou'
 
 const STATE_MARK: Record<AwayJob['state'], string> = {
   planned: '',
@@ -58,7 +57,6 @@ export function AwaySummary({ line, conv }: { line: string; conv: ConvState }) {
           <span className="away-k">decided</span> {away.decided.join(' · ')}
         </p>
       )}
-      <WaitingForYou away={away} />
       <ol className="away-jobs">
         {away.jobs
           .filter(job => job.state === 'waits')
@@ -101,38 +99,6 @@ export function AwayFrom({ chat }: { chat: string }) {
     <button type="button" className="link-btn away-from" onClick={back}>
       <Moon size={13} /> From the jobs started at {clock(away.started_at)} while you were away — back to their report
     </button>
-  )
-}
-
-/** In the top bar on every page while you're away: which To-do task of how many, until when; I'm back and Stop all. */
-export function AwayStatus({ away, onOpen }: { away: Away | null; onOpen: () => void }) {
-  const { busy, ask } = useAsk()
-  if (!away || away.status !== 'running') return null
-  const at = away.jobs.findIndex(job => job.state === 'working')
-  const n = at >= 0 ? at + 1 : away.jobs.filter(job => job.state !== 'next').length
-  return (
-    <span className="away-status">
-      <button type="button" className="away-pill" onClick={onOpen}>
-        ☾ Away · To-do {n} of {away.jobs.length}
-        {away.until && ` · until ${clock(away.until)}`}
-      </button>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy}
-        onClick={() => void ask(() => useApp.getState().comeBack(away.id))}
-      >
-        I’m back
-      </button>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy}
-        onClick={() => void ask(() => useApp.getState().awayDo(away.id, 'stop'))}
-      >
-        Stop all
-      </button>
-    </span>
   )
 }
 
@@ -243,7 +209,7 @@ export function JobRow({
           </button>
         </span>
       ))
-  /** What you can do about it: answer what it asks, Take in, Try again, open its chat. */
+  /** What you can do about it: answer what it asks, Take in, open its chat (Try again went with ☾ Away, 0.1.14). */
   const actions = () => (
     <div className="memory-actions">
       {asks()}
@@ -262,16 +228,6 @@ export function JobRow({
           </button>
           <KeepsLine said={keepsCount(job)} />
         </>
-      )}
-      {(job.state === 'failed' || job.state === 'stopped') && away.status === 'ended' && job.task_id && (
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={busy}
-          onClick={() => void ask(() => store().awayDo(away.id, `jobs/${job.task_id}/again`))}
-        >
-          Try again
-        </button>
       )}
       {chat && (
         <button type="button" className="btn btn-small" onClick={() => onOpen(chat)}>
@@ -436,7 +392,6 @@ export function AwayReport({ away, onOpen }: { away: Away; onOpen: (cid: string)
       )}
       {kept.length > 1 && <KeepsLine said={keepsCounts(done)} />}
       {section('Done', done)}
-      <WaitingForYou away={away} />
       {section('Waits for your word', of('waits'))}
       {section('Could not be done', of('failed'))}
       {section('Stopped', of('stopped'))}

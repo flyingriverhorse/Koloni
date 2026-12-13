@@ -107,9 +107,10 @@ how they hang together.
   work on. The Orchestrator adds and changes tasks itself, each on the record, and marks one done only with its evidence; you delete or reopen what you do not want.
   See [To-do](../automation/todo.md).
 
-**☾ Away**
-: Press **☾ Away** on a chat's status line: your To-do tasks are worked through, each in its own copy of
-  the project, until you are back. See [Work while you're away](../automation/overnight.md).
+**Leaving work running**
+: There is no away mode: tell the Orchestrator what to do and go. Its agents work on in the background,
+  each report wakes its next answer, and the same permission rules hold whether you are there or not. See
+  [Leaving work running](../automation/overnight.md).
 
 ## Next
 

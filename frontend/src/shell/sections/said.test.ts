@@ -43,7 +43,7 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes - at once while you’re away - the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes, the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
   )
   expect(askedSaid({ ...now, judge_risky: 'ask', judge_words: true })).toMatch(
     /^At Full auto a small model .*; one it finds risky waits for you on a card\. It also lets a delete or a push run when a line you saved names it\./,
@@ -52,7 +52,7 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
   expect(
     askedSaid({ ...now, full_auto_judge: false, judge_words: true, when_away: 'waits', spawn_approval: 'never' }),
   ).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you, while you’re away too. Sub-agents open without asking.',
+    'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you. Sub-agents open without asking.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says - and so the box for your words.
   expect(askedSaid({ ...now, judge: { ...judge, now: null }, judge_words: true })).toMatch(
@@ -66,7 +66,7 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     'KOLONİ’s judges ask quick. When a card',
   )
   expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
-  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute -')
+  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute,')
   expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
     'The Orchestrator answers what it safely can of a card at once.',
   )
