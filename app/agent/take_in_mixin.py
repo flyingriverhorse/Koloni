@@ -42,6 +42,7 @@ from app.agent.take_in_texts import (
     IN_THE_WAY,
     MARKED,
     MERGED,
+    MERGED_NOTHING,
     MOVED_HOLDS,
     NAMED_CARD,
     NAMED_THEIRS,
@@ -731,7 +732,7 @@ class TakeInMixin:
                 if one["state"] == "ready":
                     one["state"], one["note"] = "applied", None
             line = _merge_line(ctx, copy, state)
-            done = {"state": "committed", "message": line, "sha": done, "holds": holds}
+            done = {"state": "committed", "message": line, "sha": done or None, "holds": holds}
         done["notes"] = await self._keep_branch(copy, said, look["tip"])
         holds = await asyncio.to_thread(git.unsaved, copy.root)  # (None: nothing but commits)
         if holds:
@@ -1138,16 +1139,18 @@ class TakeInMixin:
             left = [one for one in waiting.counted(merge.files) if one["state"] != "applied"]
             why = waiting.held_why(left) or NOT_ALONE  # (a closed card never comes this far)
             told = message_out(note) if note is not None else None
-            branch, sha = merge.branch or {}, (merge.commit or {}).get("sha")
+            branch, commit = merge.branch or {}, merge.commit or {}
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
         if told is not None:
             self.bus.emit(told["conversation_id"], told["run_id"], "message.completed", told)
         if not ours:
             return WAITS.format(why=why)
         fact = TAKEN_ON_REASON.format(fact=waiting.red_said(red)) if red else ""  # (rev-k1)
-        if branch and sha:  # (a waiting branch, merged: `_merge_waiting`)
-            into = branch.get("into")
-            return MERGED.format(sha=sha[:7], branch=branch.get("name"), into=into) + fact
+        if branch and commit.get("state") == "committed":  # (merged: `_merge_waiting`)
+            # (no sha: the squash brought nothing new, and no commit is the work's to revert)
+            sha, into = commit.get("sha") or "", branch.get("into")
+            merged = MERGED if sha else MERGED_NOTHING
+            return merged.format(sha=sha[:12], branch=branch.get("name"), into=into) + fact
         if left:
             paths = ", ".join(one["path"] for one in left if one.get("note") != SECRET_IN_COPY)
             return (
