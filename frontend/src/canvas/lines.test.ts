@@ -1331,8 +1331,6 @@ test('tuval-kontrol-dongusu: in a recipe’s turn the loop of KOLONİ’s looks 
     why: sent && '1 blocking finding',
     sent,
     fixers: [],
-    diagnosis: null,
-    tier: null,
   })
   const checked = {
     id: 'k',

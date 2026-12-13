@@ -16,12 +16,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.checked import ledger, proof
+from app.checked.proof_related import PYTEST_FILES
 from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
-# A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
-BUGFIX = re.compile(
-    r"\b(fix|bug|broken|regress\w*|crash\w*|error|hata\w*|düzelt\w*|bozuk|çök\w*)\b", re.IGNORECASE
-)
 _PYTEST = re.compile(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", re.MULTILINE)
 # vitest's " FAIL  src/a.test.ts > adds" and jest's "FAIL src/a.test.js": the file.
 _FILE_FAIL = re.compile(r"^\s*FAIL\s+(\S+)", re.MULTILINE)
@@ -30,6 +27,35 @@ _FILE_TOOLS = frozenset({"vitest", "jest", "npm test", "pnpm test", "yarn test",
 TEST_FILE = re.compile(
     r"(?:^|/)(?:test_[^/]+\.py|[^/]+_test\.(?:py|go)|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?)$"
 )
+# What steers which tests run, besides the tests (`steers_tests`): read where a count fell -
+# a change to one of them may make fewer tests run.
+# (pytest's own, as `proof_related` reads them: pytest.toml first in pytest 9)
+TEST_CONFIGS = frozenset(
+    {"conftest.py", *PYTEST_FILES, "noxfile.py", "package.json", "Makefile", "makefile"}
+)
+TEST_CONFIG = re.compile(
+    r"(?:vitest|vite|jest|playwright|cypress)\.config\.|vitest\.(?:workspace|projects)\.|"
+    r"jest\.setup\.|karma\.conf\.|\.mocharc\.|GNUmakefile$"
+)
+# ...and a file in a tests folder that is no test module itself - its `__init__.py`, a plugin, a
+# helper a conftest loads (pytest_collection_modifyitems, collect_ignore), the data a parametrize
+# reads (`tests/data/cases.json`): conservative.
+_IN_TESTS = re.compile(r"(?:^|/)tests?/(?:[^/]+/)*[^/]+$")
+
+
+def steers_tests(path: str) -> bool:
+    """Whether a file says which tests run, or how: a conftest anywhere, a test runner's config or
+    setup, a Makefile (`TEST_CONFIGS`, `TEST_CONFIG`), a file in a tests folder that is no test
+    module (`_IN_TESTS`: a helper, a plugin, its data) - conservative."""
+    path = path.replace("\\", "/")
+    name = path.rsplit("/", 1)[-1]
+    return (
+        name in TEST_CONFIGS
+        or bool(TEST_CONFIG.match(name))
+        or bool(_IN_TESTS.search(path) and not TEST_FILE.search(path))
+    )
+
+
 # The passes a run lists: pytest's "<id> PASSED" (with -v / -rA), jest's "PASS <file>", vitest's
 # " ✓ <file>". A run that lists none keeps only its counts.
 # (a node id is a word with `::` inside it, kept by `passed_ids`: `\S+::\S+` split a long word

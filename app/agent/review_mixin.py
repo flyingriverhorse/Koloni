@@ -366,9 +366,8 @@ class ReviewMixin:
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
         the recipe's own Review step (or a look before a pick) looked, the tests still fail, nothing
         changed since the last look, the change is small, the turn's token limit is reached, or the
-        turn's only change was made by a command (no record of it) - but a change in which a
-        stronger model changed a test is always looked at. A big change to documents alone is read
-        once instead (`_docs_look`)."""
+        turn's only change was made by a command (no record of it). A big change to documents alone
+        is read once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -382,30 +381,21 @@ class ReviewMixin:
         if (copy := self._kept_work(ctx)) is not None:  # (Fix it: the whole kept work is looked at)
             kept = await asyncio.to_thread(merge.kept_work, copy, ctx.agent_id)
             diff, whole, left = proof.cut([(one.path, text) for one, text in kept], MAX_REVIEW_DIFF)
-        forced = held.review_forced  # (a stronger model changed a test - always read)
         off = REVIEW_OFF if held.checks.own else TESTS_ONLY  # (the recipe's, or Tests only)
         failing = proof.still_failing(held.rows)  # (not one failing before this turn)
         why = (
-            None
-            if forced
-            else (
-                off
-                if "review" not in held.checks.on
-                else reviewed
-                if reviewed
-                else (TESTS_FEWER if proof.counts_only(held.rows) else TESTS_FAIL)
-                if failing
-                else None
-            )
+            off
+            if "review" not in held.checks.on
+            else reviewed
+            if reviewed
+            else (TESTS_FEWER if proof.counts_only(held.rows) else TESTS_FAIL)
+            if failing
+            else None
         )
         if why is not None:  # (a HOLD's findings still stand under it)
             held.rows += [*held.looked, proof.row("review", "note", why)]
             return None
-        if (
-            held.verdict == "MERGE"
-            and not forced
-            or (held.looked_at is not None and held.looked_at == seen)
-        ):
+        if held.verdict == "MERGE" or (held.looked_at is not None and held.looked_at == seen):
             held.rows += held.looked  # (nothing new since its last look)
             if held.verdict == "HOLD" and not any(
                 one["text"].startswith(STANDS) for one in held.looked
@@ -421,9 +411,9 @@ class ReviewMixin:
             return None
         # (Every line of the change - not the part of it the Reviewer is shown.)
         reasons, code = looked_over(held.changes, whole)
-        if not (code or forced) and (held.docs_read or _docs_lines(held.changes) > proof.BIG_LINES):
+        if not code and (held.docs_read or _docs_lines(held.changes) > proof.BIG_LINES):
             return await self._docs_look(ctx, held, diff, len(whole), left, seen, over)
-        if held.verdict is None and not (forced or code):  # (a deleted test is looked at)
+        if held.verdict is None and not code:  # (a deleted test is looked at)
             held.rows.append(
                 proof.row("review", "note", SMALL.format(lines=reasons.lines, files=reasons.files))
             )
@@ -916,16 +906,14 @@ class ReviewMixin:
     ) -> None:
         """The agent of a spawn (`call_id`): where it is KOLONİ's Reviewer, each of its calls is
         held to reading (`_review_refuses`) and no team's tools are offered it; where it is that or
-        `held` (`_runs_held`), its commands are `_review_runs`' (`_review_commands`); where it is a
-        fixer KOLONİ opened in a turn whose recipe's copy holds the work, it joins that copy
-        (`_join_copy`). Nothing for any other spawn."""
+        `held` (`_runs_held`), its commands are `_review_runs`' (`_review_commands`). Nothing for
+        any other spawn."""
         if call_id in self._read_only_calls:
             self._read_only_agents.add(agent_id)
         if held or call_id in self._read_only_calls:
             # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts runs its
             # commands as any agent's (asked as the level says); keep it on the agent if met.
             self._review_commands.add(agent_id)
-        self._join_copy(call_id, agent_id)  # (a stronger model's fixer: where the turn's work is)
 
     def _review_refuses(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
         """KOLONİ's Reviewer calls only what reads (`REVIEW_ALLOWED`) and run_command, which

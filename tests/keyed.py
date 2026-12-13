@@ -34,7 +34,6 @@ APP_SETTINGS = {
 FROM_PROJECT = {
     "after_change",
     "fix_rounds",
-    "stronger_model",
     "git_commit",
     "check_kinds",
     "monthly_budget",

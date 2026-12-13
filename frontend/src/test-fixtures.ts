@@ -38,7 +38,6 @@ export const appSettings: AppSettings = {
   canary: true,
   after_change: 'check',
   fix_rounds: null,
-  stronger_model: true,
   git_commit: false,
   check_kinds: {},
   review_lines: 80,

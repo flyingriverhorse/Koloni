@@ -449,10 +449,10 @@ def test_every_row_of_the_pass_is_counted_a_failure_or_an_unfinished_run_too():
     )
 
 
-def test_a_deleted_or_loosened_test_is_said_as_a_fact():
+def test_a_deleted_test_is_said_as_a_fact():
     # (S4: run_checks has no Reviewer - no hold of one is a fact of its answer)
-    fact = push_ask.tests_fact(ran([run_row("passed", 74)], "red", gone=2, loosened=1), HEAD, False)
-    assert "- in this work: 2 tests deleted; 1 test loosened\n" in fact and "Reviewer" not in fact
+    fact = push_ask.tests_fact(ran([run_row("passed", 74)], "red", gone=2), HEAD, False)
+    assert "- in this work: 2 tests deleted\n" in fact and "Reviewer" not in fact
 
 
 @pytest.mark.parametrize(

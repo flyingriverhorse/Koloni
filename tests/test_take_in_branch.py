@@ -680,47 +680,6 @@ def test_fix_it_is_the_users_turn_and_offers_take_in_a_turn_not_by_the_user_does
     assert runner._takes_in(fix) is False
 
 
-@pytest.mark.no_po
-def test_the_stronger_fixers_work_goes_in_as_0113s_its_opener_cannot_take_it_in(
-    monkeypatch, team, wait_run, project_dir
-):
-    """d_s/s1: an agent KOLONİ opens by itself (its fix ladder) reports to the end check, not to
-    the Orchestrator: its work goes in as 0.1.13's - the project gets the fixed file. Since S2 the
-    ladder runs only in a turn that keeps the end check (a recipe's, a To-do task's, ...): played
-    as one here."""
-    from app.agent import AgentRunner, stronger_mixin
-
-    monkeypatch.setattr(AgentRunner, "_answer_end_free", lambda self, ctx: False)
-    from tests.fakes import ScriptedExecutor
-    from tests.test_agent_writes import write
-    from tests.test_proof_end_scenarios import PASS, failing
-    from tests.test_proof_stronger_scenarios import said, started
-    from tests.test_tier_scenarios import WHY, spawn
-
-    first = [step(spawn("Coder", "fast", WHY)), take("Coder"), text("done"), text("done, as is")]
-    executor = ScriptedExecutor([failing(), failing(), PASS, PASS, PASS])
-    client, cid, run_id = started(
-        team,
-        project_dir,
-        {
-            "Lead": first,
-            "Coder 4": [said(stronger_mixin.FIX_INCOMPLETE)],
-            "Coder 5": [step(write("a.py", "x = 3\n").tool_calls[0]), text("fixed the zero case")],
-        },
-        {
-            "Coder": [step(write("a.py", "x = 1\n").tool_calls[0]), text("wrote it")],
-            "Coder 2": [said(stronger_mixin.FIX_INCOMPLETE)],
-            "Coder 3": [step(write("a.py", "x = 2\n").tool_calls[0]), text("tried")],
-        },
-        executor,
-    )
-    snap = wait_run(client, cid, run_id, timeout=60)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 3\n"
-    # (the Orchestrator's own Coder works in the project itself - no git branch here -, the
-    # ladder's two in copies of their own, 0.1.13's way in)
-    assert [m["status"] for m in snap["merges"]] == ["applied"] * 2
-
-
 # --- told to go on where its branch cannot be opened again (`tests/test_dal_takim.py`'s three,
 # with take_in on): a copy, its work on a card, and why it is not on its branch said -----------
 

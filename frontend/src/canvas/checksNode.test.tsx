@@ -517,8 +517,6 @@ test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its 
             why: null,
             sent: null,
             fixers: [],
-            diagnosis: null,
-            tier: null,
           },
         ],
       },

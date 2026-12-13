@@ -216,7 +216,7 @@ def reviewers(snap):
 @pytest.mark.parametrize("plain", [True, False], ids=["plain answer", "holdout"])
 def test_run_checks_runs_no_reviewer(plain, make_client, wait_run, project_dir, monkeypatch):
     """A big change under Test and review: run_checks runs the tests and opens no Reviewer - green
-    means the tests and the checks passed. A holdout's end gate (a recipe's, a plan's turn) still
+    means the tests and the checks passed. A holdout's end gate (a recipe's turn) still
     has its Reviewer look after it, and sends its hold back, exactly as before."""
     from app.agent import AgentRunner
 

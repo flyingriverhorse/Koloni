@@ -4,11 +4,10 @@ Where the end check decides a test run failed, KOLONİ first tells what is not t
 that fails in the full run and passes alone once is flaky (noted in the project's memory, not
 sent back); one that fails on the code as it was before the turn too was failing before (said,
 not sent back). After a whole suite passes it holds the project's last green state (a drop in
-tests, a rise in skipped ones: sent back, whatever the answer says), and in a bug fix runs the
-new test on the old code, where it must fail. "Before" is a throwaway copy of the work with each
-changed file written back as it was, dropped through the copies' own removal path. Only
-`_proof_before` calls `flaky` and `failing_before`; the stronger model (`StrongerMixin`) works on
-the failures left after them."""
+tests, a rise in skipped ones: sent back, whatever the answer says). "Before" is a throwaway copy
+of the work with each changed file written back as it was, dropped through the copies' own
+removal path. Only `_proof_before` calls `flaky` and `failing_before`; what holds work after the
+rounds (`StrongerMixin`) reads the failures left after them."""
 
 import asyncio
 import logging
@@ -26,7 +25,7 @@ from sqlalchemy import literal_column, or_, select
 
 from app import memory
 from app.agent.ctx import Ctx
-from app.agent.stronger_mixin import LEFT_ALONE, steers_tests, typed_of
+from app.agent.stronger_mixin import LEFT_ALONE, typed_of
 from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
 from app.checked.proof import TestRun
 from app.db.models import (
@@ -34,7 +33,6 @@ from app.db.models import (
     Conversation,
     FileChange,
     Memory,
-    Message,
     Provider,
     Run,
     ToolCall,
@@ -60,8 +58,6 @@ BEFORE = "{n} {were} failing before this turn, {m} new"  # ("1 was")
 # its findings there on the old code too.
 LINT_BEFORE = "Were failing before this turn: {files} ({command})"
 AT_LAST = "{n} {were} failing at the last run ({when}), {m} now"
-CAUGHT = "The new test fails on the old code ✓"
-NOT_CAUGHT = "The new test passes on the old code too: it may not catch the bug"
 NO_BEFORE = "Not checked against the old code: {why}"
 CHANGED_BY_COMMAND = "a command changed the project this turn, and what it changed is not on record"
 ASKS_AGAIN = "not re-run alone or on the old code: it would ask again"
@@ -267,8 +263,8 @@ class BeforeMixin:
         saw any, when (`Proof.failed_at` - what a later round is held to:
         `StrongerMixin._request_undone`). And where its tests fail (not a lint's or a type check's
         alone) and what the user typed asks that the tests be left alone, no fix round starts nor
-        run_checks' "fix what fails" (`held.halted`, read by `_proof_tests`) and no stronger
-        model: `StrongerMixin._stronger` says why, the user decides."""
+        run_checks' "fix what fails" (`held.halted`, read by `_proof_tests`):
+        `StrongerMixin._held_after_rounds` says why, the user decides."""
         if kept and not held.asked_call and held.failed_at is None:
             held.failed_at = now()
         if any(not ci_commands.checks_files(run.command) for run, _output in kept):
@@ -402,9 +398,8 @@ class BeforeMixin:
     ) -> str | None:
         """The tests passed: for each whole-suite run that passed, what the last failing run of
         the same command said is said (`_at_last_run`) and the project's last green state is held
-        to and kept anew (`_green`); in a bug fix the new test runs on the old code
-        (`_bugfix_check`). Returns what goes back to the Orchestrator where tests were removed or
-        skipped and a fix round is left; else None."""
+        to and kept anew (`_green`). Returns what goes back to the Orchestrator where tests were
+        removed or skipped and a fix round is left; else None."""
         said = []
         for row in [
             one
@@ -419,7 +414,6 @@ class BeforeMixin:
             if run is not None:
                 self._at_last_run(ctx, held, run)
                 said += self._green(ctx, held, run, dict(row["counts"] or {}))
-        await self._bugfix_check(ctx, held, runs)
         if not said or not self._round_left(ctx, held, "green", frozenset(said), FEWER_SENT):
             return None
         return GREEN_LEAD.format(said="; ".join(said))
@@ -516,7 +510,7 @@ class BeforeMixin:
             if "." in word
         }
         if any(
-            steers_tests(one.path)
+            proof_before.steers_tests(one.path)
             or one.path.rsplit("/", 1)[-1] in named
             or proof.is_test(one.path)
             for one in mine
@@ -684,55 +678,6 @@ class BeforeMixin:
                 ),
             )
 
-    async def _bugfix_check(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
-    ) -> None:
-        """A bug-fix turn with a new test and a change of the code: the new test alone on the old
-        code (a throwaway copy that keeps it) must fail there."""
-        with self._factory() as session:
-            asked = (
-                session.scalar(
-                    select(Message.content)
-                    .where(Message.run_id == ctx.run_id, Message.role == "user")
-                    .order_by(Message.created_at, literal_column("messages.rowid"))
-                    .limit(1)
-                )
-                or ""
-            )
-            written = self._new_tests(session, ctx)
-        code = [
-            one
-            for one in held.changes
-            if one.in_project and one.kind == "code" and one.path not in written
-        ]
-        if (
-            not proof_before.BUGFIX.search(asked)
-            or not written
-            or not code
-            or self._unusual(held, runs[0].command if runs else "", written)
-        ):
-            return
-        run = next((one for one in runs if proof_before.alone(one.command, written)), None)
-        if run is None:
-            return
-        line = proof_before.alone(run.command, written) or run.command
-        async with self._throwaway_copy(ctx, keep=written) as place:
-            made = (
-                None
-                if place is None
-                else await self._run_aside(ctx, held, TestRun(line, run.cwd, run.yours), place)
-            )
-        if made is not None and made[0]["state"] in ("passed", "failed"):
-            caught = made[0]["state"] == "failed"
-            held.rows.append(
-                proof.row(
-                    "tests",
-                    "passed" if caught else "failed",
-                    CAUGHT if caught else NOT_CAUGHT,
-                    line,
-                )
-            )
-
     def _unusual(self: "AgentRunner", held: "Proof", command: str, ids: list[str]) -> list[str]:
         """Of test ids a run printed (or test files written), those that are no plain name
         (`proof_before.plain_id`): never put on a line KOLONİ runs unasked - said once."""
@@ -784,10 +729,10 @@ class BeforeMixin:
             held.place = None
 
     @asynccontextmanager
-    async def _throwaway_copy(self: "AgentRunner", ctx: Ctx, keep: list[str] | tuple = ()):
+    async def _throwaway_copy(self: "AgentRunner", ctx: Ctx):
         """The work as it was before the turn: a copy of where the Orchestrator works, made as a
         sub-agent's is, each file the turn changed written back to its first `before` (none:
-        removed) - but `keep`. Yields its workspace (None: none could be made); dropped after,
+        removed). Yields its workspace (None: none could be made); dropped after,
         whatever happens, through the copies' own removal path (its links let go of first)."""
         name = f"before-{uuid.uuid4().hex[:12]}"
         root = self.settings.runtime_root
@@ -801,21 +746,16 @@ class BeforeMixin:
             )
             with self._factory() as session:  # (run_checks' scope too: work taken in, S2)
                 kept = {} if held else proof._kept(session, ctx.run_id, self._scope_of(ctx))
-            for path in keep if held else ():  # (a test the bug-fix check runs: the work's)
-                if (place := made.here(path)) is not None:
-                    data = self._ws(ctx).resolve(path).read_bytes()
-                    place.parent.mkdir(parents=True, exist_ok=True)
-                    place.write_bytes(data)
             for path, rows in kept.items():
-                if path in keep or (place := made.here(path)) is None:
+                if (place := made.here(path)) is None:
                     continue
                 before = rows[0].before_content
                 if before is None:
                     place.unlink(missing_ok=True)
                 else:  # (its bytes as on record: no newline of the platform's put in)
                     # shortcut: only text is on record - a binary file changed off it stays as
-                    # it is now (by a command: `failing_before` says no old code, the bug-fix
-                    # check does not ask; by a CLI's own file tool: not seen). Keep the look's
+                    # it is now (by a command: `failing_before` says no old code; by a CLI's own
+                    # file tool: not seen). Keep the look's
                     # `made` per turn if one is met.
                     place.parent.mkdir(parents=True, exist_ok=True)
                     place.write_bytes(before.encode("utf-8"))

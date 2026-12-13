@@ -28,7 +28,7 @@ export function ChecksPanel({
 }) {
   const section = state.messages.find(m => m.run_id === run.id && m.role === 'checked')
   const rows = section?.checked ?? []
-  // (Work not taken in is answered in the Checked section itself: its Fix it asks the stronger model's question. N10b: an
+  // (Work not taken in is answered in the Checked section itself: its Fix it asks its question. N10b: an
   // undone turn's, none.)
   const fixable = newestTurn(state) === run.id && !rows.some(row => row.kind === 'not_taken')
   const fix = fixable && !originUndone(state, run.id) ? fixOf(rows) : null
@@ -70,7 +70,7 @@ export function ChecksPanel({
 }
 
 /**
- * A round - a pass as KOLONİ wrote it: a stronger tier's diagnosis (its own kind), its looks with their verdicts, the first blocking
+ * A round - a pass as KOLONİ wrote it: its looks with their verdicts, the first blocking
  * finding, then who fixed it - or what sent it back with no agent opened for it, the ask for a test (no round), why it stopped.
  */
 function Round({
@@ -87,15 +87,8 @@ function Round({
     <section aria-label={`Round ${round.n}`}>
       <div className="kicker">
         Round {round.n}
-        {round.kind === 'stronger' && ` · a stronger model${round.tier ? ` (${round.tier})` : ''}`}
         {round.kind === 'asked' && ' · asked by the Orchestrator'}
       </div>
-      {round.diagnosis && (
-        <p className="checks-panel-li">
-          <Who id={round.diagnosis.agentId} name={round.diagnosis.name} openWindow={openWindow} />
-          <span data-tone="note">diagnosis</span>
-        </p>
-      )}
       {round.looks.map(look => (
         <p key={look.agentId} className="checks-panel-li">
           <Who id={look.agentId} name={look.name} openWindow={openWindow} />

@@ -32,27 +32,7 @@ const HELD_WHY: Partial<Record<NonNullable<Row['reason']>, string>> = {
 export const FIX_HELD = (question: string, reply: string, reason?: Row['reason']) =>
   `The last turn's work was not taken in: ${(reason && HELD_WHY[reason]) || 'its tests still fail'}. ${question} My answer: ${reply.trim()} Fix it.`
 
-/**
- * S11: where a stronger model's rounds ended as no pass (its tests may pass), Fix it's words - the command and a fixed sentence by the row's
- * reason code, which KOLONİ sets. Never by the row's own text: it names files and a look's output a model chose, which are no words of the
- * user's (as FIX_REVIEW), and could steer which sentence is sent. A row kept before it had a code: "still".
- */
-const NOT_DONE: Record<NonNullable<Row['reason']>, string> = {
-  touched: 'a test, or what says which tests run, was changed without leave',
-  held: 'the Reviewer held the test change',
-  unread: 'the Reviewer did not pass the test change',
-  no_verdict: 'the tests gave no verdict after a round',
-  still: 'it still fails after the rounds',
-  on_hold: 'a look still held it',
-  removed: 'fewer tests ran, or more were skipped',
-  kinds: "KOLONİ's checks of what it wrote still found problems",
-  undone: 'a fix round put back what the request changed',
-  left_alone: 'the tests were left alone, as asked',
-}
-export const FIX_NOT_DONE = (command: string, reason: Row['reason']) =>
-  `${FIX_IT(command)} The stronger model's rounds were no pass: ${NOT_DONE[reason ?? 'still']}.`
-
-/** What Fix it asks for under a turn's Checked section: the request's change kept first (tests the user asked be left alone, a round that undid the change), then a failing test run, else a stronger model's rounds that were no pass, else a kind's check the rounds left failing, else a Reviewer's hold; null: nothing to fix. */
+/** What Fix it asks for under a turn's Checked section: the request's change kept first (tests the user asked be left alone, a round that undid the change), then a failing test run, else a kind's check the rounds left failing, else a Reviewer's hold; null: nothing to fix. Never by a row's own text: it names files and a look's output a model chose, which are no words of the user's. */
 export function fixOf(rows: Row[]): string | null {
   const leftAlone = rows.find(row => row.reason === 'left_alone' && row.command)
   if (leftAlone?.command) return FIX_LEFT_ALONE(leftAlone.command)
@@ -62,10 +42,6 @@ export function fixOf(rows: Row[]): string | null {
   const failed = failing.find(row => row.reason !== 'removed')
   if (failed?.command) return FIX_IT(failed.command)
   if (failing[0]?.command) return FIX_FEWER(failing[0].command)
-  const notDone = rows.find(
-    row => (row.kind === 'stronger' || row.kind === 'rounds') && row.state === 'failed' && row.command,
-  )
-  if (notDone?.command) return FIX_NOT_DONE(notDone.command, notDone.reason)
   if (rows.some(row => row.kind === 'rounds' && row.state === 'failed' && row.reason === 'kinds')) return FIX_KINDS
   const held = rows.some(row => row.kind === 'review' && row.text.startsWith('Still on hold'))
   return held && rows.some(row => row.kind === 'finding' && row.text.startsWith('Blocking: ')) ? FIX_REVIEW : null

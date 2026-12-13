@@ -104,13 +104,11 @@ const AFTER: Record<AppSettings['after_change'], string> = {
 }
 
 /** Settings › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
-export function doneSaid(
-  now: AppNow<'after_change' | 'stronger_model' | 'git_commit'> & { fix_rounds: number | null },
-) {
+export function doneSaid(now: AppNow<'after_change' | 'git_commit'> & { fix_rounds: number | null }) {
   const back =
     now.after_change === 'nothing'
       ? ''
-      : `; failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}${now.stronger_model ? ', then to a stronger model' : ''}.`
+      : `; in a recipe’s turn failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}.`
   const commit = now.git_commit ? ' Each sub-agent’s work is offered as a git commit.' : ''
   return `${AFTER[now.after_change] ?? ''}${back}${commit}`
 }

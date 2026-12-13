@@ -1,7 +1,7 @@
 """Kanıtlı bitiş S7 (plan decisions 14b, 19): a failing test that passes alone once is flaky (noted
 in the project's memory, not sent back); one that fails on the code as it was before the turn too
 was failing before (said, not sent back); a whole suite that passed is held to the project's last
-green state; a bug fix's new test must fail on the old code. A fake model and a scripted executor."""
+green state. A fake model and a scripted executor."""
 
 import json
 from pathlib import Path
@@ -212,31 +212,6 @@ def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_di
     assert not any("failing at the last run" in one for one in rows), rows
 
 
-@pytest.mark.parametrize(
-    ("old", "said", "state"),
-    [
-        (failing("tests/test_bug.py::test_calc"), before_mixin.CAUGHT, "passed"),
-        (passing(1), before_mixin.NOT_CAUGHT, "failed"),
-    ],
-)
-def test_a_bugfix_test_on_the_old_code(make_client, wait_run, project_dir, old, said, state):
-    # (its related tests first, S6: the new test's file - then the whole suite, then the old code)
-    executor = ScriptedExecutor([passing(1), passing(), old])
-    client, _model = make_client(
-        [
-            write("calc.py", "x = 1\n"),
-            write("tests/test_bug.py", "def test_calc(): pass\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, content="fix the crash in calc")
-    rows = checked(wait_run(client, cid, run_id))
-    assert (said, state) in [(r["text"], r["state"]) for r in rows], rows
-    assert executor.started[2][0] == proof_before.alone(PYTEST, ["tests/test_bug.py"])
-    assert executor.started[2][1] != str(project_dir) and throwaways(client) == []
-
-
 def test_a_command_that_changed_the_project_means_no_before_run(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS, failing(ONE), failing(ONE), passing()])
     client, _model = make_client(
@@ -360,9 +335,7 @@ def test_a_drop_sent_back_until_it_passes_is_said_as_fewer_tests_never_as_failin
         ],
         executor=executor,
     )
-    cid, run_id = begin(
-        client, project_dir, check_command=PYTEST, fix_rounds="until", stronger_model=False
-    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds="until")
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
@@ -644,25 +617,6 @@ def test_the_old_code_in_the_throwaway_copy_is_its_bytes(make_client, wait_run, 
     assert held == old
     for data in held.values():
         compile(data, "m.py", "exec")
-
-
-def test_a_bugfix_test_with_an_unusual_name_is_not_run_on_the_old_code(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([passing(), passing()])
-    client, _model = make_client(
-        [
-            write("calc.py", "x = 1\n"),
-            write("tests/test_bug$(whoami).py", "def test_calc(): pass\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, content="fix the crash in calc")
-    rows = texts(wait_run(client, cid, run_id))
-    assert before_mixin.UNUSUAL.format(ids="tests/test_bug$(whoami).py") in rows, rows
-    assert not any("$(" in one for one in lines(executor)), lines(executor)
-    assert before_mixin.CAUGHT not in rows and before_mixin.NOT_CAUGHT not in rows
 
 
 def test_the_green_state_keeps_the_passes_of_a_run_with_coverage_flags(
@@ -1050,7 +1004,11 @@ def test_the_live_shape_only_the_code_changed_is_asked_once_and_its_yes_holds(
 def test_an_end_check_that_passes_asks_nothing(judging, wait_run, project_dir, monkeypatch):
     yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
     rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4, fails=False)
-    assert any(text_.startswith("Tests passed") for text_, _state in rows), rows
+    # (its related tests pass; the whole suite may go on after the answer - before 0.1.14's S3 the
+    # bug-fix check by words ("Fix the parser") held the turn until it had ended)
+    passed = ("Tests passed", "Related tests passed")
+    assert any(text_.startswith(passed) for text_, _state in rows), rows
+    assert not any(state == "failed" for _text, state in rows), rows
     assert asked_left(judge) == []
 
 

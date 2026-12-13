@@ -1,7 +1,6 @@
-"""What the fix ladder keeps of the user's request, read by code - one question by a measured model.
-`tests_left_alone`: whether what the user typed asks that the tests not be changed (then a red
-end check starts no fix round: the user decides). `quotes_request`: whether a stronger model's
-report quotes the request (a `test-wrong` stands only then). `undone`: the files a fix round put
+"""What the end check's fix rounds keep of the user's request, read by code - one question by a
+measured model. `tests_left_alone`: whether what the user typed asks that the tests not be changed
+(then a red end check starts no fix round: the user decides). `undone`: the files a fix round put
 back as they were before the turn - the request's own change undone (no pass, whatever the tests
 say; KOLONİ takes nothing back by itself).
 `LEFT_ALONE_ASKED` / `left_alone_of`: the same question as `tests_left_alone`, asked of a cheap
@@ -88,9 +87,9 @@ def tests_left_alone(text: str) -> bool:
     """Whether what the user typed asks that the tests not be changed ("do not touch the tests",
     "leave the tests alone", "I will update the tests myself", "testlere dokunma", "testleri ben
     güncellerim"): a small set of plain phrasings, any of them with no way out next to it ("unless
-    needed", "only if"; "gerekmedikçe", "sadece"). Conservative: what it misses the ladder still
-    guards (the request carried, a round that undoes it no pass); what it takes wrongly only asks
-    the user. Only ever given what the user typed (`stronger_mixin.typed_of`)."""
+    needed", "only if"; "gerekmedikçe", "sadece"). Conservative: what it misses the fix rounds
+    still guard (the request carried, a round that undoes it no pass); what it takes wrongly only
+    asks the user. Only ever given what the user typed (`stronger_mixin.typed_of`)."""
     plain = text[:MOST_CHARS].translate(_APOSTROPHES)
     # (each clause read once, where it holds a way out: linear in the message)
     clauses = list(_CLAUSE.finditer(plain))
@@ -105,31 +104,11 @@ def tests_left_alone(text: str) -> bool:
     return False
 
 
-# --- a quote of the request -------------------------------------------------------------------
+# --- the user's own lines ---------------------------------------------------------------------
 
-# A span in quotation marks: straight, typographic, or single ones that are no apostrophe (none
-# between two letters: "the test's value" quotes nothing). No opener inside a span: a run of
-# openers is read once.
-_QUOTED = re.compile(r'"([^"\n]+)"|“([^“”\n]+)”|(?<!\w)[\'‘]([^\'‘’\n]+)[\'’](?!\w)')
-# ...and a line that gives the request as it is: a `>` quote, or "Request:" / "Your request says:".
-# Of the `>`s only two counts can ever be what is quoted - all, or all but a last one with nothing
-# after it - and only those are tried (Sonar's S8786: each count tried, 0.5 s on 16 KB of `>`s
-# and a newline); the text to the end of the line, as `(.+)$` read it.
-_GIVEN = re.compile(
-    r"^\s*+(?:>\s*+)+?(?:(?!>)|(?=>\s*+\Z))([^\n]++)(?=\n?\Z)"
-    r"|^\W*+(?:your\s+|the\s+user's\s+)?request(?:\s+says)?\s*+:\s*+([^\n]++)(?=\n?\Z)",
-    re.IGNORECASE,
-)
 _FENCE = ("```", "~~~")
-# A sentence of the request: a quote stands only inside one.
+# A sentence of what the user typed: a judge's quote stands only as one.
 _SENTENCES = re.compile(r"(?<=[.!?;])\s+|\n+")
-# The fewest words a quote holds: two of the request's ("bulk discount") are said of the code too.
-QUOTE_WORDS = 3
-
-
-def _words(text: str) -> str:
-    """A text's words, casefolded, one space apart and around (for a whole-word search)."""
-    return f" {' '.join(re.findall(r'\w+', text.casefold()))} "
 
 
 def _plain_lines(report: str) -> list[str]:
@@ -144,33 +123,6 @@ def _plain_lines(report: str) -> list[str]:
         ):
             lines.append(line)
     return lines
-
-
-def quotes_request(report: str, request: str, shown: str = "") -> bool:
-    """Whether a report quotes the user's request: on any line of its own words (not a fence, not
-    a diff), a span in quotation marks, a `>` line or a "Request:" line, of `QUOTE_WORDS` words or
-    more that run so inside one sentence of the request - whatever the case, spacing and
-    punctuation -, never a sentence that asks the tests be left alone (a prohibition is no leave),
-    and not in `shown` (the tests' output, the code the model was given: a test's words are no
-    request's)."""
-    allowed = [
-        _words(one)
-        for one in _SENTENCES.split(request[:MOST_CHARS])
-        if one.strip() and not tests_left_alone(one)
-    ]
-    seen = _words(shown[:MOST_CHARS])
-    for line in _plain_lines(report):
-        spans = [next(filter(None, one.groups()), "") for one in _QUOTED.finditer(line)]
-        if given := _GIVEN.match(line):
-            spans.append(given.group(1) or given.group(2))
-        for span in map(_words, spans):
-            if (
-                len(span.split()) >= QUOTE_WORDS
-                and any(span in one for one in allowed)
-                and span not in seen
-            ):
-                return True
-    return False
 
 
 # --- "do not touch the tests", asked of a model --------------------------------------------------

@@ -942,7 +942,7 @@ def test_a_bugfix_still_failing_after_its_rounds_is_not_sent_round_again(
     assert texts(snap) == [
         f"Tests failed: {PYTEST} - 1 failed, 3 passed",
         "Still failing after the recipe's fix rounds: you decide (Fix it)",
-        "Not taken in: the tests still fail after rounds by fake-model",
+        "Not taken in: the recipe's tests still fail after its fix rounds",
     ]
 
 

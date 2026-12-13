@@ -520,7 +520,7 @@ get a card, at any level. You decide once, when their work comes back:
   card. Work stopped before its own tests ran
   says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
-  for it: an agent KOLONİ opens by itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
+  for it: an agent KOLONİ opens by itself (a reviewer's fixer) or one a sub-agent opened reports to whoever opened
   it, who has no `take_in` - its work goes in as above. A **Fix it** you press is your own turn:
   `take_in` is there too, and so is it in the work of a plan you approved and in the turn
   **Change and redo** starts (but one that goes on in a kept copy) - your click started them; the plan's words are the model's, never

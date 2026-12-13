@@ -5816,8 +5816,6 @@ export interface components {
             spawn_max_depth: number;
             /** Spawn Max Parallel */
             spawn_max_parallel: number;
-            /** Stronger Model */
-            stronger_model: boolean;
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
@@ -5896,8 +5894,6 @@ export interface components {
             spawn_max_depth?: number | null;
             /** Spawn Max Parallel */
             spawn_max_parallel?: number | null;
-            /** Stronger Model */
-            stronger_model?: boolean | null;
             /** Turn Token Limit */
             turn_token_limit?: number | null;
             /** When Away */
@@ -6722,15 +6718,13 @@ export interface components {
          *     the canvas draws its loop from these, never from the order agents were opened in.
          */
         CheckedPass: {
-            /** Diagnosis */
-            diagnosis?: string | null;
             /** Fixers */
             fixers: string[];
             /**
              * Kind
              * @enum {string}
              */
-            kind: "check" | "stronger" | "asked";
+            kind: "check" | "asked";
             /** Looks */
             looks: components["schemas"]["CheckedLook"][];
             /** N */
@@ -6739,8 +6733,6 @@ export interface components {
             sent: ("fix" | "ask") | null;
             /** Tests */
             tests: ("passed" | "failed") | null;
-            /** Tier */
-            tier?: string | null;
             /** Why */
             why: string | null;
         };
@@ -6761,7 +6753,7 @@ export interface components {
             /** Question */
             question?: string | null;
             /** Reason */
-            reason?: ("touched" | "held" | "unread" | "no_verdict" | "still" | "on_hold" | "removed" | "kinds" | "undone" | "left_alone") | null;
+            reason?: ("on_hold" | "removed" | "kinds" | "undone" | "left_alone") | null;
             /** Started At */
             started_at: string | null;
             /**
