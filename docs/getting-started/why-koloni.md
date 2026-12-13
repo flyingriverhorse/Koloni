@@ -7,7 +7,7 @@ use, and the models you choose, in one place on your own machine, and shows you 
 
 - **Many agents, one chat.** The Orchestrator hands parts of a job to other roles (Coder, Reviewer, Tester
   and more), each on a git branch of its own, so your folder changes only when the work is taken in. The
-  Orchestrator's answer ends while they work: you go on talking, and each agent's report wakes it.
+  Orchestrator's answer can end while they work: you go on talking, and each agent's report wakes it.
 - **Any model you have.** Claude Code, Codex, GitHub Copilot CLI and agy on your own plans, an API
   key, or a model server on your own machine, side by side. Each agent shows the provider and model it
   really ran on.

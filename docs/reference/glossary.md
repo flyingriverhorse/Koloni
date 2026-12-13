@@ -262,9 +262,10 @@ KOLONİ's own words, as they appear on screen.
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Sub-agent**
-: An agent that the Orchestrator (or another agent) opens for a part of the work. It works on a git
-  branch of its own (where git can hold none, in the project itself, and is waited for). The
-  Orchestrator's answer can end while it works; its report wakes the next answer.
+: An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
+  opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
+  itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
+  next answer.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its

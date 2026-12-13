@@ -29,26 +29,15 @@ top to bottom before you upgrade from 0.1.13.
 
 #### What 0.2.0 breaks
 
-- **☾ Away is gone**: the Away panel, its nights, what a night parked, the morning report, a night's branch
-  and its push.
-- **To-do starts nothing by itself**: **Do in chat**, the chat's To-do queue, a stuck task's **Fix it** and
-  a story's own branch are gone. The list stays.
-- **KOLONİ's Undo is gone**: **↺ Undo these changes** and **Restore to before**. The Orchestrator's git
-  tool reverts a commit instead; a change's own **Revert** stays.
-- **A chat runs no end check by itself**: no tests after every answer, no fix rounds, no stronger model, no
-  Reviewer of KOLONİ's. `run_checks` only measures, when the Orchestrator calls it.
-- **No agent's work goes into your project by itself**, at any level: it waits on its branch's card.
-- **Smaller checks and helpers are gone** (each below): Slides, Diagrams, Data and the Word check, Pages'
-  accessibility read, the live try, A test for the change, the bug-fix check by your words, step limits,
-  automatic notes, the Add to Project notes card, the follow-up request, the day's summary and Orchestrator
-  model: automatic.
-- **Older chats read, but their old cards do nothing.** An Away job's chat, a night's rows and a card of a
-  removed feature may show in another way or not at all; none can be answered and nothing of them runs
-  again. Send a message to go on.
-- **Nothing on disk is deleted**: kept copies, worktrees and branches stay where they are. **Back up
-  `koloni.db` first** (the update script does): migrations 0217-0225 add columns, rewrite the Hive keeper's
-  and the Scout's instructions where they are still KOLONİ's own words, move the web search order and give
-  **Read pages** to every role that has **Web requests**.
+- **☾ Away is gone**, with its nights, parking, the morning report and a night's branch and push.
+- **To-do starts nothing by itself**: Do in chat, its queue and a story's own branch are gone; the list stays.
+- **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
+- **A chat you write to runs no end check by itself** and takes no agent's work in by itself, at any level.
+- **Smaller checks and settings are gone**: each is under Everything else.
+- **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
+- **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
+- **Back up `koloni.db` first** (the update script does): migrations 0217-0225 add columns, rewrite the Hive
+  keeper's and the Scout's instructions where still KOLONİ's own, move the search order and add **Read pages**.
 
 #### How you work now
 
@@ -84,8 +73,8 @@ repository its agents work in the project itself, with no branch, until you make
 **Tests and git** offers **Make this a git repository**, which does the same when you press it
 ([Source Control](../use/source-control.md)).
 
-**The Orchestrator takes the work in.** At **Auto-edit files** and **Full auto** too, an agent's finished
-work no longer comes into the project by itself. The Orchestrator takes it in with a new tool, `take_in`:
+**The Orchestrator takes the work in.** In a chat you write to, at **Auto-edit files** and **Full auto**
+too, an agent's finished work no longer comes into the project by itself. The Orchestrator takes it in with a new tool, `take_in`:
 below Full auto where your message asked for it ("…and take it in"), at Full auto also on its own
 judgement. Say "I'll look first" and it waits. The card then says **Taken in by the Orchestrator** and the
 words it quoted as yours. Work whose own tests failed or did not run goes in only with the Orchestrator's
@@ -129,7 +118,8 @@ Claude Code or Codex provider a Fast model on the Models page if its default is 
 
 **Read pages is a new tool.** Every role that has **Web requests**, yours too, gets **Read pages** after it
 ([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
-want it. It asks as a GET does.
+want it. It asks as a GET does. A CLI reads the page - Claude Code or Codex, on your plan, then your GitHub
+Copilot CLI provider, each of whose reads is one premium request of your Copilot plan.
 
 **A GitHub Copilot CLI agent run Native works on its own branch.** Its work waits on a card like any
 agent's, and it may be a recipe's step: a step on a role whose model is a Copilot one now runs on
@@ -142,7 +132,8 @@ KOLONİ's **Search the web**, **Read pages** and **Web requests**, where its rol
 **☾ Away is gone.** No night starts any more: to leave work running, say so in the chat and go
 ([Leaving work running](../automation/overnight.md)). "I'm going to sleep, finish these tonight" is a
 message like any other: nothing offers to go away, and the Orchestrator may do the work at once. To-do's
-**☾ Away** button and a story's moon button are gone too. A night that was running when you upgraded stays
+**☾ Away** button and a story's moon button are gone too; an offer an older version left in a chat is no
+longer shown. A night that was running when you upgraded stays
 on record as it was - nothing ends it and nothing reads it: it holds no project, chat or delete, and Stop
 everything lists none -, and its job at work was stopped as any restart stops a turn; nothing of it runs
 again. `KOLONI_CLOCK` is no longer read. What it parked for you stays on record and never runs - run the
