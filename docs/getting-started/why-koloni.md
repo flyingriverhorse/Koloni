@@ -6,18 +6,21 @@ use, and the models you choose, in one place on your own machine, and shows you 
 ## What it adds
 
 - **Many agents, one chat.** The Orchestrator hands parts of a job to other roles (Coder, Reviewer, Tester
-  and more), each in its own working copy, so your folder changes only when you take the work in.
+  and more), each on a git branch of its own, so your folder changes only when the work is taken in. The
+  Orchestrator's answer ends while they work: you go on talking, and each agent's report wakes it.
 - **Any model you have.** Claude Code, Codex, GitHub Copilot CLI and agy on your own plans, an API
   key, or a model server on your own machine, side by side. Each agent shows the provider and model it
   really ran on.
 - **Evidence, not a story.** The canvas draws every turn from the record: the agents, their tools,
-  commands and the files they changed, with real diffs. A value KOLONİ does not know is shown as unknown.
+  commands and the files they changed, with real diffs. Under an answer, **Checked** says which tests
+  passed, failed or did not run; the Orchestrator decides what to do about it. A value KOLONİ does not know
+  is shown as unknown.
 - **You decide.** Before anything risky, an agent asks you on a card. The permission level sets how much
   runs without asking.
 - **Memory with sources.** Facts rest on lines of files and are checked again each time; a fact whose
   source changed is not used until you look.
 - **Work that goes on.** Teams follow recipes, and work you leave running goes on: say "do these two,
-  I'm going" and the agents work on in their copies, each report waking the Orchestrator's next answer.
+  I'm going" and the agents work on, each on its branch, each report waking the Orchestrator's next answer.
 - **Local.** KOLONİ listens on `127.0.0.1` only, keeps its data in a folder on your machine, and sends no
   telemetry.
 
