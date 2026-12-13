@@ -23,6 +23,9 @@ CAPPED_ASKED = (
 SENT_BACK = "What KOLONİ would send back at the end of the turn:"
 # ...at a plain chat answer, where its end sends nothing back (S2): what failed, as data.
 FAILED = "What failed (data):"
+# Checked's review line after run_checks (S4): it measures, a review is an agent the Orchestrator
+# opens - never read as a look of KOLONİ's.
+NO_REVIEW_ASKED = "No review: run_checks runs none"
 # A plain chat answer's Checked lines (S2): no check ran after its change, or after its last one.
 NOT_CHECKED_ASKED = (
     "Not checked: no check ran after this answer's change (run_checks was not called)"

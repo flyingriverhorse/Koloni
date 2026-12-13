@@ -187,12 +187,6 @@ class Proof:
     looked_at: datetime | None = None
     lookers: tuple[str, ...] = ()
     review_rounds: int = 0
-    # KOLONİ's last look that passed the change, whichever pass had it - run_checks' too: the work's
-    # key (`review_mixin.work_key`), its rows and the part it was shown (the whole diff, or one cut
-    # short: by digest). The same work, shown the same part, is not looked at again.
-    passed: tuple[tuple, list[Row], str] | None = None
-    # ...and every key a look of KOLONİ's left not passed: never `passed` in this turn.
-    unpassed: set[tuple] = field(default_factory=set)
     # The last round's look that could not be had (its role, why): a hold that
     # stands says so, not "not settled by the last look".
     unlooked: tuple[str, str] | None = None
@@ -247,8 +241,8 @@ class Proof:
     asked_call: str | None = None
     asked_runs: int = 0
     gated: bool = False
-    # run_checks' newest answer as it gave it - its verdict, rows, Reviewer's word, tests deleted
-    # and loosened - and its pass's look: what the day's push question states (`_tests_fact`).
+    # run_checks' newest answer as it gave it - its verdict, rows, tests deleted and loosened -
+    # and its pass's look: what the day's push question states (`_tests_fact`).
     answered: tuple | None = None
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
@@ -297,7 +291,8 @@ class ProofMixin:
         review, `proof.with_held`), after a turn whose changes are where the tests run, or a
         command's change on no record; (None, None) where no pass is due, or where Ready for you's
         pass checked the work as it is (`_checked_at_ready`). `asked` (run_checks): a pass of its
-        own kind, with no ask for a test - its nudge is the answer's, never sent."""
+        own kind, with no ask for a test and no review (the tests and the kinds alone) - its nudge
+        is the answer's, never sent."""
         if ctx.depth or ctx.answering or ctx.discussion or ctx.root is None:
             return None, None
         if self._checked_at_ready(ctx):
@@ -345,6 +340,15 @@ class ProofMixin:
         rounds = held.rounds
         proof.new_pass(held.passes, "asked" if asked else "check")
         for name in self.PROOF_STEPS:
+            if asked and name == "_proof_review":  # (S4: run_checks measures; a review is an agent
+                # the Orchestrator opens - said at a plain answer, whose end looks at nothing)
+                if (
+                    "review" in held.checks.on
+                    and self._answer_end_free(ctx)
+                    and not any(one["kind"] in ("review", "finding") for one in held.rows)
+                ):
+                    held.rows.append(proof.row("review", "note", checks_now.NO_REVIEW_ASKED))
+                continue
             try:
                 said = await getattr(self, name)(ctx, held)
             except Exception as exc:  # (a check that broke fails nothing of the turn: it says so)

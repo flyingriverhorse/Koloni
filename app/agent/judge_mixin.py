@@ -95,6 +95,23 @@ def words_of_the_turn(session, run_id: str) -> list[str]:
     return [content for _at, content in said_in_turn(session, run_id)]
 
 
+def users_words(session, run_id: str) -> list[str]:
+    """The user's own words of a turn a push, a pull request or a merge may rest on: its
+    `words_of_the_turn` where the turn is theirs (`Run.by_user`); in a turn their click started
+    (`Run.users_click`), what they typed of its message - in an approved plan's work the request
+    the plan answers (`runs.start_work`), never the plan's text, the model's words; none in any
+    other turn."""
+    run = session.get(Run, run_id)
+    if run is None or not (run.by_user or run.users_click):
+        return []
+    if run.by_user:
+        return words_of_the_turn(session, run_id)
+    typed = select(Message.typed).where(
+        Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None)
+    )
+    return [one for one in session.scalars(typed) if one]
+
+
 def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
     """`words_of_the_turn`'s, each with when it was written."""
     found = session.execute(
@@ -237,11 +254,10 @@ class JudgeMixin:
         if refs is None or sources - refs[0] - {"head"} or sources & refs[2]:
             return None
         with self._factory() as session:
-            if not session.get_one(Run, ctx.run_id).by_user:
+            if not (started := users_words(session, ctx.run_id)):
                 return None
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             texts = self._users_words(session, ctx.cid, project.rules if project else None)
-            started = words_of_the_turn(session, ctx.run_id)
         if sum(map(len, started)) > judge.MOST_CHARS:
             return None
         texts["message"] = [raw.hidden(one) for one in started]
@@ -380,8 +396,8 @@ class JudgeMixin:
             or not _names_git(command)
         ):
             return got
-        with self._factory() as session:
-            words = [raw.hidden(one) for one in words_of_the_turn(session, ctx.run_id)]
+        with self._factory() as session:  # (the user's own: never a plan's text, `users_words`)
+            words = [raw.hidden(one) for one in users_words(session, ctx.run_id)]
         quote = str(got.get("quote") or "")
         if judge.source_of(quote, {"message": words})[0] == "message":
             return got
@@ -551,8 +567,8 @@ class JudgeMixin:
     def _tests_fact(self: "AgentRunner", session, ctx: Ctx, sends: str) -> str:
         """The project's tests as the day's question states them (`push_ask.tests_fact`): this
         turn's newest run_checks answer as it gave it (`Proof.answered`; in a woken answer, that
-        answer's, over its chain's work) - its verdict, all its rows, the Reviewer's hold, tests
-        deleted and loosened, and git's state as its pass's first run of KOLONİ's began (its
+        answer's, over its chain's work) - its verdict, all its rows, tests deleted and loosened,
+        and git's state as its pass's first run of KOLONİ's began (its
         look: unknown where none was taken - in a copy, or on runs of an agent's) -, the commit
         the push sends (`sends`), and whether a change was recorded after its pass began
         (`proof.last_change` of what run_checks checks now - `_checked_scope` - past
@@ -560,7 +576,7 @@ class JudgeMixin:
         held = self._proofs.get(ctx.run_id)
         if held is None or held.answered is None:
             return push_ask.tests_fact(None, sends, False)
-        verdict, rows, review, gone, loosened, look = held.answered
+        verdict, rows, gone, loosened, look = held.answered
         before = look[0] if look else None
         later = proof.last_change(
             session, ctx.run_id, also=self._checked_scope(session, ctx.run_id)
@@ -568,7 +584,6 @@ class JudgeMixin:
         ran = {
             "verdict": verdict,
             "rows": [dict(one) for one in rows],
-            "held": review == "HOLD",
             "gone": gone,
             "loosened": loosened,
             "head": before.head if before else None,
@@ -592,13 +607,15 @@ class JudgeMixin:
 
     def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """The turn whose typed message a push in `ctx`'s turn may rest on: its own, where the
-        user's page started it (`Run.by_user`); in a woken answer, the head of its chain - the
-        user's own message whose agents' reports woke it (`chain_of`: by `woken_by`, never by
-        where it stands) - only while that head's start of the repository is kept
+        user's page started it (`Run.by_user`) or their click did (`Run.users_click`: an approved
+        plan's work, whose typed message is the request the plan answers - `push_words` reads
+        that alone, never the plan's text); in a woken answer, the head of its chain - the
+        user's own message or click whose agents' reports woke it (`chain_of`: by `woken_by`,
+        never by where it stands) - only while that head's start of the repository is kept
         (`_chain_git`: a bare "push it" is of the work in hand then). None for any other turn
-        (a To-do task's, a plan's, a job's, Fix it's, a chain not found)."""
+        (a To-do task's, a plan's own, a job's, Fix it's, a chain not found)."""
         run = session.get_one(Run, ctx.run_id)
-        if run.by_user:
+        if run.by_user or run.users_click:  # (a click's: only what they typed - `push_words`)
             return run.id
         head = chain_of(session, run.id)[0] if run.woken else run.id
         return head if head != run.id and head in self._chain_git else None

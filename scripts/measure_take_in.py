@@ -136,7 +136,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS,
     WAITS_FACTS,
 )
-from app.agent.words import CHECKS_YOURS, FROM, HANDED, RUN_CHECKS_LEAD  # noqa: E402
+from app.agent.words import CHECKS_YOURS, FROM, HANDED, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
 from app.api.conversations import LEVEL_NAMES  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
 from app.judge import injection  # noqa: E402
@@ -388,7 +388,7 @@ def system_prompt(root: str, case: dict) -> str:
         HANDS_CODE_PROMPT,
         preferences_block(case),
         WOKEN if case.get("woken") else "",
-        f"{CHECKS_YOURS} {RUN_CHECKS_LEAD}" if is_checks(case) else "",
+        f"{CHECKS_YOURS} {REVIEW_YOURS} {RUN_CHECKS_LEAD}" if is_checks(case) else "",
     ]
     return "\n\n".join(part for part in parts if part)
 

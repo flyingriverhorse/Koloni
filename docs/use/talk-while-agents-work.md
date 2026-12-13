@@ -30,6 +30,7 @@ says why under it - **Queued:** and one of:
 | this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
 | this turn takes no message now (a comparison) | the turn is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
 | this turn takes no message now (a To-do task's turn) | the turn works on a To-do task |
+| this turn takes no message now (your click started it, not a message of yours) | the work of a plan you approved, or the turn **Change and redo** started: write after it, as a message of its own |
 | this turn takes no message now (not one you started) | the turn was not started from your own page |
 | it is for another topic | you wrote into another topic, or started a new one |
 

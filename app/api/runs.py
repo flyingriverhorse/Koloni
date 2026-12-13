@@ -251,8 +251,18 @@ def start_work(session: Session, run: Run, plan: str, proposed: dict) -> tuple[R
     work in a new turn of the same topic that carries it - running, or queued behind a turn not
     over. Not committed."""
     run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
-    work, message = new_turn(session, run.conversation_id, run.topic_id, APPROVED + plan)
+    # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
+    work, message = new_turn(
+        session, run.conversation_id, run.topic_id, APPROVED + plan, users_click=True
+    )
     message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
+    asked = session.scalar(
+        select(Message)
+        .where(Message.run_id == run.id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    )  # (what of the request they pasted, as the page marked it, is never their word: `push_words`)
+    message.pasted = asked.pasted if asked is not None else None
     session.get_one(Conversation, run.conversation_id).updated_at = now()  # (activity, as ever)
     return work, message
 

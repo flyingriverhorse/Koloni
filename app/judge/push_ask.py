@@ -495,7 +495,7 @@ _STATES = ("passed", "failed", "timed_out", "not_run", "running")
 def tests_fact(ran: dict | None, sends: str, changed: bool) -> str:
     """The project's tests as this work's newest run_checks answer had them (`ran`, None: none):
     its verdict as the Checked section gave it, every test row of its pass counted, a deleted or
-    loosened test and a Reviewer's hold, git's state as its first run began (`head`; `dirty`:
+    loosened test, git's state as its first run began (`head`; `dirty`:
     uncommitted or untracked files then; None for either: unknown), the commit the push sends
     (`sends`; "": none) and whether KOLONİ recorded a change in this chat since (`changed`) -
     facts only: whether "when the tests pass" is met is the model's (`TESTS_MET`)."""
@@ -547,12 +547,11 @@ def tests_said(fact: str) -> str:
 
 def _work_said(ran: dict) -> tuple[str, ...]:
     """`tests_fact`'s line of what else the pass's verdict held: tests deleted or loosened in this
-    work, a Reviewer's hold - none where there was none."""
+    work - none where there was none."""
     gone, loosened = ran.get("gone") or 0, ran.get("loosened") or 0
     parts = [
         f"{gone} test{'s' if gone != 1 else ''} deleted" if gone else "",
         f"{loosened} test{'s' if loosened != 1 else ''} loosened" if loosened else "",
-        "the Reviewer holds the work" if ran.get("held") else "",
     ]
     said = "; ".join(one for one in parts if one)
     return (f"- in this work: {said}",) if said else ()
