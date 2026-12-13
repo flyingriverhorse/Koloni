@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app import judge
-from app import memory as kept
 from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.chain import chain_of
@@ -102,19 +101,17 @@ class JudgeMixin:
         return asking
 
     def _words_read(
-        self: "AgentRunner", session, ctx: Ctx, project: Project, gate: bool = False
+        self: "AgentRunner", session, ctx: Ctx, project: Project
     ) -> tuple[dict[str, list[str]], str, list[str]]:
         """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
         preferences, the project's rules as saved and their messages), their digest, and the
         messages a run may rest on. The digest covers which turns give leave too, so a turn that
-        ended differently since changes it. `gate`: for a judge whose "fine" lets a command run or
-        a read go (Full auto's, the outside-read judge's) - the preferences the user confirmed only
-        (`preference_words.confirmed`)."""
-        texts, leave = self._users_said(session, ctx.cid, project.rules, gate)
+        ended differently since changes it."""
+        texts, leave = self._users_said(session, ctx.cid, project.rules)
         digest = hashlib.sha256(json.dumps([texts, leave], sort_keys=True).encode()).hexdigest()
         return texts, digest, leave
 
-    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str, gate: bool = False) -> bool:
+    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
         project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
         the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
@@ -122,14 +119,13 @@ class JudgeMixin:
         project)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            read = self._words_read(session, ctx, project, gate) if project else None
+            read = self._words_read(session, ctx, project) if project else None
             return read is not None and read[1] == digest
 
     @staticmethod
-    def _users_said(
-        session, cid: str, rules: str | None, gate: bool = False
-    ) -> tuple[dict[str, list[str]], list[str]]:
-        """What the judge reads (`judge.said`), each masked: the user's preferences, this project's
+    def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
+        """What the judge reads (`judge.said`), each masked: the user's preferences they confirmed
+        (`preference_words.confirmed`: no line added by itself - it never loosens), this project's
         `rules` as saved, and their own messages in chat `cid` - those whose turn the app's own page
         started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs -; and with them those
         of its messages a run may rest on, as the judge is shown them (the last perhaps cut): each
@@ -138,8 +134,7 @@ class JudgeMixin:
         found = JudgeMixin._users_messages(session, cid)
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
-            # (`gate`: no line added by itself - it never loosens)
-            raw.hidden((preference_words.confirmed if gate else kept.preferences)(session) or ""),
+            raw.hidden(preference_words.confirmed(session) or ""),
             raw.hidden(rules or ""),
             shown,
         )
@@ -326,7 +321,7 @@ class JudgeMixin:
         can only take an ask back, what they pasted among them) and one digest of it
         all with the preferences and rules a judge reads (`_words_read`) - looked at again after
         the last look at the repository (`_push_words_still`)."""
-        also = self._words_read(session, ctx, project, gate=True)[1]
+        also = self._words_read(session, ctx, project)[1]
         turn = turn or ctx.run_id
         words, said, short = push_words.read(session, ctx.cid, turn, turn != ctx.run_id)
         return words, said, push_words.digest(words, said, also), short

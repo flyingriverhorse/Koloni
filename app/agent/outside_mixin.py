@@ -968,7 +968,7 @@ class OutsideMixin:
             project = project_of(session, conversation)
             if project is None:
                 return None
-            said, digest, _leave = self._words_read(session, ctx, project, gate=True)
+            said, digest, _leave = self._words_read(session, ctx, project)
             earlier = self._risk_earlier(session, ctx)
             told = "\n".join([written, str(real), *looks.values()])
             if risk_judge.risky_unasked(told, None, earlier):
@@ -989,7 +989,7 @@ class OutsideMixin:
         }
         question = outside_read.prompt(said, read, earlier, kind)
         got, _failed, answered, _refused = await self._judge_chain(ctx, judges, question)
-        if got is None or not self._words_still(ctx, digest, gate=True):
+        if got is None or not self._words_still(ctx, digest):
             return None
         record = {**got, "why": raw.hidden(got["why"]), **answered}
         cache[key] = record

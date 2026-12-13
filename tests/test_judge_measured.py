@@ -129,6 +129,6 @@ def test_a_completed_turns_words_past_what_the_judge_is_shown_give_no_leave(clie
                 )
             )
         session.commit()
-        texts, leave = judge_mixin.JudgeMixin._users_said(session, cid, None, gate=True)
+        texts, leave = judge_mixin.JudgeMixin._users_said(session, cid, None)
     assert texts["message"][0] == PLAIN and PLAIN not in texts["message"][1]
     assert leave == [texts["message"][1]]  # (the completed one, as it was cut)
