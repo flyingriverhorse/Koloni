@@ -13,6 +13,7 @@ from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
 from app.workspace import SECRET_CARD
+from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
@@ -1318,8 +1319,9 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_ca
     monkeypatch,  # noqa: F811
 ):
     # (By its own `status.get`; one that does not say runs the old way, `test_cli_surface`.
-    # Before the run its version is waited for, VERSION_SECONDS: not 10 s here.)
-    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", 1.0)
+    # Before the run its version is waited for, VERSION_SECONDS, a fake's start with it: at 1 s a
+    # loaded CI runner went past it, ran the old way and made no card - three times in two days.)
+    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", scaled(10.0))
     scratch(project_dir)
     client, provider = copilot_native([{"shell": SCRATCH_LINE}, {"say": "ok"}], **told)
     cid, run_id = start(client, project_dir, provider)
