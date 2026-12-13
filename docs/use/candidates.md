@@ -508,11 +508,18 @@ and neither is a recipe's own Candidates step: they run as above.
 - **The Orchestrator opens N agents of the role the task needs at once** and waits for them in the
   same answer. Each reads the project and answers with its own plan for the whole task. Like the
   plan turn itself, they only read: list, read and search files, look at pictures, read notes and
-  memory, and ask you. Writing, running commands, git, the web, MCP and skills are refused before
-  they run and are not offered. They get no branch and no copy, and nothing of the project, its git
-  or its `.koloni/` folder changes. A CLI whose own tools KOLONİ cannot hold to reading is not run as
-  one: its start fails, saying why. No measure command runs and no test: nothing was changed, so the
-  project need not be a git repository.
+  memory, and ask you - and, where their role has them, **Search the web** and **Read pages**, each
+  with its own cards and rules as for any agent. Writing, running commands, git, **Web requests**
+  (it can send), MCP and skills are refused before they run and are not offered. They get no branch
+  and no copy, and nothing of the project, its git or its `.koloni/` folder changes. A candidate on
+  Claude Code, Codex or GitHub Copilot CLI run Native (or agy) is opened as a read-only role is
+  there: Codex in its read-only sandbox, Copilot with its view tool only, Claude Code without its
+  write and command tools, each of its own writes and commands refused if it asks all the same.
+  Their own other tools ask as they do for any read-only role: below Full auto a card; at Full auto
+  a tool of your own Claude Code setup's MCP servers runs. A CLI KOLONİ cannot hold so is not run as
+  one: its start fails, telling the Orchestrator to open that candidate on another provider. No
+  measure command runs and no test: nothing was changed, so the project need not be a git
+  repository.
 - **KOLONİ says the facts and nothing more:** once they are back, the chat says how many reported and
   who ("2 of 2 plan candidates reported: Coder, Coder 2"). It does not rank the plans, and it does
   not pick one.
