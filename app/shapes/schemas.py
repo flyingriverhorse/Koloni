@@ -105,12 +105,13 @@ MAX_CHAT_TEAMS = 6
 
 
 def _refused(data, of: str):
-    """A project's or a chat's PATCH with what is not its own (`schemas_settings.NOT_OWN`): a
-    422 that names it, never a 200 that wrote nothing."""
-    from app.shapes.schemas_settings import NOT_OWN  # (it imports this module)
+    """A project's or a chat's PATCH with what is not its own (`schemas_settings.NOT_OWN`) or a
+    setting gone (`GONE`): a 422 that names it, never a 200 that wrote nothing."""
+    from app.shapes.schemas_settings import GONE, GONE_SAID, NOT_OWN  # (it imports this module)
 
-    if isinstance(data, dict) and (sent := sorted(NOT_OWN[of] & data.keys())):
-        raise ValueError(f"{', '.join(sent)}: {NOT_OWN['said']}")
+    for names, said in ((NOT_OWN[of], NOT_OWN["said"]), (GONE, GONE_SAID)):
+        if isinstance(data, dict) and (sent := sorted(names & data.keys())):
+            raise ValueError(f"{', '.join(sent)}: {said}")
     return data
 
 

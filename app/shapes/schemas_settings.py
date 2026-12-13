@@ -182,3 +182,6 @@ NOT_OWN = {
     "chat": (_APPS - {"after_change"}) | {"lead_hands_code"},
     "said": "not set here - the same in every project and chat: Settings",
 }
+# Check what I said first's settings, gone in 0.2.0: refused by name as Settings refuses them.
+GONE = frozenset({"full_auto_check", "judge_words"})
+GONE_SAID = "gone in 0.2.0 with Check what I said first - nothing sets it"
