@@ -119,8 +119,8 @@ and how it stands - *done*, *doing*, *done?*, *waits for Take in*, *push waits f
 mean is said under the cards. (Since 0.1.10 there is no goal level over the stories. A goal made before
 stays in the database, and its stories stand at the top like any other.)
 
-A card opens its story in a panel over To-do (the whole window on a narrow screen): its **Night branch**,
-where a ☾ Away job of it worked on one before 0.1.14, the **Chat** its tasks are worked on in, its **State**; its
+A card opens its story in a panel over To-do (the whole window on a narrow screen): the **Chat** its tasks
+are worked on in, its **State**; its
 [notebook](#the-storys-notebook), each note with who wrote it and when; its buttons; and its tasks, each
 with all it can do (below). **Close** (✕) or Esc shuts it, and you are back on its card; Esc in a form
 in it closes the form first. While it is open, what it lies over cannot be reached; on a narrow screen it is
