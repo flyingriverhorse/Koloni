@@ -88,13 +88,12 @@ class AppSettings(Base):
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
     # Memory and web: until 0.1.14, whether a fast model was asked after each turn what it found
     # (automatic notes) - no longer read nor shown since 0.1.14; the user's own SearXNG,
-    # asked first by `web_search`, and what is tried after it ("builtin" or "cli"); whether a
-    # search may be handed to agy too (`app.llm.model_agy.AgySearch`: not held to its search tool).
+    # asked first by `web_search`, and what is tried after it ("cli" or "builtin": a CLI first since
+    # 0.2.0, migration 0225); whether a search may be handed to agy too
+    # (`app.llm.model_agy.AgySearch`: not held to its search tool).
     auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     search_url: Mapped[str | None] = mapped_column(Text, default=None)
-    search_order: Mapped[str] = mapped_column(
-        String(8), default="builtin", server_default="builtin"
-    )
+    search_order: Mapped[str] = mapped_column(String(8), default="cli", server_default="cli")
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

@@ -198,7 +198,7 @@ def _kept_blocks(result: StepResult) -> dict | None:
     shortcut: an answer larger than that goes back rebuilt, without its thinking; keep such
     answers elsewhere if they are seen."""
     blocks = result.blocks
-    if not blocks or any(call.name == "http_request" for call in result.tool_calls):
+    if not blocks or any(call.name in ("http_request", "read_page") for call in result.tool_calls):
         return None
     return blocks if len(json.dumps(blocks)) <= MAX_BLOCKS else None
 

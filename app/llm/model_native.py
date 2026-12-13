@@ -2584,6 +2584,7 @@ CLAUDE_OF = {
     "run_command": CLAUDE_SHELLS,
     "web_search": ("WebSearch",),
     "http_request": ("WebFetch",),
+    "read_page": ("WebFetch",),
 }
 
 

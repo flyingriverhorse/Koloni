@@ -216,22 +216,22 @@ def test_a_folders_search_order_is_not_read_asked_or_written(client, project_dir
     in the file as it is (the user's file: KOLONİ does not tidy it)."""
     (project_dir / ".koloni").mkdir()
     path = project_dir / ".koloni" / "settings.json"
-    path.write_text('{"search_order": "cli", "docker_network": true}', encoding="utf-8")
+    path.write_text('{"search_order": "builtin", "docker_network": true}', encoding="utf-8")
     project = opened(client, project_dir)
     assert project["koloni"]["asks"] == {"docker_network": True}
     # ("Use them" sent with it too - a page of before: it is no name a folder may say, dropped)
     used = client.post(
         f"/api/projects/{project['id']}/koloni/use",
-        json={"asks": {"search_order": "cli", "docker_network": True}},
+        json={"asks": {"search_order": "builtin", "docker_network": True}},
         headers=OWN,
     )
     assert used.status_code == 200 and used.json()["docker_network"] is True
-    assert client.get("/api/settings").json()["search_order"] == "builtin"
+    assert client.get("/api/settings").json()["search_order"] == "cli"
     saved = client.patch(
         f"/api/projects/{project['id']}", json={"docker_network": False}, headers=OWN
     )
     assert saved.status_code == 200
-    assert kept_settings(project_dir) == {"search_order": "cli", "docker_network": False}
+    assert kept_settings(project_dir) == {"search_order": "builtin", "docker_network": False}
 
 
 def test_the_folders_rules_are_read_over_the_saved_ones_and_saved_into_it(client, project_dir):
