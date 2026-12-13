@@ -189,6 +189,14 @@ def test_copilots_answer_is_its_last_message_with_words():
     assert CopilotRead()._read(said)[0] == "It says so."
 
 
+def test_copilots_reading_is_only_what_it_said_after_the_fetch():
+    """A run that ends right after its fetch has no reading: what it said before it is not one."""
+    before = {"type": "assistant.message", "data": {"content": "I'll fetch that page."}}
+    said = _stream(before, _start(), _complete(**READ), {"type": "result", "exitCode": 0})
+    assert CopilotRead()._read(said)[0] is None
+    assert CopilotRead()._read(_stream(before))[0] is None  # (no fetch at all)
+
+
 def test_copilot_reads_last_and_never_searches(client):
     from app.llm.providers import READERS, search_clients
 

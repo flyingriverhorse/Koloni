@@ -127,8 +127,10 @@ class CopilotRead(_Reads, CopilotSessionClient):
     and its model answers from memory all the same: only the stream counts, never its words.
     It has no web search of its own (`--available-tools web_search`: "Unknown tool name"), so it
     only reads (`app.llm.providers.READERS`).
-    shortcut: the prompt on stdin, as its session is given one, where the measured run had `-p`;
-    measure this line once (its session never had `-p`, and was never refused for that)."""
+    Its prompt goes on stdin, as its session's: this very line, measured on 13 Dec 2026 (`fusion`,
+    gh's login), read docs.python.org and example.com (counted), an address with a port
+    (httpbin.org:443: `--allow-url` with the host alone covers it), and did not count an address
+    that redirects to another host (KOLONİ's own fetch then ran)."""
 
     TOOL = "web_fetch"
 
@@ -170,9 +172,12 @@ class CopilotRead(_Reads, CopilotSessionClient):
         return read, len(started) > 1 or bool(started) and not started[0][1]
 
     def _read(self, stdout: str) -> tuple[object, int | None, int | None]:
-        said = [
-            _dict(e.get("data")).get("content")
-            for e in _events(stdout)
-            if e.get("type") == "assistant.message"
-        ]
-        return next((one for one in reversed(said) if one), None), None, None
+        """Its last words after its fetch was done; None for none - what it said before (as
+        "I'll fetch that page") is no reading of the page."""
+        said = None
+        for event in _events(stdout):
+            if event.get("type") == "tool.execution_complete":
+                said = ""  # (from here on)
+            elif event.get("type") == "assistant.message" and said is not None:
+                said = _dict(event.get("data")).get("content") or said
+        return said or None, None, None
