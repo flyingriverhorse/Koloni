@@ -866,66 +866,24 @@ def test_a_row_older_than_the_count_is_never_kept(make_client, wait_run, project
     assert green(client) == [4]
 
 
-@pytest.mark.parametrize("moved", [False, True], ids=["as_kept", "moved_since"])
-def test_undo_turn_of_a_kept_drop_puts_the_count_back(make_client, wait_run, project_dir, moved):
-    # (re-check: Take in anyway, then Undo turn brings the test file back - the count goes back
-    # to 48 with it; where a later run wrote the count anew, it is left as it is)
-    from tests.test_chat_teams_scenarios import OWN
-
-    client, _model, _cid, second, rows = held_drop(make_client, wait_run, project_dir)
-    (held,) = [r for r in rows if r["kind"] == "not_taken"]
-    assert client.post(f"/api/merges/{held['merge_id']}/approve", headers=OWN).status_code == 200
-    assert kept_green(client)["ran"] == 47
-    if moved:
-        with client.app.state.session_factory() as session:
-            project = session.scalars(select(Project)).one()
-            project.tests_green = {
-                k: {"ran": 50, "skipped": 0, "at": "2026-12-12T00:00:00+00:00", "ids": None}
-                for k in project.tests_green
-            }
-            session.commit()
-    undone = client.post(f"/api/runs/{second}/undo", headers=OWN)
-    assert undone.status_code == 200, undone.text
-    assert "tests/test_calc.py" in undone.json()["revert"], undone.json()
-    kept = kept_green(client)
-    assert (kept["ran"], "taken_in" in kept) == ((50, False) if moved else (48, False)), kept
-
-
-def test_undo_turn_brings_no_count_back_where_a_command_took_the_test_away(
+def test_after_a_kept_drop_the_next_green_run_with_the_tests_back_writes_the_count(
     make_client, wait_run, project_dir
 ):
-    # (review of 1c: a test a command took away, on no record, comes back with nothing - the
-    # count the user kept stays, with their word)
+    # (0.1.14: no Undo turn to put a kept count back - the test file comes back by git's revert or
+    # by hand, and the next green suite writes the count again, the user's keep gone with it)
     from tests.test_chat_teams_scenarios import OWN
 
-    (project_dir / "tests").mkdir()
-    (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")
-    client, _model = make_client(
-        [
-            run("python tidy.py"),
-            write("a.py", "x = 1\n", "w2"),
-            text("removed test_d"),
-            text("it stays removed"),
-        ],
-        executor=ScriptedExecutor(
-            [Script(["ok\n"], writes={"tests/test_k.py": THREE}), *[passing(3)] * 12]
-        ),
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:
-        project = session.get_one(Project, pid)
-        project.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
-        project.tests_green = {
-            f". {PYTEST}": {"ran": 4, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
-        }
-        session.commit()
-    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
-    settled(client, cid, first)
+    client, model, executor, cid, first = dropped(make_client, project_dir, [passing(3)] * 12)
     assert client.post(f"/api/runs/{first}/green/keep", headers=OWN).status_code == 200
-    undone = client.post(f"/api/runs/{first}/undo", headers=OWN)
-    assert undone.status_code == 200, undone.text
-    assert (project_dir / "tests" / "test_k.py").read_text(encoding="utf-8") == THREE
-    assert kept_green(client)["ran"] == 3 and kept_green(client)["taken_in"]["by"] == "user"
+    assert kept_green(client)["ran"] == 3 and "taken_in" in kept_green(client)
+    (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")  # (back again)
+    executor.scripts[:] = [passing(4)] * 12
+    model.steps[:] = [write("e.py", "y = 1\n", "w3"), text("added e"), text("x")]
+    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "add e"}).json()
+    wait_run(client, cid, second["run"]["id"])
+    settled(client, cid, second["run"]["id"])
+    kept = kept_green(client)
+    assert (kept["ran"], "taken_in" in kept) == (4, False), kept
 
 
 def test_a_green_rerun_with_the_same_numbers_leaves_the_row_keepable(
@@ -968,36 +926,6 @@ def test_take_in_anyway_after_the_count_moved_says_it_kept_nothing(
     wanted = proof_before.NOT_KEPT.format(why=proof_before.CHANGED)
     assert (wanted, "note") in after, after
     assert kept_green(client)["ran"] == 48
-
-
-def test_undo_turn_says_the_count_went_back_and_needs_every_file_back(
-    make_client, wait_run, project_dir
-):
-    from app.checked import proof_before
-    from tests.test_chat_teams_scenarios import OWN
-
-    client, _model, cid, second, rows = held_drop(make_client, wait_run, project_dir)
-    (held,) = [r for r in rows if r["kind"] == "not_taken"]
-    assert client.post(f"/api/merges/{held['merge_id']}/approve", headers=OWN).status_code == 200
-    undone = client.post(f"/api/runs/{second}/undo", headers=OWN)
-    assert undone.json()["note"] == proof_before.COUNT_BACK.format(ran=48), undone.json()
-    after = [t for t, _s in said(rows_of(client.get(f"/api/conversations/{cid}").json(), second))]
-    assert any(t.endswith(proof_before.PUT_BACK) for t in after), after
-
-
-def test_undo_turn_that_cannot_revert_a_file_the_keep_took_in_leaves_the_count(
-    make_client, wait_run, project_dir
-):
-    # (calc.py changed by hand since the take-in: skipped - the keep's files are not all back)
-    from tests.test_chat_teams_scenarios import OWN
-
-    client, _model, _cid, second, rows = held_drop(make_client, wait_run, project_dir)
-    (held,) = [r for r in rows if r["kind"] == "not_taken"]
-    assert client.post(f"/api/merges/{held['merge_id']}/approve", headers=OWN).status_code == 200
-    (project_dir / "calc.py").write_text("x = 99\n", encoding="utf-8")
-    undone = client.post(f"/api/runs/{second}/undo", headers=OWN)
-    assert "calc.py" in [one["path"] for one in undone.json()["skip"]], undone.json()
-    assert kept_green(client)["ran"] == 47 and undone.json()["note"] is None
 
 
 def test_a_row_measured_against_a_count_written_after_its_note_began_is_kept(

@@ -897,7 +897,8 @@ def revert(project: Path, sha: str, no_hooks: Path) -> str:
         started = folder / "REVERT_HEAD"
         if not started.is_file() or started.read_text("ascii", "replace").strip() != full:
             raise core.Refused(f"git revert failed: {core._text(out, said)[-core.TAIL :]}")
-        clashed = core._in(project, git, "diff", "--name-only", "--diff-filter=U", "-z", **off)[1]
+        words = ("diff", "--name-only", "--diff-filter=U", "-z")
+        clashed = core._in(project, git, *words, seconds=core.SHORT_SECONDS, **off)[1]
         core._in(project, git, *own, "revert", "--abort", seconds=seconds, **more)
     names = clashed.decode("utf-8", "surrogateescape").split("\0")[:-1]
     raise core.Refused(

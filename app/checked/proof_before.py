@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.checked import ledger, proof
-from app.db.models import Conversation, FileChange, Merge, Message, Run, now, project_of
+from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
 # A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
 BUGFIX = re.compile(
@@ -259,10 +259,9 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     return said
 
 
-# A drop row the user kept: its words after (`_keep`), and after Undo turn put the count back
-# (`green_undone`) - and why a click keeps nothing.
+# A drop row the user kept: its words after (`_keep`) - and why a click keeps nothing. (A row of
+# before 0.1.14 may end "- then put back when the turn was undone": Undo turn's, read as it is.)
 KEPT = "{said} - kept as the count at your word"
-PUT_BACK = " - then put back when the turn was undone"  # (Undo these changes, Restore)
 NO_DROP = "this turn's Checked says no drop in its tests to keep"
 CHANGED = "the count has changed since this row: it no longer says what the count is"
 FOLDERS = (
@@ -270,8 +269,6 @@ FOLDERS = (
 )
 # ...a Take in anyway that took the work in and kept no count: said on its turn's Checked.
 NOT_KEPT = "Taken in - the count of tests was not kept: {why}"
-# ...and Undo turn's answer where it put a count back.
-COUNT_BACK = "The count of tests is back to {ran}, as before your keep."
 
 
 def measured_against(row: proof.Row, was: dict | None) -> proof.Row:
@@ -420,58 +417,3 @@ def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
         return note, ""
     why = _keep(session, note, {"by": "user", "run": run_id})
     return (note, "") if why is None else (None, why)
-
-
-def green_undone(
-    session: Session, run_ids: list[str], reverted: list[str], skips: list[str]
-) -> str | None:
-    """Undo turn of turns whose drop the user kept (`taken_in` of one of `run_ids`, or of a card
-    of theirs): the count goes back to what it was before that click (`taken_in.from`) and its
-    rows say so (`PUT_BACK`) - only where it is still that click's (a later run, or click, wrote it
-    anew: left as it is), the undo `reverted` a test file and skipped none (`skips`), and every
-    file that keep took in was reverted (the tests that went are back - a test a command took
-    away, on no record, comes back with nothing). What Undo turn's answer says (`COUNT_BACK`);
-    None: nothing put back. Not committed."""
-    project = _project(session, run_ids[0]) if run_ids else None
-    if project is None or not any(map(proof.is_test, reverted)) or any(map(proof.is_test, skips)):
-        return None
-    merges = {
-        one.id: one for one in session.scalars(select(Merge).where(Merge.run_id.in_(run_ids)))
-    }
-    green, back = dict(project.tests_green or {}), []
-    for key, one in green.items():
-        word = one.get("taken_in") or {}
-        if word.get("run") in run_ids or word.get("merge") in merges:
-            if not _touched(session, word, merges) <= set(reverted):
-                continue
-            ran, skipped = word["from"]
-            green[key] = {"ran": ran, "skipped": skipped, "at": now().isoformat(), "ids": None}
-            back.append(ran)
-    if not back:
-        return None
-    project.tests_green = green
-    for run_id in run_ids:
-        if (note := _note(session, run_id)) is not None:
-            rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
-            put = [
-                {**one, "text": one["text"] + PUT_BACK}
-                if one["text"].endswith(KEPT.format(said=""))
-                else one
-                for one in rows
-            ]
-            _rows(note, cast(list[proof.Row], put))
-    return " ".join(COUNT_BACK.format(ran=ran) for ran in back)
-
-
-def _touched(session: Session, word: dict, merges: dict[str, Merge]) -> set[str]:
-    """The files a keep took in: its card's, where it was a Take in anyway; else its turn's on
-    record (in the project, or put back since)."""
-    if (merge := merges.get(word.get("merge") or "")) is not None:
-        return {one["path"] for one in merge.files if one["state"] == "applied"}
-    return set(
-        session.scalars(
-            select(FileChange.path).where(
-                FileChange.run_id == word.get("run"), FileChange.status.in_(("applied", "reverted"))
-            )
-        )
-    )

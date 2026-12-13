@@ -307,23 +307,6 @@ def test_a_chat_with_an_open_comparison_is_not_moved_and_one_with_its_copies_is_
     assert delete().json()["deleted"] == [cid]
 
 
-def test_undo_waits_for_an_open_comparisons_choice(make_client, project_dir):
-    client, _model = make_client([])
-    compare_id, _cid, (alpha, _beta) = seeded(client, project_dir)
-    for method in (client.get, client.post):
-        early = method(f"/api/runs/{alpha}/undo", headers=ORIGIN)
-        assert early.status_code == 409, early.text
-        assert "waits for your choice" in early.json()["detail"]
-    chosen = client.post(
-        f"/api/compares/{compare_id}/choose", json={"run_id": alpha}, headers=ORIGIN
-    )
-    assert chosen.status_code == 200, chosen.text
-    assert (project_dir / "greeting.txt").read_bytes() == b"alpha\n"
-    undone = client.post(f"/api/runs/{alpha}/undo", headers=ORIGIN)
-    assert undone.status_code == 200 and undone.json()["revert"] == ["greeting.txt"], undone.text
-    assert not (project_dir / "greeting.txt").exists()
-
-
 def test_the_record_counts_old_comparisons_chosen(make_client, project_dir):
     client, _model = make_client([])
     _id, cid, _runs = seeded(

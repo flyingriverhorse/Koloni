@@ -496,17 +496,6 @@ def test_a_plain_chats_spend_is_in_usage_with_no_folder(make_client, wait_run):
     assert row["project_id"] is None and (row["input_tokens"], row["output_tokens"]) == (10, 5)
 
 
-def test_a_plain_chats_turn_is_undone_like_any_other(make_client, wait_run):
-    client, _ = make_client([text("hi")])
-    cid = plain(client)
-    run_id = say(client, cid)
-    done(wait_run(client, cid, run_id))
-    ahead = client.get(f"/api/runs/{run_id}/undo")
-    assert ahead.status_code == 200 and ahead.json()["revert"] == [], ahead.text
-    undone = client.post(f"/api/runs/{run_id}/undo", headers=OWN)
-    assert undone.status_code == 200 and undone.json()["revert"] == [], undone.text
-
-
 # --- moving it ---------------------------------------------------------------------------------
 
 
