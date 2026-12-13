@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 import uuid
 from pathlib import Path
@@ -150,13 +151,15 @@ NOT_RUN_FOR_REVIEW = (
 )
 # ...and a git read beside a secret (`git_looks.git_secret`: tracked, in history, or in a folder
 # with no .git of its own): said why, by the file's name only.
-GIT_SECRET = (
-    "{command} is not available: {why} - git would print its lines. Read the changed files with "
-    "read_file instead."
-)
+GIT_SECRET = "{command} is not available: {why} - git would print its lines. {hint}"
+# Its way out (G19): where the line names a branch whose work waits in a worktree in the project,
+# that folder - read_file reads its files there (a Reviewer's read_file reads the project's tree,
+# where the work is not); else the project's files.
+READ_THERE = "{branch}'s files are in its worktree: read them with read_file under {folder}/."
+READ_HERE = "Read the changed files with read_file instead."
 GIT_UNSAID = (
     "{command} is not available: git could not say which files it tracks here, and a git read "
-    "could print a secret's lines. Read the changed files with read_file instead."
+    "could print a secret's lines. {hint}"
 )
 ASKED_FOR_REVIEW = "{command} is not available: a Reviewer is never asked about ({why})"
 # A HOLD with no blocking finding it marked: its own words stand for one.
@@ -984,10 +987,14 @@ class ReviewMixin:
     @staticmethod
     async def _tracked_refused(root: Path, command: str, cwd: str) -> None:
         """A git read refused only for a secret git tracks there (`git_looks.git_held_back`):
-        refused saying so, by raising ToolError. Nothing for any other line."""
+        refused saying so, and where the files it wants are (`_read_where`), by raising ToolError.
+        Nothing for any other line."""
         held = await asyncio.to_thread(git_held_back, command, root, cwd == ".", cwd)
         if held is not None:
-            raise ToolError((GIT_SECRET if held else GIT_UNSAID).format(command=command, why=held))
+            hint = await asyncio.to_thread(_read_where, root, command)
+            raise ToolError(
+                (GIT_SECRET if held else GIT_UNSAID).format(command=command, why=held, hint=hint)
+            )
 
     @staticmethod
     async def _asked_anyway(root: Path, command: str, cwd: str) -> str:
@@ -1108,3 +1115,22 @@ class ReviewMixin:
         )
         picked = set(candidates_review._counts(self).get(run_id, {}))
         return None if not found else BEFORE_PICK_DID if found <= picked else RECIPE_DID
+
+
+def _read_where(root: Path, command: str) -> str:
+    """`GIT_SECRET`'s way out: `READ_THERE` for the first branch the line names whose worktree is
+    in the project (`git.where`'s, past the project's own), its folder from the project; else
+    `READ_HERE`. Blocking."""
+    from app import git
+
+    seen = git.where(root) or {}
+    top = Path(os.path.realpath(root))
+    for one in (seen.get("worktrees") or [])[1:]:
+        branch, path = one.get("branch"), str(one["path"])
+        named = branch and re.search(rf"(?<![\w/-]){re.escape(branch)}(?![\w/-])", command)
+        if not named or path.startswith(("\\\\", "//")):  # (a share is never looked up)
+            continue
+        place = Path(os.path.realpath(path))
+        if place.is_relative_to(top) and place != top:
+            return READ_THERE.format(branch=branch, folder=place.relative_to(top).as_posix())
+    return READ_HERE

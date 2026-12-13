@@ -910,7 +910,8 @@ Lines a test could run but none did go to the Reviewer, as data: "New lines no t
 **In a chat you start** (since 0.1.14) KOLONİ opens no Reviewer, and `run_checks` has none in it:
 under **Test and review** the Orchestrator is told "Have a big change, or one that touches security,
 read by a Reviewer of its own before you call it done. It may run commands that only read (git
-diff, git log) and the approved tests: name the branch the work is on in its task." Whether a change
+diff, git log) and the approved tests: name the branch the work is on in its task - where git may not
+read it, the Reviewer is told the folder that branch's files wait in, which read_file reads." Whether a change
 is big enough is its call - no line count is read for it -, and its report and findings come back to
 the Orchestrator. The Reviewer or Security reviewer it opens runs commands as KOLONİ's own does
 (below): one that only reads - `git diff main...koloni/coder-3f2a91`, `git log -p` of an agent's

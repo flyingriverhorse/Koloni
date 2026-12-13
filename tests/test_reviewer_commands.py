@@ -414,3 +414,82 @@ def test_a_clean_ignored_secret_still_lets_git_read(repo):
     ignored_env(repo)
     (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
     assert all(reads_here(line, repo, True) for line in ["git log -p", "git log -p --all"])
+
+
+def test_a_reviewer_refused_git_beside_a_secret_reads_the_waiting_branch_where_it_is_told(
+    make_client, wait_run, project_dir
+):
+    # G19, seen live: "... history holds a file named as a secret (.env) - git would print its
+    # lines. Read the changed files with read_file instead." - but a Reviewer's read_file reads
+    # the project's tree, where waiting work is not: it reviewed a quote the Coder sent it. The
+    # refusal names the worktree the branch's files wait in; read_file reads them there, no git.
+    from tests.conftest import set_settings
+    from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, edit
+
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    (project_dir / "check.py").write_bytes(CHECK.encode())
+    repository(project_dir)
+    untracked_since(project_dir)  # (history holds .env: git reads are refused)
+    held: dict = {}
+
+    async def read_there(_on_delta):
+        told = json.dumps(held["model"].calls_of["Reviewer"][-1], ensure_ascii=False)
+        folder = told.split("read them with read_file under ", 1)[1].split("/.", 1)[0]
+        return step(call("read_file", {"path": f"{folder}/lines.txt"}, "rf"))
+
+    spawn = {"role": "Coder", "task": "two", "on_branch": "two"}
+    review = {"role": "Reviewer", "task": "Review the Coder's work on branch koloni/two."}
+    diff = call("run_command", {"command": "git diff main...koloni/two"}, "r0")
+    client, held["model"] = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", spawn, "s")),
+                step(call("spawn_agent", review, "v")),
+                text("done"),
+            ],
+            "Coder": [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")],
+            "Reviewer": [step(diff), read_there, text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    set_settings(client, pid, finish_way="merge")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
+    snap = wait_run(client, cid, run_id, 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    assert said["r0"][1] == "failed" and "reflog" not in said["r0"][2], said
+    assert "history holds a file named as a secret (.env)" in said["r0"][2], said
+    assert (
+        "koloni/two's files are in its worktree: read them with read_file under " in said["r0"][2]
+    )
+    assert said["rf"][1] == "succeeded" and "TWO-agent" in said["rf"][2], said
+    assert "KEY=1" not in json.dumps(said)
+    assert not [
+        c for c in snap["commands"] if c["agent_id"] == agent["id"] and c["status"] == "exited"
+    ]
+
+
+def test_a_secret_only_the_reflog_keeps_is_said_so(repo):
+    # G19 (c): no ref holds it - a commit reset away - so "history holds" sent the user looking in
+    # vain; `git reflog` shows it.
+    from app.shell.git_looks import tracked_secret
+
+    ignored_env(repo)
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    git(repo, "add", "-f", ".env")
+    git(repo, "commit", "-q", "-m", "a secret")
+    git(repo, "reset", "-q", "--hard", "HEAD~1")
+    (repo / ".env").write_text("KEY=another\n", encoding="utf-8")  # (ignored, on disk again)
+    said = tracked_secret(repo)
+    assert said == "a commit git still keeps in its reflog holds a file named as a secret (.env)"
+    git(repo, "add", "-f", ".env")  # (now a ref's commit holds one too)
+    git(repo, "commit", "-q", "-m", "a secret again")
+    git(repo, "rm", "-q", "--cached", ".env")
+    git(repo, "commit", "-q", "-m", "gone again")
+    assert tracked_secret(repo) == "this repository's history holds a file named as a secret (.env)"
