@@ -19,9 +19,20 @@ from tests.test_chat_flow import text
 READ = ["list_dir", "read_file", "search", "view_image"]  # (28e)
 NOTEBOOK = ["post_note", "read_notes"]
 MEMORY = ["remember", "recall"]
-REVIEWER = [*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
-# What it is offered: show too, after the file tools - every agent's at its own work (slice 39).
-OFFERED_REVIEWER = [*READ, "show", *REVIEWER[len(READ) :], "recall_output"]
+# An opened Reviewer: its role's tools and run_command, held to reads and the approved tests as
+# KOLONİ's own Reviewer's (`ReviewMixin._runs_held`).
+REVIEWER = [*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
+# What it is offered: show too, after the file tools - every agent's at its own work (slice 39) -
+# and ask_secret, which comes with run_command.
+OFFERED_REVIEWER = [
+    *READ,
+    "run_command",
+    "show",
+    "ask_user",
+    "ask_secret",
+    *REVIEWER[6:],
+    "recall_output",
+]
 # The roles a new database has: six, five more since 28a, nine since 43, one 33b, two 52, five and
 # two experts of the user's own (K-takim-duzen, 0103), the Designer (K-belge-ciktilari), three for a
 # site (K-site-roller): the built-in roles and 0103's two experts.
