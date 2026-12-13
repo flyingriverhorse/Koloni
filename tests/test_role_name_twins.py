@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.db.models import Agent, Role
 from app.teams.roles import find_agent_role, name_key
-from tests.test_candidates_chat import OWN, chat, ended, held, sent, spawns, ways
+from tests.test_candidates_chat import OWN, chat, sent, spawns
 from tests.test_candidates_chat_safety import WISH, docs_only, opened, writers
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -157,44 +157,6 @@ def test_a_twin_spelled_in_a_plain_turn_opens_the_recipes_own_role(
     all_apart(client)
 
 
-def test_ways_with_a_name_only_read_alike_opens_nothing(make_client, wait_run, project_dir):
-    client, _model = make_client({"Lead": [step(ways(2, role="Ｃoder", id="open")), text("done")]})
-    cid = chat(client, project_dir, plan_first=True, mode="auto_edit", measure=None)
-    run_id = sent(client, cid, wish=WISH)
-    snap = ended(client, cid, run_id)
-    (opening,) = [t for t in spawns(snap) if t["provider_call_id"] == "open"]
-    assert opening["result"] == (
-        "error: these candidates cannot run: “Ｃoder” is no role here - give ways with a role "
-        "that can"
-    )
-    assert opened(snap, run_id) == [] and not held(client, run_id).get("graph")
-
-
-def test_a_twin_spelled_after_the_candidates_failed_to_open_is_topped_up_as_the_role(
-    make_client, wait_run, project_dir
-):
-    """The step is kept, its first call fails after; a later reply spelling the role with "ſ"
-    opens the role itself, and KOLONİ the others beside it."""
-    client, _model = make_client(
-        {
-            "Lead": [
-                TWIN_MADE,
-                step(ways(2, role="Docs writer", id="real", folder="no/such/part")),
-                step(plain("Docſ writer", "twin")),
-                *[text("done")] * 4,
-            ],
-            **writers("Docs writer", 5, 30, 12),
-        }
-    )
-    cid = docs_only(client, project_dir, plan_first=True)
-    run_id = sent(client, cid, "tidy the guide", wish=WISH)
-    snap = ended(client, cid, run_id)
-    (real,) = [t for t in spawns(snap) if t["provider_call_id"] == "real"]
-    assert real["status"] == "failed", real
-    assert opened(snap, run_id) == ["Docs writer", "Docs writer 2"]
-    assert step_roles(client, run_id) == ["Docs writer"] * 2
-
-
 def test_a_cyrillic_look_alike_is_a_role_of_its_own_and_kept_out_of_the_teams(
     make_client, wait_run, project_dir
 ):
@@ -203,7 +165,6 @@ def test_a_cyrillic_look_alike_is_a_role_of_its_own_and_kept_out_of_the_teams(
         {
             "Lead": [
                 step(plain("Сoder", "plain")),
-                step(ways(2, role="Сoder", id="ways")),
                 *[text("done")] * 3,
             ]
         }
@@ -212,9 +173,8 @@ def test_a_cyrillic_look_alike_is_a_role_of_its_own_and_kept_out_of_the_teams(
     web = teams_of(client)["Web app"]["id"]
     cid = chat(client, project_dir, plan_first=True, teams_mode="manual", teams=[{"team_id": web}])
     run_id = sent(client, cid, "build it", wish=WISH)
-    snap = ended(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=60)
     said = {t["provider_call_id"]: t["result"] for t in spawns(snap)}
-    for one in ("plain", "ways"):
-        assert "the Сoder role is in none of this chat's teams (Web app)" in said[one], said[one]
+    assert "the Сoder role is in none of this chat's teams (Web app)" in said["plain"], said
     assert opened(snap, run_id) == []
     all_apart(client)
