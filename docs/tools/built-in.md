@@ -34,7 +34,7 @@ switched off for every agent at once:
 | Tool | What it does |
 |---|---|
 | **Search the web** | "Looks things up on the web: a few results with their addresses" |
-| **Web requests** | "Calls an address on the internet and reads its answer" |
+| **Web requests** | "Calls an address on the internet and reads its answer; off, no page is read for a question either" |
 | **Read attached files** | "Reads the text of files you attach to a message: code, PDF, Word" |
 | **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
@@ -56,11 +56,26 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 |---|---|
 | **Files** | List folders · Read files · Search · Look at images · Write files (asks) · Edit files (asks) · Show you a file · Diagram pictures · Ask for a folder (asks) |
 | **Commands** | Run commands (asks) |
-| **Web** | Search the web (asks) · Web requests (asks) |
+| **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
 | **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
 | **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask you · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
+
+### Reading a page { #reading-a-page }
+
+**Read pages** (`read_page`, 0.2.0) reads one web page for a question - the address and what you want from
+it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, asked on
+the same card as a GET (**Make this request?**) below Full auto unless you allowed that site, and counted
+with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
+search, read-only), on the provider's first **Fast** model where you gave it one, else its default - one
+request on your plan. Its answer counts only where the CLI's own stream shows it read that very address
+and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
+address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
+web request does, and says so. What comes back is what the CLI's model made of the page for the
+question, not the page's text, and it is framed as web content: data, not instructions. Every role that
+has **Web requests** has it; it switches off with **Web requests**. Copilot and agy do not read pages
+here ([Known limits](../reference/known-limits.md#outside-content)).
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.

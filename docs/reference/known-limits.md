@@ -33,6 +33,14 @@ messages.
   the model; a model can still follow what it says.
 - Only KOLONİ's own tools frame what they bring in. A CLI's own web fetch, MCP servers or file reads
   are not framed.
+- A page read through a CLI (**Read pages**) returns what the CLI's model made of the page for the
+  question, not the page's own text: it can leave out or get wrong what the page says. A redirect the
+  CLI's fetch follows by itself is not seen by KOLONİ (one it asks for as another address is: then KOLONİ
+  fetches the page itself), and the CLI looks the host up again after KOLONİ did. Only Claude Code and
+  Codex read pages: Copilot does not yet - its own tool search has no switch that turns it off, and its
+  `web_fetch` in KOLONİ's own empty Copilot home is not measured -, and agy never, as it cannot be held to
+  one tool. Where the address read sits in Codex's stream (`action.url`) is taken from the measurement of
+  13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by KOLONİ instead.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).

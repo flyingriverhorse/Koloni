@@ -279,7 +279,7 @@ searches so too. **Also look in the memory of** is on the [Project page](use/pro
 | Setting | What it does |
 |---|---|
 | **Search address (SearXNG)** | Your own SearXNG server, for example `http://localhost:8888`. An agent's web search asks it first; turn on its JSON format. When it does not answer, the search goes on as below and says so. |
-| **Otherwise search with** | **The built-in search first, then a CLI** or **A CLI first, then the built-in search**. |
+| **Otherwise search with** | **A CLI first, then the built-in search** (the default since 0.2.0) or **The built-in search first, then a CLI**. A CLI is your Claude Code or Codex provider (and agy, if you let it below); the built-in search is KOLONİ's own, through DuckDuckGo. A search or a page read ([Read pages](tools/built-in.md#reading-a-page)) through a CLI is one request on your plan each, on that provider's first **Fast** model where you gave it one ([Model tiers](models/tiers.md)), else on its default model. |
 | **Let agy search too** | Lets agy search the web. While it searches, agy is not held to its search tool: it may read files on this machine or open pages unasked. Shown with **Show experimental features** on (How agents work › More), or where it is already ticked. |
 
 Under **More**:

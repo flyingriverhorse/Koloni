@@ -18,6 +18,19 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.2.0
+
+**A web search now asks a CLI first.** Settings › Memory and web › **Otherwise search with** becomes
+**A CLI first, then the built-in search** - after your own SearXNG, where you set one. KOLONİ cannot tell a
+**The built-in search first** you chose from one left as the old default, so every install moves: to have
+KOLONİ's own search (DuckDuckGo) first again, choose it there. A search through a CLI is one request on your
+plan, on the provider's first **Fast** model where you gave it one, else on its default model - give your
+Claude Code or Codex provider a Fast model on the Models page if its default is a dear one.
+
+**Read pages is a new tool.** Every role that has **Web requests**, yours too, gets **Read pages** after it
+([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
+want it. It asks as a GET does.
+
 ### 0.1.14
 
 **Chats from before 0.1.14 may show cards that no longer work.** KOLONİ changes shape in this version
