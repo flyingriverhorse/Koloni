@@ -31,6 +31,10 @@ Claude Code or Codex provider a Fast model on the Models page if its default is 
 ([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
 want it. It asks as a GET does.
 
+**A GitHub Copilot CLI agent run Native works on its own branch.** Its work waits on a card like any
+agent's, and it may be a recipe's step: a step on a role whose model is a Copilot one now runs on
+Copilot - on your Copilot plan - where before the step went to the next provider in the order.
+
 **Plan first with /candidates has no pick card any more.** The card that showed the candidates' plans as
 tabs, with the Judge's scores, is gone. The candidates still each write a plan, changing nothing; the
 Orchestrator tells you the plans and ends with the one it takes, saying whose and why, and that plan

@@ -33,10 +33,17 @@ const pullRequest = (offer: Offer, name: string) => (
   </div>
 )
 
-/** A commit that was made: which one it is, of how many files, and what it holds. */
+/** A commit that was made: which one it is, of how many files, and what it holds - none where a
+ * branch's merge brought nothing new (no sha: no commit was made, HEAD is not the merge's). */
 const committed = (offer: Offer, name: string, taken: number) => (
   <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
-    Committed {files(taken)} of {name}'s as <span className="mono">{offer.sha?.slice(0, 10)}</span>: {offer.message}
+    {offer.sha ? (
+      <>
+        Committed {files(taken)} of {name}'s as <span className="mono">{offer.sha.slice(0, 10)}</span>: {offer.message}
+      </>
+    ) : (
+      `Nothing new of ${name}'s: the project held all of it already, so no commit was made.`
+    )}
     {offer.notes?.map(note => (
       <div key={note}>{note}.</div>
     ))}

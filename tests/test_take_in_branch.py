@@ -11,14 +11,21 @@ import threading
 import pytest
 
 from app.agent import card_closed
-from app.agent.take_in_texts import CONFLICTED, MERGED, NOTHING_WAITS, ON_BRANCH, WAITS
+from app.agent.take_in_texts import (
+    CONFLICTED,
+    MERGED,
+    MERGED_NOTHING,
+    NOTHING_WAITS,
+    ON_BRANCH,
+    WAITS,
+)
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
 from tests.test_parallel import until
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
-from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, take
+from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, lines, meanwhile, needs_git
+from tests.test_take_in_tool import LONG, again, branched, model_of, offered, result_of, take
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 pytestmark = needs_git
@@ -106,7 +113,7 @@ def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
     )
     answer = result_of(model_of(client), "t")
-    sha = git(project_dir, "rev-parse", "--short=7", "HEAD")
+    sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main")
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["taken"]["by"] == "orchestrator"
@@ -119,9 +126,83 @@ def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
     client, _cid, _snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
     )
-    sha = git(project_dir, "rev-parse", "--short=7", "HEAD")
+    sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     answer = result_of(model_of(client), "t")
-    assert f"git's revert of {sha} takes it out" in answer and "Undo" not in answer, answer
+    assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main"), answer
+    assert f"git tool with action revert and sha {sha}" in answer and "Undo" not in answer
+
+
+def test_the_git_tool_s_revert_of_the_said_sha_takes_the_merge_out(
+    make_client, wait_run, project_dir
+):
+    """k-metin-geri: the user says to take it back out; the Orchestrator calls the git tool's
+    revert with the sha MERGED gave - the project's files are as before the take-in, on one new
+    commit of the project's branch, nothing else touched."""
+    client, cid, _snap = finished(
+        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
+    )
+    model = model_of(client)
+    assert "git" in offered(model)  # (MERGED names a tool the Orchestrator has)
+    before = git(project_dir, "rev-parse", "HEAD~1")
+    status = git(project_dir, "status", "--porcelain")  # (the test's untracked check.py)
+    sha = result_of(model, "t").split()[1].rstrip(":")  # ("MERGED 3f2a91c: ...")
+    revert = {"action": "revert", "sha": sha}
+    model.by_agent["Lead"] += [step(call("git", revert, "g1")), text("taken out")]
+    snap = again(client, cid, "take that back out", wait_run)
+    assert result_of(model, "g1").startswith(f"Reverted {sha}"), result_of(model, "g1")
+    assert (project_dir / "lines.txt").read_bytes() == LINES.encode()
+    assert git(project_dir, "rev-parse", "HEAD^{tree}") == git(
+        project_dir, "rev-parse", f"{before}^{{tree}}"
+    )
+    assert git(project_dir, "rev-list", "--count", "HEAD") == "3"  # (start, merge, its revert)
+    assert git(project_dir, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert git(project_dir, "status", "--porcelain") == status
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (row,) = [one for one in rows if one["kind"] == "take_in"]
+    assert row["undo_reason"] == f"it is commit {sha}: ask the Orchestrator to revert it"
+
+
+def test_a_squash_that_brings_nothing_names_no_commit_of_the_user_s(
+    make_client, wait_run, project_dir
+):
+    """k-metin-geri: the user committed the agent's very change on main meanwhile; take_in's
+    squash brings nothing - MERGED must not name the user's own commit as the one to revert."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    meanwhile(project_dir, "two", "TWO-agent")
+    git(project_dir, "commit", "-q", "-am", "the user's own")
+    users = git(project_dir, "rev-parse", "--short=7", "HEAD")
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(said="ok, merge it", id="t2"), text("in")]
+    snap = again(client, cid, "ok, merge it", wait_run)
+    answer = result_of(model, "t2")
+    assert answer == MERGED_NOTHING.format(branch="koloni/two", into="main"), answer
+    assert git(project_dir, "rev-parse", "--short=7", "HEAD") == users  # (nothing committed)
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (row,) = [one for one in rows if one["kind"] == "take_in"]
+    assert users not in row["undo_reason"], row["undo_reason"]
+    (merge,) = snap["merges"]  # (the card records no commit as the work's: none was made)
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["commit"]["sha"] is None and merge["commit"]["holds"] is None, merge["commit"]
+
+
+def test_the_user_s_merge_of_a_branch_that_brings_nothing_records_no_commit(
+    make_client, wait_run, project_dir
+):
+    """k-metin-geri, the card's own door: the user's Merge of a branch whose change they had
+    committed themselves records no commit as the merge's - never their own HEAD."""
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    meanwhile(project_dir, "two", "TWO-agent")
+    git(project_dir, "commit", "-q", "-am", "the user's own")
+    users = git(project_dir, "rev-parse", "HEAD")
+    (merge,) = snap["merges"]
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    merge = done.json()
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["commit"]["sha"] is None and merge["commit"]["holds"] is None, merge["commit"]
+    assert git(project_dir, "rev-parse", "HEAD") == users and branches(project_dir) == ""
 
 
 def test_take_in_of_a_later_turn_merges_the_waiting_branch(make_client, wait_run, project_dir):
@@ -585,7 +666,6 @@ def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
     make_client, wait_run, project_dir
 ):
     from tests.test_claim_scenarios import write
-    from tests.test_take_in_scenarios import LINES
 
     held = Gate()
     both = LINES.replace("two", "TWO-both")

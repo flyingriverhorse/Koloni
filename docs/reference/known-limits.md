@@ -103,13 +103,22 @@ messages.
   the version it runs. Only Windows was measured.
 - A sub-agent on Claude Code run **Native** works in a working copy, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
-  script) changes the project directly. So do those of GitHub Copilot CLI run **Native** where it works
-  in a working copy and its session has no sandbox - this machine cannot give it one, or the project
-  does not hide its secret files. KOLONİ looks at the project after each of its commands and
-  records such a change as made in the project by an unknown maker - one look over the project's files
+  script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
+  (on its own branch since 0.1.14) where its session has no sandbox - this machine cannot give it one,
+  or the project does not hide its secret files. KOLONİ looks at the project after each of its
+  commands and records such a change as made in the project by an unknown maker - one look over the project's files
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
   under its own agent; only the record changes, not your files.
+- A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.1.14 -
+  measured with the real CLI on 13 Dec 2026 (Windows, model `fusion`): its work waited on its card, the
+  answer ended while it worked, and two shell commands it tried outside its worktree were cards at
+  **Auto-edit files**. A write of its own file tool (`create`, `edit`, `apply_patch`) outside its
+  worktree - into your project, say - is refused, as Claude Code's is: its request names the file, and
+  KOLONİ judges it as Claude Code's Write. With the real CLI (13 Dec 2026) an `apply_patch` that named a
+  file in the project by its whole path was declined - as a patch KOLONİ could not read file by file -
+  and nothing was written there; `create` and `edit` outside the worktree were tried only with a
+  stand-in for the CLI.
 - With Codex run **Native**, a command of Codex's own still at work a minute past the **Longest command**
   you set is ended as failed, and so is Codex's turn - with none set (the default since 0.1.11), never for
   that: one that hangs holds the turn until you press **Stop**. One you allowed that Codex never says it

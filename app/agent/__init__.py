@@ -3511,7 +3511,7 @@ class AgentRunner(
             {
                 "state": "committed",
                 "message": line,
-                "sha": sha,
+                "sha": sha or None,
                 "holds": holds,
                 "notes": await self._keep_branch(copy, said, look["tip"]),
             },

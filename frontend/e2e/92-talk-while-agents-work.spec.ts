@@ -61,10 +61,9 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
   await coder.getByRole('button', { name: 'Stop Coder' }).click()
   await expect(line).toBeHidden()
   await steps(chat)
+  // (the stand-in's Coder is held before it writes anything: its stop leaves no card)
   await expect(
-    chat.getByText(
-      /^You stopped Coder\. Its work so far is committed on its branch koloni\/coder-\w+ and waits on its card; nothing of it is in the project\.$/,
-    ),
+    chat.getByText(/^You stopped Coder\. It left no change: there is no work of it to take in\.$/),
   ).toBeVisible()
   // Nothing wakes the Orchestrator by itself: your next message's answer reads that you stopped it.
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('and now?')
