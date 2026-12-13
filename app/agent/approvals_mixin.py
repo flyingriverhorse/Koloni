@@ -10,8 +10,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sqlalchemy import select
+
 from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
+from app.agent.chain import branch_held
 from app.agent.ctx import UNSEEN_SUB, Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.living_mixin import WAITS_YOU
 from app.agent.merge import _planned_edit
@@ -37,12 +40,21 @@ from app.llm.model_native import (
     INSIDE,
 )
 from app.llm.model_session import PREFIX
-from app.nights import parked
 from app.shapes.serialize import command_event, file_change_out
 from app.shell import disposable
 from app.shell.cards import CLI_ASKED
 from app.shell.command_runner import CARRY_ON, refused_by_rule, rejected
-from app.shell.commands import reads_here, search_reason, sends_canary, web_off_reason
+from app.shell.commands import (
+    harms,
+    reaches_shared_git,
+    reads_here,
+    search_reason,
+    sends_canary,
+    switches_branch,
+    web_off_reason,
+    with_cwd,
+)
+from app.shell.scratch_delete import scratch_delete_only
 from app.teams.team import quoted, reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
@@ -132,7 +144,52 @@ class ApprovalsMixin:
     # --- a CLI asking leave for a tool of its own -----------------------------
 
     """The part of the agent runner that answers a CLI's request for leave to use a tool of its own:
-    a command, a write or a read, each held to the role's limits and the permission level."""
+    a command, a write or a read, each held to the role's limits and the permission level - and
+    why any command waits for the user at every level, for git's sake or for its harm."""
+
+    def _branch_asks(self: "AgentRunner", ctx: Ctx, command: str, in_copy: bool) -> str:
+        """Why a command waits for the user at every level for the sake of git; "" for none.
+        In a branch's worktree (made, or about to be: the first command makes it), where git is
+        the user's own repository, what reaches its shared state (`reaches_shared_git`). Else,
+        for an agent's own switch of the project's branch (`switches_branch`): another turn of
+        the project is at work, or a copy of it is held (an agent of this turn at work in one,
+        a Take in or a kept copy waits), so the switch would move the project under that work
+        (`branch_held`). Alone it runs, and the turn's end says it (`git.turn_note`). "" too in
+        a working copy (`in_copy`), where git is not there, and in a chat with no folder."""
+        owner = self._works_in(ctx) or ""
+        copy = self._copies.get(owner)
+        # (Or about to be made: the first command makes it - `_working_copy`.)
+        if (
+            copy is not None
+            and copy.branch
+            or owner not in self._copies
+            and (owner in self._on_branch)
+        ):
+            return reaches_shared_git(command, copy.branch if copy is not None else None)
+        if in_copy or ctx.root is None or not switches_branch(command):
+            return ""
+        with self._factory() as session:
+            project_id = session.scalar(
+                select(Conversation.project_id).where(Conversation.id == ctx.cid)
+            )
+            held = project_id and branch_held(session, project_id, ctx.run_id, copies=True)
+        return f"switches the branch under {held[0]}'s work" if held else ""
+
+    def _harm_asks(
+        self: "AgentRunner", ctx: Ctx, plain: str, cwd: object = None, scratch_of: str | None = None
+    ) -> str:
+        """Why a command waits for the user at every level; "" for none: its harm (`harms`: it
+        deletes or overwrites, opens a secret file, names `.koloni` or another file that steers
+        later turns, or sends something off this machine) - at Full auto too, by the user's rule
+        that nothing else asks there, though there an instruction file alone is no harm; and a
+        delete only in the project's scratch folder is none (`scratch_delete_only`). `plain` runs
+        in `cwd` (run_command's), as `with_cwd` judges it. `scratch_of`: the folder the command
+        runs in, where a delete only in its scratch is no harm to ask about; None, not a copy's
+        nor a CLI's own."""
+        command = with_cwd(plain, cwd)
+        if scratch_delete_only(command, scratch_of):
+            return ""
+        return harms(command, not self._full_auto(ctx))
 
     async def _runs_as_patch(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", arguments: str
@@ -172,7 +229,7 @@ class ApprovalsMixin:
             and (self._in_copy_asks(ctx, command, bool(copy.links), copy.root, where))
             or self._branch_asks(ctx, command, copy is not None)
             or self._shared_install(ctx, command, copy is not None and bool(copy.links))
-            or self._night_asks(ctx, command, where)
+            or self._harm_asks(ctx, command, where)
         )
 
     async def _approve(  # noqa: C901
@@ -189,9 +246,7 @@ class ApprovalsMixin:
         KOLONİ's own (`PREFIX`) is then allowed, announced or not: it is judged where it runs. Any
         other tool is refused with no card where the CLI did not announce its use (leave is given
         for an announced tool use only); where it is not a write and its input carries the turn's
-        planted test key (the turn is stopped); and, in a job done while the user is away, where it
-        is a command or a write that touches a place the user kept out, or the agent's own git push
-        in a job on its branch (`_keeps_out`).
+        planted test key (the turn is stopped).
         A command that names a folder to run in, from a CLI that does not report where its commands
         run, is a card at every level.
         A command goes to `_approve_command`, a write to `_approve_write`, any other tool first to
@@ -331,37 +386,6 @@ class ApprovalsMixin:
             except (ValueError, OSError):
                 return target, None
 
-        # A place the user kept out while away: refused whatever else allows it.
-        runs = tool in CLAUDE_RUNS and isinstance(given.get("command"), str)
-        named = str(given.get("file_path") or given.get("notebook_path") or "")
-        relative = inside(named)[1] if tool in CLAUDE_WRITES and named else None
-        # (and where it says the command runs: Codex's cwd)
-        at = given.get("cwd") if runs and isinstance(given.get("cwd"), str) else None
-        if (runs or relative) and (
-            kept := self._keeps_out(
-                ctx,
-                path=relative,
-                command=given["command"] if runs else None,
-                cwd=inside(at)[1] if at else None,
-                what=f"run {given['command']}" if runs else f"change {named}",
-            )
-            or (
-                at
-                and inside(at)[1]
-                and self._keeps_out(ctx, path=inside(at)[1], what=f"run {given['command']} in {at}")
-            )
-        ):
-            self._note(
-                ctx,
-                transcript,
-                "run_command" if runs else "edit_file",
-                {"command": given["command"]} if runs else {"path": named},
-                "denied",
-                kept,
-                parent=under,
-            )
-            return deny(kept)
-
         if tool in CLAUDE_RUNS:
             return await self._approve_command(
                 ctx,
@@ -428,10 +452,7 @@ class ApprovalsMixin:
         # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
         # Orchestrator may not.
         if not given.get("reason") and (
-            tool in CLAUDE_READS
-            or level == "full_auto"
-            and ctx.run_id not in self._away_jobs  # (nor at night: the job waits for it)
-            and not self._hands_code(ctx)
+            tool in CLAUDE_READS or level == "full_auto" and not self._hands_code(ctx)
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(
@@ -471,15 +492,13 @@ class ApprovalsMixin:
         folder or at a secret file, or one it may write that tells later turns what they may do, a
         working-copy, branch or shared-install rule, a folder out of the one it works in, or one to
         read in only named by its full path - or where the CLI gives one itself. A harm
-        (`_night_asks`: a delete, an overwrite, a send off this machine; in a job done while the
-        user is away also what runs unseen through a shell, or an install into the project's own)
-        is a card at every level too, but not a delete the user lets go as disposable, and not where
-        the check of the user's own words (`_judged`) finds a line of theirs that lets it run - or a
-        sentence that forbids it: then it is refused. Else the permission level decides, with Full
-        auto's judge. Its paths and addresses, where the CLI reports them, are judged too. A role
-        that may not run commands is refused; one started read-only is told to read with KOLONİ's
-        tools. A no is final for this call, in KOLONİ's own words. In a job done while the user is
-        away the card is parked for them and the CLI is told so."""
+        (`_harm_asks`: a delete, an overwrite, a send off this machine) is a card at every level
+        too, but not a delete the user lets go as disposable, and not where the check of the user's
+        own words (`_judged`) finds a line of theirs that lets it run - or a sentence that forbids
+        it: then it is refused. Else the permission level decides, with Full auto's judge. Its paths
+        and addresses, where the CLI reports them, are judged too. A role that may not run commands
+        is refused; one started read-only is told to read with KOLONİ's tools. A no is final for
+        this call, in KOLONİ's own words."""
         judged_in(copy.root if copy is not None else None)  # (its own tree)
         if not isinstance(given.get("command"), str) or not given["command"]:
             # (Its Monitor can watch other things than a command: those are not judged.)
@@ -541,7 +560,7 @@ class ApprovalsMixin:
         at = (cwd if where is None else where) if isinstance(cwd, str) and cwd else unnamed
         # (Live: `rm -rf .koloni/tmp/w2` of Claude Code's Bash asked, where KOLONİ's own
         # command did not. A delete only in the scratch is no harm where it is known to run at
-        # the project's own root - not a copy's, nor a cwd the model wrote: `_night_asks`. Nor
+        # the project's own root - not a copy's, nor a cwd the model wrote: `_harm_asks`. Nor
         # Copilot's in a new shell, never put to the user: 1.0.67 has no sandbox, and a link a
         # script makes there after the ask is followed - `scratch_delete_only`.)
         scratch_of = (
@@ -590,8 +609,8 @@ class ApprovalsMixin:
             at,
             ""
             if before or free
-            else (self._night_asks(ctx, command, at, scratch_of))
-            or (self._night_asks(ctx, command, None) if claimed else ""),
+            else (self._harm_asks(ctx, command, at, scratch_of))
+            or (self._harm_asks(ctx, command, None) if claimed else ""),
             asked_anyway=always or claimed or at is None or "run_command" not in ctx.tools,
         )
         # Full auto's judge: a card, or its refusal (where it runs: its copy, else the project)
@@ -664,16 +683,11 @@ class ApprovalsMixin:
             judgement=judged,
             disposable=found,
             why=why or "",
-            park=self._parker(ctx, None) or self._waits_you(ctx),
+            park=self._waits_you(ctx),
         )
         if not allowed:
-            with self._factory() as session:  # (☾ Away: parked for the user)
-                row = session.get_one(Command, command_id)
-                was_parked, at = row.status == "parked", row.cwd
             said = self._waits_said.pop((ctx.run_id, command_id), "") or (
-                parked.said(command, at)
-                if was_parked
-                else refused_by_rule(judged)
+                refused_by_rule(judged)
                 if judged and judged["verdict"] == "refuse"
                 else rejected(command)
             )

@@ -693,7 +693,7 @@ def test_whatever_breaks_in_the_check_the_card_is_todays(
 @pytest.mark.no_po
 def test_the_reason_the_judge_is_given_is_masked_too(judging, wait_run, project_dir, monkeypatch):
     monkeypatch.setattr(
-        "app.agent.away_mixin.harms", lambda *_args: f"Deletes files or disks. {SECRET}"
+        "app.agent.approvals_mixin.harms", lambda *_args: f"Deletes files or disks. {SECRET}"
     )
     client, _lead, judge, _executor = judging(
         [cmd("rm -rf build"), text("left it")], [verdict_line("ask")], []
