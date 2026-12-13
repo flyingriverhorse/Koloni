@@ -342,8 +342,11 @@ class ProofMixin:
         proof.new_pass(held.passes, "asked" if asked else "check")
         for name in self.PROOF_STEPS:
             if asked and name == "_proof_review":  # (S4: run_checks measures; a review is an agent
-                # the Orchestrator opens - an earlier look's rows are no part of its answer)
-                held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
+                # the Orchestrator opens - said where no look of the end's stands in its place)
+                if "review" in held.checks.on and not any(
+                    one["kind"] in ("review", "finding") for one in held.rows
+                ):
+                    held.rows.append(proof.row("review", "note", checks_now.NO_REVIEW_ASKED))
                 continue
             try:
                 said = await getattr(self, name)(ctx, held)

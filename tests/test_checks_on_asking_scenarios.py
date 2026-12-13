@@ -239,7 +239,8 @@ def test_run_checks_runs_no_reviewer(plain, make_client, wait_run, project_dir, 
     (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
     assert said.startswith("CHECKS: green\n") and "Review" not in said, said
     if plain:  # (no look of KOLONİ's at all: the Orchestrator was told to open one where it fits)
-        assert reviewers(snap) == [] and not [r for r in checked(snap) if r["kind"] == "review"]
+        review = [(r["state"], r["text"]) for r in checked(snap) if r["kind"] == "review"]
+        assert reviewers(snap) == [] and review == [("note", checks_now.NO_REVIEW_ASKED)], review
         return
     assert reviewers(snap) == ["Reviewer", "Reviewer"], reviewers(snap)
     rows = texts(snap)
@@ -271,6 +272,119 @@ def test_run_checks_after_the_ends_hold_reads_its_tests_alone(
     assert said.startswith("CHECKS: green\n") and "names nothing" not in said, said
     assert reviewers(snap) == ["Reviewer", "Reviewer"], reviewers(snap)
     assert any(one.endswith("MERGE, no findings after 1 round") for one in texts(snap))
+
+
+@pytest.mark.no_po
+def test_a_gate_holds_findings_stand_after_run_checks(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """A holdout: the end gate's Reviewer holds and sends the work back, the Orchestrator calls
+    run_checks, then its turn fails. The turn's Checked still has the hold's Review and Blocking
+    lines, and Fix it still gets its findings (`review_held`): run_checks' answer leaves the
+    turn's own rows as they were."""
+    from app.agent import AgentRunner
+    from app.agent.review_mixin import review_held
+    from app.db.models import Message
+
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(AgentRunner, "_takes_in", lambda self, run_id: False)
+    lead = [write("a.py", BIG), text("done"), asked(), RuntimeError("the model went away")]
+    client, _model = make_client(
+        {"Lead": lead, "Reviewer": [hold("a.py names nothing")]},
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "failed", snap["runs"][0]
+    rows = texts(snap)
+    assert any(one.startswith("Review: Reviewer") and "HOLD" in one for one in rows), rows
+    assert "Blocking: a.py names nothing" in rows, rows
+    with client.app.state.session_factory() as session:
+        (message,) = session.query(Message).filter_by(run_id=run_id, role="checked").all()
+        said = review_held(message)
+    assert said is not None and "a.py names nothing" in said, said
+
+
+@pytest.mark.no_po
+def test_the_ends_security_reviewer_opens_for_a_change_after_a_green_run_checks(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """A holdout: run_checks is green on a big change, then the Orchestrator writes a shell call -
+    the end gate's Reviewer and Security reviewer both look, as before (run_checks stands for no
+    review)."""
+    from app.agent import AgentRunner
+
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(AgentRunner, "_takes_in", lambda self, run_id: False)
+    lead = [write("a.py", BIG), asked(), write("tool.py", SHELL, "w2"), text("done")]
+    client, _model = make_client(
+        {"Lead": lead, "Reviewer": [MERGE], "Security reviewer": [MERGE]},
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    assert said.startswith("CHECKS: green\n"), said
+    assert reviewers(snap) == ["Reviewer", "Security reviewer"], reviewers(snap)
+
+
+@pytest.mark.parametrize("deleted", [True, False], ids=["a test deleted", "none deleted"])
+def test_a_deleted_test_file_is_no_green(deleted, make_client, wait_run, project_dir):
+    """A plain answer that deleted a test file: run_checks is not green and names it, and the
+    push's tests fact says it; an answer that deleted none reads as before."""
+    from types import SimpleNamespace
+
+    from app.checked import proof
+    from app.db.models import Agent, FileChange
+
+    old = "def test_old():\n    assert True\n"
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_old.py").write_text(old)
+    facts: list[str] = []
+    holder: list = []
+
+    async def deletes(_on_delta):  # (as a CLI's delete is recorded: on disk and on record)
+        runner = holder[0].app.state.runner
+        (project_dir / "tests" / "test_old.py").unlink()
+        with runner._factory() as session:
+            lead = session.query(Agent).filter_by(depth=0).one()
+            session.add(
+                FileChange(
+                    run_id=lead.run_id,
+                    agent_id=lead.id,
+                    path="tests/test_old.py",
+                    kind="delete",
+                    before_content=old,
+                    after_content="",
+                    after_sha="0" * 64,
+                    status="applied",
+                )
+            )
+            session.commit()
+        return asked()
+
+    async def push_fact(_on_delta):
+        runner = holder[0].app.state.runner
+        (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
+        with runner._factory() as session:
+            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+        return text("done")
+
+    first = [deletes] if deleted else [write("a.py", "x = 1\n"), asked()]
+    client, _model = make_client([*first, push_fact], executor=ScriptedExecutor([PASS]))
+    holder.append(client)
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    (fact,) = facts
+    if not deleted:
+        assert said.startswith("CHECKS: green\n") and "deleted" not in fact, (said, fact)
+        return
+    assert said.startswith("CHECKS: red\n"), said
+    assert proof.TEST_REMOVED.format(path="tests/test_old.py") in said, said
+    assert "- in this work: 1 test deleted" in fact, fact
 
 
 @pytest.mark.parametrize(("after", "told"), [("check", True), ("tests", False)])
