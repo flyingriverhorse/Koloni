@@ -305,6 +305,26 @@ test('a command a line of yours forbids says it was not run, with that line and 
   expect(screen.getByText('refused')).toBeInTheDocument()
 })
 
+// (Its line says what happened, by the record's kind: a push let go on two keys went on your word - it was never "Not
+// run"; an old record of the words check reads as it was kept; an old card's record on a row that ran says nothing.)
+test.each([
+  [
+    judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }),
+    'exited',
+    'Ran on your word: “Push it.” (your message)',
+  ],
+  [
+    judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
+    'refused',
+    'Not run · your rule: “Never push to main.” (This project’s rules)',
+  ],
+  [judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }), 'exited', null],
+] as const)('a record’s line under its row says what happened (%#)', (record, status, line) => {
+  render(<CommandRow command={command('k', 'r', { status, command: 'git push', judged: record })} />)
+  if (line) expect(screen.getByText(line)).toBeInTheDocument()
+  expect(screen.queryAllByText(/your rule|your word/)).toHaveLength(line ? 1 : 0)
+})
+
 test('a card is “Run this command?” with Run once', () => {
   render(
     <CommandApproval command={command('k', 'r', { status: 'proposed', command: 'git push' })} onDecide={vi.fn()} />,
