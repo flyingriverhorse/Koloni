@@ -151,6 +151,37 @@ def test_the_users_merge_of_an_agents_own_secret_commit_is_their_decision(
     assert (project_dir / ".env").exists()  # (the user's click, on a card that said so)
 
 
+@pytest.mark.parametrize("beside", [".gitignore", ".gitattributes"])
+def test_a_card_that_holds_a_secret_name_says_so_first_whatever_else_it_says(
+    make_client, wait_run, project_dir, beside
+):
+    # (moved from the name fence's file, removed in 0.1.14: the card's own words stay)
+    from app.agent.take_in_texts import NAMED_CARD
+
+    held = Gate()
+    ready(project_dir)
+    coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=[WAITED, text("waits")])
+    held.wait_partial()
+    tree, _branch = tree_of(client)
+    (Path(tree) / ".env").write_text(f"KEY={SECRET}\n")
+    (Path(tree) / beside).write_text("*.log\n")
+    git(tree, "add", "-A")
+    git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
+    held.release()
+    wait_run(client, cid, run_id, 60)
+    merge = waiting_card(client, run_id)
+    first = NAMED_CARD.format(files=".env")
+    assert (merge.branch["note"] or "").startswith(first), merge.branch["note"]
+    assert "how git reads the project" in merge.branch["note"], merge.branch["note"]
+    # (...and after a Discard that is refused - its worktree holds a file written since)
+    (Path(merge.kept_in or "") / "later.txt").write_text("later\n")
+    assert client.post(f"/api/merges/{merge.id}/reject").status_code == 409
+    again = waiting_card(client, run_id)
+    assert (again.branch["note"] or "").startswith(first), again.branch["note"]
+    assert "later.txt" in again.branch["note"], again.branch["note"]
+
+
 @pytest.mark.parametrize(
     "path,named",
     [

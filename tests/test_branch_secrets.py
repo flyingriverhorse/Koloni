@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import PR_NAMED_SECRET, AgentRunner, merge
+from app.agent.away_branch_mixin import NAMED_HELD
 from app.db.models import McpServer
 from app.judge import masking
 from app.llm import raw
@@ -299,13 +300,20 @@ def test_a_file_named_as_a_secret_never_goes_into_a_teams_pull_request(make_clie
     assert "token.json" not in run(bare, "log", "--all", "--name-only", "--format=").split()
     assert "TWO-agent" in run(bare, "show", "koloni/fix:lines.txt")  # (the rest went)
 
+    # (its card's row of it: held back, by name, why said)
+    def rows(snap):
+        return [one for m in snap["merges"] for one in m["files"] if one["path"] == "token.json"]
+
+    snap = until(client, cid, rows, timeout=LONG)
+    assert [(one["state"], one["note"]) for one in rows(snap)] == [("refused", NAMED_HELD)]
+
 
 def test_a_file_named_as_a_secret_for_a_push_asks_before_a_teams_pull_request_takes_it(
     make_client, repo, github
 ):
     # (`PR_NAMED_SECRET`: credentials.py is code a branch's commit takes, but a name a push asks
     # about - `secret_in_push`; at Full auto too nothing goes to GitHub before the user's click)
-    _bare, log = github
+    bare, log = github
     client, cid, _run_id = pr_run(
         make_client,
         repo,
@@ -315,6 +323,7 @@ def test_a_file_named_as_a_secret_for_a_push_asks_before_a_teams_pull_request_ta
     named = PR_NAMED_SECRET.format(files="credentials.py")
     until(client, cid, lambda s: named in str(s["merges"]), timeout=LONG)
     assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]] == []
+    assert "credentials.py" not in run(bare, "log", "--all", "--name-only", "--format=").split()
 
 
 SHAPED = "ghp_" + "A1b2" * 9

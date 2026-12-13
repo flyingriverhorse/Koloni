@@ -223,9 +223,21 @@ messages.
 
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
-- While a branch's card is yours alone, a command waits for you only where it names the branch: one
-  that names its commit by its hash, or reaches every branch at once (`git log --all -p`), runs as any
-  other command would. KOLONİ does not look further than the name.
+- What KOLONİ holds: its own commit on an agent's branch never takes a file named as a secret (`.env`,
+  `id_rsa`, `token.json` …) - it stays in the worktree, uncommitted. A card that held such a file back,
+  or whose branch holds one the agent committed itself, is yours alone: the Orchestrator's `take_in`
+  leaves it to you, and your **Merge** says why first. A pull request KOLONİ opens with such a file
+  waits for your click, at Full auto too. KOLONİ's git tool refuses a push whose commits bring in a file
+  named as a secret by the names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`,
+  which only its commit leaves out), and looks again, against what the remote says it holds, right
+  before it sends. A `git push` a model types is not looked at for names: it waits on its card at every
+  level, or at Full auto goes only on [two keys](../use/permissions.md#two-keys-for-a-push), where
+  KOLONİ looks in what it sends for a secret's value it knows.
+- KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
+  the file on your local branch (with the agent's commits, also one that added and then removed it),
+  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.
+  You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
+  remote but through the push doors above.
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
   file's own name is held back there.
 - After you merge a card whose worktree held a file named as a secret back, the worktree - in the

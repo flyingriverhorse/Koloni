@@ -7,7 +7,6 @@ and the morning's Run of what the user decided - `AwayMixin`. Also
 import asyncio
 import contextlib
 import os
-import re
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -25,7 +24,7 @@ from app.agent.risk_judge_mixin import (
     _no_local_code,
     named_files,
 )
-from app.agent.take_in_mixin import waiting_branch, yours
+from app.agent.take_in_mixin import waiting_branch
 from app.agent.words import AGENT_TERMINAL
 from app.api.usage import over_budget
 from app.db.away_models import Parked
@@ -42,7 +41,6 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.git import BRANCH_PREFIX
 from app.llm.model_agy import AgyClient
 from app.nights import away, away_branch, parked
 from app.shapes.serialize import command_out, message_out, run_out
@@ -507,11 +505,7 @@ class AwayMixin(AwayBranchMixin):
         the project is at work, or a copy of it is held (an agent of this turn at work in one,
         a Take in or a kept copy waits), so the switch would move the project under that work
         (`branch_held`). Alone it runs, and the turn's end says it (`git.turn_note`). "" too in
-        a working copy (`in_copy`), where git is not there, and in a chat with no folder. Before
-        all of these, at every level for everyone: a branch whose card is the user's alone
-        (`_yours`)."""
-        if theirs := self._yours(ctx, command):
-            return theirs
+        a working copy (`in_copy`), where git is not there, and in a chat with no folder."""
         owner = self._works_in(ctx) or ""
         copy = self._copies.get(owner)
         # (Or about to be made: the first command makes it - `_working_copy`.)
@@ -530,34 +524,6 @@ class AwayMixin(AwayBranchMixin):
             )
             held = project_id and branch_held(session, project_id, ctx.run_id, copies=True)
         return f"switches the branch under {held[0]}'s work" if held else ""
-
-    def _yours(self: "AgentRunner", ctx: Ctx, command: str) -> str:
-        """Why a model's command - the Orchestrator's, a woken answer's, any agent's, its git
-        tool's - waits for the user at every level, Full auto and its judge too: it names, in its
-        words (case and quotes aside: `refs/heads/<b>`, `main..<b>`, `<b>:.env` too), a branch of
-        KOLONİ's whose newest card in this project is the user's alone (`yours`) and was not merged
-        or discarded by them - a card a go-on withdrew still counts. "" for none. A limit, not a
-        judgement: what such a branch holds cannot be taken back once merged or shown to a model.
-        shortcut: by its name - its commit's hash, `--all` reach it unasked (known-limits)."""
-        line = re.sub(r"[\"'`]", "", command).casefold()
-        if BRANCH_PREFIX not in line:
-            return ""
-        with self._factory() as session:
-            project_id = session.get_one(Conversation, ctx.cid).project_id
-            cards = session.scalars(
-                select(Merge)
-                .join(Run, Run.id == Merge.run_id)
-                .join(Conversation, Conversation.id == Run.conversation_id)
-                .where(Conversation.project_id == project_id, Merge.branch.is_not(None))
-                .order_by(Merge.created_at)
-            ).all()
-            newest = {str((one.branch or {}).get("name")): one for one in cards}
-            said = [
-                yours(name, one.branch or {})
-                for name, one in newest.items()
-                if name.casefold() in line and one.status not in ("applied", "rejected")
-            ]
-        return next(filter(None, said), "")
 
     def _night_asks(
         self: "AgentRunner", ctx: Ctx, plain: str, cwd: object = None, scratch_of: str | None = None

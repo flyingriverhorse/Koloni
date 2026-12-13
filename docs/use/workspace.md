@@ -285,12 +285,9 @@ uncommitted, the worktree stays behind the card, and the card - naming the files
 Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
 on this branch hold .env, named as a secret: Merge brings them into your branch's history") - first, whatever
 else it says -, `take_in` leaves it to you, and your click is your decision: nothing rewrites the agent's commits.
-While a card is yours alone, a command or a git-tool call of any model - the Orchestrator's, a woken answer's,
-an agent's - that names its branch (`git merge koloni/coder-3f2a91`, `git diff main koloni/coder-3f2a91`,
-`git log -p …`, `refs/heads/…`) is a card for you at every level, Full auto and its judge too: "koloni/coder-3f2a91
-holds a file named as a secret (.env): only you decide what happens to it". In an answer nobody typed for it is
-not run, and **Decided for you** lists it. Once you merge or discard the card, such a command is asked as any
-other ([what this does not cover](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
+KOLONİ does not stop a model's own git command on such a branch: a `git merge koloni/…` puts the file on your
+local branch, and a `git log -p` of it shows it to the model - you see the command in the chat
+([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
 branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
 not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
 worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not

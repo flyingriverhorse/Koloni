@@ -64,8 +64,6 @@ from app.agent.take_in_texts import (
     WAITS,
     WAY_THEIRS,
     WORKTREE_KEPT,
-    YOURS,
-    YOURS_WHY,
 )
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
@@ -1264,16 +1262,6 @@ def _users_why(state: dict) -> str | None:
     if named := state.get("named"):
         return NAMED_THEIRS.format(files=waiting.paths_said(named))
     return SECRET_THEIRS if state.get("secrets") else None
-
-
-def yours(branch: str, state: dict) -> str | None:
-    """Why a command naming a waiting branch is the user's (`AwayMixin._yours`): its card is
-    theirs alone (`_users_why`) - said by what makes it so, names only. None: it is not."""
-    if not _users_why(state):
-        return None
-    held, named = state.get("held") or {}, state.get("named")
-    why = YOURS_WHY["named" if named else "held" if held else "secrets"]
-    return YOURS.format(branch=branch, why=why.format(files=paths_said(named or []), n=len(held)))
 
 
 def _named_in(files: dict[str, str]) -> list[str]:

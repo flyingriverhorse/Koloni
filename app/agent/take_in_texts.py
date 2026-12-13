@@ -199,11 +199,8 @@ DISCARD_HOLDS = (
 # ...a card that held anything back (a secret given in its turn, the project's own file there) is
 # the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
 # (HELD_CARD) - a secret's value lives only in the turn it was given in.
-# ...and every one of those: reaching the branch another way waits for the user too (`YOURS`).
-THE_USERS_ALONE = (
-    "the branch is the user's alone to decide, from its card - reaching it another way, a "
-    "command that names it, waits for the user too"
-)
+# ...and every one of those: the user's alone, said to the model, which judges what it does next.
+THE_USERS_ALONE = "the branch is the user's alone to decide, from its card"
 HELD_THEIRS = (
     "its card held back {n} file(s) - named as a secret, holding one, or the project's own file "
     "there: " + THE_USERS_ALONE
@@ -230,15 +227,6 @@ NAMED_CARD = (
     "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
     "into your branch's history."
 )
-# ...and while such a card waits (not merged nor discarded), a model's command or git-tool call that
-# names its branch is a card for the user at every level, Full auto and its judge too (`_yours`).
-YOURS = "{branch} {why}: only you decide what happens to it"
-YOURS_WHY = {
-    "named": "holds a file named as a secret ({files})",
-    "held": "had {n} file(s) held back from its card - named as a secret, holding one, or your own "
-    "file there",
-    "secrets": "was worked on while a secret was given, which KOLONİ no longer looks for",
-}
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # ...and where its project's work goes as a pull request, or which way is not chosen yet: never
