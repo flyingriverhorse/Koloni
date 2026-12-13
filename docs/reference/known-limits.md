@@ -485,8 +485,8 @@ and what each held is now held by those rules alone - pinned, by running each ca
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
   Claude Code setup**): their tools (`mcp__<server>__…`) wait for you; Claude Code's built-in tools,
   web fetch and web search among them, go at the chat's level as in any answer. A server of yours
-  named exactly `koloni` is not told apart from KOLONİ's own: which of the two Claude Code keeps is
-  not measured.
+  named exactly `koloni`, or `koloni__` and more, is not told apart from KOLONİ's own (whose tools
+  of the servers on its Tools page are named so): which Claude Code keeps is not measured.
 - **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
 - **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent

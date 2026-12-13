@@ -126,12 +126,14 @@ CARD_CHARS = 20_000  # of a question asked in words (`_ask_leave`): longer, it i
 
 def koloni_tool(tool: str) -> bool:
     """Whether a Claude Code tool is one of KOLONİ's own server's (`PREFIX`). A server of the
-    user's whose name only begins so (`koloni_`, `koloni__x`) gives names whose rest after PREFIX
-    begins with "_" or holds "__" - none of KOLONİ's does: such a tool is the user's.
-    shortcut: a server of the user's named exactly "koloni" (Use my own Claude Code setup) is not
-    told apart - not measured which of the two Claude Code keeps; measure it if one is seen."""
+    user's named `koloni_…` gives names whose rest after PREFIX begins with "_" - none of KOLONİ's
+    does: such a tool is the user's. (A rest with "__" is KOLONİ's too: the tools of the MCP
+    servers added on its Tools page are offered as `<server>__<tool>`, `mcp_client`.)
+    shortcut: a server of the user's named exactly "koloni", or `koloni__<x>`, is not told apart -
+    its names are as KOLONİ's; not measured which Claude Code keeps. Tell them by the names offered
+    (`_offered`) if one is seen."""
     rest = tool.removeprefix(PREFIX)
-    return rest != tool and rest[:1] not in ("", "_") and "__" not in rest
+    return rest != tool and rest[:1] not in ("", "_")
 
 
 def _searched(tool: str, given: dict) -> str:

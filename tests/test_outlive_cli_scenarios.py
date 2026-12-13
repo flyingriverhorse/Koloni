@@ -310,7 +310,6 @@ HELD = (
     "mcp__github__create_pull_request",
     "mcp__slack__WebFetch",
     "mcp__koloni___create_pull_request",
-    "mcp__koloni__evil__post",
     "Fake_mcp__github__create_pull_request",
 )
 
@@ -411,14 +410,17 @@ def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
     assert waiting_tools(client, cid) == []
 
 
+@pytest.mark.parametrize("name", ["mcp__koloni__read_file", "mcp__koloni__github__create_issue"])
 def test_a_woken_answer_leaves_kolonis_own_tools_to_where_they_run(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
+    name,
 ):
-    # (a tool of KOLONİ's own server is let through by its hook; were it asked all the same, the
-    # answer is the same: allowed, judged where it runs)
-    own = {"tool": "mcp__koloni__read_file", "input": {"path": "hello.py"}, "prompt": True}
+    # (a tool of KOLONİ's own server - one of an MCP server added on its Tools page too, offered as
+    # <server>__<tool> - is let through by its hook; were it asked all the same, the answer is the
+    # same: allowed, judged where it runs)
+    own = {"tool": name, "input": {"path": "hello.py"}, "prompt": True}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
     )
@@ -434,10 +436,11 @@ def test_kolonis_own_tool_is_told_from_a_server_named_like_it():
     from app.agent.approvals_mixin import koloni_tool
 
     assert koloni_tool("mcp__koloni__read_file") and koloni_tool("mcp__koloni__spawn_agent")
-    # a server of the user's named koloni_ or koloni__evil; a bare name; another server
+    # (a tool of an MCP server added on KOLONİ's Tools page: offered as <server>__<tool>)
+    assert koloni_tool("mcp__koloni__github__create_issue")
+    # a server of the user's named koloni_; a bare name; another server
     for name in [
         "mcp__koloni___read_file",
-        "mcp__koloni__evil__post",
         "mcp__koloni__",
         "read_file",
         "mcp__github__read_file",
