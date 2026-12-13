@@ -163,7 +163,7 @@ def _listed(session: Session, *where) -> list[dict]:
         )
     )
     waits = backlog.waiting(session, tasks) | backlog.not_in(session, tasks)
-    # (A chat holds many: its mark is the one at work - the last of each chat's in this order wins.)
+    # (A chat holds many: its mark is one marked doing, a label - the last of each chat's wins.)
     tasks.sort(key=lambda task: task.status == "doing")
     of = {
         task.conversation_id: {"id": task.id, "status": task.status, "waiting": task.id in waits}

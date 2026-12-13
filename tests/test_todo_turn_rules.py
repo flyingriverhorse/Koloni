@@ -3,6 +3,9 @@ model (Claude Code too), its cards and its tools - not a night's: the rules K-r1
 a task's turn to at every level are gone from it. ☾ Away's jobs keep theirs; B-413's stop where
 nothing moves stays. Since 0.1.14 the one such turn is ☾ Away's Try again (`task_turn` drives it)."""
 
+from sqlalchemy import select
+
+from app.db.models import Role
 from tests.test_backlog import setup, task_turn
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
@@ -96,3 +99,18 @@ def test_a_try_again_going_round_asks_the_user_as_the_chats_turn_does(make_clien
     assert task(client, a)["status"] == "doing"
     answer(client, card, "Stop here")
     until(lambda: task(client, a)["status"] != "doing")
+
+
+def test_a_try_agains_orchestrator_model_is_the_chats_own(claude_app, project_dir):  # noqa: F811
+    # (A task's turn was given a model as nobody-watching turns are: a CLI with its own tools on
+    # the Orchestrator's list was passed over - K-r135. Now as the chat's, first on the list.)
+    client, provider, _default = claude_app([{"say": "done"}], default_steps=[text("done")])
+    pid, (a,) = setup(client, project_dir, "a")
+    with client.app.state.session_factory() as session:
+        lead = session.scalar(select(Role).where(Role.name == "Lead"))
+        lead.models = [{"provider_id": provider["id"], "model_id": None}]
+        session.commit()
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    task_turn(client, cid, a)
+    ended(client, cid, 1)
+    assert claude_app.ran()

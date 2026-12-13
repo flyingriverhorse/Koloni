@@ -13,7 +13,7 @@ change it says so in one line - "Not checked: no check ran after this answer's c
 agents' reports wake are the same. Each agent's own test runs are on its record under its report
 ("What it did … ran 2 commands (1 failed)"), and the tests an agent wrote run again on its card.
 
-**A recipe's, a To-do task's, a story's and a ☾ Away job's turn, and an approved plan's work**
+**A recipe's and a ☾ Away job's turn (its Try again too), and an approved plan's work**
 keep KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
 model's word. Before the Orchestrator's answer ends it, KOLONİ runs the project's tests once on
 the work as it now stands. Under the answer a **Checked** section says what ran, how it went, and
