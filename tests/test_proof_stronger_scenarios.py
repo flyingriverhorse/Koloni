@@ -182,7 +182,7 @@ def test_an_approach_wrong_said_anyway_goes_on_from_the_work_as_fix_incomplete(
     wait_run,  # noqa: F811
     project_dir,
 ):
-    texts, _snap, _executor = one_tier(
+    texts, snap, _executor = one_tier(
         team,
         wait_run,
         project_dir,
@@ -196,6 +196,10 @@ def test_an_approach_wrong_said_anyway_goes_on_from_the_work_as_fix_incomplete(
     assert s11.NO_DIAGNOSIS.format(model="big-model") in texts, texts
     # (nothing passed: the failing line names every model that had rounds)
     assert s11.STILL_HANDED.format(by="fast-model and big-model") in texts, texts
+    # (a model's word drops no copy: no start-over, and no change of the work discarded)
+    assert not any(one.startswith("Started over") for one in texts), texts
+    changes = [(c["path"], c["status"]) for c in snap["file_changes"]]
+    assert changes and not any(status == "discarded" for _path, status in changes), changes
 
 
 def test_with_the_switch_off_no_stronger_model_is_handed_it(
