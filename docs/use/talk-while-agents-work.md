@@ -173,8 +173,10 @@ Claude Code session does:
   answer, making the folder a git repository, restoring a backup or switching the project's branch
   say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
   **Stop**, however many older turns it shows.
-- An agent whose own copy cannot be made (a project too big to copy) never writes in the project while
-  nobody waits for it: the answer still at work waits for it, as before; once the answer is over it is
+- An agent that works in the project itself (git holds no branch for it: no repository, a detached HEAD,
+  a path too long for a git worktree, …) is waited for - that is known before the Orchestrator hears it
+  began, and "started" says it. One whose card waited for your yes until the answer was over, and that
+  then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
 - What still waits for its agents, as before: a recipe's step, a To-do task's, a story's or a ☾ Away
   job's turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of

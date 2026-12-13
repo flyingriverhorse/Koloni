@@ -655,10 +655,10 @@ def test_a_turn_that_ends_in_an_internal_error_keeps_the_waiting_work_on_its_car
 ):
     from app.agent import AgentRunner
 
-    def broken(*_args, **_more):
+    async def broken(*_args, **_more):
         raise RuntimeError("the record keeping failed")
 
-    monkeypatch.setattr(AgentRunner, "_story_closed", broken)  # (between the turn and its end)
+    monkeypatch.setattr(AgentRunner, "_lead_after", broken)  # (between the turn and its end)
     client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=[SPAWN, text("ready")])
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "failed"

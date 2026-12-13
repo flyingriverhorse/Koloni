@@ -91,7 +91,11 @@ Where git can hold no branch - the folder is not a git repository, has no commit
 agent works in the project itself, as a Claude Code session does in such a folder: its changes are in
 your folder as it writes them, asked about at your level as the Orchestrator's own are, nothing waits on
 a card, the Orchestrator is told why, and the agent is waited for rather than left at work after the
-answer; its box says "no git branch here — works in the project". In a git repository each agent's work
+answer; its box says "no git branch here — works in the project". A project path too long for a git
+worktree (git for Windows, about 160 characters) is such a place too: "the path is too long for a git
+worktree". Where an agent works is decided before the Orchestrator hears it began. An agent told to go
+on whose branch cannot be opened again (deleted, or checked out elsewhere) goes on on a new branch of
+its own from the project as it is; it and the Orchestrator are told, and its earlier work is not on it. In a git repository each agent's work
 is a branch you can look at, merge or throw away whole.
 
 A recipe's agents, a candidate's, a job's while you are away and an agent opened on one part of the
@@ -273,7 +277,12 @@ your own file there) is never merged or sent from that card, even once it is on 
 went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
 yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
 after its turn KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only in its
-turn, as before 0.1.14). After a merge the
+turn, as before 0.1.14). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
+`id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
+uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
+Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
+on this branch hold .env, named as a secret: Merge brings them into your branch's history"), `take_in` leaves it
+to you, and your click is your decision: nothing rewrites the agent's commits. After a merge the
 branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
 not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
 worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not

@@ -355,6 +355,14 @@ STOPPED_BY = "stopped by {who}"
 YOU_STOPPED = (
     "You stopped {name}. Its work so far is kept for your Take in; nothing of it is in the project."
 )
+# ...one on a git branch of its own, and one that worked in the project itself (git holding none).
+YOU_STOPPED_BRANCH = (
+    "You stopped {name}. Its work so far is committed on its branch {branch} and waits on its "
+    "card; nothing of it is in the project."
+)
+YOU_STOPPED_HERE = (
+    "You stopped {name}. It worked in the project itself: what it wrote so far is in the project."
+)
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
 STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."

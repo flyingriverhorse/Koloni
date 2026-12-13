@@ -527,9 +527,10 @@ class SpawnMixin:
         try:
             self._agent_moved(ctx, arm=True)  # (its own clock, from its work's start)
             self._still_allowed(ctx)
-            if self._on_branch.get(ctx.agent_id, "").startswith(git.BRANCH_PREFIX):
-                # Its branch opened again before its first step - what it reads is
-                # its earlier work there, not the project (`_branch_again`) - or told it is not.
+            if ctx.agent_id in self._on_branch:
+                # Its branch made - or opened again: what it reads is its earlier work there, not
+                # the project (`_branch_again`) - before its first step, or why it is not (git
+                # holds none here: it works in the project itself, as its opener hears).
                 await self._working_copy(ctx, ctx.agent_id)
             info = await self._model_of(ctx).info()
             if ctx.agent_id in self._took:
@@ -2345,8 +2346,7 @@ class SpawnMixin:
 
         if started is not None:
             started()
-        if told is not None and not told.done():
-            told.set_result(SPAWN_STARTED.format(name=child.name))
+        await self._place_then_told(child, told)
         async with contextlib.nullcontext() if told is not None else self._handing_over(ctx):
             # Until it is back its opener goes nowhere: a file the opener holds is not
             # one the sub-agent's work may come to hang on, by whatever way round. (An
@@ -2419,6 +2419,18 @@ class SpawnMixin:
                 ctx, child, report, counted, left_out, found, looked, did
             )
         return self._see_through_failed(ctx, child, error, report, counted, left_out, looked, did)
+
+    async def _place_then_told(
+        self: "AgentRunner", child: Ctx, told: asyncio.Future | None
+    ) -> None:
+        """`_see_through`'s start: an agent on a branch has its place - its worktree, or, git
+        holding none, the project itself - before its opener hears it began (`told`, with that
+        fact: one in the project is waited for, `_outlives`)."""
+        if child.agent_id in self._on_branch:
+            await self._working_copy(child, child.agent_id)
+        if told is not None and not told.done():
+            here = self._no_place_told(child, child)
+            told.set_result(" ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here])))
 
     def _said_unchanged(
         self: "AgentRunner", ctx: Ctx, child: Ctx, report: str, left_out: str | None

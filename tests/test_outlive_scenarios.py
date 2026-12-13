@@ -743,6 +743,9 @@ def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
         return None, "too_big"
 
     monkeypatch.setattr(AgentRunner, "_made_copy", too_big)
+    # (a plain copy's agent, made at its first write - a part's: one on a branch has its place
+    # before its opener hears it began, and is waited for: `test_dal_place`)
+    monkeypatch.setattr(AgentRunner, "_gets_branch", lambda self, ctx: False)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     if not ended:  # (its answer still at work: it waits for the Coder, as before)
         snap = wait_run(client, cid, run_id)
@@ -755,7 +758,7 @@ def test_one_whose_copy_cannot_be_made_never_writes_in_the_project_unwaited(
     assert statuses(snap)["Coder"] == "running"
     gate.release()
     snap = until(client, cid, lambda s: statuses(s)["Coder"] == "failed")
-    assert "its own copy could not be made (the project is too big to copy)" in (
+    assert "it got no copy or branch of its own (the project is too big for one)" in (
         coder_of(snap)["error"] or ""
     )
     assert not (project_dir / "leak.txt").exists()

@@ -1733,7 +1733,6 @@ class AgentRunner(
             if stopped:
                 status = "interrupted" if self._closing else "cancelled"
             status, error = await self._lead_taken(run_id, cid, t, ctx, status, error)
-            self._story_closed(run_id)
             await self._lead_after(run_id, cid, t, ctx, status, error)
         except Exception as exc:
             # Even the record keeping failed. Close the run as best we can so the
@@ -2036,9 +2035,10 @@ class AgentRunner(
     def _works_in(self, ctx: Ctx) -> str | None:
         """The owner of the copy this agent's file tools and commands work in: `_copy_owner`'s -
         and, in a recipe's turn, for the Orchestrator the recipe's (else it reads the project and
-        takes the Coder's work for not done, and its commands import the project's files, not the
-        ones it read). What it writes there waits for the user's Take in."""
-        return self._copy_owner(ctx) or (None if ctx.depth else self._recipe_copy.get(ctx.run_id))
+        takes the Coder's work for not done). None for one in the project itself, git holding no
+        branch for it (`_branch_refused`): it is asked as the Orchestrator's own action is."""
+        owner = self._copy_owner(ctx) or (None if ctx.depth else self._recipe_copy.get(ctx.run_id))
+        return None if owner in self._branch_only and self._copies.get(owner, 0) is None else owner
 
     def _copy_of(self, ctx: Ctx) -> copies.Copy | None:
         """The working copy of this agent's line (`_copy_owner`); None where it has none - the
@@ -2124,7 +2124,7 @@ class AgentRunner(
                         made.not_taken = tuple(left.get("not_taken") or ())
                     return made
                 except git.Refused as exc:
-                    self._no_branch[owner] = self._no_place_said(owner, str(exc))
+                    return self._branch_refused(ctx, owner, name, (linked, part), left, str(exc))
             return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked, part)
 
         return make
@@ -2341,7 +2341,7 @@ class AgentRunner(
                 raise
             except copies.TooBig:
                 return None, "too_big"
-            except git.Refused:  # (no branch for one the Orchestrator opened: `_no_place_said`)
+            except git.Refused:  # (no branch for one the Orchestrator opened: `_branch_refused`)
                 return None, "no_branch"
             except Exception:
                 # Whatever kept the copy from being made (a file of the project's that cannot be
@@ -3099,7 +3099,7 @@ class AgentRunner(
         left_out = await self._into_project(owner, copy, status, ended)
         if stays:  # (the user is told too, whether its opener passes it on or not)
             self._koloni_line(ctx.cid, ctx.run_id, stays)
-        return "\n\n".join(filter(None, [left_out, stays]))
+        return "\n\n".join(filter(None, [self._no_place_told(ctx, owner), left_out, stays]))
 
     async def _keep_stopped(self, owner: str, copy: copies.Copy) -> list[str] | None:
         """Keep the copy of an agent that did not finish for the user's Take in - looked at once,
@@ -5101,9 +5101,8 @@ class AgentRunner(
             own if own in self._candidates else self._away_jobs.get(ctx.run_id, "")
         )
         folder = str(night.root) if night is not None else ctx.folder
-        # A branch's agents hold its files apart: two branches meet at the merge, not here.
-        # shortcut: one git then refuses its branch held its first file apart; fix if met.
-        apart = own if own in self._on_branch or getattr(self._copies.get(own), "branch", 0) else ""
+        # A branch's agents hold its files apart (they meet at the merge); in the project, turns.
+        apart = own if getattr(self._copies.get(own), "branch", 0) else ""
         holder = self.claims.take(folder, path, ctx.agent_id, line, apart)
         if holder is None:
             self._claims_changed(ctx.root, ctx.cid)

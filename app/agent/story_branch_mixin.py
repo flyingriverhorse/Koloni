@@ -54,11 +54,6 @@ def branch_there(root: str, branch: str) -> bool:
 class StoryBranchMixin:
     """A branch kept, or dropped, in `AgentRunner`."""
 
-    def _story_closed(self: "AgentRunner", run_id: str) -> None:
-        """Nothing since Close the story's turn went (0.1.14).
-        shortcut: kept as the point `tests/test_take_in_tool.py` patches between a turn and its
-        end (another slice's file); drop it once that test patches another point."""
-
     async def _branch_kept(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict, why: str
     ) -> str:

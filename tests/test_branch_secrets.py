@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import PR_NAMED_SECRET, AgentRunner, merge
+from app.agent import AgentRunner, merge
 from app.db.models import McpServer
 from app.judge import masking
 from app.llm import raw
@@ -282,21 +282,32 @@ def test_a_path_or_a_session_by_a_secrets_name_is_no_secret_a_scan_stops_on():
     assert secret_set.values(env) == [TOKEN]
 
 
-def test_a_file_named_as_a_secret_asks_before_a_teams_pull_request_takes_it(
+def test_a_file_named_as_a_secret_never_goes_into_a_teams_pull_request(
     make_client, repo, github
 ):
     # (W-1's review, 0.1.10: token.json - Google's OAuth refresh token - went to GitHub unasked at
     # Full auto, its checks passed: `is_secret` did not know its name)
-    _bare, log = github
+    bare, _log = github
     client, cid, _run_id = pr_run(
         make_client,
         repo,
         lambda: pushed_main(repo),
         tests=[write("token.json", '{"refresh_token": "1//0g-x"}\n', "w2"), own_test("TWO-agent")],
     )
-    named = PR_NAMED_SECRET.format(files="token.json")
-    until(client, cid, lambda s: named in str(s["merges"]), timeout=LONG)
-    assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]] == []
+    # (since 0.1.14's second review KOLONİ's own commit never takes a file named as a secret: it
+    # stays in the worktree, refused on the card - the rest may go, but never it, to GitHub)
+    from app.agent.away_branch_mixin import NAMED_HELD
+
+    named = {"path": "token.json", "state": "refused", "note": NAMED_HELD}
+    until(
+        client,
+        cid,
+        lambda s: any(named.items() <= f.items() for m in s["merges"] for f in m["files"]),
+        timeout=LONG,
+    )
+    for where in (repo, bare):  # (the branch, wherever it still is)
+        if run(where, "branch", "--list", "koloni/fix"):
+            assert "token.json" not in run(where, "ls-tree", "-r", "--name-only", "koloni/fix")
 
 
 SHAPED = "ghp_" + "A1b2" * 9

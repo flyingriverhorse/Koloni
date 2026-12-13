@@ -13,16 +13,25 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
+from app import git
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents
-from app.agent.words import AGENT_TERMINAL
+from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
+from app.agent.words import (
+    AGENT_TERMINAL,
+    NOT_ON_BRANCH_AGAIN,
+    YOU_STOPPED,
+    YOU_STOPPED_BRANCH,
+    YOU_STOPPED_HERE,
+)
 from app.db.models import Agent, Command, Conversation, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.limits import at_limit
@@ -35,6 +44,7 @@ from app.teams.roles import LEAD
 from app.teams.team import quoted, would_run
 from app.todo import backlog
 from app.toolbox import web
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -78,18 +88,31 @@ WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next mess
 WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
 # Why an agent that outlived its answer stopped before its first write (`_no_copy_lives`).
 NO_COPY_STOPPED = (
-    "its own copy could not be made ({why}): it was not started on the project while nobody "
+    "it got no copy or branch of its own ({why}): it was not started on the project while nobody "
     "waits for it"
 )
 NO_COPY_WHY = {
-    "too_big": "the project is too big to copy",
-    "failed": "copying it failed",
+    "too_big": "the project is too big for one",
+    "failed": "making it failed",
     "no_branch": "git holds no branch for it here",
 }
 # KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
 DONE_FOUND = "{name} finished: {n} finding{s}"
 DONE_SAID = "{name} {how}"
 DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "stopped"}
+
+
+# One told to go on whose branch git will not open again (gone, checked out elsewhere) goes on on a
+# new branch of its own (`_branch_refused`): its opener is told with its report, and it is told.
+NOT_REOPENED_TOLD = (
+    "{name} could not go on on its branch {branch} ({why}): it went on on a new branch of its "
+    "own, {new}, from the project as it is now - its earlier work is not on it."
+)
+NOT_REOPENED_SAID = "{branch} could not be opened again ({why}); you are on a new branch, {new}"
+NOT_REOPENED_HERE = (
+    "{branch} could not be opened again ({why}), and git holds no branch for you here ({no}): "
+    "you work in the project itself, your changes are in it as you write them"
+)
 
 
 class LivingMixin:
@@ -132,7 +155,7 @@ class LivingMixin:
         it, nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
         in a place of its own - its own copy or branch, or one that changes nothing. An agent that
         writes in the project itself shares the place with the next answer: it is waited for - one
-        that would be on a branch where the turn began with git holding none too (`_git_holds`)."""
+        on a branch whose git holds none here too (`_in_project`)."""
         return (
             child is not None
             and child.depth == 1
@@ -142,8 +165,76 @@ class LivingMixin:
             and child.agent_id not in self._candidates
             and child.agent_id not in self._in_recipe
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
-            and (self._git_holds(ctx.run_id) or not self._gets_branch(child))
+            and not self._in_project(ctx, child)
         )
+
+    def _branch_refused(
+        self: "AgentRunner",
+        ctx: Ctx,
+        owner: str,
+        name: str,
+        how: tuple[bool, str | None],
+        left: dict | None,
+        why: str,
+    ) -> copies.Copy:
+        """`make_branch` refused `owner` (in its thread, `_make_copy`): one the Orchestrator did not
+        open (`_branch_only`) gets a copy as before, why kept for its opener (`_no_branch`). One of
+        its own told to go on whose branch could not be opened again (`left`: gone, checked out
+        elsewhere) gets a new branch of its own from the project as it is; it and its opener are
+        told (`_new_branch`), and `left` is emptied - nothing of the old branch goes on its record.
+        Else git holds no branch here: the fact is kept for its opener (`_no_place_told`), a go-on
+        is told it too, and `git.Refused` is raised - it works in the project itself
+        (`_made_copy`: "no_branch"). shortcut: a Stop while that new branch is made keeps it, as
+        an old branch reopened is kept (`_unmade`'s `again`); it holds only KOLONİ's snapshot."""
+        linked, part = how
+        if owner not in self._branch_only:
+            self._no_branch[owner] = why
+            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked, part)
+        known, gone = self._ctxs[owner], why.partition(": ")[0]
+        no = gone
+        if left:
+            short = own_branch(known.name or known.role, owner)
+            try:
+                made = copies.make_branch(
+                    Path(known.folder), self.settings.runtime_root, name, short, linked
+                )
+            except (git.Refused, copies.TooBig) as exc:
+                no = str(exc).partition(": ")[0] or NO_PLACE_WHY["too_big"]
+            else:
+                said = {"branch": left["branch"], "why": gone, "new": made.branch}
+                self._new_branch[owner] = NOT_REOPENED_TOLD.format(name=known.name, **said)
+                self._nudges.setdefault(owner, []).append(
+                    (left["at"], NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(**said)))
+                )
+                left.clear()
+                return made
+            here = NOT_REOPENED_HERE.format(branch=left["branch"], why=gone, no=no)
+            self._nudges.setdefault(owner, []).append(
+                (left["at"], NOT_ON_BRANCH_AGAIN.format(why=here))
+            )
+            left.clear()
+        self._no_place[owner] = no
+        raise git.Refused(why)
+
+    def _in_project(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
+        """Whether an agent the Orchestrator opened on a branch works in the project itself: as
+        its copy is - made before its opener hears it began (`_see_through`) -, or, its card still
+        waiting for the user's yes, as the turn began (`_git_holds`): one whose branch then cannot
+        be made after its answer is over is stopped before its first write (`_no_copy_lives`)."""
+        if child.agent_id not in self._branch_only:
+            return False
+        if child.agent_id in self._copies:
+            return self._copies[child.agent_id] is None
+        return not self._git_holds(ctx.run_id)
+
+    def _you_stopped(self: "AgentRunner", agent_id: str, name: str) -> str:
+        """The chat's line on an agent the user stopped, as its place is: its branch's card, the
+        project itself (git holding no branch for it), or a copy kept for Take in."""
+        if agent_id in self._copies and (copy := self._copies[agent_id]) is None:
+            return YOU_STOPPED_HERE.format(name=name)
+        if (copy := self._copies.get(agent_id)) is not None and copy.branch:
+            return YOU_STOPPED_BRANCH.format(name=name, branch=copy.branch)
+        return YOU_STOPPED.format(name=name)
 
     @staticmethod
     def _cli_lives(ctx: Ctx) -> bool:
