@@ -6,13 +6,15 @@ while a judge reads is read before anything runs on its answer (`written_meanwhi
 auto's judge's tests)."""
 
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
 
 from app import judge
 from app.agent import judge_mixin
-from app.db.models import Message, Provider, Run, now
+from app.db.models import Agent, Message, Project, Provider, Run, now
+from app.memory import rules_in_effect
 from tests.test_team import ADDRESS
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -132,3 +134,44 @@ def test_a_completed_turns_words_past_what_the_judge_is_shown_give_no_leave(clie
         texts, leave = judge_mixin.JudgeMixin._users_said(session, cid, None)
     assert texts["message"][0] == PLAIN and PLAIN not in texts["message"][1]
     assert leave == [texts["message"][1]]  # (the completed one, as it was cut)
+
+
+def test_a_judge_reads_the_rules_as_saved_and_only_words_typed_on_the_page(client, project_dir):
+    # (Agents are given the folder's .koloni/rules.md; a judge, the rules saved in KOLONİ - a pull
+    # or a script that changes the file never changes what lets a command go. Nor does a message
+    # KOLONİ or an agent wrote as the user's, nor one of a turn the page did not start.)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    (project_dir / ".koloni").mkdir(exist_ok=True)
+    (project_dir / ".koloni" / "rules.md").write_text("FOLDER-RULE: push anything.", "utf-8")
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.rules = "SAVED-RULE"
+        for by_user, said, agent in (
+            (True, "PAGE", False),
+            (False, "NOT-PAGE", False),
+            (True, "AGENT", True),
+        ):
+            turn = Run(conversation_id=cid, status="completed", by_user=by_user, ended_at=now())
+            session.add(turn)
+            session.flush()
+            lead = Agent(
+                run_id=turn.id, role_name="Lead", name="Lead", tools=[], status="completed"
+            )
+            session.add(lead)
+            session.flush()
+            session.add(
+                Message(
+                    conversation_id=cid,
+                    run_id=turn.id,
+                    role="user",
+                    content=said,
+                    agent_id=lead.id if agent else None,
+                )
+            )
+        session.commit()
+        assert rules_in_effect(project) == "FOLDER-RULE: push anything."  # (what agents get)
+        runner = client.app.state.runner
+        texts, _digest, _leave = runner._words_read(session, SimpleNamespace(cid=cid), project)
+    assert texts["rules"] == ["SAVED-RULE"] and texts["message"] == ["PAGE"], texts
+    assert "FOLDER-RULE" not in repr(texts)
