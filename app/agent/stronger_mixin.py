@@ -243,6 +243,7 @@ class StrongerMixin:
                 self._held_back[ctx.run_id] = kept or was
                 return
             del self._held_back[ctx.run_id]
+            self._mark_ready(ctx, held)
 
     def held_fix(self: "AgentRunner", run_id: str, merge_id: str) -> str | None:
         """Why Fix it on this turn's "Not taken in" row cannot go on in its kept work; None: it

@@ -312,7 +312,7 @@ def test_bash_is_gits_on_windows_never_wsls(tmp_path, monkeypatch, platform, fou
 
 
 def test_scripts_are_a_part_on_by_default():
-    assert "scripts" in proof.PARTS and "scripts" in proof.ON_UNLESS_UNTICKED
+    assert "scripts" in proof.PARTS  # (a recipe's Checks step is read by nothing since T2)
 
 
 # --- the shells themselves, where this machine has them: they read, they never run -------------

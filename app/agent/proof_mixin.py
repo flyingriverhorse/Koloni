@@ -201,6 +201,12 @@ class Proof:
     # `StrongerMixin`: the last pass's own failures (flaky and failing-before out) - what holds
     # work in a copy back after its rounds.
     left_failing: list[tuple[TestRun, str]] = field(default_factory=list)
+    # What the pass that let a hold go checked (`StrongerMixin._on_hold`) - the Orchestrator's
+    # calls then, the change records then, and whose work it was: the end gate looks again after a
+    # call since or a change of anyone else's.
+    ready_calls: int | None = None
+    ready_seen: dict[str, tuple[str, str | None]] = field(default_factory=dict)
+    ready_by: frozenset[str] = frozenset()
     # The project's tracked files as the pass's first run of KOLONİ's there started,
     # and when - every run of the pass (the related tests, the whole suite, in the turn or gone on
     # after it) is compared with that one look; and the turn's one "Changed while" row: its
@@ -267,6 +273,8 @@ class ProofMixin:
         own kind, with no ask for a test and no review (the tests and the kinds alone) - its nudge
         is the answer's, never sent."""
         if ctx.depth or ctx.answering or ctx.discussion or ctx.root is None:
+            return None, None
+        if self._checked_at_ready(ctx):  # (as a pass that let its hold go checked it)
             return None, None
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -447,6 +455,41 @@ class ProofMixin:
         (`merge.kept_work`), never the fix alone; None: a turn of its own."""
         owner = self._resumed.get(ctx.run_id)
         return self._copies.get(owner) if owner is not None and owner == ctx.agent_id else None
+
+    def _mark_ready(self: "AgentRunner", ctx: Ctx, held: Proof) -> None:
+        """What the pass that let a hold go checked, for `_checked_at_ready` (`Proof.ready_*`)."""
+        with self._factory() as session:
+            held.ready_seen = proof.change_states(session, ctx.run_id)
+            mine = {
+                agent
+                for row, _team, _lead in self._rows(session, ctx.cid)
+                if (state := self._live_state(row, ctx.run_id))
+                for agent in state["agents"]
+            }
+        held.ready_by = frozenset({ctx.agent_id, *self._sharing(ctx), *mine})
+        held.ready_calls = self._calls_of(ctx)
+
+    def _checked_at_ready(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the work is as the pass that let its hold go checked it (`_mark_ready`): the
+        Orchestrator has made no call since, and every change since is that work's own Take in (by
+        the Orchestrator or its recipe's agents, `Proof.ready_by`). Then what the gate last saw,
+        where it saw anything, moves to the newest change. An agent beside the recipe whose work
+        came in after (its own copy, ended later): the gate runs for it."""
+        was = self._proofs.get(ctx.run_id)
+        if was is None or was.ready_calls != self._calls_of(ctx):
+            return False
+        with self._factory() as session:
+            now = proof.change_states(session, ctx.run_id)
+            if any(
+                agent not in was.ready_by
+                for one, (status, agent) in now.items()
+                if was.ready_seen.get(one, (None,))[0] != status
+            ):
+                return False
+            taken = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
+        was.seen = taken if was.seen is not None else None
+        was.kinds_seen = taken if was.kinds_seen is not None else None
+        return True
 
     async def _take_in_checked(self: "AgentRunner", ctx: Ctx, status: str) -> str:
         """The Orchestrator's own copy (Fix it's kept work, a branch turn's) goes in after its end
