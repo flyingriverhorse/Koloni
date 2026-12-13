@@ -37,7 +37,7 @@ Full auto a command is looked at by [Full auto's judge](../use/permissions.md#fu
 by the [push question](../use/permissions.md#two-keys-for-a-push); everything else is a card. Where you had the
 box ticked and the judge off, such a delete, push or send is a card, as it was. Where the box worked (ticked
 before 0.1.9) and a line of yours let one run with no card, a delete in the project, git work thrown away or a
-stop by name now goes to the judge, and any other send is a card. A push, pull request or merge card no
+stop by name now goes to the judge, and any other send is a card. A line of yours that forbade a command ("Never delete ./x.") or asked to be asked no longer refuses it or keeps its card by itself: such a plain delete in the project goes to Full auto's judge, which reads your words too. A push, pull request or merge card no
 longer quotes your sentence: it is the plain **Run this command?** with **Run once**. A card or a row kept from
 before is shown the plain way.
 

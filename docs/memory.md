@@ -256,7 +256,7 @@ your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the 
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
 a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
-mine**. Every agent is still told every line as your instructions. The mark is kept with the line itself:
+mine**. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
