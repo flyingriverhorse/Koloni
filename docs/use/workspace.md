@@ -104,8 +104,11 @@ its own from the project as it is; it and the Orchestrator are told, its **Chang
 work is not on it. In a git repository each agent's work
 is a branch you can look at, merge or throw away whole.
 
-A recipe's agents, a candidate's, a job's while you are away and an agent opened on one part of the
-project still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
+A recipe's team works on its lead's branch (since 0.2.0): the lead the Orchestrator opens gets a
+branch of its own whatever its tools, and every step's agent writes in that branch's worktree - one
+card for the whole recipe ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+A candidate's, a job's while you are away and an agent opened on one part of the project still change
+files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
 agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
@@ -195,9 +198,7 @@ files it changed stay its own (see [Two agents and one file](#two-agents-and-one
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
   level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it. Where one is held, the card says why ("not run:
-  declined on its card - …"); there is no button to run it (since 0.1.11). Where that card of its own
-  cannot be shown - **Take in** at a recipe's **Ready for you** - the line is not run: the chat says so,
-  and the work's own card takes it without that check ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)). One that wrote no test has none
+  declined on its card - …"); there is no button to run it (since 0.1.11). One that wrote no test has none
   to run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
   test." See [Checked](checked.md#when-the-tests-fail).
 - **Part of it taken**: a card can take some of its files and keep the rest - a file that changed since you
@@ -215,10 +216,8 @@ files it changed stay its own (see [Two agents and one file](#two-agents-and-one
   one: written in the copy only, not committed", and shows none of it. It stays in the copy, with no **Take in
   anyway**. See [A secret you give on a card](../security/model.md#a-secret-you-give-on-a-card).
 
-A team's recipe keeps its work in one copy until you press **Take in** on the **Teams' work is ready** card. See
-[Ready and approval cards](ready.md).
-
-<video src="../videos/take-in.webm" poster="../../videos/take-in.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: the Ready for you node opens the list, Take in brings the team's work in, and the node says In the project"></video>
+A team's recipe keeps its work on its lead's branch, on that lead's card, until the Orchestrator's
+`take_in` or your **Merge** takes it in. See [Ready and approval cards](ready.md).
 
 *Take in: the team's work comes into the project only now.*
 
@@ -467,7 +466,7 @@ An agent in a plain working copy that stops unfinished keeps what it changed: by
 its Take in card was already waiting for you. A card under
 **Ready to take in** offers **Take in** or **Discard**; nothing of it reaches your folder before that,
 at Full auto too. An agent told to go on gets that copy back. A copy with no changes is removed. A
-team's recipe keeps its copy on a Stop as well. Every copy kept for your
+team's recipe keeps its lead's branch on a Stop as well. Every copy kept for your
 word, in any chat, is listed in Settings › [Your data](../settings.md#your-data), with what it
 takes and **Discard**; KOLONİ deletes none unasked.
 

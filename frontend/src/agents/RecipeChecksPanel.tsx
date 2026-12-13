@@ -21,7 +21,8 @@ export function ChecksPanel({
     <aside className="role-panel recipe-panel" aria-label="Recipe part Checks">
       <h3>Checks - the end of this recipe</h3>
       <div className="muted">
-        What KOLONİ checks before this recipe’s work is done. Always the step before the end: it can’t be removed.
+        Since 0.2.0 KOLONİ runs no check at a recipe’s end: each step’s agents run their tests, and the Orchestrator
+        runs the main check once it takes the work in.
       </div>
       <fieldset className="recipe-rows" disabled={readOnly}>
         <label className="recipe-check">

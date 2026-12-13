@@ -372,3 +372,71 @@ def test_a_secret_named_file_in_a_recipes_branch_is_the_users(make_client, wait_
     (took,) = results(snap, "take_in")
     assert took.startswith("WAITS") and "the user" in took, took
     assert not (project_dir / "a.py").exists() and not (project_dir / ".env").exists()
+
+
+def test_candidates_seed_from_and_bring_into_the_leads_worktree(make_client, wait_run, project_dir):
+    # A step before them wrote base.py in the lead's worktree: each candidate starts from it; the
+    # longer a.py wins at Full auto (the measure, no card) and goes into that worktree - one card.
+    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
+
+    client, _model = make_client(
+        {
+            **led(LEAD, spawn("Coder", "write base.py", "c1"), spawn("Coder", "write a.py", "c2")),
+            "Coder": [step(write("base.py", "base\n")), text("based")],
+            "Coder 2": [
+                step(call("read_file", {"path": "base.py"}, "rd")),
+                step(write("a.py", "x" * 5, id="w2")),
+                text("short"),
+            ],
+            "Coder 3": [step(write("a.py", "y" * 30, id="w3")), text("long")],
+        }
+    )
+    tries = made(
+        client,
+        "Base then try",
+        graph(
+            [
+                part("base", "Lay it", {"role": "Coder"}),
+                part("try", "Try it", {"candidates": "Coder", "most": 2}),
+            ],
+            [("start", "base"), ("base", "try"), ("try", "end")],
+        ),
+    )
+    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    web = teams_of(client)["Web app"]
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
+    patched = client.patch(
+        f"/api/projects/{pid['id']}", json={"measure_command": MEASURE}, headers=OWN
+    )
+    assert patched.status_code == 200, patched.text
+    cid, run_id = on_its_branch(client, project_dir, (web, tries), mode="full_auto")
+    snap = wait_run(client, cid, run_id, LONG)
+    (read,) = results(snap, "read_file")
+    assert "base" in read, read  # (seeded from the lead's worktree)
+    branch = cards(client, run_id)[LEAD].branch["name"]
+    assert git(project_dir, "show", f"{branch}:a.py") == "y" * 30
+    assert git(project_dir, "show", f"{branch}:base.py") == "base"
+    assert set(cards(client, run_id)) == {LEAD}  # (the candidates' own copies: no card)
+
+
+def test_a_team_request_lead_works_on_its_own_branch(make_client, wait_run, project_dir):
+    # R29: the lead KOLONİ opens for another team's request_work is a lead of the Orchestrator's
+    # turn as any: its helpers write in its branch's worktree, its work waits on its own card.
+    from tests.test_team_requests_scenarios import Seen, ask, lead_of_web, made, two_teams
+
+    ready(project_dir)
+    seen = Seen()
+    client, _model = made(
+        make_client,
+        seen,
+        {
+            **lead_of_web(seen, ask(), text("page built")),
+            "Backend / API lead 2": [spawn("Coder", "write GET /api/items", "b1"), text("in")],
+            "Coder 2": [step(write("items.py", "ok\n", "f1")), text("wrote it")],
+        },
+    )
+    cid, run_id = two_teams(client, project_dir)
+    wait_run(client, cid, run_id, LONG)
+    asked = cards(client, run_id)["Backend / API lead 2"]
+    assert git(project_dir, "show", f"{asked.branch['name']}:items.py") == "ok"
+    assert not (project_dir / "items.py").exists()
