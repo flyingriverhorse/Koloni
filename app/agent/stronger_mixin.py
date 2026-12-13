@@ -1,12 +1,12 @@
 """What a turn's end check holds back when its fix rounds leave the work failing - the turns that
-still run KOLONİ's end check and Fix rounds: a recipe's, an approved plan's work. Nothing repairs
-by itself (0.1.14): no stronger model is handed the work - the Orchestrator may open one itself.
-Failing work in a copy of the turn's own is never taken in (`_held_back`, said in
-`_not_taken_row`): Take in anyway or Fix it (`held_fix`, `resume_on`, `_resume_held`).
-The change the user asked for is kept at every level: a request that the tests be left alone
-starts no round (`LEFT_ALONE`), and a round that undoes the request is no pass (`_request_undone`).
-`StrongerMixin` does this (its name kept from the ladder it held); `typed_of` reads what the user
-typed for a turn."""
+still run KOLONİ's end check and Fix rounds: a recipe's, and a redo that goes on in a kept copy (an
+approved plan's work no longer runs it, 0.1.14). Nothing repairs by itself (0.1.14): no stronger
+model is handed the work - the Orchestrator may open one itself. Failing work in a copy of the
+turn's own is never taken in (`_held_back`, said in `_not_taken_row`): Take in anyway or Fix it
+(`held_fix`, `resume_on`, `_resume_held`). The change the user asked for is kept at every level: a
+request that the tests be left alone starts no round (`LEFT_ALONE`), and a round that undoes the
+request is no pass (`_request_undone`). `StrongerMixin` does this (its name kept from the ladder it
+held); `typed_of` reads what the user typed for a turn."""
 
 import asyncio
 import logging

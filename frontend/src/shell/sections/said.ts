@@ -108,7 +108,7 @@ export function doneSaid(now: AppNow<'after_change' | 'git_commit'> & { fix_roun
   const back =
     now.after_change === 'nothing'
       ? ''
-      : `; in a recipe’s or a plan’s turn failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}.`
+      : `; in a recipe’s turn failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}.`
   const commit = now.git_commit ? ' Each sub-agent’s work is offered as a git commit.' : ''
   return `${AFTER[now.after_change] ?? ''}${back}${commit}`
 }

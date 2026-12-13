@@ -99,8 +99,9 @@ A setting or a recipe saved with one of these boxes reads as before, the box lef
 record from before still shows its rows.
 
 **No stronger model takes the fix over.** **Then a stronger model** (Settings › When the work is done) is
-gone, and with it the fix ladder: where a recipe's or an approved plan's Fix rounds were spent with a test
-still failing, KOLONİ handed the fix to the next stronger tier on the Models page by itself. If you had it
+gone, and with it the fix ladder: where a recipe's Fix rounds (an approved plan's work's too, before
+0.1.14) were spent with a test still failing, KOLONİ handed the fix to the next stronger tier on the
+Models page by itself. If you had it
 on, nothing runs it any more: the work it would have handed on waits as the switch's "off" did - held in
 its copy ("Not taken in", **Take in anyway** or **Fix it**), or failing in the project with **Fix it**.
 The Orchestrator may open a stronger agent itself (`spawn_agent` with `tier: strongest`), and you can ask

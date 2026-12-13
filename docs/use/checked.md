@@ -74,7 +74,7 @@ checked again:
 
 The tests a turn added and a test it removed are said too ([New and removed tests](#new-and-removed-tests)).
 
-In a recipe's turn and an approved plan's work a failure goes back to the Orchestrator until it
+In a recipe's turn a failure goes back to the Orchestrator until it
 passes - while each round makes progress - or as many times as **Fix rounds** says
 ([When the tests fail](#when-the-tests-fail)); then nothing more is tried by itself, and failing
 work is never taken in ([After the rounds](#after-the-rounds)). **Checked** under the answer says it all,
@@ -123,8 +123,9 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
 since 0.1.11; a chat with no folder checks nothing unless its own switch is on):
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
-  looked over by a read-only Reviewer (see [The review](#the-review)) - in a recipe's or a plan's
-  turn KOLONİ opens it; in a chat you start the Orchestrator is told to open one of its own.
+  looked over by a read-only Reviewer (see [The review](#the-review)) - in a recipe's turn KOLONİ
+  opens it; in a chat you start (an approved plan's work too) the Orchestrator is told to open one
+  of its own.
 - **Tests only** runs the tests and nothing more.
 - **Nothing** runs nothing and sends nothing back. The Checked section still says that nothing
   was checked, and names the last test run an agent made in the turn.
@@ -134,9 +135,9 @@ since 0.1.11; a chat with no folder checks nothing unless its own switch is on):
 The line under the choice says what it does in this project now, from its real state - for
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
 the background; in a chat you start, the Orchestrator is told to have a big or security-touching
-change read by a Reviewer of its own; in a recipe's or a plan's turn, a change over 80 lines or 3
+change read by a Reviewer of its own; in a recipe's turn, a change over 80 lines or 3
 files, or one touching sign-in, secrets or commands, is read by KOLONİ's Reviewer (one more model
-request). Failing work goes back until it passes, while each round makes progress." It names what the end check runs, as the server's one list has it
+request). In a recipe's turn failing work goes back until it passes, while each round makes progress." It names what the end check runs, as the server's one list has it
 ([Which tests](#which-tests)): the lines of your CI you approved ("ruff check . in ./ (from CI)"),
 alone where they stand; else each test command you set for a part on the project map ("npm test in
 web/"), then what the Orchestrator named for any other folder - and changes as you save one there.
@@ -612,9 +613,9 @@ is not held to it - its step goes on to the next.
 
 ## After the rounds
 
-In a recipe's turn and an approved plan's work - the turns that still run KOLONİ's end check and
-its **Fix rounds** - when the rounds are spent and a test still fails (until it passes: where a round
-made no progress, after 20, or at the turn's token limit or the budget), nothing more is tried by
+In a recipe's turn - the turn that still runs KOLONİ's end check and its **Fix rounds**, as does a
+**Change and redo** that goes on in a kept copy; an approved plan's work runs neither - when the
+rounds are spent and a test still fails (until it passes: where a round made no progress, after 20, or at the turn's token limit or the budget), nothing more is tried by
 itself: no stronger model takes over (0.1.14 removed **Then a stronger model**, the fix ladder that
 handed the fix to the next stronger tier). Work in a copy of its own is held, never taken in, and
 work in the project ends on "Still failing after 2 fix rounds: you decide (Fix it)". The
@@ -1047,8 +1048,7 @@ own look first where it judges it so.
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
   written, such as a commit, they run again. The end's review is its own: it looks for itself, as
   ever ([The review](#the-review)); a Reviewer the Orchestrator opens itself neither stands for it
-  nor starts one. Asking costs one more pass - its test runs. A call stopped half way counts toward
-  the most below.
+  nor starts one. Asking costs one more pass - its test runs.
 - **The answer's first line** is KOLONİ's own: `CHECKS: green`, `CHECKS: red` or `CHECKS: not
   complete`, whatever the tests printed. The Checked lines and where the work stands in git ("At
   commit 3c4d5e6 on main; not committed: a.py.") follow fenced, as data - a test's summary or a
@@ -1070,10 +1070,7 @@ own look first where it judges it so.
   end checks again and sends the work back as ever.
 - **How long:** each test command to its own limit - not the 2 minutes a turn you watch waits at
   its end, and no whole suite goes on after the answer.
-- **How often:** each call runs a pass, at most **Fix rounds** + 1 times a turn - 3 at 2 rounds;
-  under **Until it passes** (the default) its ceiling of 20 rounds + 1, so 21. Asked again after
-  that, it runs nothing and answers `CHECKS: not complete`, saying "KOLONİ ran its checks 3 times
-  this turn, the most it runs on asking" - the turn's end checks the work.
+- **How often:** each call runs a real pass; what bounds them is the answer's own limits.
 - **One at a time:** a second call while one runs is refused, and so is one while Ready for you's
   own checks or its card are open; Ready for you does not start in the middle of one.
 - **Who has it:** the Orchestrator at its own work in a project - an API model's, and a CLI's

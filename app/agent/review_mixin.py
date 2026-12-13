@@ -892,9 +892,8 @@ class ReviewMixin:
 
     def _mark_read_only(self: "AgentRunner", call_id: str, agent_id: str) -> None:
         """The agent of a spawn (`call_id`): where it is KOLONİ's Reviewer, each of its calls is
-        held to reading (`_review_refuses`) and no team's tools are offered it; where it is a fixer
-        KOLONİ opened in a turn whose recipe's copy holds the work, it joins that copy
-        Nothing for any other spawn."""
+        held to reading (`_review_refuses`) and no team's tools are offered it. Nothing for any
+        other spawn."""
         if call_id in self._read_only_calls:
             self._read_only_agents.add(agent_id)
 

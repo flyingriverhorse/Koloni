@@ -19,7 +19,7 @@ export const AFTER_CHANGE_WHY =
 /** The Fix rounds one may choose (k-canli-016: up to 10, the user's). */
 export const FIX_ROUNDS = Array.from({ length: 10 }, (_, n) => n + 1)
 export const FIX_ROUNDS_NOTE =
-  'For a recipe’s turn and an approved plan’s work - a chat you start runs none: how often its failing tests or the Reviewer’s blocking findings go back to the Orchestrator: until it passes (the default) - while each round makes progress, at most 20 times and within the turn’s token limit -, or 1 to 10 times; then you decide (Fix it).'
+  'For a recipe’s turn - a chat you start and an approved plan’s work run none: how often its failing tests or the Reviewer’s blocking findings go back to the Orchestrator: until it passes (the default) - while each round makes progress, at most 20 times and within the turn’s token limit -, or 1 to 10 times; then you decide (Fix it).'
 /** k-canli-016 (the user's): the choice that goes on while each round makes progress - the project's null. */
 export const UNTIL = 'Until it passes'
 /** 0162: 89m's switch turned off is Nothing - said, never silently. */

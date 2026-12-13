@@ -110,7 +110,7 @@ test('After a change saves after_change', async () => {
   ).toEqual(['Test and review', 'Tests only', 'Nothing'])
   // (One line, live: what it runs now, when the Reviewer reads, the Fix rounds.)
   expect(box).toHaveAccessibleDescription(
-    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s or a plan’s turn, a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). In a recipe’s or a plan’s turn failing work goes back up to 2 times.',
+    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s turn, a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). In a recipe’s turn failing work goes back up to 2 times.',
   )
   await userEvent.selectOptions(box, 'tests')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -570,7 +570,7 @@ test('k-canli-016: Fix rounds Until it passes - Settings’ null - is chosen and
   expect(screen.getByLabelText('Fix rounds')).toHaveValue('until')
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     expect.stringMatching(
-      /In a recipe’s or a plan’s turn failing work goes back until it passes, while each round makes progress\.$/,
+      /In a recipe’s turn failing work goes back until it passes, while each round makes progress\.$/,
     ),
   )
   unmount()

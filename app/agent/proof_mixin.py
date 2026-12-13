@@ -655,7 +655,7 @@ class ProofMixin:
                 one["before"] = True
         held.left_failing = list(failed)  # (the pass's own failures)
         if not failed:
-            return await self._after_pass(ctx, held, runs)  # (green state, a bug fix)
+            return await self._after_pass(ctx, held, runs)  # (the green state)
         if held.halted == LEFT_ALONE:  # (no round - nor run_checks' "fix what fails")
             return self._left_alone_told(ctx) if held.asked_call else None
         if not self._round_left(

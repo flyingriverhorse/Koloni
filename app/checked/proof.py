@@ -1388,8 +1388,7 @@ def changed_since(
     # (Not KOLONİ's own test runs - another suite of the same turn, say: they change nothing the
     # tests read, and a standing file they write is put back as they end. Nor its read-only looks
     # - the Reviewer's (a read, or the approved test command), and an old turn's fix ladder's
-    # diagnosis (gone in 0.1.14).
-    # Its fixer, though KOLONİ opened it, writes: its commands count.)
+    # diagnosis (gone in 0.1.14).)
     proofs = ledger.calls_named(PROOF_CALL)
     reads = select(ToolCall.id).where(
         or_(
