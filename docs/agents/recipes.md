@@ -173,7 +173,7 @@ branch that holds a file named as a secret is yours alone: only your **Merge** o
 You can always merge or discard the card yourself on [Ready for you](../use/ready.md). Nothing is
 pushed. After its run the Orchestrator runs the main check, `run_checks`.
 
-A recipe drawn to end **Ask me, then in** says so to the Orchestrator in words - "the user's recipe
+A recipe drawn to end **Ask me, then in** - as most ready recipes are - says so to the Orchestrator in words - "the user's recipe
 ends with 'Ask me, then in': ask them before you take its work in" - and the card waits; KOLONİ does not
 lock `take_in` for it. **Tell me what was found** ends the same way: the lead reports, the card waits
 where a step changed a file.

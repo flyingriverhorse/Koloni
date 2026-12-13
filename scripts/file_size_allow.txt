@@ -32,5 +32,4 @@
 1689 tests/test_native_agent.py
 1603 tests/test_places.py
 2006 tests/test_proof_style.py
-1999 tests/test_recipe_run_scenarios.py
 1538 tests/test_take_in.py

@@ -18,8 +18,6 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
-    answer,
-    asked,
     by_call,
     checked,
     own_test,
@@ -421,7 +419,6 @@ def test_a_tester_report_that_is_no_pass_runs_the_debugger(
         }
     )
     cid, run_id = quality_run(client, project_dir)
-    answer(client, asked(until(client, cid, asked)), "Take in")  # (B-178: the fix's)
     snap = wait_run(client, cid, run_id)
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)
     assert opened(snap) == ["Tester", "Debugger", "Tester", *REVIEWERS]

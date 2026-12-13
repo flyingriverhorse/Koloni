@@ -22,11 +22,12 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 **A recipe's work is its lead's branch; "Ready for you" no longer asks for recipes.** A recipe's team
 now works on its lead's git branch, and at its end the work waits on that lead's card, like any agent's
-branch: the Orchestrator takes it in with `take_in` - at every level, Full auto or not - or you merge it.
-The **Teams' work is ready** card, its **Fix the findings** and **Ask for changes**, the "earlier turn's
-work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone. To be asked before a
-recipe's work goes in, say so in your message, or draw its end **Ask me, then in**: the Orchestrator is
-told to ask you, and the card waits ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+branch: the Orchestrator takes it in with `take_in`, or you merge it. Most ready recipes end **Ask me,
+then in**: for those the Orchestrator is told, in words, to ask you before it takes the work in, at every
+level (no lock: its card waits); a recipe ending **Tell me what was found** has no such line. The
+**Teams' work is ready** card, its **Fix the findings** and **Ask for changes**, the "earlier turn's
+work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
+([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 - A recipe left waiting at **Ready for you** in 0.1.14 still shows, answered or not, but its card only
   tells: its row reads "ready" and offers nothing. Its work stays where that turn kept it - a kept copy

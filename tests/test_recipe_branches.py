@@ -19,7 +19,7 @@ from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_evolve_scenarios import started
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, made, manual, row
+from tests.test_recipe_run_scenarios import READY, asked, by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
@@ -625,11 +625,6 @@ def test_a_branch_stopped_on_purpose_is_no_failure_and_is_not_opened_again(
         ),
     )
     slow.release()
-    answer(
-        client,
-        asked(until(client, cid, over)),
-        "Take in",
-    )
     snap = wait_run(client, cid, run_id)
     stopped = by_call(snap)[2][1]  # (after the Orchestrator's opening of the lead)
     assert stopped.startswith(

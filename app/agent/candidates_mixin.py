@@ -404,8 +404,8 @@ class CandidatesMixin:
         if child.agent_id not in self._candidates or child.agent_id in self._copies:
             return None  # (made already: it goes on, as moved to another model)
         opener = self._ctxs.get(child.parent_id or "")
-        # (The Orchestrator running a row itself - the suite's old way - keeps a copy of its own.)
-        owner = opener and (self._copy_owner(opener) if opener.depth else opener.agent_id)
+        # (None where the Orchestrator runs the row itself - the suite's old way, T1b's: refused.)
+        owner = self._copy_owner(opener) if opener is not None else None
         if owner and owner in self._ctxs:
             self._recipe_copy[child.run_id] = owner
             await self._working_copy(self._ctxs[owner], owner)

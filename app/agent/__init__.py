@@ -1344,8 +1344,9 @@ class AgentRunner(
         # The turns a chat team's recipe started in (`_in_a_recipe`).
         self._recipe_turns: set[str] = set()
         # run id -> the team lead whose worktree a recipe's Candidates step is seeded from and
-        # brought into (`CandidatesMixin._candidate_copy`). shortcut: T4's holdout, one a turn - two
-        # teams' Candidates steps of one turn share the first's; key it by the lead in T4.
+        # brought into (`CandidatesMixin._candidate_copy`). shortcut: T4's holdout, one a turn - set
+        # as each candidate starts, so two teams' Candidates steps at once in one turn share the
+        # latest one's lead; key it by the lead in T4.
         self._recipe_copy: dict[str, str] = {}
         # The agents opened for a step of a recipe, or to run one (a team's lead).
         self._in_recipe: set[str] = set()
@@ -7413,6 +7414,8 @@ class AgentRunner(
         if ctx.depth:
             return
         self._apart(ctx.cid, ctx.run_id, apart)
+        if not self._in_a_recipe(ctx):
+            return
         # A step's agent the end cut - "Tester never ran" - is said beside the why.
         with self._factory() as session:
             agents = {

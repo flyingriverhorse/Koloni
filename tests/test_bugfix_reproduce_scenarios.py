@@ -157,13 +157,11 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
         ("end", "next", 0),
     ], state
     answer(client, card, "Go on")
-    snap = until(client, cid, over)
-    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
-    # (At its end the user still hears no bug was shown.)
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-    assert "Take in" in asked(snap)["options"], asked(snap)
     snap = wait_run(client, cid, run_id)
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
+    # (At its end the user still hears no bug was shown - the row's why; T2: no Take in card.)
+    assert (row(snap)["status"], row(snap)["why"]) == ("done", NOT_SHOWN), row(snap)
+    assert strip(row(snap)) == ALL_DONE, row(snap)
 
 
 def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, project_dir):
