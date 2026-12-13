@@ -43,6 +43,8 @@ from app.agent.take_in_texts import (
     MARKED,
     MERGED,
     MOVED_HOLDS,
+    NAMED_CARD,
+    NAMED_THEIRS,
     NAMES_MORE,
     NEEDS_WHY,
     NO_FILE,
@@ -69,9 +71,10 @@ from app.agent.words import AGENT_TERMINAL, OPEN, SECRET_IN_COPY, SECRET_NOT_SHO
 from app.checked import proof_before
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.shapes.serialize import merge_out, message_out
+from app.teams.roles import can_change_things
+from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
-from app.workspace import copies
-from app.workspace.claims import Key
+from app.workspace import copies, secret_in_branch
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -86,6 +89,21 @@ WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked
 NOT_HERE = ("_away_jobs", "_todo_turns")
 
 
+# Where git holds no branch for an agent the Orchestrator opens, it works in the project itself (the
+# owner, 12 Dec 2026: as their own Claude Code session does in such a folder) - the Orchestrator is
+# told the fact with its report (`_no_place_told`), no more: what to make of it is its judgement.
+NO_PLACE_WHY = {
+    "too_big": "the project is too big for a branch of its own",
+    "failed": "making its branch failed",
+}
+NO_PLACE_TOLD = (
+    "No git branch here ({why}): {name} works in the project itself - its changes are in the "
+    "project as it writes them, nothing waits on a card."
+)
+# On an on_branch the Orchestrator names where the turn began with git holding none.
+NO_BRANCH_ASK = "leave on_branch out"
+
+
 class TakeInMixin:
     """The Orchestrator's take_in, of `AgentRunner`."""
 
@@ -93,13 +111,15 @@ class TakeInMixin:
         """`_lead_tools_init`'s part for take_in."""
         # Whether each turn's Orchestrator takes work in (`_takes_in`), decided once a turn.
         self._take_in_turns: dict[str, bool] = {}
+        # The agents the Orchestrator opened on a branch (`_branch_unasked`); and, of them, why git
+        # holds none for one (`_branch_refused`): it works in the project itself - or what its
+        # opener is told of one that went on on a new branch.
+        self._branch_only: set[str] = set()
+        self._no_place: dict[str, str] = {}
+        self._new_branch: dict[str, str] = {}
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
-        # (agent, file) -> the card its change to the file waits on, its turn and folder
-        # (`_hold_for_card`); and the agents whose card is being made.
-        self._card_of: dict[tuple[str, Key], tuple[str, str, str]] = {}
-        self._card_keeping: set[str] = set()
 
     def _held_before(
         self: "AgentRunner", branch: str, project_id: str
@@ -139,8 +159,8 @@ class TakeInMixin:
             return None
         if unasked:
             return why
-        if state.get("gone_shown"):
-            return None
+        if state.get("gone_shown") or not (state.get("held") or state.get("secrets")):
+            return None  # (named commits: said on the card before the Merge - `NAMED_CARD`)
         state["gone_shown"] = True
         held = state.get("held") or {}
         return HELD_CARD.format(n=len(held)) if held else SECRET_CARD
@@ -149,8 +169,6 @@ class TakeInMixin:
         """`_lead_tools_forget`'s part: the turn is over."""
         for one in (self._take_in_turns, self._take_in_locks, self._waiting_lists):
             one.pop(run_id, None)
-        for one in [one for one, at in self._card_of.items() if at[1] == run_id]:
-            del self._card_of[one]  # (the turn's end let its files go: `_forget_turn`)
 
     def _takes_in(self: "AgentRunner", run_id: str) -> bool:
         """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list): a
@@ -168,6 +186,67 @@ class TakeInMixin:
                 held = head is not None and head.by_user
         self._take_in_turns[run_id] = held
         return held
+
+    def _gets_branch(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
+        6): one that may change things, opened by the Orchestrator of a turn that takes work in
+        itself (`_takes_in`: a plain chat answer of the user's or a woken one) - not a candidate's,
+        a recipe's, a job's or a story's turn's nor Fix it's (each still has a copy of its kind),
+        nor a CLI that works in the project itself (`only_in_project`: waited for)."""
+        return (
+            ctx.depth == 1
+            # shortcut: a part's agent keeps its part's copy; S2c starts it in its part of one.
+            and not ctx.part
+            and can_change_things(ctx.tools)
+            and not only_in_project(ctx.model, ctx.tools)
+            and ctx.agent_id not in self._candidates
+            and ctx.agent_id not in self._in_recipe
+            and not any(
+                ctx.run_id in held for held in (self._recipe_copy, self._away_jobs, self._resumed)
+            )
+            and self._takes_in(ctx.run_id)
+            and self._opened_by_lead(ctx)  # (not KOLONİ's own fix ladder's: 0.1.13's way in)
+        )
+
+    def _git_holds(self: "AgentRunner", run_id: str) -> bool:
+        """Whether git could hold a branch as the turn began (`_git_start`): a repository's top
+        folder with a commit, on a branch."""
+        seen = self._git_at.get(run_id)
+        return bool(seen and seen["branch"] and seen["head"])
+
+    def _branch_unasked(self: "AgentRunner", ctx: Ctx, named: str | None = None) -> None:
+        """An agent the Orchestrator opens on a branch: the one it `named`, else its role and 6
+        characters of its id (`koloni/coder-3f2a91`), made with its first change (`_make_copy`)
+        - never a plain copy (`_branch_only`)."""
+        self._on_branch[ctx.agent_id] = named or own_branch(ctx.name or ctx.role, ctx.agent_id)
+        self._branch_only.add(ctx.agent_id)
+
+    def _goes_on_branch(self: "AgentRunner", target: Ctx, earlier: str) -> None:
+        """An agent told to go on (`_branch_again`): on its branch again, or its waiting one's
+        worktree - and, one the Orchestrator opens with none of those, on a new branch, as any it
+        opens (`_branch_unasked`): never a plain copy."""
+        self._branch_only.discard(target.agent_id)  # (a holdout's go-on: its copy, as before)
+        self._branch_again(target, earlier)
+        if target.agent_id not in self._copies and self._gets_branch(target):
+            self._branch_unasked(target, self._on_branch.get(target.agent_id))
+
+    def _no_place_told(self: "AgentRunner", ctx: Ctx, owner: Ctx | None) -> str:
+        """What its opener is told besides its report of an agent the Orchestrator opened that
+        worked in the project itself, git holding no branch for it, or went on on a new branch
+        (`_branch_refused`); "" for any other."""
+        if owner is None or owner.agent_id != ctx.agent_id:
+            return ""
+        if moved := self._new_branch.pop(owner.agent_id, None):
+            return moved
+        if owner.agent_id not in self._branch_only:
+            return ""
+        with self._factory() as session:  # (why its copy is none, as its record says)
+            agent = session.get(Agent, owner.agent_id)
+            state = str(((agent.copy if agent else None) or {}).get("state") or "")
+        if state not in ("no_branch", *NO_PLACE_WHY):
+            return ""
+        why = self._no_place.get(owner.agent_id) or NO_PLACE_WHY.get(state, state)
+        return NO_PLACE_TOLD.format(name=ctx.name, why=why)
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
@@ -224,11 +303,8 @@ class TakeInMixin:
         # (A branch's agent that went on from its card ends on a card again, finished or not: its
         # held files and its worktree stay - `_waiting_back`.)
         # (and one that outlived its answer, stopped: nobody else would show its branch)
-        if copy.branch and (
-            status == "completed"
-            or owner.agent_id in self._given_back
-            or self._lives_on(owner.agent_id)
-        ):
+        # (and one stopped with its answer, or ended by an error: its work on its card all the same)
+        if copy.branch:
             return await self._branch_waits(owner, copy, ended, status == "completed")
         if status != "completed" or copy.branch:
             return None
@@ -275,8 +351,6 @@ class TakeInMixin:
         for a reason the kept card does not show: a part copy's root file); its facts. `branch`:
         a branch's files as its card shows them, and the card's branch (`_branch_waits`) - the
         commit it is at goes on its agent's record too, for a go-on (`_branch_again`)."""
-        if branch is None:  # (its files stay held while it waits: `_hold_for_card`)
-            self._card_keeping.add(owner.agent_id)
         self._keep_live(owner.agent_id, copy, WAITS_KEPT, branch and branch[0], check)
         with self._factory() as session:
             merge = session.scalar(
@@ -285,19 +359,15 @@ class TakeInMixin:
                 )
             )
             if merge is None:  # (nothing kept: nothing changed after all)
-                if owner.agent_id in self._card_keeping:
-                    self._hold_for_card(owner, None, [])
                 return ""
             merge.taken = {"waits": True, "why": why}
             merge.branch = branch[1] if branch else merge.branch
             session.commit()
-            run_id, payload, merge_id = merge.run_id, merge_out(merge), merge.id
+            run_id, payload = merge.run_id, merge_out(merge)
             files, check = list(merge.files), merge.check
             named = f"{owner.name} #{merge.id[:HANDLE_LEN]}"
             record = session.get_one(Agent, owner.agent_id).copy or {}
         self.bus.emit(owner.cid, run_id, "merge.updated", payload)
-        if owner.agent_id in self._card_keeping:  # (each file it offers held for it)
-            self._hold_for_card(owner, merge_id, files)
         if branch:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
         may = take_in_gates.clause(self._take_in_level(owner), True, waiting.tests_of(check), why)
@@ -373,9 +443,10 @@ class TakeInMixin:
         if copy.start is None:
             return None
         ask_way = way is None and await asyncio.to_thread(git.github_remote, copy.project)
+        # (gh asks GitHub: never as KOLONİ closes - a click asks again, `_pr_now`)
         pr_off = (
             (await asyncio.to_thread(git.pr_ready, copy.project))[1]
-            if ask_way or way == "pull_request"
+            if (ask_way or way == "pull_request") and not self._closing
             else None
         )
         first = self._first_line(owner, copy)
@@ -385,10 +456,17 @@ class TakeInMixin:
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))  # (never lowered)
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
-        held = {path: carried.get(waiting.held_key(path), why) for path, why in held.items()}
         look = await self._branch_look(copy)
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
+        # (Named as a secret in its agent's own commits: the card says so - not held back, which
+        # would refuse the user's Merge too.)
+        named = _named_in(look["files"])
+        held = {
+            path: carried.get(waiting.held_key(path), why)
+            for path, why in held.items()
+            if not held_name(path, named)
+        }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
         # nothing is removed that was not looked at.)
@@ -405,7 +483,7 @@ class TakeInMixin:
         state = {
             **{key: look[key] for key in ("name", "conflicts", "dirty", "tip")},
             "into": copy.start[0],
-            "note": holds or marks or blocked or noted,
+            "note": _named_first(named, holds or marks or blocked or noted),
             "start": list(copy.start),
             "snapshot": copy.snapshot_sha,
             "line": first,
@@ -417,6 +495,7 @@ class TakeInMixin:
             # held at every later look of this card, whatever the branch holds then.)
             "held": {**carried, **{waiting.held_key(path): why for path, why in held.items()}},
             "secrets": secrets,
+            "named": named,
             **said_too,
         }
         # (A card that held anything back is the user's: never take_in's - `_gone_said`.)
@@ -494,6 +573,7 @@ class TakeInMixin:
                 raise git.Refused(look["note"] or NOT_ALONE)
             files = await asyncio.to_thread(_branch_files, copy, look, level, held)
             back = _held_back(files, kept)
+            state["named"] = _named_in(look["files"])
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
                 copy, look, files, project_id
             )
@@ -677,6 +757,7 @@ class TakeInMixin:
     ) -> None:
         """A waiting branch's card, not merged, as the branch is now (`_merge_waiting`): its files,
         what it says, and - its tip moved - its check marked of an earlier state."""
+        state["note"] = _named_first(state.get("named") or [], state.get("note"))
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             merge.branch = state
@@ -1168,11 +1249,35 @@ def _merge_line(ctx: Ctx, copy: copies.Copy, state: dict) -> str:
     return f"Merge {copy.branch}: {line}"
 
 
+def own_branch(name: str, agent_id: str) -> str:
+    """An agent's own branch's short name: its role's, cut so that 6 characters of its id always
+    end it (`koloni/coder-3f2a91`) - a long role's name would lose them to git's 40 characters."""
+    return git.branch_name(f"{name[: git.BRANCH_CHARS - 7]} {agent_id[:6]}")
+
+
 def _users_why(state: dict) -> str | None:
     """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
     if held := state.get("held") or {}:
         return HELD_THEIRS.format(n=len(held))
+    if named := state.get("named"):
+        return NAMED_THEIRS.format(files=waiting.paths_said(named))
     return SECRET_THEIRS if state.get("secrets") else None
+
+
+def _named_in(files: dict[str, str]) -> list[str]:
+    """What a branch's own commits hold that is named as a secret (`secret_in_branch`), by path,
+    from its diff against its base (`look["files"]`: path -> git's letter) - its deletion is no
+    such file. Names only: no value is read."""
+    return sorted(path for path, one in files.items() if one != "D" and secret_in_branch(path))
+
+
+def _named_first(named: list[str], note: str | None) -> str | None:
+    """A card's note with its word on `_named_in` first, whatever else it says (a card that
+    holds a file named as a secret always says so, before the user's Merge)."""
+    first = NAMED_CARD.format(files=waiting.paths_said(named)) if named else ""
+    if not first or (note or "").startswith(first):
+        return note or first or None
+    return f"{first} {note}" if note else first
 
 
 def _red(tests: str, why: str | None, although: str | None, state: dict) -> dict:

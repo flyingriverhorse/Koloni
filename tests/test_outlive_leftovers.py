@@ -13,7 +13,7 @@ from tests.test_background_spawn import ORIGIN, bg
 from tests.test_branches import repo  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_outlive_scenarios import coder_of, gone
+from tests.test_outlive_scenarios import a_repository, coder_of, gone  # noqa: F401
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
 
@@ -46,6 +46,8 @@ def test_a_no_copy_write_as_the_answer_ends_is_stopped_with_its_reason(
 
     monkeypatch.setattr(AgentRunner, "_made_copy", too_big)
     monkeypatch.setattr(AgentRunner, "_git_after", slow_after)
+    # (a plain copy's agent, made at its first write: one on a branch has its place first)
+    monkeypatch.setattr(AgentRunner, "_gets_branch", lambda self, ctx: False)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     wait_run(client, cid, run_id)  # (completed on record; its end still under way)
@@ -54,7 +56,7 @@ def test_a_no_copy_write_as_the_answer_ends_is_stopped_with_its_reason(
     snap = until(client, cid, lambda s: statuses(s)["Coder"] not in ("running", "waiting"))
     assert not (project_dir / "leak.txt").exists()
     assert statuses(snap)["Coder"] == "failed"
-    assert "its own copy could not be made" in (coder_of(snap)["error"] or ""), coder_of(snap)
+    assert "it got no copy or branch of its own" in (coder_of(snap)["error"] or ""), coder_of(snap)
     gone(client, run_id)
 
 

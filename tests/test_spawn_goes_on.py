@@ -9,6 +9,7 @@ from app.agent import take_in_gates
 from app.toolbox.tools_at_work import SPAWN_GOES_ON, SPAWN_WAIT_PROPERTY
 from tests.conftest import Gate
 from tests.test_chat_flow import text
+from tests.test_outlive_scenarios import a_repository  # noqa: F401  (each agent's branch)
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
 from tests.test_wake_scenarios import settled, woken_runs

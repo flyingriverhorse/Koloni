@@ -68,8 +68,9 @@ LEFT_OUT = (
     "be read to look for one, or is named as one. It stays in the job's worktree only; the rest "
     "of the work is on the branch."
 )
-# Why one named as a secret is not committed (`_named_out`).
+# Why one named as a secret is not committed (`_named_out`): a job's, any other agent's branch.
 NAMED_IN_COPY = "named as a secret: written in the job's worktree only, not committed"
+NAMED_HELD = "named as a secret: written in its worktree only, not committed"
 # (a branch of that name made on origin between its look and the push - git's own words name
 # this machine's folders)
 ON_ORIGIN = "origin already has a branch named {name}: nothing was pushed"
@@ -312,15 +313,14 @@ class AwayBranchMixin:
     def _named_out(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, changed: list[str]
     ) -> dict[str, str]:
-        """What a job's commit on its branch leaves out for its name alone, since its push goes
-        to origin: a file there named as a secret (`workspace.secret_in_branch`: .env.sample,
-        api_keys.json), by path, with why. Its deletion goes in. Nothing in another turn: a
-        team's or a story's branch commits them, since its merge stays on this machine and its
-        pull request asks first (`workspace.secret_in_push`, `PR_NAMED_SECRET`)."""
-        if ctx.run_id not in self._away_jobs:
-            return {}
+        """What KOLONİ's commit on an agent's branch leaves out for its name alone: a file there
+        named as a secret (`workspace.secret_in_branch`: .env, id_rsa, .env.sample,
+        api_keys.json), by path, with why - a job's, whose push goes to origin, and every other
+        agent's (the second review of 0.1.14: its merge put a new .env into `git log -p main`).
+        Its deletion goes in. One the agent committed itself is its branch's (`_named_in`)."""
+        why = NAMED_IN_COPY if ctx.run_id in self._away_jobs else NAMED_HELD
         return {
-            path: NAMED_IN_COPY
+            path: why
             for path in changed
             if secret_in_branch(path) and (place := copy.here(path)) and place.is_file()
         }

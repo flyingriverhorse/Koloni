@@ -20,6 +20,7 @@ from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_native_agent import start
+from tests.test_outlive_scenarios import a_repository  # noqa: F401  (each agent's branch)
 from tests.test_parallel import statuses, until
 from tests.test_spawn import role_id
 from tests.test_wake_scenarios import settled, woken_one, woken_runs

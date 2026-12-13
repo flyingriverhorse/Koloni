@@ -271,7 +271,7 @@ from app.agent.summary import _summarised as _summarised
 from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
-from app.agent.take_in_mixin import held_name, paths_said, waiting_branch
+from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -738,14 +738,14 @@ NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then 
 IN_A_COPY = (
     "From here on you work in {whose}: your file tools and commands run there, agents "
     "outside it do not see what you change, and {taken}. {git} "
-    "The copy is your working folder, in the project's place: your report names files by "
+    "It is your working folder, in the project's place: your report names files by "
     "their paths relative to it. {alongside} {folders}"
 )  # (the project's path named here too: agents asked which folder was the real one)
 # What agents side by side leave alone (`commands.copy_reason` asks the rest).
 ALONGSIDE = (
-    "Other agents may work at the same time, each in a copy of its own. Change only the files "
-    "your task needs. Write, move or delete nothing outside your copy: another agent's copy, the "
-    "project folder, another agent's worktree or branch is not yours - say in your report what "
+    "Other agents may work at the same time, each in a folder of its own. Change only the files "
+    "your task needs. Write, move or delete nothing outside your folder: another agent's folder, "
+    "the project folder, another agent's worktree or branch is not yours - say in your report what "
     "should go. Stop only processes you started; never kill programs by name (taskkill /IM, "
     "pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this "
     "machine. A server or test you start listens on a free port, never a fixed one."
@@ -755,7 +755,7 @@ ALONGSIDE = (
 # Docker, where the worktree's `.git` names a folder of this machine's, not the container's.
 NO_GIT = "git does not work in the copy."
 GIT_ON_BRANCH = (
-    "The copy is a git worktree on its own branch {branch}: git status, diff, log, show, add and "
+    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
     "commit work there with a few plain options, and your commits go onto {branch}. Any other "
     "option, and what reaches the user's own repository - switching branches, stashing, reset, "
     "merge, push, config - is asked about every time."
@@ -785,10 +785,9 @@ NOT_LINKED_IN = (
 # A copy of what git tracks (`copies.make`): what it ignores, by its top names (`Copy.left`) -
 # with how it is reached where the agent has KOLONİ's read tools (`_reads_left_out`), else not.
 GIT_IGNORED_OUT = (
-    " The project is too big to copy whole: some files git ignores are not in this copy "
-    "({names}). {reach} A test or a command run in the copy does not find them, and a new file "
-    "git ignores is not taken into the project: say in your report what would have to be run "
-    "in the project itself."
+    " Some files git ignores are not in your folder ({names}). {reach} A test or a command run "
+    "here does not find them, and a new file git ignores is not taken into the project: say in "
+    "your report what would have to be run in the project itself."
 )
 GIT_IGNORED_READ = (
     "Read them in the project by their full paths, under {project}, with "
@@ -809,6 +808,7 @@ CHECK_WITHOUT_PARTS = (
 )
 MOST_LEFT = 5
 TAKEN_LATER = "the changes are taken into the project when {when} work is over"
+BRANCH_WAITS = "the changes are committed on {branch} and wait on a card until they are taken in"
 # In a turn's recipe.
 IN_A_RECIPE = (
     "the changes are taken into the project when the user says so, at the recipe's "
@@ -1733,7 +1733,6 @@ class AgentRunner(
             if stopped:
                 status = "interrupted" if self._closing else "cancelled"
             status, error = await self._lead_taken(run_id, cid, t, ctx, status, error)
-            self._story_closed(run_id)
             await self._lead_after(run_id, cid, t, ctx, status, error)
         except Exception as exc:
             # Even the record keeping failed. Close the run as best we can so the
@@ -2036,9 +2035,10 @@ class AgentRunner(
     def _works_in(self, ctx: Ctx) -> str | None:
         """The owner of the copy this agent's file tools and commands work in: `_copy_owner`'s -
         and, in a recipe's turn, for the Orchestrator the recipe's (else it reads the project and
-        takes the Coder's work for not done, and its commands import the project's files, not the
-        ones it read). What it writes there waits for the user's Take in."""
-        return self._copy_owner(ctx) or (None if ctx.depth else self._recipe_copy.get(ctx.run_id))
+        takes the Coder's work for not done). None for one in the project itself, git holding no
+        branch for it (`_branch_refused`): it is asked as the Orchestrator's own action is."""
+        owner = self._copy_owner(ctx) or (None if ctx.depth else self._recipe_copy.get(ctx.run_id))
+        return None if owner in self._branch_only and self._copies.get(owner, 0) is None else owner
 
     def _copy_of(self, ctx: Ctx) -> copies.Copy | None:
         """The working copy of this agent's line (`_copy_owner`); None where it has none - the
@@ -2124,18 +2124,16 @@ class AgentRunner(
                         made.not_taken = tuple(left.get("not_taken") or ())
                     return made
                 except git.Refused as exc:
-                    self._no_branch[owner] = str(exc)
+                    return self._branch_refused(ctx, owner, name, (linked, part), left, str(exc))
             return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked, part)
 
         return make
 
     def _no_branch_here(self, ctx: Ctx) -> str | None:
-        """Why this agent may not open one on a git branch of its own (spawn_agent's `on_branch`);
-        None where it may - the Orchestrator of a turn not on a branch already, in a git
-        repository's top folder with a commit, on a branch as the turn began (`_git_start`).
-        shortcut: not in a recipe (nor for a lead that starts one: `_spawn_one`) or a
-        job while the user is away - each has a copy of its own kind; give them branches if teams
-        there need them."""
+        """Why this agent may not name the git branch one works on (spawn_agent's `on_branch`);
+        None where it may - the Orchestrator of a turn not on a branch already, where git holds one
+        (`_git_holds`). shortcut: not in a recipe (nor for a lead that starts one: `_spawn_one`) or
+        a job while the user is away - each has a copy of its own kind."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
         if ctx.run_id in self._away_jobs:
@@ -2144,13 +2142,10 @@ class AgentRunner(
             return BRANCH_NOT_IN_RECIPE
         seen = self._git_at.get(ctx.run_id)
         if seen is None:
-            return (
-                "the project is not the top folder of a git repository: leave on_branch out, "
-                "and the agent works in a copy"
-            )
+            return f"the project is not the top folder of a git repository: {NO_BRANCH_ASK}"
         if not seen["branch"]:
-            return "HEAD is detached (on no branch): leave on_branch out, or ask the user"
-        return None if seen["head"] else "the project has no commit yet: leave on_branch out"
+            return f"HEAD is detached (on no branch): {NO_BRANCH_ASK}"
+        return None if seen["head"] else f"the project has no commit yet: {NO_BRANCH_ASK}"
 
     def _branch_again(self, target: Ctx, earlier: str) -> None:
         """An agent told to go on - itself (`_reply_turn`), or one reopened from an
@@ -2226,18 +2221,17 @@ class AgentRunner(
             if made is not None
             else {}
         )
-        # And the branch it was made on, for its Take in card.
-        # shortcut: the branch as the turn began (`_git_start`); an agent's own switch
-        # earlier in the turn is not seen. Read it here if that misleads.
+        # And the branch it was made on, for its Take in card. shortcut: the branch as the turn
+        # began (`_git_start`); an agent's own switch earlier in it is not seen.
         if made is not None and (seen := self._git_at.get(ctx.run_id)):
             where["branch"] = seen["branch"] or None
         if made is not None and made.branch:  # (the git map names its team)
-            # (And where it was first made from, and - opened again - the commit it
-            # stopped on: what a go-on holds it to, `_branch_again`.)
+            # (And where it was made from, and - opened again - where it stopped: `_branch_again`.)
             where["on_branch"], where["start"] = made.branch, made.start
             # (The snapshot of the user's folder it began from, or why from a commit.)
             where["snapshot"], where["from_head"] = made.snapshot_sha, made.from_head
             where["not_taken"] = list(made.not_taken)
+            where["new_branch"] = self._new_branch.get(owner)
             if left:
                 where["tip"] = left["tip"] or left["start"][1]
             # (git's config as its work begins, if no watch took it yet: a pull
@@ -2313,10 +2307,10 @@ class AgentRunner(
         self, ctx: Ctx, owner: str, name: str, left: dict | None
     ) -> tuple[copies.Copy | None, str]:
         """`_working_copy`'s copy, made in a thread (`_make_copy`), and its state: "own", or none
-        and why - "too_big", "failed". Stopped meanwhile: it is not left behind, nor its branch
-        where it was a new one. A branch's is made by the one way in (`_way_in`) - its
-        snapshot of the user's folder never beside a Take in's writes - held until its thread is
-        over (the snapshot within `git.SNAPSHOT_SECONDS`, the worktree checked out within
+        and why - "too_big", "no_branch", "failed". Stopped meanwhile: neither it nor its new
+        branch is left behind. A branch's is made by the one way in (`_way_in`) - its snapshot of
+        the user's folder never beside a Take in's writes - held until its thread is over (the
+        snapshot within `git.SNAPSHOT_SECONDS`, the worktree checked out within
         `git.COMMIT_SECONDS`), a Stop meanwhile too - a second Stop as well: what is not left
         behind is cleared before the way in is free."""
         again = left is not None
@@ -2346,6 +2340,8 @@ class AgentRunner(
                 raise
             except copies.TooBig:
                 return None, "too_big"
+            except git.Refused:  # (no branch for one the Orchestrator opened: `_branch_refused`)
+                return None, "no_branch"
             except Exception:
                 # Whatever kept the copy from being made (a file of the project's that cannot be
                 # read): the agent works in the project, as it does where that is too big - and
@@ -2413,7 +2409,6 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
-            self._card_back(kept_id)  # (its files its own again, as at work)
             self._bring_up(owner, copy, update)  # (its branch's clash: brought up to date)
             return copy
         if paths:
@@ -2434,8 +2429,8 @@ class AgentRunner(
         if ctx.agent_id in self._told_copy:
             return ""
         self._told_copy.add(ctx.agent_id)
-        name = self._name_of(owner)
-        mine = owner == ctx.agent_id
+        name, mine, copy = self._name_of(owner), owner == ctx.agent_id, self._copies.get(owner)
+        held = copy and copy.branch and self._held_for_lead(self._ctxs.get(owner, ctx), copy)
         taken = (
             IN_A_JOB
             if ctx.run_id in self._away_jobs
@@ -2443,12 +2438,13 @@ class AgentRunner(
             if owner in self._candidates
             else IN_A_RECIPE
             if owner == self._recipe_copy.get(ctx.run_id)
+            else BRANCH_WAITS.format(branch=copy and copy.branch)
+            if held
             else TAKEN_LATER.format(when="your" if mine else f"{name}'s")
         )
         # shortcut: by the model of the agent it was made for, as when it was made; put
         # it on the copy if an agent is ever seen to change provider with a copy in hand.
         linked = owner not in self._ctxs or _links_in_copy(self._ctxs[owner].model)
-        copy = self._copies.get(owner)
         said_of_git = NO_GIT
         if copy is not None and copy.branch:
             with self._factory() as session:
@@ -2458,9 +2454,10 @@ class AgentRunner(
         return (
             "\n\n"
             + IN_A_COPY.format(
-                whose="a copy of the project of your own"
-                if mine
-                else f"{name}'s copy of the project",
+                whose=(
+                    ("a copy of the project of your own", f"{name}'s copy of the project"),
+                    ("your own branch's worktree", f"{name}'s branch's worktree"),
+                )[bool(copy and copy.branch)][not mine],
                 taken=taken,
                 git=said_of_git,
                 alongside=ALONGSIDE,
@@ -2679,9 +2676,6 @@ class AgentRunner(
             return await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
         finally:
             self._deciding.discard(merge_id)
-            self._card_let_go(
-                merge_id
-            )  # (each file its card holds no more, free - however it ended)
 
     async def _kept_taken(
         self,
@@ -3052,8 +3046,8 @@ class AgentRunner(
                 if session.get_one(Agent, owner.agent_id).status not in AGENT_TERMINAL:
                     copy = None
         if owner is None or copy is None:
-            ended()  # it worked in the project
-            return ""
+            ended()  # it worked in the project - or nowhere: `_no_place_told`
+            return self._no_place_told(ctx, owner)
         if owner.agent_id in self._candidates:
             # A candidate's copy stays for its step's pick (`_pick`); one that did not
             # finish is out of it, kept for the user as any agent's that stopped.
@@ -3104,7 +3098,7 @@ class AgentRunner(
         left_out = await self._into_project(owner, copy, status, ended)
         if stays:  # (the user is told too, whether its opener passes it on or not)
             self._koloni_line(ctx.cid, ctx.run_id, stays)
-        return "\n\n".join(filter(None, [left_out, stays]))
+        return "\n\n".join(filter(None, [self._no_place_told(ctx, owner), left_out, stays]))
 
     async def _keep_stopped(self, owner: str, copy: copies.Copy) -> list[str] | None:
         """Keep the copy of an agent that did not finish for the user's Take in - looked at once,
@@ -3286,10 +3280,11 @@ class AgentRunner(
                 git.github_remote, copy.project
             )
             way = said.get("way") or finish_way or "merge"
+            shut = self._closing and way == "pull_request" and "KOLONİ is closing"  # (no gh then)
             repo, pr_off = (
                 await asyncio.to_thread(git.pr_ready, copy.project)
-                if (ask_way or way == "pull_request")
-                else (None, None)
+                if (ask_way or way == "pull_request") and not self._closing
+                else (None, shut or None)
             )
             # A push runs what git's config names (an address, a credential helper, an ssh
             # command): not unasked where it changed during the turn, as Take in's commit asks.
@@ -5106,7 +5101,9 @@ class AgentRunner(
             own if own in self._candidates else self._away_jobs.get(ctx.run_id, "")
         )
         folder = str(night.root) if night is not None else ctx.folder
-        holder = self.claims.take(folder, path, ctx.agent_id, line)
+        # A branch's agents hold its files apart (they meet at the merge); in the project, turns.
+        apart = own if getattr(self._copies.get(own), "branch", 0) else ""
+        holder = self.claims.take(folder, path, ctx.agent_id, line, apart)
         if holder is None:
             self._claims_changed(ctx.root, ctx.cid)
             return None
@@ -5126,7 +5123,7 @@ class AgentRunner(
                 )
             )
         woke = asyncio.Event()
-        wait = self.claims.wait(folder, path, ctx.agent_id, line, woke.set)
+        wait = self.claims.wait(folder, path, ctx.agent_id, line, woke.set, apart)
         waited_for = [holder]
         self._held_up[ctx.agent_id] = self._held_up.get(ctx.agent_id, 0) + 1
         try:
@@ -5188,8 +5185,8 @@ class AgentRunner(
                 waiting_for=None,
             )
             await self._settle(ctx, queued=False)
-        if wait.state != "held":  # ("refused": it would never end; "kept": `_card_bound`)
-            raise ToolError(self._not_waited(wait, path))
+        if wait.state != "held":  # ("refused": it would never end)
+            raise ToolError(self._never_ends(wait.through, path))
         return self._told_of(ctx, waited_for)
 
     def _record_calls(

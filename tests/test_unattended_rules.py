@@ -4,16 +4,16 @@ after its answer, or an answer its report wakes; these pin, by running them, wha
 do there for the lines the night alone held (plan §4: N1 a hidden program, N2 an install, N12 a
 push, N19b a disposable delete, N5 an MCP tool, N4 a CLI's own shell, N3 an instruction file): a
 card, the judge, or - with the judge switched off in Settings, the user's own choice - neither.
-The judge on and out of room is a card (fails closed). A card of a living agent holds that agent
-alone; one of a woken answer's own step is closed at once and said to wait for the user
-(`LivingMixin._waits_you`)."""
+The judge on and out of room goes as with it off (`JudgeRoomMixin._as_off`). A card of a living
+agent holds that agent alone; one of a woken answer's own step is closed at once and said to wait
+for the user (`LivingMixin._waits_you`)."""
 
 import json
 
 import pytest
 
 from app.agent import take_in_gates
-from app.agent.judge_room_mixin import ROOM_CARD
+from app.agent.judge_room_mixin import UNASKED
 from app.agent.living_mixin import WAITS_YOU
 from app.llm.model_client import ModelUnavailable
 from app.teams.team import quoted
@@ -27,6 +27,7 @@ from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import begin, judged_by_local, judging  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import events, give, server
+from tests.test_outlive_scenarios import a_repository  # noqa: F401  (a fixture: a branch needs one)
 from tests.test_spawn import begin as spawn_begin
 from tests.test_spawn import call, step
 
@@ -278,39 +279,54 @@ def test_with_the_judge_off_a_woken_answer_runs_what_the_list_does_not_hold(
 
 
 # With the judge ON but every judge's provider refusing it for want of room - a quota or a rate
-# limit, the likely state late at night - it fails closed, as a judge that errors or times out:
-# each line it would decide is a card that says why. One rule, the user there or not.
-@pytest.mark.parametrize("name", list(HELD) + list(ALWAYS))
-def test_out_of_room_a_living_agents_line_is_its_card(judging, project_dir, name):  # noqa: F811
-    line = {**HELD, **ALWAYS}[name]
+# limit, the likely state late at night - the line goes as with the judge switched off: no card,
+# its record "unasked", the chat's one line says so (`JudgeRoomMixin._as_off`). The judge is still
+# asked first (one request: its refusal is remembered a while); the list's own cards stay. What
+# each line is so, by running it - (what became of it, the judge's requests):
+ROOM_LIVING = {
+    "a fetched script piped to a shell": ("ran", 1),
+    "a package run": ("ran", 1),
+    "python that posts": ("ran", 1),
+    "node that posts": ("ran", 1),
+    "AGENTS.md": ("ran", 1),
+    "CLAUDE.md": ("ran", 1),
+    "a push": ("card", 0),
+    "a POST": ("card", 0),
+    "KOLONİ's rules": ("card", 0),
+    "a git hook": ("card", 0),
+    "an install": ("card", 0),
+    "a disposable delete": ("card", 0),
+}
+ROOM_WOKEN = {
+    **{name: ("ran", 1) for name in WOKEN_HELD},
+    **{name: ("waits", 0) for name in ALWAYS},
+}
+
+
+@pytest.mark.parametrize("name", list(ROOM_LIVING))
+def test_out_of_room_a_living_agents_line_goes_as_with_the_judge_off(judging, project_dir, name):  # noqa: F811
+    (project_dir / "build").mkdir()
+    (project_dir / "node_modules").mkdir()
+    line = {**HELD, **ALWAYS, **IN_A_COPY}[name]
     client, model, cid = living_coder_runs(judging, project_dir, line, "full_auto", "room")
     kind, asked = state(client, model, cid)
     row, record = first_record(client, cid)
-    if name in ALWAYS:
-        assert (kind, asked) == ("card", 0)
-        return
-    assert (kind, asked) == ("card", 1)  # (asked once: its refusal is remembered a while)
-    if name.endswith(".md"):  # (the list's own card in its copy, put to the judge: given back)
-        assert row["danger"].startswith(f"Names {name.lower()}: such a file tells later turns")
-        return
-    said = ROOM_CARD.format(names="Fast")
-    assert row["danger"] == f"KOLONİ's judge: {said}"
-    assert (record["verdict"], record["why"]) == ("risky", said)
-    # (a card of a living agent holds that agent alone: the chat takes a message)
-    assert client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
+    assert (kind, asked) == ROOM_LIVING[name], (row, record)
+    if kind == "ran":
+        assert (record["verdict"], record["why"]) == ("unasked", UNASKED.format(names="Fast"))
 
 
-@pytest.mark.parametrize("name", list(WOKEN_HELD) + list(ALWAYS))
-def test_out_of_room_a_woken_answers_line_waits_for_you(judging, project_dir, name):  # noqa: F811
+@pytest.mark.parametrize("name", list(ROOM_WOKEN))
+def test_out_of_room_a_woken_answers_line_goes_as_with_the_judge_off(judging, project_dir, name):  # noqa: F811
     line = {**WOKEN_HELD, **ALWAYS}[name]
     client, model, cid = woken_answer_runs(judging, project_dir, line, "full_auto", "room")
     kind, asked = state(client, model, cid)
     row, record = first_record(client, cid)
-    assert (kind, asked) == ("waits", 0 if name in ALWAYS else 1)
-    # (what the woken Orchestrator is told, at once - not held: it goes on with the rest)
-    assert row["output"] == WAITS_YOU.format(what=quoted(line))
-    if name in WOKEN_HELD:
-        assert record["why"] == ROOM_CARD.format(names="Fast")
+    assert (kind, asked) == ROOM_WOKEN[name], (row, record)
+    if kind == "ran":
+        assert (record["verdict"], record["why"]) == ("unasked", UNASKED.format(names="Fast"))
+    else:  # (the list's own card: closed at once, said to wait for the user)
+        assert row["output"] == WAITS_YOU.format(what=quoted(line))
 
 
 @pytest.mark.parametrize("name", list(HELD))

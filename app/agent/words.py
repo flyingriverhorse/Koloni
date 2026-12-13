@@ -346,14 +346,22 @@ BRANCH_NOT_IN_RECIPE = (
 # To an agent told to go on that stopped on a branch, where it goes on in a copy
 # instead (`_branch_again`).
 NOT_ON_BRANCH_AGAIN = (
-    "You are not going on on your branch: {why}. You work in a new copy of "
-    "the project as it is now: read each file again before you change it."
+    "You are not going on on your branch: {why}. You work from the project as "
+    "it is now: read each file again before you change it."
 )
 
 # One agent stopped - by the user from its box, or by the Orchestrator (stop_agent).
 STOPPED_BY = "stopped by {who}"
 YOU_STOPPED = (
     "You stopped {name}. Its work so far is kept for your Take in; nothing of it is in the project."
+)
+# ...one on a git branch of its own, and one that worked in the project itself (git holding none).
+YOU_STOPPED_BRANCH = (
+    "You stopped {name}. Its work so far is committed on its branch {branch} and waits on its "
+    "card; nothing of it is in the project."
+)
+YOU_STOPPED_HERE = (
+    "You stopped {name}. It worked in the project itself: what it wrote so far is in the project."
 )
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
 STOP_DONE = (

@@ -7252,18 +7252,21 @@ export interface components {
          * CopyOut
          * @description Where an agent changes files: in a working copy of its own, in the copy of the
          *     agent it works for ("parent"), or in the project - because that is too big to copy
-         *     ("too_big"), or because the copy could not be made ("failed").
+         *     ("too_big"), git holds no branch for it there ("no_branch"), or because the copy could not be
+         *     made ("failed").
          */
         CopyOut: {
             /** Branch */
             branch?: string | null;
+            /** New Branch */
+            new_branch?: string | null;
             /** On Branch */
             on_branch?: string | null;
             /**
              * State
              * @enum {string}
              */
-            state: "own" | "parent" | "too_big" | "failed";
+            state: "own" | "parent" | "too_big" | "no_branch" | "failed";
         };
         /** CostOut */
         CostOut: {
@@ -8647,11 +8650,10 @@ export interface components {
          *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
          *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
-         *     app's setting Refuse and go on) or "unasked" (before 0.1.14: it ran unlooked-at, as with the
-         *     judge's switch off, every judge model asked refused by its provider for want of room - `why`
-         *     names the providers; `model` ""; since, that is "risky", its card) or "allowed" (it ran on
-         *     the user's Allow on "Not done this turn": once, the same line and file, in the going-on turn
-         *     they opened).
+         *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
+         *     off: every judge model asked was refused by its provider for want of room - `why` names the
+         *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
+         *     the same line and file, in the going-on turn they opened).
          *     `kind` "said" is a verdict "ask" - the command still got its
          *     card, one click - whose card quotes the sentence of the user's own message in this turn
          *     (`quote`, `source` "message") that asked for this push, pull request or merge

@@ -396,7 +396,6 @@ TAKE_IN_ON = (
     "test_take_in_review",
     "test_take_in_branch",
     "test_take_in_branch_review",
-    "test_take_in_claims",
     "test_checks_on_asking_scenarios",
     "test_checks_on_asking_before",
     *TAKE_IN_EVERY,

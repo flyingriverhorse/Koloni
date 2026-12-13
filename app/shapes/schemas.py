@@ -1198,13 +1198,16 @@ class ClaimOut(BaseModel):
 class CopyOut(BaseModel):
     """Where an agent changes files: in a working copy of its own, in the copy of the
     agent it works for ("parent"), or in the project - because that is too big to copy
-    ("too_big"), or because the copy could not be made ("failed")."""
+    ("too_big"), git holds no branch for it there ("no_branch"), or because the copy could not be
+    made ("failed")."""
 
-    state: Literal["own", "parent", "too_big", "failed"]
+    state: Literal["own", "parent", "too_big", "no_branch", "failed"]
     # The project's branch its own copy was made on; left out where not known, or no git.
     branch: str | None = Field(None, exclude_if=lambda value: value is None)
     # The git branch of its own it works on (`koloni/<name>`), for the git map.
     on_branch: str | None = Field(None, exclude_if=lambda value: value is None)
+    # Told to go on, its branch would not open again: what its opener was told of the new one.
+    new_branch: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class CopyFileOut(BaseModel):
