@@ -219,9 +219,7 @@ class TogetherMixin:
             rows, failed = await self._together_checks(ctx, made)
             if not rows:
                 return together.answer(checks_now.NOT_COMPLETE, said, [], note=together.NO_TESTS)
-            verdict = checks_now.verdict(
-                rows, None, review=None, gone_tests=[], loosened=[], halted=None
-            )
+            verdict = checks_now.verdict(rows, None, review=None, gone_tests=[], halted=None)
             if verdict != checks_now.RED:
                 return together.answer(verdict, said, rows)
             # (as the end gate sends a failure back: what KOLONİ read of it, then its output's end)

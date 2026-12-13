@@ -1433,8 +1433,6 @@ class AgentRunner(
         # The turns whose recipe work is not taken in - its tests still
         # fail after its rounds, or its check ran nothing - and why: kept in its copy, no card.
         self._held_back: dict[str, str] = {}
-        # ...and the spawn calls of KOLONİ's fixers, whose agents work in the turn's copy.
-        self._joins_copy: set[str] = set()
         # Fix it on a "Not taken in" row - the new turn's kept copy (by run: its Merge),
         # and, once its Lead took it up, the run whose agents all work in that copy.
         self._resume_in: dict[str, str] = {}

@@ -350,7 +350,7 @@ class Message(Base):
     # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
     by_koloni: Mapped[bool | None] = mapped_column(default=None)
     # What the user typed of a user message KOLONİ or the page wrote around it (Fix it, an
-    # approved plan's work): the request the fix ladder reads (`typed_of`; "" none). Else None.
+    # approved plan's work): the request the fix rounds read (`typed_of`; "" none). Else None.
     typed: Mapped[str | None] = mapped_column(Text, default=None)
     # What of `typed` the page marked as pasted (`push_ask.ranges`); None unmarked: all pasted.
     pasted: Mapped[list | None] = mapped_column(JSON, default=None)

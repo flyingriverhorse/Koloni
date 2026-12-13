@@ -258,8 +258,8 @@ class ProofLaterMixin:
         the whole suite is held; else the whole suite runs, and it stops holding the answer at
         once after related tests that passed - unless it is known short (`_short_until`) - else
         after DETACH_SECONDS. Where the user stopped the check, each run is a row of "not run"."""
-        # (a hand-off waits for its verdict; run_checks, for its answer)
-        later = self._may_go_on(ctx) and not (held.judging or held.asked_call)
+        # (run_checks waits for its answer)
+        later = self._may_go_on(ctx) and not held.asked_call
         project_id, mine = self._project_id(ctx), {(run.command, run.cwd) for run in runs}
         if later:  # (the same suite gone on over an earlier state of the project: void, as CI's)
             self._end_checks(

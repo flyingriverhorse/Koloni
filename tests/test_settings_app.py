@@ -25,7 +25,6 @@ ONE_EACH = {
     "canary": False,
     "after_change": "tests",
     "fix_rounds": 3,
-    "stronger_model": False,
     "git_commit": True,
     "check_kinds": {"ui": True},
     "monthly_budget": 12.5,
@@ -105,7 +104,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "canary": True,
         "after_change": "check",
         "fix_rounds": None,
-        "stronger_model": True,
         "git_commit": False,
         "check_kinds": {},
         "review_lines": 80,
@@ -223,7 +221,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"after_change": "x"},
         {"search_order": "x"},
         # (null where there is no none: refused, never a 200 that kept the old value)
-        {"stronger_model": None},
         {"after_change": None},
         {"spawn_max_parallel": None},
         {"check_kinds": None},

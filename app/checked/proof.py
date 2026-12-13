@@ -39,7 +39,8 @@ from app.workspace import in_scratch, is_secret, project_map, secret_in_project,
 
 # KOLONİ's own end-of-turn test run: its call's id starts so (`ProofMixin`).
 PROOF_CALL = "koloni_proof_"
-# The spawns of KOLONİ's own that only read (the Reviewer, the diagnosis): `PROOF_CALL` + kind.
+# The spawns of KOLONİ's own that only read (the Reviewer; the fix ladder's diagnosis, kept for
+# turns on record from before 0.1.14): `PROOF_CALL` + kind.
 READ_ONLY_LOOKS = ("review", "diagnose")
 
 # Project.after_change, shown as Test and review ("check"), Tests only, Nothing.
@@ -1037,14 +1038,14 @@ class Row(TypedDict):
     # What its runner's summary counted ({"passed", "failed", "skipped", "unit"}); None:
     # no count known (never made up).
     counts: dict | None
-    # A "not_taken" row's kept copy (Take in anyway) and the stronger model's question
-    # (Fix it sends the user's answer to it).
+    # A "not_taken" row's kept copy (Take in anyway) and its question (Fix it sends the user's
+    # answer to it).
     merge_id: NotRequired[str]
     question: NotRequired[str]
     # A "ci_offer" row's offer, by its name (`ci_commands.offer_id`): Run these approves it.
     offer: NotRequired[str]
-    # Why a stronger model's rounds were no pass (`ledger.Reason`): Fix it's sentence goes by
-    # it, never by the row's text, which names what a model chose.
+    # The row's code (`ledger.Reason`): Fix it's sentence goes by it, never by the row's text,
+    # which names what a model chose.
     reason: NotRequired[ledger.Reason]
     # A failed "tests" row whose every failure was failing before this turn, or flaky (a run
     # before it, a lint's findings) - said, not sent back: no gate waits on it (`still_failing`).
@@ -1386,7 +1387,8 @@ def changed_since(
         return False
     # (Not KOLONİ's own test runs - another suite of the same turn, say: they change nothing the
     # tests read, and a standing file they write is put back as they end. Nor its read-only looks
-    # - the Reviewer's (a read, or the approved test command) and a stronger model's diagnosis.
+    # - the Reviewer's (a read, or the approved test command), and an old turn's fix ladder's
+    # diagnosis (gone in 0.1.14).
     # Its fixer, though KOLONİ opened it, writes: its commands count.)
     proofs = ledger.calls_named(PROOF_CALL)
     reads = select(ToolCall.id).where(
@@ -1421,12 +1423,11 @@ def changed_since(
 
 def new_pass(passes: list[dict], kind: str, **more) -> dict:
     """One pass of the checks as it happens, added to `passes` for the canvas to draw. Its number,
-    kind ("check": the gate's steps; "stronger": a stronger tier's round), how its tests came out
+    kind ("check": the gate's steps; "asked": run_checks'), how its tests came out
     (`tests_state`), the looks it opened (each agent's id, role and verdict, recorded as the look
     ends: `ReviewMixin._pass_looked`), why it went back and how ("fix": a fix round; "ask": a
     question, the test commands asked for - no round), and the agents that fixed it: those its
-    send-back had the Lead open (`ProofMixin._fixed_by`), or a stronger tier's fixer. A tier's
-    diagnosis is its own kind."""
+    send-back had the Lead open (`ProofMixin._fixed_by`)."""
     one = {
         "n": len(passes) + 1,
         "kind": kind,

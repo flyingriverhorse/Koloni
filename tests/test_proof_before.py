@@ -108,14 +108,6 @@ def test_a_reproduction_is_a_failing_test_of_a_file_it_wrote():
     )
 
 
-@pytest.mark.parametrize(
-    ("words", "fix"),
-    [("fix the crash in calc", True), ("bu hatayı düzelt", True), ("add a page", False)],
-)
-def test_a_bug_fix_by_its_words(words, fix):
-    assert bool(proof_before.BUGFIX.search(words)) is fix
-
-
 def test_new_tests_and_the_green_words():
     assert proof_before.new_tests(["tests/test_a.py", "a.py", "web/x.test.ts", "b_test.go"]) == [
         "tests/test_a.py",
@@ -354,10 +346,28 @@ def test_a_count_left_failing_is_said_as_fewer_tests_never_as_failing_ones():
         "vitest.projects.ts",
         "jest.setup.js",
         "cypress.config.ts",
+        # (the fix ladder's own list, 0.1.14: moved here with `steers_tests`)
+        "conftest.py",
+        "tests/conftest.py",
+        "pytest.ini",
+        "tox.ini",
+        ".pytest.ini",
+        "pytest.toml",
+        ".pytest.toml",
+        "vitest.workspace.ts",
+        "setup.cfg",
+        "pyproject.toml",
+        "noxfile.py",
+        "package.json",
+        "vitest.config.ts",
+        "vite.config.mts",
+        "jest.config.js",
+        "karma.conf.js",
+        ".mocharc.yml",
+        "playwright.config.ts",
     ],
 )
 def test_what_decides_which_tests_run_steers_them(path):
-    from app.agent.stronger_mixin import steers_tests
-
+    steers_tests = proof_before.steers_tests
     assert steers_tests(path) and not steers_tests("tests/test_calc.py")
-    assert not steers_tests("src/tests.py")
+    assert not steers_tests("src/tests.py") and not steers_tests("src/config.py")

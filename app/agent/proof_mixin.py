@@ -129,13 +129,14 @@ class Proof:
     # When the end gate (not run_checks) first saw the turn's own failures: a later round is held
     # to the turn's change as it stood then (`StrongerMixin._request_undone`).
     failed_at: datetime | None = None
+    # The end's hold was read once (`StrongerMixin._held_after_rounds`): a left-alone line said, an
+    # undone request said, or the rounds spent - no second look for an undo.
+    end_read: bool = False
     # (The Orchestrator answered a round with no change - its turn ended there: said as a
     # spent round is, `_checked_rows`)
     unchanged: bool = False
     first_failing: int | None = None
     failing_now: frozenset[str] = frozenset()
-    # ...and the stronger models' rounds: one ceiling for the turn's rounds in all.
-    stronger_rounds: int = 0
     # `BeforeMixin`: where a run of KOLONİ's goes instead of the Orchestrator's work (the old code's
     # throwaway copy; None: the work); and the failing tests that were failing before the turn.
     place: Workspace | None = None
@@ -200,27 +201,9 @@ class Proof:
     named_after: int | None = None
     # The map parts none of the pass's runs is for (`FoundMixin._proof_parts`).
     named_parts: list[str] = field(default_factory=list)
-    # `StrongerMixin`: the last pass's own failures (flaky and failing-before out),
-    # each failing pass's output for the stronger model, and what it did: the tiers tried, the
-    # models handed to after the first one's rounds, its diagnosis and question.
+    # `StrongerMixin`: the last pass's own failures (flaky and failing-before out) - what holds
+    # work in a copy back after its rounds.
     left_failing: list[tuple[TestRun, str]] = field(default_factory=list)
-    attempts: list[str] = field(default_factory=list)
-    escalated: bool = False
-    tiers_tried: list[str] = field(default_factory=list)
-    handed: list[str] = field(default_factory=list)
-    first_by: str = ""
-    diagnosis: tuple[str, str] | None = None
-    question: str = ""
-    passed_by_stronger: bool = False
-    # ...no tier more (a round that touched a test without leave, a held test change, no verdict),
-    # and the Reviewer's look asked for whatever the change's size (a stronger model's test change).
-    no_more: bool = False
-    review_forced: bool = False
-    # A stronger model's round is being judged - its tests run to their own end
-    # now (no answer's wait cuts them, none goes on after it): the hand-off needs their verdict.
-    # And the tests it changed without leave: no "New tests" of the turn.
-    judging: bool = False
-    loosened: list[str] = field(default_factory=list)
     # What Ready for you's pass (first, on the recipe's copy) checked - the Orchestrator's calls
     # then, the change records then, and whose work it was (the Orchestrator's and its recipe's
     # agents'): the end gate looks again after a call since or a change of anyone else's.
@@ -236,13 +219,12 @@ class Proof:
     changed_files: list[str] = field(default_factory=list)
     changed_by: list[str] = field(default_factory=list)
     # run_checks (`ChecksToolMixin`): the call a pass runs for now (no round counted, no wait
-    # cut short, none gone on after it), and the passes it ran; and whether the end gate itself
-    # ran, not run_checks alone (`ChecksToolMixin._gate_ran`).
+    # cut short, none gone on after it); and whether the end gate itself ran, not run_checks
+    # alone (`ChecksToolMixin._gate_ran`).
     asked_call: str | None = None
-    asked_runs: int = 0
     gated: bool = False
-    # run_checks' newest answer as it gave it - its verdict, rows, tests deleted and loosened -
-    # and its pass's look: what the day's push question states (`_tests_fact`).
+    # run_checks' newest answer as it gave it - its verdict, rows, tests deleted - and its pass's
+    # look: what the day's push question states (`_tests_fact`).
     answered: tuple | None = None
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
@@ -270,14 +252,14 @@ class ProofMixin:
     async def _proof_left(self: "AgentRunner", ctx: Ctx) -> str | None:
         """What the end gate tells the Orchestrator: the nudge of its own pass (`_proof_pass`),
         which runs whatever run_checks answered; None: none. Where a pass ran and sent nothing back,
-        the stronger models' rounds and a hold that stands follow."""
+        what its rounds left is held (`_held_after_rounds`), and so is a hold that stands."""
         held, said = await self._proof_pass(ctx)
         if held is None or said is not None:
             return said
-        try:  # (the rounds spent, a stronger model next - nothing sent to the Orchestrator)
-            await self._stronger(ctx, held)
-        except Exception as exc:  # (a hand-off that broke fails nothing of the turn)
-            log.warning("run %s: the stronger model's hand-off failed: %r", ctx.run_id, exc)
+        try:  # (the rounds spent - nothing sent to the Orchestrator, nothing more tried)
+            await self._held_after_rounds(ctx, held)
+        except Exception as exc:  # (a look that broke fails nothing of the turn)
+            log.warning("run %s: the end's hold failed: %r", ctx.run_id, exc)
         await self._on_hold(ctx, held)  # (a hold that stands keeps the work out)
         return None
 
@@ -663,11 +645,7 @@ class ProofMixin:
             held.rows += self._no_runs_row(held)
             asked = held.named_asked == "asked" and not held.asked_call
             return self._named_question(ctx) if asked else None
-        held.wait = (
-            END_WAIT_SECONDS
-            if self._answer_waits(ctx) and not (held.judging or held.asked_call)
-            else None
-        )
+        held.wait = END_WAIT_SECONDS if self._answer_waits(ctx) and not held.asked_call else None
         held.spent = 0.0
         failing = await self._all_tests(ctx, held, runs)  # (related first, the rest later)
         failed = await self._proof_before(ctx, held, failing) if failing else failing
@@ -676,12 +654,6 @@ class ProofMixin:
             if one["kind"] == "tests" and one["state"] == "failed" and one["command"] in excused:
                 one["before"] = True
         held.left_failing = list(failed)  # (the pass's own failures)
-        if failed:
-            held.attempts.append(
-                "\n".join("\n".join(output.rstrip().splitlines()[-12:]) for _run, output in failed)[
-                    -1500:
-                ]
-            )
         if not failed:
             return await self._after_pass(ctx, held, runs)  # (green state, a bug fix)
         if held.halted == LEFT_ALONE:  # (no round - nor run_checks' "fix what fails")
@@ -1346,9 +1318,7 @@ class ProofMixin:
         # (a kind's problem the rounds left ends as failing tests do - its code "kinds"
         # for Fix it, `kinds_held`)
         kinds = not failing and self._kinds_failing(held.rows)
-        if held.handed and held.left_failing:  # (still held - a pass that was none too)
-            rounds += self._stronger_left(held)  # (after the stronger models' rounds too)
-        elif held.until_passes and not held.recipe_spent:
+        if held.until_passes and not held.recipe_spent:
             rounds += self._halt_row(held, kinds)
         elif (failing or kinds) and (
             held.rounds >= held.most or held.recipe_spent or held.unchanged

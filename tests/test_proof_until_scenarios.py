@@ -73,9 +73,7 @@ def test_a_round_that_changed_nothing_stops_the_rounds_and_says_so(
 ):
     executor = ScriptedExecutor([fails(2), fails(2)])
     client, _model = make_client(lead(1), executor=executor)
-    cid, run_id = begin(
-        client, project_dir, check_command=CHECK, fix_rounds="until", stronger_model=False
-    )
+    cid, run_id = begin(client, project_dir, check_command=CHECK, fix_rounds="until")
     rows = said(wait_run(client, cid, run_id))
     assert len(executor.started) == 2
     assert rows[1:] == [
@@ -91,9 +89,7 @@ def test_the_ceiling_stops_a_model_that_keeps_making_progress(
     monkeypatch.setattr(proof, "UNTIL_CEILING", 3)
     executor = ScriptedExecutor([fails(9), fails(8), fails(7), fails(6)])
     client, _model = make_client(lead(3), executor=executor)
-    cid, run_id = begin(
-        client, project_dir, check_command=CHECK, fix_rounds="until", stronger_model=False
-    )
+    cid, run_id = begin(client, project_dir, check_command=CHECK, fix_rounds="until")
     rows = said(wait_run(client, cid, run_id))
     assert len(executor.started) == 4
     assert rows[1:] == [
@@ -111,7 +107,6 @@ def test_the_turns_token_limit_stops_the_rounds(make_client, wait_run, project_d
         project_dir,
         check_command=CHECK,
         fix_rounds="until",
-        stronger_model=False,
         turn_token_limit=15,
     )
     rows = said(wait_run(client, cid, run_id))
@@ -125,9 +120,7 @@ def test_the_turns_token_limit_stops_the_rounds(make_client, wait_run, project_d
 def test_a_number_of_rounds_still_holds(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([fails(3), fails(2), fails(1)])
     client, _model = make_client(lead(2), executor=executor)
-    cid, run_id = begin(
-        client, project_dir, check_command=CHECK, fix_rounds=2, stronger_model=False
-    )
+    cid, run_id = begin(client, project_dir, check_command=CHECK, fix_rounds=2)
     rows = said(wait_run(client, cid, run_id))
     assert rows[1:] == [
         "Sent back to fix: 2 of 2 rounds",
@@ -155,9 +148,7 @@ def test_a_hold_put_another_way_on_the_same_file_is_no_progress(make_client, wai
         },
         executor=executor,
     )
-    cid, run_id = begin(
-        client, project_dir, check_command=CHECK, fix_rounds="until", stronger_model=False
-    )
+    cid, run_id = begin(client, project_dir, check_command=CHECK, fix_rounds="until")
     rows = said(wait_run(client, cid, run_id))
     assert len(executor.started) == 2, rows
     assert review_mixin.HELD_STOPPED.format(n=1, why=proof.NO_PROGRESS) in rows, rows
