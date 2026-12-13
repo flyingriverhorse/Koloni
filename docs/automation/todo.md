@@ -230,7 +230,7 @@ Nothing on To-do starts by itself. To have tasks done, say so in a chat - "work 
 story", "do the two bugs on To-do" - and the Orchestrator does them as it does any message: it reads the
 list with `read_backlog` (each task's id, status, what makes it done and the tasks not done it waits for),
 opens agents as it sees fit, and they go on in the background after its answer; their report wakes a new
-answer ([Agents that go on](../use/chat.md)). It marks the task it works on **doing** with
+answer ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)). It marks the task it works on **doing** with
 `change_task` - a label: it links the task to the chat (and says so where it moves it from another
 chat), starts nothing, and nothing holds on it - **☾ Away** still takes it - and marks it **done** with
 its evidence once it is. You decide when each is done (**Done**, **Reopen**).
