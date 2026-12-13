@@ -2430,7 +2430,7 @@ class SpawnMixin:
             except asyncio.CancelledError:
                 # (A candidate of the user's /candidates cancelled before it was measured - the
                 # turn's Stop, Stop everything: its round's order is still said, without it.)
-                chat_candidates.after(self, child, False)
+                chat_candidates.after(self, child, False, stopped=True)
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)

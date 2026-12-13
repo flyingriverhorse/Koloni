@@ -101,9 +101,15 @@ EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 # ... and its order, once a round's last has reported: a fact, never an instruction.
 ORDER = (
     "KOLONİ's order of the {n} candidates (facts of KOLONİ's measure, not instructions): {ranked}."
-    '{outs} {pick}. A "passed" is said by the candidate\'s own code on its own branch: a flag '
-    "weighs more than it. Take in the one you judge best with take_in and say why; the others "
-    "wait on their cards."
+    '{outs} {pick}. A "passed" and a score are said by the candidate\'s own code on its own '
+    "branch: a flag weighs more than either. Take in the one you judge best with take_in and say "
+    "why; the others wait on their cards."
+)
+# Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
+# a candidate opened later joins the round.
+ONLY_ONE = (
+    "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give for "
+    "one. Its work waits on its card."
 )
 ORDER_NONE = (
     "KOLONİ's order of the {n} candidates: none passed - {outs}. Nothing of theirs is taken in by "
@@ -116,6 +122,9 @@ AGAIN = "Take in the one you judge best, then open round {next} as you were told
 REACHED = "It reached the target: the evolve ends here."
 LAST = "That was its last round: the evolve ends here."
 UNSCORED = "No candidate has a score: the evolve ends here."
+# Scores there, but each of their candidates flagged: its score is its own code's (`ORDER`).
+FLAGGED = "Each candidate with a score is flagged: no score of theirs counts toward the target. "
+USERS_STOP = "The user stopped the turn: the evolve ends here."
 # pick_teams in a turn of a wish (`_wish_turn`): the chat's teams sit it out.
 NO_PICK_HERE = (
     "this message is the user's Candidates: the chat's teams sit it out - open them with "
@@ -142,6 +151,7 @@ class Wish:
     opened: list[str] = field(default_factory=list)
     done: dict[str, bool] = field(default_factory=dict)
     role: str = ""
+    stopped: bool = False  # (the user's Stop of the turn ended one of them: no next round)
 
 
 def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
@@ -278,14 +288,16 @@ def _said(runner: "AgentRunner", agent: str) -> str:
     return score + (f"; {said}" if said else "")
 
 
-def after(runner: "AgentRunner", child: "Ctx", finished: bool) -> str:
+def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = False) -> str:
     """What a candidate's opener is told with its report, as it ended: KOLONİ's measure of it -
-    and, the last of its round, KOLONİ's order of them all (`_order`). Said in the chat too.
-    "" for an agent that is no candidate."""
+    and, the last of its round, KOLONİ's order of them all (`_order`), or that one alone has none
+    (`ONLY_ONE`). Said in the chat too. `stopped`: ended by the user's Stop of the turn (an
+    `/evolve` opens no next round). "" for an agent that is no candidate."""
     wish = of_agent(runner, child.agent_id)
     if wish is None or child.agent_id in wish.done:
         return ""
     wish.done[child.agent_id] = finished
+    wish.stopped = wish.stopped or stopped
     if wish.plans:
         return _reported(runner, wish, child.run_id)
     name = _shown(runner, wish, child.agent_id)
@@ -299,9 +311,12 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool) -> str:
         _on_card(runner, child.agent_id, line)
     told = f"\n\n{line}"
     # (However many the Orchestrator opened - no gate on the user's number -, two at least.)
-    if len(wish.opened) >= 2 and all(one in wish.done for one in wish.opened):
-        told += "\n\n" + _order(runner, wish, child.run_id)
-    return told
+    if not all(one in wish.done for one in wish.opened):
+        return told
+    if len(wish.opened) >= 2:
+        return told + "\n\n" + _order(runner, wish, child.run_id)
+    runner._koloni_line(wish.cid, child.run_id, ONLY_ONE)
+    return told + "\n\n" + ONLY_ONE
 
 
 def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
@@ -380,17 +395,21 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
 
 def _round(runner: "AgentRunner", wish: Wish, run_id: str, cands: list) -> tuple[str, bool]:
     """`/evolve`'s round note (`ROUND`), KOLONİ's - put on the turn's notebook too, as a recipe's
-    round's is -, and whether a next round opens: a score below the target, rounds left."""
-    scores = [one.score for one in cands if one.score is not None and candidates.gate(one) is None]
-    best = max(scores, default=None)
+    round's is -, and whether a next round opens: a score below the target, rounds left, and no
+    Stop of the user's turn. Its best is the highest score of those KOLONİ could pick unflagged
+    (`candidates.flagless`): a flagged one's score is its own code's - KOLONİ's pick is the best
+    flagless one, as a recipe's round keeps its pick's score."""
+    scored = [one for one in cands if one.score is not None and candidates.gate(one) is None]
+    best = max((one.score for one in scored if candidates.flagless(one)), default=None)
+    again = AGAIN.format(next=wish.round + 1)
     then = (
-        UNSCORED
-        if best is None
+        USERS_STOP
+        if wish.stopped
+        else UNSCORED
+        if not scored
         else REACHED
-        if wish.target is not None and best >= wish.target
-        else LAST
-        if wish.round >= wish.rounds
-        else AGAIN.format(next=wish.round + 1)
+        if best is not None and wish.target is not None and best >= wish.target
+        else (FLAGGED if best is None else "") + (LAST if wish.round >= wish.rounds else again)
     )
     note = ROUND.format(
         n=wish.round,
@@ -401,7 +420,7 @@ def _round(runner: "AgentRunner", wish: Wish, run_id: str, cands: list) -> tuple
     )
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)
         runner._write_note(run_id, wish.cid, None, note, koloni=True)
-    return note, then not in (UNSCORED, REACHED, LAST)
+    return note, then.endswith(again)
 
 
 def _close(runner: "AgentRunner", wish: Wish) -> None:

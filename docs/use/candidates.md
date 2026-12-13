@@ -48,7 +48,8 @@ KOLONİ measured Coder 2's work on its branch: score 72; related tests passed: 4
 
 The words after the score are KOLONİ's evidence (below, [The pick card](#the-pick-card)): what its
 tests did on its branch, how many files and code lines it changed, and what KOLONİ flags. A "passed"
-is printed by the candidate's own code: the flags say where it may have steered it.
+and the score are both printed by the candidate's own code: the flags say where it may have steered
+them.
 
 ### KOLONİ's order, and the Orchestrator's choice
 
@@ -60,8 +61,15 @@ change):
 ```text
 KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instructions): 1. Coder 2 (score 72;
 …); 2. Coder 3 (score 60; …). Coder is out: it changed nothing. KOLONİ's pick: Coder 2, because it has
-the highest score.
+the highest score. A "passed" and a score are said by the candidate's own code on its own branch: a
+flag weighs more than either.
 ```
+
+Every agent the Orchestrator opens on a branch in that turn is ranked as one of them: KOLONİ cannot
+tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
+is no order, and KOLONİ says so ("Only one candidate has been opened so far, and it is done: KOLONİ has
+no order to give for one. Its work waits on its card."); one opened after it still joins the round.
+Below Full auto KOLONİ's measure asks as any command does: the order waits for that card.
 
 The answer that report wakes reads them all and **takes in the one it judges best** with `take_in`,
 saying why - usually KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
@@ -376,7 +384,11 @@ tells it the rounds (**Evolve rounds**, Settings › Limits and money › **More
 Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge best, then open round 2 as you were told.
 ```
 
-It ends at the target, after its last round, or where no candidate of a round has a score. **With no
+The best is the highest score of a candidate with no flag (KOLONİ's pick): a flagged one's score is
+its own code's, so where each candidate with a score is flagged the note says so, gives "best none"
+and does not call the target reached. It ends at the target, after its last round, where no
+candidate of a round has a score, or when you stop the turn ("The user stopped the turn: the evolve
+ends here."). **With no
 measure command, `/evolve` in the chat is one round** - nothing would tell a later round better; the
 Judge does not score chat rounds. Nothing stops the Orchestrator from opening more than it was told:
 each answer is on record, and every round's work waits on its own cards.
