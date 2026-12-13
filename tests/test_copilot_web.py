@@ -92,7 +92,8 @@ async def test_copilot_reads_with_web_fetch_alone_for_that_host_in_an_empty_home
     assert seen["home_was_empty"] and seen["github_tokens"] == []
     assert set(seen["env"]) == {"COPILOT_HOME", "COPILOT_GITHUB_TOKEN"}
     assert seen["env"]["COPILOT_GITHUB_TOKEN"] == TOKEN
-    assert Path(seen["env"]["COPILOT_HOME"]).parent == Path(record()["cwd"])
+    home = Path(seen["env"]["COPILOT_HOME"])  # (by name: macOS's /var is /private/var to it)
+    assert (home.name, home.parent.name) == ("home", Path(record()["cwd"]).name)
 
 
 @pytest.mark.anyio
@@ -261,7 +262,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     )
     assert patch_role(client, role, provider_id=provider["id"]).status_code == 200
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    agents = wait_run(client, cid, run_id)["agents"]
+    agents = wait_run(client, cid, run_id, timeout=40)["agents"]  # (two agents, a CLI started)
     assert [a["status"] for a in agents] == ["completed", "completed"], agents
     given = set(copilot_native.record()["create"]["availableTools"])
     assert (BRIDGED & given) == (BRIDGED if web else set())
