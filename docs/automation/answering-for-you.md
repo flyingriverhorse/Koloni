@@ -48,8 +48,8 @@ project's whole list: who decided, what the Orchestrator chose, and why. Press *
 **Change →** to give another answer while the agent that asked still works. If the answer cannot be
 undone any more, the row says why. The chat says it beside its tabs, "3 decided for you" - a click
 opens Ready for you with **Decided for you** in view. See
-[Decisions](../use/decisions.md). A chat with no folder keeps its own **Decided for you while you were
-away** box, with the same **OK** and **Change →**.
+[Decisions](../use/decisions.md). A chat with no folder keeps its own **Decided for you**
+box, with the same **OK** and **Change →**.
 
 At **Full auto** the Orchestrator also answers questions in a chat you watch, at once, and some of
 KOLONİ's own cards - a recipe's "Who checks?", kept work before a recipe starts again, an expert's

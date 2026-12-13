@@ -716,7 +716,8 @@ command that confuses or fails the first judge never gets to a second one, and n
 **When every judge refused for want of room** - a quota or a rate limit, the likely state late at night -
 the command is **its card**, as with a judge that errors or times out (since 0.1.14; in 0.1.13 it ran as
 with the judge's switch off). The card says why: `KOLONİ's judge: it has no room right now (Codex, Claude
-Code: no room) - this waits for you`, and so does its record. It is the same rule whether you are there or
+Code: no room) - this waits for you`, and so does its record (a line the list itself holds and hands to the
+judge - a delete, an instruction file in an agent's copy - keeps the list's own sentence). It is the same rule whether you are there or
 not: an agent that works on after its answer waits on that card, and in an answer a report wakes the card is
 closed at once and the Orchestrator told it waits for you. Nothing of it is kept: once a judge has room
 again, the next such line is asked. The advisor, asked then, tells the agent only that no advisor can be
@@ -943,7 +944,7 @@ The same table holds whether you are there or not: work you leave running meets 
 
 | Command | Ask before changes / Auto-edit files | Full auto, the judge on | Full auto, the judge off |
 |---|---|---|---|
-| A secret or a token, `.koloni/`, a file that steers agents, git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card | Card |
+| A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card | Card |
 | A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Card |
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **risky** is its card, and in 0.1.14 so is **fine** ([two keys](#two-keys-for-a-push)); any other model: the list's card | Card |

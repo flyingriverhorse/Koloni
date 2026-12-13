@@ -339,7 +339,7 @@ once that agent has finished or to stop it first. A `drop` is done all the same:
 of the folder.
 
 The tool works on the project's own repository. In a turn whose work is done in a copy - a To-do
-task on its branch, a night's job, a recipe's copy - it is not available: that work reaches the
+task on its branch, a recipe's copy - it is not available: that work reaches the
 project by your **Take in**.
 
 What no level and no word of yours opens for the tool:

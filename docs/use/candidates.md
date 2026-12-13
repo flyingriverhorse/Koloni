@@ -521,7 +521,7 @@ picked any more - send the request again.
 ## It never starts by itself
 
 Only your `/candidates`, `/evolve` or More's **Candidates** and **Evolve** start it. Text that merely says
-"candidates", an agent's message, a To-do task or a job while you are away never does. The Orchestrator
+"candidates", an agent's message or a To-do task never does. The Orchestrator
 opens them once in that turn; a helper of the same role it opens before or after them is an ordinary
 helper, not a candidate.
 

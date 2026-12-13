@@ -11,8 +11,8 @@ in it: "1 waits for your word" (a fact an agent put forward), "2 may be old" (a 
 out of date).
 
 Memory is one of the two places KOLONİ keeps notes. The other is a job's
-[notebook](automation/todo.md#the-storys-notebook): what a To-do story's or task's turns, or a night's
-job, note for the turns after them, for as long as the job runs. Memory is what stays true of the
+[notebook](automation/todo.md#the-storys-notebook): what a To-do story's or task's turns
+note for the turns after them, for as long as the job runs. Memory is what stays true of the
 project.
 
 KOLONİ never shows a memory as surer than it is. A fact rests on lines of a file, and KOLONİ
@@ -234,7 +234,7 @@ the call on record, shows it, and lets you change it:
     one short paragraph (no line break, at most 300 characters), in a chat you are watching. Anything
     else waits on the card,
     your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
-    wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
+    sentence that names a push, a pull request or a merge
     (those are your word each time), one that names a command or code (`ruff format`), a piece of a
     sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
     the slow tests."), and words you showed rather than said (a sentence that quotes something, opens

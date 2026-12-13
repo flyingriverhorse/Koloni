@@ -387,8 +387,8 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 - Work you leave running is checked as when you are there: an answer a report wakes, and an agent
   that works on after its answer, run the project's tests at the chat's level, your own command and
   approved CI lines with no card, a named line through Full auto's judge or on its card below Full auto.
-  In an answer a report wakes such a card is closed at once and said to wait for you; the Orchestrator
-  goes on with the rest ([Leaving work running](../automation/overnight.md)).
+  In an answer a report wakes a check's card is waited on as when you are there: the answer holds
+  until you answer it ([Leaving work running](../automation/overnight.md)).
   A named command's pass is green where KOLONİ reads a count of tests that ran from its output
   ([What a pass counts](#what-a-pass-counts)). What is never run unasked, you there or not: a command
   that reaches the internet while web is off on the Tools page (the section says why); the lines of
