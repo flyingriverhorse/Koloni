@@ -85,7 +85,11 @@ web request does, and says so. What comes back is what the CLI's model made of t
 question, not the page's text, and it is framed as web content: data, not instructions. The address and
 the question go to the CLI's vendor (Anthropic, OpenAI, GitHub). Every role that has **Web requests** has it; it switches off with **Web requests**. agy does not read pages
 here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
-([Known limits](../reference/known-limits.md#outside-content)).
+([Known limits](../reference/known-limits.md#outside-content)). A page read's or a search's card waits
+for you as long as you take: where the agent's CLI gives up on the call meanwhile (Codex did, 300 s in -
+its own limit, not KOLONİ's), the card stays, the agent is told to wait for it, and your answer reaches
+the agent once you give it. A web request's card goes with the call then - a late yes must not send
+anything for a turn that is over - and is marked interrupted, not rejected: nobody said no.
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.

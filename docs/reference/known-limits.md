@@ -50,6 +50,9 @@ messages.
   a page, as it cannot be held to one tool. Where the address read sits in Codex's stream (`action.url`)
   is taken from the measurement of 13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by
   KOLONİ instead.
+- Why Codex as a session gave up on a `read_page` 300 s into its card is not measured: KOLONİ gives its
+  MCP calls a day (`tool_timeout_sec`) and has no 300 s limit of its own there - its code mode may have one.
+  The card stays and your answer reaches the agent later; the agent's CLI turn may have ended meanwhile.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
