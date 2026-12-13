@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.ctx import UNSEEN_SUB, Ctx, _NobodyToAsk, _Transcript, _Watch
+from app.agent.living_mixin import WAITS_YOU
 from app.agent.merge import _planned_edit
 from app.agent.words import (
     ANSWER_PREFIX,
@@ -28,6 +29,7 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.llm.model_native import (
+    CLAUDE_AGENTS,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -411,6 +413,16 @@ class ApprovalsMixin:
             )
         ) is not None:
             return refused
+        shown = json.dumps(given, ensure_ascii=False)
+        # In an answer nobody typed for (`_waits_you`: a woken one) a tool KOLONİ does not know -
+        # the user's own MCP server's, say, which may send off this machine - is not run, at any
+        # level: the model is told it waits for the user, as a command is. (Its own sub-agent's
+        # tools come here one by one.)
+        if tool not in (*CLAUDE_READS, *CLAUDE_AGENTS) and self._waits_you(ctx) is not None:
+            said = WAITS_YOU.format(what=quoted(f"{tool} {shown}"))
+            name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]
+            self._note(ctx, transcript, name, given, "denied", said, parent=under)
+            return deny(said)
         # Full auto is the conversation's level. Why it asks (native agy: a tool KOLONİ does not
         # know) makes it a card at every level - a read too (Copilot's, to go outside its
         # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
@@ -422,7 +434,6 @@ class ApprovalsMixin:
             and not self._hands_code(ctx)
         ):
             return allow  # recorded when it reports it done
-        shown = json.dumps(given, ensure_ascii=False)
         return await self._ask_leave(
             ctx,
             transcript,
