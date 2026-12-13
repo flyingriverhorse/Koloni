@@ -188,12 +188,6 @@ class Proof:
     looked_at: datetime | None = None
     lookers: tuple[str, ...] = ()
     review_rounds: int = 0
-    # KOLONİ's last look that passed the change, whichever pass had it - run_checks' too: the work's
-    # key (`review_mixin.work_key`), its rows and the part it was shown (the whole diff, or one cut
-    # short: by digest). The same work, shown the same part, is not looked at again.
-    passed: tuple[tuple, list[Row], str] | None = None
-    # ...and every key a look of KOLONİ's left not passed: never `passed` in this turn.
-    unpassed: set[tuple] = field(default_factory=set)
     # The last round's look that could not be had (its role, why): a hold that
     # stands says so, not "not settled by the last look".
     unlooked: tuple[str, str] | None = None
