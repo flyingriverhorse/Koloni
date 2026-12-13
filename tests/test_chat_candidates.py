@@ -179,6 +179,10 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     for name in ("Coder", "Coder 3"):
         assert found[name].status == "interrupted" and found[name].taken.get("waits"), found[name]
         assert git(project_dir, "branch", "--list", found[name].branch["name"])
+    # KOLONİ's measure stays on the winner's card as take_in writes its record.
+    assert found["Coder 2"].taken["by"] == "orchestrator", found["Coder 2"].taken
+    measured = found["Coder 2"].taken["measured"]
+    assert measured.startswith("KOLONİ measured Coder 2's work on its branch: score 30"), measured
     assert any(line.startswith("KOLONİ's order of the 3") for line in said(client, cid))
     assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
 
@@ -375,3 +379,32 @@ def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
         back(client, cid, gate, at)
     assert "KOLONİ's order of the 2 candidates" in lead_saw(model)
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
+
+
+def test_a_candidate_stopped_before_its_measure_still_lets_the_order_be_said(
+    make_client, wait_run, project_dir
+):
+    # (Stop everything cancels a candidate at work: its round's order comes without it, unsaid never)
+    gates = [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [opened(2), text("two at work"), text("one back"), text("stopped")],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    gates[1].wait_partial()
+    held = client.post("/api/hold", headers=OWN)
+    assert held.status_code == 200, held.text
+    try:
+        until_true(lambda: any("KOLONİ's order of the 2" in one for one in said(client, cid)), 30)
+        lines = "\n".join(said(client, cid))
+        assert "Coder 2 ended before its work was done: it is not measured." in lines, lines
+        assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
+    finally:
+        assert client.post("/api/hold/resume", headers=OWN).status_code == 200
+        gates[1].release()

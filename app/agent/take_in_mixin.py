@@ -360,7 +360,7 @@ class TakeInMixin:
             )
             if merge is None:  # (nothing kept: nothing changed after all)
                 return ""
-            merge.taken = {"waits": True, "why": why}
+            merge.taken = {"waits": True, "why": why, **_measured(merge)}
             merge.branch = branch[1] if branch else merge.branch
             session.commit()
             run_id, payload = merge.run_id, merge_out(merge)
@@ -1129,6 +1129,7 @@ class TakeInMixin:
                     "run": ctx.run_id,
                     "files": ours,
                     **(red or {}),
+                    **_measured(merge),
                 }
                 note = proof_before.green_taken_in(session, merge) if whole and not red else None
                 session.commit()
@@ -1190,6 +1191,13 @@ class TakeInMixin:
             lines.append(line)
         made = self._waiting_lists[ctx.run_id] = waiting.waiting_block(lines)
         return made
+
+
+def _measured(merge: Merge) -> dict:
+    """KOLONİ's measure of a chat's candidate kept on its card (`chat_candidates._on_card`): it
+    stays as the card's record is written again."""
+    measured = (merge.taken or {}).get("measured")
+    return {"measured": measured} if measured else {}
 
 
 def waiting_branch(merge: Merge) -> dict | None:

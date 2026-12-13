@@ -2424,6 +2424,11 @@ class SpawnMixin:
                     ),
                 )
                 looked = moved
+            except BaseException:
+                # (A candidate of the user's /candidates cancelled before it was measured: its
+                # round's order is still said, without it.)
+                chat_candidates.after(self, child, False)
+                raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
         if UNCHECKED in (found or ()):
