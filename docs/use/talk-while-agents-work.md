@@ -30,7 +30,6 @@ says why under it - **Queued:** and one of:
 | this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
 | this turn takes no message now (a comparison) | the turn is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
 | this turn takes no message now (a To-do task's turn) | the turn works on a To-do task |
-| this turn takes no message now (a job while you were away) | a ☾ Away job's turn |
 | this turn takes no message now (not one you started) | the turn was not started from your own page |
 | it is for another topic | you wrote into another topic, or started a new one |
 
@@ -106,7 +105,7 @@ The Orchestrator of an API model opens an agent **in the background**: it starts
 once - talks to you, opens others, messages or stops it. In a chat you write to from the page this is
 how every agent it opens starts (0.1.14); it waits for one only when it needs its result to finish its
 answer - you asked something the agent's work answers now ("which tests fail? have the Tester run
-them") - and anywhere else (a recipe, a To-do task, a ☾ Away job, a plan) it waits as before unless it
+them") - and anywhere else (a recipe, a To-do task, a plan) it waits as before unless it
 asks not to. When the agent ends while the answer still
 runs, its report comes to the Orchestrator as a note and it takes one step to read it. Until then it
 says the agent is still at work, never what it found.
@@ -155,8 +154,7 @@ Claude Code session does:
   (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
   included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
   "Reports wait: over …" and the report waits for your next message. **With no limit set, nothing but your
-  provider's own limit stops a chain.** The night's time and money hold a chat you went away from as they
-  hold your own answers there. Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
+  provider's own limit stops a chain.** Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
   KOLONİ closes, in a chat you put away (the chat list says "1 report waits"; it reaches the next answer
   once you write there again), or where the chat's Orchestrator is a CLI whose own session KOLONİ does not
   go on in (see below: your next answer reads the report), or whose plan last said its limit is reached
@@ -176,8 +174,8 @@ Claude Code session does:
 - An agent whose own copy cannot be made (a project too big to copy) never writes in the project while
   nobody waits for it: the answer still at work waits for it, as before; once the answer is over it is
   stopped before its first write, and its row says why.
-- What still waits for its agents, as before: a recipe's step, a To-do task's, a story's or a ☾ Away
-  job's turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
+- What still waits for its agents, as before: a recipe's step, a To-do task's or a story's
+  turn, a plan and its work, **Fix it**, an agent that writes in the project itself (no copy of
   its own), and a CLI's Orchestrator whose session KOLONİ does not go on in - it reads its agents'
   reports once all of them are back.
 

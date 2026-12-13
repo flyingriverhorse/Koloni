@@ -45,9 +45,7 @@ export function DecidedForYou({ state }: { state: ConvState }) {
   return (
     <section aria-labelledby={id} className="cmd-approval card-tell decided">
       <h3 id={id} className="kicker cmd-approval-kicker decided-head">
-        {/* shortcut: at Full auto the Lead decides in a watched turn too (K-fullauto-sorma); say
-            "at Full auto" here by the chat's level if the heading is seen to mislead. */}
-        Decided for you while you were away
+        Decided for you
         <span className="decided-count">
           {count}
           {span && ` · ${span}`}

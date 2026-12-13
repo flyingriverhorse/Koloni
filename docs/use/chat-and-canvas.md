@@ -21,7 +21,7 @@ The chat panel has three tabs:
 - **Chat**: "Your conversation with the Orchestrator".
 - **Talk**: "What the agents say to each other, to hand work on or ask one another".
 - **Notes**: "A shared notebook: you and the agents leave notes here, kept from message to message and
-  given to new agents". In a To-do story's or task's turn, and a night's job's, a note for the whole turn
+  given to new agents". In a To-do story's or task's turn, a note for the whole turn
   also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
 Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
@@ -56,12 +56,11 @@ unread and how many things wait for you.
   [Talking while agents work](talk-while-agents-work.md). **Stop**, on the line over the message, stops the work. If KOLONİ restarts before a queued message
   runs, it stays in the chat as "Not sent: KOLONİ restarted", with **Send** to send it now.
 - **Stop everything**, in the top bar on every page, stops every turn in every chat and holds what
-  starts by itself: work while you're away. It asks first, saying
+  starts by itself: no agent's report wakes an answer. It asks first, saying
   what runs and what will be held. Then the button reads **Held · Resume**; its panel lists the chats it
   stopped and what is held, with **Resume**. Your own messages still run while it holds.
 - On **Stop** or **Stop everything**, an agent on a branch of its own keeps its work committed there, and
-  a team's recipe keeps its copy for **Take in**, and so does a job while you're away (see
-  [Work while you're away](../automation/overnight.md)). A sub-agent's plain working copy with changes is kept on a
+  a team's recipe keeps its copy for **Take in**. A sub-agent's plain working copy with changes is kept on a
   card for **Take in** or **Discard**. See
   [Working copies and Take in](workspace.md#when-an-agent-stops).
 - Pasted code becomes a code block by itself, with **Paste as plain text** to undo that.
@@ -79,9 +78,7 @@ unread and how many things wait for you.
   there says why, and an Orchestrator on its role's own model is
   said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While a turn runs, the line says what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
-  "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the
-  model, which opens the Away panel ([Work while you're away](../automation/overnight.md)); while you are away it
-  reads **I'm back**.
+  "waits for your answer" while it asks.
   What is not known is left out: a CLI that does not tell its tokens shows none. Where the line is narrow, the
   tier goes first, then the tokens, then the time, then the model's name (down to its icon); what it does is cut last.
 - Under the message, one row: **Attach**, the permission level as three comb cells and its name (a click
@@ -129,7 +126,7 @@ unread and how many things wait for you.
   **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its turn one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
   options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the turn.
-- A job of a night (☾ Away) shows as its task: **From To-do**, its title and "Done when: …", its whole
+- A job of a night (☾ Away, before 0.1.14) shows as its task: **From To-do**, its title and "Done when: …", its whole
   brief under **The whole brief**. Under its last turn the chat asks **Done? - "…"** (**Yes, done** /
   **Not yet**); once every task of a story is done, **Story done? - "…"** (**Close the story**). Nothing
   of To-do starts in a chat by itself: tell the Orchestrator which tasks to work on

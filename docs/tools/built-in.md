@@ -103,10 +103,9 @@ commands run the project's tests, as the Orchestrator read them in the project -
 ([Named by the Orchestrator](../use/checked.md#named-by-the-orchestrator)).
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
-you (cards, what a night parked, the morning's push, To-do proposals, tasks at "done?"), work kept and
+you (cards, To-do proposals, tasks at "done?"), work kept and
 not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them, this
-month's spend against the budget - turns with no price said apart, never a made-up zero - (and a
-night's against its money limit while you're away), and the
+month's spend against the budget - turns with no price said apart, never a made-up zero -, and the
 newest 10 decisions taken for you. It never reads another project's, nor git or the network. Every
 command, path, question, title and reason in it is an agent's or your words: masked, cut and quoted
 as data, with KOLONİ's note where it reads like orders. Its answer is at most 3 KB; past that, whole
@@ -163,7 +162,7 @@ see [MCP servers](mcp.md) and [Skills](skills.md).
 ### Waiting for GitHub's checks
 
 The Orchestrator of an API model also has **wait_for_ci**, where `gh` (GitHub's CLI) is installed and
-the project's origin is on github.com - not in an Away job or a To-do task's turn, not in a turn that
+the project's origin is on github.com - not in a To-do task's turn, not in a turn that
 works in a copy, not to a sub-agent, and not to a CLI Orchestrator (how long a CLI lets one tool call
 run is not measured yet). KOLONİ's own checks run your tests here; GitHub's checks run what it cannot:
 end-to-end tests, other systems and Python versions, steps with secrets. After a push it waits for the

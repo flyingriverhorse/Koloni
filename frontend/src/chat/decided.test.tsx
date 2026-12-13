@@ -89,7 +89,7 @@ test('what the Lead decided and you did not say OK to is to look at, not waiting
 
 test('Decided for you: what was asked, what the Lead chose and why, with its count and times', () => {
   render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
-  const section = screen.getByRole('region', { name: /Decided for you while you were away/ })
+  const section = screen.getByRole('region', { name: /^Decided for you/ })
   expect(within(section).getByText(/^3 · /)).toBeInTheDocument()
   expect(within(section).getByText('Spec writer asked: sort the list by date or by name?')).toBeInTheDocument()
   expect(within(section).getAllByText('by date')[0].closest('div')).toHaveTextContent('Orchestrator chose by date')
@@ -99,7 +99,7 @@ test('Decided for you: what was asked, what the Lead chose and why, with its cou
 
 test('the box says who decided each, as Ready for you’s Decided for you does', () => {
   render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
-  const section = screen.getByRole('region', { name: /Decided for you while you were away/ })
+  const section = screen.getByRole('region', { name: /^Decided for you/ })
   expect(
     within(section)
       .getAllByText('Orchestrator')

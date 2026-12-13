@@ -121,7 +121,7 @@ The cells beside the settings mean what they mean in [Settings](../settings.md#h
 ## Delete project
 
 Below the page, **Delete project…** removes the project from KOLONİ: its chats with their messages, agents' work and
-usage, its memory, knowledge, To-do tasks and work while you're away. The dialog counts what goes, offers **Export
+usage, its memory, knowledge, To-do tasks and what an older night (☾ Away) left. The dialog counts what goes, offers **Export
 first** (the same .zip as **Export everything**, without API keys), and deletes only once you type the project's name.
 It cannot be undone.
 
@@ -129,7 +129,7 @@ The folder on disk is not touched: its files, its git and its `.koloni/` stay. O
 empty project. What KOLONİ kept of its chats under `runtime/` goes, as a chat's delete takes it: their attachments and
 their CLI sessions.
 
-While anything of the project is at work (a turn, a sub-agent, the To-do's turn, jobs while you're away), while a
+While anything of the project is at work (a turn, a sub-agent, the To-do's turn), while a
 command it started still runs (such as a dev server), while finished work waits for **Take in** or **Discard**, or
 while its knowledge is learning, the delete is refused and says why. After a delete, the next chat opens (a new chat with
 no folder where none is left), and Settings shows its list.

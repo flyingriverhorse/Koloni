@@ -104,7 +104,7 @@ window on the role. Where nothing of its earlier work is left to summarise - a s
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
 message, or use a model with a larger context window. Where the lead had opened sub-agents or a team's recipe, the turn is not started
 again: KOLONİ summarises its earlier work after it and the failure says so - send your message again and it goes
-on from the summary. A plan, a To-do task's turn and a night's job are neither started again nor
+on from the summary. A plan and a To-do task's turn are neither started again nor
 summarised this way. (A lead on an API model is summarised and asked once more inside its step, as before.)
 
 KOLONİ knows such a refusal only by the CLI's own error, never by words its model may have written. GitHub Copilot

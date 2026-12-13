@@ -223,8 +223,8 @@ the call on record, shows it, and lets you change it:
   **Keep it anyway**, which puts it on the card below.
 - **This project**: always a card in the chat, **Suggested by the Orchestrator**: "From your words "…",
   the Orchestrator heard a wish for this project:" and "Keep this: "…"?" with **This project**, **Every
-  project** and **Not now**. Nothing is added anywhere until you click - also while you are away: the
-  card waits for you.
+  project** and **Not now**. Nothing is added anywhere until you click - also in work you left running:
+  the card waits for you.
 - **Every project**: what then is your setting, **New preferences from your words** (Settings › How
   agents work, under More):
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
@@ -256,7 +256,7 @@ your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the 
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
 a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
-mine**. Where a line can only stop something (the check of your words, a push held back at night),
+mine**. Where a line can only stop something (the check of your words, a push held back),
 every line counts, so a "never" added by itself still holds. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
