@@ -1003,7 +1003,7 @@ def test_a_git_that_only_reads_beside_a_scratch_path_is_no_card(line):
         "git apply .koloni/tmp/a.patch",
         "git commit -m x .koloni/tmp/a",
         "git show HEAD:.koloni/rules.md > .koloni/tmp/r.md",
-        "git branch; ls .koloni/tmp",
+        "git branch x; ls .koloni/tmp",  # (a branch made: `git branch` alone only lists)
     ],
 )
 def test_any_other_git_beside_a_scratch_path_still_asks(line):

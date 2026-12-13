@@ -167,8 +167,10 @@ class ApprovalsMixin:
         the project is at work, or a copy of it is held (an agent of this turn at work in one,
         a Take in or a kept copy waits), so the switch would move the project under that work
         (`branch_held`). Alone it runs, and the turn's end says it (`git.turn_note`). "" too in
-        a working copy (`in_copy`), where git is not there, and in a chat with no folder."""
-        owner = self._works_in(ctx) or ""
+        a working copy (`in_copy`), where git is not there, and in a chat with no folder. A Reviewer
+        whose commands only read (`_review_commands`) has no worktree, named branch or not: it
+        reads git where it runs."""
+        owner = "" if ctx.agent_id in self._review_commands else self._works_in(ctx) or ""
         copy = self._copies.get(owner)
         # (Or about to be made: the first command makes it - `_working_copy`.)
         if (

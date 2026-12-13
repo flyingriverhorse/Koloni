@@ -194,12 +194,14 @@ class TakeInMixin:
         6): one that may change things, opened by the Orchestrator of a turn that takes work in
         itself (`_takes_in`: a plain chat answer of the user's or a woken one) - not a candidate's,
         a recipe's, a job's or a story's turn's nor Fix it's (each still has a copy of its kind),
-        nor a CLI that works in the project itself (`only_in_project`: waited for)."""
+        nor a CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer
+        whose commands only read (`_review_commands`: it runs where it reads, changing nothing)."""
         return (
             ctx.depth == 1
             # shortcut: a part's agent keeps its part's copy; S2c starts it in its part of one.
             and not ctx.part
             and can_change_things(ctx.tools)
+            and ctx.agent_id not in self._review_commands
             and not only_in_project(ctx.model, ctx.tools)
             and ctx.agent_id not in self._candidates
             and ctx.agent_id not in self._in_recipe
