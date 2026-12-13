@@ -4,6 +4,8 @@ team's lead, never by the Orchestrator - one team in the chat too, and the team'
 (the turn's one copy, Ready for you: T2). The holdout: the chat's team-less /candidates entry, which
 has no team and no lead, is still run by the Orchestrator (till T5)."""
 
+import pytest
+
 from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, NO_LEAD, STEP_TO_LEAD
 from tests.test_candidates_chat import chat, coders, drawn, offered, sent, ways
 from tests.test_chat_flow import text
@@ -163,6 +165,7 @@ def test_step_agents_under_a_lead_may_open_helpers(make_client, wait_run, projec
     assert helped["status"] == "failed" and "depth limit" in helped["result"]
 
 
+@pytest.mark.skip(reason="T5: /candidates opens ordinary agents; Plan first's is the holdout")
 def test_chat_candidates_with_no_team_still_run_by_the_orchestrator(
     make_client, wait_run, project_dir
 ):

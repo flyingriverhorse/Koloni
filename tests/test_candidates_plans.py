@@ -37,6 +37,7 @@ from tests.test_parallel import until
 from tests.test_recipe_evolve_scenarios import leftover_copies
 from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import call, names, step
+from tests.test_take_in_scenarios import needs_git, repository
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
 
@@ -438,15 +439,17 @@ def test_the_card_kind_is_never_the_orchestrators_to_answer(plans_app, project_d
 # --- what is not changed -----------------------------------------------------------------------
 
 
+@needs_git
 def test_with_plan_first_off_evolve_or_no_wish_nothing_is_planned(plans_app, wait_run, project_dir):
     client, _model = plans_app({"Lead": [text("done")] * 6}, Judge())
     off = chat(client, project_dir, measure=None)
+    repository(project_dir)  # (a chat's other wishes open ordinary agents, each on its branch)
     one = sent(client, off, "/candidates fix it", {"kind": "candidates", "most": None})
     on = chat(client, project_dir, measure=None, plan_first=True)
     evolved = sent(client, on, "/evolve make it fast", {"kind": "evolve", "most": 2})
     for cid, run_id in ((off, one), (on, evolved)):
         wait_run(client, cid, run_id)
-        assert "plans" not in held(client, run_id)
+        assert held(client, run_id) is None  # (no step of the turn's: nothing is planned)
         assert not candidates_plans.of(client.app.state.runner, run_id)
     with client.app.state.runner._factory() as session:
         run = session.get_one(Run, evolved)
