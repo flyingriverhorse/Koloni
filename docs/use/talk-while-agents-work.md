@@ -177,8 +177,9 @@ Claude Code session does:
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
   of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are not run:
   the CLI is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). Its
-  built-in tools - its web fetch and web search among them - go as in an answer you typed for, at the
-  chat's level: run at Full auto, a card below it. KOLONİ's own tools go as always. That holds for
+  built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
+  run at Full auto - with the Orchestrator delegating the work, the default, too, as they write
+  nothing - and are a card below it. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
   at Full auto they run. agy does not wake yet: an agy Orchestrator

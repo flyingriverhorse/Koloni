@@ -1758,7 +1758,7 @@ class ContextMixin:
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
         said = row.content
         if sender in h.run_of and h.run_of[sender] != row.run_id:
-            said = web.framed(said, f"report of {name}")
+            said = web.framed(said, self._framed_as(sender, name))
         messages.append(
             {"role": "user", "content": self._from(ctx, row.id, sender, name, relation, said)}
         )

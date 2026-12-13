@@ -478,7 +478,9 @@ and what each held is now held by those rules alone - pinned, by running each ca
   to the judge like any other and runs on its "fine" - one that writes outside the copy without naming
   a path (`cd ~ && …`) included; the night refused such an agent outright. Below Full auto it is a card.
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
-  recorded as it reports it.
+  recorded as it reports it - but for an Orchestrator that delegates the work (the default): a
+  tool of its own that may write is a card at every level; its web fetch and web search, which
+  write nothing, run at Full auto all the same.
 - **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.

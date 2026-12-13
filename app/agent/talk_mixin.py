@@ -1010,7 +1010,9 @@ class TalkMixin:
                 sender,
                 far.get(sender) or name,
                 relation(sender),
-                web.framed(content, f"report of {name}") if sender in earlier else content,
+                web.framed(content, self._framed_as(sender, name))
+                if sender in earlier
+                else content,
             )
             for message_id, sender, name, content in notes
         ] + from_notebook

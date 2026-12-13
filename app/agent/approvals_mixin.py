@@ -32,6 +32,7 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.llm.model_native import (
+    CLAUDE_REACHES,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -464,9 +465,11 @@ class ApprovalsMixin:
         # Full auto is the conversation's level. Why it asks (native agy: a tool KOLONİ does not
         # know) makes it a card at every level - a read too (Copilot's, to go outside its
         # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
-        # Orchestrator may not.
+        # Orchestrator may not - but for its web tools (`CLAUDE_REACHES`), which write nothing.
         if not given.get("reason") and (
-            tool in CLAUDE_READS or level == "full_auto" and not self._hands_code(ctx)
+            tool in CLAUDE_READS
+            or level == "full_auto"
+            and (tool in CLAUDE_REACHES or not self._hands_code(ctx))
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(
