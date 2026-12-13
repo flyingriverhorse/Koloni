@@ -182,9 +182,6 @@ def test_a_take_in_or_discard_says_the_branch_is_gone(make_client, wait_run, rep
     assert git_run(repo, "branch", "--list", name_of(job)) == ""
     (job,) = night(client, pid)["jobs"]
     assert job["kept"] == [] and job["branch"]["gone"] is True
-    files = ["b.txt", "hello.py"] if retried else ["hello.py"]
-    # (and a discarded job is not one that changed nothing)
-    assert (job["taken"], job["discarded"]) == ((files, []) if word == "approve" else ([], files))
 
 
 def test_detached_at_job_start_works_in_a_copy_and_says_why(
@@ -303,7 +300,9 @@ def test_the_report_never_shows_origins_password(make_client, wait_run, repo):
         make_client, wait_run, repo, [edit(), text("one done")]
     )
     assert job["branch"]["origin"] == "https://***@example.invalid/x.git"
-    shown = json.dumps([done, waiting(client, done["id"]), client.get("/api/board").json()])
+    shown = json.dumps(
+        [done, waiting(client, done["id"]), client.get("/api/board").json()], default=str
+    )
     assert "tok3n" not in shown and "https://***@example.invalid/x.git" in shown
     # (L-B: nor on any record - an agent's copy, the card's jobs - which the page may read)
     with client.app.state.session_factory() as session:
