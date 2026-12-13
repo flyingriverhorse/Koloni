@@ -227,9 +227,9 @@ class BrowserMixin:
         too, and not put on the list; a site marked Ask first on the web card at every level,
         Full auto too; any other below Full auto on the card.
         True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
-        marked site, or Full auto's. Never in a turn nobody watches - a night's job, a backlog
-        task's: refused there, not asked. A project that runs in Docker with no network is
-        refused too (`NETWORK_OFF`). A no on the card is refused as the user's decision."""
+        marked site, or Full auto's. Never in a backlog task's turn: refused there, not asked. A
+        project that runs in Docker with no network is refused too (`NETWORK_OFF`). A no on the
+        card is refused as the user's decision."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
         # (As `_web`: the user took the network from this project - no tool is a way round.)

@@ -97,8 +97,8 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
     checkout), KOLONI_PORT (8790), KOLONI_PAGE_KEY, KOLONI_MODEL_BASE_URL, KOLONI_MODEL_ID,
     KOLONI_MODEL_API_KEY, KOLONI_DEV (`1`: Vite's origins are allowed too), KOLONI_CONTEXT_CHARS
     (240000), KOLONI_MODEL_STALL_SECONDS (120), KOLONI_MODEL_FIRST_TOKEN_SECONDS (900),
-    KOLONI_HOST (127.0.0.1), KOLONI_DETECT_CLI, KOLONI_CLOCK (or KOLONI_TRIGGER_CLOCK) and
-    KOLONI_CATALOGUE_REFRESH (those three: `0` turns it off), KOLONI_SEARCH_SECONDS (20),
+    KOLONI_HOST (127.0.0.1), KOLONI_DETECT_CLI and KOLONI_CATALOGUE_REFRESH (those two: `0`
+    turns it off), KOLONI_SEARCH_SECONDS (20),
     KOLONI_LOCAL_SERVER, KOLONI_NVIDIA_SMI and KOLONI_MCP_HOME (default: a folder of
     `mcp_base()` for each runtime folder). A value that is not a number in the numeric ones
     raises ValueError, but for KOLONI_SEARCH_SECONDS, which falls back to its default

@@ -200,7 +200,7 @@ class ApprovalsMixin:
         makes it a card, as `_approve` judges one: its role runs commands, it carries no reason of
         the CLI's own, the turn's planted test key (the canary) is not in it, it names no folder out
         of the one it works in (nor a share), and no search, web, working-copy, branch,
-        shared-install or night reason asks about it."""
+        shared-install or harm reason asks about it."""
         try:
             given = json.loads(arguments or "{}")
         except ValueError:
@@ -254,8 +254,8 @@ class ApprovalsMixin:
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
         own, is allowed with no further question if it is a read of the CLI's own or the level is
-        Full auto (not in a job done while the user is away, nor for an Orchestrator that hands
-        code on); else the user is asked in words (`_ask_leave`)."""
+        Full auto (not for an Orchestrator that hands code on); else the user is asked in words
+        (`_ask_leave`)."""
         # A standing file one of its commands wrote unnamed is put back
         # before anything more is let run (a hook, before `git commit`) - and nothing is
         # answered while a card of its turn asks whether to keep one.

@@ -378,20 +378,13 @@ messages.
       asked about.
 - The words of a turn you stopped, that failed or that a restart cut off are shown to the judge as
   any of yours - a "don't" there holds back -, but since 0.1.11 no run or push rests on them alone
-  (Check what I said first gives its card, a job's push waits). Full auto's judge reads a stopped
+  (Check what I said first gives its card). Full auto's judge reads a stopped
   turn's words like any other: its answer quotes none of yours, so KOLONİ cannot tell whether it
   rested on them, and a "fine" may. A turn ends "failed" without your doing too (a provider's error,
-  a budget reached): its words are no leave all the same - say them again. At night, where the
-  judge's quote is in such a go-away turn's words too, only a whole sentence of your task's - of 12
-  characters at least, as KOLONİ reads a whole sentence - gives leave: a task whose ask is as short
-  as "Push it." waits where that turn said it too. And a whole sentence of the task counts as the
-  task's own even where a heading of the task takes it back ("Not needed:" over "- Push the branch
-  when done.") and the stopped turn repeats it plainly: KOLONİ reads no headings on top of the
-  judge at night, so that rests on the judge saying no - it takes the same sentence, of 12
-  characters or more, in both, and a judge that says yes. [More](../use/permissions.md#a-turn-you-stopped).
+  a budget reached): its words are no leave all the same - say them again. [More](../use/permissions.md#a-turn-you-stopped).
 - What you write while a judge reads is gathered again once it answers (since 0.1.11), but not while
-  KOLONİ then acts on it: a word sent between that second look and the command's start - or, at
-  night, while the push itself goes up - is read by the next judge asked, not by this one.
+  KOLONİ then acts on it: a word sent between that second look and the command's start is read by
+  the next judge asked, not by this one.
 - `.koloni/`'s free folders (`tmp/`, `worktrees/`, `copies/`) are told apart by how a path is spelt:
   `.koloni/t*`, a short name (`KOLONI~1`) or `.koloni/./tmp` is `.koloni`, and asked; and a `cd` into
   one is free only plainly spelt, by a relative path, at the line's start - `git -C <a tree>` or `cd
@@ -421,12 +414,11 @@ opened, or the network), or never ends, for being slow or silent - a command at 
 - **In a chat you watch**, it runs until you stop it: press **Stop** on the command's row - the command ends and
   its agent goes on - or **Stop** on the turn, which ends the whole turn. No card asks whether the model is
   slow while a command of the Orchestrator's runs, and a sub-agent whose command runs is not taken for idle.
-- **In a To-do task's turn**, **Stuck after this many minutes with no progress** does not end the turn while a
-  command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits and money › More
-  limits) does. With that emptied, nothing but your Stop ends it.
-- In a To-do task's turn, KOLONİ's own tests that wait for another of its test runs
-  to free the machine do not count as stuck.
-- **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
+- **An agent that works on after its answer**: **Stuck after this many minutes with no progress** does not
+  stop it while a command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits
+  and money › More limits) does. With that emptied, nothing but your Stop ends it.
+- **A sub-agent** whose command hangs is not stopped as idle; the limits above apply to one that works on
+  after its answer.
 - **KOLONİ's own whole suite that goes on after the answer** runs until it ends, you press **Stop this
   check**, a newer run of the same suite takes its place, or **Stop everything**. Meanwhile it holds one of
   **KOLONİ's test runs at once** (Settings › When the work is done › More, 1 by default): another whole suite
@@ -448,8 +440,8 @@ opened, or the network), or never ends, for being slow or silent - a command at 
 
 The Orchestrator of an API model is told to start a long command (a whole test suite, a build) in the background
 and watch it: there KOLONİ tells it when the command prints nothing for the minutes it asks (`quiet_minutes`), and
-it can stop the command. A command it runs in the foreground, a sub-agent's, a CLI Orchestrator's and a job's while
-you're away are not watched that way, nor a background command that asked for no such note. Where a hang would
+it can stop the command. A command it runs in the foreground, a sub-agent's and a CLI Orchestrator's are not
+watched that way, nor a background command that asked for no such note. Where a hang would
 cost you, set a Longest command - it ends a command KOLONİ runs and a native Codex command of its own, not one of
 a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 
@@ -492,6 +484,25 @@ and what each held is now held by those rules alone - pinned, by running each ca
   Orchestrator never answers it for you.
 - **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
+- **The browser**: at Full auto an agent's browser opens any site that carries no **Ask first** mark,
+  unasked - an agent working on after its answer and an answer a report wakes alike; the night refused
+  every site. A site marked Ask first, and an action on a page that sends a form, signs in or pays,
+  still wait on their card. Below Full auto a site not allowed for the project is a card.
+- **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
+  held at the level of the chat they are in - no stricter level holds because nobody is there.
+- **The day's narrow rules hold with nobody there too**: a narrow **Always run** rule of the chat lets
+  its very line by with no judge; at Full auto an edit of an instruction file alone is no harm to
+  ask about; a delete only in the project's scratch folder is none. The night asked for each.
+- **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: neither key of a push
+  is asked for it - it is Full auto's judge's like any line, or its card's below Full auto.
+- **With [disposable deletes](../use/permissions.md#disposable-deletes) allowed** (Settings › When
+  you're asked › More › **Agents may delete what is disposable without asking**), a delete KOLONİ finds
+  disposable (`rm -rf build`) runs with no card and no judge, at Auto-edit too - in an agent's own copy
+  and in the project, you there or not. The **disposable delete** bullet above holds only with that
+  setting off.
+- **With the older Full auto choice [Check what I said first](../use/permissions.md#check-what-i-said-first)**, the check of your words can let a
+  delete or a send run - with nobody there too: it reads the words of your message, not whether you
+  are there.
 - **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
   that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
   neither clock - as any answer you are there for; a CLI agent that is waited for is bounded by its
@@ -507,8 +518,7 @@ left stay in git, untouched: take them in from their card, or with plain git.
 
 - A team as a step's "Who" runs its stages as slots of one step, not one after another.
 - The eight ready teams 0.1.10 took away (Backend / API, Data, DevOps, Research, Product, Maintenance,
-  ML, DataOps) are not followed where something else named one: a night while you're away planned with
-  one runs without it, a recipe file of a folder's own (`.koloni/recipes`) whose step names one is
+  ML, DataOps) are not followed where something else named one: a recipe file of a folder's own (`.koloni/recipes`) whose step names one is
   refused when it runs, as naming no team here, and a recipe run the Orchestrator had started on one in
   a chat is lost with it.
 
