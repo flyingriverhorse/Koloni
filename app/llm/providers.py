@@ -25,7 +25,7 @@ from app.llm.model_cli import (
     CliStepClient,
     CodexSearch,
 )
-from app.llm.model_cli_read import ClaudeRead, CodexRead
+from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import (
     SLOTS,
     ModelClient,
@@ -673,11 +673,10 @@ def _may_run(provider: Provider, model: str | None) -> bool:
 
 # The CLIs a page is read through (`web.cli_read`), by kind: those that can be held to their fetch
 # tool and whose stream shows the address it read (measured 13 Dec 2026). Not agy: it cannot be
-# held to its tool (`AgySearch`).
-# shortcut: Copilot is not here - its own tool search has no flag that turns it off (`model_session.
-# CopilotSessionClient`), and its `web_fetch` in KOLONİ's empty COPILOT_HOME is not measured; add a
-# reader once both are.
-READERS = {"claude_cli": ClaudeRead, "codex_cli": CodexRead}
+# held to its tool (`AgySearch`). Copilot reads (`CopilotRead`, last: each read is a premium request
+# of the user's plan) but never searches: measured 13 Dec 2026, `--available-tools web_search` is
+# "Unknown tool name" to it, and its model then made results up from memory.
+READERS = {"claude_cli": ClaudeRead, "codex_cli": CodexRead, "copilot_cli": CopilotRead}
 
 
 def fast_model(provider: Provider) -> str | None:
@@ -698,15 +697,30 @@ def search_clients(session_factory, kinds: dict | None = None) -> list:
     They are each Codex, Claude Code and agy provider that is not on a model server of the user's,
     on its fast model (`fast_model`) - where it may run with that model (`allowed`: switched on, and
     on its list where "Only these models" is on). agy reads only, however it is set to run.
-    Copilot: not yet."""
+    Copilot only reads a page (`READERS`), after all the others: each read is a premium request; it
+    is given its provider's token and its model's routing, as an agent's run on that model is."""
     kinds = kinds or {"codex_cli": CodexSearch, "claude_cli": ClaudeSearch, "agy_cli": AgySearch}
     with session_factory() as session:
-        return [
-            kinds[provider.kind](provider.executable, model, SEARCH_SECONDS)
-            # (Not one on a model server of the user's: it has no search of its own.)
+        chosen = [
+            (provider, model)
             for provider, model in ((one, fast_model(one)) for one in list_providers(session))
+            # (Not one on a model server of the user's: it has no search of its own.)
             if provider.kind in kinds and not provider.base_url and _may_run(provider, model)
         ]
+        return [
+            kinds[provider.kind](
+                provider.executable, model, SEARCH_SECONDS, **_signed_in(provider, model)
+            )
+            for provider, model in sorted(chosen, key=lambda one: one[0].kind == "copilot_cli")
+        ]
+
+
+def _signed_in(provider: Provider, model: str | None) -> dict:
+    """What a Copilot reader needs beyond its command and model: the provider's token and its
+    model's routing (`routing_of`); nothing for any other CLI."""
+    if provider.kind != "copilot_cli":
+        return {}
+    return {"api_key": provider.api_key, "routing": routing_of(provider, model)}
 
 
 def search_apis(session_factory) -> list:

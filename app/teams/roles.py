@@ -74,7 +74,8 @@ ALL_TOOLS = (
 # KOLONİ's own tools the user may switch off on the Tools page - then no agent is
 # offered one, whatever its role lists (`app.agent`, `_offered`).
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
-# Code's WebSearch / WebFetch, Codex's search; Copilot is given neither in any case.
+# Code's WebSearch / WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's
+# over its bridge (`native_mixin`), and one switched off is not offered there.
 # shortcut: agy's own web tools are not known by name - they are asked about as any tool of its
 # KOLONİ does not know; and a CLI session is offered KOLONİ's once as it starts (one switched
 # off later is refused when called). Name agy's when measured.

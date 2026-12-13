@@ -25,6 +25,10 @@ MERGED_UNASKED = (
     "KOLONİ merged {branch} into {into} by itself (commit {sha}): {what} in the project now, "
     "not waiting for the user, and the branch is gone."
 )
+MERGED_NOTHING_UNASKED = (
+    "KOLONİ merged {branch} into {into} by itself: it brought nothing new - {into} held all of its "
+    "changes already, so no commit was made - and the branch is gone."
+)
 
 
 def branch_went_in(ctx: Ctx, files: dict, branch: str, into: str, sha: str, unasked: bool) -> str:
@@ -36,7 +40,8 @@ def branch_went_in(ctx: Ctx, files: dict, branch: str, into: str, sha: str, unas
         return said
     whole = all(one["state"] == "applied" for one in files.values())
     what = "its changes are" if whole else "its changes but those said next are"
-    line = MERGED_UNASKED.format(branch=branch, into=into, sha=sha[:7], what=what)
+    said_as = MERGED_UNASKED if sha else MERGED_NOTHING_UNASKED  # ("": no commit was made)
+    line = said_as.format(branch=branch, into=into, sha=sha[:7], what=what)
     return f"{line} {said}".strip()
 
 

@@ -1,6 +1,6 @@
 # Which way to work
 
-KOLONİ offers several ways to get work done, from one message to work you leave running while you are away. Start with the
+KOLONİ offers several ways to get work done, from one message to work you leave running. Start with the
 smallest that fits: every extra agent is more model calls, so more tokens, money or plan use.
 
 ## At a glance
@@ -14,15 +14,15 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | agents to think a question through, with nothing changed | **a discussion** | agents talk in rounds and nobody writes anything | each speaker's whole work so far is sent again at each step, so tokens grow faster than the talk |
 | the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command (with none, in an Evolve, by the built-in Judge) and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change; in a recipe KOLONİ's Reviewer looks, before the pick, at the one KOLONİ would pick; the best of the rest goes on - at Full auto by itself only where a score or the Judge's two readings pick one with no flag and the Reviewer said MERGE (or no look was due), else on a card | each candidate in each round, plus the measure runs, Judge requests and the Reviewer's looks |
 | the same message tried several ways, from the chat | **Candidates** (`/candidates`, `/evolve`, or More) | the Orchestrator picks the role and has 2 to 5 of it try your message, each in its own copy, and the best that passes KOLONİ's gate goes on | each candidate's work |
-| several jobs done while you are away | a message: "do these, I'm going" ([Leaving work running](../automation/overnight.md)) | the Orchestrator opens an agent for each in the background, each in its own copy; each report wakes its next answer, which takes the work in and goes on, at the chat's permission level | the token limit for the message |
-| a list of tasks worked through in order | **To-do** | a list you and the Orchestrator both edit; you tell it which tasks to work on, nothing starts by itself | each task's turn |
+| several jobs left running while you do something else | a message: "do these, I'm going" ([Leaving work running](../automation/overnight.md)) | the Orchestrator opens an agent for each in the background, each on a branch of its own; each report wakes its next answer, which takes the work in where you asked and goes on, at the chat's permission level | the token limit for the message |
+| a list of tasks worked through in order | **To-do** | a list you and the Orchestrator both edit; you tell it which tasks to work on, nothing starts by itself | the agents opened for each task |
 
 ## Examples
 
 **"Fix the failing date test."**
 Just ask. One bug in one place is a job for the Orchestrator, or one Coder it opens. Under
 **Orchestrator decides** too, a change of a few lines in one or two files gets no team: it says why
-in one line, and KOLONİ's checks run at the end all the same. With **Teams for this chat** →
+in one line, and runs your tests with `run_checks` once the work is in. With **Teams for this chat** →
 **No teams**, it never brings in a team.
 
 **"Add a password reset page, with review and tests."**
@@ -56,11 +56,11 @@ from 0 to 100 - with none, the Judge scores each round (a small model's reading,
 best score is under 80, for at most four rounds. That is up to twelve Coders: the most expensive way on
 this page. See [Picking the best of several candidates](../examples/candidates.md).
 
-**"While I'm away tonight: update the dependencies, tidy the docs, and add tests to the parser."**
-Say it as it is and go: the Orchestrator opens an agent for each piece in the background, each in its
-own copy, and each report wakes its next answer, which takes the work in and goes on. The token limit
-for one message bounds the whole night. Leave KOLONİ running: closing it stops the agents. See
-[Leaving work for the night](../examples/overnight-job.md).
+**"Update the dependencies, tidy the docs, and add tests to the parser - I'm going out."**
+Say it as it is and go: the Orchestrator opens an agent for each piece in the background, each on a
+branch of its own, and each report wakes its next answer, which takes the work in where you asked and
+goes on. The token limit for one message bounds the whole chain. Leave KOLONİ running: closing it stops
+the agents. See [Leaving a long job running](../examples/long-job.md).
 
 ## The ready recipes
 

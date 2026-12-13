@@ -19,26 +19,26 @@ KOLONİ's own words, as they appear on screen.
 : A switch for each model on the Models page. When it is on, agents may pick that model by
   themselves, not only you.
 
-**Away (☾)**
-: A mode before 0.1.14, gone since: there is no away mode. To leave work running, tell the Orchestrator
-  what to do and go; the same permission rules hold whether you are there or not. See
-  [Leaving work running](../automation/overnight.md).
-
 **Always run**
 : A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
   without a card next time. See [Permission levels](../use/permissions.md).
 
 **Background agent**
-: An agent the Orchestrator of an API model opened in the background: the Orchestrator goes on at once
-  and reads the agent's report when it comes. In a chat you write to, the answer may end before it: the
-  agent works on, and its report wakes a new answer of the Orchestrator's (or reaches the one at work).
+: An agent the Orchestrator opened in the background: the Orchestrator goes on at once and reads the
+  agent's report when it comes. In a chat you write to, the answer may end before it: the agent works on,
+  and its report wakes a new answer of the Orchestrator's (or reaches the one at work). An agy Orchestrator
+  waits for its agents, as every Orchestrator does for an agent that works in the project itself.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
-**Branch (a team's)**
-: A git branch `koloni/<name>` that the Orchestrator can give a team's work. It starts from your folder
-  as it is, your uncommitted files too, and its card carries the agent's work alone. Stopped, the
-  agent's work stays committed there; told to go on, it goes on on the same branch. The card offers
-  **Merge** or **Open pull request**. See [Branches](../use/workspace.md#branches).
+**Branch (an agent's) and its card**
+: The git branch `koloni/<role>-<id>` (`koloni/coder-3f2a91`, or a name the Orchestrator gives it) that
+  each agent the Orchestrator opens works on, in a worktree of its own under your project's
+  `.koloni/worktrees/`. It starts from your folder as it is, your uncommitted files too. What the agent
+  changes is committed there and waits on its card, **Merge koloni/coder-3f2a91 into main?**, with each
+  file's diff: **Merge** (or **Open pull request**, where the project's work goes that way), **Keep this
+  branch** after merging, or **Discard**. Stopped, the agent's work stays committed there; told to go on,
+  it goes on on the same branch. Where git can hold no branch, the agent works in the project itself.
+  See [Working copies](../use/workspace.md#working-copies) and [Branches](../use/workspace.md#branches).
 
 **Candidates**
 : Attached to a recipe step (**+ Candidates**): the step's job given to 2 to 5 agents of its role at once,
@@ -121,7 +121,7 @@ KOLONİ's own words, as they appear on screen.
 : KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
   call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
   with nothing moving between. The first time, the agent is told; the second time a sub-agent is
-  stopped and its Orchestrator told, and in a turn you started or a To-do task's, a card asks you about the
+  stopped and its Orchestrator told, and in a turn you started, a card asks you about the
   Orchestrator.
   See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
@@ -194,10 +194,16 @@ KOLONİ's own words, as they appear on screen.
 : Where a model runs: an OpenAI-compatible server, the Anthropic API, or a CLI you are signed in to
   (Claude Code, Codex, GitHub Copilot CLI, agy). You add providers on the Models page.
 
+**Read pages**
+: A tool (`read_page`) that reads one web page for a question: a CLI reads it and gives back what it made
+  of the page for that question, framed as data. Below Full auto it asks on the same card as a web request
+  (**Make this request?**) unless you allowed that site. Every role with **Web requests** has it. See
+  [Reading a page](../tools/built-in.md#reading-a-page).
+
 **Ready for you**
 : The panel and page that list everything waiting for your word. The panel lists the open chat's in two
-  parts, **Needs your answer** and **Ready to take in**, then what waits elsewhere. The page holds an older
-  ☾ Away's report (before 0.1.14), **Waiting for your word** in one list and **Decided for you** - what was decided for you
+  parts, **Needs your answer** and **Ready to take in**, then what waits elsewhere. The page holds
+  **Waiting for your word** in one list and **Decided for you** - what was decided for you
   in the project ([Decisions](../use/decisions.md)) - with To-do beside them
   ([Ready and approval cards](../use/ready.md#the-page)).
 
@@ -245,12 +251,18 @@ KOLONİ's own words, as they appear on screen.
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Sub-agent**
-: An agent that the Orchestrator (or another agent) opens for a part of the work. It works in its
-  own working copy.
+: An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
+  opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
+  itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
+  next answer.
 
-**Take in**
-: Bringing finished work from a working copy into your project. Every card that does this says
-  **Take in**.
+**Take in** (`take_in`)
+: Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its
+  card), or a copy's files (**Take in** on its card). The Orchestrator does it with `take_in`: below Full
+  auto where your message asked for it, at Full auto also on its own judgement; the card then says
+  **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
+  a steering file and a lockfile always wait for your click. To take it back out, say so: the Orchestrator's
+  git tool reverts the commit (`revert`). See [Sub-agents](../use/permissions.md#sub-agents).
 
 **Team**
 : A named group of roles with stages: Plan, Build, Check, and Write & keep up. A chat can work with
@@ -292,6 +304,11 @@ KOLONİ's own words, as they appear on screen.
   saying how the work stands. The git button in the top bar ("⑂ main · 4 changed") opens the branch
   picker. See [Branches](../use/workspace.md#branches).
 
+**Woken answer**
+: An answer of the Orchestrator's that an agent's report started, with no message of yours: "after
+  Coder's report" stands where your message would. It reads the report and does only what can be undone;
+  it is never your word. See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
+
 **Work**
 : A page on the rail (0.1.10; once **Ready**), with the count of what waits for your word: two tabs,
   **Ready for you** and **To-do**. It opens on the tab shown last. See
@@ -304,8 +321,7 @@ KOLONİ's own words, as they appear on screen.
 **Working copy**
 : Where a sub-agent makes its changes, apart from your folder. Since 0.1.14 every agent the
   Orchestrator opens in a chat you write to works on a git branch of its own, in a worktree; where git
-  can hold no branch it works in the project itself. A recipe's, a candidate's, a job's while you are
-  away and a part's agents still get a plain copy of your project, outside your folder (in its
+  can hold no branch it works in the project itself. A recipe's, a candidate's and a part's agents still get a plain copy of your project, outside your folder (in its
   `.koloni/copies/` where it has no git). The work comes back to you on a card to take in or discard
   ([Workspace](../use/workspace.md#working-copies)).
 
