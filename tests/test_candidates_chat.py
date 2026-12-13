@@ -6,6 +6,8 @@ kept). KOLONİ opens the others beside the call; each writes a plan and the user
 A chat's other wishes open ordinary agents, each on its branch: `tests/test_chat_candidates.py`;
 the helpers here are shared by the suite's tests of a recipe's pick."""
 
+import time
+
 from sqlalchemy import select
 
 from app.db.models import ConversationTeam, Run
@@ -96,6 +98,22 @@ def offered(model, name="Lead"):
         )
         found.append((spawn["parameters"]["properties"], spawn["description"]) if spawn else None)
     return found
+
+
+def ended(client, cid, run_id, seconds=90):
+    """The turn of a Plan first wish run to its end: its plans' card - the user's at every level -
+    answered Stop whenever it waits. The chat as it is then."""
+    from tests.conftest import scaled
+
+    deadline = time.monotonic() + scaled(seconds)
+    while True:
+        snap = client.get(f"/api/conversations/{cid}").json()
+        if turn(snap, run_id)["status"] not in ("queued", "running", "waiting_approval"):
+            return snap
+        assert time.monotonic() < deadline, turn(snap, run_id)["status"]
+        for one in (q for q in snap["questions"] if q["status"] == "pending"):
+            client.post(f"/api/questions/{one['id']}/answer", json={"answer": "Stop"}, headers=OWN)
+        time.sleep(0.05)
 
 
 def spawns(snap):
