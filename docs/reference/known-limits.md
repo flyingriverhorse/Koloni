@@ -247,7 +247,9 @@ messages.
   yourself.
 - KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
   the file on your local branch (with the agent's commits, also one that added and then removed it),
-  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.
+  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model -
+  a Reviewer's too, as such a read runs unasked where the project's own checkout tracks no secret: the
+  branch it names is not looked into for one.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a

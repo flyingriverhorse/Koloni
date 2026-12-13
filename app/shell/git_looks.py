@@ -1,10 +1,24 @@
-"""What the checks of a disposable delete (`app.shell.disposable`) ask of the project's git,
-beside the `app.git` package and asking as it asks."""
+"""What the checks of a disposable delete (`app.shell.disposable`) ask of the project's git, and
+whether git tracks a secret before a read of git runs unasked (`tracked_secret`), beside the
+`app.git` package and asking as it asks."""
 
 import os
+import time
 from pathlib import Path
 
-from app.git import UNASKED, UNASKED_ENV, Refused, _in, _left, _looking, _said, run
+from app.git import (
+    SHORT_SECONDS,
+    UNASKED,
+    UNASKED_ENV,
+    Refused,
+    _in,
+    _left,
+    _looking,
+    _said,
+    repository,
+    run,
+)
+from app.workspace import secret_held, secret_in_project
 
 # What the checks of a disposable delete ask of the project's git
 # (`app.shell.disposable`) - looks as `where` takes them: read only, no program of the repository's
@@ -173,3 +187,49 @@ def same_repository(project: Path, folder: Path) -> bool:
         return own is not None and found(folder) == own
     except Refused:
         return False
+
+
+def tracked_secret(project: Path) -> str | None:
+    """The first file named as a secret (`secret_in_project`) that git tracks in the project's
+    repository - in its index or at HEAD: git's diff, log and show print such a file's lines
+    without naming it. None where it tracks none; "" where git does not say (fails closed). One
+    git ignores or does not track is no such file: git prints nothing of it. Read as the other
+    looks here are (no program of the repository's, no fetch), within `SHORT_SECONDS`."""
+    try:
+        git, until = repository(project)[0], time.monotonic() + SHORT_SECONDS
+        index = _said(project, git, until, "ls-files", "-z", "--cached")
+        head = _said(project, git, until, "ls-tree", "-r", "-z", "--name-only", "HEAD")
+        # (no HEAD yet - a repository with no commit - lists nothing there)
+        unborn = (
+            head is None
+            and _said(project, git, until, "rev-parse", "-q", "--verify", "HEAD") is None
+        )
+    except Refused:
+        return ""
+    if index is None or head is None and not unborn:
+        return ""
+    paths = dict.fromkeys(one for one in f"{index}\0{head or ''}".split("\0") if one)
+    return next((one for one in paths if secret_in_project(one)), None)
+
+
+def git_secret(root: Path) -> str | None:
+    """Why git may not read unasked in `root` (`commands.reads_here`): the file named as a secret
+    its repository tracks (`tracked_secret`; "" where git does not say) - None for none. A folder
+    with no `.git` of its own, where git reads a repository above it if any: a secret file in the
+    folder (`secret_held`), as git's tracking of it is not asked there. Blocking."""
+    if not os.path.lexists(root / ".git"):
+        return secret_held(root)
+    return tracked_secret(root)
+
+
+def git_held_back(command: str, root: Path, at_root: bool, cwd: str = ".") -> str | None:
+    """For a git line that would run unasked but for a secret git tracks (`commands.reads_here`):
+    that file's name ("" where git did not say) - None where that is not why. Blocking."""
+    from app.shell import commands  # (here: it reads this module)
+
+    words = commands._words(command.strip())
+    if not (at_root and words and commands._program(words[0]) == "git"):
+        return None
+    if commands.looks_bare(root) or not commands.only_reads(command):
+        return None
+    return git_secret(root) if commands._named_here(command, root, cwd) else None

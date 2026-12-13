@@ -156,20 +156,61 @@ def test_the_orchestrator_is_told_its_reviewer_may_run_reads_and_is_named_the_br
     assert "only read" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
 
 
-def test_where_the_project_holds_a_secret_file_its_git_reads_are_refused_in_words(
-    make_client, wait_run, repo
+def secret_in(folder, kind):
+    """A `.env` in `folder`: one git ignores, one it does not track nor ignore, or one it tracks."""
+    if kind == "ignored":
+        (folder / ".gitignore").write_text(".env\n", encoding="utf-8")
+        git(folder, "add", ".gitignore")
+        git(folder, "commit", "-q", "-m", "ignore .env")
+    (folder / ".env").write_text("KEY=1\n", encoding="utf-8")
+    if kind == "tracked":
+        git(folder, "add", ".env")
+        git(folder, "commit", "-q", "-m", "a secret committed")
+
+
+GIT_READS = [f"git diff main...{BRANCH}", f"git log -p {BRANCH}", "git status"]
+PLAIN_SECRET_READS = ["cat .env", "type .env", "grep -r KEY ."]  # (the secret shield on reads)
+
+
+@pytest.mark.parametrize("kind", ["ignored", "untracked", "tracked"])
+def test_git_reads_run_unasked_unless_git_tracks_a_secret_and_plain_reads_of_one_never(repo, kind):
+    from app.shell.commands import reads_here
+
+    secret_in(repo, kind)
+    assert [reads_here(line, repo, True) for line in GIT_READS] == [kind != "tracked"] * 3
+    assert not any(reads_here(line, repo, True) for line in PLAIN_SECRET_READS)
+
+
+def test_where_git_cannot_say_what_it_tracks_its_reads_are_refused(repo, monkeypatch):
+    from app import git as core
+    from app.shell.commands import reads_here
+
+    secret_in(repo, "ignored")
+
+    def silent(*_args, **_more):
+        raise core.Refused("git did not answer in time")
+
+    monkeypatch.setattr("app.shell.git_looks.repository", silent)
+    assert not any(reads_here(line, repo, True) for line in GIT_READS)
+
+
+@pytest.mark.parametrize("kind", ["ignored", "tracked"])
+def test_a_reviewer_reads_the_branch_beside_a_secret_git_ignores_and_is_told_why_where_it_tracks_one(
+    make_client, wait_run, repo, kind
 ):
-    # (a .env, even one git ignores: git's diff, log and show print a committed secret's lines
-    # without naming it - `reads_here`; the shield is not loosened here)
-    (repo / ".gitignore").write_text(".env\n", encoding="utf-8")
-    git(repo, "add", ".gitignore")
-    git(repo, "commit", "-q", "-m", "ignore .env")
-    (repo / ".env").write_text("KEY=1\n", encoding="utf-8")
+    secret_in(repo, kind)
     steps, _lines = reviewing("Reviewer")
     client, _model = make_client(steps)
     cid, run_id = begin(client, repo, mode="ask", check_command=TESTS, after_change="nothing")
     snap = wait_run(client, cid, run_id, 30)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
-    diff = results(snap, agent["id"])["r0"]
-    assert diff[1] == "failed" and "is not available: a Reviewer runs only" in diff[2], diff
+    said = results(snap, agent["id"])
+    if kind == "ignored":
+        assert said["r0"][1] == said["r1"][1] == "succeeded", said
+        assert "+TWO-agent" in said["r0"][2] and "KEY=1" not in said["r1"][2], said
+    else:
+        for one in ("r0", "r1"):
+            assert said[one][1] == "failed", said[one]
+            assert review_mixin.GIT_TRACKS.format(command="", path=".env")[1:] in said[one][2], said
+            assert "KEY=1" not in said[one][2]
     assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]

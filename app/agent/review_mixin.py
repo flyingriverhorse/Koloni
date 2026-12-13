@@ -41,6 +41,7 @@ from app.shell.commands import (
     standing_asked,
     with_cwd,
 )
+from app.shell.git_looks import git_held_back
 from app.teams.roles import DIAGRAM, READ, WRITE, builtin_name, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
 
@@ -146,6 +147,16 @@ REVIEW_RUNS = "run_command"
 NOT_RUN_FOR_REVIEW = (
     "{command} is not available: a Reviewer runs only a command that only reads, or the "
     "project's approved test command exactly as set, in its folder - {tests}"
+)
+# ...and a git read where git tracks a file named as a secret (`commands.git_secret`): said why,
+# by the file's name only.
+GIT_TRACKS = (
+    "{command} is not available: this repository tracks a file named as a secret ({path}) - git "
+    "would print its lines. Read the changed files with read_file instead."
+)
+GIT_UNSAID = (
+    "{command} is not available: git could not say which files it tracks here, and a git read "
+    "could print a secret's lines. Read the changed files with read_file instead."
 )
 ASKED_FOR_REVIEW = "{command} is not available: a Reviewer is never asked about ({why})"
 # A HOLD with no blocking finding it marked: its own words stand for one.
@@ -929,11 +940,11 @@ class ReviewMixin:
     ) -> bool:
         """A command of a Reviewer (`_review_commands`): True where it runs, unasked; else refused
         by raising. It runs only where it only reads (`reads_here`: git's only at the folder's root,
-        with no secret file there) or is one of the project's approved test commands to the letter,
-        in its folder (`_approved_tests`) - and stops by itself and is asked at no level
-        (`_asked_anyway`). The refusal names the approved test commands, so it can run one.
-        Neither the check of the user's own words nor Full auto's judge is asked: neither a read nor
-        such a test line looks harmful."""
+        where git tracks no secret - else said so, `_tracked_refused`) or is one of the project's
+        approved test commands to the letter, in its folder (`_approved_tests`) - and stops by
+        itself and is asked at no level (`_asked_anyway`). The refusal names the approved test
+        commands, so it can run one. Neither the check of the user's own words nor Full auto's judge
+        is asked: neither a read nor such a test line looks harmful."""
         command, cwd = planned.command, planned.cwd_rel
         if planned.keep_running:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why="it would keep running"))
@@ -949,6 +960,7 @@ class ReviewMixin:
                 command == line and test_found.folder_key(folder) == key
                 for line, folder in approved
             ):
+                await self._tracked_refused(root, command, cwd)
                 tests = (
                     "; ".join(
                         f"{json.dumps(line, ensure_ascii=False)} in {folder}"
@@ -962,6 +974,14 @@ class ReviewMixin:
         # What `CommandRunner.run` asks at every level is never asked for it: refused.
         self._never_asked(True, command, await self._asked_anyway(root, command, cwd))
         return True
+
+    @staticmethod
+    async def _tracked_refused(root: Path, command: str, cwd: str) -> None:
+        """A git read refused only for a secret git tracks there (`git_looks.git_held_back`):
+        refused saying so, by raising ToolError. Nothing for any other line."""
+        held = await asyncio.to_thread(git_held_back, command, root, cwd == ".", cwd)
+        if held is not None:
+            raise ToolError((GIT_TRACKS if held else GIT_UNSAID).format(command=command, path=held))
 
     @staticmethod
     async def _asked_anyway(root: Path, command: str, cwd: str) -> str:

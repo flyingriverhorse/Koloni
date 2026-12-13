@@ -94,8 +94,9 @@ block is fed, it may reach any secret file of the folder. A loop that reads file
 (`for f in *.py; do head -1 "$f"; done`) asks there too, as `gc $f` does; the brackets of a message
 (`git commit -m "fix (rg x)"`, `echo "done (ls)"`) and a commit message's here-document hold none.
 
-A plain `git` command counts as read-only only when it runs at the top of the project and the
-project holds no secret file. As in Claude Code, these are no read either: a line that sets `PATH` or
+A plain `git` command counts as read-only only when it runs at the top of the project and git
+tracks no file named as a secret there (a `.env` git ignores or does not track does not count: git
+never prints it; where git cannot say what it tracks, the command is asked). As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs
 git runs), a redirection to bash's `/dev/tcp/` or `/dev/udp/` (it reaches the internet), and a wildcard
 that may expand to an option (`find *`, `rg foo *`, `cat -*`: a file named `-delete` or `--pre=x` in the

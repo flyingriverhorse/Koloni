@@ -43,7 +43,6 @@ from app.workspace import (
     far_or_device,
     is_secret,
     secret_files,
-    secret_held,
     secret_in_project,
 )
 from app.workspace.copies import LINKED, folders
@@ -5333,15 +5332,17 @@ def only_looks(command: str) -> bool:
 def reads_here(command: str, root: Path, at_root: bool, cwd: str = ".") -> bool:
     """Whether a command runs unasked below Full auto (`only_reads`): git's only at the root of the
     folder it works in (a repository shaped in a folder below could set what git runs; the root
-    itself shaped as a bare one: `looks_bare`) and while that folder holds no secret file - its
-    diff, log and show print a committed one's lines without naming it. And every path it names,
-    followed through links and junctions as `read_file` follows them, ends in the folder and on no
-    secret path (`_named_here`). `cwd`: where in `root` it runs. shortcut: a gitignored .env cards
-    git too; ask `git ls-files` if that is met. Blocking: call it off the event loop."""
+    itself shaped as a bare one: `looks_bare`) and while git tracks no file named as a secret
+    there (`git_secret`) - its diff, log and show print a committed one's lines without naming it.
+    And every path it names, followed through links and junctions as `read_file` follows them,
+    ends in the folder and on no secret path (`_named_here`). `cwd`: where in `root` it runs.
+    Blocking: call it off the event loop."""
+    from app.shell.git_looks import git_secret  # (here: it reads app.git, which reads this)
+
     if not only_reads(command) or not _named_here(command, root, cwd):
         return False
     git = _program(_words(command.strip())[0]) == "git"
-    return not git or at_root and secret_held(root) is None and not looks_bare(root)
+    return not git or at_root and not looks_bare(root) and git_secret(root) is None
 
 
 # What a read's paths are followed for, at most: a line naming more is asked.
