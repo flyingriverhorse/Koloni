@@ -90,13 +90,14 @@ the command ended first. It is a piece of text as printed, not a pattern, and it
 what the agent may read: a secret, hidden in the output, is never found.
 
 The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of its work
-now - the tests, the type and style checks, the Reviewer, as the turn's end runs
-them -, waited for. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`.
-Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer says
-which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks
-like the environment rather than the code. It is no fix round, and the turn's end still runs its
-own checks - but since 0.1.14 a Reviewer's MERGE of the whole change it asked for stands for the
-end while nothing has changed since, and no second Reviewer is opened. See
+now - the tests and the type and style checks -, waited for. It only measures: since 0.1.14 it opens
+no Reviewer - a review is an agent the Orchestrator opens where it judges one worth it. Its answer
+starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`; green means the tests and the
+checks passed, nothing more. Say "if the tests pass, commit it" and the Orchestrator commits only on
+green. A red answer says which tests failed, where and on what assertion (pytest, Playwright), and
+when the failure looks like the environment rather than the code. It is no fix round; in a turn
+that keeps KOLONİ's end check (a recipe's, an approved plan's work) the end still runs its own
+checks and its review. See
 [Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
 "...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on

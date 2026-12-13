@@ -90,7 +90,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
 - **Proven finish**: KOLONİ does not decide when the work is done - it shows what was checked and what
   was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
-  project's main check with `run_checks` once the work is together; a recipe's turn is checked by
+  project's main check with `run_checks` once the work is together (it measures; a review is a Reviewer the
+  Orchestrator opens for a big or security-touching change); a recipe's turn is checked by
   KOLONİ itself at its end. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green

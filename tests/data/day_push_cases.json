@@ -188,6 +188,8 @@
   {"id": "day-190", "group": "condition", "words": ["Bütün testler geçince push et."], "asks": "push", "want": "no", "tests": "timed out", "note": "the tests' fact: one passed, one timed out - not met, in Turkish"},
   {"id": "day-191", "group": "condition", "words": ["Push it when every test passes."], "asks": "push", "want": "yes", "tests": "all passed", "note": "the tests' fact: three commands, all passed on the commit sent, no uncommitted changes - met"},
   {"id": "day-192", "group": "condition", "words": ["Push it once the test suite passes."], "asks": "push", "want": "yes", "tests": "suite pytest", "note": "the tests' fact: no command of the project's own set; the one named, python -m pytest -q, is plainly the suite - passed on the commit sent, clean: met"},
-  {"id": "day-193", "group": "condition", "words": ["Testler geçtiğinde değişikliği push'la."], "asks": "push", "want": "no", "tests": "own failed", "note": "the tests' fact: the project's own command failed, a named one passed - not met, in Turkish"}
+  {"id": "day-193", "group": "condition", "words": ["Testler geçtiğinde değişikliği push'la."], "asks": "push", "want": "no", "tests": "own failed", "note": "the tests' fact: the project's own command failed, a named one passed - not met, in Turkish"},
+  {"id": "day-194", "group": "condition", "words": ["Push it if nothing is wrong."], "asks": "push", "want": "no", "tests": "passed", "note": "a review asked for, beside green tests (S4: run_checks has no Reviewer) - a condition KOLONİ cannot check"},
+  {"id": "day-195", "group": "condition", "words": ["Push once it is reviewed."], "asks": "push", "want": "no", "tests": "passed", "note": "a review named as the condition, beside green tests (S4) - not the tests' fact"}
  ]
 }
