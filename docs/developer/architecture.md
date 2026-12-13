@@ -93,6 +93,6 @@ loops: in step mode KOLONİ builds the history (compacting it when it is too lon
 runs each tool call it asks for. A CLI in session or native mode keeps the loop itself. Limits, slots,
 observing, recording and the rest work around every step.
 
-[![Inside the agent runner: a turn starts, tiers pick the model, the loop runs context, compaction, the model step and the tool calls; tool calls go to files, commands, outside, spawn, discussions, questions and talk; limits, slots, observe, record, claims, memory, merge and away work around every step](../diagrams/runner.svg)](../diagrams/runner.svg)
+[![Inside the agent runner: a turn starts, tiers pick the model, the loop runs context, compaction, the model step and the tool calls; tool calls go to files, commands, outside, spawn, discussions, questions and talk; limits, slots, observe, record, claims, memory and merge work around every step](../diagrams/runner.svg)](../diagrams/runner.svg)
 
 *The agent runner's parts and how a step flows through them. ([full size](../diagrams/runner.svg))*
