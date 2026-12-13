@@ -529,8 +529,8 @@ def add_worktree(
         with contextlib.suppress(core.Refused, OSError):
             core.drop_branch(project, tree, branch, no_hooks, at=snapshot or sha)
         said = core._text(out, said)
-        if LONG_PATH.search(said):  # (Windows: ~160 characters of project path, measured)
-            raise core.Refused(PATH_TOO_LONG)
+        if core.LONG_PATH.search(said):  # (Windows: ~160 characters of project path, measured)
+            raise core.Refused(core.PATH_TOO_LONG)
         raise core.Refused(f"git worktree add failed: {said[-core.TAIL :]}")
     return branch, into, sha, snapshot, why, left
 
