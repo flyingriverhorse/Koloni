@@ -1065,9 +1065,12 @@ this push - a bare "Push it." covers only an ordinary push of the work in hand; 
 `main`, a delete, a tag or a push to another remote needs your sentence to ask for that kind by name.
 What always stays a card: a push a CLI agent runs in its own shell (Claude Code's Bash), an ask that
 is pasted or not typed by you on this page, an address git resolves that changed between KOLONİ's look
-and the push, a push whose commits bring in a file named as a secret (`.env`, `id_rsa`, a `.pem` - the
-names the git tool's push refuses, looked for against what the remote says it holds just before it
-sends; the card names the file, never what is in it), and anything KOLONİ cannot read to facts.
+and the push, a push whose commits touch a file named as a secret - add, change or delete it - (`.env`,
+`id_rsa`, a `.pem` - the names the git tool's push refuses, looked for against what the remote says it
+holds just before it sends; the card names the file, never what is in it, and says why where what the
+push sends cannot be read), and anything KOLONİ cannot read to facts. Every other push card names such
+files too, as this repository's record of the remote shows them. A script that pushes (`sh
+deploy.sh`) is not read as a push: Full auto's judge decides it as any other command, or it is a card.
 
 **What this does not guard against, as your own Claude Code session does not** (since 0.1.14, the owner's
 "simpler"): a push on your word runs with the repository's hooks, as your click on a card always did -

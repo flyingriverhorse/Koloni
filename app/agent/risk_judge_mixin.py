@@ -36,6 +36,7 @@ from app.judge import no_room, push_ask, push_judge, risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
+from app.memory import one_line
 from app.nights import away
 from app.shell import commands, secret_set
 from app.shell.command_runner import _planted
@@ -618,8 +619,8 @@ def _named_in(root: Path, push: dict) -> str:
     to = {"remote": push.get("remote") or "origin", "to": push["to"], "publish": False}
     try:
         _looked_again(root, to, push.get("sends") or push["tip"], then="")
-    except git.Refused as refused:
-        return str(refused) or "what the push would send could not be read"
+    except git.Refused as refused:  # (git's words, or the remote's: one line, cut)
+        return one_line(str(refused))[:600] or "what the push would send could not be read"
     return ""
 
 

@@ -5489,8 +5489,7 @@ class AgentRunner(
         )
         in_a_copy = in_a_copy or night
         self._never_asked(review, planned.command, in_a_copy)
-        if in_a_copy:  # (on its card: why it is asked at every level)
-            self._set_call(cid, call_id, why_asked=in_a_copy)
+        await self._card_why(ctx, call_id, planned, place, in_a_copy, judged)  # (on its card)
         # A sub-agent's first command gets it its working copy as its first
         # change does - once the command may run, not for one that is refused.
 

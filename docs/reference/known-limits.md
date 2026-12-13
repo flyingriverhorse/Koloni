@@ -233,8 +233,13 @@ messages.
   before it sends. A `git push` a model types waits on its card at every level, or at Full auto goes
   only on [two keys](../use/permissions.md#two-keys-for-a-push) - and there KOLONİ takes that same
   look for names, against what the remote says it holds, just before it sends, besides its look for a
-  secret's value it knows: where the commits bring in such a file, or what they send cannot be read,
-  the push is your card, naming the file.
+  secret's value it knows: where the commits it sends touch such a file (add, change or delete it,
+  also one the remote already holds), the push is your card, naming the file - also where the remote
+  holds commits not fetched here (fetch first, it says, and the names as read now); where what it
+  sends cannot be read, the card says why instead. Any other card of a push says, from this
+  repository's own record of the remote, which such files its commits bring in: your **Run** would
+  send them. A script that pushes (`sh deploy.sh`) is not read as a push: it is Full auto's judge's
+  to decide, like any other command, or its card's.
 - KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
   the file on your local branch (with the agent's commits, also one that added and then removed it),
   and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.
