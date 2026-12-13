@@ -144,7 +144,7 @@ named". Its ⓘ leads here.
 
 ### For one chat
 
-![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line, "As Settings: runs the test command the Orchestrator names after each change, then a Reviewer reads big or security changes" - failing work goes back until it passes](../images/level-menu-checks.png)
+![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line, "As Settings: runs the test command the Orchestrator names after each change, and the Orchestrator has big or security changes read by a Reviewer" - failing work goes back until it passes](../images/level-menu-checks.png)
 
 **Test and review changes**, in the permission level's menu beside **Plan first**, turns it on
 or off for this chat only. Its line says what this chat's changes get: "As Settings: runs
