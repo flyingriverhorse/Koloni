@@ -556,6 +556,15 @@ test('a commit that was made says which one it is; a merge with neither a decisi
   expect(container).toBeEmptyDOMElement()
 })
 
+test('a merge that brought nothing new names no commit: none was made', () => {
+  // (k-metin-geri: the branch's changes were in the project already - HEAD is not the merge's)
+  const commit = { state: 'committed' as const, message: 'Merge koloni/two: two', sha: null, holds: null }
+  render(<MergeCard merge={merge({ ...taken, commit })} name="Coder" onDecide={vi.fn()} />)
+  const said = screen.getByRole('group', { name: "Commit of Coder's changes" })
+  expect(said).toHaveTextContent("Nothing new of Coder's: the project held all of it already, so no commit was made.")
+  expect(said).not.toHaveTextContent('Committed')
+})
+
 test('a commit that is not offered says why, in one line where it would be', () => {
   const why = 'the project folder is a subfolder of a git repository'
   render(

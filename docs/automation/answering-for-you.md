@@ -72,7 +72,9 @@ yours" with those words. Where the work's tests failed or did not run, the row s
 tests failed" (or did not run, ran on an older state, or its branch moved since its card) and quotes the reason
 it gave - its words, not checked
 ([Sub-agents](../use/permissions.md#sub-agents)). Ask the Orchestrator to take it back: its git tool reverts
-the merge's commit ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
+the merge's commit, which the row names ("can't be undone: it is commit abc1234: ask the Orchestrator to
+revert it"; work taken in but not committed: "each change's own Revert under Changes takes it back")
+([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
 
 ## The same question again
 

@@ -15,7 +15,8 @@ TAKE_IN_SCHEMA = _fn(
     "they say you may, and never where the user said they want to look at it first or that it "
     "should not go in yet. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
-    "which words. The answer's first line is TAKEN, MERGED <commit>, ALREADY IN or WAITS: <why> - "
+    "which words. The answer's first line is TAKEN, MERGED (with its commit, where one was made), "
+    "ALREADY IN or WAITS: <why> - "
     "then it is not in: tell the user so.",
     {
         "agent": {
@@ -131,10 +132,20 @@ WAITING_LINE = "- {name} ({task}): {files} {place}; own tests: {tests}; clashes:
 
 # take_in's answers.
 TAKEN = (
-    "TAKEN: {name}'s work is in the project now ({files}), not committed: each change's own "
-    "Revert takes it back; once it is committed, git's revert of that commit does."
+    "TAKEN: {name}'s work is in the project now ({files}), not committed: the user's Revert on "
+    "each of its changes takes it back; once it is committed, the git tool's revert of that "
+    "commit does."
 )
-MERGED = "MERGED {sha}: {branch} is merged into {into}. git's revert of {sha} takes it out."
+MERGED = (
+    "MERGED {sha}: {branch} is merged into {into}. To take it out again, call the git tool with "
+    "action revert and sha {sha}."
+)
+# ...a merge whose squash brought nothing ({into} held all of it already): no commit is made, so
+# none is named to revert - HEAD is someone else's.
+MERGED_NOTHING = (
+    "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
+    "was made for it."
+)
 PULL_REQUEST = (
     "PULL REQUEST {url}: {branch} is pushed and waits there for review; nothing is merged here."
 )
@@ -253,8 +264,8 @@ ROOT_OF_PART = (
 )
 TAKEN_EARLIER = (
     "TAKEN: {name}'s work is in the project now ({files}), made in an earlier turn; not "
-    "committed: each change's own Revert takes it back; once it is committed, git's revert of "
-    "that commit does."
+    "committed: the user's Revert on each of its changes takes it back; once it is committed, "
+    "the git tool's revert of that commit does."
 )
 # T1, round 5: a take-in some of whose files went in and some did not (one could not be written):
 # what went in, and what waits on the card, with why.

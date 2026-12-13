@@ -762,8 +762,8 @@ class CodexNativeClient(CliStepClient):
     # Whether it is given KOLONİ's tools to work with other agents and the user.
     collaborates = True
     # Whether a sub-agent run by it is started in a working copy of the project
-    # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026); native agy too, not
-    # measured (`app.llm.model_agy`).
+    # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026), Copilot (13 Dec
+    # 2026); native agy too, not measured (`app.llm.model_agy`).
     own_copy = True
     rules = NATIVE_RULES
     # Why the run stops where a command of its own comes though it has no shell.
@@ -4375,16 +4375,16 @@ def _all_named(root: Path, named: str, paths: list[str]) -> bool:
 
 class CopilotNativeClient(CodexNativeClient):
     """GitHub Copilot CLI working natively, on the user's GitHub account or a model server of their
-    own: its own file and shell tools in the project folder. It runs headless and asks before
-    each command, write and read; KOLONİ answers as it answers Codex's requests
-    (`AgentRunner._approve`) and writes down what its events say it did."""
+    own: its own file and shell tools in the project folder (a sub-agent: its worktree). It runs
+    headless and asks before each command, write and read; KOLONİ answers as it answers Codex's
+    requests (`AgentRunner._approve`) and writes down what its events say it did."""
 
     command = "copilot"
     label = "GitHub Copilot CLI"
     asks = True
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
-    own_copy = False  # not measured in a copy: it works in the project
+    own_copy = True  # (measured 13 Dec 2026, real CLI; own file tool outside: stand-in only)
     commands_held = False  # (until its own session says it has a sandbox, `talk`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
