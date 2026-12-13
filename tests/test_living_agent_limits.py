@@ -62,7 +62,11 @@ def living(make_client, project_dir, coder=None, mode="full_auto", **limits):
     snap = until(
         client,
         cid,
-        lambda s: s["runs"][0]["status"] == "completed" and statuses(s).get("Coder") == "running",
+        # (its Coder at work - or at its card already, where its first step asks: "waiting")
+        lambda s: (
+            s["runs"][0]["status"] == "completed"
+            and statuses(s).get("Coder") in ("running", "waiting")
+        ),
         timeout=20.0,
     )
     return client, clock, cid, coder_of(snap)["id"], gate
