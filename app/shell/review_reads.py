@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from app.shell import commands, read_edges
+from app.shell import commands
 from app.shell.read_edges import SINKS
 
 # rg's options that only shape its match: flags (a cluster of them), a count given with them, and
@@ -37,6 +37,8 @@ _SLS_OPTIONS = frozenset(
     {"-pattern", "-simplematch", "-casesensitive", "-notmatch", "-allmatches", "-context"}
     | {"-quiet", "-list", "-raw"}
 )
+# A quoted piece of a word, as both shells pair its quotes.
+_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 # findstr's options that only shape its match (never /S, /G:, /F:, /D:, which reach files).
 _FINDSTR = re.compile(r"(?i)/[inr]|/c:.+")
 
@@ -62,8 +64,11 @@ def _stages(command: str) -> list[str] | None:
     or redirects (`;`, `&`, a line break, `<`, `>` outside quotes), has an empty stage, or may be
     read otherwise by sh and PowerShell: past ASCII (PowerShell's curly quotes), `$` or a backtick,
     a backslash before a quote, a `|`, a space or the end (sh's `\\"` is no quote, `x\\|` one
-    word), a quote not paired - or, piped, a `;`, `&`, `|` or line break inside quotes."""
-    if re.search(r"[^\x00-\x7f]|[$`]|\\(?=['\"|\s]|$)", command):
+    word), a quote not paired or one a word goes on past (PowerShell's `"url"src` is two words,
+    sh's one; `"a""b"` is its `a"b`) - or, piped, a `;`, `&`, `|` or line break inside quotes."""
+    if re.search(r"[^\x00-\x7f]|[$`]|\\(?=['\"|\s]|$)", command) or re.search(
+        rf"(?:{_QUOTED.pattern})[^\s|]", command
+    ):
         return None
     stages, stage, quote, inside = [], "", "", False
     for char in command:
@@ -102,7 +107,7 @@ def _search(part: str, root: Path, cwd: str) -> bool:
     words = commands._joined_words(part)
     return (
         words[0].casefold() in ("rg", "ripgrep")
-        and not re.search(r"[*?\[]|(?<!\S)~", read_edges.bare(part))
+        and not re.search(r"[*?\[]|(?<!\S)~", _QUOTED.sub("", part))
         and commands.only_searches(part)
         and not commands._harm(part)
         and commands._named_here(part, root, cwd)

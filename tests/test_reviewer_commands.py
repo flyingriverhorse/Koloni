@@ -489,6 +489,11 @@ PIPED_REFUSED = [
     'cat lines.txt | grep -E "a|b"',
     'cat lines.txt | grep "foo("',
     'cat lines.txt | Select-String "a$b"',
+    # (a word that goes on past its quote: PowerShell's two words - `rg url .git` -, sh's one)
+    'rg "url".git lines.txt',
+    'rg "url"src lines.txt',
+    'git log | sls "url".git\\config',
+    'rg "a""b" lines.txt',
     # (rg's folder spelt so the rule did not see it; a pattern given by an option: no pattern word)
     'rg url lines.txt s"rc"',
     "rg -uuu url lines.txt s\\rc/..",
@@ -513,6 +518,7 @@ PIPED_TOO = [
     "git log --oneline | tail -5",
     "rg tests lines.txt",  # (rg's first word is its pattern: a folder's name is no folder there)
     "rg -n -C 8 src lines.txt",
+    'rg "\\[tool" lines.txt',
     "Get-ChildItem | Select-Object -First 5",
     "git log | sort",
     "git log | sort | uniq",
