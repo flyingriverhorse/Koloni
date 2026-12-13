@@ -336,7 +336,11 @@ says of itself is its author's words: the Orchestrator is told so where it reads
 command does, with what git said - each secret KOLONİ knows masked. A branch the tool switched the
 project to is said at the turn's end - "… switched the project to branch feat/halve during this turn
 (it was on main)." - and its call is the report: "Not reported." follows only a switch made past the
-tool, by a command (`git switch` in a shell) that no agent reported. What a commit's hooks, a pull or a
+tool, by a command (`git switch` in a shell) that no agent reported. What KOLONİ did itself is on its
+record and never "Not reported" nor "said, not seen in git": the worktree it opens for an agent's work is
+not said, and a branch an agent reported that KOLONİ merged during the turn (`take_in`, or your
+**Merge**) - so it is gone at the turn's end - is "Coder said branch koloni/coder-3f2a91: seen: merged
+(1a2b3c4d5e6f).". What a commit's hooks, a pull or a
 push run is given the environment a command gets: none of the secret variables you did not pass - but
 a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
 token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you

@@ -251,7 +251,7 @@ def reproduces(output: str, wrote: dict[str, str]) -> bool:
 def new_tests(created: Iterable[str]) -> list[str]:
     """The test files among a turn's new files (`proof.new_tests` takes its place once in: shortcut,
     a test written into an existing file is not counted here)."""
-    return [path for path in created if TEST_FILE.search(path.replace("\\", "/"))]
+    return [path for path in created if proof.is_test(path)]
 
 
 def _added(was: str, now: str) -> list[str] | None:

@@ -764,6 +764,7 @@ from app.git.status import (  # noqa: E402, F401
     _ignored_new,
     _into_index,
     _letter,
+    _said_lines,
     _to_commit_in,
     _tree,
     _where,

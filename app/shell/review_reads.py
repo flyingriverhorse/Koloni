@@ -1,0 +1,229 @@
+"""What a Reviewer may run beside a plain read (`commands.reads_here`) - seen live (k-kayit-3): the
+Coder's `rg -n -C 8 "…" app/index.html` and `git show koloni/x:f | Select-Object -First 175` ran,
+the Reviewer's same lines were refused. An rg search of named files, and a read piped into stages
+that only pick from its text. Every later stage is judged by one rule (`_picks`), and a line as
+each shell KOLONİ hands it to reads it (sh, PowerShell): where they may read it otherwise - a
+quote, a program by its path - it is refused; a refused line costs the Reviewer one round, an
+admitted bad one runs with no card. The secret shield is every agent's: a secret's name in the
+line, or a search whose reach holds a secret file, is refused after this
+(`ReviewMixin._asked_anyway`: `names_secret`, `search_reason`)."""
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+from app.shell import commands
+from app.shell.read_edges import SINKS
+
+# rg's options that only shape its match: flags (a cluster of them), a count given with them, and
+# those that take the next word (a count, a type). Any other is refused - `-e`/`-f` give the
+# pattern (the first other word is a path then), `-z`/`--pre` run a program.
+_RG_FLAG = re.compile(
+    r"-[niSsFwlcvxoHNIu]+|-[ABCm]\d+|--(?:context|after-context|before-context|max-count)=\d+"
+    r"|--(?:no-heading|heading|line-number|ignore-case|smart-case|fixed-strings|word-regexp)"
+    r"|--(?:invert-match|only-matching|count|files-with-matches|no-filename|with-filename)"
+)
+_RG_VALUED = re.compile(r"-[ABCmt]|--(?:context|after-context|before-context|max-count|type)")
+# A content filter: handed a lister's file objects, Select-String opens each (`ls | sls url`
+# printed `.git\config`'s token) - so only after a first stage that hands text lines (`_TEXT`).
+_CONTENT = frozenset({"select-string", "sls", "grep", "egrep", "fgrep", "findstr"})
+# What hands a pipe text lines: a file's content, a search's or git's output (not a lister's).
+_TEXT = frozenset(
+    {"cat", "type", "get-content", "gc", "head", "tail", "strings", "wc", "rg", "ripgrep", "git"}
+    | {"grep", "egrep", "fgrep", "findstr"}
+)
+# Select-String's options that only shape its match of the pipe's text (never `-Path`).
+_SLS_OPTIONS = frozenset(
+    {"-pattern", "-simplematch", "-casesensitive", "-notmatch", "-allmatches", "-context"}
+    | {"-quiet", "-list", "-raw"}
+)
+# A quoted piece of a word, as both shells pair its quotes.
+_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+# findstr's options that only shape its match (never /S, /G:, /F:, /D:, which reach files).
+_FINDSTR = re.compile(r"(?i)/[inr]|/c:.+")
+
+
+def reviewer_reads(command: str, root: Path, cwd: str = ".") -> bool:
+    """Whether a Reviewer's command only reads: a plain read (`reads_here`) or a search of named
+    files (`_search`), alone or piped into stages that only pick from its text (`_picks`) - each
+    stage's program a plain name, no word of a piped one naming `.git` (`_odd`). Blocking: it
+    follows the paths named, as `reads_here` does."""
+    stages = _stages(command)
+    if not stages or any(_odd(stage, len(stages) > 1) for stage in stages):
+        return False
+    first, *rest = stages
+    if not (commands.reads_here(first, root, cwd == ".", cwd) or _search(first, root, cwd)):
+        return False
+    words = commands._words(first)
+    text = words[0].casefold() in _TEXT and not {"ls-files", "ls-tree"} & set(words)
+    return all(_picks(stage, root, cwd, text) for stage in rest)
+
+
+def _stages(command: str) -> list[str] | None:
+    """A line's stages, split at each `|` outside quotes; None where it is more than one pipeline
+    or redirects (`;`, `&`, a line break, `<`, `>` outside quotes), has an empty stage, or may be
+    read otherwise by sh and PowerShell: any character but a printable ASCII one (PowerShell's
+    curly quotes; a tab, a line break, 0x1C - Python splits at it, PowerShell does not), `$`, a
+    backtick,
+    a backslash before a quote, a `|`, a space or the end (sh's `\\"` is no quote, `x\\|` one
+    word), a quote not paired or one a word goes on past (PowerShell's `"url"src` is two words,
+    sh's one; `"a""b"` is its `a"b`) - or, piped, a `;`, `&` or `|` inside quotes."""
+    if re.search(r"[^\x20-\x7e]|[$`]|\\(?=['\"| ]|$)", command) or re.search(
+        rf"(?:{_QUOTED.pattern})[^ |]", command
+    ):
+        return None
+    stages, stage, quote, inside = [], "", "", False
+    for char in command:
+        if quote:
+            quote = "" if char == quote else quote
+            inside |= bool(quote) and char in ";&|"
+        elif char in "'\"":
+            quote = char
+        elif char in ";&<>":
+            return None
+        elif char == "|":
+            stages, stage = [*stages, stage.strip()], ""
+            continue
+        stage += char
+    stages.append(stage.strip())
+    return None if quote or not all(stages) or inside and len(stages) > 1 else stages
+
+
+def _odd(stage: str, piped: bool) -> bool:
+    """Whether a stage's program is no plain name (by a path, an extension or quoted - `.\\ft`,
+    `head.exe`, `"head"` - it may be a file of the folder's own) or, `piped`, a word of it names
+    `.git` in a shell's spelling (a filter may open what `ls .git` lists: `.git/config` may hold a
+    remote's token; alone, a listing is names, and a lone read's paths are `reads_here`'s)."""
+    words = commands._joined_words(stage)
+    return (
+        not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", words[0])
+        or piped
+        and any(
+            ".git" in (piece.casefold().rstrip(". ") for piece in re.split(r"[\\/:=,]", spelt))
+            for word in words
+            for spelt in commands._read_spellings(word)
+        )
+    )
+
+
+def _search(part: str, root: Path, cwd: str) -> bool:
+    """A lone rg search (`only_searches`) of named files alone (`_rg_files`) - never a folder:
+    an ignore file can bring `.git` into its reach - in the folder, no secret path among them
+    (`_named_here`), doing no harm (`_harm`), no wildcard sh expands (`'.g'*` is `.git`). Not a
+    grep's: `grep -r` reads `.git` too (a grep of named files is `only_reads`')."""
+    words = commands._joined_words(part)
+    return (
+        words[0].casefold() in ("rg", "ripgrep")
+        and not re.search(r"[*?\[]|(?<!\S)~", _QUOTED.sub("", part))
+        and commands.only_searches(part)
+        and not commands._harm(part)
+        and commands._named_here(part, root, cwd)
+        and _rg_files([commands._dequoted(word) for word in words[1:]], root, root / cwd)
+    )
+
+
+def _rg_files(words: list[str], root: Path, here: Path) -> bool:
+    """Whether rg's words (as the shell hands them on) are its options that only shape its match
+    (`_RG_FLAG`, `_RG_VALUED` with its value), its pattern - the first other word, never looked
+    up: `rg tests a.py` searches a.py - and one path at least, each a file (`_a_file`)."""
+    paths, pattern, value, ended = [], None, False, False
+    for word in words:
+        if value:
+            value = False
+        elif word == "--" and not ended:
+            ended = True
+        elif word.startswith("-") and not ended:
+            value = bool(_RG_VALUED.fullmatch(word))
+            if not value and not _RG_FLAG.fullmatch(word):
+                return False
+        elif pattern is None:
+            pattern = word
+        else:
+            paths.append(word)
+    return bool(paths) and not value and all(_a_file(path, root, here) for path in paths)
+
+
+def _a_file(word: str, root: Path, here: Path) -> bool:
+    """Whether a path an rg search is handed is a file there, outside `.git` (`GIT~1` too, as it
+    resolves), spelt plain: no `..`, no backslash (sh and PowerShell read one otherwise)."""
+    if "\\" in word or ".." in word.split("/"):
+        return False
+    try:
+        inside = (here / word).resolve().relative_to(root.resolve())
+        return (here / word).is_file() and ".git" not in (p.casefold() for p in inside.parts)
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
+def _picks(stage: str, root: Path, cwd: str, text: bool) -> bool:
+    """A later stage that only picks from the text it is handed: its program one of `_LATER`'s,
+    its words what that one allows - a content filter only after a first stage that hands text
+    lines (`_TEXT`) -, plain (`is_plain`: no block, variable, wildcard or redirection), doing no
+    harm, naming no path out of the folder or on a secret (`_named_here`): the guards of the
+    first stage's `only_reads`, one set for every stage."""
+    words = commands._joined_words(stage)
+    program = words[0].casefold()
+    allows = _LATER.get(program)
+    # (findstr's words name no file - `_findstr` -, and its `/C` is a drive's `C:\C` to a path)
+    named = program if program == "findstr" else stage
+    return (
+        allows is not None
+        and (text or program not in _CONTENT)
+        and commands.is_plain(stage)
+        and not commands._harm(stage)
+        and commands._named_here(named, root, cwd)
+        and allows(stage, [commands._dequoted(word) for word in words[1:]])
+    )
+
+
+def _pattern_only(_stage: str, rest: list[str]) -> bool:
+    """Whether Select-String's words give it a pattern and `_SLS_OPTIONS` alone - no file: one
+    word that is no option's value at most (a second is its `-Path`), none beside `-Pattern`."""
+    plain, value = 0, False
+    for word in rest:
+        low = word.casefold()
+        if value:
+            value = False
+        elif low.startswith("-"):
+            if low not in _SLS_OPTIONS:
+                return False
+            value = low in ("-pattern", "-context")
+            plain += low == "-pattern"
+        else:
+            plain += 1
+    return plain <= 1 and not value
+
+
+def _findstr(_stage: str, rest: list[str]) -> bool:
+    """Whether findstr's words are `_FINDSTR`'s options and its one string - none but `/C:`'s
+    where that is given: any other word is a file it opens."""
+    options = [word for word in rest if word.startswith(("/", "-"))]
+    given = any(word[:3].casefold() == "/c:" for word in options)
+    return all(map(_FINDSTR.fullmatch, options)) and len(rest) - len(options) == (0 if given else 1)
+
+
+def _shapes(_stage: str, _rest: list[str]) -> bool:
+    """A cmdlet that only shapes what it is handed: none of its options opens or writes a file."""
+    return True
+
+
+def _as_alone(stage: str, _rest: list[str]) -> bool:
+    """A POSIX filter that only reads as it is alone (`only_reads`: `grep -r`, `head *` are not)."""
+    return commands.only_reads(stage)
+
+
+def _bare(_stage: str, rest: list[str]) -> bool:
+    """sort and uniq with no word (`sort -o x`, `uniq a b` write a file); `measure` too: in sh it
+    is whatever is on PATH by that name."""
+    return not rest
+
+
+# What a later stage may be, and what its words may be (not every Format-*: Format-Hex opens one).
+_LATER: dict[str, Callable[[str, list[str]], bool]] = {
+    **dict.fromkeys(SINKS - {"select-string", "sls"}, _shapes),
+    **dict.fromkeys(("format-table", "format-list", "format-wide", "format-custom"), _shapes),
+    **dict.fromkeys(("select-string", "sls"), _pattern_only),
+    **dict.fromkeys(("head", "tail", "wc", "grep", "egrep", "fgrep"), _as_alone),
+    "findstr": _findstr,
+    **dict.fromkeys(("sort", "uniq", "measure"), _bare),
+}

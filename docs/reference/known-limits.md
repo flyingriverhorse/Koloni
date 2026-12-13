@@ -439,6 +439,8 @@ messages.
   tests: its Checked section says "No test command" and its checks are "not complete" until the
   Orchestrator names one (it is asked once at a turn's end) or you write one on the project map. A
   command the Orchestrator named is what it read in the project, and may be wrong.
+- A test line you approved once on a card for `run_checks` can be run again by a Reviewer in that
+  chat, unasked: it is the same line, to the letter.
 - In Docker on Linux and macOS, commands run as your user, not as root. A command that needs root in
   the container, such as `apt-get install`, fails. On Linux, files an older version of KOLONİ made as
   root in the project may no longer be writable; see

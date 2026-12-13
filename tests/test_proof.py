@@ -658,6 +658,22 @@ def test_unrecorded_leaves_out_what_the_git_tool_did_that_wrote_no_file(factory,
         )
 
 
+def test_unrecorded_tells_the_git_tools_own_writes_from_a_models_command(factory, tmp_path):
+    # G22 (seen live): after the git tool's revert, Checked said "A command of this turn may have
+    # changed files KOLONİ did not record: ... - git revert --no-edit 032bfa9a9b50" - KOLONİ's own
+    # act, on record in git. It still opens the end check (`own` True); its row is not said.
+    at, project = now(), tmp_path / "project"
+    with factory() as s:
+        agent_ran(s, "git revert --no-edit 032bfa9a9b50", at - timedelta(seconds=20), 0, tool="git")
+        assert proof.unrecorded(s, "r", {"lead"}, str(project)) is not None
+        assert proof.unrecorded(s, "r", {"lead"}, str(project), own=False) is None
+        agent_ran(s, "sed -i s/1/2/ a.py", at - timedelta(seconds=10), 1)  # (a model's own)
+        assert proof.unrecorded(s, "r", {"lead"}, str(project), own=False) == (
+            "sed -i s/1/2/ a.py",
+            at - timedelta(seconds=11),
+        )
+
+
 @pytest.mark.skipif(__import__("shutil").which("git") is None, reason="git is not installed")
 def test_touched_since_counts_an_earlier_write_and_a_committed_one(tmp_path, monkeypatch):
     import os

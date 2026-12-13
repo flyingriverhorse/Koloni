@@ -192,10 +192,13 @@ def same_repository(project: Path, folder: Path) -> bool:
 # Why git may not read unasked (`git_secret`), named by the file - its lines never.
 TRACKS = "this repository tracks a file named as a secret ({path})"
 IN_HISTORY = "this repository's history holds a file named as a secret ({path})"
+# ...where no ref holds it, only a commit reset away (G19: the user finds it with `git reflog`).
+IN_REFLOG = "a commit git still keeps in its reflog holds a file named as a secret ({path})"
 IN_FOLDER = "this folder holds a file named as a secret ({path})"
 # Every commit git could print: of any ref, its reflog's (one reset away, a stash's), each merge's
 # side too - not simplified away (a side branch that added then removed one).
 _EVERY_COMMIT = ("log", "--all", "--reflog", "--full-history")
+_REF_COMMITS = ("log", "--all", "--full-history")  # (...and of a ref alone: not its reflog's)
 # The most secret files' names one look of history is told (a longer list: not looked, refused).
 MOST_LOOKED = 64
 
@@ -222,6 +225,12 @@ def tracked_secret(project: Path) -> str | None:
             if held and len(held) <= MOST_LOOKED and not unborn
             else ""
         )
+        # (where only the reflog holds it: said so - None, git not answering, says history)
+        refs = (
+            _said(project, git, until, *_REF_COMMITS, "-1", "--format=%H", "--", *held)
+            if logged and logged.strip()
+            else None
+        )
     except Refused:
         return ""
     if index is None or head is None and not unborn or logged is None or len(held) > MOST_LOOKED:
@@ -230,7 +239,11 @@ def tracked_secret(project: Path) -> str | None:
     found = next((one for one in paths if secret_in_project(one)), None)
     if found is not None:
         return TRACKS.format(path=found)
-    return IN_HISTORY.format(path=", ".join(held[:3])) if logged.strip() else None
+    if not logged.strip():
+        return None
+    return (IN_REFLOG if refs is not None and not refs.strip() else IN_HISTORY).format(
+        path=", ".join(held[:3])
+    )
 
 
 def git_secret(root: Path) -> str | None:
