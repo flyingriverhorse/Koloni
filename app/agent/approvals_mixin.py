@@ -622,8 +622,8 @@ class ApprovalsMixin:
                 fixed=True,
             )
         call_id = self._note(ctx, transcript, "run_command", noted, None, None, parent=under)
-        if reason:  # (on its card)
-            self._set_call(ctx.cid, call_id, why_asked=reason)
+        on_disk = copy.root if copy is not None else root  # (on its card: why, a push's names)
+        await self._why_on(ctx, call_id, command, None if claimed else at, on_disk, reason, judged)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,

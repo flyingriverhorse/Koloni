@@ -13,9 +13,11 @@ from sqlalchemy import select
 
 from app import git
 from app.agent.git_tool_mixin import (
+    FETCH_FIRST,
     IN_A_COPY,
     MOVED,
     NOT_PLAIN,
+    SECRET_SAID,
     STASH_WAITS,
     THE_USERS,
     WENT_WRONG,
@@ -546,7 +548,8 @@ def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
 ):
     """The remote's branch moved on and was not fetched here: none of its commits is known, so what
     the push sends cannot be told from what the remote has held all along (an old `.env` on main).
-    The push asks for a fetch first, not "a secret" of the remote's own - and goes once fetched."""
+    The push asks for a fetch first - naming the file as read now (a Run would send what it lacks) -
+    and goes once fetched."""
     (repo / ".env").write_text("OLD=1\n")
     subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
     run(repo, "commit", "-q", "-m", "an old .env, on the remote for years")
@@ -585,7 +588,7 @@ def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
         snap = wait_status(client, cid, "waiting_approval")
         client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
     wait_run(client, cid, run_id)
-    assert "fetch first" in told(model, 1) and ".env" not in told(model, 1)
+    assert told(model, 1) == f"{FETCH_FIRST}; as read now, {SECRET_SAID.format('.env')}"
     assert run(origin, "rev-parse", "harmless") == run(repo, "rev-parse", "HEAD")
 
 

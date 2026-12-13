@@ -38,6 +38,7 @@ from app.agent.ctx import Ctx
 from app.db.models import Command, Conversation, Project, now
 from app.judge import injection, push_judge
 from app.llm import raw
+from app.memory import one_line
 from app.nights import parked
 from app.shell import git_looks
 from app.shell.command_runner import refused_by_rule, rejected
@@ -195,6 +196,8 @@ def _secret_in_push(
         exe,
         nots,
         *git.NO_GRAPH,
+        "-c",
+        "log.showRoot=true",  # (a root commit's files too, whatever the user's config says)
         "log",
         *git.READ_PLAIN,  # (no signature checked before a card, nor an object fetched lazily)
         "--format=",
@@ -211,19 +214,48 @@ def _secret_in_push(
     return sorted(name for name in names if is_secret(name))
 
 
-def _looked_again(root: Path, to: dict, tip: str = "HEAD") -> None:
-    """The push's last look, at both doors of the git tool (its own push, a pinned one): what it
+def _looked_again(root: Path, to: dict, tip: str = "HEAD", then: str = f": {THE_USERS}") -> None:
+    """The push's last look, at both doors of the git tool (its own push, a pinned one) and a
+    typed push on both keys (`RiskJudgeMixin._push_goes`, `then` "": its card): what it
     sends checked for a secret by its name against what the remote itself says it holds, not the
     repository's refs of it (`git.remote_held`) - Refused for one; where the remote holds commits
     not fetched here, what it sends cannot be told from those (`FETCH_FIRST`)."""
     listed, here = git.remote_held(root, to["remote"])
     if secret := _secret_in_push(root, to, here, tip):
-        if listed - here:
-            raise git.Refused(FETCH_FIRST)
-        raise git.Refused(
-            f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]})"
-            f": {THE_USERS}"
-        )
+        said = SECRET_SAID.format(_shown(secret))
+        # (fetch first - and the names all the same: a Run on its card would send them)
+        raise git.Refused(f"{FETCH_FIRST}; as read now, {said}" if listed - here else said + then)
+
+
+SECRET_SAID = "the commits to push bring in a secret by its name ({})"
+
+
+def _shown(names: list[str]) -> str:
+    """Names of files as a card or a refusal says them: each on one line, what does not print
+    made a space (a name is anyone's text: a line break in it is no line of KOLONİ's), cut."""
+    return ", ".join(one_line(name) for name in names)[:300]
+
+
+def push_named(root: Path, command: str, why: str, judged: dict | None) -> str:
+    """A command's card's why (`why`) and, for a push `push_judge.read` reads that waits on a card
+    (not one KOLONİ runs pinned on both keys), the files named as a secret its commits bring in
+    as this repository's own record of the remote has them (`_secret_in_push`, no network: a fact
+    for the Run, nothing refused) - `why` as it is where none is found, or none read. Blocking."""
+    read = push_judge.read(command)
+    if read is None or read.delete or push_judge.pinned(judged) is not None:
+        return why
+    # (what the line sends: its tag, the branch it names - whatever HEAD is on -, else HEAD)
+    named = f"refs/heads/{read.word}" if read.word not in ("", "HEAD") else "HEAD"
+    tip = f"refs/tags/{read.tag}" if read.tag else named
+    try:
+        found = _secret_in_push(root, {"remote": read.remote, "to": "", "publish": True}, None, tip)
+    except git.Refused:
+        return why
+    said = SECRET_SAID.format(_shown(found))
+    if not found or said in why:
+        return why
+    line = f"as this repository's record of {read.remote} has it, {said}"
+    return f"{why.rstrip('.')}; {line}" if why else line
 
 
 FETCH_FIRST = (
@@ -708,10 +740,7 @@ class GitToolMixin:
                 "send it there for the first time"
             )
         if secret := _secret_in_push(root, to):
-            raise ToolError(
-                f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]}): "
-                f"{THE_USERS}"
-            )
+            raise ToolError(f"{SECRET_SAID.format(_shown(secret))}: {THE_USERS}")
         spec = to["branch"] if to["to"] == to["branch"] else f"{to['branch']}:{to['to']}"
 
         def push() -> str:
@@ -784,6 +813,24 @@ class GitToolMixin:
             words.append(f"--body=({len(body)} characters, not shown here)")
         return _line(*words), False, open_it
 
+    async def _why_on(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        command: str,
+        cwd: str | None,
+        place: Path | None,
+        why: str,
+        judged: dict | None,
+    ) -> None:
+        """A command's card's why on its call (`why`: why it is asked at every level), and a push's
+        secrets by their names where it runs at the project's top (`push_named`) - `cwd`: where
+        `command` runs (None: not known)."""
+        if place and cwd in ("", ".") and push_judge.read(command):
+            why = await asyncio.to_thread(push_named, place, command, why, judged)
+        if why:
+            self._set_call(ctx.cid, call_id, why_asked=why)
+
     async def _git_gate(
         self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool | str
     ) -> tuple[bool, str, str]:
@@ -805,7 +852,7 @@ class GitToolMixin:
         night = ours or self._night_asks(ctx, line, ".", ctx.root)
         night, judged = await self._judged(ctx, line, ".", night, asked_anyway=bool(always or ours))
         night, judged = await self._risk_judged(
-            ctx, line, ".", root, (night, judged), exempt=bool(always or ours)
+            ctx, line, ".", root, (night, judged), exempt=bool(always or ours), tool=True
         )
         if night:  # (on its card)
             self._set_call(ctx.cid, call_id, why_asked=night)
