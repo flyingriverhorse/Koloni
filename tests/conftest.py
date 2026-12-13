@@ -284,6 +284,7 @@ REVIEW_ON = {
 # state - in a test, runs of the scripted executor more. On only where tested.
 BEFORE_ON = {
     "test_checks_on_asking_before",
+    "test_checks_red_inputs",
     "test_proof_before_scenarios",
     "test_before_gates_scenarios",
     "test_proof_drop_scenarios",
@@ -301,6 +302,7 @@ ASK_ON = {
 # where tested.
 KINDS_ON = {
     "test_proof_kinds_scenarios",
+    "test_checks_red_inputs",
     "test_recipe_end_checks_scenarios",
     "test_proof_pages",
     "test_proof_config",
@@ -394,6 +396,7 @@ TAKE_IN_ON = (
     "test_take_in_branch_review",
     "test_checks_on_asking_scenarios",
     "test_checks_on_asking_before",
+    "test_checks_red_inputs",
     *TAKE_IN_EVERY,
 )
 
