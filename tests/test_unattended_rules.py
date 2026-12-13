@@ -13,6 +13,7 @@ import pytest
 from app.agent import take_in_gates
 from tests.conftest import Gate, scaled
 from tests.fakes import Script
+from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg
 from tests.test_backlog_auto import until
@@ -57,7 +58,7 @@ def answered(client, cid):
     )
 
 
-def living_coder_runs(judging, project_dir, line, mode):  # noqa: F811
+def living_coder_runs(judging, project_dir, line, mode, judge=True):  # noqa: F811
     """A background Coder whose answer ended runs `line` at `mode` (the judge says "fine"):
     (client, the judge, cid)."""
     gate = Gate()
@@ -71,11 +72,14 @@ def living_coder_runs(judging, project_dir, line, mode):  # noqa: F811
     )
     _pid, cid, _run_id = begin(client, project_dir, "do A", check="ask", mode=mode)
     answered(client, cid)
+    if not judge:  # (Full auto's judge switched off: Full auto as before it)
+        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
+        assert off.status_code == 200, off.text
     gate.release()
     return client, judge, cid
 
 
-def woken_answer_runs(judging, project_dir, line, mode):  # noqa: F811
+def woken_answer_runs(judging, project_dir, line, mode, judge=True):  # noqa: F811
     """A Coder's report wakes an answer whose own step runs `line` at `mode`."""
     gate = Gate()
     client, _lead, judge, _executor = judging(
@@ -93,6 +97,9 @@ def woken_answer_runs(judging, project_dir, line, mode):  # noqa: F811
     )
     _pid, cid, _run_id = begin(client, project_dir, "do A", check="ask", mode=mode)
     answered(client, cid)
+    if not judge:  # (Full auto's judge switched off: Full auto as before it)
+        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
+        assert off.status_code == 200, off.text
     gate.release()
     return client, judge, cid
 
@@ -201,3 +208,71 @@ def test_n4_claude_codes_own_shell_is_judged_at_full_auto_and_asked_below(
     (ran,) = snap["commands"]
     assert (ran["command"], ran["origin"], ran["status"]) == (line, "cli", "exited")
     assert ran["judged"]["verdict"] == "fine"
+
+
+# With Full auto's judge switched off (the user's own choice): a line that runs another program is
+# still put to the model before it runs (measured: one request each), the rest of the night's lines
+# are cards - nothing the night held runs with neither, there or not.
+JUDGE_OFF = {
+    "N1 python that posts": ("exited", 1),
+    "N1 a shell's line": ("exited", 1),
+    "N12 a push": ("card", 0),
+    "N12 a POST": ("card", 0),
+    "N2 an install": ("card", 0),
+    "N19b a disposable delete": ("card", 0),
+}
+
+
+@pytest.mark.parametrize("name", list(JUDGE_OFF))
+def test_with_the_judge_off_a_living_agent_meets_the_same_gate(judging, project_dir, name):  # noqa: F811
+    (project_dir / "build").mkdir()
+    (project_dir / "node_modules").mkdir()
+    client, judge, cid = living_coder_runs(judging, project_dir, LINES[name][0], "full_auto", False)
+    status, _output = first_command(client, cid)
+    assert ("card" if status == "proposed" else status, len(judge.calls)) == JUDGE_OFF[name]
+
+
+@pytest.mark.parametrize(
+    "name", ["N1 python that posts", "N2 an install", "N19b a disposable delete"]
+)
+def test_with_the_judge_off_a_woken_answer_meets_the_same_gate(judging, project_dir, name):  # noqa: F811
+    (project_dir / "build").mkdir()
+    client, judge, cid = woken_answer_runs(judging, project_dir, LINES[name][0], "full_auto", False)
+    assert (first_command(client, cid)[0], len(judge.calls)) == ("exited", 1)
+
+
+def test_n5_an_untrusted_servers_tool_waits_on_its_card_too(make_client, project_dir, tmp_path):
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work"), text("read")],
+            "Coder": [gate.step(step(call("fake__echo", {"text": "hi"}))), text("A done")],
+        }
+    )
+    _made, record, _plan = server(client, tmp_path, trusted=False)
+    give(client, "Lead", "fake")
+    give(client, "Coder", "fake")
+    cid, _run_id = spawn_begin(client, project_dir, mode="full_auto")
+    answered(client, cid)
+    gate.release()
+    snap = until(
+        lambda: (
+            (
+                (s := client.get(f"/api/conversations/{cid}").json())["questions"]
+                or any(
+                    t["name"] == "fake__echo" and t["status"] != "running" for t in s["tool_calls"]
+                )
+            )
+            and s
+        ),
+        scaled(10),
+    )
+    assert [q["status"] for q in snap["questions"]] == ["pending"] and events(record, "call") == []
+
+
+def test_n12_a_living_agents_push_of_its_feature_branch_by_shell_is_a_card(judging, project_dir):  # noqa: F811
+    client, judge, cid = living_coder_runs(
+        judging, project_dir, "git push origin feature/x", "full_auto"
+    )
+    status, _output = first_command(client, cid)
+    assert (status, len(judge.calls)) in (("proposed", 0), ("proposed", 1))

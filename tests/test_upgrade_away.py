@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.db.away_models import Parked
 from app.db.models import AwayRun, BacklogTask, Conversation, Run
+from app.nights import away
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 
@@ -70,9 +71,8 @@ def earlier_night(make_client, project_dir):
     return client, pid, cid, job_chat, ids
 
 
-def test_a_running_night_ends_at_start_and_runs_nothing(make_client, project_dir):
+def test_a_running_night_ends_at_start_and_runs_nothing(make_client, wait_run, project_dir):
     client, pid, cid, job_chat, ids = earlier_night(make_client, project_dir)
-    runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         night = session.get_one(AwayRun, ids["night"])
         assert night.status == "ended"  # (nothing on screen says it runs)
@@ -81,16 +81,20 @@ def test_a_running_night_ends_at_start_and_runs_nothing(make_client, project_dir
         ].status == ("interrupted")
     assert client.get(f"/api/projects/{pid}/away").json()["status"] == "ended"
     # a message in the chat gone from, and in the job's chat, is a plain turn: never a job's
-    for chat in (cid, job_chat):
-        run = client.post(f"/api/conversations/{chat}/messages", json={"content": "hi"}).json()
-        assert run["run"]["status"] in ("running", "queued", "completed")
-    assert runner._away_jobs == {} and runner._todo_turns == set()
+    sent = [
+        client.post(f"/api/conversations/{chat}/messages", json={"content": "hi"}).json()["run"][
+            "id"
+        ]
+        for chat in (cid, job_chat)
+    ]
+    for chat, run_id in zip((cid, job_chat), sent, strict=True):
+        wait_run(client, chat, run_id)
     with client.app.state.session_factory() as session:
         assert session.get_one(AwayRun, ids["night"]).status == "ended"
-        assert all(
-            one.task_id is None
-            for one in session.scalars(select(Run).where(Run.id != ids["queued"]))
-        )
+        for run_id in sent:
+            run = session.get_one(Run, run_id)
+            assert run.task_id is None and not away.job_turn(session, run)
+        assert away.running(session, pid) is None
 
 
 def test_undecided_parked_rows_stay_undecided_and_no_route_runs_them(make_client, project_dir):

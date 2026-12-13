@@ -441,8 +441,9 @@ and what each held is now held by the day's rules alone - pinned, by running eac
 - **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.
-- A push, a POST, a delete of the project's files and a push to `main` wait on their card at every
-  level, as when you are there.
+- **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
+  project itself - the answer a report wakes - it goes to the judge, as when you are there.
+- A push and a POST wait on their card at every level, as when you are there.
 
 ### Away on a branch
 

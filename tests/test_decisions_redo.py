@@ -452,6 +452,9 @@ def test_in_a_jobs_chat_it_is_a_plain_turn_of_that_chat(make_client, wait_run, p
         assert run.task_id is None and not away.going_on(session, run)
     assert client.app.state.runner._away_jobs == {}
     wait_run(client, cid, going["id"])
+    # (a turn of the chat at its level - Full auto here: its work is taken in as any turn's of the
+    # chat is, one commit you can undo; before 0.1.14 a job's turn kept it for Take in)
+    assert (project_dir / "hello.py").read_bytes() == b"print('hello')\n"
 
 
 def test_an_option_on_the_card_not_offered_is_refused(client, tmp_path, started, monkeypatch):

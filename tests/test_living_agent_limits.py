@@ -104,9 +104,11 @@ def test_no_ceiling_set_is_no_clock(make_client, project_dir):
 
 
 def test_a_living_agent_idles_by_settings_minutes(make_client, project_dir):
-    client, _clock, _cid, coder, gate = living(make_client, project_dir, stuck_minutes=45)
+    client, clock, _cid, coder, gate = living(make_client, project_dir, stuck_minutes=45)
     runner = client.app.state.runner
     assert runner._agent_minutes(runner._ctxs[coder]) == 45
+    # (its first spell too: the clock set as it started is set again at Settings' minutes)
+    assert timers(clock, 45 * 60.0) and not timers(clock, 10 * 60.0)
     gate.release()
 
 
@@ -114,7 +116,7 @@ def test_a_living_agent_keeps_its_idle_clock_after_its_answer(make_client, proje
     client, clock, _cid, coder, gate = living(make_client, project_dir)
     runner = client.app.state.runner
     assert coder in runner._agent_clocks  # (its answer ended: its own clock did not)
-    assert [one for one in clock.set if one.delay == 10 * 60.0 and not one.cancelled]
+    assert timers(clock, 30 * 60.0)  # (Settings' minutes, 30 unless changed)
     gate.release()
 
 

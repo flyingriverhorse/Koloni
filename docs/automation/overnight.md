@@ -26,8 +26,9 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
   you; it holds that agent alone - the other agents go on, and their reports still wake the
   Orchestrator. Work left at **Ask** or **Auto-edit** stops early: choose the level before you go.
 - **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
-  "fine" runs it. A push, a request that sends something off the machine, a delete and an install
-  into an agent's copy wait on their card.
+  "fine" runs it. A push and a request that sends something off the machine wait on their card, and
+  so do a delete and an install in an agent's own copy; the answer a report wakes works in the project
+  itself, where a delete or an install goes to the judge like any other line.
 - A **push or a pull request** goes only where your own message asked for it by name, through the
   same measured check as when you are there; otherwise it waits on its card
   ([Permissions](../use/permissions.md)).

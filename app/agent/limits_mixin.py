@@ -37,6 +37,7 @@ from app.db.models import (
     Question,
     Run,
     ToolCall,
+    WebRequest,
     now,
 )
 from app.db.settings_models import app_settings
@@ -727,11 +728,16 @@ class LimitsMixin:
         among the turns' (`_away_timers`), goes as it ends (`_ended_living`)."""
         with self._factory() as session:
             hours = away.unattended(session)[1]
+        later = self.call_later or asyncio.get_running_loop().call_later
         if hours:
-            later = self.call_later or asyncio.get_running_loop().call_later
             self._away_timers[agent_id] = later(
                 hours * 3600.0, self._living_ceiling, agent_id, hours
             )
+        # (its idle clock, set as it started at a watched agent's minutes: Settings' from now on)
+        known = self._ctxs.get(agent_id)
+        if known is not None and (idle := self._agent_clocks.pop(agent_id, None)) is not None:
+            idle.cancel()
+            self._agent_moved(known, arm=True)
 
     def _living_ceiling(self: "AgentRunner", agent_id: str, hours: int) -> None:
         """`_arm_living_ceiling`'s hours are up: the agent stops as the turn's limit stops one that
@@ -740,8 +746,8 @@ class LimitsMixin:
         (`_todo_ceiling`): looked at again a minute later. Nothing for one that ended."""
         self._away_timers.pop(agent_id, None)
         work, known = self._own_work.get(agent_id), self._ctxs.get(agent_id)
-        if work is None or work.done() or known is None:
-            return
+        if work is None or work.done() or known is None or not self._lives_on(agent_id):
+            return  # (ended, or waited for by its answer again: `_no_copy_lives`)
         with self._factory() as session:
             waits = any(
                 session.scalar(query.limit(1)) is not None
@@ -751,6 +757,15 @@ class LimitsMixin:
                     ),
                     select(Question.id).where(
                         Question.agent_id == agent_id, Question.status == "pending"
+                    ),
+                    select(FileChange.id).where(
+                        FileChange.agent_id == agent_id, FileChange.status == "proposed"
+                    ),
+                    select(WebRequest.id).where(
+                        WebRequest.agent_id == agent_id, WebRequest.status == "proposed"
+                    ),
+                    select(Agent.id).where(
+                        Agent.parent_agent_id == agent_id, Agent.status == "proposed"
                     ),
                 )
             )
