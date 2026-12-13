@@ -49,7 +49,7 @@ def coder(size, gate):
     return [step(write("a.py", "x" * size, id="w")), gate.step(text("built"))]
 
 
-def chat(client, project_dir, measure=MEASURE, check=None):
+def chat(client, project_dir, measure=MEASURE, check=None, mode="full_auto"):
     """A Full auto project chat in a repository holding the measure script (the project's measure
     command where `measure`) and a.py."""
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
@@ -64,7 +64,7 @@ def chat(client, project_dir, measure=MEASURE, check=None):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     done = client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": mode, "spawn_approval": "never"},
         headers=OWN,
     )
     assert done.status_code == 200, done.text
@@ -323,7 +323,9 @@ def with_tests(client, project_dir):
     return chat(client, project_dir, check=PYTEST)
 
 
-@pytest.mark.parametrize("moved", [False, True], ids=["as it began", "moved since"])
+@pytest.mark.parametrize(
+    "moved", [None, "a.py", "conftest.py"], ids=["as it began", "moved", "planted"]
+)
 def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
     make_client, wait_run, project_dir, moved
 ):
@@ -340,8 +342,8 @@ def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
     cid = with_tests(client, project_dir)
     wait_run(client, cid, send(client, cid, most=2), 30)
     gates[0].wait_partial()
-    if moved:  # (work of the user's in the project since the branches began: nothing is excused)
-        (project_dir / "a.py").write_text("def last_two(xs):\n    return []\n", encoding="utf-8")
+    if moved:  # (a file of the start changed, or a new one planted: nothing is excused)
+        (project_dir / moved).write_text("def last_two(xs):\n    return []\n", encoding="utf-8")
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -351,3 +353,25 @@ def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
     else:
         assert '1 failing at the start too ("test_known_bad")' in lines, lines
         assert 'tests failed: 1 new ("test_last_two")' in lines, lines
+
+
+def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
+    make_client, wait_run, project_dir
+):
+    # (Auto-edit, no measure command: no card to answer; the user's message asked for the work)
+    gates = [Gate(), Gate()]
+    take = [step(call("take_in", {"agent": "Coder 2"}, "t")), text("took Coder 2")]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("two at work"), text("one back"), *take],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir, measure=None, mode="auto_edit")
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    assert "KOLONİ's order of the 2 candidates" in lead_saw(model)
+    until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)

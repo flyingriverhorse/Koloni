@@ -172,7 +172,7 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     if wish is None:
         return None
     if wish.opened:
-        return AT_WORK.format(names=", ".join(runner._name_of(one) for one in wish.opened))
+        return AT_WORK.format(names=", ".join(_shown(runner, wish, one) for one in wish.opened))
     with runner._factory() as session:
         most = app_settings(session).candidates_most
     count = COUNT_USERS.format(n=wish.most) if wish.most else COUNT_YOURS.format(most=most)
@@ -236,6 +236,12 @@ async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
     return {**score, "evidence": await runner._evidence(child)}
 
 
+def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
+    """A candidate's name as KOLONİ says it (`candidates.shown_name`, as its order does): one that
+    reads as KOLONİ's words or as orders is said by its place."""
+    return candidates.shown_name(runner._name_of(agent), wish.opened.index(agent))
+
+
 def _said(runner: "AgentRunner", agent: str) -> str:
     """KOLONİ's words on a candidate's measure: its score, or why none - KOLONİ's own (`SAID_WHY`) -
     and its evidence (`candidates.said`)."""
@@ -258,7 +264,7 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool) -> str:
     if wish is None or child.agent_id in wish.done:
         return ""
     wish.done[child.agent_id] = finished
-    name = runner._name_of(child.agent_id)
+    name = _shown(runner, wish, child.agent_id)
     line = (
         MEASURED.format(name=name, said=_said(runner, child.agent_id))
         if finished

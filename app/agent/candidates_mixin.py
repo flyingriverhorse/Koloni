@@ -180,6 +180,21 @@ KEPT_WISH = (
 )
 
 
+def _moved(made: copies.Copy, seed: dict[str, str | None]) -> list[str]:
+    """Of a copy of the project as it is now (`made`), what is not as a chat candidate's branch
+    began (`seed`): a file of the start changed or gone, or a new file git does not ignore - one a
+    candidate's own code could have planted in the project (a root `conftest.py`), which a start
+    made of it would run too. Blocking: in a thread.
+    shortcut: a new file git ignores is not counted (a cache, a local `.env`); count those too
+    if a planted ignored file is seen to steer a start's run."""
+    from app import git  # (here: git's executors import the agent's modules)
+
+    moved = made.moved_since(seed)
+    new = [path for path in moved if path not in seed]
+    left = git.ignored(made.project, new) if new else set()
+    return [path for path in moved if path in seed or path not in left]
+
+
 def _unrun(run: TestRun, why: str | None) -> Ran:
     """A test line's run not made, and why - or, `why` None, the start of one's result."""
     return {
@@ -970,11 +985,7 @@ class CandidatesMixin:
                 )
                 if recipe and (left := await asyncio.to_thread(copies.seed, made, recipe)):
                     raise OSError(f"{_few(left)} could not be copied into it")
-                if seed is not None and (
-                    moved := [
-                        p for p in await asyncio.to_thread(made.moved_since, seed) if p in seed
-                    ]
-                ):
+                if seed is not None and (moved := await asyncio.to_thread(_moved, made, seed)):
                     raise OSError(f"the project changed since the start: {_few(moved)}")
                 start.place = made
             except (OSError, copies.TooBig) as exc:
