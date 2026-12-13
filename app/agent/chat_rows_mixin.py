@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.agent import candidates_pick, candidates_review
+from app.agent import candidates_pick, candidates_review, chat_candidates
 from app.agent.ctx import Ctx
 from app.agent.merge import _cli, keep_turn
 from app.agent.words import SAME_MESSAGE
@@ -209,6 +209,8 @@ class ChatRowsMixin:
         teams: they sit out that turn (`_wish_turns`) - unless a lead ran one of them as it began
         (`candidates_chat.row_of`): then the chat's own, one of them running the candidates."""
         turn = self._wish_turns.get(cid)
+        if turn and chat_candidates.of_run(self, turn):
+            return []  # (the user's candidates are ordinary agents: no row runs them)
         if turn and (wish := candidates_chat.row_of(session, cid, turn)):
             return [(*wish, None)]
         return self._own_rows(session, cid)
@@ -456,7 +458,12 @@ class ChatRowsMixin:
         them (`_picked`, as a pick of teams is: `_not_run`); where one is, the chat's own rows run
         as in any turn - not `_picked`, which would open every lead - and the candidates go on the
         row of the role's team (`_ways_taken`). Any other turn takes the chat's own rows back -
-        set at each start, as the turn before may not have ended yet (`_wish_ends`)."""
+        set at each start, as the turn before may not have ended yet (`_wish_ends`). A wish of
+        ordinary agents (`chat_candidates`): its turns - its message's and the answers its reports
+        wake - have no rows, the chat's teams sitting them out."""
+        if chat_candidates.begins(self, session, run):
+            self._wish_turns[cid] = run.id
+            return
         if not candidates_chat.wish_of(run):
             self._wish_turns.pop(cid, None)
             return
@@ -473,6 +480,7 @@ class ChatRowsMixin:
         so in the chat: their step never set (`NOT_OPENED`), or set and no agent of its role
         opened - its lead answered without them, its lead or the team gone (`NONE_OPENED`)."""
         self._picked.discard(run_id)
+        chat_candidates.ends(self, run_id)
         if cid is not None and self._wish_turns.get(cid) == run_id:
             del self._wish_turns[cid]
         for call_id in [key for key, (turn, _said) in self._ways_said.items() if turn == run_id]:

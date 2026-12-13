@@ -69,8 +69,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Candidates (from the chat)**
 : `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
-  Orchestrator picks a role and has 2 to 5 of it try the task, each in its own working copy; the best that
-  passes KOLONİ's gate goes on. A number you type is kept. With Plan first on, each writes a plan and
+  Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
+  measures each and tells its order, and the Orchestrator takes in the one it judges best. A number you type is kept. With Plan first on, each writes a plan and
   you pick one. See [Candidates from the chat](../use/candidates.md).
 
 **Compare**

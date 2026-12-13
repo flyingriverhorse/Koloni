@@ -1,0 +1,353 @@
+"""The user's /candidates and /evolve in a chat (0.2.0, `app.agent.chat_candidates`): ordinary
+agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures each as it ends and,
+with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
+Nothing of theirs goes in, or is thrown away, by itself."""
+
+import pytest
+
+from app.agent import chat_candidates, take_in_gates
+from app.db.models import Agent, Merge, Message, Run
+from app.teams import candidates_chat
+from tests.conftest import Gate, set_settings
+from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
+from tests.test_outlive_scenarios import until_true
+from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import git, needs_git, repository
+from tests.test_wake_scenarios import woken_runs
+
+pytestmark = needs_git
+OWN = {"Origin": "http://127.0.0.1:8790"}
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+def spawns(n, first=0):
+    """`n` spawn_agent calls of a Coder."""
+    return [
+        call(
+            "spawn_agent",
+            {"role": "Coder", "task": "write a.py", "background": True},
+            f"s{first + at}",
+        )
+        for at in range(n)
+    ]
+
+
+def opened(n):
+    """One step that opens `n` Coders at once."""
+    return step(*spawns(n))
+
+
+def coder(size, gate):
+    """A Coder that writes a.py of `size` characters, then waits at `gate` for its report."""
+    return [step(write("a.py", "x" * size, id="w")), gate.step(text("built"))]
+
+
+def chat(client, project_dir, measure=MEASURE, check=None):
+    """A Full auto project chat in a repository holding the measure script (the project's measure
+    command where `measure`) and a.py."""
+    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    if not (project_dir / "a.py").exists():
+        (project_dir / "a.py").write_text("x", encoding="utf-8")
+    repository(project_dir)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    for key, value in (("measure_command", measure), ("check_command", check)):
+        if value:
+            done = client.patch(f"/api/projects/{pid}", json={key: value}, headers=OWN)
+            assert done.status_code == 200, done.text
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    done = client.patch(
+        f"/api/conversations/{cid}",
+        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        headers=OWN,
+    )
+    assert done.status_code == 200, done.text
+    return cid
+
+
+def send(client, cid, kind="candidates", most=None):
+    posted = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": f"/{kind} make a.py long", "candidates": {"kind": kind, "most": most}},
+        headers=OWN,
+    )
+    assert posted.status_code == 201, posted.text
+    return posted.json()["run"]["id"]
+
+
+def said(client, cid) -> list[str]:
+    """KOLONİ's own lines in the chat."""
+    with client.app.state.session_factory() as session:
+        found = session.query(Message).filter(
+            Message.conversation_id == cid, Message.role == "koloni"
+        )
+        return [one.content for one in found]
+
+
+def cards(client, cid) -> dict[str, Merge]:
+    """The chat's cards, by their agent's name."""
+    with client.app.state.session_factory() as session:
+        runs = [one.id for one in session.query(Run).filter(Run.conversation_id == cid)]
+        names = {a.id: a.name for a in session.query(Agent).filter(Agent.run_id.in_(runs))}
+        return {
+            names[m.agent_id]: m for m in session.query(Merge).filter(Merge.agent_id.in_(names))
+        }
+
+
+def back(client, cid, gate, woken):
+    """`gate`'s Coder reports, and the answer its report wakes is over - the `woken`th."""
+    gate.release()
+
+    def over():
+        runs = woken_runs(client, cid)
+        return len(runs) >= woken and all(one.status not in ("running", "queued") for one in runs)
+
+    until_true(over, 30)
+
+
+def lead_saw(model) -> str:
+    """Everything the Orchestrator was sent at its last step."""
+    lead = [m for m in model.calls if "Your name here is" not in str(m[0]["content"])]
+    return "\n".join(str(one.get("content")) for one in lead[-1])
+
+
+def three(make_client, wait_run, project_dir, last):
+    """/candidates 3: three Coders writing a.py of 5, 30 and 12 characters, each reported in turn -
+    each report wakes an answer, the last of which does `last`."""
+    gates = [Gate(), Gate(), Gate()]
+    client, model = make_client(
+        {
+            "Lead": [opened(3), text("three Coders at work"), text("one back"), text("two back")]
+            + last,
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+            "Coder 3": coder(12, gates[2]),
+        }
+    )
+    cid = chat(client, project_dir)
+    run_id = send(client, cid, most=3)
+    snap = wait_run(client, cid, run_id, 30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    return client, model, cid, run_id
+
+
+def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wait_run, project_dir):
+    client, model, cid, run_id = three(make_client, wait_run, project_dir, [text("all back")])
+    with client.app.state.session_factory() as session:
+        # (No row of its own: the turn holds no Candidates entry.)
+        assert candidates_chat.wish_of(session.get_one(Run, run_id)) is None
+    found = cards(client, cid)
+    assert sorted(found) == ["Coder", "Coder 2", "Coder 3"], found
+    for name, card in found.items():
+        assert card.branch and card.branch["name"].startswith("koloni/coder-"), (name, card.branch)
+        assert card.taken.get("waits"), (name, card.taken)
+        assert card.taken["measured"].startswith(f"KOLONİ measured {name}'s work"), card.taken
+    lines = said(client, cid)
+    for name, size in (("Coder", 5), ("Coder 2", 30), ("Coder 3", 12)):
+        assert f"KOLONİ measured {name}'s work on its branch: score {size}" in "\n".join(lines), (
+            lines
+        )
+    # Nothing goes in by itself.
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"
+    # The Orchestrator was told what the wish asks of it, on spawn_agent.
+    first = model.tool_args[0]
+    spawn = next(t["function"] for t in first if t["function"]["name"] == "spawn_agent")
+    assert "the user asked for /candidates in this message" in spawn["description"]
+    assert "3 (the user's number)" in spawn["description"]
+    assert "ways" not in spawn["parameters"]["properties"]
+
+
+def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, project_dir):
+    take = [step(call("take_in", {"agent": "Coder 2"}, "t")), text("took Coder 2: highest score")]
+    client, model, cid, _run_id = three(make_client, wait_run, project_dir, take)
+    saw = lead_saw(model)
+    assert "KOLONİ's order of the 3 candidates (facts of KOLONİ's measure" in saw, saw
+    assert "1. Coder 2 (score 30" in saw and "2. Coder 3 (score 12" in saw, saw
+    assert "KOLONİ's pick: Coder 2, because it has the highest score" in saw, saw
+    until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
+    # The losers wait on their cards, their branches there: nothing is deleted by itself.
+    found = cards(client, cid)
+    for name in ("Coder", "Coder 3"):
+        assert found[name].status == "interrupted" and found[name].taken.get("waits"), found[name]
+        assert git(project_dir, "branch", "--list", found[name].branch["name"])
+    assert any(line.startswith("KOLONİ's order of the 3") for line in said(client, cid))
+    assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
+
+
+def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):
+    gates = [Gate() for _ in range(4)]
+    client, model = make_client(
+        {
+            "Lead": [
+                opened(2),
+                text("round 1 at work"),
+                text("one back"),
+                step(call("take_in", {"agent": "Coder 2"}, "t1")),
+                step(*spawns(2, 2)),
+                text("took Coder 2, round 2 at work"),
+                text("one back"),
+                text("round 2 done"),
+            ],
+            # (round 2 is opened by a woken answer: its agents are named in it afresh)
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + coder(20, gates[3]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=2)
+    run_id = send(client, cid, "evolve", 2)
+    wait_run(client, cid, run_id, 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    lines = "\n".join(said(client, cid))
+    assert "Evolve round 1 of 2 (/evolve): best 12 (target 80). Take in the one" in lines, lines
+    assert "Evolve round 2 of 2 (/evolve): best 40 (target 80). That was its last round" in lines
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
+
+
+def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, project_dir):
+    gates = [Gate(), Gate()]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("at work"), text("one back"), text("both back")],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(12, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir, measure=None)
+    set_settings(client, evolve_rounds=3)
+    run_id = send(client, cid, "evolve", 2)
+    wait_run(client, cid, run_id, 30)
+    first = model.tool_args[0]
+    spawn = next(t["function"] for t in first if t["function"]["name"] == "spawn_agent")
+    assert chat_candidates.ONE_ROUND in spawn["description"], spawn["description"]
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    lines = "\n".join(said(client, cid))
+    assert "no score (no measure command)" in lines, lines
+    assert "Evolve round 1 of 1 (/evolve)" in lines and chat_candidates.UNSCORED in lines, lines
+    assert not chat_candidates._wishes(client.app.state.runner)
+
+
+def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, project_dir):
+    client, _model = make_client({})
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    posted = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "/candidates go", "candidates": {"kind": "candidates", "most": 2}},
+        headers=OWN,
+    )
+    assert posted.status_code == 422 and chat_candidates.NO_GIT in posted.text, posted.text
+
+
+def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir):
+    # (a 0.1.14 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
+    from app.shapes.schemas_at_work import CandidatesWish
+
+    client, _model = make_client({})
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        entry = candidates_chat.entry(run.id, CandidatesWish(kind="evolve", most=2))
+        entry["state"]["status"] = "done"
+        run.teams = [entry]
+        session.commit()
+        run_id = run.id
+    shown = client.get(f"/api/conversations/{cid}")
+    assert shown.status_code == 200, shown.text
+    (turn,) = [one for one in shown.json()["runs"] if one["id"] == run_id]
+    assert turn["teams"][0]["team_id"] == candidates_chat.CANDIDATES_TEAM, turn
+
+
+def test_plan_candidates_still_wait_for_the_users_pick(make_client, project_dir):
+    # (Plan first on: /candidates' candidates write plans and the user picks one - a step of the turn
+    # as before 0.2.0, its card the user's at every level, Full auto too)
+    from tests.test_candidates_plans import PLANS, QUESTION, card_of, ways, writers
+
+    client, _model = make_client(
+        {"Lead": [step(ways(2)), text("two plans"), text("ok")], **writers()}
+    )
+    cid = chat(client, project_dir, measure=None)
+    done = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
+    assert done.status_code == 200, done.text
+    run_id = send(client, cid, most=2)
+    card, snap = card_of(client, cid)
+    assert QUESTION in card["question"] and card["status"] == "pending", card
+    assert card["options"][:2] == [f"{name}'s plan" for name in list(PLANS)[:2]], card
+    with client.app.state.session_factory() as session:
+        assert candidates_chat.wish_of(session.get_one(Run, run_id))["plans"] is True
+    assert not chat_candidates._wishes(client.app.state.runner)
+
+
+def test_the_order_comes_however_many_the_orchestrator_opened(make_client, wait_run, project_dir):
+    # (the user asked for 3, the Orchestrator opened 2: no gate on the number - their order comes)
+    gates = [Gate(), Gate()]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=3), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    assert "KOLONİ's order of the 2 candidates" in lead_saw(model)
+    measured = cards(client, cid)["Coder 2"].taken["measured"]  # (on record beside its card)
+    assert measured.startswith("KOLONİ measured Coder 2's work on its branch: score 30"), measured
+
+
+def with_tests(client, project_dir):
+    """A project whose own test command runs a test that fails at the start (`KNOWN_BAD`)."""
+    from tests.test_candidates_evidence import KNOWN_BAD, PYTEST, START, TESTS
+
+    (project_dir / "a.py").write_text(START, encoding="utf-8")
+    (project_dir / "test_a.py").write_text(TESTS + KNOWN_BAD, encoding="utf-8")
+    return chat(client, project_dir, check=PYTEST)
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["as it began", "moved since"])
+def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
+    make_client, wait_run, project_dir, moved
+):
+    from tests.test_candidates_evidence import BAD, GOOD
+
+    gates = [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
+            "Coder": [step(write("a.py", GOOD, id="w")), gates[0].step(text("built"))],
+            "Coder 2": [step(write("a.py", BAD, id="w")), gates[1].step(text("built"))],
+        }
+    )
+    cid = with_tests(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gates[0].wait_partial()
+    if moved:  # (work of the user's in the project since the branches began: nothing is excused)
+        (project_dir / "a.py").write_text("def last_two(xs):\n    return []\n", encoding="utf-8")
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    lines = "\n".join(said(client, cid))
+    if moved:
+        assert "not checked against the start" in lines and "failing at the start too" not in lines
+    else:
+        assert '1 failing at the start too ("test_known_bad")' in lines, lines
+        assert 'tests failed: 1 new ("test_last_two")' in lines, lines

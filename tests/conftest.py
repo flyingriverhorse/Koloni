@@ -430,6 +430,18 @@ def _orchestrator_runs_row(monkeypatch):
     monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", True)
 
 
+# T5 (`k-aday-sohbet`): a chat's /candidates and /evolve open ordinary agents, each on its branch
+# (`chat_candidates`). The suite's older tests drive the pick through a wish run as a step of its
+# turn: 0.1.14's way stays for them (`chat_candidates.ON` off), on only in these modules.
+CHAT_CANDIDATES_ON = ("test_chat_candidates",)
+
+
+def _wish_as_a_step(monkeypatch):
+    from app.agent import chat_candidates
+
+    monkeypatch.setattr(chat_candidates, "ON", False)
+
+
 @pytest.fixture
 def lead_runs_row(monkeypatch):
     """A test moved to T1's way in a module the old way is still on in: its recipe's lead runs it."""
@@ -441,6 +453,7 @@ def lead_runs_row(monkeypatch):
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
     (LEAD_RUNS_ROW, _orchestrator_runs_row),
+    (CHAT_CANDIDATES_ON, _wish_as_a_step),
     (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),

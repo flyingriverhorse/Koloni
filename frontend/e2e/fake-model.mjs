@@ -781,15 +781,6 @@ function nextStep(all, tools = [], model = '') {
     return messages.some(m => m.tool_calls?.length)
       ? say('Two plans are written.')
       : toolCall('cpl1', 'spawn_agent', { role: 'Coder', task: 'Plan pl1.py, pl1', ways: 2 })
-  // ...in a chat run by its leads: the team's lead, told the user asked for candidates, opens the Coder once (KOLONİ
-  // the other beside it), then answers.
-  if (
-    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /The user asked for candidates:[^]*c1e/.test(String(m.content)))
-  )
-    return messages.some(m => m.tool_calls?.length)
-      ? say('Opened the candidates.')
-      : toolCall('cc1el', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e' })
   // Candidates from the chat: a candidate writes its c1e.py, then says so.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -798,15 +789,23 @@ function nextStep(all, tools = [], model = '') {
     return last.role === 'user'
       ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
       : say('Wrote c1e.py.')
-  // ...and its Orchestrator: offered `ways` (the user's /candidates), it opens two Coders with it, then answers. A plain
-  // turn of the same words is offered no `ways` and opens one Coder without it.
+  // ...and its Orchestrator (0.2.0): told the user asked for candidates, it opens two Coders in the background, each on a
+  // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
   ) {
-    if (messages.some(m => m.tool_calls?.length)) return say('Tried it two ways.')
-    const ways = tools.find(tool => tool.function?.name === 'spawn_agent')?.function?.parameters?.properties?.ways
-    return toolCall('cc1e', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', ...(ways && { ways: 2 }) })
+    const ordered = messages.findLastIndex(m => /KOLONİ's order of the 2 candidates/.test(String(m.content)))
+    if (ordered >= 0)
+      return messages.slice(ordered).some(m => m.tool_calls?.length)
+        ? say('Took in Coder 2.')
+        : toolCall('cc1et', 'take_in', { agent: 'Coder 2' })
+    if (messages.some(m => /^Message from Coder/.test(String(m.content)))) return say('One is back.')
+    if (messages.some(m => m.tool_calls?.length)) return say('Two Coders try it.')
+    return toolCalls([
+      ['cc1e1', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
+      ['cc1e2', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
+    ])
   }
   // K-rol-cogul: a Coder of a step of at most two, on its part - done at once.
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, rc$/.test(String(messages[1]?.content)))

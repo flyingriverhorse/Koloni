@@ -19,7 +19,7 @@ from sqlalchemy import func, literal_column, or_, select
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open, reproduce_step
+from app.agent import asks_open, chat_candidates, reproduce_step
 from app.agent.candidates_mixin import CANDIDATE_MODEL_KEPT as CANDIDATE_MODEL_KEPT
 from app.agent.candidates_mixin import CANDIDATE_MODEL_OFF as CANDIDATE_MODEL_OFF
 from app.agent.candidates_mixin import CANDIDATE_TASK as CANDIDATE_TASK
@@ -1710,6 +1710,8 @@ class SpawnMixin:
             self._on_branch[child.agent_id] = on_branch
         elif self._gets_branch(child):  # (step 6: every agent it opens is on one)
             self._branch_unasked(child)
+        if self._takes_in(ctx.run_id):  # (a candidate of the user's /candidates, on its branch)
+            chat_candidates.joins(self, ctx, child)
         if opened is not None:
             opened.set()
         if put is not None:
@@ -2372,8 +2374,8 @@ class SpawnMixin:
             self._went_on.add(child.agent_id)
         if asks:
             denied = await self._see_through_no(ctx, child, told, declined)
-            if denied is not None:
-                return denied
+            if denied is not None:  # (a candidate declined: its round is told without it)
+                return denied[0], denied[1] + chat_candidates.after(self, child, False)
 
         if started is not None:
             started()
@@ -2428,6 +2430,8 @@ class SpawnMixin:
             looked += "\n\n" + NOT_CHECKED.format(name=child.name)
         # Where a chat team's recipe is now, after this agent.
         looked += await self._after_step(ctx, child, status == "completed", found)
+        # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)
+        looked += chat_candidates.after(self, child, status == "completed")
         if status != "completed":
             with self._factory() as session:
                 if session.get_one(Agent, child.agent_id).status == "completed":

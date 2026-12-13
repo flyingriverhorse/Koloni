@@ -18,6 +18,7 @@ import {
   story,
   todo,
   putAppBack,
+  repoProject,
 } from './helpers'
 import { judgeOnFast, judgedTurn } from './judge-turn'
 import { lookedTurn } from './look-turn'
@@ -1182,24 +1183,23 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await picture(page, 'candidates-chat')
   })
 
-  test('two candidates at work, and the pick card waiting', async ({ page }) => {
-    const cid = await openFreshConversation(page, { leadWrites: false })
+  test("two candidates on their branches, and KOLONİ's order of them", async ({ page }) => {
+    // (0.2.0: ordinary agents, each on a git branch of its own - in a project that is a repository)
+    const root = repoProject('shots-54')
+    await setProject(page, { spawn_approval: 'never' }, root)
+    const cid = await openFreshConversation(page, { leadWrites: false, root })
     const patched = await page.request.patch(`/api/conversations/${cid}`, {
-      data: { permission_mode: 'auto_edit' },
+      data: { permission_mode: 'full_auto' },
       headers: OWN,
     })
     expect(patched.ok()).toBe(true)
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('/candidates 2 try it, c1e')
     await page.getByLabel('Message', { exact: true }).press('Enter')
-    const card = chat.locator('.cmd-approval').filter({ hasText: 'Which candidate' })
-    await expect(card).toBeVisible({ timeout: 40_000 })
-    await expect(page.locator('.react-flow__node-agent').filter({ hasText: /^Coder 2/ })).toHaveCount(1)
+    await expect(chat.getByText(/^KOLONİ's order of the 2 candidates/)).toBeVisible({ timeout: 40_000 })
+    await expect(chat.getByText('Took in Coder 2.')).toBeVisible({ timeout: 40_000 })
     await settled(page)
-    await page.locator('.react-flow__controls-zoomin').click()
-    await settled(page)
-    await picture(page, 'candidates-pick')
-    rmSync(path.join(PROJECT_DIR, 'c1e.py'), { force: true })
+    await picture(page, 'candidates-order')
   })
 
   test('the Judge on the canvas: asked at a pick no number separates, its pick alone into Checks', async ({

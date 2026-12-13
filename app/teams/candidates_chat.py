@@ -115,7 +115,10 @@ USERS_NUMBER = "The user asked for {n}: {n} are opened. "
 SETTINGS_NOW = "Settings › Limits and money allows {n} now: {n} are opened. "
 # The step not opened when the turn would end (`_not_run`): what to open.
 OPEN_WITH_WAYS = "the role the task needs, with ways (the user asked for candidates),"
-NO_PICK_HERE = "this message is the user's Candidates: open the role with spawn_agent and ways"
+NO_PICK_HERE = (
+    "this message is the user's Candidates: the chat's teams sit it out - open them with "
+    "spawn_agent as it says"
+)
 
 
 def led(session: Session, conversation: Conversation | None) -> list[str]:

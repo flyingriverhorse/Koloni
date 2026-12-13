@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app.agent import candidates_plans
+from app.agent import candidates_plans, chat_candidates
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.living_mixin import _opened_by
@@ -200,13 +200,21 @@ class AtWorkMixin:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
-        if self._wish_open(ctx):  # (a CLI's too: only `ways` opens the user's candidates)
-            told = self._wish_told(ctx)
-            for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
+        if self._wish_open(ctx):
+            self._wish_offered(ctx, [s["function"] for s in schemas])
+
+    def _wish_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
+        """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent says
+        what the wish asks now - of ordinary agents (`chat_candidates`), or, Plan first's, with
+        `ways`, which alone opens them (a CLI's too)."""
+        now = chat_candidates.told(self, ctx)
+        told = self._wish_told(ctx) if now is None else now
+        for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
+            if now is None:
                 spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
                     self, ctx.run_id
                 )
-                spawn["description"] += f"\nNow: {told}." if told else ""
+            spawn["description"] += f"\nNow: {told}." if told else ""
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with
@@ -584,6 +592,8 @@ class AtWorkMixin:
                     return ended, error
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
+            elif ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
+                self._scored[child.agent_id] = await chat_candidates.measured(self, child)
             return ended, error
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:

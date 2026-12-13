@@ -22,6 +22,7 @@ from app.agent import (
     candidates_pick,
     candidates_plans,
     candidates_review,
+    chat_candidates,
     proof_mixin,
 )
 from app.agent.cards import _role_asked
@@ -546,7 +547,11 @@ class CandidatesMixin:
         copy, seeded = self._copies.get(child.agent_id), self._seeded.get(child.agent_id)
         if copy is None or seeded is None:
             return None
-        for over in [run for run in self._evidence_held if run not in self._recipe_copy]:
+        for over in [
+            run
+            for run in self._evidence_held
+            if run not in self._recipe_copy and not chat_candidates.of_run(self, run)
+        ]:
             del self._evidence_held[over]  # (turns that ended: theirs are let go here)
         lock, yes = self._evidence_held.setdefault(child.run_id, (asyncio.Lock(), {}))
         try:
@@ -878,13 +883,16 @@ class CandidatesMixin:
         not-run, or missing: not checked there - never said new) - a timed-out one's whole, to
         tell a slow suite from a hanger (`Evidence.hung`): through `_tests_in`, once a
         round for each line run there, shared by the round's candidates - kept on the row's state
-        (`at_start`, by part and round). Its throwaway copy goes whatever happens (`finally`)."""
+        (`at_start`, by part and round). Its throwaway copy goes whatever happens (`finally`). A
+        chat's candidate (`chat_candidates`) has no row: its start is its branch's, checked in the
+        project (`_start_copy`), and nothing is shared."""
         round_ = self._candidates_round(child)
         recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
-        if round_ is None or recipe is None:
+        chat = chat_candidates.of_agent(self, child.agent_id) is not None
+        if not chat and (round_ is None or recipe is None):
             return {}
-        state, part = round_
-        if await asyncio.to_thread(
+        state, part = round_ or ({}, "")
+        if not chat and await asyncio.to_thread(
             candidates_pick._recipe_moved, self, child.run_id, [child.agent_id]
         ):
             # (A candidate's own code can write the recipe's copy, which the start is made of:
@@ -896,9 +904,9 @@ class CandidatesMixin:
         start = _Start(
             {key_of(one): one["failed"] for one in failed if one["state"] == "failed"},
             dict(state.get("at_start", {}).get(part, {})),
-            recipe.root,
+            recipe.root if recipe else Path(child.folder),
             Path(child.folder),
-            recipe.part,
+            recipe.part if recipe else None,
             hung={key_of(one) for one in failed if one["why"] == TIMED_OUT},
         )
         try:
@@ -906,7 +914,8 @@ class CandidatesMixin:
         finally:
             if start.name:
                 await self._drop_throwaway(start.name)
-        self._keep_round(child, "at_start", part, start.known)
+        if round_:
+            self._keep_round(child, "at_start", part, start.known)
         return start.found
 
     def _candidates_round(self: "AgentRunner", child: Ctx) -> tuple[dict, str] | None:
@@ -941,9 +950,14 @@ class CandidatesMixin:
         recipe's copy nor in it -, made at its first run and dropped after (`_at_start`; a restart
         clears the copies' folder). None where it cannot be made or seeded whole (logged).
         shortcut: the recipe's copy as it is now - another team's work there since the round's
-        seed is in it; seed the throwaway from `_seeded` if that is seen to excuse a failure."""
+        seed is in it; seed the throwaway from `_seeded` if that is seen to excuse a failure.
+        A chat's candidate's (no recipe's copy): the project as it is now, only where it holds
+        every file of the candidate's branch's start as that start had it (`_seeded`) - else none,
+        and its failures stay not checked: a project moved since excuses nothing.
+        shortcut: a file new in the project since (untracked) is not looked at."""
         recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
-        if start.place is None and not start.name and recipe is not None:
+        seed = None if recipe else (self._seeded.get(child.agent_id) or (None, None))[1]
+        if start.place is None and not start.name and (recipe or seed) is not None:
             start.name = f"start-{uuid.uuid4().hex[:12]}"
             try:
                 made = await asyncio.to_thread(
@@ -954,8 +968,14 @@ class CandidatesMixin:
                     True,
                     start.part,
                 )
-                if left := await asyncio.to_thread(copies.seed, made, recipe):
+                if recipe and (left := await asyncio.to_thread(copies.seed, made, recipe)):
                     raise OSError(f"{_few(left)} could not be copied into it")
+                if seed is not None and (
+                    moved := [
+                        p for p in await asyncio.to_thread(made.moved_since, seed) if p in seed
+                    ]
+                ):
+                    raise OSError(f"the project changed since the start: {_few(moved)}")
                 start.place = made
             except (OSError, copies.TooBig) as exc:
                 log.warning("run %s: no copy of the start: %r", child.run_id, exc)
@@ -1127,9 +1147,13 @@ class CandidatesMixin:
             return args
         if not self._wish_open(ctx):
             raise ToolError(candidates_chat.WAYS_NOT_HERE)
+        if chat_candidates.of_run(self, ctx.run_id):
+            raise ToolError(chat_candidates.NO_WAYS)
         rest = {key: value for key, value in args.items() if key != "ways"}
         with self._factory() as session:
             one = candidates_chat.wish_of(session.get_one(Run, ctx.run_id)) or {}
+            if not one:  # (ordinary agents, `chat_candidates`: no step, no `ways`)
+                raise ToolError(candidates_chat.WAYS_NOT_HERE)
             led = candidates_chat.is_led(one)
             if not led and candidates_chat.led(session, session.get(Conversation, ctx.cid)):
                 raise ToolError(candidates_chat.WAYS_LEAD)  # (led since the turn began)

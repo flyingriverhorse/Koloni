@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app.agent import NEW_CONVERSATION, TERMINAL, folders_of, prune_commit_sides
+from app import git
+from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, chain_of, outlived
 from app.agent.living_mixin import LivingMixin
 from app.agent.words import AGENT_TERMINAL
@@ -1199,9 +1200,14 @@ def _users_turn(
         # (`candidates_plans`; not `/evolve`), and the turn's Orchestrator opens them.
         plan_turn=conversation.plan_first and project is not None and body.candidates is None,
     )
-    if body.candidates is not None:  # (the turn holds it: `candidates_chat`)
-        plans = conversation.plan_first and body.candidates.kind == "candidates"
+    if body.candidates is not None and _a_step(conversation, body):  # (a step of the turn's)
+        plans = _plans(conversation, body)
         run.teams = [candidates_chat.entry(run.id, body.candidates, plans)]
+    elif body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
+        wish = body.candidates
+        chat_candidates.asked(
+            request.app.state.runner, run.id, conversation.id, wish.kind, wish.most
+        )
     return run, message, None, why
 
 
@@ -1230,8 +1236,35 @@ def _wish_refused(
         or "spawn_agent" in tools_off(session)
         else None
     )
+    # (Not on a branch, N candidates would write in one folder: none is opened that way.)
+    if not why and not _a_step(conversation, body) and not _branches(session, conversation):
+        why = chat_candidates.NO_GIT
     if why:
         raise HTTPException(422, why)
+
+
+def _plans(conversation: Conversation, body: MessageIn) -> bool:
+    """Whether the wish's candidates write plans (Plan first on, `/candidates`): a step of the
+    turn's (`candidates_plans`); else ordinary agents (`chat_candidates`)."""
+    return bool(
+        body.candidates and conversation.plan_first and body.candidates.kind == "candidates"
+    )
+
+
+def _a_step(conversation: Conversation, body: MessageIn) -> bool:
+    """Whether the wish runs as a step of its turn (`candidates_chat`): Plan first's - or every
+    wish where the suite's older tests keep 0.1.14's way (`chat_candidates.ON` off)."""
+    return _plans(conversation, body) or not chat_candidates.ON
+
+
+def _branches(session: Session, conversation: Conversation) -> bool:
+    """Whether git would hold each candidate's branch: a chat on the whole project, whose folder is
+    a repository's top with a commit, on a branch (as the turn's start reads it: `_git_start`)."""
+    project = project_of(session, conversation)
+    if project is None or conversation.part or not (Path(project.root_path) / ".git").exists():
+        return False
+    seen = git.where(Path(project.root_path))
+    return bool(seen and seen["branch"] and seen["head"])
 
 
 @router.post(
