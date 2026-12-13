@@ -43,9 +43,12 @@ Each team also has a **Default recipe**, the recipe it runs by unless a chat pic
 
 ## Coordinators
 
-Each team has its own lead, shown as "*Team* coordinator". It "steps in only when this team works
-beside another team; else the Orchestrator runs it." Switched off, the Orchestrator always runs that
-team itself.
+Each team has its own lead, shown as "*Team* coordinator". It runs the team where the chat has
+another team too, and whenever the team runs a recipe: "Runs its team’s recipe, one team in the chat
+too; with no recipe, steps in only when this team works beside another team - else the Orchestrator
+runs it." The Orchestrator then opens the lead with your message, and the lead opens the recipe's
+steps one after another. Switched off, the Orchestrator runs the team itself only where it has **No
+recipe**; a recipe still runs under its lead.
 
 ## Teams for a chat
 

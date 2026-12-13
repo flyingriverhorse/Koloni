@@ -549,8 +549,9 @@ the message waits for it - though the button still reads **Send now**, it goes a
   teams or more, that team's lead on), the Orchestrator still picks the role and how many, and the
   candidates run on the row of the role's team: that team's lead opens the role once (their models
   are the lead's to pick), KOLONİ opens the others beside it, and the pick card is the lead's - Ready
-  for you and **Take in** are as for any team. A team of the chat whose lead is off has its candidates
-  opened by the Orchestrator, on its row. The chat's other teams work as at any message.
+  for you and **Take in** are as for any team. A team of the chat whose lead is off and that has **No
+  recipe** has its candidates opened by the Orchestrator, on its row (a team with a recipe is run by its
+  lead, its lead switch on or off). The chat's other teams work as at any message.
 - In a chat run by its leads the Orchestrator opens no lead before the candidates are opened; once they
   are, it may open the other teams' leads as in any turn. A role in two of the chat's teams goes to the
   one whose lead is on, else the first in the chat, and whoever opens them is told which. A team whose
