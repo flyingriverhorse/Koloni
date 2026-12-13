@@ -92,7 +92,7 @@ Click a role to open its panel. It has four tabs:
 
 | Choice | What it needs | What it means |
 |---|---|---|
-| **Orchestrator** | **From** and **to** | "It picks a tier for each job, inside this range, and says why." |
+| **Orchestrator** | **From** and **to** | "It picks a tier for each job, inside this range, and says why." (Given no why, the agent opens all the same: its **Details** say "no reason given".) |
 | **As the chat** | nothing | "Whatever the chat's model picker says." |
 | **One tier** | **Fast**, **Balanced** or **Strongest** | "Always this tier. The Orchestrator can't change it." |
 | **One model** | a **Provider** and a **Model name** | "Always this model, whatever the job." |
