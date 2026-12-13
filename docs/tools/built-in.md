@@ -40,7 +40,9 @@ switched off for every agent at once:
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
 
 A tool switched off here is given to no agent, whatever its role says. Claude Code's and Codex's own
-web tools switch off with **Search the web** and **Web requests**. While either is off, a command that
+web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
+no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
+where its role has them and they are on, and each asks you on the same card as for any agent. While either is off, a command that
 reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) asks you on a card at
 every level, Full auto too.
 
@@ -68,16 +70,22 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, asked on
 the same card as a GET (**Make this request?**) below Full auto unless you allowed that site, and counted
 with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
-search, read-only), on the provider's first **Fast** model where you gave it one, else its default. Each
+search, read-only), and only after them your GitHub Copilot CLI (its `web_fetch` alone, allowed for that
+address's site only) - each Copilot read is one premium request of your Copilot plan, counted whether or
+not its read counts -, on the provider's first **Fast** model where you gave it one, else its default. Each
 read is a model run on your plan - one more for each further reader tried where the first does not get
 the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
-reads and web requests together, and 10 searches, a minute. Its answer counts only where the CLI's own stream shows it read that very address
+reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
+every page read is one premium request of your Copilot plan - unasked at Full auto, up to 30 a minute in a
+chat -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
+Claude Code or Codex, which read first. Its answer counts only where the CLI's own stream shows it read that very address
 and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
 address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
 web request does, and says so. What comes back is what the CLI's model made of the page for the
 question, not the page's text, and it is framed as web content: data, not instructions. The address and
-the question go to the CLI's vendor (Anthropic, OpenAI). Every role that has **Web requests** has it; it switches off with **Web requests**. Copilot and agy do not read pages
-here ([Known limits](../reference/known-limits.md#outside-content)).
+the question go to the CLI's vendor (Anthropic, OpenAI, GitHub). Every role that has **Web requests** has it; it switches off with **Web requests**. agy does not read pages
+here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
+([Known limits](../reference/known-limits.md#outside-content)).
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.

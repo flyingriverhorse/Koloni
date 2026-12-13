@@ -998,8 +998,8 @@ WEB_SCHEMAS = {
     ),
     "read_page": _fn(
         "read_page",
-        "Read one web page for a question: a CLI that can read the web (Claude Code, Codex) "
-        "reads it and answers what the page says on your question; where none can, KOLONİ "
+        "Read one web page for a question: a CLI that can read the web (Claude Code, Codex, "
+        "Copilot) reads it and answers what the page says on your question; where none can, KOLONİ "
         "fetches the page as http_request's GET does and returns its text. The user may be asked "
         "first, as for a GET. KOLONİ checks that the address's host is public before any reader "
         "gets it: nothing on this machine or its network is asked for. It says which way it went. "
