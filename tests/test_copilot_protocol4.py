@@ -747,20 +747,28 @@ def test_a_record_that_never_ends_fails_the_run_with_why(
     assert run["status"] == "failed" and "could not put all it did on record" in run["error"]
 
 
-def test_an_apply_patch_by_a_whole_path_through_a_link_out_of_its_folder_is_refused(
+@pytest.mark.parametrize("how", ["through-a-link", "outside"])
+def test_in_the_project_an_apply_patch_by_a_whole_path_out_of_it_is_a_card_as_its_create(
     copilot_native,
     wait_run,
-    project_dir,  # noqa: F811
+    project_dir,
+    how,  # noqa: F811
 ):
+    # (Before, any whole path was declined as "a patch KOLONİ cannot read file by file"; in a
+    # worktree one out of it is refused: test_copilot_branch.)
     away = project_dir.parent / "away"
     away.mkdir()
-    if sys.platform == "win32":
+    if how == "outside":
+        named = str(away / "x.txt")
+    elif sys.platform == "win32":
         import _winapi
 
         _winapi.CreateJunction(str(away), str(project_dir / "j"))
+        named = "{cwd}/j/x.txt"
     else:
         os.symlink(away, project_dir / "j")
-    patch = "*** Begin Patch\n*** Add File: {cwd}/j/x.txt\n+x\n*** End Patch"
+        named = "{cwd}/j/x.txt"
+    patch = f"*** Begin Patch\n*** Add File: {named}\n+x\n*** End Patch"
     client, provider = p4(copilot_native, [{"patch": patch}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)  # full_auto
     # (as its create through the link: a write outside the project, a card at every level)

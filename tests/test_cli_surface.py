@@ -165,8 +165,9 @@ def test_below_full_auto_a_protocol_3_copilot_runs_as_its_session_and_its_card_s
     assert shown["version_note"] == (
         None
         if native
-        else f"{COPILOT} 1.0.105 does not ask before each of its tools (protocol 3), so below "
-        "Full auto it is not run natively; running the old way"
+        else f"{COPILOT} 1.0.105 does not ask before each of its tools (protocol 3): natively only "
+        "at Full auto for a role that may write and run commands, or one that only reads; running "
+        "the old way"
     )
 
 

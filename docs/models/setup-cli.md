@@ -226,8 +226,9 @@ the whole chat.
   Copilot updates itself when you run it yourself, and KOLONİ then runs that version too. On the newer
   protocol (1.0.114 on) it runs **Native** through KOLONİ's hook, and each PowerShell command starts in the
   project folder. On the older protocol only a version measured with KOLONİ (1.0.91, 1.0.103, 1.0.105) runs
-  **Native**, and only at **Full auto** or for a role that only reads - it runs some tools of its own without
-  asking, so below Full auto an agent on it works as **One session per agent**; its run asks its version
+  **Native**, and only at **Full auto** for a role that may write files and run commands, or for a role that
+  only reads - it runs some tools of its own without asking, so any other agent on it works as **One session
+  per agent**; its run asks its version
   again, in case Copilot changed since; any other version, a Copilot that does not
   say its version, or a protocol KOLONİ does not know runs as **One session per agent**, and the provider's
   card on the Models page says why.

@@ -53,7 +53,7 @@ from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
-from app.teams.team import ClosedToAgents, quoted, reads_only, tier_of
+from app.teams.team import NATIVE_NEEDS_TOOLS, ClosedToAgents, quoted, reads_only, tier_of
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
@@ -916,9 +916,12 @@ class LoopMixin:
         return ctx, info
 
     def _asks_first(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a CLI at work with tools of its own must ask KOLONİ before each one acts:
-        below Full auto, unless it is started read-only (`reads_only`)."""
-        return not self._full_auto(ctx) and not reads_only(ctx.model, ctx.tools)
+        """Whether a CLI at work with tools of its own must ask KOLONİ before each one acts: below
+        Full auto, or for a role not allowed all of NATIVE_NEEDS_TOOLS (as `team.cannot_pick` holds
+        one that does not ask) - unless it is started read-only (`reads_only`)."""
+        return not reads_only(ctx.model, ctx.tools) and (
+            not self._full_auto(ctx) or not set(NATIVE_NEEDS_TOOLS) <= set(ctx.tools)
+        )
 
     def _steps_keep_model(self: "AgentRunner", ctx: Ctx, model) -> None:
         """`_steps`: the agent's kept context has the model it now runs on."""

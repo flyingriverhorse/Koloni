@@ -71,7 +71,7 @@ def note(kind: str, executable: str | None) -> str | None:
 
 async def checked(client, asks: bool = False):
     """The client to run instead of `client` (a CLI about to work with tools of its own).
-    `asks`: it must ask KOLONİ before each tool of its own acts (below Full auto, not read-only).
+    `asks`: it must ask KOLONİ before each tool of its own acts (`AgentRunner._asks_first`).
     That is `client` itself, or its talker where its version was not measured and its first request
     went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
@@ -145,8 +145,8 @@ async def _copilot(client, whose: tuple[str, str], asks: bool = False):
     _said[whose] = (
         f"{label} {version} "
         + (
-            "does not ask before each of its tools (protocol 3), so below Full auto it is not "
-            "run natively"
+            "does not ask before each of its tools (protocol 3): natively only at Full auto for "
+            "a role that may write and run commands, or one that only reads"
             if known and protocol == 3
             else "not measured"
             if protocol in PROTOCOLS

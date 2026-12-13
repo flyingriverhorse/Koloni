@@ -92,14 +92,15 @@ messages.
   `.koloni/tmp/` by Claude Code's PowerShell tool is still asked. A command of its that
   itself names a folder to run in is asked at every level: KOLONİ cannot check it.
 - GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
-  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the project folder itself
-  (a `Set-Location` into it before each, through its hook: where it cannot go there, the command
-  does not run) and judges it there, so a
+  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
+  project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
+  go there, the command does not run) and judges it there, so a
   `cd` into `.koloni/tmp/` runs without a card at Full auto; a delete inside `.koloni/tmp/` is still a
   card. Bash (Linux, macOS) gets no such prefix: there the `cd` is asked as before. On the older
   protocol, a Copilot version measured with KOLONİ - 1.0.105 so far, by the version Copilot itself
   reports - starts a command that names no shell of its own in a new shell in the project folder, with
-  the same result; once a command has named a shell, the `cd` is asked as before. Any other version of
+  the same result (in a worktree that was not measured: there it is asked as before); once a command
+  has named a shell, the `cd` is asked as before. Any other version of
   the older protocol, and a Copilot that does not say its version, runs the old way (One session per
   agent), and its Models card says so. Copilot
   updates itself when you run it yourself, and that update reaches KOLONİ too: what KOLONİ judges is
