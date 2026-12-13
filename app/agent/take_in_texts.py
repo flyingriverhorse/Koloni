@@ -52,8 +52,9 @@ WAITS_FACTS = (
 )
 # {tests} there and in `WAITING_LINE` (`waiting.tests_said`): what KOLONİ did with the tests the
 # agent changed. Seen live (24 of 25): a bare "none" stood for a changed test file KOLONİ did not
-# run (no test command of its part), and a cheap model read it as "this work has no tests".
-NO_TEST_CHANGED = "it changed no test file"
+# run (no test command of its part), and a cheap model read it as "this work has no tests". A test
+# file is known by its name alone (`proof_related.is_test_file`): said so.
+NO_TEST_CHANGED = "it changed no file named like a test"
 TESTS_RAN = "KOLONİ ran its changed tests: they {state}"
 NONE_RAN = "KOLONİ ran its changed test files and no test ran in them"
 NOT_RUN_HERE = "KOLONİ did not run its changed tests ({why})"

@@ -541,7 +541,7 @@ TOUCH_TEST = edit("assert True", "assert 'TWO-agent' in open('lines.txt').read()
 
 def test_each_value_of_the_facts_own_tests_says_what_koloni_did():
     from app.agent import waiting
-    from app.checked.proof_related import NO_PART
+    from app.checked.proof_related import NO_OWN_TESTS, NO_PART
 
     unrun = {"command": "", "state": "not_run", "note": NO_PART.format(path=OWN_FILE)}
     none_ran = {"command": "pytest x", "state": "not_run", "ran_none": True}
@@ -555,6 +555,8 @@ def test_each_value_of_the_facts_own_tests_says_what_koloni_did():
         take_in_texts.NONE_RAN,
         TESTS_RAN.format(state="passed"),
     ]
+    left = {"command": "", "state": "not_run", "note": NO_OWN_TESTS}  # (`_check`'s own word)
+    assert waiting.tests_said(left) == NO_TEST_CHANGED
     # (what vouches for the work is as before: KOLONİ's codes, never these words)
     assert [waiting.tests_of(one) for one in (None, unrun, none_ran)] == ["none"] * 3
     for code in ("stale: its files changed since they ran", "not run: declined on its card"):

@@ -26,6 +26,7 @@ from app.agent.take_in_texts import (
     WAITS_FACTS,
 )
 from app.agent.words import CHECK_CUT_SHORT, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.checked.proof_related import NO_OWN_TESTS
 from app.judge import masking
 from app.workspace import copies
 
@@ -89,7 +90,8 @@ def tests_said(check: dict | None) -> str:
         return said_as(said)
     if check.get("ran_none"):
         return NONE_RAN
-    return NOT_RUN_HERE.format(why=why) if (why := _note(check)) else NO_TEST_CHANGED
+    why = _note(check)
+    return NOT_RUN_HERE.format(why=why) if why and why != NO_OWN_TESTS else NO_TEST_CHANGED
 
 
 def paths_said(paths: list[str]) -> str:
