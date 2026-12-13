@@ -383,6 +383,7 @@ def _no_gate(monkeypatch):
 # ways T1 leaves as they were (recipes, Away nights, To-do and story turns, Ready for you, Undo).
 TAKE_IN_EVERY = (
     "test_recipe_run_scenarios",
+    "test_recipe_run_choices",  # (out of test_recipe_run_scenarios, its size: T1b)
     "test_recipe_runs_under_its_lead",
     "test_recipes_scenarios",
     "test_ready_after_checks_scenarios",
