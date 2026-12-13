@@ -387,8 +387,8 @@ Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge be
 The best is the highest score of a candidate with no flag (KOLONİ's pick): a flagged one's score is
 its own code's, so where each candidate with a score is flagged the note says so, gives "best none"
 and does not call the target reached. It ends at the target, after its last round, where no
-candidate of a round has a score, or when you stop the turn ("The user stopped the turn: the evolve
-ends here."). **With no
+candidate of a round has a score, or when a candidate is stopped with the turn - your Stop, **Stop
+everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
 measure command, `/evolve` in the chat is one round** - nothing would tell a later round better; the
 Judge does not score chat rounds. Nothing stops the Orchestrator from opening more than it was told:
 each answer is on record, and every round's work waits on its own cards.

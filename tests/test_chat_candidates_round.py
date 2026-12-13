@@ -9,6 +9,7 @@ import pytest
 from app.agent import chat_candidates, take_in_gates
 from app.db.models import Role
 from tests.conftest import Gate, set_settings
+from tests.test_candidates_chat import offered
 from tests.test_candidates_chat_safety import docs_only, writers
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.test_chat_candidates import OWN, back, chat, coder, lead_saw, opened, said, send, spawns
@@ -100,6 +101,9 @@ def test_one_candidate_alone_is_said_to_have_no_order(make_client, wait_run, pro
         "for one. Its work waits on its card."
     )
     assert only in said(client, cid) and only in lead_saw(model), said(client, cid)
+    # (the answer it woke is not told one is at work: it may open another, which joins)
+    (_props, told), *_rest = [one for one in reversed(offered(model)) if one]
+    assert "are at work" not in told, told
 
 
 def test_the_users_stop_in_an_evolve_opens_no_next_round(make_client, wait_run, project_dir):
@@ -123,8 +127,8 @@ def test_the_users_stop_in_an_evolve_opens_no_next_round(make_client, wait_run, 
         until_true(lambda: "Evolve round 1 of 2" in lines(client, cid), 30)
         said_ = lines(client, cid)
         assert (
-            "Evolve round 1 of 2 (/evolve): best 5 (target 80). The user stopped the turn: the "
-            "evolve ends here."
+            "Evolve round 1 of 2 (/evolve): best 5 (target 80). A candidate was stopped before its "
+            "round was done: the evolve ends here."
         ) in said_, said_
         assert "open round 2" not in said_, said_
         assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)

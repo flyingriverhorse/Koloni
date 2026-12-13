@@ -6,6 +6,7 @@ open it instead. A plan candidate may read the web (`web_search`, `read_page`), 
 `http_request`. The stand-in CLIs are the read-only roles' (`test_read_only_roles_scenarios`).
 The texts asserted are written out, not imported."""
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -24,6 +25,8 @@ from tests.test_spawn import call, role_id, step
 WISH = {"kind": "candidates", "most": 2}
 PLAN = "I take Coder's plan: greet."
 REPORTED = "1 of 1 plan candidates reported: Coder."
+# KOLONİ's write_file over the bridge, which a plan's candidate is never given.
+SPEC = {"path": "docs/spec.md", "content": "# Spec\n"}
 
 
 def opens_one(role="Coder"):
@@ -56,12 +59,13 @@ def test_a_plan_candidate_on_claude_code_is_held_to_reading(
     mode,
 ):
     client, provider, _ = claude_app(
-        [WRITE, BASH, {"say": "PLAN A: greet."}],
+        [WRITE, BASH, {"koloni": "write_file", "args": SPEC}, {"say": "PLAN A: greet."}],
         default_steps={"Lead": [opens_one(), text(PLAN)]},
     )
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
     snap = planned(client, project_dir, wait_run, mode)
     assert hello(project_dir) == "print('hi')\n"
+    assert not (project_dir / "docs").exists()
     argv = claude_app.record()["argv"]
     assert {"Write", "Edit", "Bash"} <= set(argv[argv.index("--disallowedTools") + 1].split(","))
     # and were it to ask all the same, the answer is no - by the role it has there
@@ -74,7 +78,12 @@ def test_a_plan_candidate_on_claude_code_is_held_to_reading(
 def test_a_plan_candidate_on_codex_is_in_its_read_only_sandbox(clis, wait_run, project_dir):  # noqa: F811
     client, providers = clis(
         [opens_one(), text(PLAN)],
-        codex=[{"write": "docs/own.md", "content": "mine\n"}, {"say": "PLAN A: greet."}],
+        codex=[
+            {"write": "docs/own.md", "content": "mine\n"},
+            {"koloni": "read_file", "args": {"path": "hello.py"}},
+            {"koloni": "write_file", "args": SPEC},
+            {"say": "PLAN A: greet."},
+        ],
     )
     on(client, providers, "Codex", "Coder")
     planned(client, project_dir, wait_run, "auto_edit")
@@ -83,7 +92,8 @@ def test_a_plan_candidate_on_codex_is_in_its_read_only_sandbox(clis, wait_run, p
     assert [(a["method"], a["answer"]) for a in seen["answers"]][:1] == [
         ("item/fileChange/requestApproval", {"decision": "decline"})
     ]
-    assert "write_file" not in seen.get("tools", []), seen.get("tools")
+    assert "read_file" in seen["tools"] and "write_file" not in seen["tools"], seen["tools"]
+    assert "print('hi')" in json.dumps(seen["results"][0])  # (its read, through KOLONİ)
     assert not (project_dir / "docs").exists()
 
 
@@ -145,6 +155,8 @@ def test_a_plan_candidate_is_offered_the_webs_reads_and_never_http_request(
     assert offered, [t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert all({"web_search", "read_page"} <= one for one in offered), offered
     assert not any("http_request" in one for one in offered), offered
+    # (the Orchestrator keeps them only as its candidates' cap: never offered them itself)
+    assert not any({"web_search", "read_page"} & one for one in offered_to(model, "Lead"))
     surveyor = [m for m in model.calls if "Your name here is surveyor" in str(m[0]["content"])]
     said = tool_result(surveyor[1], "h1")
     assert said.startswith("error: http_request is not available: a candidate that writes"), said
