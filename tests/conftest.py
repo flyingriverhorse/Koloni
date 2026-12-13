@@ -572,7 +572,7 @@ def claude_is_never_run_to_read_its_limits(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_cli_searches_or_reads_a_page(monkeypatch):
     """A web search goes to a CLI first (0.2.0) and a page is read through one: a test's Claude
-    Code or Codex provider would start the real CLI. One that wants it gives it a launcher
+    Code, Codex or Copilot provider would start the real CLI. One that wants it gives it a launcher
     (`fake_cli.py`); without one it is a CLI that could not be started."""
     from app.llm import model_cli
 

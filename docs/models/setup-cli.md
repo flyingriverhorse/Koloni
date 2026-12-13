@@ -238,6 +238,11 @@ the whole chat.
 - **Usage**: Copilot's tokens and AI credits (or premium requests) are counted from its usage checkpoint,
   run as a session as in **Native**. As a session that was measured with `copilot -p` (CLI 1.0.103), not yet
   seen in a live session. See [Usage and budgets](../money/usage.md#the-usage-page).
+- **Web**: Copilot has no web search of its own (measured 13 Dec 2026), so it never searches for KOLONİ. It
+  reads a page for **Read pages** - after Claude Code and Codex, as each read is one premium request
+  ([Reading a page](../tools/built-in.md#reading-a-page)). Run **Native**, it is given KOLONİ's **Search the
+  web**, **Web requests** and **Read pages** where its role has them and they are on, asked about as for any
+  agent; its own `web_fetch` is not given yet.
 - Copilot can also use a model server of your own, with **Server type**, **Most prompt tokens** and
   **Most output tokens**. **Never connect to GitHub** then means no sign-in, telemetry or update check,
   and web tools are off.
