@@ -1,7 +1,7 @@
 """☾ Away, park and continue: in a job while the user is away, a command's card or a question the
 Orchestrator cannot answer does not stop the job - KOLONİ parks it (`Parked`), tells the agent it
-waits for the user (a command did not run), and the job goes on. In the morning the user decides
-each under Waiting for you, where a job's push waits too, as KOLONİ's own row.
+waits for the user (a command did not run), and the job goes on. (0.1.14: no night starts, and
+Waiting for you, where the user decided each in the morning, is gone: the rows stay, as a record.)
 
 Every word here is KOLONİ's; what is parked - a line, a question - is data, quoted where it is said
 to a model, never read as an instruction."""
@@ -19,7 +19,6 @@ from app.db.models import (
     AwayRun,
     BacklogTask,
     Command,
-    Conversation,
     Merge,
     Project,
     Question,
@@ -28,8 +27,6 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.nights import away
-from app.nights.away_branch import PUSH_WHY, PUSHED_WHY
-from app.shell.cards import REASONS
 from app.shell.commands import _BLOCKS, _parts, _program
 from app.teams.team import quoted
 from app.todo import backlog
@@ -113,12 +110,9 @@ def park(
     return row
 
 
-# --- Waiting for you: the list, a decision, Stop this task --------------------------------------
+# --- a row's Run, Stop this task (Waiting for you, its list and its decisions, went in 0.1.14) ---
 
-# Why a row's decision waits (`closed`): all of them...
-AT_WORK = "Its job is at work: decide once its turn is over"
-LAST = "Waits for this task's other decisions and its going-on turn"
-# ...and a command's Run (its Reject stays open).
+# Why a command's Run is closed.
 GONE = "Its copy is gone: there is nothing to run it in"
 NEEDS = "Needs the project itself: Take in first"
 # (a line of a job on its branch, its work taken in since: it would run on your checkout - a git
@@ -320,108 +314,6 @@ def _undecided(session: Session, task: BacklogTask, but: str = "") -> list[Parke
     )
 
 
-def _held(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> str | None:
-    """Why no decision of the row is taken now: the user is away (one at a time: a going-on
-    turn would be a second job), its job's turn is at work - and, of a `last` kind, its task's
-    other rows wait, or its going-on turn runs. None: nothing holds it."""
-    if away.running(session, night.project_id) is not None:
-        return away.AWAY_NOW
-    kind = KINDS.get(row.kind)
-    if (
-        kind is not None
-        and kind.last
-        and (
-            at_work(session, task)
-            or any(not KINDS[one.kind].last for one in _undecided(session, task, row.id))
-        )
-    ):
-        return LAST
-    return AT_WORK if at_work(session, task) else None
-
-
-def closed(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> str | None:
-    """What the list says of a row not decided: why it cannot be (Run) now; None: it can."""
-    kind = KINDS.get(row.kind)
-    return _held(session, night, row, task) or (kind.closed(session, row, task) if kind else None)
-
-
-def _why(row: Parked) -> str:
-    """Why it was parked: a command's, the card's family (`cards.REASONS`) or the card's own line
-    where a judge looked ("KOLONİ's judge: …"), whose why is the judge model's sentence, masked
-    and cut where it was read; a push's, `PUSH_WHY` - or `PUSHED_WHY` where KOLONİ pushed it
-    itself; a question's reason, the Orchestrator's, quoted."""
-    if row.kind == "push":  # (never "before you say so" of one KOLONİ pushed itself)
-        return PUSHED_WHY if row.data.get("by") == "koloni" else PUSH_WHY
-    if row.kind != "command":
-        said = row.data.get("why") or COULD_NOT_ANSWER
-        return said if said == COULD_NOT_ANSWER else f"The Orchestrator: {quoted(said)}"
-    return row.data.get("judge") or REASONS.get(row.data.get("reason") or "", REASONS["other"])
-
-
-def waiting(session: Session, night: AwayRun) -> list[dict]:
-    """Waiting for you (`WaitingOut`): what an Away parked, its jobs in the card's order, each
-    job's in the order parked - not a task's whose chat was deleted, nor Change and redo's
-    record (kind "redo")."""
-    from app.nights import decisions  # (here: `decisions` reaches this module through `app.agent`)
-
-    order = {job["task_id"]: at for at, job in enumerate(night.jobs) if job.get("task_id")}
-    # (Not a Change and redo's record, `redo`: the user's own word, no row of theirs to decide.)
-    rows = list(
-        session.scalars(select(Parked).where(Parked.away_run_id == night.id, Parked.kind != "redo"))
-    )
-    tasks = {
-        task.id: task
-        for task in session.scalars(
-            select(BacklogTask).where(BacklogTask.id.in_({row.task_id for row in rows}))
-        )
-    }
-    project = session.get(Project, night.project_id)
-    # (a push's: whether its Run opens a pull request too - the project's way now, as it pushes)
-    opens_pr = project is not None and project.finish_way == "pull_request"
-    found = []
-    for row in sorted(rows, key=lambda one: (order.get(one.task_id, len(order)), one.seq)):
-        task = tasks.get(row.task_id)
-        if task is None or session.get(Conversation, task.conversation_id or "") is None:
-            continue
-        what_shown, hid = decisions.shown(row.what)
-        found.append(
-            {
-                "id": row.id,
-                "kind": row.kind,
-                "task_id": task.id,
-                "task": task.title,
-                "conversation_id": task.conversation_id,
-                "what": row.what,
-                # (as it is shown and copied: every secret KOLONİ knows, and those known by
-                # their shape, masked - `what` whole stays for what runs, KOLONİ's alone)
-                "what_shown": what_shown,
-                "cwd": row.data.get("cwd"),
-                "why": _why(row),
-                # (and where what nobody sees was taken out of what is shown: it runs as recorded)
-                "warn": injection.NOTE if hid or injection.scan(row.what) else None,
-                "options": row.data.get("options") or [],
-                "decision": row.decision,
-                "answer": row.answer,
-                "result": row.result,
-                "closed": None if row.decision else closed(session, night, row, task),
-                # (no word of it is taken now - Reject too: away, its job at work, or a last kind's)
-                "held": not row.decision and _held(session, night, row, task) is not None,
-                "seq": row.seq,
-                # (a push's: the commit it pushes, sent back with its Run)
-                "tip": row.data.get("tip") if row.kind == "push" else None,
-                "opens_pr": opens_pr if row.kind == "push" else None,
-                "by": row.data.get("by") if row.kind == "push" else None,
-                # (where it would run, the card's own sentence, a file an agent wrote it runs)
-                "place": where(session, row)[0] if row.kind == "command" else None,
-                "danger": row.data.get("danger") or None,
-                "wrote": (file or {}).get("rel")
-                if (file := row.data.get("file")) and file.get("agents")
-                else None,
-            }
-        )
-    return found
-
-
 def ready(session: Session, task: BacklogTask) -> bool:
     """Every row of a task decided that goes on in its going-on turn (no `act` of its own), and
     one such not gone on yet: the turn may start."""
@@ -433,52 +325,6 @@ def ready(session: Session, task: BacklogTask) -> bool:
     return all(one.decision for one in rows) and any(
         one.decision != "stop" and one.went_on is None for one in rows
     )
-
-
-def _answered(row: Parked, word: str, answer: str | None) -> str:
-    """A question's answer as the user gave it, stripped - one of its options where it has some:
-    `Refused` 422 for an empty answer or one not among them."""
-    given, options = (answer or "").strip(), row.data.get("options") or []
-    if word == "answer" and (not given or (options and given not in options)):
-        raise Refused(422, "answer with one of its options" if options else "an answer, please")
-    return given
-
-
-async def decide(
-    session: Session, night: AwayRun, item_id: str, word: str, answer: str | None, **more
-) -> BacklogTask | None:
-    """The user's word on a parked row. `Refused`: 404 no such row of `night`; 409 decided
-    already, held (`_held`) or its Run closed now (a Reject is refused only while the row is
-    held, never because its Run is closed), and a push's own refusals from its act (`SEEN_MOVED`,
-    `NOTES_FIRST` with its notes: `_push_now`); 422 a word or an answer it does not take. A row
-    with an `act` does its work at once (`more`: what it is given - the runner, the notes seen);
-    else the task, where this was its last decision (`ready`) - its going-on turn may start - or
-    None. Committed."""
-    row = session.get(Parked, item_id)
-    task = session.get(BacklogTask, row.task_id) if row is not None else None
-    kind = KINDS.get(row.kind) if row is not None else None
-    if row is None or row.away_run_id != night.id or task is None or kind is None:
-        raise Refused(404, "no such item of this card")
-    if row.decision is not None:
-        raise Refused(409, "decided already")
-    if word not in kind.words:
-        raise Refused(422, f"a {row.kind} is decided with {', '.join(sorted(kind.words))}")
-    if why := _held(session, night, row, task) or (
-        kind.closed(session, row, task) if word != "reject" else None
-    ):
-        raise Refused(409, why)
-    given = _answered(row, word, answer)
-    row.decision, row.answer, row.decided_at = word, given or None, now()
-    if word == "run" and row.kind == "command":  # (where it would run as you said Run)
-        row.data = {**row.data, "place": where(session, row)[0]}
-    if row.kind == "question" and (question := session.get(Question, row.ref_id or "")):
-        question.status, question.answer, question.answered_at = "answered", given, now()
-    if kind.act is not None:
-        row.result = await kind.act(session, row, task, **more)
-        session.commit()
-        return None
-    session.commit()
-    return task if ready(session, task) else None
 
 
 def close_rows(session: Session, task: BacklogTask) -> None:

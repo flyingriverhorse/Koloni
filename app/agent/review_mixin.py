@@ -203,7 +203,7 @@ VERDICT_START = re.compile(
 # Fix it of its own (`fixOf` needs a blocking finding): the user tells the Orchestrator.
 DECIDE = "not counted as a pass - you decide: read its report and tell the Orchestrator what to do"
 NO_VERDICT = "Review gave no verdict line ({role}, {sign}): " + DECIDE
-# (the live try's, gone in 0.1.14: a stored row of it still says its hold stands - `away_night`)
+# (the live try's, gone in 0.1.14: a stored row of it still says its hold stands)
 NO_VERDICT_TRY = "Try gave no verdict line (Tester, {sign}): " + DECIDE
 NO_LINE = "no verdict line"  # (what a look's record says its report said - `_pass_looked`)
 # A row that says a hold stands and the user decides: no other says it again.

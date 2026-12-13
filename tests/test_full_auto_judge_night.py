@@ -27,9 +27,8 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import repo  # noqa: F401  (a fixture)
-from tests.test_away_park import call_result, commands_in
+from tests.test_away_park import call_result, commands_in, waiting
 from tests.test_away_scenarios import come_back, ended, go_away, night, to_do
-from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -153,7 +152,7 @@ def test_the_judges_risky_parks_it_with_the_judges_reason_and_the_job_goes_on(
     (row,) = parked_rows(client)
     assert (row.what, row.data["judge"]) == ("rm -rf docs", f"KOLONİ's judge: {RISKY}")
     (shown,) = waiting(client, done["id"])
-    assert (shown["what"], shown["why"]) == ("rm -rf docs", f"KOLONİ's judge: {RISKY}")
+    assert shown["what"] == "rm -rf docs"
     assert shown["danger"] == "Deletes files or disks."
     record = judged_record(client, "rm -rf docs")
     assert (record["verdict"], record["why"], record["looked"]) == ("risky", RISKY, True)

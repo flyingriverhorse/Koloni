@@ -519,11 +519,8 @@ class RecordMixin:
             # `recover_interrupted`, a Stop with nothing to stop).
             moved = backlog.turn_ended(session, run, status)
             job = away.turn_ended(session, run, status)
-            later = away.after_the_night(session, run) if job else None
             session.commit()
             payload, conversation_payload = run_out(run), conversation_out(conversation)
-            if later is not None:
-                self.bus.emit(later.conversation_id, None, "message.completed", message_out(later))
             project_id = conversation.project_id
             side = run.compare_id is not None
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be

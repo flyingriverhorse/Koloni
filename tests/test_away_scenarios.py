@@ -2,26 +2,22 @@
 To-do; only the user's Go away starts it, once the chat they went away from has finished its
 turn; each task works in a new chat and a copy of its own, so nothing reaches the project before
 the user's Take in; a task that waits for the user's word, or fails twice, never holds up the
-next; Away lasts until they are back, or stops at its time, its money or Stop all; and they come
-back to one summary in the chat."""
+next; Away lasts until they are back, or stops at its time, its money or Stop all. (0.1.14: no
+night starts - these run the night's code, which S5b deletes; its morning report went in S5a.)"""
 
 import asyncio
 import json
-import re
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 from sqlalchemy import select
 
 import app.toolbox.web
 from app.agent import recover_interrupted
 from app.agent.away_branch_mixin import night_base
-from app.db.models import AwayRun, Conversation, Project, now
+from app.db.models import AwayRun, Conversation, Project, Run, now
 from app.llm.model_client import ModelUnavailable
 from app.nights import away, away_branch
-from app.shapes.schemas import AwayOut
-from app.shapes.schemas_away import AwayGoIn
 from tests.conftest import set_settings
 from tests.test_agent_writes import edit
 from tests.test_backlog_auto import tasks, until
@@ -92,7 +88,7 @@ def proposed_in(client, cid):
 
 
 class Started:
-    """What `go_away` answers, as its route did: a status and the night's report."""
+    """What `go_away` answers, as its route did: a status and the night (`read_night`)."""
 
     def __init__(self, status_code: int, body: object):
         self.status_code, self.body = status_code, body
@@ -108,13 +104,14 @@ def go_away(client, cid, **given):
     with the evening's places kept out and limits. Since 0.1.14 nothing starts a night (step 8,
     S4: its route is gone) - these tests run the night's code, which S5b deletes, by calling it on
     the app's own loop: `away.go` as the route called it."""
-    said = {"task_ids": proposed_in(client, cid), **getattr(client, "away_given", {}), **given}
+    said = {
+        **{"order": [], "until": None, "money": None, "kept_out": [], "word": None},
+        "task_ids": proposed_in(client, cid),
+        **getattr(client, "away_given", {}),
+        **given,
+    }
 
     async def go() -> Started:
-        try:
-            body = AwayGoIn(**said)
-        except ValidationError as exc:
-            return Started(422, {"detail": str(exc)})
         with client.app.state.session_factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get(Project, conversation.project_id or "")
@@ -127,29 +124,76 @@ def go_away(client, cid, **given):
             )
             runner = client.app.state.runner
             try:
-                night = away.go(
-                    session, conversation, body.model_dump(), runner, mode or ("copy", None), base
-                )
+                night = away.go(session, conversation, said, runner, mode or ("copy", None), base)
             except away.Refused as exc:
                 return Started(409, {"detail": str(exc)})
             session.refresh(night)
-            return Started(200, AwayOut.model_validate(away.report(session, night)).model_dump())
+            return Started(200, read_night(session, night))
 
     return client.portal.call(go)
 
 
 def come_back(client, pid):
-    """I'm back, as its route said it before 0.1.14 (gone with Go away): `away.back`."""
+    """I'm back, as its route said it before 0.1.14 (gone with Go away): the night ends."""
 
     async def back() -> None:
         with client.app.state.session_factory() as session:
-            away.back(session, pid)
+            if (found := away.running(session, pid)) is not None:
+                away._close(session, found, None)
+                session.commit()
 
     client.portal.call(back)
 
 
+def read_night(session, found: AwayRun) -> dict:
+    """A night and its jobs as their rows hold them - since 0.1.14 (S5a) no route reads a night:
+    these tests read the runner S5b deletes. Each job: its state, why, chat, mode, kept copies and
+    their files, its branch, what it waits for."""
+    tasks = {task.id: task for task in away.tasks_of(session, found)}
+    jobs = []
+    for job in found.jobs:
+        one = {key: job.get(key) for key in ("title", "line", "task_id", "mode", "mode_why")}
+        one["state"] = "planned"
+        if (task := tasks.get(job.get("task_id") or "")) is not None:
+            cid = task.conversation_id
+            kept = away.kept_copies(session, cid) if cid else []
+            one |= {
+                "conversation_id": cid,
+                "state": task.away_state or ("working" if away.at_work(session, task) else "next"),
+                "why": task.away_why,
+                "kept": [merge.id for merge in kept],
+                "files": sorted({str(f["path"]) for merge in kept for f in merge.files}),
+                "branch": away_branch.row(session, cid) if cid else None,
+            }
+            last = cid and session.scalar(
+                select(Run.id)
+                .where(Run.conversation_id == cid)
+                .order_by(Run.created_at.desc())
+                .limit(1)
+            )
+            one["asks"] = away.asks(session, last) if one["state"] == "waits" and last else []
+        jobs.append(one)
+    fields = ("id", "project_id", "conversation_id", "run_id", "status", "why", "word", "money")
+    return {key: getattr(found, key) for key in fields} | {
+        "until": found.until,
+        "started_at": found.started_at,
+        "ended_at": found.ended_at,
+        "kept_out": found.kept_out,
+        "tried": found.tried,
+        "jobs": jobs,
+    }
+
+
 def night(client, pid):
-    return client.get(f"/api/projects/{pid}/away").json()
+    """The project's night that runs, else its last one; None: it never had one."""
+    with client.app.state.session_factory() as session:
+        found = away.running(session, pid) or session.scalar(
+            select(AwayRun)
+            .where(AwayRun.project_id == pid, AwayRun.status == "ended")
+            .order_by(AwayRun.started_at.desc())
+            .limit(1)
+        )
+        return None if found is None else read_night(session, found)
 
 
 def looked_at(found):
@@ -166,23 +210,6 @@ def ended(client, pid):
     return until(lambda: (n := night(client, pid))["status"] == "ended" and n)
 
 
-SPAN = re.compile(r"^While you were away \(\d\d:\d\d – \d\d:\d\d\): ")
-
-
-def summary(said):
-    """The summary's words after its time span."""
-    assert SPAN.match(said), said
-    return SPAN.sub("", said)
-
-
-def lines(client, cid):
-    return [
-        summary(m["content"])
-        for m in client.get(f"/api/conversations/{cid}").json()["messages"]
-        if m["role"] == "away"
-    ]
-
-
 def test_a_job_that_waits_for_the_users_word_holds_up_no_other(make_client, wait_run, project_dir):
     # A POST waits (a command's card is parked, §10): job one waits holding hello.py, job two
     # edits it all the same
@@ -197,19 +224,12 @@ def test_a_job_that_waits_for_the_users_word_holds_up_no_other(make_client, wait
     done = ended(client, pid)
     one, two = done["jobs"]
     assert (one["state"], two["state"]) == ("waits", "done")
-    assert done["counts"]["waits"] == 1 and one["why"] == REACH
-    ((ask),) = one["asks"]
-    assert ask["kind"] == "web-requests"
-    said = client.get(f"/api/conversations/{cid}").json()["messages"][-1]["content"]
-    assert summary(said) == "1 of 2 To-do done · 1 waits"
+    assert one["why"] == REACH
+    (ask,) = client.get(f"/api/conversations/{one['conversation_id']}").json()["web_requests"]
     # Its no, and it goes on: the job's turn goes on where it stopped, and is done
     assert client.post(f"/api/web-requests/{ask['id']}/reject").status_code == 200
     until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
-    # (Live: the morning's line stayed "0 done, 2 wait", and the night's end its old time.)
-    said = client.get(f"/api/conversations/{cid}").json()["messages"][-1]["content"]
-    assert summary(said) == "2 of 2 To-do done"
-    assert night(client, pid)["ended_at"] > done["ended_at"]
 
 
 def test_a_job_that_fails_is_tried_once_more_then_could_not_be_done_and_the_next_goes_on(
@@ -232,7 +252,6 @@ def test_a_job_that_fails_is_tried_once_more_then_could_not_be_done_and_the_next
     assert "refused again" in one["why"]
     runs = client.get(f"/api/conversations/{one['conversation_id']}").json()["runs"]
     assert [r["status"] for r in runs] == ["failed", "failed"]  # tried once more, in its chat
-    assert done["counts"]["failed"] == 1
 
 
 def test_a_place_kept_out_is_refused_at_night_and_said_in_the_morning(
@@ -308,10 +327,7 @@ def test_one_notification_once_every_task_was_looked_at_and_none_at_im_back(
     go_away(client, cid)
     until(lambda: shown)
     (said,) = shown
-    assert (
-        said.startswith("Every To-do task was looked at. ")
-        and summary(said.removeprefix("Every To-do task was looked at. ")) == "2 of 2 To-do done."
-    )
+    assert said == "Every To-do task was looked at."
     # Away lasts until the user is back: none again at the clock's look, none at I'm back
     client.app.state.clock.tick(now())
     assert night(client, pid)["status"] == "running"
@@ -336,7 +352,7 @@ def test_what_agents_add_at_night_is_on_to_do_in_the_morning_not_started(
     done = ended(client, pid)
     added = tasks(client, pid)["rate-limit the form"]
     assert (added["status"], added["conversation_id"]) == ("todo", None)
-    assert done["proposed"] == []  # (no card: only words that read like orders still make one)
+    assert [job["state"] for job in done["jobs"]] == ["done", "done"]
 
 
 def test_a_night_left_running_by_a_restart_is_over_and_nothing_starts_again(
@@ -351,106 +367,9 @@ def test_a_night_left_running_by_a_restart_is_over_and_nothing_starts_again(
     with factory() as session:
         (found,) = session.scalars(select(AwayRun)).all()
         assert (found.status, found.why) == ("ended", away.CLOSED)
-    # its summary written; the rule back to the project's minutes (nothing is away)
-    assert lines(client, cid) == ["0 of 2 To-do done · 1 could not be done · 1 not started"]
+    # the rule back to the project's minutes (nothing is away)
     assert night(client, pid)["jobs"][1]["conversation_id"] is None
     gate.release()
-
-
-def test_the_report_says_what_each_jobs_reviews_last_said(make_client, wait_run, project_dir):
-    from app.db.models import Agent, Run
-
-    client, _model, pid, cid, run_id = evening(
-        make_client, project_dir, [text("one done"), text("two done")]
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    one = ended(client, pid)["jobs"][0]
-    with client.app.state.session_factory() as session:
-        job_run = session.scalar(
-            select(Run.id).where(Run.conversation_id == one["conversation_id"])
-        )
-        for name, found in (
-            ("Reviewer", [{"what": "x"}]),
-            ("Tester", [{"what": "y"}, {"what": "z"}]),
-            ("Reviewer", []),
-            ("Designer", [{"what": "w", "blocking": False}]),
-            ("Docs", [{"what": "v"}, {"what": "u", "blocking": False}]),
-        ):
-            session.add(
-                Agent(
-                    run_id=job_run,
-                    role_name=name,
-                    depth=1,
-                    tools=[],
-                    status="completed",
-                    findings=found,
-                )
-            )
-            session.commit()
-    assert night(client, pid)["jobs"][0]["checks"] == [
-        "Reviewer: no findings",
-        "Tester: 2 findings left",
-        # B-192: a suggestion is none left
-        "Designer: 1 suggestion",
-        "Docs: 1 finding left, 1 suggestion",
-    ]
-
-
-def test_the_job_at_work_says_what_it_does_now(make_client, wait_run, project_dir, gate):
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [
-            spawn("Coder", "edit hello"),
-            gate.step(text("edited")),
-            text("one done"),
-            text("two done"),
-        ],
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    gate.wait_partial()
-    one = night(client, pid)["jobs"][0]
-    assert (one["state"], one["now"]) == ("working", "Lead · spawn_agent")
-    gate.release()
-    assert ended(client, pid)["jobs"][0]["now"] is None
-
-
-def test_a_change_in_a_place_kept_out_that_no_refusal_caught_is_said_in_the_morning(
-    make_client, wait_run, project_dir
-):
-    from app.db.models import Agent, Merge, Run
-
-    client, _model, pid, cid, run_id = evening(
-        make_client, project_dir, [text("one done"), text("two done")]
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    one = ended(client, pid)["jobs"][0]
-    assert night(client, pid)["tried"] == []
-    # (a command that wrote there without naming it: its copy holds the file all the same)
-    with client.app.state.session_factory() as session:
-        job_run = session.scalar(
-            select(Run.id).where(Run.conversation_id == one["conversation_id"])
-        )
-        lead = session.scalar(select(Agent.id).where(Agent.run_id == job_run))
-        session.add(
-            Merge(
-                run_id=job_run,
-                agent_id=lead,
-                status="interrupted",
-                kept_in="x",
-                files=[{"path": "secret/pay.py"}, {"path": "hello.py"}],
-            )
-        )
-        session.commit()
-    done = night(client, pid)
-    assert done["jobs"][0]["kept_out"] == ["secret/pay.py"]
-    # (found in the morning, not refused at night: said apart)
-    assert done["tried"] == [] and done["slipped"] == [
-        {"task_id": one["task_id"], "what": "one: changed secret/pay.py in its copy"}
-    ]
 
 
 def test_a_job_with_a_team_and_its_recipe_works_by_it_and_is_done_at_ready_for_you(
@@ -527,7 +446,6 @@ def test_a_going_away_message_reaches_the_lead_as_the_user_wrote_it(
     assert model.calls[0][-1] == {"role": "user", "content": NIGHT_TR}
     assert "offer_away" not in {t["function"]["name"] for t in model.tool_args[0] or ()}
     assert "offer_away" not in str(model.calls[0][0]["content"])
-    assert client.get(f"/api/conversations/{cid}/away").json() == []
     assert night(client, pid) is None
 
 
@@ -548,7 +466,7 @@ def test_a_model_that_still_calls_offer_away_is_told_there_is_no_such_tool(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (offered,) = [t for t in snap["tool_calls"] if t["name"] == "offer_away"]
     assert offered["status"] == "failed" and "unknown tool: offer_away" in offered["result"]
-    assert client.get(f"/api/conversations/{cid}/away").json() == [] and night(client, pid) is None
+    assert night(client, pid) is None
 
 
 @pytest.mark.no_po  # (the fast model's answers are the views, in order)
@@ -583,13 +501,11 @@ def test_a_jobs_report_follows_take_in(team, wait_run, project_dir):  # noqa: F8
     )
     go_away(client, cid, kept_out=PLAN["kept_out"])
     done = ended(client, pid)
-    one, two = done["jobs"]
-    assert one["assessment"] is None and two["assessment"] is None  # (no view written by KOLONİ)
-    # Take in: its row says what went in, and nothing is left in its copy
+    _one, two = done["jobs"]
+    # Take in: nothing is left in its copy
     (kept,) = two["kept"]
     assert client.post(f"/api/merges/{kept}/approve").status_code == 200
-    two = night(client, pid)["jobs"][1]
-    assert (two["kept"], two["taken"]) == ([], ["hello.py"])
+    assert night(client, pid)["jobs"][1]["kept"] == []
 
 
 def test_a_job_its_copy_cannot_do_waits_for_the_user_and_the_job_is_told_what_the_copy_leaves_out(
@@ -630,35 +546,6 @@ def test_what_a_job_needs_of_the_project_is_read_in_time_linear_in_its_answer():
         began = time.monotonic()
         away.needs_project(odd)
         assert time.monotonic() - began < 0.5
-
-
-def test_what_a_job_took_in_is_its_nights_not_later_work_in_its_chat(
-    make_client, wait_run, project_dir
-):
-    # (The review: a later turn of the job's chat, in the project, was said "taken in" from the night.)
-    from tests.test_claim_scenarios import write
-
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [
-            text("one done"),
-            text("two done"),
-            spawn("Coder", "write later.py"),
-            step(write("later.py", "later\n")),
-            text("written"),
-            text("later"),
-        ],
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    one = ended(client, pid)["jobs"][0]
-    later = client.post(
-        f"/api/conversations/{one['conversation_id']}/messages", json={"content": "write later.py"}
-    ).json()["run"]["id"]
-    wait_run(client, one["conversation_id"], later)
-    assert (project_dir / "later.py").exists()
-    assert night(client, pid)["jobs"][0]["taken"] == []
 
 
 # --- ☾ Away: Go away from the chat ------------------------------------------------------------
@@ -752,8 +639,7 @@ def test_the_spend_limit_counts_only_what_was_spent_after_go_away_and_cuts_the_c
         "run"
     ]["id"]
     gate.wait_partial()  # (its first step spent 10.50 before Go away)
-    started = go_away(client, cid, money=5).json()
-    assert started["spent"] == 0
+    assert go_away(client, cid, money=5).status_code == 200
     gate.release()
     second.wait_partial()  # (and 10.50 more after it)
     client.app.state.clock.tick(now())

@@ -60,7 +60,6 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import injection, push_ask
 from app.llm.model_native import forget_session
-from app.nights import away
 from app.shapes.schemas import (
     ConversationIn,
     ConversationListed,
@@ -517,14 +516,6 @@ async def snapshot(
                 select(Attachment)
                 .where(Attachment.conversation_id == conversation_id)
                 .order_by(Attachment.created_at, literal_column("attachments.rowid"))
-            )
-        ],
-        "away": [
-            away.report(session, card)
-            for card in session.scalars(
-                select(AwayRun)
-                .where(AwayRun.conversation_id == conversation_id)
-                .order_by(AwayRun.created_at)
             )
         ],
         "warnings": injection.listed(session, conversation_id),

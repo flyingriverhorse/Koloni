@@ -21,7 +21,6 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
-from app.shapes.schemas_away import AwayJobOut, AwayTried
 from app.shapes.schemas_candidates import CandidatesCanvas
 from app.shapes.schemas_checked import CheckedPass, CheckedRow
 from app.shapes.schemas_models import ModelState
@@ -2225,8 +2224,6 @@ class SnapshotOut(BaseModel):
     claims: list[ClaimOut]  # the project's files held now, by agents of any of its chats
     merges: list[MergeOut]  # its agents' working copies taken into the project, or to be
     attachments: list[AttachmentOut] = []  # its messages' files, and the next one's not sent yet
-    # The "While you're away" cards its Lead put here, with their nights.
-    away: list["AwayOut"] = []
     warnings: list[WarningOut] = []
     last_event_id: int
     # Of `?turns=N` (a long chat's page): how many turns before these were not sent, and the run to
@@ -4392,48 +4389,6 @@ class TodoTreeOut(BaseModel):
 
     goals: list[GoalOut]
     stories: list[StoryOut]
-
-
-class AwayOut(BaseModel):
-    """☾ Away (`app.nights.away`): the user's Go away and what came of it - or ("planned") an
-    offer to go away a version before 0.1.14 left, shown nowhere."""
-
-    id: str
-    project_id: str
-    conversation_id: str
-    run_id: str
-    status: Literal["planned", "running", "ended", "dismissed"]
-    jobs: list[AwayJobOut]
-    kept_out: list[str]
-    until: datetime | None
-    money: float | None
-    started_at: datetime | None
-    ended_at: datetime | None
-    why: str | None
-    # When its report was first on screen; None: not yet (the morning's canvas goes to it).
-    seen_at: datetime | None
-    # What tried a place kept out, refused at night; and what a job's copy changed there all
-    # the same (a command that wrote there without naming it), found in the morning.
-    tried: list[AwayTried]
-    slipped: list[AwayTried] = []
-    # What its jobs spent since it started, at the user's prices; None: not known.
-    spent: float | None
-    # The prices' currency (USD where none is set): the money limit's too.
-    currency: str
-    # The longest one job works before it is cut.
-    job_minutes: int | None  # (None, no ceiling)
-    # The provider the jobs' Lead runs on where it is a plan: no money is counted there.
-    on_plan: str | None = None
-    at_least: bool
-    counts: dict[str, int]
-    # What agents proposed for the To-do list while it ran: not started, the user's to keep.
-    proposed: list[BacklogTaskOut]
-    # What the Orchestrator decided for the user meanwhile (`away.decided`), oldest first.
-    decided: list[str] = []
-    word: str | None = None  # (Go away's "Your word for tonight"; an old offer has none)
-
-
-SnapshotOut.model_rebuild()  # (its cards are defined above)
 
 
 class LocalServerIn(BaseModel):

@@ -22,9 +22,8 @@ from app.llm.model_client import ModelUnavailable
 from app.nights.away_branch import AWAY_BRANCH_JOB, NOT_ON_BRANCH_NOW, PUSH_REFUSED
 from tests.conftest import Gate
 from tests.test_agent_writes import edit, write
-from tests.test_away_park import call_result, chat, commands_in, run
+from tests.test_away_park import call_result, chat, commands_in, run, waiting
 from tests.test_away_scenarios import ended, evening, go_away, night
-from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
