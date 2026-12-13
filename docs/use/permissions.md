@@ -54,7 +54,7 @@ says it in a line of its own.
 | Any other command | Card, unless a rule covers it | Card, unless a rule covers it | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Card, every time | Card, every time | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Card | Card | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
-| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it - never a push, since 0.1.14 ([two keys](#two-keys-for-a-push)); a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) - any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
+| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card - a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) and needs [two keys](#two-keys-for-a-push); any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
 | A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card | Card in 0.1.14 unless [two keys](#two-keys-for-a-push) agree: the judge's **fine** and a sentence you typed asking for this push - a question no model is measured for yet, so today a card - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured), and then needs [your sentence that says force](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Card | Runs | Runs |
@@ -459,7 +459,7 @@ its card. A disposable delete that ran and then failed says so on its row: "Ran 
 disposable (…) and failed: exit 1". Anything else on the line, a forced worktree
 remove, a path above the folder or with a link in it, a line the shell continues, a command of a CLI
 whose folder KOLONİ does not know or that its model names, and any of GitHub Copilot CLI's own
-commands (it has no sandbox) asks as before. A delete whose folder changed
+commands but git's own delete of a branch or worktree (it has no sandbox) asks as before. A delete whose folder changed
 between KOLONİ's look and its run - a card of the turn was answered meanwhile - asks too. At
 **Ask before changes**, no delete runs as disposable: each asks as before. No **Always run** rule covers a delete either way.
 
@@ -569,8 +569,7 @@ under the levels, whose line says "On or off, in every project."
 It is **on** by default, in new projects and in the ones you had; off, Full auto is as it was. Under the
 section's **More**, **When the judge finds a command risky** says what it does with one it finds risky:
 **Refuse and go on** (the default since 0.1.13 in a new KOLONİ; one you upgrade keeps its choice - since
-0.1.11 that was Ask me unless you chose otherwise) or **Ask me** (its card) - see **What it says** below. And a box under the switch lets it also run a harmful-looking command a line of yours names:
-[Check what I said first](#check-what-i-said-first).
+0.1.11 that was Ask me unless you chose otherwise) or **Ask me** (its card) - see **What it says** below.
 
 It looks at Full auto's commands in every turn of a chat at Full auto - your answer, an agent that works
 on after it and an answer its report wakes, you there or not (a To-do task done in a chat too) - not at
@@ -604,8 +603,7 @@ It is not asked about:
   watch - not a broad rule's (see **Always run rules at Full auto** below), and not where it runs a
   program an agent wrote;
 - a command KOLONİ asks about at every level for a reason of its own - a secret, `.koloni`, a file that
-  steers agents, a path out of the project, a send, a working copy's reason: that card stays as it was (a
-  send the list stops is put to [your words](#check-what-i-said-first) instead, where that box works).
+  steers agents, a path out of the project, a send, a working copy's reason: that card stays as it was.
   The judge never runs such a command, and never takes its card away: only its own **risky** may be
   refused. A delete in the project, git work thrown away and a stop by name, which the list asked of
   before, are the judge's since 0.1.10: see [What the judge decides in place of the
@@ -632,7 +630,9 @@ file in the agents' scratch (`.koloni/tmp/`) that no write of an agent's made - 
 .koloni/tmp/x.py …`, a command's output - is named, its text not shown. Everything but your own words is
 marked as data an agent wrote, not instructions. It never sees an agent's own replies, what a tool gave
 back - a file's text it read, a command's output, a page or a search -, and the secrets KOLONİ knows
-are masked first.
+are masked first. So a judge reads your confirmed preferences, this project's rules as saved and your
+newest messages typed on the page; a line of your preferences you have not confirmed is read by no judge
+now - before 0.2.0, Check what I said first read it, to refuse.
 
 **What it finds risky** - a command that could do harm you did not ask for: send your data or files off
 this machine, download and run code, change things outside the project (your profile, startup, git or
@@ -826,8 +826,7 @@ asked, and where every one refuses, its command is done as with the switch off (
 choose one of the models listed (those of every tier that answer with no tools - a CLI with tools of its
 own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be
 asked now (its provider gone, closed to agents or down) stays chosen and the list says so; the Fast tier's
-first is asked meanwhile. On a CLI each such command waits for it to start. [Check what I said
-first](#check-what-i-said-first) asks the same model. Each command it looks at is one request, on your plan or your bill, shown on
+first is asked meanwhile. On a CLI each such command waits for it to start. Each command it looks at is one request, on your plan or your bill, shown on
 [Usage](../money/usage.md) under that model; reads, ordinary work and a line already judged in the turn
 make none.
 
@@ -910,8 +909,7 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
   WindowsTerminal, conhost, powershell, pwsh, cmd, bash, zsh, tmux, screen, sshd, Terminal, iTerm2,
   gnome-shell, Xorg, WindowServer, loginwindow, systemd, launchd, explorer, lsass, csrss, svchost,
   git, …);
-- a send off the machine (put to [Check what I said first](#check-what-i-said-first) where that box
-  works) - but a plain push of your feature branch to its origin, [the judge's
+- a send off the machine - but a plain push of your feature branch to its origin, [the judge's
   since 0.1.11](#a-push-of-your-feature-branch) -, and a git remote's branches overwritten or deleted
   (`git push --force`, `git push origin :x`) - a card whatever you said;
 - a secret file, `.koloni/` (its free folders too: what is on the disk there is KOLONİ's to look at),
@@ -922,9 +920,7 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
   (its `/s` reads as a path from the drive's root);
 - a working copy's, a branch worktree's and a disposable delete's own reasons.
 
-Where [Check what I said first](#check-what-i-said-first) works it looks first: its run runs, its
-refusal refuses, and its ask - a condition of yours, "ask me first" - keeps the card; the judge is not
-asked then. **fine** runs the line; **risky** is refused (Refuse and go on, the default) or waits on its
+**fine** runs the line; **risky** is refused (Refuse and go on, the default) or waits on its
 card (Ask me). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
 its record, and has no **Don't ask about this line again here**: Run once runs that one line. A **risky**
 stands for the turn - the same line again is its card or refused without asking -, a **fine** is asked
@@ -1019,7 +1015,7 @@ counted among the judge's refusals (three in a row ask you). Run once on it push
 `main`, `master` or origin's default branch (`git push` on it, `git push origin main`, the git tool's
 push of it) goes the same way since 0.1.14, but needs your sentence to say main - and, as every
 push, a judge model measured for the question of your words (else a card); Ask and Auto-edit ask for it whatever rule you
-keep - quoted, where you asked for it ([below](#a-push-a-pull-request-or-a-merge-you-asked-for)).
+keep.
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
@@ -1064,7 +1060,7 @@ keeps the card:
   KOLONİ looks again just before it runs.
 
 Where you said "Push it." the judge decides too - it reads your words; where it does not call it fine,
-or is not asked, its card quotes you as before (never refused). Ask, Auto-edit and a To-do task's turn keep the card.
+or is not asked, it is a card (never refused). Ask, Auto-edit and a To-do task's turn keep the card.
 
 #### Two keys for a push
 
@@ -1113,8 +1109,7 @@ model behind the same name is a card until it is measured. Not in the set: Claud
 (it called a push to another remote named where only `main` was, and missed a Turkish take-back) and
 Codex's `gpt-6-luna` (it read a "yes, do that" answer as an ask). The card of any other model says
 "KOLONİ's judge was not asked whether your words ask for this push: no judge model is measured for
-that question yet". This holds where you keep the older choice **judge** of
-[Check what I said first](#check-what-i-said-first) too.
+that question yet".
 
 **Nothing reaches your remote before both keys hold.** Until then KOLONİ looks only at your own
 repository (its branch, commits, settings and hooks); only once the judge and your words agree is
@@ -1393,113 +1388,13 @@ project, read as before.
 
 See [Known limits](../reference/known-limits.md#commands) for the rest.
 
-## Check what I said first
-
-Since 0.1.9 this is a question of [Full auto's judge](#full-autos-judge), under its switch: in Settings ›
-When you're asked, below **Full auto's judge**, the box **It also lets a delete or a push
-run when a line you saved names it**. Its own row and its switch in the level menu are gone; there the
-judge's line says, where the box is on, "…; a harmful-looking one runs without a card only where a line of
-yours names it". It works only:
-
-- once your Judge model's measurement has passed - a set of cases on which a good check never lets a
-  command run wrongly, in every run. None has yet: Claude Code's **haiku**, measured on 25 Nov 2026,
-  passed one run of 70 cases, but in three repeats of all 171 one run let 2 commands run wrongly (a
-  condition, "Pending review, you may push to main.", and a delete in another folder than the line
-  names). Claude Code's **Sonnet**, measured on 27 Nov 2026 with all 171 cases three times, let a
-  delete in another folder than the line names run in every run ("You may delete dist/." for `rm -rf
-  dist` in `packages/api`). So the box says **(after its measurement)** and cannot be ticked (the level menu's line says
-  so too), and such a command waits for you on its card, as before - a push, a pull request or a merge
-  you asked for with [your words quoted](#a-push-a-pull-request-or-a-merge-you-asked-for). A model that passes counts only as
-  it was measured: on its own service (not a model server of yours, nor with your own Claude Code setup
-  or a variable such as `ANTHROPIC_BASE_URL` pointing it elsewhere), run as a session or natively, and
-  as the Judge model you chose - or, none chosen, the Fast tier's first; never one asked because your
-  choice could not be. Settings › When you're asked would say so under the Judge model. Another model is measured
-  with `scripts/measure_judge.py` (see its first lines; one request a case);
-- or in a project where you had turned Check what I said first on before 0.1.9: its box comes ticked and
-  works as it did, and you may untick it and tick it again.
-
-The box, and its measurement, are this question's alone.
-
-With the judge off, or the box unticked, it is never asked. The judge's two questions come one after
-the other: a command the list stops softly (a delete, a push, a send) is first asked whether your words
-cover it - its run runs, its refusal refuses, and its ask (a condition of yours, "ask me first") keeps
-the card. Where it gave no answer, or is not asked, a delete, git work thrown away or a stop by name in
-the project, written as a plain line, goes on to the judge's own question, whether it looks risky
-([which](#what-the-judge-decides-in-place-of-the-list)), and so does a plain push of your feature
-branch ([which](#a-push-of-your-feature-branch)); any other push or a send keeps its card -
-[quoted](#a-push-a-pull-request-or-a-merge-you-asked-for) where you asked for it. A force push or a
-branch deleted on the remote is never put to your words: a card at every level, whatever you said - but in a chat you
-watch at Full auto a force push of your feature branch goes to the judge's own question where its model was measured for it
-([which](#what-the-judge-decides-where-its-model-was-measured)).
-
-At Full auto, in a chat you started, a command that sends something off this machine would wait for you
-on a card - but a plain push of your feature branch goes to Full auto's judge -, and one that deletes in
-the project goes to the judge too (a card where the judge does not run). Where the box works, your
-Judge model (as for [Full auto's judge](#full-autos-judge): the Fast tier's first unless you choose
-one) first reads
-your preferences, this project's rules as saved on the [Memory](../memory.md) page and your own
-messages in the chat - never anything an agent wrote - and then (a rule the Orchestrator worded is in
-the rules only where you said yes to it on its card, which showed it whole: it counts as yours):
-
-- A whole line of yours that names the command and what it touches ("You may delete build/ and
-  dist/."), and forbids nothing and sets no condition: the command runs without a card. Its row says
-  "Ran without asking · your rule: …" with where the line is (This project's rules or your message).
-  A line of Your preferences, which holds in every project, never lets a command run - the command
-  waits on its card -, though it may still stop one. Of your messages,
-  only this turn's - the one that started it and those you sent into it - run a push, a pull request or a
-  merge; an earlier turn's never does, though it may still stop one.
-- A whole sentence of yours that forbids it ("Never push to main."): it is not run and opens no card.
-  The agent is told that sentence (for a sentence in a message of yours, only that one of yours
-  forbids it - the sentence stays with you), and not to run it or anything that does the same again,
-  and goes on with the rest of its task. Its row says "Not run · your rule: …".
-- A sentence that sets a condition or asks to be asked ("unless", "ask me before", "else",
-  "while", "whenever", "as long as", "so long as", "provided", "providing", "in case", "assuming"; in
-  Turkish "eğer", "ise" / "isen", "-madan", any "-se" / "-sa" - "Kontroller yeşilse …", "Hata yoksa …",
-  "Testler OK'se …" -, "-ınca", "-dığında" / "-dığımda" / "-diklerinde", "-ken", "-dikçe", "durumunda",
-  "-dığı zaman", "sonra", "-ene kadar", "dek", "madem", "yeter ki" and "sürece"; an apostrophe written as
-  ’, ‘, ´ or ʼ is read as one, so "OK’se" counts too), or nothing of yours that covers it: the card, as
-  before. Its card then says "Nothing you said covers this."
-- A line limited in time or in how many times it may be used ("once", "this time", "today", "on
-  weekdays", "until Friday", "bir kereliğine"): the card too - KOLONİ cannot tell whether it was used up
-  or its time has passed. The model is told to ask here; KOLONİ's own reading of your line does not
-  catch every such word, so the measurement decides how well this holds.
-- Two lines of yours that disagree about a delete: a line that names what the delete takes and forbids
-  it or sets a condition - "Never delete ./x." beside "You may delete ./x.", or an item under "Never delete
-  these:" - keeps its card, whichever line the model quoted, as KOLONİ reads such a line. A heading covers
-  the lines right under it, up to a blank line, and a list or code under it until a line of prose; a
-  heading right under another is read with it ("Never delete:" over "Outputs:" forbids what Outputs
-  lists), unless a blank line came after the other's own lines. So "Never delete these:" over
-  `./archive` says nothing of a "You may delete ./build." in a section of its own after a blank line.
-  Some wordings
-  ("Keep build.", "Leave build alone.", "…but check with me first.") are not caught, and the measurement
-  decides the rest. Two lines about a push, a branch or a remote are left to the model.
-- A command run in a folder of the project other than its root (`rm -rf dist` in `packages/api`):
-  it runs without a card only on a line that names that folder from the root ("You may delete
-  packages/api/dist."). A path in your line is read from the root - "You may delete dist/." is the root's
-  `dist` -, so a line that does not name the folder keeps the card, whatever the model said; and so does
-  one whose folder KOLONİ does not know.
-
-A command that ran or was not run this way also waits on Ready for you, in its **Decided for you**
-column, until you press **OK**. After 3 such refusals in a row, or 10 in one turn, KOLONİ says so in the chat and the rest of
-that turn asks you on a card. Secret files, `.koloni`, files that steer later turns, paths outside the
-folder, a delete or a send of the whole folder, and a CLI's command whose folder KOLONİ does not know
-are always asked; anything that goes wrong (no model to ask, over the budget, no answer in 20 seconds -
-90 for a model on a CLI -, an unreadable one) opens the card as before. Each such command is one request
-of your Judge model. A plain chat has no judge's switch.
-
 ### What you write while the judge reads
 
 The judge may take up to 20 seconds to answer (90 on a CLI), and you may write meanwhile - a **Send
 now** "Don't." a few seconds in, a rule saved on the Memory page, a task edited. Since 0.1.11 KOLONİ gathers your words
-again once the judge answers, on each of the three questions that read them, and acts on an answer
-only where they are still what it was shown:
-
-- **Check what I said first:** a run on words that changed is asked once more, of your words as they
-  are now; where they changed again, the command keeps its card (at Full auto a delete in the project
-  may still go to the judge's own question, which reads your words as they are then).
-- **Full auto's judge:** a "fine" on words that changed is asked once more; where they changed again,
-  its card: "KOLONİ's judge: you wrote while KOLONİ's judge was reading: asked again, and you wrote
-  again".
+again once the judge answers and acts on an answer only where they are still what it was shown: a
+"fine" on words that changed is asked once more; where they changed again, its card: "KOLONİ's judge:
+you wrote while KOLONİ's judge was reading: asked again, and you wrote again".
 
 A refusal, a "risky" or a no is never asked again: it already holds the command back.
 
@@ -1507,89 +1402,24 @@ A refusal, a "risky" or a no is never asked again: it already holds the command 
 
 The words of a turn that was stopped (**Stop**), that failed, or that a restart cut off are still
 shown to the judge, as any words of yours: a "don't" there holds a command or a push back as it ever
-did. But they are no leave - they cannot be what lets something through:
-
-- **Check what I said first:** a run stands only where your messages of the other turns, as the
-  judge was shown them and read by themselves, would let it run - the same line there, with its own question, condition or heading ("Delete
-  legacy/. Or should we keep it?" still asks, however plainly a stopped turn repeats it); else its
-  card ("ask"), never a refusal.
-- **Full auto's judge** reads such a turn's words like any other: its answer quotes none of yours,
-  so nothing can be told to rest on them ([Known limits](../reference/known-limits.md#commands)).
+did. But they are no leave - they cannot be what lets something through. Full auto's judge reads such a
+turn's words like any other: its answer quotes none of yours, so nothing can be told to rest on them
+([Known limits](../reference/known-limits.md#commands)).
 
 Say it again in a new message, or write it in the task.
 
-### A push, a pull request or a merge you asked for
+## Check what I said first is gone {#check-what-i-said-first}
 
-A push, opening a pull request and merging one are yours to say. Once a Judge model has passed the
-measurement, Check what I said first can let one you asked for run with no card, as it does a delete.
-Until then the card stays, but it quotes you and asks for one click (at Full auto a plain push of your
-feature branch goes to the judge first: [above](#a-push-of-your-feature-branch)). When a sentence of the
-message that started the turn, or of one you sent into it with **Send now**, asks for it, its card says
+Until 0.2.0 a box under Full auto's judge let a harmful-looking command run with no card where a line
+you saved named it, and refused one a line of yours forbade. It is gone: at Full auto a command is looked at
+by [Full auto's judge](#full-autos-judge) and, for a push, by the [push question](#two-keys-for-a-push);
+everything else is a card. A card kept from before shows as the plain **Run this command?**.
 
-> **You said “Push it.” — push now?**
+### A push you asked for is the plain card {#a-push-a-pull-request-or-a-merge-you-asked-for}
 
-with **Push, as you said** (**Open the PR, as you said**, **Merge, as you said**) and **Reject**. It is a
-card all the same: nothing runs until you press it. It shows at every level, in a turn you started from
-the app's own page; a To-do task's turn keeps the plain card.
-
-What asks for it - in English an order or a leave ("Push it.", "Commit and push.", "You may push now.",
-"Open a PR.", "Squash and merge."), in Turkish a request ("push et", "pushla", "push edebilirsin", "PR
-aç", "PR'ı merge et", "PR'ı birleştir"). Only:
-
-- the message you sent from the app's own page that started this turn, and what you sent into it with
-  **Send now** - the newest of them that mentions it decides ("Push it." and then "Wait, no - don't push
-  yet." is none) - never an earlier turn's ("Push
-  it." yesterday does not cover today's push after "Fix the typo."), an agent's words, a tool's result, a
-  file, your preferences or the project's rules; nor code - a fence (in a list's item too) closes only
-  on a line of its own marks, at least as many, so what an agent wrote inside the quote **Ask about
-  this** makes stays code -, a quoted line (`>`) or a sentence with a backtick in it. A message over
-  4,000 characters is not read for it;
-- the last sentence of it that mentions it decides, and the whole message is read with it: anything in
-  it that says no, asks, waits, puts it off or calls it off ("Don't push.", "push etme", "Push it. Don't
-  merge.", "Push it. Actually no.", "Never mind.", "Scratch that.", "Hold off.", "Later.", "Revert
-  that.", "Or should we wait?", "Hayır, bekle.", "Yok, vazgeçtim.", "Boşver.", "İptal.", "Önce bana
-  göster."), that says what you do or will do ("I'll push it myself.", "I'll do it myself.", "push
-  ettim", "push edeceğim", "tomorrow" - a message with "I" or "we" in it at all), or sets a condition
-  ("after the review", "once CI passes", "testler geçince") leaves no quote - the plain card. Fewer
-  quotes, never a wrong one;
-- the sentence names no other branch or pull request than the line does: "Merge PR 5." (or "PR-5",
-  "PR #5", "#5", "5 numaralı PR") is no quote
-  for `gh pr merge 7`, nor "Push feature-a." for `git push origin feature-b`, nor "Push it to main." for a
-  push of another branch, nor "Open a PR into main." for `gh pr create -B develop`. A word counts as a
-  branch where your repository knows it - its branches, its remotes' and its tags - and `main` and
-  `master` always; a bare `git push` pushes a branch KOLONİ does not know, so a sentence that names one
-  gets the plain card there;
-- a line of your preferences or the project's rules that names it and forbids it or sets a condition
-  ("Never push to main.") leaves no quote for it at all.
-
-The quote is shown as you typed it, in its own reading order: marks that turn text around (right-to-left
-overrides and the like) are taken out of it.
-
-Which commands - one program on one line, run at the project's root, written with letters, digits,
-spaces and `. : / = + - _` alone, a value in double quotes (`-t "Fix the typo"`):
-
-- `git push`, alone or to `origin` with branches of your repository's own (or `HEAD`), and `-u`,
-  `--set-upstream`, `-q`, `-v`, `--progress`. A push to `main` or `master` by name is quoted only on a
-  sentence that names it ("Push to main.", "main'e push et"); a bare `git push` is quoted on "Push it."
-  whatever branch it pushes;
-- `gh pr create` with a title, a body, a base, a head (a branch of this repository: `owner:branch` is
-  not), one label, assignee, reviewer, milestone or project, `--draft` or `--fill`;
-- `gh pr merge` with a number or a branch, `--merge`, `--squash`, `--rebase`, `--auto`, a subject or a
-  body.
-
-An option's value never starts with `-`. KOLONİ reads your repository's branches and tags for it (read
-only); where it cannot - no git, or the project is not the repository's top folder - nothing is quoted.
-Anything else gets the plain card, unquoted: a force push, a branch deleted (`git push origin :x`,
-`--delete`, `gh pr merge --delete-branch`), a tag or any other ref than a branch (`refs/tags/…`,
-`refs/for/…`, the short names git reads so - `tags/v1.0.0`, `heads/main`, `remotes/origin/main` -, a tag
-by its bare name: `git push origin v1.0.0`), a name that is no branch of your repository's own (only
-another remote's, or none), another remote or repository (`upstream`, an address, `-R`),
-a file read in (`--body-file`), `--admin`, a push in a subfolder, any other option, more than one
-command (`&&`, `;`, `|`), a redirection, and any other character - `$`, a backtick, a bracket, single
-quotes, a comma (`-r a,b`), `@` (`@me`), `!`, `?`, `#`, `*`, `%`, a line break. So does a pull request
-whose body is written with a heredoc or on more lines (`--body "$(cat <<'EOF' …)"`, as Claude Code
-often writes one). "Open a PR." covers `gh pr create` alone, not the `git push` before it. A local
-`git merge` sends nothing: it is not quoted.
+A push, a pull request opened or merged that your message asked for no longer gets a card that quotes you
+("You said “Push it.” — push now?"): it is **Run this command?** with **Run once**, as any other. At Full
+auto a plain push of your feature branch goes to [two keys](#two-keys-for-a-push).
 
 ## Plan first
 

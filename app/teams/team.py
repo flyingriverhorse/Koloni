@@ -770,7 +770,7 @@ def askable(
 def judge_choices(
     session: Session, would: Would, clients: Providers
 ) -> list[tuple[Entry, str, str]]:
-    """The models KOLONİ's judges - Full auto's, and the check of the user's words - may be asked
+    """The models KOLONİ's judges - Full auto's, and the day's push question - may be asked
     on: of every tier, in the tiers' order and each tier's, those `askable` now (may be picked for
     the Lead, not down, answer with every tool off): (entry, model, tier). Whatever the level
     `would` was read at (`_judges`): Settings' and a Full auto turn's are one."""

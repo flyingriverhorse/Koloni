@@ -8,9 +8,9 @@ import json
 from sqlalchemy import select
 
 from app.db.models import Merge
-from tests.test_candidates_chat import OWN, sent, turn, ways
+from tests.test_candidates_chat import OWN, sent, turn
 from tests.test_candidates_lead_scenarios import led_candidates_chat
-from tests.test_candidates_led_scenarios import WISH, card, led, plain
+from tests.test_candidates_led_scenarios import card, plain
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
@@ -92,35 +92,6 @@ def next_turn(client, cid, first, lead, web):
 
 def kept_asked(snap):
     return [q for q in snap["questions"] if "kept copy" in q["question"]]
-
-
-def test_a_led_wishs_candidates_not_picked_are_not_the_next_turns_kept_work(
-    make_client, project_dir
-):
-    client, lead, web = setup(make_client, ways(2, id="o1"))
-    cid = led(client, project_dir)
-    first = sent(client, cid, "/candidates build it", WISH)
-    answer(client, card(client, cid, "Which candidate"), "Stop")
-    until(client, cid, lambda s: turn(s, first)["status"] == "completed", 60)
-    assert len(kept_cards(client, first)) == 2  # (each candidate's copy, kept)
-    _second, snap = next_turn(client, cid, first, lead, web)
-    assert kept_asked(snap) == [], kept_asked(snap)
-    assert not (project_dir / "a.py").exists()
-    assert len(kept_cards(client, first)) == 2  # (still the user's to take in or discard)
-
-
-def test_a_led_wish_cancelled_at_the_pick_leaves_its_candidates_to_the_user(
-    make_client, project_dir
-):
-    client, lead, web = setup(make_client, ways(2, id="o1"))
-    cid = led(client, project_dir)
-    first = sent(client, cid, "/candidates build it", WISH)
-    card(client, cid, "Which candidate")
-    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
-    until(client, cid, lambda s: turn(s, first)["status"] == "cancelled", 60)
-    _second, snap = next_turn(client, cid, first, lead, web)
-    assert kept_asked(snap) == [], kept_asked(snap)
-    assert not (project_dir / "a.py").exists()
 
 
 def test_a_recipes_candidates_not_picked_under_a_lead_are_not_the_next_turns_kept_work(

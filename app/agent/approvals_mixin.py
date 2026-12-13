@@ -512,9 +512,8 @@ class ApprovalsMixin:
         working-copy, branch or shared-install rule, a folder out of the one it works in, or one to
         read in only named by its full path - or where the CLI gives one itself. A harm
         (`_harm_asks`: a delete, an overwrite, a send off this machine) is a card at every level
-        too, but not a delete the user lets go as disposable, and not where the check of the user's
-        own words (`_judged`) finds a line of theirs that lets it run - or a sentence that forbids
-        it: then it is refused. Else the permission level decides, with Full auto's judge. Its paths
+        too, but not a delete the user lets go as disposable. Else the permission level decides,
+        with Full auto's judge. Its paths
         and addresses, where the CLI reports them, are judged too. A role that may not run commands
         is refused; one started read-only is told to read with KOLONİ's tools. A no is final for
         this call, in KOLONİ's own words."""
@@ -617,18 +616,11 @@ class ApprovalsMixin:
             or (self._shared_install(ctx, command, copy is not None and bool(copy.links)))
         )
         before = web_off or asked or ours
-        # Harm alone may first be checked against the user's own words (`_judged`) -
-        # not for a role that runs no command (it is refused below whatever the check says), nor
-        # where it runs is not known: no folder (`at` None), or one its model wrote (`claimed`).
-        night, judged = await self._judged(
-            ctx,
-            command,
-            at,
+        night = (
             ""
             if before or free
             else (self._harm_asks(ctx, command, at, scratch_of))
-            or (self._harm_asks(ctx, command, None) if claimed else ""),
-            asked_anyway=always or claimed or at is None or "run_command" not in ctx.tools,
+            or (self._harm_asks(ctx, command, None) if claimed else "")
         )
         # Full auto's judge: a card, or its refusal (where it runs: its copy, else the project)
         night, judged = await self._risk_judged(
@@ -636,7 +628,7 @@ class ApprovalsMixin:
             command,
             at,
             copy.root if copy is not None else root,
-            (night, judged),
+            (night, None),
             exempt=bool(before or free or always) or "run_command" not in ctx.tools,
             known=at is not None and not claimed,
             spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)

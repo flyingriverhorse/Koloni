@@ -18,8 +18,9 @@ import {
   story,
   todo,
   putAppBack,
+  repoProject,
 } from './helpers'
-import { judgeOnFast, judgedTurn } from './judge-turn'
+import { judgedTurn } from './judge-turn'
 import { lookedTurn } from './look-turn'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
@@ -224,12 +225,12 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.getByLabel('Message', { exact: true }).waitFor()
   await withFastJudge(page, async () => {
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
-    // beside it, and its box for your words (§8), when you're away; what it does with a risky command and disposable
-    // deletes under More.)
+    // beside it, when you're away; what it does with a risky command and disposable deletes under More.)
     const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
-    await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toBeDisabled()
+    // (0.2.0: Check what I said first's box is gone)
+    await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toHaveCount(0)
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
     // (More open: its first row, what the judge does with a risky command - Refuse and go on, the default since 0.1.13.)
     const risky = settings.getByLabel('When the judge finds a command risky')
@@ -557,34 +558,6 @@ test('the “Use it?” card of a test command the Orchestrator named (k-use-it)
   })
   rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
   await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
-})
-
-test('Plan first with /candidates: the plans as tabs on the pick card (k-plan-aday)', async ({ page }) => {
-  test.setTimeout(120_000)
-  const cid = await openFreshConversation(page)
-  const putBack = await judgeOnFast(page.request)
-  try {
-    const patched = await page.request.patch(`/api/conversations/${cid}`, {
-      data: { permission_mode: 'auto_edit', plan_first: true },
-      headers: OWN,
-    })
-    expect(patched.ok()).toBe(true)
-    await page.getByLabel('Message', { exact: true }).fill('/candidates 2 plan it, pl1')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const chat = page.getByRole('region', { name: 'Chat' })
-    const card = chat.locator('.cmd-approval').filter({ hasText: 'Which plan goes on?' })
-    await expect(card).toBeVisible({ timeout: 60_000 })
-    await expect(card.getByRole('tab', { name: 'Coder 2 · 90' })).toHaveAttribute('aria-selected', 'true')
-    // (The card whole in the middle of the chat - a tall window: not under the bar that says what waits.)
-    await page.setViewportSize({ width: 1280, height: 1300 })
-    await card.evaluate(el => el.scrollIntoView({ block: 'center' }))
-    await picture(card, 'plan-candidates-tabs')
-    // (Stop: nothing was changed, nothing more runs - the specs after it find the project as it was.)
-    await card.getByRole('button', { name: 'Stop', exact: true }).click()
-    await expect(card).toBeHidden({ timeout: 30_000 })
-  } finally {
-    await putBack()
-  }
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
@@ -1181,24 +1154,23 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await picture(page, 'candidates-chat')
   })
 
-  test('two candidates at work, and the pick card waiting', async ({ page }) => {
-    const cid = await openFreshConversation(page, { leadWrites: false })
+  test("two candidates on their branches, and KOLONİ's order of them", async ({ page }) => {
+    // (0.1.14: ordinary agents, each on a git branch of its own - in a project that is a repository)
+    const root = repoProject('shots-54')
+    await setProject(page, { spawn_approval: 'never' }, root)
+    const cid = await openFreshConversation(page, { leadWrites: false, root })
     const patched = await page.request.patch(`/api/conversations/${cid}`, {
-      data: { permission_mode: 'auto_edit' },
+      data: { permission_mode: 'full_auto' },
       headers: OWN,
     })
     expect(patched.ok()).toBe(true)
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('/candidates 2 try it, c1e')
     await page.getByLabel('Message', { exact: true }).press('Enter')
-    const card = chat.locator('.cmd-approval').filter({ hasText: 'Which candidate' })
-    await expect(card).toBeVisible({ timeout: 40_000 })
-    await expect(page.locator('.react-flow__node-agent').filter({ hasText: /^Coder 2/ })).toHaveCount(1)
+    await expect(chat.getByText(/^KOLONİ's order of the 2 candidates/)).toBeVisible({ timeout: 40_000 })
+    await expect(chat.getByText('Took in Coder 2.')).toBeVisible({ timeout: 40_000 })
     await settled(page)
-    await page.locator('.react-flow__controls-zoomin').click()
-    await settled(page)
-    await picture(page, 'candidates-pick')
-    rmSync(path.join(PROJECT_DIR, 'c1e.py'), { force: true })
+    await picture(page, 'candidates-order')
   })
 
   test('the Judge on the canvas: asked at a pick no number separates, its pick alone into Checks', async ({

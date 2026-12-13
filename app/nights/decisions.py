@@ -59,12 +59,6 @@ SAID_MOST = 300  # characters of an agent's or a model's words a row shows
 MOST = 500
 # (`spawn_mixin._spawn_word`'s card: the one of KOLONİ's cards with these two options)
 SPAWN = list(SPAWN_WORDS)
-FROM: dict[Literal["preferences", "rules", "message"], str] = {
-    "preferences": "your preferences",
-    "rules": "this project's rules",
-    "message": "your message",
-}
-
 When = ColumnElement[datetime] | InstrumentedAttribute[datetime]
 Window = Callable[[When], list[ColumnElement[bool]]]
 # A row as it is found: when, whether you said OK to it (None: it has no OK), and how to build it
@@ -336,28 +330,11 @@ def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | 
     )
 
 
-# What a command's record of the judges says, as a row: (who, what, why it cannot be undone). The
-# check of the user's words is kind "words" ("" on a record from before 0.1.9); its "ask" was the
-# user's card, not a decision. The judge's "fine" is counted (`of`); its "refuse" is a row only
-# where its model looked ("looked", `risk_judge_mixin._risk_asked`). Its "risky" is none: the user
-# was asked - its card waits for them or they decided it - nothing
-# was decided for them.
-COMMANDS: dict[tuple[str, str], tuple[Literal["judge", "your_words"], str, str]] = {
-    ("words", "run"): (
-        "your_words",
-        "Ran a command without asking, on a line of {source}",
-        "it ran",
-    ),
-    ("words", "refuse"): (
-        "your_words",
-        "Did not run a command, on a line of {source}",
-        "it did not run",
-    ),
-}
-
-
 def _commands(session: Session, project_id: str, window: Window) -> tuple[list[Later], int]:
-    """The commands the judges decided - and how many the judge found fine."""
+    """The commands the judges decided - and how many the judge found fine. The judge's "risky"
+    is no row: the user was asked - its card waits for them or they decided it -, nor its "refuse"
+    (its turn's "Not done this turn", `_not_done`). A record of the check of the user's words, gone
+    in 0.2.0, kept from before is none either."""
     found = session.execute(
         # (Its columns, not the record: a command's output may be long.)
         select(
@@ -385,62 +362,22 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     unasked: dict[str, list] = {}
     for command_id, line, judged, at, cid, title, status, run_id, code in found:
         judged = judged or {}
-        kind = "risk" if judged.get("kind") == "risk" else "words"
+        risk = judged.get("kind") == "risk"
         # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
         if _pushed_on_your_word(judged, status):
             build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
             rows.append((utc(at), None, build))
             continue
-        if kind == "risk" and judged.get("verdict") == "fine":
+        if risk and judged.get("verdict") == "fine":
             fine += 1
         # (run as with the judge off, every judge refused for room: one row a turn, below - not
         # one refused for another reason, an agent's program with nobody to ask)
-        if kind == "risk" and judged.get("verdict") == "unasked" and status != "refused":
+        if risk and judged.get("verdict") == "unasked" and status != "refused":
             unasked.setdefault(run_id, []).append((command_id, line, judged, utc(at), cid, title))
-            continue
-        said_of = COMMANDS.get((kind, judged.get("verdict", "")))
-        # (A card of KOLONİ's the judge gave no verdict of its own for - not asked, no answer it
-        # could read, the program changed while it looked - is no decision of the judge's.)
-        if said_of is None or kind == "risk" and judged.get("looked") is not True:
-            continue
-        build = partial(_command, command_id, line, judged, utc(at), (cid, title), said_of)
-        rows.append((utc(at), _command_seen(judged), build))
     for ran in unasked.values():
         seen = all(_command_seen(one[2]) for one in ran)
         rows.append((max(one[3] for one in ran), seen, partial(_unasked, ran)))
     return rows, fine
-
-
-def _command(
-    command_id: str,
-    line: str,
-    judged: dict,
-    at: datetime,
-    chat: tuple[str, str],
-    said_of: tuple[Literal["judge", "your_words"], str, str],
-) -> Decision:
-    """A row of a command a judge decided (`said_of`: who, what it did, why it cannot be undone)."""
-    who, what, why_not = said_of
-    cid, title = chat
-    return Decision(
-        id=f"command:{command_id}",
-        at=at,
-        kind="command",
-        who=who,
-        what=what.format(source=FROM.get(judged.get("source", ""), "your words")),
-        quote=said(line),
-        why=said(judged.get("why") if who == "judge" else judged.get("quote")),
-        conversation_id=cid,
-        chat=said(title),
-        link=DecisionLink(kind="command", id=command_id),
-        undo="none",
-        undo_reason=why_not,
-        seen=_command_seen(judged),
-        # (one of `FROM`'s, or none: the record's word is not taken as it is)
-        source=next((one for one in FROM if one == judged.get("source")), None)
-        if who == "your_words"
-        else None,
-    )
 
 
 # What an answer an agent's report started - nobody there to say yes - did not run and left for

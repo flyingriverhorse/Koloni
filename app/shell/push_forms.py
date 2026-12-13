@@ -1,5 +1,5 @@
 """Pushes KOLONİ does not read as one it knows (0.1.14). A push it knows - `git push` in the shapes
-`push_judge.shape` and `judge.action_of` read - goes the door every push at Full auto goes; these
+`push_judge.shape` reads - goes the door every push at Full auto goes; these
 spell a push (or may) in a way no gate reads, so each is asked at every level, Full auto too, never
 put to a judge (`push_judge.pushes` reads each as a push): git's own plumbing
 (`git send-pack`, `git-push` by its program's name), git told an alias on its line (`git -c

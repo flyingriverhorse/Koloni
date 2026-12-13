@@ -25,9 +25,7 @@ import type { ConvState } from './state/applyEvent'
  *  Notifications). */
 export const appSettings: AppSettings = {
   lead_work: 'delegates',
-  full_auto_check: 'ask',
   full_auto_judge: true,
-  judge_words: false,
   judge_risky: 'refuse',
   when_away: 'lead',
   away_minutes: 5,

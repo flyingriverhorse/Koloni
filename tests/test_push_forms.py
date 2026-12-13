@@ -20,7 +20,7 @@ from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go, said
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_git_view import run
-from tests.test_judge_scenarios import begin, judging, verdict_line  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import card, pushed  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git, repository
 
@@ -83,6 +83,7 @@ def test_at_full_auto_it_is_a_card_never_the_judges(measured, wait_run, pushed, 
 @needs_git
 @pytest.mark.judge
 @pytest.mark.no_po
+@pytest.mark.judge
 @pytest.mark.parametrize(
     ("line", "words"),
     [
@@ -90,9 +91,11 @@ def test_at_full_auto_it_is_a_card_never_the_judges(measured, wait_run, pushed, 
         ("hub push origin main", "Run hub push origin main now."),
     ],
 )
-def test_the_older_check_of_your_words_does_not_run_one(judging, wait_run, pushed, line, words):  # noqa: F811
+def test_one_your_words_name_is_its_card_and_no_judge_is_asked(
+    judging, wait_run, pushed, line, words
+):  # noqa: F811
     client, _lead, judge_model, executor = judging(
-        [cmd(line), text("left")], [verdict_line("run", words), said("fine")], [Script([])]
+        [cmd(line), text("left")], [said("fine")], [Script([])]
     )
     _, cid, run_id = begin(client, pushed, words)
     asked = card(client, cid)

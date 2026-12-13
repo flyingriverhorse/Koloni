@@ -248,10 +248,8 @@ def test_each_kind_says_who_decided_what_and_whether_change_works(client, tmp_pa
         f"answer:{ids['leave']}": ("answer", "orchestrator", "none", "the next step ran", False),
         # (its card is under Decided for you too: not seen until its OK)
         f"spawn:{ids['spawn']}": ("spawn", "orchestrator", "none", "the agent was opened", False),
-        # (one run or not run on your words, or refused by the judge, waits for your OK: not seen)
-        f"command:{ids['ran']}": ("command", "your_words", "none", "it ran", False),
-        f"command:{ids['kept']}": ("command", "your_words", "none", "it did not run", False),
-        f"command:{ids['old']}": ("command", "your_words", "none", "it ran", False),
+        # (0.2.0: one the check of your words - gone - ran or did not run is no row, its record
+        # kept from before as it is)
         # (0.1.13: what the judge refused is its turn's "Not done this turn": one row a turn)
         f"not_done:{run_of(client, ids['refused'])}": ("not_done", "judge", "none", None, False),
         # (none for the one it found risky and asked you about: your card, or a row parked for
@@ -283,18 +281,6 @@ def test_each_kind_says_who_decided_what_and_whether_change_works(client, tmp_pa
         None,
         {"kind": "agent", "id": ids["reviewer"]},
     )
-    ran = rows[f"command:{ids['ran']}"]
-    assert (ran["what"], ran["quote"], ran["why"]) == (
-        "Ran a command without asking, on a line of this project's rules",
-        "rm -rf build",
-        "You may delete ./build.",
-    )
-    # Where the line of yours is: "Your words" for your message, "Your rule" for the others.
-    assert [rows[f"command:{ids[one]}"]["source"] for one in ("ran", "kept", "old")] == [
-        "rules",
-        "preferences",
-        "message",
-    ]
     refused = rows[f"not_done:{run_of(client, ids['refused'])}"]
     assert refused["what"] == "Not done this turn: 1"
     assert refused["lines"] == [
@@ -343,12 +329,9 @@ def test_the_period_asked_bounds_it(client, tmp_path):
     early, late = seed(client, pid, cid), seed(client, pid, cid, minutes=600)
     rows = {row["id"] for row in log(client, pid, since=at(300))["rows"]}
     assert f"answer:{late['answer']}" in rows and f"task:{late['turned']}" in rows
-    assert (
-        not {f"answer:{early['answer']}", f"command:{early['ran']}", f"task:{early['turned']}"}
-        & rows
-    )
+    assert not {f"answer:{early['answer']}", f"task:{early['turned']}"} & rows
     rows = {row["id"] for row in log(client, pid, until=at(300))["rows"]}
-    assert f"command:{early['ran']}" in rows and f"answer:{late['answer']}" not in rows
+    assert f"answer:{early['answer']}" in rows and f"answer:{late['answer']}" not in rows
     within = log(client, pid, since=at(1), until=at(2))
     assert [row["id"] for row in within["rows"]] == [f"answer:{early['answer']}"]
     assert within["judge_fine"] == 0
@@ -449,7 +432,6 @@ def test_a_secret_with_a_space_written_across_a_line_break_is_masked(monkeypatch
 
 
 def test_a_lone_surrogate_a_model_wrote_is_kept_as_the_replacement_character():
-    from app import judge
     from app.agent.cards import lead_pick
     from app.judge import risk_judge
 
@@ -461,8 +443,6 @@ def test_a_lone_surrogate_a_model_wrote_is_kept_as_the_replacement_character():
         "verdict": "risky",
         "why": f"It is risky {fffd} and {emoji}",
     }
-    asked = judge.verdict(json.dumps({"verdict": "ask", "why": f"not sure {lone}"}), {})
-    assert asked is not None and asked["why"] == f"not sure {fffd}"
     picked = lead_pick(json.dumps({"answer": f"A {lone}", "why": f"w {lone} {emoji}"}), [])
     assert picked == (f"A {fffd}", f"w {fffd} {emoji}")
 

@@ -177,8 +177,10 @@ class TakeInMixin:
         there with no words of theirs - an approved plan's work, Change and redo's
         (`Run.users_click`: the click is theirs, the plan's text the model's, so never their word)
         -, or an answer its work woke after it (`chain_of`) - whatever its provider - not a To-do
-        task's or a story's, nor one on a branch of its own (`NOT_HERE`); a recipe's is held apart
-        where it runs (`_recipe_copy`). Decided once a turn, as its tools are first built."""
+        task's or a story's, nor one on a branch of its own (`NOT_HERE`), nor a plan turn (it
+        changes nothing, and its candidates are waited for in its answer: `candidates_plans`); a
+        recipe's is held apart where it runs (`_recipe_copy`). Decided once a turn, as its tools
+        are first built."""
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         if not take_in_gates.ON or any(run_id in getattr(self, one) for one in NOT_HERE):
@@ -186,7 +188,9 @@ class TakeInMixin:
         else:
             with self._factory() as session:
                 head = session.get(Run, chain_of(session, run_id)[0])
-                held = head is not None and (head.by_user or head.users_click)
+                held = (
+                    head is not None and (head.by_user or head.users_click) and not head.plan_turn
+                )
         self._take_in_turns[run_id] = held
         return held
 
@@ -363,7 +367,7 @@ class TakeInMixin:
             )
             if merge is None:  # (nothing kept: nothing changed after all)
                 return ""
-            merge.taken = {"waits": True, "why": why}
+            merge.taken = {"waits": True, "why": why, **_measured(merge)}
             merge.branch = branch[1] if branch else merge.branch
             session.commit()
             run_id, payload = merge.run_id, merge_out(merge)
@@ -1132,6 +1136,7 @@ class TakeInMixin:
                     "run": ctx.run_id,
                     "files": ours,
                     **(red or {}),
+                    **_measured(merge),
                 }
                 note = proof_before.green_taken_in(session, merge) if whole and not red else None
                 session.commit()
@@ -1195,6 +1200,13 @@ class TakeInMixin:
             lines.append(line)
         made = self._waiting_lists[ctx.run_id] = waiting.waiting_block(lines)
         return made
+
+
+def _measured(merge: Merge) -> dict:
+    """KOLONİ's measure of a chat's candidate kept on its card (`chat_candidates._on_card`): it
+    stays as the card's record is written again."""
+    measured = (merge.taken or {}).get("measured")
+    return {"measured": measured} if measured else {}
 
 
 def waiting_branch(merge: Merge) -> dict | None:

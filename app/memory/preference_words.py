@@ -75,7 +75,7 @@ def _clean(text: str) -> str:
 def _split(text: str) -> list[tuple[str, bool]]:
     """A message's sentences of the user's own prose, as written, each with whether it begins a
     sentence of theirs: only its lines that are not code, a quote or an indented block
-    (`judge._prose`), list marks taken off, split as the check of the user's words splits them -
+    (`judge._prose`), list marks taken off, split as `judge.SENTENCE` splits them -
     never inside a code span - and none with a backtick outside one. A piece does not begin one
     (False): after a `;`, or the first of a line that goes on from the prose line right above it
     (no end mark there, no blank between)."""
@@ -124,7 +124,7 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
 
 
 def users_own(session: Session, run_id: str) -> list[str]:
-    """The user's own words of a turn, newest first, as `words_of_the_turn` reads its messages -
+    """The user's own words of a turn, newest first - its messages of role "user" with no agent -
     but of a message the page wrote around a model's words (Fix it: `Message.typed`), only what
     the user typed ("": nothing of it is theirs)."""
     return list(
@@ -319,8 +319,8 @@ def given(session: Session) -> list[str]:
 def confirmed(session: Session) -> str | None:
     """Your preferences as what may LOOSEN or speak for the user reads them (Full auto's judge, the
     outside-read judge, the Orchestrator answering for the user): without the lines added by
-    themselves, until the user's Keep as mine - those still reach every agent as wishes, and the
-    check of the user's words, which can only refuse, reads them all. shortcut: a line typed into
+    themselves, until the user's Keep as mine - those still reach every agent as wishes.
+    shortcut: a line typed into
     the box in the same words as one marked stays marked; tell them apart if that is seen."""
     marks = _marks(session)
     lines = [

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app.agent import candidates_plans
+from app.agent import candidates_plans, chat_candidates
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.living_mixin import _opened_by
@@ -167,10 +167,8 @@ class AtWorkMixin:
         self._stopped_roles: dict[str, Counter[str]] = {}
         self._agent_stamps: dict[str, datetime] = {}
         # The chat -> its turn whose message asked for candidates, while it runs
-        # (`ChatRowsMixin._wish_begins`); a `ways` call -> its turn, and what its opener is told of
-        # the user's number (`_ways_taken`).
+        # (`ChatRowsMixin._wish_begins`).
         self._wish_turns: dict[str, str] = {}
-        self._ways_said: dict[str, tuple[str, str]] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
@@ -180,7 +178,7 @@ class AtWorkMixin:
         Orchestrator at its own work that may open agents (`_at_work_open`) - a CLI's too, over
         MCP; and, for the same agent as `background`, run_command's `background` and
         `quiet_minutes` where command_output and stop_command are its (`_serving_not`); and in a
-        turn whose message asked for candidates, spawn_agent's `ways` (`_wish_open`)."""
+        turn whose message asked for candidates, what spawn_agent says of it (`_wish_open`)."""
         if self._background_offered(ctx):
             goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
@@ -199,13 +197,8 @@ class AtWorkMixin:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
-        if self._wish_open(ctx):  # (a CLI's too: only `ways` opens the user's candidates)
-            told = self._wish_told(ctx)
-            for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-                spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
-                    self, ctx.run_id
-                )
-                spawn["description"] += f"\nNow: {told}." if told else ""
+        if self._wish_open(ctx):
+            chat_candidates.offered(self, ctx, [s["function"] for s in schemas])
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with
@@ -579,11 +572,10 @@ class AtWorkMixin:
             if ended == "completed" and child.agent_id in self._candidates:
                 # Measured, and its tests run, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
-                if (planned := await candidates_plans.written(self, child)) is not None:
-                    self._scored[child.agent_id] = planned  # (a plan: no measure, no test)
-                    return ended, error
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
+            elif ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
+                self._scored[child.agent_id] = await chat_candidates.measured(self, child)
             return ended, error
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -613,15 +605,17 @@ class AtWorkMixin:
         """Whether this call is a spawn_agent that goes on, by one it is offered to
         (`_background_offered`): asked for (`background: true`: True), or by default where it
         goes on (`_goes_on`; None: unless the agent may not outlive the answer, `_cli_call`) -
-        else (False) it waits as ever, whoever asks; `background: false` waits too."""
+        else (False) it waits as ever, whoever asks; `background: false` waits too - and in a plan
+        turn, whose answer is its plan (`candidates_plans`)."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
+            return False
+        if candidates_plans.of(self, ctx.run_id):
             return False
         try:
             asked = parse_arguments(request.arguments)
         except ToolError:
             return False  # (its call refuses it with the reason)
-        # (`ways` opens the user's candidates: their opening is waited for, as any recipe's)
-        if asked.get("ways") is not None or asked.get("background") is False:
+        if asked.get("background") is False:
             return False
         if asked.get("background") is True:
             return True

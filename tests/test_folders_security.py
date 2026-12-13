@@ -817,7 +817,7 @@ def test_full_auto_s_judge_never_looks_up_a_far_file_a_line_runs(
     """Its line judged as one whose file could not be read: by its words, never let by."""
     looked = far_looks(monkeypatch, "koloni-far-dev")
     client, _lead, judge, executor = judging([cmd(line), text("left")], [said("risky")], [])
-    _pid, cid, run_id = begin(client, project_dir, "go", check="ask")
+    _pid, cid, run_id = begin(client, project_dir, "go")
     settled(client, cid, run_id)
     assert looked == [], looked
     assert len(judge.calls) == 1 and executor.started == [], judge.calls

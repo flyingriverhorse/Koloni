@@ -11,9 +11,7 @@ from app.agent import AgentRunner
 from app.db.models import Memory
 from app.teams import candidates_apart
 from tests.conftest import Gate, scaled
-from tests.test_candidates_chat import chat, sent, ways
 from tests.test_candidates_contract import todo_ended, todo_turn
-from tests.test_candidates_led_scenarios import MORE, WISH, led, plain, through
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_kept_candidates import Phased
@@ -272,49 +270,6 @@ def test_candidates_of_two_steps_hear_each_other_as_any_agents_do(
 
 
 # --- from the chat: /candidates -----------------------------------------------------------------
-
-
-def test_the_chats_candidates_work_apart(make_client, wait_run, project_dir):
-    held = Gate()
-    client, model = make_client(three(held, [step(ways(3)), reads("lr"), text("tried")]))
-    cid = chat(client, project_dir)
-    run_id = sent(client, cid, "/candidates fix it", WISH)
-    until(client, cid, done("n2"), timeout=60)
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=90)
-    apart(model, snap)
-    assert SIBLING in result(snap, "lr")["result"]
-
-
-def test_a_led_teams_candidates_work_apart_and_their_lead_hears_them(
-    make_client, wait_run, project_dir
-):
-    held = Gate()
-    shared = call("write_shared", {"path": "web-app/how.md", "text": "scored 100"}, "ws")
-    client, model = make_client(
-        three(held, [step(ways(3, id="o1")), *MORE])
-        | {
-            "Web app lead": [step(plain("Coder", "c")), *MORE],
-            "Coder": [step(shared), step(write("a.py", "x\n", id="w1")), text("built")],
-        }
-    )
-    cid = led(client, project_dir)
-    run_id = sent(client, cid, "/candidates build it", WISH)
-    until(client, cid, done("n2"), timeout=60)
-    held.release()
-    _pick, snap = through(client, cid, run_id, wait_run)
-    apart(model, snap)
-    assert SIBLING in said_to(model, "Web app lead")
-    # A shared file would reach the candidates beside it: a candidate is offered none to write.
-    for name in ("Coder", "Coder 2", "Coder 3"):
-        offered = tools_of(model, name)
-        assert offered and all("write_shared" not in one for one in offered), name
-        assert any("read_shared" in one for one in offered), name
-    refused = result(snap, "ws")
-    assert (
-        refused["status"] == "failed" and "a candidate writes no shared file" in refused["result"]
-    )
-    assert not (project_dir / ".koloni" / "shared" / "web-app" / "how.md").exists()
 
 
 # --- what a candidate keeps or hands on ---------------------------------------------------------

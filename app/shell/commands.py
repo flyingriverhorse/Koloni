@@ -1693,8 +1693,8 @@ def _stops_by_name(command: str) -> bool:
 
 
 def _stops_koloni(command: str) -> bool:
-    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`): `harm_class` never lets one
-    run on a check of the user's words."""
+    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`): `harm_class` asks of it at
+    every level."""
     return _stop_kind(command) == "koloni"
 
 
@@ -5992,8 +5992,8 @@ _SOFT = re.compile(
 
 
 def harm_class(command: str, instructions: bool = True, blind: bool = False) -> HarmClass:
-    """Which kind of harm (`harms`) a command does: one a check of the user's own words may let run
-    ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
+    """Which kind of harm (`harms`) a command does: one Full auto's judge may decide in a watched
+    turn ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
     from a copy stopping by name is asked at every level, `copy_reason`) or one asked at every
     level ("always": any other sentence - `push --force` too -, a secret, `.koloni`, a file that
     steers later turns, a path out of the folder, a line handed to another program); "" for none.

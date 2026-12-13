@@ -127,7 +127,25 @@ Copilot - on your Copilot plan - where before the step went to the next provider
 KOLONİ's **Search the web**, **Read pages** and **Web requests**, where its role has them
 ([GitHub Copilot CLI](../models/setup-cli.md#github-copilot-cli)).
 
+**A chat's /candidates has no pick card any more.** `/candidates` and `/evolve` in a chat now need the
+project to be a git repository: each candidate is an ordinary agent on a branch of its own, KOLONİ tells
+the Orchestrator its order of them, and the Orchestrator takes one in with `take_in`; the others wait on
+their cards. With Plan first on, the tabbed plan pick is gone too: the candidates write plans, which
+needs no repository, and the Orchestrator proposes the one it takes on the ordinary plan card - say
+"use the second one" for another. A pick card left waiting in an older chat can no longer be answered
+([Candidates from the chat](../use/candidates.md)).
+
 #### Everything else
+
+**Check what I said first is gone.** Its box under Full auto's judge (Settings › When you're asked, **It also
+lets a delete or a push run when a line you saved names it**) and its rows under Decided for you are removed. At
+Full auto a command is looked at by [Full auto's judge](../use/permissions.md#full-autos-judge) and, for a push,
+by the [push question](../use/permissions.md#two-keys-for-a-push); everything else is a card. Where you had the
+box ticked and the judge off, such a delete, push or send is a card, as it was. Where the box worked (ticked
+before 0.1.9) and a line of yours let one run with no card, a delete in the project, git work thrown away or a
+stop by name now goes to the judge, and any other send is a card. A line of yours that forbade a command ("Never delete ./x.") or asked to be asked no longer refuses it or keeps its card by itself: such a plain delete in the project goes to Full auto's judge, which reads your words too. A push, pull request or merge card no
+longer quotes your sentence: it is the plain **Run this command?** with **Run once**. A card or a row kept from
+before is shown the plain way.
 
 **☾ Away is gone.** No night starts any more: to leave work running, say so in the chat and go
 ([Leaving work running](../automation/overnight.md)). "I'm going to sleep, finish these tonight" is a
@@ -169,7 +187,7 @@ needs a sentence you typed asking for this very push - "Push it." in the turn th
 naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
 question open only with a judge model measured for it - Codex's `gpt-6.2-astra` or Claude Code's
 `sonnet`. With any other, a push that went out unasked before - or on the older choice **judge** of
-Check what I said first - now waits on its card; where you said "Push it." the card quotes you, one
+Check what I said first - now waits on its card, the plain **Run this command?**: **Run once** is one
 click. A force push, a push to `main`, a delete, a tag or a push
 to another remote needs your sentence to ask for that very push - whether it does is the judge model's
 reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot

@@ -7,7 +7,6 @@ import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings } from '../test-fixtures'
 import { OpenedSettings } from '../test-settings'
-import { MEASURED } from './sections/JudgeModel'
 import { Settings } from './Settings'
 
 afterEach(() => {
@@ -57,14 +56,14 @@ const CHECKS = { section: 'checks', n: 1 } as const
 const MEMORY = { section: 'memory', n: 1 } as const
 
 /** The Judge model as a server with two fast models (one a CLI) and a strongest one has it, none chosen. */
-const LOCAL = { provider_id: 'p1', provider_name: 'Local', cli: false, measured: false }
+const LOCAL = { provider_id: 'p1', provider_name: 'Local', cli: false }
 const JUDGE: JudgeOut = {
   provider_id: null,
   model_id: null,
   now: { ...LOCAL, model_id: 'quick' },
   choices: [
     { ...LOCAL, model_id: 'quick', tier: 'fast' },
-    { provider_id: 'p2', provider_name: 'Claude Code', model_id: 'haiku', cli: true, measured: true, tier: 'fast' },
+    { provider_id: 'p2', provider_name: 'Claude Code', model_id: 'haiku', cli: true, tier: 'fast' },
     { ...LOCAL, model_id: 'big', tier: 'strongest' },
   ],
 }
@@ -206,19 +205,15 @@ test('When you’re asked: the Judge model, beside the judge (0.1.11), is the Fa
   expect(judge).toHaveDisplayValue('Fast tier’s first (now: quick)')
   const cli = 'On a CLI each such command waits for it to start.'
   expect(screen.queryByText(cli)).toBeNull()
-  // (§8: a measured Judge model - haiku here - makes a ticked box for your words live: said)
-  expect(screen.queryByText(MEASURED)).toBeNull()
   await userEvent.selectOptions(judge, 'Claude Code · haiku (fast)')
   expect(put).toHaveBeenLastCalledWith('/judge', { provider_id: 'p2', model_id: 'haiku' })
   expect(await screen.findByText(cli)).toBeVisible()
   expect(document.querySelector('.set-said')).toHaveTextContent('KOLONİ’s judges ask haiku.')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(screen.getByText(MEASURED)).toBeVisible()
   expect(judge).toHaveDisplayValue('Claude Code · haiku (fast)')
   await userEvent.selectOptions(judge, 'Fast tier’s first (now: quick)')
   expect(put).toHaveBeenLastCalledWith('/judge', { provider_id: null, model_id: null })
   await waitFor(() => expect(screen.queryByText(cli)).toBeNull())
-  expect(screen.queryByText(MEASURED)).toBeNull()
 })
 
 test('a chosen Judge model that cannot be asked now stays chosen and says so; with none to ask, each command asks', async () => {

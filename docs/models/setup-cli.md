@@ -46,7 +46,8 @@ Models page is left as it is.
 - **Native** uses the CLI's own tools in your folder; it is [experimental](#experimental-clis) since 0.1.10. Claude Code and agy ask KOLONİ before every tool
   they use; Codex before each command and patch, but not those its own allow rules cover, which it runs
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
-  KOLONİ's own hook; on the older one, before each command, write and read).
+  KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
+  its own without asking - so below Full auto it works as One session per agent: see Versions below).
   KOLONİ's own team tools reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
@@ -225,7 +226,7 @@ the whole chat.
 - **Versions**: KOLONİ asks Copilot its version and protocol as it starts it, the way a run starts it.
   Copilot updates itself when you run it yourself, and KOLONİ then runs that version too. On the newer
   protocol (1.0.114 on) it runs **Native** through KOLONİ's hook, and each PowerShell command starts in the
-  project folder. On the older protocol only a version measured with KOLONİ (1.0.91, 1.0.103, 1.0.105) runs
+  agent's folder - its branch's worktree, or the project. On the older protocol only a version measured with KOLONİ (1.0.91, 1.0.103, 1.0.105) runs
   **Native**, and only at **Full auto** for a role that may write files and run commands, or for a role that
   only reads - it runs some tools of its own without asking, so any other agent on it works as **One session
   per agent**; its run asks its version

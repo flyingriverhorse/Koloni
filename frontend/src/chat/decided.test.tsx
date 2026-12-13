@@ -374,28 +374,20 @@ test('a follow-up task the Orchestrator decided at Full auto: OK keeps its word,
   useApp.setState({ backlog: null })
 })
 
-test('a command the check of your words let run waits under Decided for you until OK', async () => {
-  const rule = 'You may delete build/ and dist/.'
+test('a record of the check of your words (gone in 0.2.0) kept from before is no row under Decided for you', () => {
   const judged = {
     kind: '' as const,
     verdict: 'run' as const,
-    quote: rule,
+    quote: 'You may delete build/ and dist/.',
     source: 'rules' as const,
     why: 'It names build/.',
     model: 'Fast · quick',
     seen: false,
   }
-  const ran = command('c1', 'r', { agent_id: 'lead', command: 'rm -rf build', judged })
-  const asked = vi.fn(
-    async () => new Response(JSON.stringify({ ...ran, judged: { ...judged, seen: true } }), { status: 200 }),
-  )
-  vi.stubGlobal('fetch', asked)
   const commands = [
-    ran,
-    command('c2', 'r', { judged: { ...judged, seen: true } }),
-    command('c3', 'r', { judged: { ...judged, verdict: 'ask' } }),
-    command('c4', 'r'),
-    // (Full auto's judge's: no line of yours decided these)
+    command('c1', 'r', { agent_id: 'lead', command: 'rm -rf build', judged }),
+    command('c2', 'r', { status: 'refused', judged: { ...judged, kind: 'words', verdict: 'refuse' } }),
+    // (Full auto's judge's, not refused: it ran, or you said on its card)
     command('c5', 'r', { judged: { ...judged, kind: 'risk', verdict: 'fine', quote: '', source: '' } }),
     command('c6', 'r', { judged: { ...judged, kind: 'risk', verdict: 'risky', quote: '', source: '' } }),
   ]
@@ -407,16 +399,7 @@ test('a command the check of your words let run waits under Decided for you unti
       known={known}
     />,
   )
-  const section = screen.getByRole('region', { name: /Decided for you/ })
-  expect(within(section).getByText('1')).toBeInTheDocument()
-  const item = within(section).getByRole('button', { name: 'OK' }).closest('.decided-item') as HTMLElement
-  expect(item).toHaveTextContent('Lead ran rm -rf build without asking')
-  expect(item).toHaveTextContent(`Your rule: “${rule}” (This project’s rules)`)
-  expect(within(item).getByText('Your rule')).toHaveClass('decided-who')
-  expect(within(item).queryByRole('button', { name: /Change|Run it/ })).toBeNull()
-  await userEvent.click(within(item).getByRole('button', { name: 'OK' }))
-  expect(asked).toHaveBeenCalledWith('/api/commands/c1/seen', expect.objectContaining({ method: 'POST' }))
-  vi.unstubAllGlobals()
+  expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
 })
 
 test('a command Full auto’s judge refused waits under Decided for you with its sentence until OK', async () => {
@@ -449,40 +432,6 @@ test('a command Full auto’s judge refused waits under Decided for you with its
   expect(within(item).getByText("KOLONİ's judge")).toHaveClass('decided-who')
   expect(item).toHaveTextContent('“It sends .env away.”')
   expect(item).not.toHaveTextContent('Your rule')
-  await userEvent.click(within(item).getByRole('button', { name: 'OK' }))
-  expect(asked).toHaveBeenCalledWith('/api/commands/c1/seen', expect.objectContaining({ method: 'POST' }))
-  vi.unstubAllGlobals()
-})
-
-test('a command a line of yours kept from running waits under Decided for you until OK, with no Run it', async () => {
-  const rule = 'Never push to main.'
-  const judged = {
-    kind: '' as const,
-    verdict: 'refuse' as const,
-    quote: rule,
-    source: 'rules' as const,
-    why: 'The rule forbids it.',
-    model: 'Fast · quick',
-    seen: false,
-  }
-  const refused = command('c1', 'r', { agent_id: 'lead', command: 'git push origin main', status: 'refused', judged })
-  const asked = vi.fn(
-    async () => new Response(JSON.stringify({ ...refused, judged: { ...judged, seen: true } }), { status: 200 }),
-  )
-  vi.stubGlobal('fetch', asked)
-  render(
-    <WaitingList
-      state={boxState({ runs: [run('r', 'running')], agents: [lead], commands: [refused] })}
-      on={on}
-      onDecidePlan={vi.fn()}
-      known={known}
-    />,
-  )
-  const section = screen.getByRole('region', { name: /Decided for you/ })
-  const item = within(section).getByRole('button', { name: 'OK' }).closest('.decided-item') as HTMLElement
-  expect(item).toHaveTextContent('KOLONİ did not run git push origin main for Lead')
-  expect(item).toHaveTextContent(`Your rule: “${rule}” (This project’s rules)`)
-  expect(within(item).queryByRole('button', { name: /Change|Run it/ })).toBeNull()
   await userEvent.click(within(item).getByRole('button', { name: 'OK' }))
   expect(asked).toHaveBeenCalledWith('/api/commands/c1/seen', expect.objectContaining({ method: 'POST' }))
   vi.unstubAllGlobals()

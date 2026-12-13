@@ -9,7 +9,7 @@ import type { Scope } from './memoryText'
 import { Suggestion } from './records'
 
 const TOLD_MORE =
-  'Your preferences are yours in every project: every agent is told them as your instructions, before the project’s rules - language, tone, commit rules, whatever holds wherever you work. This project’s rules are like an AGENTS.md or CLAUDE.md file: every agent working in this project is given them each turn. Only you write either. At Full auto, with Full auto’s judge’s box for your words on (Settings › When you’re asked - once its measurement has passed), a harmful-looking command runs without a card when a line here names it and what it touches: “You may delete build/ and dist/.”, “Pushing branches other than main is fine.” One a line here forbids is not run: “Never push to main.”'
+  'Your preferences are yours in every project: every agent is told them as your instructions, before the project’s rules - language, tone, commit rules, whatever holds wherever you work. This project’s rules are like an AGENTS.md or CLAUDE.md file: every agent working in this project is given them each turn. Only you write either. At Full auto, Full auto’s judge reads them too when it looks at a command.'
 
 /** One of your texts, on paper: apart from what agents wrote. */
 function Paper({ title, why, children }: { title: string; why?: string; children: ReactNode }) {
@@ -22,7 +22,7 @@ function Paper({ title, why, children }: { title: string; why?: string; children
   )
 }
 
-/** The rules in the box: the folder's where it is read - but the saved ones where they differ, which Full auto's check reads (K-yargıç). */
+/** The rules in the box: the folder's where it is read - but the saved ones where they differ, which Full auto's judge reads. */
 const boxRules = (memory: ProjectMemory) => (memory.rules_differ ? (memory.rules_saved ?? null) : memory.rules)
 
 interface Props {

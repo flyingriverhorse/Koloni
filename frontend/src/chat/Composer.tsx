@@ -26,7 +26,7 @@ import { candidatesArgs, candidatesWrong } from './candidates'
 import { ComposerStatus } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
-import { type Checks, type JudgeWords, RUNS_UNASKED } from './levels'
+import { type Checks, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
 import { type SlashCommand, useSlash } from './slashCommands'
 import { useAttach } from './useAttach'
@@ -77,8 +77,6 @@ interface Props {
   /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
   onJudge?: (on: boolean) => void
-  /** §8: what the judge does with your words (Check what I said first), for its line in the level menu. */
-  judgeWords?: JudgeWords
   /** What it does with a command it finds risky, the project's - for the same line. */
   judgeRisky?: 'refuse' | 'ask'
   /** S10: Check after a change for this chat, in the level menu; none in a plain chat. */
@@ -148,7 +146,6 @@ export function Composer({
   onPlanFirst,
   judge = true,
   onJudge,
-  judgeWords,
   judgeRisky,
   checks,
   location = 'host',
@@ -398,7 +395,6 @@ export function Composer({
             onPlanFirst={planFirstSet}
             judge={judge}
             onJudge={onJudge}
-            judgeWords={judgeWords}
             judgeRisky={judgeRisky}
             checks={checks}
             warn={unasked}
@@ -772,7 +768,6 @@ function ComposerBar(p: {
   onPlanFirst?: (on: boolean) => void
   judge: boolean
   onJudge?: (on: boolean) => void
-  judgeWords?: JudgeWords
   judgeRisky?: 'refuse' | 'ask'
   checks?: Checks
   warn: boolean
@@ -793,7 +788,6 @@ function ComposerBar(p: {
         onPlanFirst={p.onPlanFirst}
         judge={p.judge}
         onJudge={p.onJudge}
-        judgeWords={p.judgeWords}
         judgeRisky={p.judgeRisky}
         checks={p.checks}
         warn={p.warn}
