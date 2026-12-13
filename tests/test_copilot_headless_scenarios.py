@@ -1318,15 +1318,11 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_ca
 def test_in_a_working_copy_a_new_shells_work_in_the_scratch_is_still_a_card(
     copilot_native,
     wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
+    project_dir,  # noqa: F811
 ):
-    # (Natively it works in the project - `own_copy` - so a copy is reached only by saying it
-    # may work in one; this guard alone makes the card, so this passes before k-copilot-cd too.)
-    from app.llm.model_native import CopilotNativeClient
+    # (this guard alone makes the card, so this passes before k-copilot-cd too)
     from tests.test_native_copies import LEAD, begin
 
-    monkeypatch.setattr(CopilotNativeClient, "own_copy", True)
     scratch(project_dir)
     client, provider = copilot_native(
         [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, version=READ

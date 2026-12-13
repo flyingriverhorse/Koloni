@@ -501,10 +501,10 @@ def reads_only(model: object, tools: Iterable[str]) -> bool:
 def only_in_project(model: object, tools: Iterable[str] | None = None) -> bool:
     """Whether an agent on this model works in the project whatever it is opened as.
     That is a CLI with tools of its own (KOLONİ does not make its changes) that is not one of
-    those started in a working copy (`own_copy`: Claude Code, Codex and native agy). Such an agent
-    is no recipe's step (`ONLY_IN_THE_PROJECT`). With the agent's `tools`: not one that works
-    read-only (`reads_only`) - it changes nothing itself, and is started in its line's copy, where
-    KOLONİ's write tools write for it."""
+    those started in a working copy (`own_copy`: Claude Code, Codex, Copilot and native agy) -
+    so today agy reading only. Such an agent is no recipe's step (`ONLY_IN_THE_PROJECT`). With the
+    agent's `tools`: not one that works read-only (`reads_only`) - it changes nothing itself, and
+    is started in its line's copy, where KOLONİ's write tools write for it."""
     return (
         bool(getattr(model, "native", False))
         and not getattr(model, "own_copy", False)

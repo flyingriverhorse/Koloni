@@ -796,7 +796,7 @@ def test_the_arguments_a_native_cli_is_started_with_in_a_copy(tmp_path):
     assert codex[-1] == "app-server" and not [a for a in codex for one in linked if one in a]
     # which of them a sub-agent gets a copy with
     assert ClaudeNativeClient.own_copy and CodexNativeClient.own_copy
-    assert not CopilotNativeClient.own_copy
+    assert CopilotNativeClient.own_copy  # (measured with the real CLI, 13 Dec 2026)
     # agy: natively (not tried against the real CLI); reading only, it changes nothing
     assert AgyClient(reads=False).own_copy and not AgyClient().own_copy
     assert not AgyClient(reads=False).talker().own_copy
