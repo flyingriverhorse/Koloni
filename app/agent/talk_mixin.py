@@ -327,6 +327,7 @@ class TalkMixin:
                 who_line(other.name, other.role, *facts[other.agent_id], CAN[kind])
                 for other, kind in self._reachable(ctx)
             ]
+            + self._lead_reach(ctx, facts)
             if "message_agent" in tools
             else []
         )
@@ -602,7 +603,8 @@ class TalkMixin:
         the Orchestrator goes on with it (`_go_on`), which is opening an agent. With `how`
         "leave" or "now", where it is offered (`message_modes.how_of`: an Orchestrator on an API
         model), the sender goes on with its work and the reply comes later as a note; elsewhere,
-        and for an earlier turn's agent, it is sent as a reply."""
+        and for an earlier turn's agent, it is sent as a reply. One of an agent that outlives its
+        answer to its Orchestrator is left for it and wakes an answer (`_to_lead_later`)."""
         to, body = args.get("to"), args.get("message")
         if not isinstance(to, str) or not to.strip():
             raise ToolError("missing required argument: to")
@@ -621,6 +623,9 @@ class TalkMixin:
         reachable = self._reachable(ctx)
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))
+        if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
+            self._within_limit(ctx)
+            return "succeeded", told + self._to_lead_later(ctx, lead, body, handed_files)
         if match is None:
             status, result = await self._message_unknown(ctx, call_id, to, body, reachable)
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
@@ -1005,7 +1010,9 @@ class TalkMixin:
                 sender,
                 far.get(sender) or name,
                 relation(sender),
-                web.framed(content, f"report of {name}") if sender in earlier else content,
+                web.framed(content, self._framed_as(sender, name))
+                if sender in earlier
+                else content,
             )
             for message_id, sender, name, content in notes
         ] + from_notebook

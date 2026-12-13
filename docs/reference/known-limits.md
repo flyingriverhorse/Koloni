@@ -478,10 +478,17 @@ and what each held is now held by those rules alone - pinned, by running each ca
   to the judge like any other and runs on its "fine" - one that writes outside the copy without naming
   a path (`cd ~ && …`) included; the night refused such an agent outright. Below Full auto it is a card.
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
-  recorded as it reports it.
+  recorded as it reports it - but for an Orchestrator that delegates the work (the default): a
+  tool of its own that may write is a card at every level; its web fetch and web search, which
+  write nothing, run at Full auto all the same.
 - **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.
+- **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
+  Claude Code setup**): their tools (`mcp__<server>__…`) wait for you; Claude Code's built-in tools,
+  web fetch and web search among them, go at the chat's level as in any answer. A server of yours
+  named exactly `koloni`, or `koloni__` and more, is not told apart from KOLONİ's own (whose tools
+  of the servers on its Tools page are named so): which Claude Code keeps is not measured.
 - **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
 - **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
