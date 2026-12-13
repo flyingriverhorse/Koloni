@@ -1,4 +1,4 @@
-"""A stand-in for the claude and codex commands, driven by a plan file.
+"""A stand-in for the claude and codex commands - and copilot reading a page - driven by a plan file.
 
 FAKE_CLI_PLAN names a JSON file: {"mode": ..., "answer": ..., "record": path}. The
 script writes down how it was called (arguments, folder, what the folder holds,
@@ -28,6 +28,8 @@ if plan.get("spawn"):
     Path(plan["child_pid"]).write_text(" ".join(str(kid.pid) for kid in kids), encoding="utf-8")
 argv = sys.argv[1:]
 codex = "exec" in argv[:2]  # `codex exec`, or `codex --search exec`
+copilot = "--available-tools" in argv  # (`CopilotRead`)
+home = os.environ.get("COPILOT_HOME")
 stdin = sys.stdin.buffer.read().decode("utf-8")
 cwd = Path.cwd()
 Path(plan["record"]).write_text(
@@ -65,6 +67,14 @@ Path(plan["record"]).write_text(
                         "CLAUDE_CODE_USE_BEDROCK",
                     )
                 },
+            },
+            # Copilot's home (empty, or not), its token, and any GitHub token of the machine's.
+            "copilot": {
+                "env": {k: v for k, v in os.environ.items() if k.startswith("COPILOT_")},
+                "home_was_empty": bool(home)
+                and Path(home).is_dir()
+                and not any(Path(home).iterdir()),
+                "github_tokens": sorted(k for k in os.environ if k in ("GH_TOKEN", "GITHUB_TOKEN")),
             },
         }
     ),
@@ -117,7 +127,32 @@ def after_reads():
         time.sleep(120)
 
 
-if codex:
+if copilot:
+    # As measured on 13 Dec 2026: its tool's start (asked for first), its complete, its answer.
+    emit(
+        {
+            "type": "session.info",
+            "data": {"infoType": "configuration", "message": "Disabled tools: create"},
+        }
+    )
+    for at, one in enumerate(reads or []):
+        call = {"toolCallId": f"c{at}", "toolName": one.get("name", "web_fetch")}
+        call["arguments"] = {"url": one["url"], "max_length": 5000}
+        emit({"type": "assistant.message", "data": {"content": "", "toolRequests": [call]}})
+        emit({"type": "tool.execution_start", "data": call})
+        done = {"toolCallId": call["toolCallId"], "success": not one.get("failed")}
+        if one.get("failed"):
+            done["error"] = {
+                "message": "Permission denied because no interactive user response was available"
+            }
+        else:
+            done["result"] = {"content": f"Contents of {one['url']}:\nthe page"}
+        emit({"type": "tool.execution_complete", "data": done})
+    if reads:
+        after_reads()
+    emit({"type": "assistant.message", "data": {"content": said, "toolRequests": []}})
+    emit({"type": "result", "exitCode": 0, "usage": {"premiumRequests": 1}})
+elif codex:
     if mode == "reported_error":
         print(json.dumps({"type": "error", "message": "usage limit reached, try again later"}))
         sys.exit(1)
