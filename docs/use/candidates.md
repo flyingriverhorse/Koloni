@@ -508,8 +508,9 @@ nothing is picked and no work starts.
 ### The plan picked is the approved plan
 
 It goes on exactly as an approved Plan-first plan: its work
-starts in a new turn that carries it, with the chat's own model and tools, and ends with the checks
-and Take in as any work does. The turn of the plans says "Approved plan · Coder 2's, picked by
+starts in a new turn that carries it, with the chat's own model and tools; its agents' work waits on
+cards for the Orchestrator's `take_in`, and it checks with `run_checks`
+([After you approve](plan-first.md#after-you-approve)). The turn of the plans says "Approved plan · Coder 2's, picked by
 you". The other plans are kept in the turn's record, not shown again. Checked says "Candidates: 3
 plans, the user picked Coder 2's", and the work turn's Checked says what its work did.
 

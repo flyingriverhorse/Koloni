@@ -685,6 +685,8 @@ class AtWorkMixin:
                 if run.plan_turn
                 else WHY_NOT.format(what="a comparison")
                 if run.compare_id
+                else WHY_NOT.format(what="your click started it, not a message of yours")
+                if run.users_click
                 else WHY_NOT.format(what="not one you started")
                 if not run.by_user and not run.woken
                 else WHY_TOPIC

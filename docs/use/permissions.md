@@ -522,8 +522,10 @@ get a card, at any level. You decide once, when their work comes back:
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
   for it: an agent KOLONİ opens by itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
   it, who has no `take_in` - its work goes in as above. A **Fix it** you press is your own turn:
-  `take_in` is there too. A recipe's turns, and an
-  approved plan's and a held Fix it's work turns (not started by your message), keep the way above.
+  `take_in` is there too, and so is it in the work of a plan you approved and in the turn
+  **Change and redo** starts (but one that goes on in a kept copy) - your click started them; the plan's words are the model's, never
+  yours for a push, a role or a preference. A recipe's turns and a held Fix it's work turn keep
+  the way above.
 
 Files that steer agents are held for your card at every level.
 
@@ -1582,7 +1584,11 @@ often writes one). "Open a PR." covers `gh pr create` alone, not the `git push` 
 ## Plan first
 
 With **Plan first** on, each new message first gets a plan to approve. While it plans, an agent
-can only read, search and ask you. It cannot write or run anything, at any level.
+can only read, search and ask you. It cannot write or run anything, at any level. The work you
+approve runs at the chat's level. The request you typed is your word in the work, as a message is;
+the plan's words are the model's, not yours - nor is an edit you make to the plan: a push, a pull
+request, a role it names, a preference or a level it states rest on nothing it says
+([After you approve](plan-first.md#after-you-approve)).
 
 ## While you are away
 

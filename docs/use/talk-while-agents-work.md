@@ -30,6 +30,7 @@ says why under it - **Queued:** and one of:
 | this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
 | this turn takes no message now (a comparison) | the turn is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
 | this turn takes no message now (a To-do task's turn) | the turn works on a To-do task |
+| this turn takes no message now (your click started it, not a message of yours) | the work of a plan you approved, or the turn **Change and redo** started: write after it, as a message of its own |
 | this turn takes no message now (not one you started) | the turn was not started from your own page |
 | it is for another topic | you wrote into another topic, or started a new one |
 
@@ -150,6 +151,12 @@ Claude Code session does:
   alone.)
 - An answer at work reads a report at its next step; reports that come together wake one answer; your own
   message goes first and reads the report itself.
+- An agent that works on can write to the Orchestrator ("give me the diff") as it would to any agent.
+  Its message wakes an answer as its report does - handed over as the agent's data, never as your line -
+  and each such wake is a run on your plan like any other; an answer at work is handed it at its next
+  step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
+  Orchestrator's next answer, and the agent is told why. Every message counts to its turn's 30 messages
+  between agents.
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
   (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
   included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
@@ -168,10 +175,12 @@ Claude Code session does:
   **Native** and signed in for KOLONİ alone (the provider's own sign-in folder) go on in the same session
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
-  without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's own
-  tools other than reading the project and opening its sub-agents are not run - its web tools and your own
-  MCP servers' tools (with **Use my own Claude Code setup**: a pull request, a chat post) among them: the CLI
-  is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). That holds for
+  without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
+  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are not run:
+  the CLI is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). Its
+  built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
+  run at Full auto - with the Orchestrator delegating the work, the default, too, as they write
+  nothing - and are a card below it. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
   at Full auto they run. agy does not wake yet: an agy Orchestrator
