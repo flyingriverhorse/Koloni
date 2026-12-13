@@ -17,7 +17,10 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
-from tests.test_outlive_scenarios import coder_of
+from tests.test_outlive_scenarios import (
+    a_repository,  # noqa: F401  (a fixture: a branch needs one)
+    coder_of,
+)
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, step
 from tests.turn_helpers import HeldClock
@@ -55,10 +58,12 @@ def living(make_client, project_dir, coder=None, mode="full_auto", **limits):
         assert client.put("/api/unattended", json=limits).status_code == 200
     clock = client.app.state.runner.call_later = Held()
     cid, _run_id = begin(client, project_dir, mode=mode)
+    # (a ceiling as wait_run's: its branch's worktree is made first - 2-4 s alone here, past 5 under load)
     snap = until(
         client,
         cid,
         lambda s: s["runs"][0]["status"] == "completed" and statuses(s).get("Coder") == "running",
+        timeout=20.0,
     )
     return client, clock, cid, coder_of(snap)["id"], gate
 
@@ -68,7 +73,8 @@ def timers(clock, delay):
 
 
 def stopped(client, cid):
-    return coder_of(until(client, cid, lambda s: statuses(s).get("Coder") not in ("running",)))
+    ended = until(client, cid, lambda s: statuses(s).get("Coder") not in ("running",), timeout=20.0)
+    return coder_of(ended)
 
 
 def test_a_living_agent_stops_at_turn_hours(make_client, project_dir):
