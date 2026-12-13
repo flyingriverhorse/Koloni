@@ -221,6 +221,18 @@ messages.
   the page, though it ran with no card: the page reads the line again without knowing whose tree it
   is.
 
+### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
+
+- While a branch's card is yours alone, a command waits for you only where it names the branch: one
+  that names its commit by its hash, or reaches every branch at once (`git log --all -p`), runs as any
+  other command would. KOLONİ does not look further than the name.
+- A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
+  file's own name is held back there.
+- After you merge a card whose worktree held a file named as a secret back, the worktree (with that
+  file in it, uncommitted) and its `koloni/…` branch stay - nothing deletes them - and the merged card
+  only says where ("Its worktree is kept in …"): it has no **Discard**. Delete them yourself with
+  `git worktree remove --force <that folder>` and `git branch -D koloni/…`.
+
 ## GitHub
 
 - Reading a GitHub issue with a real `gh` is not measured yet: the fields KOLONİ asks gh for are taken

@@ -556,6 +556,8 @@ function CopyNote({ state, agent }: { state: ConvState; agent: Agent }) {
             `It ${copy}: the project gets its changes once they are taken in, after its work is over.`}
         </p>
       )}
+      {/* (told to go on, its branch could not be opened again: it went on on a new one) */}
+      {agent.copy?.new_branch && <p className="muted provider-note">{agent.copy.new_branch}</p>}
       {working && (
         <CopyCounts
           agentId={agent.id}

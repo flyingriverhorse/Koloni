@@ -2221,18 +2221,18 @@ class AgentRunner(
             if made is not None
             else {}
         )
-        # And the branch it was made on, for its Take in card.
-        # shortcut: the branch as the turn began (`_git_start`); an agent's own switch
-        # earlier in the turn is not seen. Read it here if that misleads.
+        # And the branch it was made on, for its Take in card. shortcut: the branch as the turn
+        # began (`_git_start`); an agent's own switch earlier in it is not seen.
         if made is not None and (seen := self._git_at.get(ctx.run_id)):
             where["branch"] = seen["branch"] or None
         if made is not None and made.branch:  # (the git map names its team)
-            # (And where it was first made from, and - opened again - the commit it
-            # stopped on: what a go-on holds it to, `_branch_again`.)
+            # (And where it was made from, and - opened again - where it stopped: `_branch_again`.)
             where["on_branch"], where["start"] = made.branch, made.start
             # (The snapshot of the user's folder it began from, or why from a commit.)
             where["snapshot"], where["from_head"] = made.snapshot_sha, made.from_head
             where["not_taken"] = list(made.not_taken)
+            # (one told to go on whose branch would not open again went on on a new one: said)
+            where["new_branch"] = self._new_branch.get(owner)
             if left:
                 where["tip"] = left["tip"] or left["start"][1]
             # (git's config as its work begins, if no watch took it yet: a pull
@@ -3283,7 +3283,7 @@ class AgentRunner(
             way = said.get("way") or finish_way or "merge"
             repo, pr_off = (
                 await asyncio.to_thread(git.pr_ready, copy.project)
-                if (ask_way or way == "pull_request")
+                if (ask_way or way == "pull_request") and not self._closing  # (no gh as it closes)
                 else (None, None)
             )
             # A push runs what git's config names (an address, a credential helper, an ssh

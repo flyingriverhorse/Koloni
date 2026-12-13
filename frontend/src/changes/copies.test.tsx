@@ -521,6 +521,15 @@ test('an agent whose project could not be copied says so, and not that it is too
   expect(screen.queryByText(/too big/)).not.toBeInTheDocument()
 })
 
+test('an agent that went on on a new branch says so under it', () => {
+  const said = 'Coder could not go on on its branch koloni/coder-3f2a91 (gone): it went on on a new branch'
+  const moved = { ...state.agents[1], copy: { state: 'own' as const, on_branch: 'koloni/x', new_branch: said } }
+  render(
+    <Inspector state={{ ...state, agents: [state.agents[0], moved] }} selectedId="agent:coder" onClose={() => {}} />,
+  )
+  expect(screen.getByText(said)).toBeInTheDocument()
+})
+
 test('a change thrown away with its copy is discarded; rejected is what you said no to', () => {
   expect(CHANGE_LABEL.discarded[0]).toBe('Discarded')
   expect(CHANGE_LABEL.rejected[0]).toBe('Rejected')

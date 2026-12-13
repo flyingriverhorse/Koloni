@@ -1207,6 +1207,8 @@ class CopyOut(BaseModel):
     branch: str | None = Field(None, exclude_if=lambda value: value is None)
     # The git branch of its own it works on (`koloni/<name>`), for the git map.
     on_branch: str | None = Field(None, exclude_if=lambda value: value is None)
+    # Told to go on, its branch would not open again: what its opener was told of the new one.
+    new_branch: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class CopyFileOut(BaseModel):

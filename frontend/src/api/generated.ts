@@ -7700,6 +7700,8 @@ export interface components {
         CopyOut: {
             /** Branch */
             branch?: string | null;
+            /** New Branch */
+            new_branch?: string | null;
             /** On Branch */
             on_branch?: string | null;
             /**

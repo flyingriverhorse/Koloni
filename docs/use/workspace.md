@@ -95,7 +95,9 @@ answer; its box says "no git branch here — works in the project". A project pa
 worktree (git for Windows, about 160 characters) is such a place too: "the path is too long for a git
 worktree". Where an agent works is decided before the Orchestrator hears it began. An agent told to go
 on whose branch cannot be opened again (deleted, or checked out elsewhere) goes on on a new branch of
-its own from the project as it is; it and the Orchestrator are told, and its earlier work is not on it. In a git repository each agent's work
+its own from the project as it is; it and the Orchestrator are told, its **Changes** in the chat say so
+("Coder could not go on on its branch …: it went on on a new branch of its own, …"), and its earlier
+work is not on it. In a git repository each agent's work
 is a branch you can look at, merge or throw away whole.
 
 A recipe's agents, a candidate's, a job's while you are away and an agent opened on one part of the
@@ -281,8 +283,14 @@ turn, as before 0.1.14). KOLONİ's own commit never takes a file named as a secr
 `id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
 uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
 Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
-on this branch hold .env, named as a secret: Merge brings them into your branch's history"), `take_in` leaves it
-to you, and your click is your decision: nothing rewrites the agent's commits. After a merge the
+on this branch hold .env, named as a secret: Merge brings them into your branch's history") - first, whatever
+else it says -, `take_in` leaves it to you, and your click is your decision: nothing rewrites the agent's commits.
+While a card is yours alone, a command or a git-tool call of any model - the Orchestrator's, a woken answer's,
+an agent's - that names its branch (`git merge koloni/coder-3f2a91`, `git diff main koloni/coder-3f2a91`,
+`git log -p …`, `refs/heads/…`) is a card for you at every level, Full auto and its judge too: "koloni/coder-3f2a91
+holds a file named as a secret (.env): only you decide what happens to it". In an answer nobody typed for it is
+not run, and **Decided for you** lists it. Once you merge or discard the card, such a command is asked as any
+other ([what this does not cover](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
 branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
 not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
 worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not

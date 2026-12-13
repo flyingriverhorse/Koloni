@@ -84,6 +84,10 @@ def test_a_go_on_whose_branch_cannot_be_opened_again_gets_a_new_branch_and_both_
     assert record["tip"] == git(project_dir, "rev-parse", new), record  # (the new branch's own)
     assert f"a new branch of its own, {new}" in said, said
     assert told_to_coder(client, f"you are on a new branch, {new}")
+    # (...and the user sees it under the agent, as "no git branch here" is shown: its record)
+    (shown,) = [a["copy"] for a in snap["agents"] if a["id"] == last_coder(client).id]
+    assert shown["new_branch"].startswith(f"Coder could not go on on its branch {branch}"), shown
+    assert f"a new branch of its own, {new}" in shown["new_branch"], shown
     run_id = snap["runs"][-1]["id"]
     merge = waiting_card(client, run_id)
     assert merge.branch["name"] == new and "THREE-fresh" in git(
@@ -361,9 +365,15 @@ def test_an_agent_in_the_project_itself_switching_the_branch_is_asked_as_the_orc
     assert seen["coder"] == seen["lead"], seen
 
 
-def test_the_save_as_koloni_closes_asks_github_nothing(settings_env, project_dir, monkeypatch):
+@pytest.mark.parametrize("changes", [True, False])
+def test_the_save_as_koloni_closes_asks_github_nothing(
+    settings_env, project_dir, monkeypatch, tmp_path, changes
+):
     # (the review: a living agent's save at shutdown ran `gh auth status` / `gh repo view` where
-    # origin is on GitHub - no network on the save path; a click on its card asks again)
+    # origin is on GitHub - no network on the save path; a click on its card asks again. Its
+    # second round: one with nothing to merge too - a gh started at all writes its words down)
+    import sys
+
     from app.config import load_settings
     from app.main import create_app
     from tests.conftest import Gate
@@ -372,15 +382,20 @@ def test_the_save_as_koloni_closes_asks_github_nothing(settings_env, project_dir
     from tests.test_background_spawn import bg
     from tests.test_spawn import begin
 
-    asked = []
-    monkeypatch.setattr(core, "gh_repo", lambda *a, **k: asked.append(a) or (None, "not asked"))
+    ran, fake = tmp_path / "gh.log", tmp_path / "gh.py"
+    fake.write_text(f"import sys\nopen({str(ran)!r}, 'a').write(repr(sys.argv[1:]))\nsys.exit(1)\n")
+    monkeypatch.setattr(core, "gh", lambda: [sys.executable, str(fake)])
     gate = Gate()
     ready(project_dir)
     git(project_dir, "remote", "add", "origin", "https://github.com/someone/proj.git")
     model = ScriptedModel(
         {
             "Lead": [step(bg("Coder", "do it", "s")), text("Coder is at work")],
-            "Coder": [step(edit("two", "TWO-agent")), gate.step(text("done"))],
+            "Coder": [
+                step(edit("two", "TWO-agent")),
+                *([] if changes else [step(edit("TWO-agent", "two", "e2"))]),
+                gate.step(text("done")),
+            ],
         }
     )
     app = create_app(load_settings(settings_env), model=model)
@@ -393,9 +408,11 @@ def test_the_save_as_koloni_closes_asks_github_nothing(settings_env, project_dir
         client.__exit__(None, None, None)  # (KOLONİ closes under the living Coder)
         gate.release()
     with app.state.session_factory() as session:
-        (merge,) = session.query(Merge).all()
+        merges = session.query(Merge).all()
+    if changes:
+        (merge,) = merges
         assert merge.branch["name"].startswith("koloni/coder-"), merge.branch
-    assert asked == []
+    assert not ran.exists(), ran.read_text()
 
 
 def test_a_long_roles_branch_keeps_its_id():
