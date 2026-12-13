@@ -342,9 +342,11 @@ class ProofMixin:
         proof.new_pass(held.passes, "asked" if asked else "check")
         for name in self.PROOF_STEPS:
             if asked and name == "_proof_review":  # (S4: run_checks measures; a review is an agent
-                # the Orchestrator opens - said where no look of the end's stands in its place)
-                if "review" in held.checks.on and not any(
-                    one["kind"] in ("review", "finding") for one in held.rows
+                # the Orchestrator opens - said at a plain answer, whose end looks at nothing)
+                if (
+                    "review" in held.checks.on
+                    and self._answer_end_free(ctx)
+                    and not any(one["kind"] in ("review", "finding") for one in held.rows)
                 ):
                     held.rows.append(proof.row("review", "note", checks_now.NO_REVIEW_ASKED))
                 continue
