@@ -65,6 +65,9 @@ messages.
   goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
   is asked about, but a script that writes `~/.claude/settings.json` is not. Such a file in the project
   is put back, and you are asked whether to keep it; one outside the project is not.
+- A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
+  with its own instruction files off (`--no-custom-instructions`), so that only what KOLONİ gives it
+  steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. A write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at
