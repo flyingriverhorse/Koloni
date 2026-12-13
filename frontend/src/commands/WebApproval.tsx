@@ -22,14 +22,33 @@ const ACTS: Partial<Record<WebRequest['kind'], string>> = {
   field: 'Type into this field?',
 }
 
-/** The body a request would send, as its call's record has it; null without one. */
-function bodyOf(call?: ToolCall): string | null {
+/** One text argument of the call that asks (the body a request would send, a page read's question), as its
+ *  record has it; null without one. */
+function argOf(call: ToolCall | undefined, name: 'body' | 'question'): string | null {
   try {
-    const body = (JSON.parse(call?.arguments ?? '{}') as { body?: unknown }).body
-    return typeof body === 'string' && body ? body : null
+    const value = (JSON.parse(call?.arguments ?? '{}') as Record<string, unknown>)[name]
+    return typeof value === 'string' && value ? value : null
   } catch {
     return null
   }
+}
+
+/** k-web-cli: a page read (`read_page`) is asked as a GET is - with its question, and who reads it. */
+function questionOf(call: ToolCall | undefined) {
+  const question = call?.name === 'read_page' ? argOf(call, 'question') : null
+  return (
+    question !== null && (
+      <>
+        <pre className="mono cmd-approval-command" aria-label="The question it asks">
+          {question}
+        </pre>
+        <div className="muted cmd-approval-note">
+          Read by Claude Code or Codex on your plan: the address and this question go to it. Where neither can read it,
+          KOLONİ fetches the page itself.
+        </div>
+      </>
+    )
+  )
 }
 
 /** Where a search or a request goes: a search's query leaves this machine; a request's host, its headers (no values) and its body's size. */
@@ -70,7 +89,7 @@ export function WebApproval({ request, call, expert = false, onDecide }: Props) 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const search = request.kind === 'search'
-  const body = search ? null : bodyOf(call)
+  const body = search ? null : argOf(call, 'body')
   // Only searching, and GET from one place, can be allowed for the conversation. A host
   // alone is that host over https on its usual port; anything else is written in full.
   // A GET with a body or headers of the agent's own is covered by no rule: none is offered.
@@ -163,6 +182,7 @@ export function WebApproval({ request, call, expert = false, onDecide }: Props) 
     <div className="cmd-approval">
       <div className="kicker cmd-approval-kicker">{search ? 'Search the web?' : 'Make this request?'}</div>
       <pre className="mono cmd-approval-command">{search ? request.target : `${request.method} ${request.target}`}</pre>
+      {questionOf(call)}
       {whereOf(request, search)}
       {body !== null && (
         <pre className="mono cmd-approval-command" aria-label="The body it sends">
