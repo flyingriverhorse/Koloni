@@ -168,13 +168,18 @@ Claude Code session does:
   **Native** and signed in for KOLONİ alone (the provider's own sign-in folder) go on in the same session
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
-  without asking - in a woken answer too, as in any answer. In a woken answer a tool of the CLI's own that
-  KOLONİ does not know (one of your own MCP servers', with **Use my own Claude Code setup**: a pull request,
-  a chat post) is not run: the CLI is told it waits for you. agy does not wake yet: an agy Orchestrator
+  without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's own
+  tools other than reading the project and opening its sub-agents are not run - its web tools and your own
+  MCP servers' tools (with **Use my own Claude Code setup**: a pull request, a chat post) among them: the CLI
+  is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). That holds for
+  the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
+  use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
+  at Full auto they run. agy does not wake yet: an agy Orchestrator
   waits for its agents and reads their reports in its answer.
 - **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
-  for one message (the default) nothing but your plan's own limit bounds a chain of reports, and Copilot
-  run as a session, or a CLI on a model server, gives KOLONİ no reading of that limit: set **Settings ›
+  for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run
+  as a session reports nothing of that limit itself, so KOLONİ's reading is only as fresh as its last look
+  at the plan's meter; a CLI on a model server of your own gives no reading at all. Set **Settings ›
   Limits** if that matters.
 - While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended

@@ -264,6 +264,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
     import json
 
     from app.llm.model_session import ClaudeSessionClient
+    from app.toolbox.tools_at_work import NOT_THEIRS
     from tests.keyed import OWN
     from tests.test_judge_scenarios import begin
     from tests.test_session_agent import FAKE
@@ -327,7 +328,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
     assert len(results) == len(tries), results
     (_no, pushing), (kept_error, keeping), *raising = results
     assert "waits for the user" in pushing, results
-    assert kept_error, results  # (only in an answer of the user's: `NOT_THEIRS`)
+    assert kept_error and NOT_THEIRS in keeping, results  # (only in an answer of the user's)
     assert "always push" not in str(client.get("/api/preferences").json()["text"]), keeping
     for _error, said_ in raising:
         assert said_.startswith("Not run: ") and "waits for the user" in said_, results

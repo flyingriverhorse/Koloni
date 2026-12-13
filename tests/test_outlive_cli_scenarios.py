@@ -298,6 +298,17 @@ def test_a_woken_answer_does_not_run_an_unknown_own_tool_your_own_answer_does(
     (said,) = claude_app.record()["asked"]
     assert said["behavior"] == "deny", said
     assert said["message"].startswith("Not run: ") and "waits for the user" in said["message"], said
+    # ...and shown to the user under Decided for you, as a command that waits is.
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+
+    def waiting_tools():
+        rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+        return [row["what"] for row in rows if row["id"].startswith("tool:")]
+
+    assert waiting_tools() == [
+        'A tool waits for you: "mcp__github__create_pull_request" - not run (in an answer nobody '
+        "typed for)"
+    ]
     # The same call in an answer the user typed for, at Full auto: run, as before.
     run = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "open the PR"}, headers=OWN_PAGE
@@ -310,6 +321,7 @@ def test_a_woken_answer_does_not_run_an_unknown_own_tool_your_own_answer_does(
     )
     (said,) = claude_app.record()["asked"]
     assert said["behavior"] == "allow", said
+    assert len(waiting_tools()) == 1  # (an answer the user typed for leaves no such row)
 
 
 def test_a_copilot_session_lead_is_woken_in_a_fresh_session(settings_env, project_dir, tmp_path):
