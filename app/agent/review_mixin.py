@@ -28,21 +28,21 @@ from app.agent.ctx import Ctx
 from app.agent.spawn_mixin import BEFORE_THE_WORK, CUT_SHORT, MAX_REVIEW_DIFF
 from app.agent.stronger_mixin import _cancelled_outside
 from app.agent.summary import _blocking, _findings, fence
-from app.checked import proof, test_found
+from app.checked import ledger, proof, test_found
 from app.checked.proof import Row
-from app.db.models import Agent, Message, now
+from app.db.models import Agent, Command, Message, Run, now
 from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shell.commands import (
     is_exactly,
     names_secret,
-    reads_here,
     search_reason,
     standing_asked,
     with_cwd,
 )
 from app.shell.git_looks import git_held_back
+from app.shell.review_reads import reviewer_reads
 from app.teams.roles import DIAGRAM, READ, WRITE, builtin_name, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
 
@@ -146,8 +146,9 @@ NOT_FOR_REVIEW = "{tool} is not available: KOLONİ's Reviewer reads, it changes 
 # Reviewer or Security reviewer another agent opens (`_runs_held`).
 REVIEW_RUNS = "run_command"
 NOT_RUN_FOR_REVIEW = (
-    "{command} is not available: a Reviewer runs only a command that only reads, or the "
-    "project's approved test command exactly as set, in its folder - {tests}"
+    "{command} is not available: a Reviewer runs only a command that only reads, or a test "
+    "command of the project's exactly as approved or as run_checks ran it in this chat, in its "
+    "folder - {tests}"
 )
 # ...and a git read beside a secret (`git_looks.git_secret`: tracked, in history, or in a folder
 # with no .git of its own): said why, by the file's name only.
@@ -948,16 +949,17 @@ class ReviewMixin:
         self: "AgentRunner", ctx: Ctx, root: Path, planned: PlannedCommand
     ) -> bool:
         """A command of a Reviewer (`_review_commands`): True where it runs, unasked; else refused
-        by raising. It runs only where it only reads (`reads_here`: git's only at the folder's root,
-        where git tracks no secret - else said so, `_tracked_refused`) or is one of the project's
-        approved test commands to the letter, in its folder (`_approved_tests`) - and stops by
+        by raising. It runs only where it only reads (`reviewer_reads`: `reads_here` - git's only at
+        the folder's root, where git tracks no secret, else said so, `_tracked_refused` -, a search
+        kept to the folder, a read piped into stages that only pick from its text) or is one of the
+        project's test commands to the letter, in its folder (`_approved_tests`) - and stops by
         itself and is asked at no level (`_asked_anyway`). The refusal names the approved test
         commands, so it can run one. Neither the check of the user's own words nor Full auto's judge
         is asked: neither a read nor such a test line looks harmful."""
         command, cwd = planned.command, planned.cwd_rel
         if planned.keep_running:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why="it would keep running"))
-        if not await asyncio.to_thread(reads_here, command, root, cwd == ".", cwd):
+        if not await asyncio.to_thread(reviewer_reads, command, root, cwd):
             # (only a line `is_exactly` lets through is named: another would be refused again)
             approved = [
                 (line, folder)
@@ -1021,11 +1023,32 @@ class ReviewMixin:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why=why))
 
     async def _approved_tests(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
-        """The project's approved test commands, as (line, folder): of its one list
+        """The project's test commands a Reviewer may run, as (line, folder): of its one list
         (`proof.test_runs`, "own"), the user's own - their part tests on the map, and the CI lines
-        they approved beside them - never one the Orchestrator named."""
+        they approved beside them - and one the Orchestrator named that run_checks ran in this
+        chat (its card passed, or Full auto's judge: `_checks_ran`)."""
         runs = await asyncio.to_thread(self._test_runs, ctx, None, None, "own")
-        return [(run.command, run.cwd) for run in runs if run.yours]
+        ran = await asyncio.to_thread(self._checks_ran, ctx.cid)
+        return [
+            (run.command, run.cwd)
+            for run in runs
+            if run.yours or (run.command, test_found.folder_key(run.cwd)) in ran
+        ]
+
+    def _checks_ran(self: "AgentRunner", cid: str) -> set[tuple[str, str]]:
+        """The test lines KOLONİ's checks ran in a chat (`proof.PROOF_CALL`'s commands that ran),
+        each with its folder's key."""
+        with self._factory() as session:
+            rows = session.execute(
+                select(Command.command, Command.cwd)
+                .join(Run, Run.id == Command.run_id)
+                .where(
+                    Run.conversation_id == cid,
+                    Command.status == "exited",
+                    Command.tool_call_id.in_(ledger.calls_named(proof.PROOF_CALL)),
+                )
+            ).all()
+        return {(line, test_found.folder_key(cwd or ".")) for line, cwd in rows}
 
     def _recipe_reviewer(self: "AgentRunner", ctx: Ctx, child: Ctx, role: str) -> None:
         """Keep `child`, where it is a Reviewer or Security reviewer opened by a recipe's step, for

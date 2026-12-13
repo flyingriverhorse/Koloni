@@ -416,6 +416,100 @@ def test_a_clean_ignored_secret_still_lets_git_read(repo):
     assert all(reads_here(line, repo, True) for line in ["git log -p", "git log -p --all"])
 
 
+# --- k-kayit-3: what a Reviewer was refused live, though it only reads ---------------------------
+
+# The Coder's same lines ran: an rg search of a named file, a read piped into what only picks.
+PIPED = [
+    'rg -n -C 8 "TWO" lines.txt',
+    f"git show {BRANCH}:lines.txt | Select-Object -First 175",
+    f"git show {BRANCH}:lines.txt | head -n 50",
+    f"git show {BRANCH}:lines.txt | Select-String TWO",
+    f"git log {BRANCH} | wc -l",
+    "cat lines.txt | head -n 1",
+    "Get-Content lines.txt | Select-Object -First 1",
+    'rg "one|TWO" lines.txt',
+]
+# ...and their siblings that write, run what they are handed, reach past the folder or into .git.
+PIPED_REFUSED = [
+    "git log | sh",
+    "git log | iex",
+    "git log | Invoke-Expression",
+    "git log | xargs cat",
+    "git log | ForEach-Object { $_ }",
+    "git log | Out-File x.txt",
+    "git log | Set-Content x.txt",
+    "git log | tee x.txt",
+    "git log > x.txt",
+    "git log | head -n 5 > x.txt",
+    "git log | grep -r KEY",
+    "git log | Select-String KEY -Path *",
+    "git log | Select-String KEY lines.txt",
+    "git log | head ../x",
+    "git log; rm x",
+    "git log || rm x",
+    "git log && rm x",
+    "cat lines.txt | sort -o x.txt",
+    "rg -r KEY .env",
+    "rg KEY .",
+    "rg url .git",
+    "rg -uuu url .",
+    "rg x ..",
+    "rg -z x lines.txt",
+    "grep -rn url .",
+    "grep -r url .git",
+    "tree",
+]
+
+
+@pytest.mark.parametrize("line", PIPED)
+def test_a_search_of_a_named_file_and_a_pipe_into_what_only_picks_are_reads(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    assert reviewer_reads(line, repo), line
+
+
+@pytest.mark.parametrize("line", PIPED_REFUSED)
+def test_their_siblings_that_write_run_or_reach_further_are_not(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    assert not reviewer_reads(line, repo), line
+
+
+@pytest.mark.usefixtures("_this_python_first")
+def test_a_reviewer_runs_the_coders_reads_and_the_test_run_checks_ran(make_client, wait_run, repo):
+    # Seen live: a Reviewer's `rg -n -C 8 ... app/index.html`, `git show x:f | Select-Object -First
+    # 175` and the test run_checks ran (`node --test ...`, no approved one set) were refused.
+    secret_in(repo, "ignored")  # (a secret on disk: the shield as every agent's)
+    checks = {"tests": [{"command": TESTS, "folder": "."}]}
+    lines = [*PIPED, TESTS, "grep -rn KEY .", "rg KEY .", "git log | Out-File x.txt"]
+    runs = [call("run_command", {"command": line}, f"p{i}") for i, line in enumerate(lines)]
+    task = f"Review the Coder's work on branch {BRANCH}."
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("run_checks", {"tests": checks["tests"]}, "k1")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": task}, "s")),
+                text("done"),
+            ],
+            "Reviewer": [step(*runs), text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    snap = wait_run(client, cid, run_id, 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    ran = len(PIPED) + 1
+    for i in range(ran):
+        checks_said = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+        assert said[f"p{i}"][1] == "succeeded", (lines[i], said[f"p{i}"], checks_said)
+    assert "TWO-agent" in said["p1"][2] and "checked two" in said[f"p{ran - 1}"][2], said
+    for i in range(ran, len(lines)):
+        assert said[f"p{i}"][1] == "failed", (lines[i], said[f"p{i}"])
+        assert "KEY=1" not in said[f"p{i}"][2]
+    assert not (repo / "x.txt").exists()
+    assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
+
+
 def test_a_reviewer_refused_git_beside_a_secret_reads_the_waiting_branch_where_it_is_told(
     make_client, wait_run, project_dir
 ):

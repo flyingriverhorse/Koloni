@@ -915,12 +915,19 @@ read it, the Reviewer is told the folder that branch's files wait in, which read
 is big enough is its call - no line count is read for it -, and its report and findings come back to
 the Orchestrator. The Reviewer or Security reviewer it opens runs commands as KOLONİ's own does
 (below): one that only reads - `git diff main...koloni/coder-3f2a91`, `git log -p` of an agent's
-branch, `git show HEAD~1`, `git blame`, `git branch -a` ([the reads](permissions.md)); git's reads
-only where git neither tracks a file named as a secret in the project nor holds one in its history (an
-ignored `.env` git never took is no such file; where one is, it is told so - "this repository tracks
-a file named as a secret (.env)", "this repository's history holds …" - and to read the changed
-files with `read_file`) - or your approved test command exactly as set runs unasked; any other is
-refused in words, never a card. It gets no tool that writes a file, and works on no
+branch, `git show HEAD~1`, `git blame`, `git branch -a` ([the reads](permissions.md)), an `rg` search of
+named files (`rg -n -C 8 "form" app/index.html` - not of a folder, whose reach an ignore file can widen to
+`.git`), and such a read piped into what only picks from its text (`git show koloni/coder-3f2a91:app.py |
+Select-Object -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`; never a stage that writes,
+runs what it is handed or opens a file - `| sh`, `| iex`, `| xargs`, `| ForEach-Object { … }`, `| Out-File`,
+`| tee`, a redirection); git's reads only where git neither tracks a file named as a secret in the project
+nor holds one in its history (an ignored `.env` git never took is no such file; where one is, it is told
+so - "this repository tracks a file named as a secret (.env)", "this repository's history holds …", "a
+commit git still keeps in its reflog holds …" (`git reflog` shows it) - and where the files it wants
+are: "koloni/coder-3f2a91's files are in its worktree: read them with read_file under
+.koloni/worktrees/…/tree/." for a branch whose work waits, else the project's files) - or a test
+command of the project's, to the letter: your approved one, or one the Orchestrator named that
+`run_checks` ran in this chat, runs unasked; any other is refused in words, never a card. It gets no tool that writes a file, and works on no
 branch of its own, even one the Orchestrator names: it reads an agent's branch with git, and the approved tests
 run on the project as it is checked out, not on that branch - it and the Orchestrator are told so: a
 result says nothing about work not taken in. Its other tools are its role's (asking you, messages, notes), and with **Run commands** it may ask you
@@ -957,9 +964,10 @@ also what does not fit in the diff the Reviewer is shown.
   the project they open - where the work is: in a recipe's turn, the recipe's copy, as KOLONİ's own
   tests there; what their commands write there (a report, a cache, a file a test rewrites) is put back, never taken in - so is what KOLONİ's own test runs write there, one run at a time in a copy. What an agent's own command writes there (a Coder's test run) is that agent's work, and goes in with it. They get read tools only and no MCP server, whatever their role is
   given: they change nothing. They may run two kinds of command, never asked about: one that only
-  reads (`git diff`, `cat a.py`, `ls src`), and the project's approved test command exactly as it
-  is set, in its folder - a part's test command you set on the map, or a CI line you approved with
-  **Run these** (never one the Orchestrator named). Any other (`rm`, `pip install`, the
+  reads (`git diff`, `cat a.py`, `ls src`, the searches and pipes above), and the project's test
+  command exactly as it is set, in its folder - a part's test command you set on the map, a CI line you
+  approved with **Run these**, or one the Orchestrator named that `run_checks` ran in this chat (its card
+  passed, or Full auto's judge let it). Any other (`rm`, `pip install`, the
   test command with an option added) is refused, and they are told which test commands they may
   run; no card is ever opened for a Reviewer's command. One whose model is a CLI that works with
   tools of its own is not opened ("Review not run: …"), as KOLONİ could not hold it to reading.
