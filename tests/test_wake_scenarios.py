@@ -217,7 +217,7 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     import asyncio
 
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import PUSH_NOT_ASKED, words_of_the_turn
+    from app.agent.judge_mixin import PUSH_NOT_ASKED
     from app.agent.push_words import _rows
 
     client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
@@ -226,7 +226,6 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     woken = woken_one(client, cid)
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
-        assert words_of_the_turn(session, woken.id) == []
         assert all("A done" not in str(row) for row in _rows(session, cid))
     lead = Ctx(
         run_id=woken.id, cid=cid, root=".", agent_id="x", role="Orchestrator", tools=(), depth=0
@@ -535,7 +534,6 @@ def test_a_wake_needs_a_turn_whose_agent_outlived_it(client):
 
 
 def test_a_woken_runs_rows_are_never_the_users_words_but_what_the_page_typed(client):
-    from app.agent.judge_mixin import words_of_the_turn
     from app.agent.push_words import _rows
     from tests.test_woken_chain import _chat, _turns
 
@@ -552,8 +550,8 @@ def test_a_woken_runs_rows_are_never_the_users_words_but_what_the_page_typed(cli
             Message(conversation_id=cid, run_id=w, role="user", content="thanks", typed="thanks")
         )
         session.flush()
-        assert words_of_the_turn(session, w) == ["thanks"]
-        assert all("Push it to origin." not in str(row) for row in _rows(session, cid))
+        rows = [str(row) for row in _rows(session, cid)]
+        assert any("thanks" in row for row in rows) and not any("Push it to" in row for row in rows)
 
 
 def test_a_failing_wake_never_loses_the_answers_end(

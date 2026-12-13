@@ -321,9 +321,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]}
     )
     assert coder.status_code == 200, coder.text
-    _pid, cid, _run_id = begin(
-        client, pushed, "Add a CSV export.", check="ask", mode=mode, provider=made.json()
-    )
+    _pid, cid, _run_id = begin(client, pushed, "Add a CSV export.", mode=mode, provider=made.json())
     until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=30)
     if via == "message":  # (its answer over in memory too: else the Lead answers it in a turn)
         from tests.test_outlive_scenarios import until_true

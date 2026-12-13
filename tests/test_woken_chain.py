@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from app.agent import AgentRunner, take_in_gates
 from app.agent.chain import branch_held, busy_runs, chain_of
 from app.agent.ctx import Ctx
-from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED, words_of_the_turn
+from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED
 from app.agent.take_in_texts import MAY_IF_ASKED, MAY_IF_SAID
 from app.agent.words import WHY_NOT
 from app.api.conversations import LEVEL_NAMES, _kept_from_deleting, _users_own_message
@@ -219,7 +219,6 @@ def test_a_woken_answer_gives_no_push_leave(client, monkeypatch):
             Message(conversation_id=cid, run_id=a, role="user", content="Push it to origin.")
         )
         session.commit()
-        assert words_of_the_turn(session, w1) == []  # (no words of its own)
     left = asyncio.run(runner._push_leave(_lead(w1, cid), {}))
     assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), "")
 

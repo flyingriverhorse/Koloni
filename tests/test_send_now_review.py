@@ -11,22 +11,16 @@ import pytest
 
 from app.agent.words import LISTEN, TOLD_UNREAD, WORD_MAYBE_UNREAD
 from tests.conftest import Gate
-from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_claude_resume import chat, fake  # noqa: F401  (fixtures)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_judge_scenarios import begin as judged_begin
-from tests.test_judge_scenarios import carded
 from tests.test_parallel import statuses, until
-from tests.test_said_so import QUOTED, repo  # noqa: F401  (a fixture)
 from tests.test_send_now import now
 from tests.test_send_now_cli import started
 from tests.test_spawn import call, step
 from tests.test_steer_at_work import at_work
-from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -185,33 +179,6 @@ def test_a_step_that_answers_writes_nothing_through_any_tool(make_client, wait_r
     runner._listening.discard(lead.agent_id)
     gate.release()
     wait_run(client, cid, run_id)
-
-
-@needs_git
-def test_a_push_asked_for_by_send_now_is_quoted_and_a_later_word_takes_it_back(
-    make_client, wait_run, repo
-):  # noqa: F811
-    for words, quote in (
-        (["Push it."], "Push it."),
-        (["Push it.", "Wait, no - don't push yet."], None),
-    ):
-        gate = Gate()
-        executor = ScriptedExecutor([Script(["pushed\n"])])
-        client, _ = make_client(
-            [gate.step(step(call("list_dir", {}, "l1"))), cmd("git push"), text("ok")],
-            executor=executor,
-        )
-        _pid, cid, run_id = judged_begin(client, repo, "Fix the typo.", check="ask")
-        gate.wait_partial()
-        for one in words:  # (into its turn while it works: read at its next step)
-            assert now(client, cid, one).json()["run"]["id"] == run_id
-        gate.release()
-        asked = carded(client, cid, run_id, wait_run)
-        assert asked["command"] == "git push"
-        if quote:
-            assert asked["judged"] == {**QUOTED, "quote": quote, "action": "push"}
-        else:
-            assert asked["judged"] is None  # (the newest word that names it decides)
 
 
 def test_a_word_put_in_its_own_turn_keeps_what_it_asked_of_a_spoken_answer(

@@ -76,7 +76,7 @@ def _runs(judging, project_dir, plan, gate, mode, judge):  # noqa: F811
     the judge's model, cid)."""
     steps = [FULL, FULL, FULL] if judge == "room" else [said("fine"), said("fine")]
     client, _lead, model, _executor = judging(plan, steps, [Script([]), Script([])])
-    _pid, cid, _run_id = begin(client, project_dir, "do A", check="ask", mode=mode)
+    _pid, cid, _run_id = begin(client, project_dir, "do A", mode=mode)
     answered(client, cid)
     if judge == "off":  # (Full auto's judge switched off: Full auto as before it)
         off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
@@ -201,7 +201,7 @@ def test_n4_claude_codes_own_shell_is_judged_at_full_auto_and_asked_below(
         default_steps=[said("fine")],
     )
     judged_by_local(client, cli)
-    _pid, cid, run_id = begin(client, project_dir, "tidy up", check="ask", provider=cli, mode=mode)
+    _pid, cid, run_id = begin(client, project_dir, "tidy up", provider=cli, mode=mode)
     if mode == "auto_edit":
         status, _output = first_command(client, cid)
         assert status == "proposed"

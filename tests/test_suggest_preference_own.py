@@ -198,9 +198,7 @@ def test_a_line_added_alone_does_not_count_where_koloni_decides(make_client, wai
     with client.app.state.session_factory() as session:
         assert preference_words.confirmed(session) == "Answer briefly."  # (typed in the box)
         loosens = JudgeMixin._users_said(session, cid, None, gate=True)[0]
-        refuses = JudgeMixin._users_words(session, cid, None)
     assert said not in "\n".join(loosens["preferences"]) and loosens["preferences"]
-    assert said in "\n".join(refuses["preferences"])  # (the words check reads every line)
     assert memory(client, pid)["preferences"] == f"{said}\nAnswer briefly."  # (still a wish)
 
 

@@ -16,7 +16,6 @@ from tests.test_judge_scenarios import (  # noqa: F401
     begin,
     carded,
     judging,
-    old_choice,
     verdict_line,
 )
 from tests.test_parallel import until
@@ -75,36 +74,12 @@ def test_an_earlier_messages_sentence_is_no_word_for_a_plans_work(
     assert asked["command"] == line and executor.started == []
 
 
-@pytest.mark.judge
-def test_the_users_typed_request_is_their_word_in_the_plans_work(judging, wait_run, project_dir):
-    """The request they typed asks for the pull request, the plan does not repeat it: the line runs
-    on their sentence, as in a plain chat."""
-    client, _lead, _judge, executor = judging(
-        [
-            text("hi"),
-            text("PLAN: 1. add a CSV export. 2. say done."),
-            cmd("gh pr create --fill"),
-            text("done"),
-        ],
-        [verdict_line("run", PR, why="It asks for it.")],
-        [Script([])],
-    )
-    request = f"Add a CSV export. {PR}"
-    _pid, cid, _none = begin(client, project_dir, "hello")
-    wait_run(client, cid, _none)
-    work = approve(client, planned(client, cid, request))
-    snap = wait_run(client, cid, work)
-    (row,) = [one for one in snap["commands"] if one["command"] == "gh pr create --fill"]
-    assert row["status"] == "exited" and row["judged"]["source"] == "message", row["judged"]
-
-
 # --- the push's second key at Full auto: the day's question --------------------------------------
 
 
 def plan_first_chat(measured, lead, judged, pushed):  # noqa: F811
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
-    old_choice(client, pid, "ask")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     setting = {"permission_mode": "full_auto", "lead_hands_code": False}
     assert client.patch(f"/api/conversations/{cid}", json=setting, headers=OWN).status_code == 200

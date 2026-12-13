@@ -16,7 +16,10 @@ from app.db.settings_models import app_settings
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipes
 from tests.keyed import OWN
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
 from tests.test_decisions import chat
+from tests.test_judge_scenarios import RULE, begin, carded, judging  # noqa: F401  (a fixture)
 
 # Check by kind of work as 0.1.13 saved it: the three kinds and the test ask switched.
 OLD_KINDS = {"slides": False, "diagram": True, "data": False, "ui": True, "test": True}
@@ -173,6 +176,40 @@ def test_old_settings_with_stronger_model_load(was, client):
     assert shown.status_code == 200 and "stronger_model" not in shown.json(), shown.text
     done = client.patch("/api/settings", json={"fix_rounds": 2}, headers=OWN)
     assert done.status_code == 200, done.text
+
+
+# 0.2.0: Check what I said first is gone - its old choice "judge" and its box under the judge stay
+# columns, never read (as `stronger_model`).
+@pytest.mark.parametrize(
+    ("check", "words", "judge"),
+    [("judge", True, True), ("judge", True, False), ("ask", True, True), ("ask", False, False)],
+)
+def test_old_settings_of_the_words_check_load(check, words, judge, client):
+    with client.app.state.session_factory() as session:
+        own = app_settings(session)
+        own.full_auto_check, own.judge_words, own.full_auto_judge = check, words, judge
+        session.commit()
+    shown = client.get("/api/settings")
+    assert shown.status_code == 200, shown.text
+    assert not {"full_auto_check", "judge_words"} & set(shown.json()), shown.text
+    assert shown.json()["full_auto_judge"] is judge
+    done = client.patch("/api/settings", json={"fix_rounds": 2}, headers=OWN)
+    assert done.status_code == 200, done.text
+
+
+@pytest.mark.no_po
+def test_with_the_old_box_on_and_the_judge_off_a_delete_a_saved_line_names_is_a_card(
+    judging, wait_run, project_dir
+):
+    # (before, the box did nothing with the judge off: the same card, and no model is asked)
+    client, _lead, judge, executor = judging([cmd("rm -rf build"), text("done")], [], [])
+    with client.app.state.session_factory() as session:
+        own = app_settings(session)
+        own.full_auto_check, own.judge_words, own.full_auto_judge = "judge", True, False
+        session.commit()
+    _pid, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)
+    asked = carded(client, cid, run_id, wait_run)
+    assert asked["judged"] is None and executor.started == [] and judge.calls == [], asked
 
 
 def test_an_old_checked_row_with_a_ladder_reason_reads(client, tmp_path):
