@@ -31,6 +31,13 @@ Claude Code or Codex provider a Fast model on the Models page if its default is 
 ([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
 want it. It asks as a GET does.
 
+**Plan first with /candidates has no pick card any more.** The card that showed the candidates' plans as
+tabs, with the Judge's scores, is gone. The candidates still each write a plan, changing nothing; the
+Orchestrator tells you the plans and ends with the one it takes, saying whose and why, and that plan
+waits for your **Approve** on the ordinary plan card. To take another one, say so in the chat ("use the
+second one"). A plans' card left waiting in an older chat can no longer be answered: send the message
+again.
+
 ### 0.1.14
 
 **Chats from before 0.1.14 may show cards that no longer work.** KOLONİ changes shape in this version

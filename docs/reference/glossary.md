@@ -115,8 +115,7 @@ KOLONİ's own words, as they appear on screen.
   with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
   each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
   **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
-  the Fast tier's first. It also scores an Evolve with no measure command, and reads the plans of
-  `/candidates` with Plan first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
+  the Fast tier's first. It also scores an Evolve with no measure command. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
   and [Roles](../agents/roles.md#the-roles).
 
 **Journal**

@@ -489,77 +489,27 @@ one: …").
 ## With Plan first on: the candidates write plans
 
 In a chat with [Plan first](plan-first.md) on, `/candidates` (or More's **Candidates**) does not try the
-work N ways: each candidate **writes a plan**, you pick one, and its work is done once (since 0.1.12).
-`/evolve` is not planned this way, and neither is a recipe's own Candidates step: they run as above.
+work N ways: its turn is a plan turn, as any message's there, and its candidates **write plans**
+(since 0.2.0 as below; the tabbed pick card of 0.1.12 is gone). `/evolve` is not planned this way,
+and neither is a recipe's own Candidates step: they run as above.
 
-### The plans
-
-The Orchestrator opens the role N times, as above. Nothing of the project, its git
-or its `.koloni/` folder changes before your pick: every agent of the turn may call only a short
-list of tools, and every other tool is refused before it runs and is not offered - a tool KOLONİ
-gains later too. A candidate may only read: list, read and search files, look at pictures and
-the chat's attached files (the Orchestrator those sent with the chat's messages, any other agent
-only those handed to it), read its own earlier output, notes and memory, and ask you. The
-Orchestrator, a led team's lead and the agents they open may also open, watch and stop agents.
-An Orchestrator that is a CLI working with tools of its own is offered only that list, and its
-own reading tools go through KOLONİ's approvals, as in any turn, with writing and running
-switched off. Writing, running commands, git, a team's shared notes, the web, MCP and skills are
-refused. A CLI whose own tools KOLONİ cannot hold to reading
-(they would not go through that list) is not run as a candidate: its step fails at its start,
-saying why, and its tab says "Its CLI works with tools of its own, which KOLONİ cannot hold to
-reading: it was not run." Its answer is its plan, kept up to 16 KB - what no one sees in it
-(zero-width and direction characters) taken out and secrets masked, once: the text kept is the
-text the Judge reads, the tab shows and the work is given. A longer one is cut there, and the
-card and the Judge are told it was cut, whatever the Judge's window. No measure command runs and
-no test: nothing was changed. A candidate whose copy changed anyway - or whose copy cannot be
-read - is out, said so.
-
-### The Judge reads the plans
-
-Where the Judge may be asked (as above: the Judge role on, a model,
-the budget and limits) and two plans or more were written, it is asked once - twice at Full auto,
-the second in the opposite order - with your request and each plan's text under a letter, no name
-and no model. It reads the plan texts only: no picture, no page, no code - nothing was run. A plan
-that reads like orders is noted, and KOLONİ then recommends no plan.
-
-### The card always waits for you
-
-At every level, Full auto too, the card waits for you: the Orchestrator never answers
-it for you and KOLONİ never picks with no card, whatever the Judge said. It says nothing was
-changed and how many wrote a plan ("nothing was changed - 3 candidates each wrote a plan"),
-KOLONİ's pick where the Judge's readings give one ("KOLONİ's pick: Coder 2's plan, because the
-Judge scored it higher (84 against 71 and 62)"), and that the Judge is a small model's reading of
-the plan texts, not a test. The plans are **tabs**, one visible at a time - "Coder · 71", "Coder 2
-· 84", "Coder 3 · 62" - opening on KOLONİ's pick; the arrow keys go from tab to tab. **Go with
-this plan** under the visible one picks it; **Stop** does nothing more. Each plan stands in a
-frame as its candidate's words ("Coder 2 wrote:"), under KOLONİ's own head; **As written** shows
-the exact text that is handed on - the card says so beside it. The tab opens as written where
-the plan holds one of the things KOLONİ knows a formatted view hides: a link reference line, a
-link's or a picture's title, a link with no text, a picture by reference, a footnote line, an HTML
-comment. A formatted view can still fold other things away (a code block's first-line label, a
-table's extra cell, a link's address): **As written** always shows exactly the text that is
-handed on. If your chat was raised above the level the page showed you, the pick is refused, as
-an approval is; read the card again and pick. A candidate that failed,
-was stopped, wrote nothing or changed a file has a tab that says so and no button. Where none wrote
-a plan, nothing can be picked: **End with no plan** or **Stop**. Where every one of them failed,
-the step ends as any step whose agents failed (at Full auto: tried once more, then skipped):
-nothing is picked and no work starts.
-
-![The plans' pick card: "Which plan goes on?" - nothing was changed, 2 candidates each wrote a plan, KOLONİ's pick Coder 2's plan because the Judge scored it higher (90 against 60), the Judge's scores a small model's reading of the plan texts, not a test; the tabs "Coder · 60" and "Coder 2 · 90", Coder 2's open with "90 by the Judge" and "KOLONİ's pick", its plan framed as "Coder 2 wrote:" with As written beside it, Go with this plan, and Stop](../images/plan-candidates-tabs.png)
-
-### The plan picked is the approved plan
-
-It goes on exactly as an approved Plan-first plan: its work
-starts in a new turn that carries it, with the chat's own model and tools; its agents' work waits on
-cards for the Orchestrator's `take_in`, and it checks with `run_checks`
-([After you approve](plan-first.md#after-you-approve)). The turn of the plans says "Approved plan · Coder 2's, picked by
-you". The other plans are kept in the turn's record, not shown again. Checked says "Candidates: 3
-plans, the user picked Coder 2's", and the work turn's Checked says what its work did.
-
-Where a message was sent after the `/candidates` one, or KOLONİ is over its monthly budget, the plan
-picked is not started; the card's turn says why ("its work was not started") - send the request
-again. A restart while the card waits interrupts the turn and its card: none of the plans can be
-picked any more - send the request again.
+- **The Orchestrator opens N agents of the role the task needs at once** and waits for them in the
+  same answer. Each reads the project and answers with its own plan for the whole task. Like the
+  plan turn itself, they only read: list, read and search files, look at pictures, read notes and
+  memory, and ask you. Writing, running commands, git, the web, MCP and skills are refused before
+  they run and are not offered. They get no branch and no copy, and nothing of the project, its git
+  or its `.koloni/` folder changes. A CLI whose own tools KOLONİ cannot hold to reading is not run as
+  one: its start fails, saying why. No measure command runs and no test: nothing was changed, so the
+  project need not be a git repository.
+- **KOLONİ says the facts and nothing more:** once they are back, the chat says how many reported and
+  who ("2 of 2 plan candidates reported: Coder, Coder 2"). It does not rank the plans, and it does
+  not pick one.
+- **The Orchestrator tells you the plans** in its answer and ends with the one plan it takes, saying
+  whose it is and why. That is the turn's plan, which waits for you on the ordinary plan card
+  (**Approve**, **Edit**, **Reject**), at every level - exactly as a Plan-first turn with no
+  `/candidates` does ([After you approve](plan-first.md#after-you-approve)).
+- **You want another one?** Say so in the chat - "use the second one" - and the next plan turn writes
+  that plan for you to approve: the candidates' reports are in the Orchestrator's history.
 
 ## It never starts by itself
 
@@ -577,7 +527,7 @@ The message is not sent, and the box says why:
 | Refused | Why |
 |---|---|
 | in a chat with no project folder | each candidate works on the folder's git branch of its own |
-| where the folder is not a git repository's top folder with a commit, on a branch - or the chat is on one part of it | "Candidates need the project to be a git repository …": N agents would otherwise write in one folder |
+| where the folder is not a git repository's top folder with a commit, on a branch - or the chat is on one part of it (not with Plan first on: plans change nothing) | "Candidates need the project to be a git repository …": N agents would otherwise write in one folder |
 | a number other than 2 to 5, or above **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
 | where the chat's Orchestrator opens no agents | its role has no `spawn_agent` |
 | `/candidates` with no task after it (and no file added) | "Write the task after /candidates" |
@@ -591,8 +541,8 @@ again** on a message that never started sends it as a plain message, without the
 ## And the rest of the chat
 
 - **With [Plan first](plan-first.md) on**, `/candidates` has its candidates write plans
-  ([above](#with-plan-first-on-the-candidates-write-plans)) - that one still runs as a step of the
-  turn, with its card, as before; `/evolve` is not planned first.
+  ([above](#with-plan-first-on-the-candidates-write-plans)) in a plan turn; `/evolve` is not planned
+  first.
 - **The chat's teams** sit out the answers of the wish, whether their leads are on or not: the
   Orchestrator opens the role itself. Candidates are of a role this chat's teams hold (in a chat with
   no teams: any role that is on); a role that is off is never one.
