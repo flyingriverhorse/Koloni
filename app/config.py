@@ -22,7 +22,7 @@ class Settings:
     """The settings of one start of the server, as `load_settings` reads them.
     Frozen: none changes while the server runs. `allowed_origins` are the app's own addresses
     on `port` (`127.0.0.1` and `localhost`), and Vite's dev page on 5173 too where KOLONI_DEV=1.
-    Among the fields with a default are the flags tests turn off (`detect_cli`, `clock`,
+    Among the fields with a default are the flags tests turn off (`detect_cli`,
     `catalogue_refresh`) and the stand-ins tests give (`page_key`, `local_server`,
     `nvidia_smi`)."""
 
@@ -45,9 +45,6 @@ class Settings:
     host: str = "127.0.0.1"
     # Offer the CLIs found on PATH (all but Copilot) as providers on the first start.
     detect_cli: bool = True
-    # Look at the clock by itself, every few seconds: the nights while the user is away
-    # go on. Off in tests, which hand the clock the time.
-    clock: bool = True
     # At the start, download the catalogue again where it is older than a week, unless the
     # user turned that off (`models_dev.refresh`). Off in tests: they reach no network.
     catalogue_refresh: bool = True
@@ -139,9 +136,6 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
         guide_site=root / "runtime" / "site",
         host=env.get("KOLONI_HOST") or "127.0.0.1",
         detect_cli=(env.get("KOLONI_DETECT_CLI") or "1") != "0",
-        # shortcut: KOLONI_TRIGGER_CLOCK, the clock's name while it ran triggers, is read too for
-        # one release, so a .env that sets it keeps working; drop it in the release after.
-        clock=(env.get("KOLONI_CLOCK") or env.get("KOLONI_TRIGGER_CLOCK") or "1") != "0",
         catalogue_refresh=(env.get("KOLONI_CATALOGUE_REFRESH") or "1") != "0",
         search_seconds=_seconds(env.get("KOLONI_SEARCH_SECONDS"), 20.0),
         page_key=page_key,

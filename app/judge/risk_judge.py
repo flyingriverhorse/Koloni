@@ -4,8 +4,7 @@ unasked, "risky" is put on a card (Ask me, the default; an Away job parks it), o
 its agent goes on where the user chose Refuse and go on. This is its pure part: the prompt
 (`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
 (`ordinary`), what is risky before it is asked (`risky_unasked`), what an agent is told of a
-refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn or a ☾ Away
-job's (`judges`).
+refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn (`judges`).
 The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
 import json
@@ -437,11 +436,9 @@ _SCRIPT_ENDS = (".ps1", ".cmd", ".bat", ".sh", ".py")
 _LONE_AMP = re.compile(r"(?<!&)&(?!&)")
 
 
-def judges(command: str, shell: str | None = None, unattended: bool = False) -> bool:
+def judges(command: str, shell: str | None = None) -> bool:
     """Whether the judge decides a harmful line in place of the list's card (`commands.harms` of a
-    watched Full auto turn: no instruction file alone; `unattended`, a job's at night as the night
-    reads harm: nothing of it a file that steers or permits an agent, `standing_asked`'s
-    `instructions`). The line must be plain (`_PLAIN`; `\\` too
+    watched Full auto turn: no instruction file alone). The line must be plain (`_PLAIN`; `\\` too
     in KOLONİ's own PowerShell, `shell`), with nothing encoded in it (`_ENCODED`) and no short name
     (`ENV~1` is `.env`). Past the one `cd <a word in the folder>` run_command's folder starts it
     with (`with_cwd`), no lone `&` (`_LONE_AMP`), it must be one part alone (`cd; rm -rf x` and
@@ -472,7 +469,7 @@ def judges(command: str, shell: str | None = None, unattended: bool = False) -> 
         len(parts) == 1
         and all(map(_judged_part, parts))
         and not _SCRATCH.search(_as_read(command))  # (as the shell joins it: `t""mp`)
-        and not any(_asked_anyway(line, unattended, judged=True) for line in _readings(command))
+        and not any(_asked_anyway(line, False, judged=True) for line in _readings(command))
     )
 
 

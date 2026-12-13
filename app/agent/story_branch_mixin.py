@@ -39,18 +39,6 @@ BRANCH_STAYS = (
 )
 
 
-def branch_there(root: str, branch: str) -> bool:
-    """Whether the project's git still has the branch (`refs/heads/<branch>`). Where git cannot
-    be asked, it counts as there: nothing is taken for gone on a guess."""
-    try:
-        exe, _folder = git.repository(Path(root))
-        return (
-            git._in(Path(root), exe, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] == 0
-        )
-    except (git.Refused, OSError):
-        return True
-
-
 class StoryBranchMixin:
     """A branch kept, or dropped, in `AgentRunner`."""
 
@@ -120,8 +108,7 @@ class StoryBranchMixin:
         user turned it down, or took all of it in and no go-on is on record to open it again
         (`tip`), or squash-merged it (`_merge_waiting`: "merged" - unless the user kept it,
         `_keep_branch`); else only where git finds it merged. Where git will not, the branch
-        stays, as unmerged work does. A night's job's branch that went is marked on its record,
-        for its morning row (`away_branch.row`)."""
+        stays, as unmerged work does."""
         if on_branch is None:
             return
         # (Deleted only at the commit its card shows - "shown", in one step: a commit made since
@@ -146,11 +133,6 @@ class StoryBranchMixin:
             return
         if not shown and on_branch["branch"] not in self._keep_branches:
             self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
-            return
-        with self._factory() as session:
-            record = session.get_one(Agent, ctx.agent_id).copy or {}
-        if isinstance(away := record.get("away"), dict):
-            self._set_agent(ctx.cid, ctx.agent_id, copy={**record, "away": {**away, "gone": True}})
 
     async def _secret_branch_gone(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict | None = None

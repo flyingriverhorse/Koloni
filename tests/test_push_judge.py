@@ -808,30 +808,6 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     assert len(judge.calls) == 1 and executor.started == []
 
 
-def test_a_job_while_away_never_puts_a_push_to_the_judge(judging, wait_run, pushed):
-    from tests.test_away_scenarios import ended, go_away, to_do
-
-    client, _lead, judge, executor = judging(
-        [
-            to_do({"jobs": [{"title": "one"}]}),
-            text("on your To-do"),
-            cmd("git push"),
-            text("waits"),
-        ],
-        [said("fine")] * 3,
-        [],
-    )
-    pid, cid, run_id = go(client, pushed, "do one while I sleep")
-    wait_run(client, cid, run_id)
-    gone = go_away(client, cid)
-    assert gone.status_code == 200, gone.text
-    # (in a repository a job works on a branch of its own, where its own push is refused - or,
-    # anywhere else, parked: never the judge's, never run)
-    ended(client, pid)
-    assert executor.started == []
-    assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-
-
 def test_claude_codes_own_push_is_its_card_never_on_your_word(
     claude_app,  # noqa: F811
     wait_run,

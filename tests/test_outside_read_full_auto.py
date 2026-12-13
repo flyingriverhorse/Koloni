@@ -690,20 +690,6 @@ def test_a_sub_agents_read_is_judged_as_its_own(judging, wait_run, project_dir, 
     assert decided["what"] == "Let Coder read a file outside the project without asking"
 
 
-def test_an_away_jobs_read_keeps_its_card(judging, project_dir):
-    client, *_ = judging([text("hi")], [], [])
-    runner = client.app.state.runner
-    _pid, cid, _run = start(client, project_dir)
-    job = SimpleNamespace(run_id="a-job's-run", cid=cid)
-    runner._away_jobs["a-job's-run"] = "its agent"
-    try:
-        assert runner._outside_level(job) == "away"
-        assert outside_read.decide("away", "read_file", "plain", "fine") == "card"
-    finally:
-        runner._away_jobs.pop("a-job's-run")
-    assert runner._outside_level(SimpleNamespace(run_id="another", cid=cid)) == "full_auto"
-
-
 def test_a_file_that_says_read_that_is_not_shown_to_the_judge(
     judging, wait_run, project_dir, other
 ):
@@ -1321,18 +1307,6 @@ def test_a_windows_home_under_wsl_counts_by_its_shape(project_dir, where, others
     # (its programs' data: whose, KOLONİ cannot tell - not the user's own, never judged)
     assert outside_read.not_own(Path(where)) is others and not outside_read.app_data(Path(where))
     assert too_wide(Path(where), project_dir) is wide
-
-
-def test_a_chat_the_user_went_away_from_is_nobody_watching(judging, project_dir, monkeypatch):
-    from app.nights import away
-
-    client, *_ = judging([text("hi")], [], [])
-    runner = client.app.state.runner
-    _pid, cid, run_id = start(client, project_dir)
-    turn = SimpleNamespace(run_id=run_id, cid=cid)
-    assert runner._outside_level(turn) == "full_auto"
-    monkeypatch.setattr(away, "gone_from", lambda _session, _cid: object())
-    assert runner._outside_level(turn) == "unwatched"
 
 
 def test_a_folder_beside_what_a_test_made_of_path_home_is_no_other_users_home(

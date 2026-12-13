@@ -35,14 +35,10 @@ from app.workspace import (
     sha256_text,
     write_bytes,
 )
-from app.workspace.copy_git import _NO_PUSH as _NO_PUSH
 from app.workspace.copy_git import NO_HOOKS as NO_HOOKS
-from app.workspace.copy_git import NO_PUSH as NO_PUSH
-from app.workspace.copy_git import _tree_key as _tree_key
 from app.workspace.copy_git import ceiling as ceiling
 from app.workspace.copy_git import exclude
 from app.workspace.copy_git import git_env as git_env
-from app.workspace.copy_git import no_push as no_push
 
 # More than this is not copied: the agent works in the project, as before.
 MAX_FILES = 20_000

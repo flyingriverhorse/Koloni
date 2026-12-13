@@ -256,16 +256,12 @@ class NativeMixin:
         Copilot's is also given `asks`: whether it is asked about before it opens, judged as its
         task comes (`_inside_asks`, `OwnAgents.gate`).
         An empty dict where spawn_agent is not among the tools offered, where a spawn_agent of this
-        agent's would be asked about every time, or could not go a level deeper, nor in a job done
-        while the user is away (whose cost nothing here would hold).
+        agent's would be asked about every time, or could not go a level deeper.
         shortcut: of two roles offered by one name (`inside_name`) only the first is; the other is
         opened as an agent of KOLONİ's only.
         shortcut: its sub-agents count toward no limit of the turn's (`spawn_max_agents`, a role's
         steps and tokens): they are this agent's turn; count them if that is seen to matter."""
-        if (
-            "spawn_agent" not in {tool["function"]["name"] for tool in offered}
-            or ctx.run_id in self._away_jobs
-        ):
+        if "spawn_agent" not in {tool["function"]["name"] for tool in offered}:
             return {}
         given: dict[str, dict] = {}
         with self._factory() as session:

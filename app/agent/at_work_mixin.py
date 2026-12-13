@@ -71,7 +71,6 @@ from app.judge import injection
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.llm.model_client import OwnStop, ToolCallRequest
-from app.nights import away
 from app.shapes.serialize import message_out, run_out
 from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
@@ -213,8 +212,8 @@ class AtWorkMixin:
         """Whether this run_command runs in the background (`_command_later`): asked with
         `background` and without `keep_running`, by the Orchestrator of an API model at its own
         work (`_background_offered`), where command_output and stop_command are its
-        (`_serving_not`: its role has run_command and is not read-only, not in a night's job, not
-        in an answer). Else it runs as any command does, whatever it asked."""
+        (`_serving_not`: its role has run_command and is not read-only, not in an answer). Else it
+        runs as any command does, whatever it asked."""
         return (
             request.name == "run_command"
             and args.get("background") is True
@@ -680,8 +679,6 @@ class AtWorkMixin:
             why = (
                 WHY_ENDING
                 if task is None or task.done() or run.id in self._door_shut
-                else WHY_NOT.format(what="a job while you were away")
-                if away.job_turn(session, run)
                 else WHY_NOT.format(what="a To-do task's turn")
                 if run.task_id
                 else WHY_NOT.format(what="a plan turn")

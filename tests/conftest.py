@@ -225,8 +225,6 @@ LEAD_WRITES = {
     "test_memory",
     # Codex's own writes as its Lead, from before a Lead that hands code on was refused them
     "test_codex_app_server_scenarios",
-    "test_away_scenarios",  # a job's Lead writing in its own copy (slice 106)
-    "test_away_rules_scenarios",  # the same, held to what a night allows (slice 106)
 }
 
 
@@ -385,7 +383,6 @@ TAKE_IN_EVERY = (
     "test_recipe_run_scenarios",
     "test_recipes_scenarios",
     "test_ready_after_checks_scenarios",
-    "test_away_branch_scenarios",
     "test_backlog_auto",
     "test_backlog_scenarios",
     "test_story_branch",
@@ -543,7 +540,6 @@ def settings_env(tmp_path: Path) -> dict[str, str]:
         "KOLONI_MCP_HOME": str(tmp_path / "mcp-home"),  # never the user's own (97)
         "KOLONI_MODEL_BASE_URL": "http://127.0.0.1:9/v1",
         "KOLONI_DETECT_CLI": "0",  # what is installed on this machine is not the test's business
-        "KOLONI_CLOCK": "0",  # a test hands the scheduler its time: tick(now)
         "KOLONI_CATALOGUE_REFRESH": "0",  # no download at the start
         # Never this machine's llama-server or graphics card (slice 64): a test gives its own.
         "KOLONI_LOCAL_SERVER": str(tmp_path / "no-llama-server.exe"),

@@ -354,24 +354,6 @@ def test_the_users_stop_and_kolonis_own_do_not_cross(quiet, wait_run):
     assert (found["status"], found["error"]) == ("cancelled", "stopped by the user"), found
 
 
-def test_an_unwatched_sub_agents_clock_is_the_apps_minutes(client):
-    client.headers.update(OWN)
-    assert client.put("/api/unattended", json={"stuck_minutes": 45}).status_code == 200
-    runner = client.app.state.runner
-    clock = runner.call_later = HeldClock(agents=True)
-    night = SimpleNamespace(
-        agent_id="a1", run_id="r1", depth=1, answering=False, discussion=None, model=None
-    )
-    runner._away_jobs["r1"] = "lead"  # (a night's job: nobody is there to watch it)
-    runner._agent_moved(night, arm=True)
-    runner._away_jobs.pop("r1")
-    runner._agent_moved(SimpleNamespace(**{**vars(night), "agent_id": "a2"}), arm=True)
-    assert [t.delay for t in clock.set] == [45 * 60.0, 10 * 60.0]
-    for one in ("a1", "a2"):
-        runner._agent_clock_off(one)
-    assert runner._agent_clocks == {} and all(t.cancelled for t in clock.set)
-
-
 def test_a_cli_working_with_its_own_tools_has_no_clock_of_its_own(client):
     # (KOLONİ does not see its own reads: it is stopped only where it calls a tool of KOLONİ's)
     runner = client.app.state.runner

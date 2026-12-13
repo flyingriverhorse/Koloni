@@ -93,7 +93,7 @@ from app.api import git as source_control
 from app.api import settings as settings_api  # (`settings` is create_app's)
 from app.api.deps import carries_key, require_own_origin
 from app.config import Settings, load_settings
-from app.db.models import Agent, Flag, McpServer, Project, Provider, now
+from app.db.models import Agent, Flag, McpServer, Project, Provider
 from app.db.session import (
     back_up_daily,
     make_engine,
@@ -111,8 +111,6 @@ from app.llm.model_client import ModelClient
 from app.llm.model_native import sweep_codex_threads, sweep_copilot_homes
 from app.llm.providers import Providers, search_apis, search_clients, seed_providers
 from app.memory import earlier
-from app.nights.away import send as send_night
-from app.nights.clock import Clock
 from app.shell import secret_set
 from app.teams.roles import seed_builtin_roles
 from app.toolbox import web
@@ -383,20 +381,10 @@ def create_app(
             await kill_containers(stale_containers)
         # Again here: by now the server has set its logging up, whatever it did to it.
         hide_page_keys()
-        clock = app.state.clock
-        clock.attach(asyncio.get_running_loop())
-        for note in closed_nights:
-            send_night(note)
         # MCP servers' start folders a KOLONİ that did not end well left: off the loop,
         # and before any server of this one's starts.
         await asyncio.to_thread(mcp_client.sweep, settings.mcp_home)
 
-        ticking = None
-        if settings.clock:
-            # Looked at once as the app comes up; from here on every few seconds.
-            with contextlib.suppress(Exception):
-                await clock.look(now())
-            ticking = asyncio.create_task(clock.run_forever(), name="clock")
         # The turns that are over and not in the index of what was said: indexed beside
         # everything else, so that neither the start nor a request waits for them.
         indexing = asyncio.create_task(earlier.index_what_is_there(factory), name="earlier")
@@ -422,13 +410,9 @@ def create_app(
             if refreshing is not None:
                 refreshing.cancel()
                 await asyncio.gather(refreshing, return_exceptions=True)
-            if ticking is not None:
-                ticking.cancel()
-                await asyncio.gather(ticking, return_exceptions=True)
             await app.state.runner.shutdown()
             # The model server the user started here ends with KOLONİ: none is left on the card.
             await app.state.local_server.stop()
-            clock.attach(None)
 
     hide_page_keys()
     # A restore the user staged replaces the data before anything opens it.
@@ -440,10 +424,8 @@ def create_app(
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
     factory.configure(info={"runtime_root": settings.runtime_root, "looked_down": {}})
     stale_containers = running_docker_commands(factory)
-    # (A night a restart ended says so in its chat; its one notification goes once the loop runs.)
-    closed_nights: list = []
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
-    recover_interrupted(factory, closed_nights)
+    recover_interrupted(factory)
     # No turn outlives the process: a working copy that is still there is deleted -
     # unless it holds changes that never reached the project. (Each project's own
     # `.koloni/` is looked in too - its worktrees, and its copies where it has no git.)
@@ -519,7 +501,6 @@ def create_app(
     # one wrote (`approve_plan`), by their chat's id: its level is not raised while one is open.
     app.state.from_no_page = {}
     app.state.runner = AgentRunner(settings, factory, app.state.bus, app.state.providers, executors)
-    app.state.clock = Clock(factory, app.state.bus, app.state.runner)
     app.state.local_server = LocalServer(
         settings.runtime_root, settings.local_server, settings.nvidia_smi
     )

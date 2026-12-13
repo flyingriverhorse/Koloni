@@ -813,7 +813,7 @@ class SpawnMixin:
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         if not copy.branch:
-            if child.agent_id not in self._candidates and child.run_id not in self._away_jobs:
+            if child.agent_id not in self._candidates:
                 try:
                     await self._keep_stopped(child.agent_id, copy)
                 except Exception as exc:  # (not thrown away for that: kept whole, unread)

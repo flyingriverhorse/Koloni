@@ -748,10 +748,6 @@ def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unaske
 
     assert allowed() is True and allowed("auto_edit") is True
     assert allowed("ask") is False
-    # Not a job while the user is away (a To-do task's turn is its chat's, 0.1.8).
-    runner._away_jobs["r"] = "a"
-    assert allowed() is False
-    del runner._away_jobs["r"]
     set_settings(client, disposable_deletes=False)
     assert allowed() is False
 

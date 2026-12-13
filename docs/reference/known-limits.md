@@ -186,7 +186,7 @@ messages.
   repository's. A submodule's own changes are not taken into a branch.
 - A junction deep inside a new folder is not taken, but git reads through it while the branch is made;
   one that leads to a large folder can make the branch start from your last commit instead.
-- A branch's start from your folder, and a ☾ Away job's commit on its branch, leave a file out by its
+- A branch's start from your folder, and KOLONİ's commit on an agent's branch, leave a file out by its
   name alone: a secret's name (`.env`, `.env.local`, `env.production`, a key file, `credentials.json`,
   `client_secret….json`, `serviceAccountKey.json`, `.secrets`, `secret.txt`, `access_token.txt`), a
   data file named `credentials`, `api_keys` / `api-key` or `token` (`.json`, `.yaml`, `.toml`,
@@ -422,10 +422,7 @@ opened, or the network), or never ends, for being slow or silent - a command at 
 - **In a To-do task's turn**, **Stuck after this many minutes with no progress** does not end the turn while a
   command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits and money › More
   limits) does. With that emptied, nothing but your Stop ends it.
-- **In a job while you're away**, the same: the job's ceiling, or the night's end time, whichever comes first,
-  cuts it. With neither, nothing does. Once you are back (**I'm back**, or a message of yours), neither holds for
-  a job's turn still at work then: only your **Stop** ends it.
-- In a To-do task's turn or a job while you're away, KOLONİ's own tests that wait for another of its test runs
+- In a To-do task's turn, KOLONİ's own tests that wait for another of its test runs
   to free the machine do not count as stuck.
 - **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
 - **KOLONİ's own whole suite that goes on after the answer** runs until it ends, you press **Stop this

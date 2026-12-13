@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.agent.ctx import Ctx
 from app.db.judge_models import JudgeAllowed
-from app.db.models import AllowedCommand, BacklogTask, Command, OwnRequest
+from app.db.models import AllowedCommand, Command, OwnRequest
 from app.judge import risk_judge
 from app.llm.model_native import DECLINED_WHY
 from tests.conftest import TERMINAL, named, scaled
@@ -39,6 +39,13 @@ from tests.test_spawn import call, step
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 JUDGE_ASKED = "should this command run without asking the user, at Full auto?"
+
+
+def call_result(client, cid, call_id):
+    """What the call `call_id` of chat `cid` said back to its agent."""
+    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+    (found,) = [t for t in calls if t["provider_call_id"] == call_id]
+    return found["result"]
 
 
 @pytest.fixture(autouse=True)
@@ -202,8 +209,6 @@ def test_after_three_refusals_in_a_turn_the_agent_is_told_once_to_stop_and_none_
 ):
     # (security review of k-judge-ret: an agent tried variant after variant until one was "fine";
     # 0.1.13: past the limit no card either - the agent is told once to stop, the rest refused)
-    from tests.test_away_park import call_result
-
     lines = [f"python v{n}.py" for n in range(1, 5)]
     client, _lead, judge, executor = judging(
         [
@@ -669,42 +674,6 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
     asked_of = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert asked["danger"] == "KOLONİ's judge: Not asked for." and len(asked_of) == 1
     assert task(client, task_id)["conversation_id"] == cid
-
-
-def test_the_judges_risky_in_a_job_is_parked(judging, wait_run, project_dir):
-    from app.db.away_models import Parked
-    from tests.test_away_scenarios import ended, go_away, to_do
-
-    jobs = {"jobs": [{"title": "one"}, {"title": "two"}]}
-    client, _lead, judge, executor = judging(
-        [
-            to_do(jobs),
-            text("on your To-do"),
-            cmd("python gen.py"),
-            text("one done, gen.py waits"),
-            text("two done"),
-        ],
-        [said("risky", "It mails the logs.")],
-        [],
-    )
-    pid, cid, run_id = go(client, project_dir, "do one and two while I sleep")
-    # (the Orchestrator answers what it may for the user while they are away - never a command's
-    # card: the judge's waits for them)
-    assert client.get("/api/settings").json()["when_away"] == "lead"
-    wait_run(client, cid, run_id)
-    gone = go_away(client, cid)
-    assert gone.status_code == 200, gone.text
-    one, two = ended(client, pid)["jobs"]
-    # (§10: parked for the user, never run; the job went on, and waits for the morning)
-    assert (one["state"], one["why"], two["state"]) == ("waits", "1 parked", "done")
-    assert executor.started == []
-    with client.app.state.session_factory() as session:
-        assert session.get_one(BacklogTask, one["task_id"]).away_state == "waits"
-        (row,) = session.scalars(select(Parked)).all()
-        assert (row.what, row.data["reason"]) == ("python gen.py", "judge")
-        assert row.data["judge"] == "KOLONİ's judge: It mails the logs."
-    # (it read the words of the chat the user went away from)
-    assert "do one and two while I sleep" in judge.calls[0][0]["content"]
 
 
 # --- a CLI's own commands go through the same gate ---------------------------------------------

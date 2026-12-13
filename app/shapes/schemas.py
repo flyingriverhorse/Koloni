@@ -1676,10 +1676,11 @@ class Compaction(BaseModel):
 
 class Unattended(BaseModel):
     """An agent that works on after its answer (0.1.14: nobody may watch it) stops where nothing of
-    its work moved for `stuck_minutes`, and after `turn_hours` (`away.unattended`, the
+    its work moved for `stuck_minutes`, and after `turn_hours` (`limits_mixin.unattended`, the
     `LimitsMixin` clocks): settings of the whole app. Their
-    ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
-    one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling."""
+    ranges are `limits_mixin.STUCK_RANGE` and `CEILING_RANGE`, written again here and in
+    Settings.tsx. Sent one at a time - the one not sent stays as it is; `turn_hours` null is no
+    ceiling."""
 
     model_config = ConfigDict(extra="forbid")
     stuck_minutes: int | None = Field(None, ge=5, le=1440, strict=True)
@@ -3832,13 +3833,11 @@ class HoldStopped(BaseModel):
 
 class HoldOut(BaseModel):
     """Stop everything (`app.api.hold`): whether it holds, since when, how many turns of every
-    chat have not ended, and what a hold holds (the projects' nights while the user is away) -
-    and, while it holds, the turns it stopped."""
+    chat have not ended - and, while it holds, the turns it stopped."""
 
     held: bool
     since: datetime | None
     running: int
-    nights: list[str]
     stopped: list[HoldStopped]
     # Of the turns it stopped, those that have not ended yet.
     stopping: int

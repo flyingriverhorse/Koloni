@@ -28,7 +28,6 @@ from app.llm import model_native
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once
 from app.memory import preference_words
-from app.nights import away
 from app.shapes.serialize import message_out
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run
@@ -515,7 +514,7 @@ def _heard(
     what KOLONİ does (`preference_words.decided`) and why not alone, and whether the line is the
     model's wording (an "all" card at Ask me first). Added alone only where the message is the
     wish (one paragraph - no line break - of at most `LINE_MOST` characters: measured facts) and
-    the user watches the chat (not under Go away).
+    the user watches the chat.
     Where the quote is in no one sentence of theirs (several, another language's wording, words
     not theirs): never added by itself - the model's `line` (else its quote) waits on the card, as
     at Ask me first, or is not kept (not standing); no sentence. ToolError where their sentence is
@@ -528,8 +527,6 @@ def _heard(
     held = (
         preference_words.LONGER
         if "\n" in message.strip() or len(message.strip()) > preference_words.LINE_MOST
-        else preference_words.AWAY
-        if away.gone_from(session, ctx.cid) is not None
         else None
     )
     did, why = preference_words.decided(setting, standing, scope, message, sentence, held)

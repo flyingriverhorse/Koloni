@@ -117,22 +117,6 @@ def test_a_task_proposed_with_add_task_whose_words_read_like_orders_is_marked_as
     assert [(w["rule"], w["where"]) for w in warned] == [("ignore_previous", WHERE)]
 
 
-def test_a_task_the_lead_added_and_the_user_never_saw_says_so_to_its_chat():
-    added = BacklogTask(
-        id="t",
-        title="Parser tests",
-        created_by="agent",
-        po={"chat": "c", "why": "w", "lead": "add", "lead_why": "y"},
-    )
-    assert (
-        "proposed by the Scout and added by the Orchestrator at Full auto, not seen by you"
-        in backlog.first_message(added)
-    )
-    assert "approved by you" in backlog.first_message(
-        BacklogTask(id="u", title="x", created_by="agent")
-    )
-
-
 def test_tasks_naming_different_files_are_not_alike():
     # a file is known by its name, wherever its folder; "e.g." and "read/write" are no files
     for one, other in [

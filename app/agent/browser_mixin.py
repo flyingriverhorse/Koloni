@@ -280,9 +280,9 @@ class BrowserMixin:
             one.posting = time.monotonic() + browser.LOAD_WAIT
 
     def _site_unwatched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether nobody watches this turn as far as sites go: a night's job's, or a backlog
-        task's turn outside its night (☾ Away's Try again: `_todo_turns`)."""
-        return ctx.run_id in self._away_jobs or ctx.run_id in self._todo_turns
+        """Whether nobody watches this turn as far as sites go: a backlog task's turn
+        (`_todo_turns`)."""
+        return ctx.run_id in self._todo_turns
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
         """The sites the project's agents open, each with its Ask first mark, as they stand

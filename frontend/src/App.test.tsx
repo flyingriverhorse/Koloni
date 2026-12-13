@@ -84,7 +84,6 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
       held: false,
       since: null,
       running: 0,
-      nights: [],
       stopped: [],
       stopping: 0,
     },

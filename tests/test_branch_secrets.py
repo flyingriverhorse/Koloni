@@ -12,8 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import git
-from app.agent import PR_NAMED_SECRET, AgentRunner, merge
-from app.agent.away_branch_mixin import NAMED_HELD
+from app.agent import NAMED_HELD, PR_NAMED_SECRET, AgentRunner, merge
 from app.db.models import McpServer
 from app.git.pr_words import origin_name, team_pr_body, titled
 from app.judge import masking
@@ -384,7 +383,6 @@ def test_a_branch_whose_start_is_not_known_is_not_kept_and_no_secret_is_blamed()
 
 # (moved from ☾ Away's push tests in 0.1.14: a task's line and origin's name, as any push says them)
 TITLE = "zz152 A1 push [x](http://evil.example/t) @octocat `tick` <b>b</b>\x1b[31m\u202e"
-TOKEN = "tok-0123456789abcdef-mcp-value"
 
 
 def test_a_task_name_mentions_nobody_in_what_goes_up():
@@ -399,19 +397,6 @@ def test_a_task_name_mentions_nobody_in_what_goes_up():
 def test_a_task_name_holding_two_secrets_that_overlap_goes_up_with_nothing_of_either(secrets):
     # (a turn's first, KOLONİ's after: `copy.every_secret`'s order, not by length)
     assert titled("greet xyzabc12345 now", secrets) == "greet *** now"
-
-
-def test_a_branch_never_takes_its_name_from_a_title_that_holds_a_secret(monkeypatch):
-    # (0.1.10: a task's title that began with a secret put its head into the branch's name - and
-    # the name goes to origin with its push)
-    monkeypatch.setenv("NIGHT_TOKEN", TOKEN)
-    assert git.task_branch(f"{TOKEN} rotate it", "c0ffee00") == "task-c0ff"
-    assert git.task_branch(f"rotate {TOKEN}", "c0ffee00") == "task-c0ff"
-    # (W-1's re-review: in another case, or spelt as a branch's name spells it)
-    assert git.task_branch(f"{TOKEN.upper()} now", "c0ffee00") == "task-c0ff"
-    assert git.task_branch(TOKEN.replace("-", " ") + " now", "c0ffee00") == "task-c0ff"
-    assert git.task_branch("ghp_" + "A1" * 18 + " leaked", "c0ffee00") == "task-c0ff"
-    assert git.task_branch("Rotate the key", "c0ffee00") == "rotate-the-key-c0ff"
 
 
 def test_origin_is_named_github_only_where_a_push_goes_to_github(monkeypatch):  # D2

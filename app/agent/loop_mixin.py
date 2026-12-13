@@ -50,7 +50,6 @@ from app.llm.model_client import (
 from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of
 from app.memory import earlier, knowledge, knows
-from app.nights import away
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
@@ -160,12 +159,6 @@ NOTHING_LEFT = (
     " Nothing of its earlier work is left to summarise: what it was sent - your messages and "
     "its last answer - is more than its model takes, as its own line above says. Send a "
     "shorter message, or use a model with a larger context window."
-)
-
-# A job of a night's run while the user is away (`app.nights.away`): its one copy.
-NO_COPY_FOR_A_JOB = (
-    "the project could not be copied (too big, or a file of it could not be read): a job "
-    "while you're away works only in a copy of its own, and changed nothing"
 )
 
 # Said on an agent's record where its service refused the level it was sent (a 400 naming
@@ -532,11 +525,6 @@ class LoopMixin:
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
             self._still_allowed(ctx)
-            if (
-                self._away_jobs.get(run_id) == ctx.agent_id
-                and await self._working_copy(ctx, ctx.agent_id) is None
-            ):
-                return "failed", NO_COPY_FOR_A_JOB  # (nor a job while the user is away)
             info = await self._model_of(ctx).info()
             self._update_run(run_id, cid, model_id=info.model_id)
             self._set_agent(cid, ctx.agent_id, model_id=info.model_id, model_from=info.model_from)
@@ -547,9 +535,8 @@ class LoopMixin:
             self._interrupt_open_calls(run_id, cid)
             if run_id in self._over and not self._closing:
                 return "failed", self._why_over(run_id)  # stopped for going over its budget
-            # The user pressed Stop, or the server is going down under the run - or its night
-            # stopped (`cut`), with why.
-            return ("interrupted" if self._closing else "cancelled"), self._away_cut.get(run_id)
+            # The user pressed Stop, or the server is going down under the run.
+            return ("interrupted" if self._closing else "cancelled"), None
         except ModelUnavailable as exc:
             why = self._why(ctx, exc)
             if isinstance(exc, ClosedToAgents):  # (switched off - said in the chat too)
@@ -623,7 +610,6 @@ class LoopMixin:
                 if run.status not in TERMINAL:
                     run.status, run.error, run.ended_at = status, error, now()
                     backlog.turn_ended(session, run, status)
-                    away.turn_ended(session, run, status)
                     session.commit()
                 cid, payload = run.conversation_id, run_out(run)
             self.bus.emit(cid, run_id, "run.finished", payload)

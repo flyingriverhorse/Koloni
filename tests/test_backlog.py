@@ -12,14 +12,20 @@ from alembic import command
 from sqlalchemy import select
 
 from app.db import models
-from app.db.models import Agent, BacklogTask, Run
-from app.nights import away
+from app.db.models import BacklogTask, Run
+from app.shapes.serialize import message_out, run_out, topic_out
 from app.teams import handoff
-from app.todo import backlog, stories
+from app.todo import backlog, stories, topics
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
+# What ☾ Away's Try again told the job's chat (until 0.1.14).
+AGAIN = (
+    "KOLONİ: the user asks to try this job again. The work while they were away is over: "
+    "this turn works as any turn of this chat - not in a copy kept for them; what it changes "
+    "goes into the project as this chat's level says, asked where it asks."
+)
 
 
 def setup(client, project_dir, *titles):
@@ -47,19 +53,24 @@ def task_turn(client, cid, task_id) -> str:
         session.commit()
 
     async def again() -> None:
-        # (Try again's route went with ☾ Away in 0.1.14, step 8 S4: its turn, as it started one -
-        # the code S5b deletes with the tests that ride on it)
+        # (Try again's route went with ☾ Away in 0.1.14, S4, and `backlog.say` with its runner in
+        # S5b: its turn, as it started one - a turn of the task's own on KOLONİ's words)
         with state.session_factory() as session:
             task = session.get_one(BacklogTask, task_id)
             task.status, task.away_state, task.away_why = "doing", None, None
-            backlog.say(
-                session,
-                session.get_one(models.Conversation, cid),
-                away.AGAIN,
-                state.runner.bus,
-                state.runner.start,
-                task_id=task.id,
-            )
+            topic, _ = topics.for_message(session, cid, AGAIN)
+            run = Run(conversation_id=cid, topic_id=topic.id, status="running", task_id=task.id)
+            run.started_at = models.now()
+            session.add(run)
+            session.flush()
+            said = models.Message(conversation_id=cid, run_id=run.id, role="user", content=AGAIN)
+            session.add(said)
+            session.commit()
+            bus = state.runner.bus
+            bus.emit(cid, run.id, "run.started", run_out(run))
+            bus.emit(cid, None, "topic.created", topic_out(topic))
+            bus.emit(cid, run.id, "message.created", message_out(said))
+            state.runner.start(run.id)
 
     client.portal.call(again)
     with state.session_factory() as session:
@@ -144,64 +155,11 @@ def test_orchestrator_sets_doing_and_its_chat(client, project_dir):
     assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
 
 
-def test_a_task_marked_doing_holds_no_go_away(client, project_dir):
-    """Go away waits for what is at work (a task's own turn), not for a task's word "doing" - which
-    the Orchestrator sets, and which starts nothing."""
-    pid, (mine,) = setup(client, project_dir, "mine")
-    with client.app.state.session_factory() as session:
-        session.get_one(BacklogTask, mine).status = "doing"
-        session.commit()
-        assert away.busy(session, pid) is None and away.busy(session, pid, waiting=True) is None
-
-
-def test_doing_on_a_nights_job_keeps_its_chat(client, project_dir):
-    """A job of an earlier night keeps its own chat (`away.job_of`): marked doing elsewhere, it is not
-    moved into that chat - an ordinary answer there is no job's turn."""
-    pid, (job,) = setup(client, project_dir, "job")
-    night_task(client, pid, job)
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        backlog.change_task(session, pid, {"task_id": job, "status": "doing"}, chat=cid)
-        session.commit()
-        assert away.job_of(session, cid) is None
-    (row,) = client.get(f"/api/projects/{pid}/backlog").json()
-    assert (row["status"], row["conversation_id"]) == ("doing", None)
-
-
-def test_an_agent_at_work_past_its_answer_holds_no_go_away(client, project_dir):
-    """Away's jobs work in a copy or a worktree of their own: a living agent of the project clashes
-    with none of them, so it holds no Go away - only a task's own turn at work does."""
-    pid, _ = setup(client, project_dir)
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        run = Run(conversation_id=cid, status="completed")
-        session.add(run)
-        session.flush()
-        session.add(Agent(run_id=run.id, role_name="Coder", name="Coder", tools=[], depth=1))
-        session.commit()
-        assert away.busy(session, pid, waiting=True) is None
-
-
 def own_turn(client, cid, task_id, status="running") -> None:
     """A turn of the task's own (`Run.task_id`, as a night's job or its Try again has) in `cid`."""
     with client.app.state.session_factory() as session:
         session.add(Run(conversation_id=cid, status=status, task_id=task_id))
         session.commit()
-
-
-def test_a_task_marked_doing_is_ticked_for_a_night_and_one_at_work_is_not(client, project_dir):
-    """Doing is a label: a task the Orchestrator marked doing - its answer stopped, failed or long
-    over - is still open for ☾ Away; one whose own turn is at work is not."""
-    pid, (marked, working) = setup(client, project_dir, "marked", "working")
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    own_turn(client, cid, working)
-    with client.app.state.session_factory() as session:
-        for one in (marked, working):
-            backlog.change_task(session, pid, {"task_id": one, "status": "doing"}, chat=cid)
-        session.commit()
-        assert [t.id for t in away._picked(session, pid, [marked])] == [marked]
-        with pytest.raises(away.Refused, match="started"):
-            away._picked(session, pid, [working])
 
 
 def test_a_story_runs_while_a_task_of_its_own_turn_works_not_by_the_label(client, project_dir):
@@ -393,9 +351,6 @@ def test_work_opens_no_folder_a_task_names_and_says_who_wrote_it(
     cid = run_todo(client, pid)["conversation_id"]
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["conversation"]["also_in"] == []
-    with client.app.state.session_factory() as session:  # (what a night's job is first told)
-        (task,) = session.scalars(select(BacklogTask).where(BacklogTask.project_id == pid))
-        assert "added by an agent, not approved by you;" in backlog.first_message(task)
     # the same words from the user open it (what was kept from before)
     own = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.post(
@@ -447,42 +402,6 @@ def test_the_lead_of_an_existing_database_is_given_the_backlogs_tools(tmp_path):
     command.downgrade(cfg, _migration.down_revision)
     with sqlite3.connect(db) as conn:
         assert json.loads(conn.execute("SELECT tools FROM roles").fetchone()[0]) == ["read_file"]
-
-
-def test_a_task_whose_turn_waits_for_the_user_is_at_work_while_another_agent_of_it_works(
-    make_client, project_dir
-):
-    # (The review of B-147, S8: a turn waiting for an approval may still have an agent at work.)
-    from app.db.models import Agent
-
-    client, _model = make_client([])
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.runner._factory() as session:
-        session.add(
-            BacklogTask(
-                id="t",
-                project_id=pid,
-                title="night job",
-                status="doing",
-                position=0,
-                conversation_id=cid,
-                created_by="user",
-            )
-        )
-        session.add(Run(id="r", conversation_id=cid, status="waiting_approval", task_id="t"))
-        session.flush()
-        session.add_all(
-            [
-                Agent(id="a", run_id="r", role_name="Lead", tools=[], status="waiting"),
-                Agent(id="b", run_id="r", role_name="Coder", tools=[], depth=1, status="running"),
-            ]
-        )
-        session.commit()
-        assert away.busy(session, pid, waiting=True) is not None
-        session.get_one(Agent, "b").status = "waiting_approval"
-        session.commit()
-        assert away.busy(session, pid, waiting=True) is None
 
 
 def test_add_task_puts_a_task_in_a_story_named_by_its_title(client, project_dir):

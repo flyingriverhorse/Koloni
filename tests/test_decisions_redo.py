@@ -176,11 +176,9 @@ def in_topic(client, question_id, topic, task=None):
         session.commit()
 
 
-def later(client, cid, topic, status, kept_in=None, files=(), by_user=False, went_on=False, **turn):
+def later(client, cid, topic, status, kept_in=None, files=(), by_user=False, **turn):
     """A later turn of chat `cid` in topic `topic` - a message of the user's own, or one of KOLONİ's
-    (`turn`: its To-do task's, a comparison's side...); `went_on`: one that went on with a job's
-    work, on record (`Parked.went_on`: the morning's, Change and redo's) - whose work is a Merge:
-    its id."""
+    (`turn`: its To-do task's, a comparison's side...) - whose work is a Merge: its id."""
     when = datetime.now(UTC) + timedelta(minutes=1)  # (never the same instant as the card's turn)
     with client.app.state.session_factory() as session:
         run = Run(
@@ -193,22 +191,6 @@ def later(client, cid, topic, status, kept_in=None, files=(), by_user=False, wen
         )
         session.add(run)
         session.flush()
-        if went_on:
-            pid = session.get_one(Conversation, cid).project_id
-            night = AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="ended")
-            session.add(night)
-            session.flush()
-            session.add(
-                Parked(
-                    away_run_id=night.id,
-                    task_id="job",
-                    seq=1,
-                    kind="redo",
-                    what="Which database for the tests?",
-                    decision="answer",
-                    went_on=run.id,
-                )
-            )
         lead = Agent(run_id=run.id, role_name="Lead", name="Lead", tools=[], status="completed")
         session.add(lead)
         session.flush()
@@ -245,28 +227,6 @@ def test_it_goes_on_in_its_own_works_copy_not_a_later_one_of_the_chat(
     assert (row["undo"], row["undo_reason"]) == ("change_and_redo", None)
     assert redo_it(client, pid, ids["answer"]).status_code == 204
     assert started["resume"] == [(started["start"][0], mine)]
-
-
-@pytest.mark.parametrize(
-    ("status", "kept_in", "files", "why"),
-    [("applied", None, ["applied"], decisions.TAKEN_IN), ("interrupted", "C:/kept/on", [], None)],
-)
-def test_a_turn_that_went_on_with_its_work_is_its_work(
-    client, tmp_path, started, status, kept_in, files, why
-):
-    # (Change and redo's turn in a job's chat, the morning's: on record, in its topic - the copy it
-    # went on in is given back to it, `_resume_held`: the card's own turn's Merge is left empty)
-    pid, cid, ids = finished(client, tmp_path)
-    in_topic(client, ids["answer"], "db")
-    merge_of(client, ids["answer"], "discarded")
-    on = later(client, cid, "db", status, kept_in, files, went_on=True)
-    (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
-    got = redo_it(client, pid, ids["answer"])
-    if why:  # (taken in: as the card's own turn's work)
-        assert (row["undo"], row["undo_reason"]) == ("none", why)
-        assert (got.status_code, got.json()["detail"]) == (409, why)
-    else:
-        assert got.status_code == 204 and started["resume"] == [(started["start"][0], on)]
 
 
 @pytest.mark.parametrize(
@@ -446,7 +406,7 @@ def test_in_an_old_jobs_chat_it_is_refused_and_its_kept_work_stays(client, tmp_p
     merge_of(client, ids["answer"], "interrupted", "C:/kept/one", ["refused"])
     old_job(client, pid, cid)
     (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
-    assert (row["undo"], row["undo_reason"], row["undo_note"]) == ("none", decisions.OLD_JOB, None)
+    assert (row["undo"], row["undo_reason"]) == ("none", decisions.OLD_JOB)
     got = redo_it(client, pid, ids["answer"])
     assert (got.status_code, got.json()["detail"]) == (409, decisions.OLD_JOB)
     assert started == {"start": [], "resume": []}

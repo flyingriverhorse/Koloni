@@ -15,7 +15,7 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`); the
   record says the Orchestrator did it, which files it brought in, the words it quoted and its
   reason, and the turn's Checked row says so as after the user's own click.
-Recipe, To-do, story and ☾ Away turns keep 0.1.13's way in until their slices."""
+Recipe, To-do and story turns keep 0.1.13's way in until their slices."""
 
 import asyncio
 import contextlib
@@ -85,8 +85,8 @@ HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked and cut)
-# Turns whose way in is not this slice's (`_takes_in`): ☾ Away jobs and their Try again.
-NOT_HERE = ("_away_jobs", "_todo_turns")
+# Turns whose way in is not this slice's (`_takes_in`): a task's turn.
+NOT_HERE = ("_todo_turns",)
 
 
 # Where git holds no branch for an agent the Orchestrator opens, it works in the project itself (the
@@ -173,9 +173,9 @@ class TakeInMixin:
     def _takes_in(self: "AgentRunner", run_id: str) -> bool:
         """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list): a
         plain chat turn the user started from the app's own page (`Run.by_user`), or an answer its
-        work woke after it (`chain_of`) - whatever its provider - not a ☾ Away job's, a To-do
-        task's or a story's, nor one on a branch of its own (`NOT_HERE`); a recipe's is held apart
-        where it runs (`_recipe_copy`). Decided once a turn, as its tools are first built."""
+        work woke after it (`chain_of`) - whatever its provider - not a To-do task's or a story's,
+        nor one on a branch of its own (`NOT_HERE`); a recipe's is held apart where it runs
+        (`_recipe_copy`). Decided once a turn, as its tools are first built."""
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         if not take_in_gates.ON or any(run_id in getattr(self, one) for one in NOT_HERE):
@@ -201,9 +201,7 @@ class TakeInMixin:
             and not only_in_project(ctx.model, ctx.tools)
             and ctx.agent_id not in self._candidates
             and ctx.agent_id not in self._in_recipe
-            and not any(
-                ctx.run_id in held for held in (self._recipe_copy, self._away_jobs, self._resumed)
-            )
+            and not any(ctx.run_id in held for held in (self._recipe_copy, self._resumed))
             and self._takes_in(ctx.run_id)
             and self._opened_by_lead(ctx)  # (not KOLONİ's own fix ladder's: 0.1.13's way in)
         )

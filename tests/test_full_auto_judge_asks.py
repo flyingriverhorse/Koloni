@@ -63,7 +63,7 @@ MAILS = said("risky", "It mails the logs.")
 
 
 def told(client, cid, *ids):
-    from tests.test_away_park import call_result
+    from tests.test_full_auto_judge import call_result
 
     return [call_result(client, cid, one) for one in ids]
 

@@ -79,8 +79,8 @@ WEB_REJECTED = (
     "not make it another way. " + CARRY_ON
 )
 
-# How KOLONİ's own words begin where it writes them as the user's (`away.RETRY`, `away.AGAIN`):
-# no words of the user's.
+# How KOLONİ's own words begin where it writes them as the user's (Change and redo's, a going-on
+# turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 
 # A model other than the role's own is asked about, and the user reads why on the card.

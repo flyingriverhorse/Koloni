@@ -242,7 +242,6 @@ def test_a_summary_time_stored_before_0_1_14_loads_and_sends_nothing(
     shown = client.get("/api/settings")
     assert shown.status_code == 200 and "day_note_at" not in shown.json()
     assert day_of(client, pid)["turns"] == 1  # (Today counts it as before)
-    client.portal.call(client.app.state.clock.look, datetime.now(UTC))
     assert sent == []
     refused = client.patch("/api/settings", json={"day_note_at": "18:00"})
     assert refused.status_code == 422  # (a name it no longer has)
