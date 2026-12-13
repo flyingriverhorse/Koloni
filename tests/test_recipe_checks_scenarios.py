@@ -85,7 +85,7 @@ def test_in_the_recipes_copy_a_task_names_no_project_path_and_a_review_is_handed
         "was failing before the work: say it under `Already failing before`, not as a finding."
     )
     told = next(t["result"] for t in snap["tool_calls"] if t["name"] == "write_file")
-    assert str(project_dir) not in told and "The copy is your working folder" in told
+    assert str(project_dir) not in told and "It is your working folder" in told
     answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 

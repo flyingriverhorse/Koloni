@@ -23,13 +23,14 @@ from app.workspace import Workspace, WorkspaceError
 Key = tuple[str, str]
 
 
-def place(root: str | Path, path: object) -> tuple[Key, str] | None:
+def place(root: str | Path, path: object, apart: str = "") -> tuple[Key, str] | None:
     """Where a path of a project leads, as the table knows it, and how it is shown.
     That is the path inside the project folder, however it was written (`./a.txt`, `A.TXT`, with
     backslashes where those part folders, with a dot at its end where that is dropped). Not seen
     as one: two names of one file by a hard link, and a file of a project whose folder lies
     inside another project's. None for what is not a file inside the project: that is nobody's to
-    hold, and whoever writes it is refused as before."""
+    hold, and whoever writes it is refused as before. `apart`: an agent whose place is its own (a
+    worktree of its branch) - its files are held apart from anyone else's of the project."""
     if not isinstance(path, str):
         return None
     try:
@@ -44,7 +45,7 @@ def place(root: str | Path, path: object) -> tuple[Key, str] | None:
         # Windows drops dots and spaces from the end of a name: "new.txt." is "new.txt",
         # which the resolved path only shows once the file is there.
         name = "/".join(part.rstrip(". ") or part for part in name.split("/"))
-    return (str(ws.root).casefold(), name), shown
+    return (str(ws.root).casefold() + (f"\0{apart}" if apart else ""), name), shown
 
 
 @dataclass
@@ -96,7 +97,7 @@ class Claims:
         return sorted(
             (self._shown[key], stack[-1])
             for key, stack in self._held.items()
-            if key[0] == folder and stack
+            if key[0].split("\0")[0] == folder and stack
         )
 
     def held_by(self, agent: str) -> list[str]:
@@ -111,7 +112,7 @@ class Claims:
         return sorted(
             (wait.path, wait.agent)
             for key, queue in self._queue.items()
-            if key[0] == folder
+            if key[0].split("\0")[0] == folder
             for wait in queue
         )
 
@@ -147,12 +148,17 @@ class Claims:
     # --- taking, waiting, releasing ---------------------------------------------------
 
     def take(
-        self, root: str | Path, path: object, agent: str, line: tuple[str, ...] = ()
+        self,
+        root: str | Path,
+        path: object,
+        agent: str,
+        line: tuple[str, ...] = (),
+        apart: str = "",
     ) -> str | None:
-        """Take a file for an agent. `line`: the agents above it in its own chain.
-        None when it holds the file now (also for a path that is nobody's to hold);
-        otherwise the agent that holds it, which is not of its line: nothing is taken."""
-        found = place(root, path)
+        """Take a file for an agent. `line`: the agents above it in its own chain; `apart`: as
+        `place` has it. None when it holds the file now (also for a path that is nobody's to
+        hold); otherwise the agent that holds it, which is not of its line: nothing is taken."""
+        found = place(root, path, apart)
         if found is None:
             return None
         key, shown = found
@@ -176,30 +182,16 @@ class Claims:
         agent: str,
         line: tuple[str, ...] = (),
         changed: Callable[[], None] | None = None,
+        apart: str = "",
     ) -> Wait:
         """Stand in line for a file `take` did not give. The caller has asked `cycle`."""
-        found = place(root, path)
+        found = place(root, path, apart)
         if found is None or not self._held.get(found[0]):
             raise ValueError("nothing to wait for: the file is not held")
         key, _shown = found
         wait = Wait(agent, tuple(line), key, self._shown[key], self._held[key][-1], changed=changed)
         self._queue.setdefault(key, []).append(wait)
         return wait
-
-    def turn_away(self, holder: str, keys: set[Key]) -> list[Wait]:
-        """End every wait for these files of `holder`'s, as "kept": its work waits on a card
-        (0.1.14), and nobody waits on a card. The files stay held; each waiter is told."""
-        ended = [
-            w
-            for queue in self._queue.values()
-            for w in queue
-            if w.holder == holder and w.key in keys
-        ]
-        for wait in ended:
-            self.leave(wait)
-            wait.state = "kept"
-            wait._tell()
-        return ended
 
     def leave(self, wait: Wait) -> None:
         """Stop waiting (the turn was stopped). One that holds the file by now keeps it."""
@@ -209,33 +201,23 @@ class Claims:
             if not queue:
                 del self._queue[wait.key]
 
-    def release(
-        self, agent: str, to: str | None = None, keep: frozenset[Key] = frozenset()
-    ) -> list[Wait]:
+    def release(self, agent: str, to: str | None = None) -> list[Wait]:
         """An agent's work is over: everything it holds is let go, and it waits for nothing.
         This is so however it ended. A file it stood over for an agent above it is that agent's
         again. Returns the waits this moved, each of which has been told (`changed`). `to` is the
         agent its files go on to instead: the one in whose working copy it changed them, which
-        holds them until that copy is taken into the project. `keep`: files it still holds -
-        its change to each waits on its card (0.1.14)."""
+        holds them until that copy is taken into the project."""
         for queue in list(self._queue.values()):
             for wait in [w for w in queue if w.agent == agent]:
                 self.leave(wait)
         self._out.pop(agent, None)
-        return self.hand_on(agent, to, (lambda key: key not in keep) if keep else None)
+        return self.hand_on(agent, to)
 
-    def hand_on(
-        self, agent: str, to: str | None = None, which: Callable[[Key], bool] | None = None
-    ) -> list[Wait]:
-        """Let go of the files an agent holds - of those `which` picks, or all - going on
-        to `to` where one is given (as `release` says), while the agent itself works on.
-        Returns the waits this moved."""
+    def hand_on(self, agent: str, to: str | None = None) -> list[Wait]:
+        """Let go of the files an agent holds, going on to `to` where one is given (as
+        `release` says). Returns the waits this moved."""
         moved: list[Wait] = []
-        for key in [
-            key
-            for key, stack in self._held.items()
-            if agent in stack and (which is None or which(key))
-        ]:
+        for key in [key for key, stack in self._held.items() if agent in stack]:
             stack = self._held[key]
             if to is not None and to not in stack:
                 self._held[key] = [to if holder == agent else holder for holder in stack]

@@ -89,10 +89,10 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
-  // Coder 2 is done and asks; Coder is still at work in its copy.
-  await expect(
-    chat.getByText("Coder 2's changes did not reach the project — take in what it had changed? · 1 file"),
-  ).toBeVisible({ timeout: 15_000 })
+  // Coder 2 is done and its card waits; Coder is still at work on its branch (0.1.14: each on a branch of its own).
+  await expect(chat.getByText(/^Merge koloni\/coder-2-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
+    timeout: 15_000,
+  })
 
   // Where the work is, in the Source Control bar (0.1.11; it was the top bar's map): the agents' copies of this chat
   // and the other branches, each a section folded until asked for - with its count and a line - and in words once opened.
@@ -107,7 +107,10 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   // (0.1.14: a finished agent's copy is kept on its card at once - "kept", with Look to its card.)
   await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · kept/, READ)
   // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
-  await expect(others.locator('summary')).toHaveText(/^Branches2(docs · spike|spike · docs)$/)
+  // (and the two Coders' own, koloni/… - 0.1.14: each works on a branch of its own)
+  await expect(others.locator('summary')).toHaveText(/^Branches4/)
+  for (const one of ['docs', 'spike', 'koloni/coder-2-', 'koloni/coder-'])
+    await expect(others.locator('summary')).toContainText(one)
   await expect(map.locator('.git-row').first()).toBeHidden()
   await copies.locator('summary').click()
   await others.locator('summary').click()
@@ -145,12 +148,17 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const DOCS = /^docs[0-9a-f]{7} · .* ago$/
   const SPIKE = /^spike1 ahead · [0-9a-f]{7} · .* ago$/
   const either = new RegExp(`${DOCS.source}|${SPIKE.source}`)
+  // (and the two Coders' own koloni/… branches, 0.1.14)
+  const KOLONI = /^koloni\/coder-/
   await expect(picker.getByRole('option')).toHaveText([
     '+ New branch…',
     /^main[0-9a-f]{7} · .* ago · 1 changed$/,
-    either,
-    either,
+    new RegExp(`${either.source}|${KOLONI.source}`),
+    new RegExp(`${either.source}|${KOLONI.source}`),
+    new RegExp(`${either.source}|${KOLONI.source}`),
+    new RegExp(`${either.source}|${KOLONI.source}`),
   ])
+  await expect(picker.getByRole('option').filter({ hasText: KOLONI })).toHaveCount(2)
   for (const one of [DOCS, SPIKE]) await expect(picker.getByRole('option').filter({ hasText: one })).toHaveCount(1)
   await expect(picker.getByRole('option', { name: /^main/ })).toHaveAttribute('aria-current', 'true')
   await expect(picker).toContainText("Can't switch branches now: Coder is at work — wait for the turn to end.", READ)
@@ -237,12 +245,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
 
   // A branch switched while the turn works is said in the chat at its end, with the way to the map.
   git('switch', '-q', '-c', 'fix-login')
-  await chat.getByRole('button', { name: 'Take in', exact: true }).click()
-  await expect(
-    chat.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
-  ).toBeVisible({ timeout: 40_000 })
-  // (its copy was made on main: what it takes in goes onto fix-login now)
-  await expect(chat.getByText('made on main, the project is now on fix-login')).toBeVisible()
+  // (Each Coder's branch was made from main, and its card merges into main: both are discarded here.)
+  await chat.getByRole('button', { name: 'Discard' }).click()
+  await expect(chat.getByText(/^Merge koloni\/coder-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
+    timeout: 40_000,
+  })
   await chat.getByRole('button', { name: 'Discard' }).click()
   const said = chat.locator('.git-said')
   await expect(said).toContainText(

@@ -39,6 +39,7 @@ export function copyOwner(state: Pick<ConvState, 'agents'>, agent: Agent): Agent
 export function copyLine(state: Seen, agent: Agent): string | null {
   if (agent.copy?.state === 'too_big') return 'too big to copy — works in the project'
   if (agent.copy?.state === 'failed') return 'could not be copied — works in the project'
+  if (agent.copy?.state === 'no_branch') return 'no git branch here — works in the project'
   const owner = copyOwner(state, agent)
   if (!owner) return null
   // A lead works in the project: a copy in its name is the one its turn, or recipe, works in.

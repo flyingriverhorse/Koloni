@@ -1514,12 +1514,11 @@ def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | Non
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
     a command wrote is on no record."""
-    copies_of = session.scalars(
-        select(Agent.copy)
-        .join(Command, Command.agent_id == Agent.id)
-        .where(Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own())
-    )
-    return any(copy is None or copy.get("state") in ("too_big", "failed") for copy in copies_of)
+    ran = Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own()
+    on = Command.agent_id == Agent.id
+    copies_of = session.scalars(select(Agent.copy).join(Command, on).where(*ran))
+    in_project = ("too_big", "no_branch", "failed")
+    return any(copy is None or copy.get("state") in in_project for copy in copies_of)
 
 
 def _in_the_project(went: dict[str, tuple[int, int] | str | None]) -> str:

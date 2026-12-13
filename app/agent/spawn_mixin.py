@@ -527,9 +527,10 @@ class SpawnMixin:
         try:
             self._agent_moved(ctx, arm=True)  # (its own clock, from its work's start)
             self._still_allowed(ctx)
-            if self._on_branch.get(ctx.agent_id, "").startswith(git.BRANCH_PREFIX):
-                # Its branch opened again before its first step - what it reads is
-                # its earlier work there, not the project (`_branch_again`) - or told it is not.
+            if ctx.agent_id in self._on_branch:
+                # Its branch made - or opened again: what it reads is its earlier work there, not
+                # the project (`_branch_again`) - before its first step, or why it is not (git
+                # holds none here: it works in the project itself, as its opener hears).
                 await self._working_copy(ctx, ctx.agent_id)
             info = await self._model_of(ctx).info()
             if ctx.agent_id in self._took:
@@ -804,10 +805,12 @@ class SpawnMixin:
         kept behind a kept card, as where it stops unfinished by itself (`_keep_stopped`) - nothing
         of it reaches the project unasked; a copy that changed nothing goes with the turn. Not a
         candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
-        app closes: its copy is kept on disk then (`_drop_copy`). The turn's end waits for it before
-        its copies go (`_saved`), however many Stops come meanwhile."""
+        app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
+        Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
+        copies go (`_saved`), however many Stops come meanwhile."""
         copy = self._copies.get(child.agent_id)
-        if copy is None or self._closing:
+        owner = self._ctxs.get(child.agent_id, child)
+        if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         if not copy.branch:
             if child.agent_id not in self._candidates and child.run_id not in self._away_jobs:
@@ -818,9 +821,7 @@ class SpawnMixin:
                         self._keep_copy(child.agent_id, f"interrupted by an error ({exc!r})")
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
-            said = await self._into_project(
-                self._ctxs.get(child.agent_id, child), copy, "cancelled", lambda: None
-            )
+            said = await self._into_project(owner, copy, "cancelled", lambda: None)
             if said:
                 self._koloni_line(child.cid, child.run_id, said)
 
@@ -1672,10 +1673,12 @@ class SpawnMixin:
             self._auto_effort.add(child.agent_id)
         if folder is not None:
             child = self._ctxs[child.agent_id] = replace(child, part=part)
+        # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
+        # so no branch, unsaid; refuse on_branch for it here if that is ever used.
         if on_branch:
-            # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
-            # so no branch, unsaid; refuse on_branch for it here if that is ever used.
             self._on_branch[child.agent_id] = on_branch
+        elif self._gets_branch(child):  # (step 6: every agent it opens is on one)
+            self._branch_unasked(child)
         if opened is not None:
             opened.set()
         if put is not None:
@@ -2047,7 +2050,7 @@ class SpawnMixin:
         )
         ran: list[bool] = []
         self._in_run(ctx, child, role)
-        self._branch_again(child, earlier.agent_id)  # (on its branch, if on one)
+        self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
@@ -2343,8 +2346,7 @@ class SpawnMixin:
 
         if started is not None:
             started()
-        if told is not None and not told.done():
-            told.set_result(SPAWN_STARTED.format(name=child.name))
+        await self._place_then_told(child, told)
         async with contextlib.nullcontext() if told is not None else self._handing_over(ctx):
             # Until it is back its opener goes nowhere: a file the opener holds is not
             # one the sub-agent's work may come to hang on, by whatever way round. (An
@@ -2417,6 +2419,18 @@ class SpawnMixin:
                 ctx, child, report, counted, left_out, found, looked, did
             )
         return self._see_through_failed(ctx, child, error, report, counted, left_out, looked, did)
+
+    async def _place_then_told(
+        self: "AgentRunner", child: Ctx, told: asyncio.Future | None
+    ) -> None:
+        """`_see_through`'s start: an agent on a branch has its place - its worktree, or, git
+        holding none, the project itself - before its opener hears it began (`told`, with that
+        fact: one in the project is waited for, `_outlives`)."""
+        if child.agent_id in self._on_branch:
+            await self._working_copy(child, child.agent_id)
+        if told is not None and not told.done():
+            here = self._no_place_told(child, child)
+            told.set_result(" ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here])))
 
     def _said_unchanged(
         self: "AgentRunner", ctx: Ctx, child: Ctx, report: str, left_out: str | None

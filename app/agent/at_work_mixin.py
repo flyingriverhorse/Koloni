@@ -52,7 +52,6 @@ from app.agent.words import (
     WHY_NOT,
     WHY_TOPIC,
     WORD_MAYBE_UNREAD,
-    YOU_STOPPED,
 )
 from app.checked.proof import PROOF_CALL
 from app.db.models import (
@@ -522,7 +521,7 @@ class AtWorkMixin:
             self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
         work.cancel()
         if by is None and failed is None:
-            self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
+            self._koloni_line(cid, agent.run_id, self._you_stopped(agent_id, agent.name))
             # (its answer ended: a note its next answer reads - `_adopt_notes`)
             opener = self._ctxs.get(agent.parent_agent_id or "") or self._leads_after.get(
                 agent.run_id

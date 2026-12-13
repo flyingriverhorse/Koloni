@@ -343,7 +343,7 @@ def test_two_waiting_branches_merge_one_after_the_other(make_client, wait_run, p
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
 
 
-def test_a_branch_and_a_plain_copy_finishing_in_one_turn_each_get_their_own_card(
+def test_a_named_branch_and_an_unasked_one_finishing_in_one_turn_each_get_their_own_card(
     make_client, wait_run, project_dir
 ):
     (project_dir / "other.txt").write_bytes(b"a\nb\n")
@@ -356,7 +356,8 @@ def test_a_branch_and_a_plain_copy_finishing_in_one_turn_each_get_their_own_card
     snap = wait_run(client, cid, run_id, timeout=LONG)
     kept = sorted(snap["merges"], key=lambda m: not m.get("branch"))
     assert [m["status"] for m in kept] == ["kept", "kept"]
-    assert kept[0]["branch"]["name"] == "koloni/two" and kept[1].get("branch") is None
+    named = sorted(one["branch"]["name"] for one in kept)
+    assert named[0].startswith("koloni/coder-2-") and named[1] == "koloni/two", named
     for merge in kept:
         done = client.post(f"/api/merges/{merge['id']}/approve")
         assert done.status_code == 200, done.text
@@ -638,7 +639,7 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
     monkeypatch.setattr(AgentRunner, "_own_check", hooked)
     coder = [step(edit("two", "TWO-agent")), own_test("NOT-THERE"), text("Done.")]
     client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[SPAWN, text("ready")], project=root_runs()
+        make_client, project_dir, coder, lead=[SPAWN, text("ready")], project=root_runs(), repo=True
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
@@ -713,33 +714,16 @@ def test_the_stronger_fixers_work_goes_in_as_0113s_its_opener_cannot_take_it_in(
     )
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 3\n"
-    assert [m["status"] for m in snap["merges"]] == ["applied"] * 3
+    # (the Orchestrator's own Coder works in the project itself - no git branch here -, the
+    # ladder's two in copies of their own, 0.1.13's way in)
+    assert [m["status"] for m in snap["merges"]] == ["applied"] * 2
 
 
 # --- told to go on where its branch cannot be opened again (`tests/test_dal_takim.py`'s three,
 # with take_in on): a copy, its work on a card, and why it is not on its branch said -----------
 
 
-def test_gone_on_where_its_branch_is_gone_its_copy_waits_and_why_is_said(
-    make_client, wait_run, repo
-):
-    from tests.test_dal_takim import GO_ON, STOP_ON_BRANCH, on_branch
-
-    client, cid, first = on_branch(
-        make_client,
-        repo,
-        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
-        then=[text("stopped"), GO_ON],
-    )
-    wait_run(client, cid, first, timeout=LONG)
-    git(repo, "branch", "-D", "koloni/fix")
-    snap = again(client, cid, "go on", wait_run)
-    assert snap["merges"][-1]["status"] == "kept" and lines(repo)[1] == "two"
-    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "worked in a copy of the project, not on a branch: there is no branch koloni/fix" in said
-
-
-def test_told_to_go_on_after_its_branch_was_merged_its_copy_waits_and_why_is_said(
+def test_told_to_go_on_after_its_branch_was_merged_it_goes_on_on_a_new_branch(
     make_client, wait_run, repo
 ):
     from tests.test_dal_takim import GO_ON, on_branch
@@ -754,30 +738,12 @@ def test_told_to_go_on_after_its_branch_was_merged_its_copy_waits_and_why_is_sai
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert result_of(model_of(client), "t").startswith("MERGED ")
     (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "its branch koloni/fix was merged, or sent as a pull request, already" in said
-    assert [m["status"] for m in snap["merges"]] == ["applied", "kept"]
+    # (`_goes_on_branch`: an agent the Orchestrator opens never goes on in a plain copy)
+    assert " on koloni/coder-" in said and "koloni/fix" not in said, said
+    statuses = [m["status"] for m in snap["merges"]]
+    assert statuses[0] == "applied" and len(statuses) == 2, statuses
+    assert snap["merges"][1]["branch"]["name"].startswith("koloni/coder-"), snap["merges"][1]
     assert lines(repo)[1].rstrip("\r") == "TWO-agent"
-
-
-def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_its_copy_waits(
-    make_client, wait_run, repo, tmp_path
-):
-    from tests.test_dal_takim import GO_ON, STOP_ON_BRANCH, on_branch
-
-    held = Gate()
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
-        then=[held.step(GO_ON), text("first")],
-    )
-    held.wait_partial()
-    git(repo, "worktree", "add", str(tmp_path / "elsewhere"), "koloni/fix")
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "its branch koloni/fix could not be opened again" in said
-    assert snap["merges"][-1]["status"] == "kept" and lines(repo)[1] == "two"
 
 
 def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run, project_dir):

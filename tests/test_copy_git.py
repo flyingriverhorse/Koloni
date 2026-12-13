@@ -230,7 +230,7 @@ def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there
         ],
     )
     (made, notice), (wrote, why) = calls(snap, "Coder", "write_file")
-    assert made == "succeeded" and "some files git ignores are not in this copy" in notice
+    assert made == "succeeded" and "Some files git ignores are not in your folder" in notice
     assert "(data/, models/, run.log)" in notice and "read_file, list_dir or search" in notice
     reads = calls(snap, "Coder", "read_file")
     assert [status for status, _said in reads] == [

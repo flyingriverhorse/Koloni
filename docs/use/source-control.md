@@ -284,6 +284,12 @@ reached through a link out of the project is not staged at all.
 
 ## While agents work
 
+Every agent the Orchestrator opens in a chat you write to works on a `koloni/…` branch of its own, in a
+worktree; its work waits on a card until it is merged ([Working copies](workspace.md#working-copies)).
+To take back work that was merged, revert its commit - Undo turn does not. Where git can hold no branch
+(no repository, no commit yet, a detached HEAD, a subfolder, a merge under way) the agent works in the
+project itself, and its changes are in your folder as it writes them.
+
 - **Stage** and **unstage** always work: the index is yours.
 - **Discard**, **Bring back** and **Undo the last commit** wait while an agent works in a turn of the project
   or a finished copy waits for your **Take in**: the bar says who ("Coder is at work"), and the buttons

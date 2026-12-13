@@ -111,6 +111,10 @@ KOLONI_ID = {
 # `remove` or `move` of the user's (or another agent's) leaves them alone - `git worktree list
 # -v` says why. KOLONİ unlocks one before it removes it (`_unlocked`).
 LOCK_REASON = "KOLONİ: an agent works here; KOLONİ removes it"
+# Where `git worktree add` fails for the length of its path (git for Windows: "'$GIT_DIR' too big",
+# "Filename too long"; measured at a ~160-character project path, 13 Dec 2026).
+LONG_PATH = re.compile(r"too big|too long", re.IGNORECASE)
+PATH_TOO_LONG = "the path is too long for a git worktree"
 
 
 def _slugged(said: str) -> str:
@@ -520,7 +524,14 @@ def add_worktree(
         project, git, no_hooks, "-b", branch, str(tree), snapshot or sha
     )
     if code != 0:
-        raise core.Refused(f"git worktree add failed: {core._text(out, said)[-core.TAIL :]}")
+        # (git made the branch before the worktree failed: KOLONİ's own, a moment old - it goes,
+        # only while it is at the very commit it was made at: `update-ref -d <ref> <that>`)
+        with contextlib.suppress(core.Refused, OSError):
+            core.drop_branch(project, tree, branch, no_hooks, at=snapshot or sha)
+        said = core._text(out, said)
+        if core.LONG_PATH.search(said):  # (Windows: ~160 characters of project path, measured)
+            raise core.Refused(core.PATH_TOO_LONG)
+        raise core.Refused(f"git worktree add failed: {said[-core.TAIL :]}")
     return branch, into, sha, snapshot, why, left
 
 

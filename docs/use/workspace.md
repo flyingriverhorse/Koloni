@@ -73,8 +73,36 @@ Moving the chat to another folder turns **Always run in this chat** off.
 
 ## Working copies
 
-Each sub-agent changes files in its own copy of the project (where it is, [below](#where-copies-and-worktrees-are)).
-Your folder does not change until its work is taken in.
+**Each agent on a branch of its own (0.1.14).** Every agent the Orchestrator opens in a chat you write
+to, and that may change files, works on a git branch of its own - `koloni/coder-3f2a91`, or the name
+the Orchestrator gives it - in a worktree of its own ([below](#where-copies-and-worktrees-are)); its box
+on the canvas says "works on branch koloni/coder-3f2a91". What it changes is committed on that branch
+and waits on a card, **Merge koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in
+([A finished branch waits on its card](#a-finished-branch-waits-on-its-card-0114)). Your folder does not
+change until then. An agent you stop, an answer you stop while it works, an agent ended by an error and
+one at work as KOLONİ closes leave the work committed on its branch and on that card too; a worktree
+that still holds what is not committed (a secret's file KOLONİ held back) stays behind its card, never
+removed unseen.
+Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. **Undo turn**
+does not take merged work back out; the git tool reverts its commit.
+
+Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
+(a detached HEAD), is a subfolder of a repository, has a merge or rebase under way, or is too big - the
+agent works in the project itself, as a Claude Code session does in such a folder: its changes are in
+your folder as it writes them, asked about at your level as the Orchestrator's own are, nothing waits on
+a card, the Orchestrator is told why, and the agent is waited for rather than left at work after the
+answer; its box says "no git branch here — works in the project". A project path too long for a git
+worktree (git for Windows, about 160 characters) is such a place too: "the path is too long for a git
+worktree". Where an agent works is decided before the Orchestrator hears it began. An agent told to go
+on whose branch cannot be opened again (deleted, or checked out elsewhere) goes on on a new branch of
+its own from the project as it is; it and the Orchestrator are told, its **Changes** in the chat say so
+("Coder could not go on on its branch …: it went on on a new branch of its own, …"), and its earlier
+work is not on it. In a git repository each agent's work
+is a branch you can look at, merge or throw away whole.
+
+A recipe's agents, a candidate's, a job's while you are away and an agent opened on one part of the
+project still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
+agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
 - A project over 20,000 files or 500 MB gets no copy: the agent works in the project itself.
@@ -209,17 +237,14 @@ card by card, and the temporary copy is removed every time. See
 
 ### Two agents and one file
 
-Two agents do not change one file at a time: the first to change it holds it until its work is over, and
-another that wants it waits ("waits for Coder · notes.txt" on its box), then reads it again before its
-change. Since 0.1.14, in a chat turn you started, a finished agent's work waits on its card, not in the
-project - so each file the card offers stays held, for that card, until that file is taken in (by the
-Orchestrator's `take_in` or your **Take in** - some of the card's files free those alone) or discarded.
-Nobody waits on a card: an agent that wants such a file - also one already waiting for it when the first
-one's work went onto its card - is told at once, and goes on: "Coder's change to notes.txt waits to be
-taken in and is not in the project; the Orchestrator or the user takes it in. Nothing was changed." The
-Orchestrator reads that in its report, and can take the first card in and send the agent on
-(`message_agent`) - it then reads the file with the change in it. The turn's end, Stop too, lets every file
-go; the card stays.
+Two agents on branches of their own never wait for each other (0.1.14): each changes the file on its own
+branch, and they meet at the merge - the second card's **Merge** merges cleanly where their changes do
+not touch, and a branch that does not merge cleanly goes back to its agent, which brings it up to date.
+
+Agents that share one place still take turns on a file: a team's lead and the agents it opens (one
+worktree), and agents that work in the project itself. The first to change a file holds it until its
+work is over; another that wants it waits ("waits for Coder · notes.txt" on its box), then reads it
+again before its change. The turn's end, Stop too, lets every file go.
 
 ## Branches
 
@@ -253,7 +278,15 @@ your own file there) is never merged or sent from that card, even once it is on 
 went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
 yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
 after its turn KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only in its
-turn, as before 0.1.14). After a merge the
+turn, as before 0.1.14). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
+`id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
+uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
+Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
+on this branch hold .env, named as a secret: Merge brings them into your branch's history") - first, whatever
+else it says -, `take_in` leaves it to you, and your click is your decision: nothing rewrites the agent's commits.
+KOLONİ does not stop a model's own git command on such a branch: a `git merge koloni/…` puts the file on your
+local branch, and a `git log -p` of it shows it to the model - you see the command in the chat
+([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
 branch is deleted only at the commit that was merged, and the worktree stays where it holds anything the merge did
 not take (the card says where). **Keep this branch after merging** keeps the branch; **Discard** deletes the
 worktree and the branch - not where the branch moved since the card, or its worktree holds files the card does not

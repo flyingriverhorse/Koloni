@@ -1,8 +1,10 @@
 // What several specs share. Not a spec itself: Playwright runs only *.spec.ts.
-import { mkdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test'
-import { APP_URL, PAGE_KEY, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
+import { APP_PORT, APP_URL, PAGE_KEY, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 /** What only the user may change is taken only from the app's own page, which says where it is from. */
 export const OWN = { Origin: APP_URL }
@@ -11,10 +13,61 @@ export const OWN = { Origin: APP_URL }
 export const LINK = `/#key=${PAGE_KEY}`
 
 /** The e2e's project, made one as the folder button makes it (slice 86a: there is no setup page); one that is already is answered with. */
-export async function e2eProject(page: Page): Promise<string> {
-  const made = await page.request.post('/api/projects', { data: { root_path: PROJECT_DIR }, headers: OWN })
+export async function e2eProject(page: Page, root = PROJECT_DIR): Promise<string> {
+  const made = await page.request.post('/api/projects', { data: { root_path: root }, headers: OWN })
   expect(made.ok()).toBe(true)
   return (await made.json()).id
+}
+
+/**
+ * A project that is a git repository of its own, made anew: the e2e project's files committed on `main`, in a folder
+ * outside the checkout (0.1.14: every agent the Orchestrator opens works on a git branch of its own, which git holds
+ * only at a repository's top folder - the e2e project is a folder inside the checkout's, where each agent works in the
+ * project itself). For a spec whose agents' work waits on a branch card; `files`: more of its own, committed too.
+ */
+export function repoProject(name: string, files: Record<string, string> = {}): string {
+  const stem = `koloni-e2e-${name}-${APP_PORT}-`
+  // (A folder of an earlier test may still be held by the backend's watch: each call has a folder of its own, and
+  // what is left of earlier runs goes where it can.)
+  for (const old of readdirSync(os.tmpdir()).filter(one => one.startsWith(stem)))
+    try {
+      rmSync(path.join(os.tmpdir(), old), { recursive: true, force: true })
+    } catch {
+      // (still held: the next run's)
+    }
+  const root = path.join(os.tmpdir(), `${stem}${Date.now()}`)
+  cpSync(PROJECT_DIR, root, { recursive: true, filter: from => path.basename(from) !== '.koloni' })
+  for (const [name, text] of Object.entries(files)) writeFileSync(path.join(root, name), text)
+  // (Nothing of this machine's own git settings - a signing key, a hook - in its commits; KOLONİ commits as it.)
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
+  git('init', '-q', '-b', 'main')
+  for (const [key, value] of [
+    ['user.email', 'e2e@example.com'],
+    ['user.name', 'e2e'],
+    ['commit.gpgsign', 'false'],
+    ['core.autocrlf', 'false'], // (a merge writes the bytes it was given)
+    ['core.hooksPath', path.join(root, '.git', 'no-hooks')],
+  ])
+    git('config', key, value)
+  git('add', '-A')
+  git('commit', '-q', '-m', 'first')
+  return root
+}
+
+/** The git branch an agent of the chat `cid` works on (`koloni/coder-3f2a91`), once it has one. */
+export async function branchOf(page: Page, cid: string, name: string): Promise<string> {
+  let branch = ''
+  await expect
+    .poll(
+      async () => {
+        const { agents } = await (await page.request.get(`/api/conversations/${cid}`)).json()
+        branch = agents.find((one: { name: string }) => one.name === name)?.copy?.on_branch ?? ''
+        return branch
+      },
+      { timeout: 15_000 },
+    )
+    .toMatch(/^koloni\//)
+  return branch
 }
 
 /** K-bilgi: a knowledge of the e2e's project taken off its Knowledge page (and its roles), by its topic. */
@@ -69,8 +122,8 @@ const APP = new Set([
 
 /** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
  *  (tek-ev: a chat follows them, and is refused them). */
-export async function setProject(page: Page, data: Record<string, unknown>) {
-  const id = await e2eProject(page)
+export async function setProject(page: Page, data: Record<string, unknown>, root = PROJECT_DIR) {
+  const id = await e2eProject(page, root)
   // (0.1.7: Test before adding is gone - an old `check_command` is the root part's own test command, as the map sets it)
   const { check_command: check, ...rest } = data
   if (typeof check === 'string') {
@@ -145,13 +198,13 @@ const APP_DEFAULTS = {
 }
 
 /**
- * A new conversation in the e2e's project, opened: KOLONİ opens on the chat with the latest activity, which this one is made.
+ * A new conversation in the e2e's project - or the project at `root` (`repoProject`) -, opened: KOLONİ opens on the chat with the latest activity, which this one is made.
  * `leadWrites`: the fake Lead writes files itself in most specs, so slice 48's default (the Lead hands code to sub-agents) is switched off unless a spec asks for it.
  */
-export async function openFreshConversation(page: Page, { leadWrites = true } = {}) {
-  const pid = await e2eProject(page)
+export async function openFreshConversation(page: Page, { leadWrites = true, root = PROJECT_DIR } = {}) {
+  const pid = await e2eProject(page, root)
   // Every chat follows the app's settings: an earlier spec's are put back to the defaults.
-  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' })
+  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' }, root)
   const made = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   expect(made.ok()).toBe(true)
   const id: string = (await made.json()).id

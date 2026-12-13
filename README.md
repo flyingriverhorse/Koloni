@@ -23,8 +23,9 @@
 
 KOLONİ runs Claude Code, Codex, GitHub Copilot CLI and agy, plus a local llama.cpp server or
 any OpenAI-compatible API, side by side in one chat with a canvas. The Orchestrator hands parts of the job to
-roles; each sub-agent works in its own copy of your project; what it changed comes back on a card
-with the diff and your tests, and you take it in or discard it. Stop never loses half-done work.
+roles; each sub-agent works on a git branch of its own (in a folder that is no repository, in the
+project itself); what it changed comes back on a card with the diff and your tests, and you take it
+in or discard it. Stop never loses half-done work.
 Secrets go only into the command that needs them.
 
 It runs on your machine, listens on `127.0.0.1` only, and sends no telemetry. Each CLI still sends
@@ -110,7 +111,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   the turn's **Not done this turn** lets you allow it once after the turn; where no judge's provider has
   room, the commands it would look at run as with it off, listed once; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
-- **Agents side by side**: each sub-agent in its own copy; a command that reaches another agent's copy,
+- **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.
   [Working copies](docs/use/workspace.md#working-copies)
 - **Knowledge and memory**: experts learn from docs, a public GitHub repository or a folder on

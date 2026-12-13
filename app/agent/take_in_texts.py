@@ -199,23 +199,33 @@ DISCARD_HOLDS = (
 # ...a card that held anything back (a secret given in its turn, the project's own file there) is
 # the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
 # (HELD_CARD) - a secret's value lives only in the turn it was given in.
+# ...and every one of those: the user's alone, said to the model, which judges what it does next.
+THE_USERS_ALONE = "the branch is the user's alone to decide, from its card"
 HELD_THEIRS = (
-    "its card held back {n} file(s) - for a secret, or the project's own file there: the user "
-    "merges it from its card"
+    "its card held back {n} file(s) - named as a secret, holding one, or the project's own file "
+    "there: " + THE_USERS_ALONE
 )
 # ...and where a secret was given while its agent worked, though no file of it was held back.
 SECRET_THEIRS = (
     "a secret was given while its agent worked, and KOLONİ no longer has its value to look for "
-    "it: the user merges it from its card"
+    "it: " + THE_USERS_ALONE
 )
 SECRET_CARD = (
     "A secret was given while this card's agent worked: after its turn KOLONİ does not look for "
     "it on the branch. Press again to go on"
 )
 HELD_CARD = (
-    "This card held back {n} file(s) - for a secret given in its turn, or your own file there: "
-    "only they stay out, by name; KOLONİ does not look for that secret elsewhere on the branch "
-    "after its turn. Press again to go on"
+    "This card held back {n} file(s) - named as a secret, holding a secret given in its turn, or "
+    "your own file there: only they stay out, by name; KOLONİ does not look for that secret "
+    "elsewhere on the branch after its turn. Press again to go on"
+)
+# ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`): never
+# take_in's (NAMED_THEIRS); said on the card before the user's Merge (NAMED_CARD), whose click is
+# then theirs - nothing rewrites the agent's commits. Names only, never a value.
+NAMED_THEIRS = "its branch's own commits hold {files}, named as a secret: " + THE_USERS_ALONE
+NAMED_CARD = (
+    "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
+    "into your branch's history."
 )
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"

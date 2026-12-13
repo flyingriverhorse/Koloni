@@ -27,6 +27,7 @@ from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import begin, judged_by_local, judging  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import events, give, server
+from tests.test_outlive_scenarios import a_repository  # noqa: F401  (a fixture: a branch needs one)
 from tests.test_spawn import begin as spawn_begin
 from tests.test_spawn import call, step
 
