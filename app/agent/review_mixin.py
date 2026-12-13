@@ -172,6 +172,8 @@ BEFORE_PICK_DID = "No review: the Reviewer looked at this work before the pick"
 REVIEW_OFF = "No review: off in this recipe's Checks step"
 # A turn whose only change a command made - its diff is on no record.
 UNRECORDED = "No review: changes made by a command are not recorded"
+# ...and where KOLONİ's own git tool made them (a revert): its commit is their record (G22).
+GIT_TOOL_MADE = "No review: KOLONİ's git tool made the change (git holds it)"
 OVER_LIMIT = "the turn's token limit is reached"
 CAPPED = "Still on hold after {rounds}: you decide (Fix it)"  # ("1 fix round": `rounds_said`)
 # Until it passes, stopped short with a hold standing (no progress, the ceiling,
@@ -418,7 +420,9 @@ class ReviewMixin:
                 )
             return None
         if held.unrecorded and not any(one.in_project for one in held.changes):
-            held.rows.append(proof.row("review", "note", UNRECORDED))
+            held.rows.append(
+                proof.row("review", "note", GIT_TOOL_MADE if held.git_tool_only else UNRECORDED)
+            )
             return None
         # (Every line of the change - not the part of it the Reviewer is shown.)
         reasons, code = looked_over(held.changes, whole)

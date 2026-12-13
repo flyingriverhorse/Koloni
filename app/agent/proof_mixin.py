@@ -155,6 +155,8 @@ class Proof:
     # how many more (`proof.unrecorded`, shortened); None: none. And the test files they
     # deleted (git's word): "Test removed" each.
     unrecorded: str | None = None
+    # ...where each is an action of KOLONİ's own `git` tool (a revert): on record in git (G22).
+    git_tool_only: bool = False
     gone_tests: list[str] = field(default_factory=list)
     # What this pass checks (`proof.checks_of`: the project's, or its recipe's Checks step).
     checks: proof.Checks = proof.Checks(frozenset(proof.PARTS), MAX_SENT_BACK, "check", False)
@@ -294,8 +296,10 @@ class ProofMixin:
             also = self._checked_scope(session, ctx.run_id) if asked else ()
             found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx), also)
             # (A change a command made is on no record - the gate opens for it.)
-            ran = proof.unrecorded(
-                session, ctx.run_id, {ctx.agent_id, *self._sharing(ctx)}, ctx.root
+            by = {ctx.agent_id, *self._sharing(ctx)}
+            ran = proof.unrecorded(session, ctx.run_id, by, ctx.root)
+            tool_only = ran is not None and not proof.unrecorded(
+                session, ctx.run_id, by, ctx.root, own=False
             )
         unrecorded, gone = (
             await self._what_it_touched(ctx, ran, found) if ran is not None else (None, [])
@@ -313,7 +317,7 @@ class ProofMixin:
         held = self._proofs.setdefault(ctx.run_id, Proof(most=most))
         held.changes, held.checks, held.most, held.until_passes = found, checks, most, until
         held.also, held.whole = also, whole
-        held.unrecorded, held.gone_tests = unrecorded, gone
+        held.unrecorded, held.gone_tests, held.git_tool_only = unrecorded, gone, tool_only
         held.recipe_spent = held.recipe_spent or self._recipe_spent(ctx)
         held.style_set_up = await self._style_seen(ctx, found)
         held.gated = held.gated or not asked
@@ -1393,6 +1397,7 @@ class ProofMixin:
         unrecorded = (
             [proof.row("unrecorded", "note", proof.UNRECORDED.format(command=held.unrecorded))]
             if held.unrecorded
+            and not held.git_tool_only
             and not proof.needs_tests(one.path for one in found if one.in_project)
             else []
         )

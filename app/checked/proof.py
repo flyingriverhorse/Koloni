@@ -550,7 +550,7 @@ def cut(parts: list[tuple[str, str]], most: int) -> tuple[str, str, list[str]]:
 
 
 def unrecorded(
-    session: Session, run_id: str, by: Collection[str], folder: str | None = None
+    session: Session, run_id: str, by: Collection[str], folder: str | None = None, own: bool = True
 ) -> tuple[str, datetime | None] | None:
     """The commands of `by` (the Lead and the agents working where it does) this turn, in `folder`
     (the project), that may have changed files no change record holds.
@@ -560,7 +560,8 @@ def unrecorded(
     merge's or a take-in's check, in a working copy or the project), nor an action of its `git` tool
     that changes no file (`ledger.tool_wrote_nothing`); nor one in a working copy, whose changes are
     recorded as it is taken in. The oldest's line (the first that may have written), shortened, with
-    how many more there are, and when it started; None: none."""
+    how many more there are, and when it started; None: none. `own` False: not the actions of its
+    `git` tool that change files either (a revert, a switch) - KOLONİ's own, on record in git."""
     first, count = None, 0
     for line, started, cwd, tool, origin in session.execute(
         select(Command.command, Command.started_at, Command.cwd, ToolCall.name, ToolCall.origin)
@@ -573,7 +574,8 @@ def unrecorded(
         )
         .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
     ):
-        wrote = not ledger.tool_wrote_nothing(tool, origin, line) and may_write(line)
+        theirs = own or not (tool == "git" and origin == "koloni")
+        wrote = theirs and not ledger.tool_wrote_nothing(tool, origin, line) and may_write(line)
         if _ran_in(cwd, folder) and wrote:
             first, count = (" ".join(line.split()), started), count + 1
     if first is None:
