@@ -151,11 +151,13 @@ def strip(state):
 
 
 def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, lead_runs_row
 ):
+    # T1 (`k-tarif-lider`): the team's lead runs it, one team in the chat too (`lead_runs_row`).
     client, model = make_client(
         {
-            "Lead": [
+            "Lead": [spawn("Web app lead", "the user's message", "l1"), text("its lead reports")],
+            "Web app lead": [
                 spawn("Tester", "test it", "t0"),
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build greet.py", "c1"),
@@ -198,8 +200,8 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     )
     assert strip(row(snap))[:2] == [("spec", "now", 0), ("build", "next", 0)]
     # The step's roles, not the team's: Spec writer is in no Web app stage; Tester is a later step's.
-    offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
+    offered = next(  # (the lead's first step: the Orchestrator's opened it)
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
     )
     assert "Spec writer" in offered["description"] and "- Tester" not in offered["description"]
     answer(client, card, "Go on")
@@ -215,20 +217,17 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
         ("reviews", "done", 1),
         ("end", "now", 0),
     ]
-    assert len(state["agents"]) == 7
+    assert len(state["agents"]) == 8  # (its lead among them)
     card = asked(snap)  # (T3: the Reviewer's findings, its one round spent, said as G1.2 says them)
     assert card["options"] == ["Take in", "Fix the findings", "Ask for changes"], card
     answer(client, card, "Take in")
 
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "greet.py").read_bytes() == b"print('Hello')\n"
-    assert (row(snap)["status"], row(snap)["team"], row(snap)["recipe"]) == (
-        "in",
-        "Web app",
-        "Small feature",
-    )
+    state = row(snap)
+    assert (state["status"], state["team"], state["recipe"]) == ("in", "Web app", "Small feature")
     assert strip(row(snap))[-1] == ("end", "done", 0)
-    calls = by_call(snap)
+    calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's one opened it first)
     refused = calls[0]
     assert (
         refused[0] == "failed" and "Write the spec" in refused[1] and "Small feature" in refused[1]

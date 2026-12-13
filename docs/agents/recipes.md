@@ -183,7 +183,11 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 
 ## How a recipe runs and ends
 
-The team works in one working copy, step by step, following the drawing. When the work reaches its
+A recipe always runs under its team's lead, one team in the chat too and with the lead switched off
+on the Agents page: the Orchestrator opens the lead with your message, and the lead opens each step's
+roles in the drawing's order - the Orchestrator opening a step's role itself is refused and told to
+open the lead. (A **/candidates** or **/evolve** message typed in the chat has no team: the
+Orchestrator still runs it.) The team works in one working copy, step by step. When the work reaches its
 end, the **Teams' work is ready** card asks whether to take it into the project: **Take in**,
 **Fix the findings** or **Ask for changes**. See [Ready and approval cards](../use/ready.md).
 Below Full auto, where the work wrote tests of its own and the project's test command is one the

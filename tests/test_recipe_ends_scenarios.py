@@ -362,7 +362,7 @@ def test_in_manual_the_lead_is_told_to_open_its_leads_in_one_message_and_they_wo
 ):
     # (The review of B-161: nothing is opened beside in Manual - a lead opened in a later message waits for
     # the first one's whole recipe. Two opened in one message work at the same time.)
-    from app.agent import SAME_MESSAGE
+    from app.agent.words import SAME_MESSAGE
 
     started: set[str] = set()
     client, model = make_client(

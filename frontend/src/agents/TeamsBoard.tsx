@@ -32,7 +32,8 @@ export interface TeamActions {
 }
 
 /** When a team's lead runs it (app/agent.py `_rows`): only beside another team in a chat. */
-const LEAD_WHEN = 'Steps in only when this team works beside another team; else the Orchestrator runs it.'
+const LEAD_WHEN =
+  'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.'
 /** The team open, as this browser remembers it (slice 63b): one at a time. */
 const OPEN_KEY = 'koloni-agents-team'
 const remembered = () => {
@@ -226,7 +227,9 @@ function TeamRow({
         </button>
         <span className="muted">— shown as {team.name} coordinator</span>
         <span className="muted">
-          {team.lead_on ? ruleText(lead, providers) : `Off: the Orchestrator always runs ${team.name} itself`}
+          {team.lead_on
+            ? ruleText(lead, providers)
+            : `Off: with no recipe the Orchestrator runs ${team.name} itself; a recipe still runs under its lead`}
         </span>
       </span>
       {team.lead_on && <span className="muted team-lead-when">{LEAD_WHEN}</span>}

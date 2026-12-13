@@ -7,7 +7,7 @@ import { PROJECT_DIR } from './paths.mjs'
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
-// Slice 84b-2: a chat team runs its recipe. In Manual, Web app with a one-step recipe: the Lead opens the step's Coder,
+// Slice 84b-2: a chat team runs its recipe. In Manual, Web app with a one-step recipe: its lead opens the step's Coder,
 // whose work waits in the recipe's copy; on the canvas the team's frame (its step strip) and "Ready for you" meet,
 // NEEDS YOU; Take in takes the work in, and the node says so. Nothing leaves the machine: the fake model plays it.
 // (Auto-edit: at Full auto a recipe's Ask me is the Lead's and its work is taken in by itself, K-fullauto-sorma 2;
