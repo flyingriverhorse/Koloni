@@ -230,7 +230,7 @@ class LivingMixin:
     def _you_stopped(self: "AgentRunner", agent_id: str, name: str) -> str:
         """The chat's line on an agent the user stopped, as its place is: its branch's card, the
         project itself (git holding no branch for it), or a copy kept for Take in."""
-        if agent_id in self._copies and (copy := self._copies[agent_id]) is None:
+        if agent_id in self._copies and self._copies[agent_id] is None:
             return YOU_STOPPED_HERE.format(name=name)
         if (copy := self._copies.get(agent_id)) is not None and copy.branch:
             return YOU_STOPPED_BRANCH.format(name=name, branch=copy.branch)
