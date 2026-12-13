@@ -65,7 +65,10 @@ the highest score.
 
 The answer that report wakes reads them all and **takes in the one it judges best** with `take_in`,
 saying why - usually KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
-The same line is in the chat. There is no pick card in the chat any more.
+The same line is in the chat. There is no pick card in the chat any more. A candidate stopped
+before KOLONİ measured it - by you, by the Orchestrator, or by **Stop everything** - counts as one that
+did not finish: the order of the others still comes. KOLONİ's line on each candidate is also kept with
+its card, and stays there when the card's work is taken in.
 
 ### The others wait on their cards
 
@@ -581,7 +584,9 @@ The message is not sent, and the box says why:
 
 Candidates start a turn of their own: sent while a turn is at work, the message waits for it - though
 the button still reads **Send now**, it goes after this turn. The wish is held in memory, not
-on disk: after a KOLONİ restart, send it again.
+on disk: after a KOLONİ restart, KOLONİ's order of a round at work is not said - its candidates'
+cards and KOLONİ's lines on those that ended stay. Write `/candidates` (or `/evolve`) again: **Send
+again** on a message that never started sends it as a plain message, without the wish.
 
 ## And the rest of the chat
 

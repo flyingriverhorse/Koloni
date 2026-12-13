@@ -20,6 +20,10 @@ Give one job to several agents, score each result, and keep the best.
 `/evolve make the search faster` goes on round after round: after each, the Orchestrator takes the
 best in and opens the next round from there, until one scores 80 or the rounds run out.
 
+With [Plan first](../use/plan-first.md) on, `/candidates` works differently: each candidate writes a
+plan, changing nothing, and you pick one on its card
+([Candidates from the chat](../use/candidates.md#with-plan-first-on-the-candidates-write-plans)).
+
 ## In a recipe: the Evolve recipe
 
 The ready recipe **Evolve** does this inside a team's recipe, with three Coders.
