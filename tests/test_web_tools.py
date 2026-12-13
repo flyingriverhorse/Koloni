@@ -194,7 +194,8 @@ def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client
 
 def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch):
     """A web search is held to "Never run a model that is not on this list" too: a CLI whose
-    default model is not on its list is not asked to search - the next way is, as when it is off."""
+    default model is not on its list searches on the first of its list that may run instead, and
+    one with none that may is not asked to search - the next way is, as when it is off."""
     from app.llm.providers import search_clients
 
     factory = client.app.state.session_factory
@@ -208,15 +209,19 @@ def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch
         return [one._model for one in search_clients(factory) if isinstance(one, ClaudeSearch)]
 
     assert offered() == ["m"]  # (not held to its list: as before)
-    for listed, searches in ((["m"], ["m"]), (["other"], [])):
+    for listed, searches in ((["m"], ["m"]), (["other"], ["other"])):
         held = {"models": [{"name": name} for name in listed], "only_listed": True}
         assert client.patch(url, json=held).status_code == 200
         assert offered() == searches, listed
-    # With no default model a CLI runs its own, which no list holds: not asked either.
+    # With no default model: the first of its list that may run - never none, which runs the
+    # CLI's own, a model no list holds; with none left on, not asked at all.
     assert (
         client.patch(url, json={"default_model": None, "models": [{"name": "m"}]}).status_code
         == 200
     )
+    assert offered() == ["m"]
+    off = {"models": [{"name": "m", "enabled": False}]}
+    assert client.patch(url, json=off).status_code == 200
     assert offered() == []
     asked = []
 

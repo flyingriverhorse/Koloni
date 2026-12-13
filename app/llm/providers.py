@@ -682,13 +682,15 @@ READERS = {"claude_cli": ClaudeRead, "codex_cli": CodexRead, "copilot_cli": Copi
 def fast_model(provider: Provider) -> str | None:
     """The model a provider runs KOLONİ's own small web jobs on (a search, a page read): the first
     of its Fast tier in the user's order (Models page) that may run (`allowed`: on, listed), else
-    its default model - never its dearest only because that is its default. (Not held to the
-    models agents may pick: a CLI's are closed to agents unless the user opens them.)"""
-    fast = sorted(
-        (m for m in provider.models or [] if m.get("tier") == "fast"),
-        key=lambda m: m.get("order", inf),
-    )
-    return next((m["name"] for m in fast if _may_run(provider, m["name"])), provider.default_model)
+    its default model, else the first of its models in that order that may run - never its dearest
+    only because that is its default. None where none may: run with none, a CLI picks a model of its
+    own that KOLONİ does not know, and the user may have left it off (a Copilot read on it is a
+    premium request). (Not held to the models agents may pick: a CLI's are closed to agents unless
+    the user opens them.)"""
+    ordered = sorted(provider.models or [], key=lambda m: m.get("order", inf))
+    fast = [m["name"] for m in ordered if m.get("tier") == "fast"]
+    names = [*fast, provider.default_model, *(m["name"] for m in ordered)]
+    return next((name for name in names if name and _may_run(provider, name)), None)
 
 
 def search_clients(session_factory, kinds: dict | None = None) -> list:
@@ -705,7 +707,7 @@ def search_clients(session_factory, kinds: dict | None = None) -> list:
             (provider, model)
             for provider, model in ((one, fast_model(one)) for one in list_providers(session))
             # (Not one on a model server of the user's: it has no search of its own.)
-            if provider.kind in kinds and not provider.base_url and _may_run(provider, model)
+            if provider.kind in kinds and not provider.base_url and model is not None
         ]
         return [
             kinds[provider.kind](
