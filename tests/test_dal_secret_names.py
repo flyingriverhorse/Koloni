@@ -159,6 +159,10 @@ def test_the_users_merge_of_an_agents_own_secret_commit_is_their_decision(
         ("id_rsa", True),
         ("config/.env.local", True),
         ("x\nsrc.pem", True),  # (a POSIX name may hold a line break)
+        (".env\n", True),  # (...at its end too: `.env` read as a line)
+        ("id_rsa\n", True),
+        ("config/.env\r\n", True),
+        ("x\n.env", True),
         (".env.example", False),
         ("lines.txt", False),
     ],

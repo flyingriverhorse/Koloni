@@ -1128,8 +1128,9 @@ def write_bytes(target: Path, data: bytes) -> None:
 
 def _name(part: str) -> str:
     """One part of a path as Windows would open it: any case, with the dots and spaces
-    at its end dropped, and without a stream's name after a colon."""
-    return part.split(":")[0].rstrip(" .").casefold()
+    at its end dropped, and without a stream's name after a colon - and a POSIX name's line
+    breaks at its end (`.env\\n`, read as a line, is `.env` to every rule here)."""
+    return part.split(":")[0].rstrip(" .\r\n").casefold()
 
 
 # shortcut: secrets known by their name only - with `skills.py`'s and those
