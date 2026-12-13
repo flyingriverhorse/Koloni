@@ -2231,7 +2231,6 @@ class AgentRunner(
             # (The snapshot of the user's folder it began from, or why from a commit.)
             where["snapshot"], where["from_head"] = made.snapshot_sha, made.from_head
             where["not_taken"] = list(made.not_taken)
-            # (one told to go on whose branch would not open again went on on a new one: said)
             where["new_branch"] = self._new_branch.get(owner)
             if left:
                 where["tip"] = left["tip"] or left["start"][1]
@@ -3281,10 +3280,11 @@ class AgentRunner(
                 git.github_remote, copy.project
             )
             way = said.get("way") or finish_way or "merge"
+            shut = self._closing and way == "pull_request" and "KOLONİ is closing"  # (no gh then)
             repo, pr_off = (
                 await asyncio.to_thread(git.pr_ready, copy.project)
-                if (ask_way or way == "pull_request") and not self._closing  # (no gh as it closes)
-                else (None, None)
+                if (ask_way or way == "pull_request") and not self._closing
+                else (None, shut or None)
             )
             # A push runs what git's config names (an address, a credential helper, an ssh
             # command): not unasked where it changed during the turn, as Take in's commit asks.

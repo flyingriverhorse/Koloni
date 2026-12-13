@@ -228,10 +228,10 @@ messages.
   other command would. KOLONİ does not look further than the name.
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
   file's own name is held back there.
-- After you merge a card whose worktree held a file named as a secret back, the worktree (with that
-  file in it, uncommitted) and its `koloni/…` branch stay - nothing deletes them - and the merged card
-  only says where ("Its worktree is kept in …"): it has no **Discard**. Delete them yourself with
-  `git worktree remove --force <that folder>` and `git branch -D koloni/…`.
+- After you merge a card whose worktree held a file named as a secret back, the worktree - in the
+  project's `.koloni/` folder, with that file in it, uncommitted - and its `koloni/…` branch stay:
+  nothing deletes them by itself, and the merged card only says where ("Its worktree is kept in …"),
+  with no **Discard** of its own.
 
 ## GitHub
 

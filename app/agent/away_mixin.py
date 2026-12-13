@@ -510,7 +510,7 @@ class AwayMixin(AwayBranchMixin):
         a working copy (`in_copy`), where git is not there, and in a chat with no folder. Before
         all of these, at every level for everyone: a branch whose card is the user's alone
         (`_yours`)."""
-        if theirs := self._yours(command):
+        if theirs := self._yours(ctx, command):
             return theirs
         owner = self._works_in(ctx) or ""
         copy = self._copies.get(owner)
@@ -531,20 +531,25 @@ class AwayMixin(AwayBranchMixin):
             held = project_id and branch_held(session, project_id, ctx.run_id, copies=True)
         return f"switches the branch under {held[0]}'s work" if held else ""
 
-    def _yours(self: "AgentRunner", command: str) -> str:
+    def _yours(self: "AgentRunner", ctx: Ctx, command: str) -> str:
         """Why a model's command - the Orchestrator's, a woken answer's, any agent's, its git
         tool's - waits for the user at every level, Full auto and its judge too: it names, in its
         words (case and quotes aside: `refs/heads/<b>`, `main..<b>`, `<b>:.env` too), a branch of
-        KOLONİ's whose newest card is the user's alone (`yours`) and was not merged or discarded
-        by them - a card a go-on withdrew still counts. "" for none. A limit, not a judgement: what
-        such a branch holds cannot be taken back once merged or shown to a model.
+        KOLONİ's whose newest card in this project is the user's alone (`yours`) and was not merged
+        or discarded by them - a card a go-on withdrew still counts. "" for none. A limit, not a
+        judgement: what such a branch holds cannot be taken back once merged or shown to a model.
         shortcut: by its name - its commit's hash, `--all` reach it unasked (known-limits)."""
         line = re.sub(r"[\"'`]", "", command).casefold()
         if BRANCH_PREFIX not in line:
             return ""
         with self._factory() as session:
+            project_id = session.get_one(Conversation, ctx.cid).project_id
             cards = session.scalars(
-                select(Merge).where(Merge.branch.is_not(None)).order_by(Merge.created_at)
+                select(Merge)
+                .join(Run, Run.id == Merge.run_id)
+                .join(Conversation, Conversation.id == Run.conversation_id)
+                .where(Conversation.project_id == project_id, Merge.branch.is_not(None))
+                .order_by(Merge.created_at)
             ).all()
             newest = {str((one.branch or {}).get("name")): one for one in cards}
             said = [

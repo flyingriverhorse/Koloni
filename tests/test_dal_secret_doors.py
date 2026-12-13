@@ -167,6 +167,9 @@ def test_a_command_that_names_the_users_branch_waits_for_them_at_full_auto(
     assert ran["status"] in (("proposed",) if who == "orchestrator" else ("refused",)), ran
     (why,) = why_asked(client, branch)
     assert why.startswith(f"{branch} holds a file named as a secret (.env)"), why
+    # (what its card shows - `<b>:.env` names a secret file: that card's own words come first)
+    if who == "orchestrator" and door != "show_ref":
+        assert ran["danger"] == why, ran["danger"]
     refused = result_of(model_of(client), "t")
     assert "a command that names it, waits for the user too" in refused, refused
     never_seen(client, project_dir, branch)
