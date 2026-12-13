@@ -5,15 +5,15 @@ together (see [Stories](#goals-and-stories)). Nothing on it starts by itself: yo
 Orchestrator which tasks to work on, and you decide when each is done (see [Working through To-do](#working-through-to-do)).
 
 Since 0.1.10 To-do is a tab of the [Work](../use/ready.md#the-page) page, beside **Ready for you** -
-what was done and what waits for your word - so the morning's report, the decisions that wait and your
+what was done and what waits for your word - so what waits, the decisions made for you and your
 tasks are in one place. Open **Work** on the left rail and its **To-do** tab ("To-do · 5": the tasks not
 done yet); Work opens on the tab you showed last. Ctrl+K's **Work › To-do**, a chat's **Open it in
 To-do**, a To-do row of **Decided for you** and the canvas's **To-do →** open the To-do tab - at that
 task, where one is named.
 
 Its bar has the filters **All**, **Todo**, **Running** and **Done**, and **+ Task** (to the line where a
-task is added). To work through tasks while you are away, press **☾ Away** on a chat's status line
-(see [Work while you're away](overnight.md)).
+task is added). To have tasks worked through while you are away, tell the Orchestrator which ones and
+go (see [Leaving work running](overnight.md)).
 
 ## Adding tasks
 
@@ -95,13 +95,10 @@ yet" beside **Done**.
 Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
 under Decided for you shows the one before ("was: …").
 
-It cannot change the words - title, detail, what makes it done - of a job of a night under way: that
-work is given them, so it is told to ask you instead. Nor can it change the status of a task you marked
-done or of a night's job while the night runs, set one done? (KOLONİ sets that as a night's job ends),
-move one at done? (its **Done?** card is yours), or give it to a night; **doing** starts nothing. Nor
-can it change the words of a task whose own turn is at work (a night's **Try again**). A task you wrote whose words an agent changed since is no
-longer handed on as "written by you": a night's brief, and `read_backlog`, say an agent changed them,
-and a night's push never takes them as your word for it. An agent's assessment that reads like orders
+It cannot change the status of a task you marked
+done, or move one at done? (its **Done?** card is yours); **doing** starts nothing. A task you wrote whose
+words an agent changed since is no longer handed on as "written by you": `read_backlog` says an agent
+changed them. An agent's assessment that reads like orders
 is not kept, and the chat warns you. Reading the list, it
 can ask for the open tasks only, one status, or one story.
 
@@ -123,14 +120,14 @@ mean is said under the cards. (Since 0.1.10 there is no goal level over the stor
 stays in the database, and its stories stand at the top like any other.)
 
 A card opens its story in a panel over To-do (the whole window on a narrow screen): its **Night branch**,
-where a night's job of it worked on one the **Chat** its tasks are worked on in, its **State**; its
+where a ☾ Away job of it worked on one before 0.1.14, the **Chat** its tasks are worked on in, its **State**; its
 [notebook](#the-storys-notebook), each note with who wrote it and when; its buttons; and its tasks, each
 with all it can do (below). **Close** (✕) or Esc shuts it, and you are back on its card; Esc in a form
 in it closes the form first. While it is open, what it lies over cannot be reached; on a narrow screen it is
 a dialog over the whole page, Tab going round within it.
 
 - A **story** is tasks and bugs that go on together. Its state comes from its tasks: **○ todo** (none
-  started), **● running** (one whose own turn is at work: a night's job, its Try again - not
+  started), **● running** (one whose own turn is at work - not
   one marked doing), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
   its panel, once each of its tasks is done - it only closes it; **Open it again** undoes it. Its notebook says what was
@@ -167,7 +164,7 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 Each story keeps a short notebook: in its panel on To-do, and **📓 notes** on the
 [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) the story works in. A task of no story
-keeps its own (since 0.1.10): a task done in a chat, and a [night's job](overnight.md#how-the-jobs-run),
+keeps its own (since 0.1.10): a task done in a chat (and a ☾ Away job's, before 0.1.14),
 with **📓 N notes** beside the task. It is the job's notebook, for as long as the job runs: what its next
 turns go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
 **note** - with who wrote it:
@@ -194,8 +191,7 @@ turns go on from. Each note is one line - a **decision**, a **file**, a **result
 *The strip over a chat a story works in, and its notebook opened from it.*
 
 Every turn of the job is given the notebook, quoted as data, not instructions - each line saying whose it
-is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word: a night's job's first message
-carries it, and so do the Orchestrator's instructions in a turn of yours in the story's
+is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word. The Orchestrator's instructions carry it in a turn of yours in the story's
 (or the task's) topic, as the notebook stood when that turn began. Any agent of the turn reads it with
 `read_notes`; in place of the notebook of the turn before, which a turn of a plain chat is given. Once
 the job is over - its task done, its story closed - a turn in its topic is a plain chat's again. What a
@@ -232,7 +228,7 @@ list with `read_backlog` (each task's id, status, what makes it done and the tas
 opens agents as it sees fit, and they go on in the background after its answer; their report wakes a new
 answer ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)). It marks the task it works on **doing** with
 `change_task` - a label: it links the task to the chat (and says so where it moves it from another
-chat), starts nothing, and nothing holds on it - **☾ Away** still takes it - and marks it **done** with
+chat), starts nothing, and nothing holds on it - and marks it **done** with
 its evidence once it is. You decide when each is done (**Done**, **Reopen**).
 
 A task's row links to the chat that works on it. **Stop everything** stops that work as any other.

@@ -26,6 +26,15 @@ no code to draw the old cards and rows as they were: one may show in another way
 none can be answered. Send a message to go on. Nothing on disk is removed by it: copies, worktrees and
 branches stay where they are.
 
+**☾ Away is gone.** No night starts any more: to leave work running, say so in the chat and go
+([Leaving work running](../automation/overnight.md)). A night that was running when you upgraded is over
+when KOLONİ starts, as any restart ended one, and its job at work was stopped; nothing of it runs again.
+What it parked for you stays on record under its report and never runs - run the command yourself, or
+ask in its chat; there is no **Run**, **Try again** or **Stop this task** any more. Its jobs' chats, kept
+copies and branches stay: take a kept copy in from its card. **Change and redo** of a question in a
+job's chat starts a plain turn of that chat. Below Full auto, work you leave running now stops at the
+first command its level asks about (the night parked it and went on): choose the level before you go.
+
 **A push at Full auto goes only on your word.** A
 plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
 needs a sentence you typed asking for this very push - "Push it." in the turn that pushes, a sentence
@@ -108,7 +117,7 @@ repository**, which does the same when you press it ([Source Control](../use/sou
 message like any other: nothing offers to go away, and the Orchestrator may do the work at once.
 To-do's **☾ Away** button and a story's moon button are gone too; they set no time. To go away, press
 **☾ Away** on the chat's status line, over the message box. An offer an older version left in a chat
-is no longer shown ([From the chat](../automation/overnight.md#from-the-chat)).
+is no longer shown ([From the chat](../automation/overnight.md)).
 
 0.1.14's migrations only add columns (who took an agent's work in; what KOLONİ said when it made a
 project's folder a git repository): nothing kept is changed.

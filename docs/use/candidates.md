@@ -251,8 +251,7 @@ flagged no longer goes on by itself. Every other case - no score or equal scores
 word that counts, a flagged top score, a pick made by the tests, the flags, the size or the order
 opened - is the card as before, KOLONİ's pick shown on it. The Orchestrator answers it with its reason only where it may
 [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
-anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
-away, so in a chat you watch that card comes to you. A candidate that only appends its test to a
+anything else waits for you); an Orchestrator on a CLI is not asked: that card comes to you. A candidate that only appends its test to a
 test file that was there is not flagged, so a score can still pick it with no card - nor one that
 also adds its new name to the file's import line, as above; one that puts it between the old
 tests or also edits an old test is flagged, and its step asks. What KOLONİ cannot see - the
@@ -522,7 +521,7 @@ picked any more - send the request again.
 ## It never starts by itself
 
 Only your `/candidates`, `/evolve` or More's **Candidates** and **Evolve** start it. Text that merely says
-"candidates", an agent's message, a To-do task or a job while you are away never does. The Orchestrator
+"candidates", an agent's message or a To-do task never does. The Orchestrator
 opens them once in that turn; a helper of the same role it opens before or after them is an ordinary
 helper, not a candidate.
 

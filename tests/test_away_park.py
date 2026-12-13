@@ -110,32 +110,6 @@ def test_the_same_line_parked_twice_is_one_row(make_client, wait_run, project_di
     assert parked.seq == 1 and one["why"] == "1 parked"
 
 
-def test_back_mid_job_keeps_what_was_parked_and_a_later_card_waits(
-    make_client, wait_run, project_dir, gate
-):
-    # (RF5) the first card parked; the user back; the next card is theirs, the job waits on it
-    client, _m, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [run("echo hi"), gate.step(run("echo two", "c2")), text("left")],
-        mode="ask",
-        plan={"jobs": [{"title": "one"}], "kept_out": []},
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    gate.wait_partial()
-    found = night(client, pid)
-    job_cid = found["jobs"][0]["conversation_id"]
-    assert [c["status"] for c in commands_in(client, job_cid)] == ["parked"]
-    assert client.post(f"/api/away/{found['id']}/back", headers=ORIGIN).status_code == 200
-    gate.release()
-    one = until(lambda: (n := night(client, pid))["jobs"][0]["state"] == "waits" and n["jobs"][0])
-    assert [c["status"] for c in commands_in(client, job_cid)] == ["parked", "proposed"]
-    assert one["asks"][0]["kind"] == "commands"
-    assert len(parked_rows(client)) == 1
-    client.post(f"/api/commands/{one['asks'][0]['id']}/reject", headers=ORIGIN)
-
-
 def test_nothing_is_parked_outside_a_job(make_client, wait_run, project_dir):
     # a turn the user watches at Ask: the card waits for them, as ever
     client, _m = make_client([run("echo hi"), text("left it")])

@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app import judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, _GateRefused
-from app.agent.judge_room_mixin import JudgeRoomMixin
+from app.agent.judge_room_mixin import ROOM_CARD, JudgeRoomMixin
 from app.checked import ledger, proof, proof_style
 from app.db.judge_models import JudgeAllowed
 from app.db.models import (
@@ -693,8 +693,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         card the user's); not judged: any other turn, a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
-        (`AppSettings.full_auto_judge`, read at each command; every judge refused for want of
-        room is done as that: `_as_off`), one that only reads (and an
+        (`AppSettings.full_auto_judge`, read at each command), one that only reads (and an
         ordinary line: git's at the root alone, `risk_judge.git_below`), their own test
         command (but where the program it runs is an agent's or in the agents' scratch), one asked
         at every level anyway
@@ -1299,10 +1298,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`raw.hidden`); a verdict whose program changed while it was asked is a card (`CHANGED`).
         Where no model can be asked (`NO_MODEL`: fails closed) or the turn is past its token limit,
         its card - said once a turn in the chat. Else the judges are asked one by one
-        (`_judge_chain`): where every one was refused by its provider for want of room, the line
-        is done as with the judge off (`_as_off`) - a line it called risky earlier in the turn and
-        kept by its key (the cache, above) and one that reads like orders (`risky_unasked`,
-        before it) stay cards; where none gave a verdict for any other reason, its card. The
+        (`_judge_chain`): where every one was refused by its provider for want of room, its card
+        that says so (`ROOM_CARD`), as where none gave a verdict for any other reason. The
         record names the model that answered (and, one asked in place of the first, that one:
         `instead_of`). A "fine" runs nothing where
         the user's words, gathered again once it answered, are not those it was shown
@@ -1344,8 +1341,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             else None,
         )
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
-        if got is None and len(refused) == len(judges):
-            return self._as_off(ctx, refused, record, takes)
+        if got is None and len(refused) == len(judges):  # (fails closed: nothing of it kept)
+            why = ROOM_CARD.format(names=", ".join(dict.fromkeys(refused)))
+            return CARD.format(why=why), {**record, "why": why}
         record = {**record, **answered}
         if got is None:
             return CARD.format(why=failed), {**record, "why": failed}

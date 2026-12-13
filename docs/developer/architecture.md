@@ -17,7 +17,7 @@ SQLite, and runs agents as asyncio tasks.
   **`backup.py`** the whole of KOLONİ in one `.zip` and back. These four stay at the root of `app/`.
 - **`api/`**: the HTTP routes, all under `/api`.
 - **`agent/`**: the agent runner. `AgentRunner` runs one turn per asyncio task. It is split into mixins
-  (spawning sub-agents, cards and approvals, memory, limits, discussions, work while you're away and more); the
+  (spawning sub-agents, cards and approvals, memory, limits, discussions, agents that live on after an answer and more); the
   package docstring lists them.
 - **`db/`** and **`alembic/`**: SQLAlchemy models and migrations. The database is backed up before a
   migration.
@@ -36,7 +36,7 @@ package: `app/shell/commands.py` is imported as `from app.shell import commands`
 | `shell/` | Shell commands: which ones ask, why a card is asked, running one, and the checks on deletes and secrets. | `commands.py`, `command_runner.py`, `cards.py`, `disposable.py` (whether a delete is disposable) |
 | `judge/` | Full auto's judges and what goes on record of your words. The package itself is the check of your words (Check what I said first). | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
 | `checked/` | The checked finish: the changed files' kinds, the tests, code style, CI and coverage, and the agents' `run_checks` and `wait_for_ci`. | `proof.py`, `proof_kinds.py`, `ledger.py`, `ci_commands.py`, `ci_checks.py` |
-| `nights/` | ☾ Away: the To-do tasks worked through while you are away, a job's own branch, parked cards, and the app's clock, which looks at each night. | `away.py`, `away_branch.py`, `clock.py`, `parked.py`, `decisions.py` |
+| `nights/` | Decided for you (`decisions.py`), Change and redo (`redo.py`), Not done this turn (`not_done.py`); and ☾ Away's code from before 0.1.14 - nothing starts a night any more: it reads what an older night left, and later releases delete it. | `decisions.py`, `redo.py`, `not_done.py`, `away.py`, `parked.py` |
 | `todo/` | To-do: the tasks the user and the Orchestrator edit (nothing runs from it); stories and their notebook. | `backlog.py`, `stories.py`, `topics.py` |
 | `memory/` | Memory and knowledge: the project's notes, an expert's knowledge, the map of the project's code and what was said in earlier turns. | `__init__.py`, `knowledge.py`, `code_map.py`, `earlier.py` |
 | `teams/` | Roles, teams and recipes, and the work between agents: hand-offs, the shared board, discussions and each role's record. | `roles.py`, `team.py`, `recipes.py`, `recipe_run.py`, `handoff.py` |

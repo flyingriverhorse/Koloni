@@ -13,11 +13,9 @@ from app.db.away_models import Parked
 from app.db.models import Question
 from app.nights.parked import COULD_NOT_ANSWER, PARKED_ASKED
 from app.teams.team import quoted
-from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, night
-from tests.test_backlog_auto import until
+from tests.test_away_scenarios import ended, evening, go_away
 from tests.test_chat_flow import text
 from tests.test_spawn import call, spawn, step
-from tests.turn_helpers import HeldClock
 
 DB = ["Postgres", "SQLite"]
 ONE = {"jobs": [{"title": "one"}], "kept_out": []}
@@ -205,49 +203,3 @@ def test_parking_starts_no_second_job_and_tells_no_wait(
     # one job at a time: the second started once the first's turn was over
     first, second = (chat(client, job["conversation_id"])["runs"][0] for job in (one, two))
     assert second["created_at"] >= first["ended_at"]
-
-
-def test_stop_or_a_ceiling_cut_while_the_lead_answers_parks_nothing(
-    make_client, wait_run, project_dir, gate
-):
-    client, _m, pid, cid, run_id = evening(
-        make_client, project_dir, [ask(), gate.step(says("park", "x")), text("left")], plan=ONE
-    )
-    wait_run(client, cid, run_id)
-    go_away(client, cid)
-    gate.wait_partial()  # (the Orchestrator is asked for the user)
-    found = night(client, pid)
-    assert client.post(f"/api/away/{found['id']}/stop", headers=ORIGIN).status_code == 200
-    gate.release()
-    until(lambda: night(client, pid)["status"] == "ended")
-    one = until(lambda: (j := night(client, pid)["jobs"][0])["state"] == "stopped" and j)
-    assert rows(client) == [] and one["why"] == "Stopped by you."
-    (question,) = questions_of(client)
-    assert question.status != "parked"
-
-
-def test_back_before_the_lead_answers_its_own_question_it_waits_for_the_user(
-    make_client, wait_run, project_dir
-):
-    # (RF5) its timer held: the user back first - the Orchestrator is not asked, the question waits
-    client, model, pid, cid, run_id = evening(
-        make_client, project_dir, [ask(), text("one done")], plan=ONE
-    )
-    wait_run(client, cid, run_id)
-    clock = client.app.state.runner.call_later = HeldClock()
-    go_away(client, cid)
-    until(lambda: questions_of(client) or None)
-    (timer,) = until(lambda: [t for t in clock.set if t.delay == 0.0 and not t.cancelled] or None)
-    found = night(client, pid)
-    assert client.post(f"/api/away/{found['id']}/back", headers=ORIGIN).status_code == 200
-    calls = len(model.calls)
-    client.portal.call(timer.fire)
-    (question,) = questions_of(client)
-    assert question.status == "pending" and len(model.calls) == calls and rows(client) == []
-    assert (
-        client.post(
-            f"/api/questions/{question.id}/answer", json={"answer": "SQLite"}, headers=ORIGIN
-        ).status_code
-        == 200
-    )
-    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")

@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.agent import recover_interrupted
-from app.db.models import AwayRun, BacklogTask, Message
+from app.db.models import AwayRun, Message
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.nights import away
 from app.todo import backlog
@@ -28,7 +28,7 @@ from tests.test_away_scenarios import (
     night,
     to_do,
 )
-from tests.test_backlog_auto import run_todo, tasks, until, worked
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import give, server
@@ -192,39 +192,6 @@ def test_a_deleted_card_chat_leaves_a_job_chat_s_later_turn_working(
 
 
 # --- 4, 13: after the night nothing of it starts by itself; Try again is the user's ------------
-
-
-def test_try_again_is_a_turn_of_the_user_s_and_not_while_one_is_at_work(
-    make_client, wait_run, project_dir, gate
-):
-    from app.llm.model_client import ModelUnavailable
-
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [
-            ModelUnavailable("down"),
-            ModelUnavailable("down again"),
-            text("two done"),
-            gate.step(text("again done")),
-        ],
-    )
-    wait_run(client, cid, run_id)
-    away_id = start(client, cid)["id"]
-    one = ended(client, pid)["jobs"][0]
-    assert one["state"] == "failed"
-    again = client.post(f"/api/away/{away_id}/jobs/{one['task_id']}/again")
-    assert again.status_code == 200, again.text
-    gate.wait_partial()
-    said = [m["content"] for m in job_chat(client, pid)["messages"] if m["role"] == "user"]
-    assert said[-1] == away.AGAIN and "not in a copy" in away.AGAIN
-    # a turn of its chat at work: no second one (were the job said to have failed again)
-    with client.app.state.session_factory() as session:
-        session.get_one(BacklogTask, one["task_id"]).away_state = "failed"
-        session.commit()
-    busy = client.post(f"/api/away/{away_id}/jobs/{one['task_id']}/again")
-    assert busy.status_code == 409 and "at work" in busy.json()["detail"]
-    gate.release()
 
 
 # --- 7, 8: the time and the places kept out --------------------------------------------------
@@ -436,65 +403,6 @@ def test_a_restart_ends_the_night_with_its_line_and_its_one_notification(
     assert lines(client, cid) == ["0 of 2 To-do done · 1 could not be done · 1 not started"]
     assert [note[-1] for note in notes] == [f"{away.CLOSED} {said[0]}."]
     gate.release()
-
-
-def test_a_message_of_yours_ends_away_an_agents_does_not(make_client, wait_run, project_dir, gate):
-    client, _model, pid, cid, run_id = evening(
-        make_client,
-        project_dir,
-        [gate.step(text("one done")), text("an agent's reply"), text("evening reply")],
-        mode="ask",  # (0.1.11: only a chat at Ask takes a message from no page)
-    )
-    wait_run(client, cid, run_id)
-    start(client, cid)
-    gate.wait_partial()
-    # a message that says nothing of where it is from (an agent's command): still away
-    other = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "x"}, headers={"Origin": ""}
-    ).json()
-    wait_run(client, cid, other["run"]["id"])
-    assert night(client, pid)["status"] == "running"
-    # the user's own: Away ends, its summary above their message; the job at work finishes
-    later = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"}).json()
-    done = night(client, pid)
-    assert done["status"] == "ended" and done["why"] is None
-    said = [
-        (m["role"], m["content"])
-        for m in client.get(f"/api/conversations/{cid}").json()["messages"]
-    ]
-    assert [role for role, _ in said].index("away") == said.index(("user", "hi")) - 1
-    wait_run(client, cid, later["run"]["id"])
-    gate.release()
-    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
-    assert night(client, pid)["jobs"][1]["conversation_id"] is None  # (nothing more starts)
-    assert lines(client, cid) == ["1 of 2 To-do done · 1 not started"]
-
-
-def test_go_away_waits_for_a_task_at_work(make_client, wait_run, project_dir, gate):
-    client, _model, pid, cid, run_id = evening(
-        make_client, project_dir, [gate.step(text("task done")), text("hi there")]
-    )
-    wait_run(client, cid, run_id)
-    # (Since 0.1.14 the Orchestrator's "one" and "two" are on To-do at once, not proposals: gone,
-    # so that a turn on "by hand" alone is at work, on the model's gated step.)
-    for added in ("one", "two"):
-        assert client.delete(f"/api/backlog/{tasks(client, pid)[added]['id']}").status_code == 204
-    hand = client.post(f"/api/projects/{pid}/backlog", json={"title": "by hand"}).json()["id"]
-    assert run_todo(client, pid)["task_id"] == hand
-    gate.wait_partial()
-    refused = go_away(client, cid)
-    assert refused.status_code == 409 and "is at work" in refused.json()["detail"]
-    gate.release()
-    worked(client, wait_run, pid, "by hand")
-    other = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    wait_run(
-        client,
-        other,
-        client.post(f"/api/conversations/{other}/messages", json={"content": "sleep too"}).json()[
-            "run"
-        ]["id"],
-    )
-    assert go_away(client, other).status_code == 200
 
 
 @pytest.fixture(autouse=True)

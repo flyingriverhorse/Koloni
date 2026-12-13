@@ -15,7 +15,7 @@ question off.
 ## Where you see what waits
 
 - **Work** on the left rail. When something waits, it shows the count. Its page has two tabs:
-  **Ready for you** - the night's report, what waits for your word and **Decided for you**, what was
+  **Ready for you** - what waits for your word and **Decided for you**, what was
   decided for you in the project, with **OK** and **Change** (see [Decisions](decisions.md)) - and
   **To-do**. Each tab says its count: "Ready for you · 2", what waits for your word; "To-do · 5", the
   tasks not done yet.
@@ -43,7 +43,7 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
   approvals) and **Ready to take in** (work in a copy), then one line on what was decided for you in
   the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
-- **Elsewhere** lists what waits in other chats, the To-do list, memory and work while you're away.
+- **Elsewhere** lists what waits in other chats, the To-do list, memory and the jobs an older night left.
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
 <video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, Run once answers this chat, the page lists the other, and Open chat answers it there"></video>
@@ -64,7 +64,7 @@ last. What you type on one tab, and a story open on To-do, stay as you switch.
 Work opens on the tab you showed last while KOLONİ is open (a reload starts on **Ready for you**).
 Some ways in open a tab of their own:
 
-- **Ready for you**: KOLONİ opened the morning after a night, the top bar's ☾ Away line, **Open in
+- **Ready for you**: **Open in
   Ready for you** (a chat's line, Usage's Today), **Open all as a page →** on the panel, **Go to Ready
   for you** on Chats, and **Open on Ready for you** on Tools.
 - **To-do**: Ctrl+K's **Work › To-do**, a chat's **Open it in To-do**, **The task** on a decision, and
@@ -72,29 +72,20 @@ Some ways in open a tab of their own:
 
 ![Work the morning after a night while you were away, on its Ready for you tab - "Ready for you · 2" and "To-do · 2" under the heading: the greeting, the night's report - "2 of 2 jobs done.", a row per job with its cell, the night's lanes, what was decided and spent, Copy report as Markdown - and Waiting for your word](../images/ready-morning.png)
 
-*The morning: the night's report and what waits for your word, on Work's Ready for you.*
+*An older night's report (☾ Away, before 0.1.14) and what waits for your word, on Work's Ready for you.*
 
 **Ready for you**, from the top:
 
 - **The greeting** and one line: how many things wait for your word, and how many decisions were made
   for you since you left.
-- **What was done**: the report of the project's last [☾ Away](../automation/overnight.md) - while it
-  works, and once it has ended. One sentence says how it went ("2 of 3 jobs done, 1 could not be
-  done."), then a row for each job: its [cell](#the-cells), its name, what came of it, its branch and
-  checks, and what you can do about it - **Take in**, **Try again**, **Open its chat**. What a job asks
-  is answered on its card, under **Waiting for your word**. Once the night has ended, a lane for each
-  job on the night's clock, the decisions made for you on its lane, **Not checked**, how many were
-  decided for you on its jobs (**See them** opens them under **Decided for you**), what it spent, **The whole
-  report** and **Copy report as Markdown** - see
-  [The night on Ready for you](../automation/overnight.md#the-night-on-ready-for-you). With no night,
-  or one you have seen that ended more than a day ago, this is one line: "Nothing new since you last
-  looked" - with **The whole report** of that night, where there is one. Where the record says why the
-  night ended (its money limit, its time, **Stop all**), the report says it too. KOLONİ opened after a night opens on this tab, until the night has been on screen - not
-  where you opened another page before it was read. (While Work shows its To-do tab, the night is not
-  on screen.)
-- **Waiting for your word**: everything that waits, oldest first - what the night parked for you
-  first -, in one list. Each row starts with its cell and says what it is - **Push**, **Parked
-  command**, **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
+- **What was done**: in a project that had a ☾ Away before 0.1.14, the report of its last night - one
+  sentence on how it went ("2 of 3 jobs done, 1 could not be done."), then a row for each job: its
+  [cell](#the-cells), its name, what came of it, its branch and checks, **Take in** and **Open its
+  chat**; a lane for each job on the night's clock, **Not checked**, what it spent, **The whole report**
+  and **Copy report as Markdown**. Nothing of that night runs any more ([Leaving work
+  running](../automation/overnight.md)). Without one, or once it is seen and more than a day old, this is
+  one line: "Nothing new since you last looked".
+- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Push**, **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
   **Ready to take in** and so on - and whose: a chat's row names its agent, "Coder asks" for its own
   question or request, "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
@@ -135,14 +126,9 @@ What waits:
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the
   Orchestrator's pick first). See [Memory](../memory.md#who-writes-what).
-- **Last night**: what the night's jobs parked for you, and the jobs that wait. A job's push comes first:
-  **Push** - **Push and open PR** where the project's way is a pull request - or **Not now**; where
-  KOLONİ notes something first, its notes and **Push anyway**. (A push the job asked for and [your own
-  words asked for](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch), its checks
-  green, went up as the job ended: its row is decided already, with what came of it.) Then each command it parked, **Run** or **Reject**, and each question, its answer - the rows
-  of [Waiting for you](../automation/overnight.md#waiting-for-you), decided only once you are back and
-  the job is not at work; a row that cannot be decided now says why. A job that waits for something
-  else is answered in its chat (**Open its chat to answer**).
+- **Last night**: the jobs an older night (☾ Away, before 0.1.14) left with work to take in - **Open its
+  chat**, or take it in from its card. What a night parked is on record only and never runs: run it
+  yourself, or ask in its chat.
 
 A Project notes offer waits only in its own chat unless that chat has something else waiting.
 
@@ -194,7 +180,7 @@ On the canvas the same card is a box titled **Ready for you**. **Open the list �
 | **Take in …'s work?** | **Take in** (or **Merge**, **Open pull request**), **Discard** | A sub-agent's work waits in its working copy. |
 | An agent's question itself, saying who asks (**Orchestrator asks**, **Coder asks**), or a title of KOLONİ's own such as **Allow this?** or **Go on with the recipe?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
 | **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later turns: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds the turn. |
-| **Decided for you** (on Work's Ready for you tab; a chat with no folder: **Decided for you while you were away**) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on a turn's **Not done this turn: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the turn's [Not done this turn](permissions.md#not-done-this-turn)), every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)), or [Check what I said first](permissions.md#check-what-i-said-first) ran a command without a card, or did not run it, on a line of yours (**OK**). See [Decisions](decisions.md). |
+| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on a turn's **Not done this turn: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the turn's [Not done this turn](permissions.md#not-done-this-turn)), every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)), or [Check what I said first](permissions.md#check-what-i-said-first) ran a command without a card, or did not run it, on a line of yours (**OK**). See [Decisions](decisions.md). |
 
 See [Permission levels](permissions.md) for when each card is asked.
 

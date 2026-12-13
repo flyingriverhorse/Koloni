@@ -225,11 +225,7 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
       <CommandApproval command={command('c', 'r', { status: 'proposed' })} onDecide={vi.fn()} />
     </>,
   )
-  for (const title of [
-    'Text tried to give orders',
-    "Not all of Coder's work reached the project",
-    'Decided for you while you were away',
-  ])
+  for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
     expect(card(title)).toHaveClass('card-tell')
   expect(card('Run this command?')).not.toHaveClass('card-tell')
 })

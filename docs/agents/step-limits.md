@@ -25,9 +25,9 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 | Where | What it holds |
 |---|---|
 | Settings › Limits and money › **Stop the work on a message over this many tokens** | The whole turn: past it every agent of the turn stops, its work kept. |
-| Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new turn waits; a night's money is held to what is left. See [Usage](../money/usage.md). |
+| Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new turn waits. See [Usage](../money/usage.md). |
 | The role's form (Agents page) → **Safety stops for one agent** → **At most this many tokens** | One agent of the role: checked before each model step; past it the agent stops, failed with why, and its opener goes on. Near it (90%), the agent is told to finish and write its report. |
-| A night's time and money | Each job while you're away. See [Work while you're away](../automation/overnight.md). |
+| Settings › Limits and money › **Stuck after this many minutes with no progress** and **An unattended turn runs at most (hours)** | Each agent that works on after the Orchestrator's answer (below). See [Leaving work running](../automation/overnight.md#what-stops-it). |
 | The loop guard and the clocks | Below. |
 
 Settings › Limits and money (and the role's form) had a step limit before 0.1.14 - **Steps an agent
@@ -41,20 +41,12 @@ Like every agent, it counts no steps. What stops it:
 
 - its work is done;
 - it goes round in circles (below);
-- in a To-do task's turn, and in a job while you're away: nothing has moved
-  for Settings › Limits and money › More limits › **Stuck after this many minutes with no progress** (30 unless you change
-  it) - no file of the turn changed, no agent finished its work, no failing command passed. Each of
-  those starts the minutes again, so honest work runs as long as it needs. They do not run out while
-  a card waits for you, a command or a model step of the turn is under way, or an agent below the
-  Orchestrator is at work - a call of its that brings something new; one that repeats a call it
-  made, with the result it had, is no work, so an agent going round in circles does not keep the
-  turn alive;
-- a last resort: a To-do task's turn and a job while you're away end after **An unattended turn runs
-  at most (hours)** (8 unless you change it; empty: no limit), however they go. A night's stop time
-  holds as before;
-- either way the turn fails with the reason, its work kept - never cancelled: a night tries the job once more, then goes on;
+- no clock: neither **Stuck after this many minutes with no progress** nor **An unattended turn runs
+  at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
+  such an answer waits for. They hold only an agent that works on after the answer
+  ([below](#when-an-agent-moves-nothing));
 - money and tokens, where you set them: the token limit for a message, the Lead role's **At most this
-  many tokens**, KOLONİ's monthly budget, a night's money;
+  many tokens**, KOLONİ's monthly budget;
 - **Stop**.
 
 A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
@@ -135,7 +127,7 @@ the call that stopped it; a call it makes after that ends it, and is not run.
   was; a call it asks for is not run.
 - Its role's limits do not hold it: stopped at its last step, the agent still takes it. Its tokens
   count to its role's like any step's, and it is not taken where its role's token limit or the
-  message's is already reached. The message's token limit, and a night's time and money, hold it as
+  message's is already reached. The message's token limit holds it as
   any step.
 - Whatever happens to the agent in it - its word, its time running out, its provider failing - it
   ends failed, with the loop guard's reason, never finished. A Stop of the turn, or the turn's own
@@ -156,11 +148,7 @@ stopped twice this turn for going round in circles or moving nothing. Open it ag
 - **Open agent** opens it, and the count of that role starts again - only a yes on this card does.
 - **Reject** turns it down, as any agent you turn down: the Orchestrator is told. Where the card also
   names a provider paid per token, this no is not taken as your no to that provider.
-- The Orchestrator never answers this card for you - at **Full auto**, and while you're away from the
-  chat, too.
-- In a job while you're away it is not opened: the Orchestrator is told "Coder was stopped twice this
-  turn; it is not opened a third time while nobody is here. Do the rest yourself, or end and say what
-  is not done and why."
+- The Orchestrator never answers this card for you - at **Full auto** too, you there or not.
 
 Each stop counts once. The steps of a team's recipe and KOLONİ's own looks (a review, a try) are not
 counted, and the count ends with the turn.
@@ -197,7 +185,7 @@ round in circles again, a card under the call asks you:
 - **No answer in 10 minutes**: the turn ends by itself. What is in the project stays, and work in
   agents' copies stays behind its cards, as at **Stop**. KOLONİ's line in the chat says how many
   agents it had opened, how many files it had changed in the project, and which call it repeated.
-  A message you sent meanwhile or the night then goes on.
+  A message you sent meanwhile then goes on.
 
 Either way the turn ends there: nothing more is waited for, and no other card comes. Where this
 turn's work is already in the project, it ends **completed**, not red, with KOLONİ's line saying why
@@ -207,16 +195,12 @@ The card waits for you at every level, **Full auto** too. As it goes up, KOLONİ
 desktop, where you switched that on (Settings › Notifications):
 "The Orchestrator seems stuck: it repeated list_dir with the same result…".
 
-In a job while you're away there is no card: the Orchestrator
-fails with the reason on record, also where it had written something, and a night goes on with the
-next job.
-
 ### When an agent moves nothing
 
 Since 0.1.11 each sub-agent has a clock of its own. Where nothing of its work moves for **10
-minutes** in a turn you can be asked in - one you started, or a To-do task's - or, in a job while
-you're away, for Settings › Limits and money › More limits › **Stuck after this many minutes with no
-progress** (30 unless you change it), it is told once:
+minutes** in a turn you can be asked in - one you started, or a To-do task's - or, once the answer that opened it
+is over, for Settings › Limits and money › **Stuck after this many minutes with no progress**, it is told
+once:
 
 > KOLONİ: nothing of your work has moved for 10 minutes. Try another way, or write your report and
 > end.
@@ -247,8 +231,7 @@ it is under way while it is heard from - a word it wrote or a call it made withi
 the call that set its clock going). Its thinking, and a retry of its own, are not seen: one that
 gives no word and no call for the minutes is told, then stopped, as above.
 
-The Orchestrator has no such clock: in a turn you started you are there, and in a To-do task's turn
-or a job while you're away the turn's own minutes hold it (above). An agent answering a message and
+The Orchestrator has no such clock (above). An agent answering a message and
 a speaker in a discussion have none; an agent at a step of a team's recipe is told, but not stopped
 by it.
 

@@ -3,7 +3,8 @@
 it. Only where the provider refuses KOLONİ's OWN judge request for room (`refused_for_room`: the
 client's own class of that answer) is the next judge tried (`chain`), and a short memory of the
 refusal (`Refusals`) spares the next commands a request that would fail. Where every judge in the
-chain was refused so, the line is done as with Full auto's judge off (`RiskJudgeMixin._as_off`).
+chain was refused so, the line is its card (`judge_room_mixin.ROOM_CARD`, 0.1.14: fails closed;
+before, it ran as with Full auto's judge off - `UNASKED_SAID` reads those records).
 This is its pure part; the gate is `RiskJudgeMixin._judge_chain`."""
 
 import re
@@ -103,8 +104,8 @@ def chain(
     return found
 
 
-# The turn's one line in the chat of the commands done as with the judge off
-# (`JudgeRoomMixin._unasked_said`), and Decided for you's one row of them (`decisions._unasked`).
+# Decided for you's one row a turn of the commands done as with the judge off before 0.1.14, every
+# judge out of room (`decisions._unasked`: such records, verdict "unasked", stay in a database).
 UNASKED_SAID = (
     "Judge could not be asked {span} ({names}: no room): {count} ran as with Full auto's judge off."
 )

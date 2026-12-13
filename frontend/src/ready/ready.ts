@@ -1,4 +1,4 @@
-import type { Away, AwayJob, BacklogTask, MemoryRecord, ProjectMemory, Waiting as Parked } from '../api/types'
+import type { Away, AwayJob, BacklogTask, MemoryRecord, ProjectMemory } from '../api/types'
 import { type Waiting, waitingOf } from '../chat/waiting'
 import type { ConvState } from '../state/applyEvent'
 
@@ -19,7 +19,6 @@ export type ReadyItem = { key: string; source: ReadySource; at: string } & (
   | { what: 'task'; task: BacklogTask; kind: TaskWait }
   | { what: 'memory'; record: MemoryRecord; suggestion: boolean }
   | { what: 'night'; away: Away; job: AwayJob }
-  | { what: 'parked'; away: Away; row: Parked }
 )
 
 /** A To-do decision, as the To-do list's own rows name it (`WaitRow`'s `only`). */
@@ -37,41 +36,20 @@ interface Sources {
   /** The open chat, and the other chats where something waits (`readyChats`). */
   conv: ConvState | null
   chats: Record<string, ConvState>
-  /** The open chat's folder, and its To-do list, memory and night - and what its night parked for you (§10). */
+  /** The open chat's folder, and its To-do list, memory and night (what a night parked is no row: 0.1.14, no Run of it). */
   projectId: string | null
   backlog: BacklogTask[] | null
   memory: ProjectMemory | null
   away: Away | null
-  parked?: Parked[]
 }
 
 /**
- * What the night parked for you and you have not decided (§10), as Waiting for you's rows: its push first - the
- * morning's one row of KOLONİ's own -, then the commands and questions, task by task in the night's order. None of a
- * plan, or of no night.
- */
-function parkedItems(away: Away | null, parked: Parked[]): ReadyItem[] {
-  if (!away || away.status === 'planned') return []
-  const open = parked.filter(row => !row.decision)
-  return [...open.filter(row => row.kind === 'push'), ...open.filter(row => row.kind !== 'push')].map(row => ({
-    what: 'parked',
-    // (a push made again with a new commit: a new row - its notes seen go)
-    key: `parked:${row.id}:${row.tip ?? ''}`,
-    source: 'night',
-    at: '',
-    away,
-    row,
-  }))
-}
-
-/**
- * Everything that waits for your word, in one list, oldest first (tek-ev §1) - what the night parked for you first, its
- * push first of all: each chat's cards as its chat counts them (`waitingOf`, what can be answered now), the folder's
+ * Everything that waits for your word, in one list, oldest first (tek-ev §1): each chat's cards as its chat counts them (`waitingOf`, what can be answered now), the folder's
  * To-do items, Memory's proposals and suggestions, and the night's jobs that wait. Each decision once: a night job whose
- * asks are all cards of its chat already is that card, one that waits only for what it parked is those rows, and a
+ * asks are all cards of its chat already is that card, and a
  * task whose work waits for Take in is its chat's card.
  */
-export function readyItems({ conv, chats, projectId, backlog, memory, away, parked = [] }: Sources): ReadyItem[] {
+export function readyItems({ conv, chats, projectId, backlog, memory, away }: Sources): ReadyItem[] {
   const states = [
     conv,
     ...Object.values(chats).filter(state => state.conversation.id !== conv?.conversation.id),
@@ -97,15 +75,14 @@ export function readyItems({ conv, chats, projectId, backlog, memory, away, park
       })),
   )
   const keys = new Set(cards.map(card => card.key))
-  const first = parkedItems(away, parked)
-  const parkedOf = new Set(first.flatMap(item => (item.what === 'parked' ? [item.row.task_id] : [])))
   const night: ReadyItem[] = (away?.status === 'planned' ? [] : (away?.jobs ?? []))
-    .filter(job => job.state === 'waits')
+    // (one that waits with nothing to answer waited on what it parked, or on the project itself: since 0.1.14 nothing of
+    // that is decided any more - no row; its kept copy is its chat's card)
+    .filter(job => job.state === 'waits' && job.asks.length > 0)
     .filter(
       job =>
         !keys.has(`${away!.id}:${job.task_id}`) &&
-        !(job.asks.some(ask => ask.kind) && job.asks.every(ask => !ask.kind || keys.has(ask.id))) &&
-        !(job.asks.length === 0 && parkedOf.has(job.task_id ?? '')),
+        !(job.asks.some(ask => ask.kind) && job.asks.every(ask => !ask.kind || keys.has(ask.id))),
     )
     .map(job => ({
       what: 'night',
@@ -148,10 +125,9 @@ export function readyItems({ conv, chats, projectId, backlog, memory, away, park
     suggestion,
   }))
   // Oldest first; those with no time last, in the order they came.
-  const rest = [...cards, ...night, ...tasks, ...records].sort((a, b) =>
+  return [...cards, ...night, ...tasks, ...records].sort((a, b) =>
     !a.at || !b.at ? Number(!a.at) - Number(!b.at) : a.at.localeCompare(b.at),
   )
-  return [...first, ...rest]
 }
 
 /** The open chat's own, and the rest: the panel's two parts. */
@@ -163,7 +139,6 @@ export function chatOf(item: ReadyItem): string | null {
   if (item.what === 'card') return item.state.conversation.id
   if (item.what === 'task') return item.task.conversation_id
   if (item.what === 'memory') return item.record.conversation_id
-  if (item.what === 'parked') return item.row.conversation_id
   return item.job.conversation_id ?? null
 }
 

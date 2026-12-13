@@ -1,30 +1,28 @@
 """Full auto's judge and its providers' room (0.1.13, `JudgeRoomMixin`): it is always asked - no
 reading of a window nor the month's budget skips it -, and only its provider's refusal of KOLONİ's
 own judge request for want of room moves on to the next judge (`no_room.chain`); where every one
-was refused so, the line is done as with the judge's switch off and said in the turn's one line in
-the chat (`_as_off`). Never anything an agent can write: the refusal is the model client's own
-class of the provider's answer to that request (`no_room.refused_for_room`)."""
+was refused so, the line is its card (`ROOM_CARD`: fails closed, as a judge that errors or times
+out - 0.1.14; before, it ran as with the switch off). Never anything an agent can write: the refusal
+is the model client's own class of the provider's answer to that request
+(`no_room.refused_for_room`)."""
 
 import asyncio
 import math
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
-
 from app.agent.ctx import Ctx
 from app.agent.not_done_mixin import NotDoneMixin
-from app.db.models import Command, Message
 from app.judge import no_room
-from app.shapes.serialize import message_out
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# Where every judge of the chain was refused by its provider for want of room, the line is done as
-# with the judge's switch off (the owner's word, 10 Dec 2026) - on its record, as its "why", and in
-# the turn's one line in the chat (`_as_off`). Nothing of it is said to the agent.
-UNASKED = "Judge could not be asked ({names}: no room) - done as with Full auto's judge off"
+# Where every judge of the chain was refused by its provider for want of room - a quota or a rate
+# limit, the likely state late at night - the line is its card, on its record as its "why": a
+# judge the user turned on that cannot answer fails closed, one rule whether they are there or not
+# (0.1.14; the switch off in Settings is theirs: it runs what the list does not hold).
+ROOM_CARD = "it has no room right now ({names}: no room) - this waits for you"
 
 
 class JudgeRoomMixin(NotDoneMixin):
@@ -80,58 +78,3 @@ class JudgeRoomMixin(NotDoneMixin):
             await asyncio.sleep(wait)
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
         return got, why, room
-
-    def _as_off(
-        self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict, takes: bool
-    ) -> tuple[str, dict | None]:
-        """A line done as with Full auto's judge off, every judge refused for want of room
-        (`refused`: their providers): as `_risk_judging` does with the switch off - the list's own
-        card the judge would take (`takes`) stays the list's -, its record's verdict "unasked"
-        (not the judge's "fine": never kept for the turn nor for a Run on a card) with the
-        providers that refused, and the turn's one line in the chat said anew (`_unasked_said`).
-        Its agent is told nothing of it."""
-        if takes:
-            return "", None
-        names = list(dict.fromkeys(refused))
-        self._unasked_said(ctx.cid, ctx.run_id, names)
-        why = UNASKED.format(names=", ".join(names))
-        return "", {**record, "verdict": "unasked", "why": why, "names": names}
-
-    def _unasked_said(
-        self: "AgentRunner", cid: str, run_id: str, names: list[str], coming: bool = True
-    ) -> None:
-        """The turn's one line in the chat of its commands done as with the judge off - made at
-        the first, said anew at each later one, and once more as the turn ends (`coming` False:
-        `_say_landed`, from the records alone - none made where none was said): one record a turn
-        (a "koloni" message, which no agent is given; its fields in `blocks["unasked"]`), from the
-        turn's own records of such commands that were not refused, and this one (`coming`: its
-        record is made as it starts - counted before, so it may say one more till the next or the
-        turn's end, never fewer)."""
-        now = datetime.now(UTC)
-        with self._factory() as session:
-            found = session.execute(
-                select(Command.judged, Command.created_at).where(
-                    Command.run_id == run_id, Command.status != "refused"
-                )
-            ).all()
-            ran = [(one, at) for one, at in found if (one or {}).get("verdict") == "unasked"]
-            times = [at.replace(tzinfo=UTC) for _one, at in ran] + ([now] if coming else [])
-            said = [name for one, _at in ran for name in one.get("names") or []]
-            names = list(dict.fromkeys(said + names))
-            lines = session.scalars(
-                select(Message).where(Message.run_id == run_id, Message.role == "koloni")
-            )
-            note = next((one for one in lines if (one.blocks or {}).get("unasked")), None)
-            if not times or note is None and not coming:
-                return
-            note = note or Message(conversation_id=cid, run_id=run_id, role="koloni")
-            count = len(times)
-            span = {"from": min(times).isoformat(), "to": max(times).isoformat()}
-            if (note.blocks or {}).get("unasked") == {"count": count, "names": names, **span}:
-                return
-            note.blocks = {"unasked": {"count": count, "names": names, **span}}
-            note.content = no_room.unasked_said(times, names, count)
-            session.add(note)
-            session.commit()
-            payload = message_out(note)
-        self.bus.emit(cid, run_id, "message.completed", payload)

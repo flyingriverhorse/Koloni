@@ -5,7 +5,6 @@ import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
 import { ChatTeams } from './agents/ChatTeams'
-import { AwayStatus } from './backlog/Away'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
@@ -610,8 +609,6 @@ export function App() {
       />
       {/* (Usage at All projects: the budget is KOLONİ's, not shown under This project) */}
       <BudgetPill budget={budget} onOpen={() => go('usage', 'all')} />
-      {/* (The night at work: its report, on Work's Ready for you.) */}
-      <AwayStatus away={away} onOpen={openReady} />
       <HoldStatus
         every={BOARD_POLL_MS}
         onOpen={async id => {
@@ -845,10 +842,6 @@ export function App() {
       }
     />
   )
-  // The tasks whose push the night parked for you and you have not decided: their cells on To-do say so.
-  const pushes = new Set(
-    waiting.flatMap(item => (item.what === 'parked' && item.row.kind === 'push' ? [item.row.task_id] : [])),
-  )
   /** To-do, Work's second tab (0.1.10). */
   const todoHalf = () =>
     !project ? (
@@ -862,7 +855,6 @@ export function App() {
       <BacklogPage
         key={project.id}
         asked={todoAsked}
-        pushes={pushes}
         // (The settings over it, or Ready for you's tab shown: a narrow window's story leaves the rail, the top bar and
         // the tabs within reach.)
         covered={settingsOpen || readyTab !== 'todo'}

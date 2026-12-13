@@ -31,7 +31,7 @@ def setup(client, project_dir, *titles):
 
 
 def task_turn(client, cid, task_id) -> str:
-    """A turn of a To-do task's own in chat `cid` as the app starts one (Do in chat went in 0.1.14):
+    """A turn of a To-do task's own in chat `cid` as the app started one until 0.1.14 (S4):
     ☾ Away's Try again (`api.away.try_again`) - the task a job of an earlier night, over, that could
     not be done, worked on again in its chat. The run's id."""
     state = client.app.state
@@ -45,9 +45,23 @@ def task_turn(client, cid, task_id) -> str:
         session.flush()
         task.away_run_id, task.conversation_id, task.away_state = night.id, cid, "failed"
         session.commit()
-        url = f"/api/away/{night.id}/jobs/{task_id}/again"
-    again = client.post(url, headers=ORIGIN)
-    assert again.status_code == 200, again.text
+
+    async def again() -> None:
+        # (Try again's route went with ☾ Away in 0.1.14, step 8 S4: its turn, as it started one -
+        # the code S5b deletes with the tests that ride on it)
+        with state.session_factory() as session:
+            task = session.get_one(BacklogTask, task_id)
+            task.status, task.away_state, task.away_why = "doing", None, None
+            backlog.say(
+                session,
+                session.get_one(models.Conversation, cid),
+                away.AGAIN,
+                state.runner.bus,
+                state.runner.start,
+                task_id=task.id,
+            )
+
+    client.portal.call(again)
     with state.session_factory() as session:
         return session.scalar(
             select(Run.id).where(Run.task_id == task_id).order_by(Run.created_at.desc()).limit(1)

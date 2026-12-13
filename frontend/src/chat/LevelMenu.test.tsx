@@ -96,10 +96,10 @@ test('the arrows move between the levels only; a level is chosen by a click, Ent
 
 test('Full auto’s judge: the app’s one switch under the levels (every project’s, said), on as it comes, its line on your words by its box; none without a project', async () => {
   const onJudge = vi.fn()
-  // (as Settings says: Refuse and go on where you chose it - while you're away it is always parked; Ask me, the default
+  // (as Settings says: Refuse and go on where you chose it; Ask me, the default
   // since 0.1.11, below)
   const risk =
-    'Before a command runs at Full auto or while you’re away, a small model looks at it first: one the list doesn’t stop is refused if it looks risky (while you’re away, it is parked for you)'
+    'Before a command runs at Full auto, a small model looks at it first: one the list doesn’t stop is refused if it looks risky'
   const words = '; a harmful-looking one runs without a card only where a line of yours names it'
   // (0.1.11: the app's, so turning it here turns it in every project - said)
   const every = ' On or off, in every project.'
@@ -141,7 +141,7 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
   )
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.getByRole('switch', { name: 'Full auto’s judge' })).toHaveAccessibleDescription(
-    `Before a command runs at Full auto or while you’re away, a small model looks at it first: one the list doesn’t stop waits for you if it looks risky.${every}`,
+    `Before a command runs at Full auto, a small model looks at it first: one the list doesn’t stop waits for you if it looks risky.${every}`,
   )
   asks()
   render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge={false} />)

@@ -141,7 +141,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
 
 ### Where copies and worktrees are
 
-| Your project | A sub-agent's copy | A branch's worktree (a ☾ Away job's, a team's on a branch) |
+| Your project | A sub-agent's copy | A branch's worktree (a team's on a branch; a ☾ Away job's from before 0.1.14) |
 |---|---|---|
 | In git | Outside it: `runtime/copies/`, or your data folder (`%LOCALAPPDATA%\KOLONI\copies\` on Windows, `~/.local/share/KOLONI/copies/` elsewhere) where the runtime folder sits in a repository or beside an `AGENTS.md` / `CLAUDE.md` | In the project: `.koloni/worktrees/<id>/<agent>/tree` |
 | Not in git | In the project: `.koloni/copies/<id>/<agent>/tree` | - (no git, no branch) |
@@ -190,8 +190,7 @@ files it changed stay its own (see [Two agents and one file](#two-agents-and-one
   are no longer linked."
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
-  level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
-  while you are away only where it is ordinary work. Where one is held, the card says why ("not run:
+  level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it. Where one is held, the card says why ("not run:
   declined on its card - …"); there is no button to run it (since 0.1.11). Where that card of its own
   cannot be shown - **Take in** at a recipe's **Ready for you** - the line is not run: the chat says so,
   and the work's own card takes it without that check ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)). One that wrote no test has none
@@ -464,7 +463,7 @@ An agent in a plain working copy that stops unfinished keeps what it changed: by
 its Take in card was already waiting for you. A card under
 **Ready to take in** offers **Take in** or **Discard**; nothing of it reaches your folder before that,
 at Full auto too. An agent told to go on gets that copy back. A copy with no changes is removed. A
-team's recipe and a job while you're away keep their copy on a Stop as well. Every copy kept for your
+team's recipe keeps its copy on a Stop as well. Every copy kept for your
 word, in any chat, is listed in Settings › [Your data](../settings.md#your-data), with what it
 takes and **Discard**; KOLONİ deletes none unasked.
 

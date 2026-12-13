@@ -11,8 +11,8 @@ in it: "1 waits for your word" (a fact an agent put forward), "2 may be old" (a 
 out of date).
 
 Memory is one of the two places KOLONİ keeps notes. The other is a job's
-[notebook](automation/todo.md#the-storys-notebook): what a To-do story's or task's turns, or a night's
-job, note for the turns after them, for as long as the job runs. Memory is what stays true of the
+[notebook](automation/todo.md#the-storys-notebook): what a To-do story's or task's turns
+note for the turns after them, for as long as the job runs. Memory is what stays true of the
 project.
 
 KOLONİ never shows a memory as surer than it is. A fact rests on lines of a file, and KOLONİ
@@ -223,8 +223,8 @@ the call on record, shows it, and lets you change it:
   **Keep it anyway**, which puts it on the card below.
 - **This project**: always a card in the chat, **Suggested by the Orchestrator**: "From your words "…",
   the Orchestrator heard a wish for this project:" and "Keep this: "…"?" with **This project**, **Every
-  project** and **Not now**. Nothing is added anywhere until you click - also while you are away: the
-  card waits for you.
+  project** and **Not now**. Nothing is added anywhere until you click - also in work you left running:
+  the card waits for you.
 - **Every project**: what then is your setting, **New preferences from your words** (Settings › How
   agents work, under More):
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
@@ -234,7 +234,7 @@ the call on record, shows it, and lets you change it:
     one short paragraph (no line break, at most 300 characters), in a chat you are watching. Anything
     else waits on the card,
     your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
-    wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
+    sentence that names a push, a pull request or a merge
     (those are your word each time), one that names a command or code (`ruff format`), a piece of a
     sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
     the slow tests."), and words you showed rather than said (a sentence that quotes something, opens
@@ -256,7 +256,7 @@ your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the 
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
 a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
-mine**. Where a line can only stop something (the check of your words, a push held back at night),
+mine**. Where a line can only stop something (the check of your words, a push held back),
 every line counts, so a "never" added by itself still holds. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as

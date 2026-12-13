@@ -13,8 +13,6 @@ from app.agent.away_branch_mixin import JUDGE_READ, NAMED_IN_RULES, NOT_JUDGED, 
 from app.db.models import AwayRun, BacklogTask, Message, Project, Run, now
 from app.llm import raw
 from app.todo import backlog
-from tests.keyed import OWN
-from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import repo  # noqa: F401  (a fixture)
 from tests.test_away_push import (
@@ -41,13 +39,10 @@ from tests.test_away_scenarios import (
     go_away,
     looked_at,
     night,
-    proposed_in,
-    to_do,
 )
 from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git
 
@@ -105,22 +100,6 @@ def test_a_word_over_2000_characters_is_refused_and_nothing_starts(
     # (2000 is taken whole)
     started = go_away(client, cid, word="y" * 2000)
     assert started.status_code == 200 and started.json()["word"] == "y" * 2000
-
-
-@pytest.mark.parametrize("origin", ["", "https://example.invalid"], ids=["none", "another"])
-def test_a_request_that_is_not_the_apps_own_page_sets_no_word(
-    make_client, wait_run, project_dir, origin
-):
-    client, _model, pid, cid, run_id = evening(make_client, project_dir, [])
-    wait_run(client, cid, run_id)
-    # (the client says it is the page's by default: this request says otherwise - `OWN`)
-    refused = client.post(
-        f"/api/conversations/{cid}/away",
-        json={"task_ids": proposed_in(client, cid), "word": WORD},
-        headers={"Origin": origin},
-    )
-    assert refused.status_code == 403, refused.text
-    assert night(client, pid) is None and rows(client) == []
 
 
 # --- Task 2: each job's brief; the night's judge reads it first --------------------------------
@@ -431,35 +410,3 @@ def test_the_next_night_without_a_word_reads_none(make_client, wait_run, repo, n
 # --- Full auto's judge of commands never reads it ----------------------------------------------
 
 SEEN_BY_JOB = "Tonight keep the README as it is, a word for the jobs alone."
-
-
-@pytest.mark.judge
-@pytest.mark.no_po
-def test_the_word_is_not_among_the_words_full_autos_judge_of_commands_reads(
-    judging, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.delenv("PYTHONPATH", raising=False)  # (as `test_full_auto_judge` does: W4)
-    client, _lead, judge, _executor = judging(
-        [
-            to_do({"jobs": [{"title": "one"}]}),
-            text("on your To-do"),
-            cmd("python gen.py"),
-            text("one done, gen.py waits"),
-        ],
-        [said("risky", "It mails the logs.")],
-        [],
-    )
-    _pid, cid, run_id = go(client, project_dir, "do one while I sleep")
-    wait_run(client, cid, run_id)
-    started = client.post(
-        f"/api/conversations/{cid}/away",
-        json={"task_ids": proposed_in(client, cid), "word": SEEN_BY_JOB},
-        headers=OWN,
-    )
-    assert started.status_code == 200, started.text
-    (job,) = ended(client, started.json()["project_id"])["jobs"]
-    assert SEEN_BY_JOB in brief(client, job["conversation_id"])  # (its Orchestrator reads it)
-    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    # (it judged the job's command, reading the chat the user went away from - not the word)
-    assert asked and all("do one while I sleep" in one for one in asked), asked
-    assert all(SEEN_BY_JOB not in one for one in asked), asked

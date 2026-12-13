@@ -20,10 +20,9 @@ KOLONİ's own words, as they appear on screen.
   themselves, not only you.
 
 **Away (☾)**
-: On a chat's status line: that chat finishes its turn, then the To-do tasks you tick are worked
-  through, each in its own copy (where the project is the top folder of a git repository, on a branch of
-  its own), until you press **I'm back** or write again. The Orchestrator decides for you what it safely
-  can meanwhile. See [Work while you're away](../automation/overnight.md).
+: A mode before 0.1.14, gone since: there is no away mode. To leave work running, tell the Orchestrator
+  what to do and go; the same permission rules hold whether you are there or not. See
+  [Leaving work running](../automation/overnight.md).
 
 **Always run**
 : A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
@@ -86,13 +85,13 @@ KOLONİ's own words, as they appear on screen.
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
 
 **Decided for you**
-: Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
+: Where you see the cards the Orchestrator decided for you once a
   card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
   **Change** takes your own words); a turn's [Not done this turn](../use/permissions.md#not-done-this-turn) - the
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
-  with **Allow and go on** and **Leave**; a turn's commands that ran as with the judge off where every judge's
-  provider had no room ("Judge could not be asked …"); the reads outside the project it let
+  with **Allow and go on** and **Leave**; (before 0.1.14) a turn's commands that ran as with the judge off where every
+  judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
   through at Full auto; the candidates it picked with no card on the Judge's word; and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
@@ -134,7 +133,7 @@ KOLONİ's own words, as they appear on screen.
   call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
   with nothing moving between. The first time, the agent is told; the second time a sub-agent is
   stopped and its Orchestrator told, and in a turn you started or a To-do task's, a card asks you about the
-  Orchestrator; in a job while you're away it fails.
+  Orchestrator.
   See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**
@@ -153,7 +152,7 @@ KOLONİ's own words, as they appear on screen.
 : A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
 
 **Notebook**
-: A job's short notebook - a To-do story's, or a task's of no story (a task's chat, a night's job) -
+: A job's short notebook - a To-do story's, or a task's of no story (a task's chat) -
   given to each of its turns as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
   notes for the whole turn and yours go in. See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
@@ -208,8 +207,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Ready for you**
 : The panel and page that list everything waiting for your word. The panel lists the open chat's in two
-  parts, **Needs your answer** and **Ready to take in**, then what waits elsewhere. The page holds the last
-  ☾ Away's report, **Waiting for your word** in one list and **Decided for you** - what was decided for you
+  parts, **Needs your answer** and **Ready to take in**, then what waits elsewhere. The page holds an older
+  ☾ Away's report (before 0.1.14), **Waiting for your word** in one list and **Decided for you** - what was decided for you
   in the project ([Decisions](../use/decisions.md)) - with To-do beside them
   ([Ready and approval cards](../use/ready.md#the-page)).
 
@@ -245,14 +244,14 @@ KOLONİ's own words, as they appear on screen.
   Tools page and give them to roles.
 
 **Stop everything**
-: The button in the top bar that stops every turn in every chat and holds work while
-  you're away. While it holds, it reads **Held · Resume**. See
+: The button in the top bar that stops every turn in every chat and holds the work left
+  running: no report wakes an answer. While it holds, it reads **Held · Resume**. See
   [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
   only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
-  given to a night's job of it as data. A **bug** is a task about something that works wrong. See
+  given to its turns as data. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
@@ -320,12 +319,6 @@ KOLONİ's own words, as they appear on screen.
   away and a part's agents still get a plain copy of your project, outside your folder (in its
   `.koloni/copies/` where it has no git). The work comes back to you on a card to take in or discard
   ([Workspace](../use/workspace.md#working-copies)).
-
-**Your word for tonight**
-: A box of the Away panel (☾ Away), since 0.1.11: what you want of tonight's work in your own words
-  ("push it when the tests pass", "don't touch the CI files"), 2000 characters at most, for that night
-  alone. Each job's Orchestrator reads it, and KOLONİ's judge reads it when a job asks for a push or a
-  pull request. See [Work while you're away](../automation/overnight.md#your-word-for-tonight).
 
 ## How a CLI runs
 

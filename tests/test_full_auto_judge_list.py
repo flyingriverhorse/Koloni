@@ -591,7 +591,7 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, project_dir)
 )
 def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, line, mode):
     from app.db.away_models import Parked
-    from tests.test_away_scenarios import ended, proposed_in, to_do
+    from tests.test_away_scenarios import ended, go_away, to_do
 
     client, _lead, judge, executor = judging(
         [to_do({"jobs": [{"title": "one"}]}), text("on your To-do"), cmd(line), text("one waits")],
@@ -600,9 +600,7 @@ def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, l
     )
     pid, cid, run_id = go(client, project_dir, "do one while I sleep", mode=mode)
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     (one,) = ended(client, pid)["jobs"]
     assert (one["state"], one["why"]) == ("waits", "1 parked")

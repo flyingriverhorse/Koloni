@@ -13,12 +13,10 @@ from app.agent.away_branch_mixin import (
     JUDGE_NONE,
     JUDGE_OFF,
     JUDGE_READ,
-    NIGHT_OVER,
     NO_ORIGIN,
     NO_WORK,
     NOT_JUDGED,
     NOT_PUSHED,
-    OTHERS_FIRST,
     PUSH_WAITS,
     STOPPED_TURN,
     WORDS_MOVED,
@@ -28,13 +26,12 @@ from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
 from tests.keyed import OWN
-from tests.test_agent_writes import edit, write
+from tests.test_agent_writes import edit
 from tests.test_away_branch_scenarios import (
-    MORNING,
     lead_record,
     repo,  # noqa: F401  (a fixture)
 )
-from tests.test_away_park import chat, run
+from tests.test_away_park import chat
 from tests.test_away_push import (
     AGENTS_TASK,
     PUSH_IT,
@@ -51,12 +48,11 @@ from tests.test_away_push import (
     on_origin,
     project_is,
     push_records,
-    push_through,
     row_now,
     waits_because,
     waits_unpushed,
 )
-from tests.test_away_waiting import decide, waiting
+from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
@@ -64,64 +60,6 @@ from tests.test_judge_measured import FAST
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
-
-
-@pytest.mark.no_po
-def test_what_the_morning_would_note_first_is_not_pushed_past(make_client, wait_run, repo):
-    def dirty(repo):
-        (repo / "mine.txt").write_text("USER-UNCOMMITTED\n")
-
-    client, done, job, origin = asked_night(
-        make_client,
-        wait_run,
-        repo,
-        [git_asks(), *STEPS],
-        before=dirty,
-        known=judged_by(answer("yes", PUSH_IT["detail"])),
-    )
-    row = waits_unpushed(client, done, job, origin)
-    assert row["result"] is None and push_records(client) == []
-    (line,) = koloni_said(client, job)
-    assert "you are asked first: " in line and "began from your folder" in line
-    assert line.endswith(PUSH_WAITS)
-    # (the user's Run notes the same, and Run anyway pushes it - never their own file)
-    assert push_through(client, done, row).status_code == 200
-    sent = git_run(origin, "ls-tree", "-r", "--name-only", f"refs/heads/{job['branch']['name']}")
-    assert "new.txt" in sent.split() and "mine.txt" not in sent.split()
-
-
-@pytest.mark.parametrize("again", [False, True], ids=["not_asked_again", "asked_again"])
-def test_while_something_else_of_the_job_waits_nothing_is_pushed_nor_by_its_going_on_turn(
-    make_client, wait_run, repo, again
-):
-    steps = [
-        git_asks(),
-        edit(),
-        run(MORNING, "c1"),
-        text("one done"),
-        # (the going-on turn, the user back)
-        *([git_asks(id="g2")] if again else []),
-        write("later.txt", "later\n"),
-        text("went on"),
-    ]
-    client, done, job, origin = asked_night(make_client, wait_run, repo, steps)
-    name, cid = job["branch"]["name"], job["conversation_id"]
-    assert (job["state"], job["why"]) == ("waits", "1 parked")
-    assert koloni_said(client, job)[-1] == (
-        NOT_PUSHED.format(branch=name, why=OTHERS_FIRST) + PUSH_WAITS
-    )
-    assert on_origin(origin, name) == ""
-    (line,) = [one for one in waiting(client, done["id"]) if one["kind"] == "command"]
-    assert decide(client, done["id"], line["id"], "run").status_code == 200
-    until(lambda: len(chat(client, cid)["runs"]) >= 2)
-    until(lambda: chat(client, cid)["runs"][1]["status"] == "completed")
-    assert git_run(repo, "show", f"{name}:later.txt") == "later"
-    waits_unpushed(client, done, job, origin)
-    lines = koloni_said(client, job)
-    if again:  # (the user is back: the push is theirs to say, whatever the job asks)
-        assert lines[-1] == NOT_PUSHED.format(branch=name, why=NIGHT_OVER) + PUSH_WAITS
-    else:  # (the ask was its turn's own: the going-on turn does not inherit it, and says nothing)
-        assert "asked" not in lead_record(client, cid)["away"] and len(lines) == 1, lines
 
 
 @pytest.mark.no_po
@@ -399,11 +337,9 @@ def meanwhile(change, then):
     [
         (the_task_edited, WORDS_MOVED, []),
         (a_rule_saved, WORDS_MOVED, []),
-        # (Send now ends the night: its turn in the chat gone from has an answer of its own)
-        (a_send_now, NIGHT_OVER, [text("noted")]),
         (the_turn_stopped, WORDS_MOVED, []),
     ],
-    ids=["the_task_edited", "a_rule_saved", "a_send_now", "the_turn_stopped"],
+    ids=["the_task_edited", "a_rule_saved", "the_turn_stopped"],
 )
 def test_what_changes_while_the_judge_reads_keeps_the_nights_push_back(
     make_client, wait_run, repo, nothing_elsewhere, change, why, more

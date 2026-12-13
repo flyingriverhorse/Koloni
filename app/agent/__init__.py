@@ -471,7 +471,7 @@ CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again
 CARD_ANSWER = "{who} answered KOLONİ's card ({card}): {word}"
 LEAD_ASK_ME = ASK_ME[:2]  # (Stop is the user's)
 # Why the Lead answers, as a card says it (`LETS_AWAY`, `LETS_FULL_AUTO`: `questions_mixin`).
-HOW_AWAY, HOW_FULL_AUTO = "who is away", "at Full auto, by their rule"
+HOW_AWAY, HOW_FULL_AUTO = "who did not answer in time", "at Full auto, by their rule"
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
 # Who answered a card the Lead answered for the user (`CARD_ANSWER`; `how`: `HOW_AWAY`...).
