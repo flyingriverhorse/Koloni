@@ -750,8 +750,7 @@ function nextStep(all, tools = [], model = '') {
       ]),
     )
   }
-  // Plan first with /candidates (0.1.12): each candidate answers its plan, changing nothing - Coder 2's the longer, so
-  // the Judge's pick (the longest 90).
+  // Plan first with /candidates (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     /, pl1\b/.test(String(messages[1]?.content))
@@ -773,14 +772,17 @@ function nextStep(all, tools = [], model = '') {
       .some(m => m.tool_calls?.length)
       ? say('Did the plan: pl1.py is written.')
       : toolCall('cpl1w', 'write_file', { path: 'pl1.py', content: 'ok\n' })
-  // ...and its Orchestrator: offered `ways`, it opens two Coders to plan it, then answers.
+  // ...and its Orchestrator, in the plan turn: it opens two Coders to plan it and waits for both, then answers with the
+  // plan it takes - Coder 2's - which waits for the user's Approve as any plan does.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     messages.some(m => m.role === 'user' && /plan it, pl1/.test(String(m.content)))
   )
     return messages.some(m => m.tool_calls?.length)
-      ? say('Two plans are written.')
-      : toolCall('cpl1', 'spawn_agent', { role: 'Coder', task: 'Plan pl1.py, pl1', ways: 2 })
+      ? say("I take Coder 2's plan: it reads the file back.\n\n1. Write `pl1.py` holding `ok`.\n2. Read it back.")
+      : toolCalls(
+          [1, 2].map(n => [`cpl1-${n}`, 'spawn_agent', { role: 'Coder', task: 'Plan pl1.py, pl1', background: false }]),
+        )
   // Candidates from the chat: a candidate writes its c1e.py, then says so.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
