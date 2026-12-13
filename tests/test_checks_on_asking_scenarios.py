@@ -41,7 +41,7 @@ def test_run_checks_in_a_later_answer_checks_the_work_it_took_in(
     model = model_of(client)
     model.by_agent["Lead"] += [take(id="t2"), checks(), text("in, and checked")]
     again(client, cid, "take it in and run the tests", wait_run)
-    assert result_of(model, "t2").startswith("TAKEN")
+    assert result_of(model, "t2").startswith("MERGED")
     said = result_of(model, "k")
     assert said.startswith("CHECKS: green"), said
 
@@ -164,7 +164,7 @@ def test_work_taken_in_after_its_run_checks_is_said_not_checked(make_client, wai
     model.by_agent["Lead"] += [checks(), take(id="t2"), text("in")]
     snap = again(client, cid, "check, then take it in", wait_run)
     assert result_of(model, "k").startswith("CHECKS: green")
-    assert result_of(model, "t2").startswith("TAKEN")
+    assert result_of(model, "t2").startswith("MERGED")
     said = [row["text"] for row in checked_of(snap, snap["runs"][-1]["id"])]
     assert checks_now.NOT_AGAIN_ASKED in said, said
 
