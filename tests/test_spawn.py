@@ -51,6 +51,30 @@ def spawn(role, task="do the thing", id="s1"):
     return step(call("spawn_agent", {"role": role, "task": task}, id))
 
 
+def opens(lead):
+    """The Orchestrator's steps where a team's lead (`lead`, its agent's name) runs the recipe's
+    row (T1, `k-tarif-lider`; one team in the chat too): it opens the lead, then answers - a
+    scenario of the Orchestrator running the row moves by `"Lead": opens(lead), lead: <its steps>`."""
+    return [spawn(lead, "the user's message", "l1"), text("its lead reports")]
+
+
+def under(lead, script):
+    """`script` (steps by agent name) moved so: its "Lead" steps are the lead's (`opens`)."""
+    return {**script, "Lead": opens(lead), lead: script["Lead"]}
+
+
+def led(lead, *steps):
+    """A scripted chat of one recipe row run by its lead (`under`): the lead opens `steps` (each a
+    spawn step) in order, then reports."""
+    return under(lead, {"Lead": [*steps, text("at its end")]})
+
+
+def depths(snap):
+    """Each agent by its name: (its depth, the name of its opener)."""
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    return {a["name"]: (a["depth"], names.get(a["parent_agent_id"])) for a in snap["agents"]}
+
+
 def new_role(name, tools, id="r1", **more):
     return step(call("create_role", {"name": name, "tools": tools, **more}, id))
 

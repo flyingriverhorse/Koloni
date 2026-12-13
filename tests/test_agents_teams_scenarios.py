@@ -34,6 +34,9 @@ from tests.test_spawn import begin, call, role_id, step  # noqa: E402
 from tests.test_team import results, team  # noqa: E402, F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+
 WHY = "a two-line fix, the test already exists"
 
 

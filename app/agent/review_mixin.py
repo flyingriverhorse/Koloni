@@ -905,10 +905,12 @@ class ReviewMixin:
     def _runs_held(self: "AgentRunner", role, model, provider) -> bool:
         """Whether a spawn of `role` is a built-in Reviewer or Security reviewer (never a role of
         the user's own of that name) on a model KOLONİ holds to its tools (`_cannot_be_held`): then
-        its commands are judged as KOLONİ's own Reviewer's (`_review_runs`)."""
+        its commands are judged as KOLONİ's own Reviewer's (`_review_runs`). Not where the user gave
+        the role a tool that writes a file: it is then an agent that writes, as any."""
         return (
             role.builtin
             and builtin_name(role) in REVIEWERS
+            and not any(tool in role.tools for tool in (*WRITE, *DIAGRAM))
             and not self._cannot_be_held(model, provider)
         )
 
@@ -1071,13 +1073,12 @@ class ReviewMixin:
         """The tools of a spawn. Where it is KOLONİ's Reviewer: its role's read tools and
         run_command (held to commands that only read and the approved tests, `_review_runs`), capped
         by `caps`; it gets no write tool, whatever tools the user gave its role. Where it is `held`
-        (`_runs_held`): its role's tools and run_command so held, capped by `caps` - and no tool
-        that writes a file, whatever the user gave the role. Any other spawn keeps `tools`."""
+        (`_runs_held`: its role has no tool that writes a file): its role's tools and run_command so
+        held, capped by `caps`. Any other spawn keeps `tools`."""
         if call_id in self._read_only_calls:
             return effective_tools([*(tool for tool in tools if tool in READ), REVIEW_RUNS], caps)
         if held:
-            kept = [tool for tool in tools if tool not in (*WRITE, *DIAGRAM)]
-            return effective_tools([*kept, REVIEW_RUNS], caps)
+            return effective_tools([*tools, REVIEW_RUNS], caps)
         return tools
 
     def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> str | None:

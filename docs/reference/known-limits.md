@@ -115,8 +115,10 @@ messages.
   answer ended while it worked, and two shell commands it tried outside its worktree were cards at
   **Auto-edit files**. A write of its own file tool (`create`, `edit`, `apply_patch`) outside its
   worktree - into your project, say - is refused, as Claude Code's is: its request names the file, and
-  KOLONİ judges it as Claude Code's Write. That was tried only with a stand-in for the CLI, not the real
-  one.
+  KOLONİ judges it as Claude Code's Write. With the real CLI (13 Dec 2026) an `apply_patch` that named a
+  file in the project by its whole path was declined - as a patch KOLONİ could not read file by file -
+  and nothing was written there; `create` and `edit` outside the worktree were tried only with a
+  stand-in for the CLI.
 - With Codex run **Native**, a command of Codex's own still at work a minute past the **Longest command**
   you set is ended as failed, and so is Codex's turn - with none set (the default since 0.1.11), never for
   that: one that hangs holds the turn until you press **Stop**. One you allowed that Codex never says it

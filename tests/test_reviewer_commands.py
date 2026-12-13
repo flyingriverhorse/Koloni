@@ -1,7 +1,8 @@
 """A Reviewer (or Security reviewer) the Orchestrator opens runs commands as KOLONİ's own Reviewer
 does (`ReviewMixin._review_runs`, one rule for both): a command that only reads - git's reads of
 an agent's branch among them - or the project's approved test command to the letter runs unasked;
-any other is refused in words, never on a card, and it is offered no tool that writes a file.
+any other is refused in words, never on a card. Where the user gave its role a tool that writes
+a file, it is an agent that writes, as any (`_runs_held`).
 Live, such a Reviewer had no run_command and walked `.git/` file by file to find the Coder's work."""
 
 import json
@@ -74,22 +75,20 @@ def results(snap, agent_id):
 
 
 @pytest.mark.usefixtures("_this_python_first")
+@pytest.mark.parametrize("given", [(), ("run_command",)])
 @pytest.mark.parametrize("named", [False, True])
 @pytest.mark.parametrize("role", review_mixin.REVIEWERS)
 def test_an_opened_reviewer_reads_the_branch_runs_the_tests_and_nothing_else_never_a_card(
-    make_client, wait_run, repo, role, named
+    make_client, wait_run, repo, role, named, given
 ):
-    # (`named`: the Orchestrator names the Coder's branch as its own - it still has no worktree)
+    # (`named`: the Orchestrator names the Coder's branch as its own - it still has no worktree;
+    # `given`: what the user added to the role - run_command alone is held the same way)
     write = call("write_file", {"path": "x.py", "content": "x = 1\n"}, "w")
     steps, lines = reviewing(role, [write], **({"on_branch": BRANCH} if named else {}))
     client, _model = make_client(steps)
-    # (The user gave the role tools that write: it gets none of them.)
     tools = next(r for r in client.get("/api/roles").json() if r["name"] == role)["tools"]
-    given = client.patch(
-        f"/api/roles/{role_id(client, role)}",
-        json={"tools": [*tools, "write_file", "edit_file", "diagram_image"]},
-    )
-    assert given.status_code == 200, given.text
+    added = client.patch(f"/api/roles/{role_id(client, role)}", json={"tools": [*tools, *given]})
+    assert added.status_code == 200, added.text
     # (At Ask, a command not held would be a card - none of the Reviewer's is.)
     cid, run_id = begin(client, repo, mode="ask", check_command=TESTS, after_change="nothing")
     snap = wait_run(client, cid, run_id, 30)
@@ -130,6 +129,34 @@ def test_a_coder_the_orchestrator_opens_is_unchanged(make_client, wait_run, repo
     (agent,) = [a for a in snap["agents"] if a["role_name"] == "Coder"]
     assert {"write_file", "edit_file", "run_command"} <= set(agent["tools"]), agent["tools"]
     assert agent["id"] not in client.app.state.runner._review_commands
+
+
+@pytest.mark.parametrize("tool", ["write_file", "diagram_image"])
+def test_a_reviewer_the_user_gave_a_write_tool_writes_on_a_branch_of_its_own(
+    make_client, wait_run, repo, tool
+):
+    # (The user's own setting: their Reviewer now writes - nothing of it is dropped.)
+    write = call("write_file", {"path": "x.py", "content": "x = 1\n"}, "w")
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Reviewer", "task": "x"}, "s")), text("ok")],
+            "Reviewer": [step(write), text("wrote it")],
+        }
+    )
+    tools = next(r for r in client.get("/api/roles").json() if r["name"] == "Reviewer")["tools"]
+    added = client.patch(
+        f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*tools, "write_file", tool]}
+    )
+    assert added.status_code == 200, added.text
+    cid, run_id = begin(client, repo, after_change="nothing")  # (at Ask its spawn is a card)
+    snap = wait_run(client, cid, run_id, 30)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    assert {"write_file", tool} <= set(agent["tools"]), agent["tools"]
+    assert agent["id"] not in client.app.state.runner._review_commands
+    assert results(snap, agent["id"])["w"][1] == "succeeded", results(snap, agent["id"])
+    branch = f"koloni/reviewer-{agent['id'][:6]}"
+    assert branch in git(repo, "branch", "--list", branch)
+    assert not (repo / "x.py").exists()  # (on its branch, not in the project)
 
 
 def test_a_role_of_the_users_own_named_reviewer_is_no_built_in_reviewer(

@@ -31,6 +31,10 @@ Claude Code or Codex provider a Fast model on the Models page if its default is 
 ([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
 want it. It asks as a GET does.
 
+**A GitHub Copilot CLI agent run Native works on its own branch.** Its work waits on a card like any
+agent's, and it may be a recipe's step: a step on a role whose model is a Copilot one now runs on
+Copilot - on your Copilot plan - where before the step went to the next provider in the order.
+
 ### 0.1.14
 
 **Chats from before 0.1.14 may show cards that no longer work.** KOLONİ changes shape in this version

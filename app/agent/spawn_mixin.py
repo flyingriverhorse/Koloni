@@ -627,8 +627,11 @@ class SpawnMixin:
 
     def _chosen(self: "AgentRunner", ctx: Ctx, state: dict) -> frozenset[str]:
         """Of an "all at once" part's roles (casefolded), those the user's newest answer on a
-        card of its runner's (`ctx`) names - a card offering choices, answered since the part
-        was come to (`recipe_run._reached`; its first part: in the turn), by the user, not
+        card of its runner's (`ctx`) or of one above it (`_line`: a team's lead's Orchestrator,
+        asked before it opened the lead, which asks the user nothing while its recipe runs -
+        B-202) names - a card offering choices, answered since the part was come to
+        (`recipe_run._reached`; its first part: in the turn - so a card asked before the lead
+        was opened chooses for its row's first part only), by the user, not
         KOLONİ's leave for a tool nor the Orchestrator for them: "Only with the Reviewer" chooses
         the Reviewer; "All three", none. Empty: no choice, or no group.
         shortcut: a name is a choice, "not" is not read - "Without the UI designer" chooses it;
@@ -645,7 +648,7 @@ class SpawnMixin:
                         select(Question)
                         .where(
                             Question.run_id == ctx.run_id,
-                            Question.agent_id == ctx.agent_id,
+                            Question.agent_id.in_((ctx.agent_id, *self._line(ctx))),
                             Question.status == "answered",
                             Question.leave.is_(False),
                             Question.lead_why.is_(None),

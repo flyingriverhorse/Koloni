@@ -915,15 +915,21 @@ only where git neither tracks a file named as a secret in the project nor holds 
 ignored `.env` git never took is no such file; where one is, it is told so - "this repository tracks
 a file named as a secret (.env)", "this repository's history holds …" - and to read the changed
 files with `read_file`) - or your approved test command exactly as set runs unasked; any other is
-refused in words, never a card. It gets no tool that writes a file, whatever its role was given, and works on no
+refused in words, never a card. It gets no tool that writes a file, and works on no
 branch of its own, even one the Orchestrator names: it reads an agent's branch with git, and the approved tests
 run on the project as it is checked out, not on that branch - it and the Orchestrator are told so: a
 result says nothing about work not taken in. Its other tools are its role's (asking you, messages, notes), and with **Run commands** it may ask you
-for a secret its commands need, on a card (`ask_secret`); **Run commands** you gave the role is held the same way. Not so for a role
+for a secret its commands need, on a card (`ask_secret`); **Run commands** you gave the role is held the same way. Give the role a tool that writes a file
+(**Write files**, a diagram) and it works as any agent that writes: those tools, a branch of its own, its
+commands asked as the chat's level says. Not so for a role
 of your own you named Reviewer, nor for one whose model is a CLI that works with tools of its own:
 those get their role's tools, as any agent. What you
 lose: no Reviewer of KOLONİ's reads a chat's change by itself; a model that skips the review says
-nothing of one under Checked, which says "No review: run_checks runs none" after a `run_checks`. Ask for one in words ("have it reviewed") whenever you want it. What
+nothing of one under Checked, which says "No review: run_checks runs none" after a `run_checks`.
+Where a Reviewer or Security reviewer the Orchestrator opened in that answer, after its last
+recorded change, has finished, the line names it instead - "Review: by Security reviewer, opened by the Orchestrator
+- run_checks itself runs none" -: who looked, never what it found, which KOLONİ does not judge.
+Ask for one in words ("have it reviewed") whenever you want it. What
 follows is the review of **a recipe's turn**, whose end KOLONİ checks.
 There `run_checks` can answer green while the end's hold stands: its green means the tests and the
 checks passed, not the review.
@@ -1346,6 +1352,8 @@ the Orchestrator's window, whose record holds the runs.
 | – A command of this turn may have changed files KOLONİ did not record: `files` - `command` (+2 more commands) | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The first such command of the turn is named, with how many more there were. The tests ran on them. |
 | – Review not run: `why` | It could not look: it failed, it was refused, or the turn's token limit was reached. |
 | – No review: a small change (12 lines, 1 files) | Not big, and no security touch. |
+| – No review: run_checks runs none | A chat's answer called `run_checks`, which measures and reviews nothing, and no reviewer the Orchestrator opened after the last recorded change has finished. |
+| – Review: by Security reviewer, opened by the Orchestrator - run_checks itself runs none | A Reviewer or Security reviewer the Orchestrator opened in this answer, after the last recorded change, has finished: who looked, never what it found - its report went to the Orchestrator. |
 | – No review: After a change is Tests only / the tests still fail / fewer tests, or more skipped, than at the last green run / the recipe's own Review step looked it over / the Reviewer looked at this work before the pick | Why no Reviewer looked. |
 | ✗ Still on hold after 2 fix rounds: you decide (Fix it) | The Fix rounds were spent with blocking findings left. |
 | ✗ Still on hold: `role` could not look again (`why`) - you decide (Fix it) | A look after a fix round could not be had: the hold stands. |

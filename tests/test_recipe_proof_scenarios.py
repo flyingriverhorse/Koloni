@@ -117,8 +117,9 @@ def agent(snap, name):
     return next(a for a in snap["agents"] if a["name"] == name)
 
 
-def opened(snap):
-    return [a["role_name"] for a in snap["agents"] if a["depth"] == 1]
+def opened(snap, depth=1):
+    """The roles opened at `depth`, in order: 2 for the steps of a row its team's lead runs."""
+    return [a["role_name"] for a in snap["agents"] if a["depth"] == depth]
 
 
 def test_a_tester_that_says_none_with_a_failing_run_blocks(make_client, wait_run, project_dir):

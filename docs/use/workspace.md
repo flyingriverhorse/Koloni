@@ -86,7 +86,8 @@ removed unseen.
 Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.1.14 GitHub
-Copilot CLI - works on its branch the same way: its own writes outside its worktree are refused, and
+Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
+shell command that writes there is asked about, as any command is), and
 the answer need not wait for it.
 
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
