@@ -41,8 +41,8 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # the Orchestrator's at its own work in a project: 0.1.9; and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih - not try_changes_together, offered only
-    # while two of its agents' work waits for Take in)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 45
+    # while two of its agents' work waits for Take in; and read_page, a page read by a CLI: 0.2.0)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 46
 
 
 def test_tool_calls_are_kept_in_history_for_later_turns(make_client, wait_run, project_dir):

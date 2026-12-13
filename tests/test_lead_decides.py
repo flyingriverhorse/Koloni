@@ -47,6 +47,8 @@ from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.turn_helpers import HeldClock
 
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SORT = ["by date", "by name"]
 POST = {"method": "POST", "url": "https://example.com/x", "body": "a"}  # (a card never parked)
@@ -461,9 +463,14 @@ def test_a_recipes_ask_me_is_answered_and_its_take_in_waits(make_client, wait_ru
 
     client, model = make_client(
         {
+            # (the team's lead runs the recipe; the card is the Orchestrator's to answer, away)
             "Lead": [
-                spawn("Spec writer", "write the spec", "s1"),
+                spawn("Web app lead", "the user's message", "l1"),
                 says("go on", "The spec covers paging and sorting."),
+                text("its lead reports"),
+            ],
+            "Web app lead": [
+                spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build it", "c1"),
                 text("done"),
             ],
@@ -1477,6 +1484,7 @@ def test_a_card_the_lead_answered_cannot_be_changed(make_client, wait_run, proje
 # --- what the Lead decided is said as the Lead's ------------------------------------------------
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
 def test_the_leads_ask_for_changes_reaches_the_recipe_as_the_leads(
     make_client, wait_run, project_dir
 ):

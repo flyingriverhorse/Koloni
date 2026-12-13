@@ -41,7 +41,8 @@ from app.shell.commands import (
     standing_asked,
     with_cwd,
 )
-from app.teams.roles import READ, effective_tools, shown_name
+from app.shell.git_looks import git_held_back
+from app.teams.roles import DIAGRAM, READ, WRITE, builtin_name, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
 
 if TYPE_CHECKING:
@@ -140,13 +141,24 @@ TO_THE_MODEL = re.compile(r"[.;,]?\s*(?:or )?do (?:the rest|this part) yourself\
 REVIEW_ALLOWED = frozenset({*READ, "use_skill", "lookup", "recall", "recall_output", "read_shared"})
 NOT_FOR_REVIEW = "{tool} is not available: KOLONİ's Reviewer reads, it changes nothing"
 # It may run a command too - one that only reads, or the project's approved test
-# command exactly; any other is refused, said to it, and never put on a card.
+# command exactly; any other is refused, said to it, and never put on a card. So may a built-in
+# Reviewer or Security reviewer another agent opens (`_runs_held`).
 REVIEW_RUNS = "run_command"
 NOT_RUN_FOR_REVIEW = (
-    "{command} is not available: KOLONİ's Reviewer runs only a command that only reads, or the "
+    "{command} is not available: a Reviewer runs only a command that only reads, or the "
     "project's approved test command exactly as set, in its folder - {tests}"
 )
-ASKED_FOR_REVIEW = "{command} is not available: KOLONİ's Reviewer is never asked about ({why})"
+# ...and a git read beside a secret (`git_looks.git_secret`: tracked, in history, or in a folder
+# with no .git of its own): said why, by the file's name only.
+GIT_SECRET = (
+    "{command} is not available: {why} - git would print its lines. Read the changed files with "
+    "read_file instead."
+)
+GIT_UNSAID = (
+    "{command} is not available: git could not say which files it tracks here, and a git read "
+    "could print a secret's lines. Read the changed files with read_file instead."
+)
+ASKED_FOR_REVIEW = "{command} is not available: a Reviewer is never asked about ({why})"
 # A HOLD with no blocking finding it marked: its own words stand for one.
 HOLD_SAID = "{said}"
 MOST_SAID = 500
@@ -885,17 +897,34 @@ class ReviewMixin:
             return [proof.row("review", "failed", COULD_NOT_LOOK.format(role=role, why=why))]
         return [proof.row("review", "failed", NOT_SETTLED.format(n=held.review_rounds))]
 
-    def _unheld_for(self: "AgentRunner", call_id: str | None, provider) -> bool:
-        """Whether KOLONİ's Reviewer spawn `call_id` would land, moved on, on a provider that works
-        with tools of its own - one it is never moved onto."""
-        return call_id in self._read_only_calls and self._cannot_be_held(None, provider)
+    def _unheld_for(self: "AgentRunner", agent_id: str, provider) -> bool:
+        """Whether a Reviewer whose commands are held (`_review_commands`) would land, moved on, on
+        a provider that works with tools of its own - one it is never moved onto."""
+        return agent_id in self._review_commands and self._cannot_be_held(None, provider)
 
-    def _mark_read_only(self: "AgentRunner", call_id: str, agent_id: str) -> None:
+    def _runs_held(self: "AgentRunner", role, model, provider) -> bool:
+        """Whether a spawn of `role` is a built-in Reviewer or Security reviewer (never a role of
+        the user's own of that name) on a model KOLONİ holds to its tools (`_cannot_be_held`): then
+        its commands are judged as KOLONİ's own Reviewer's (`_review_runs`)."""
+        return (
+            role.builtin
+            and builtin_name(role) in REVIEWERS
+            and not self._cannot_be_held(model, provider)
+        )
+
+    def _mark_read_only(
+        self: "AgentRunner", call_id: str, agent_id: str, held: bool = False
+    ) -> None:
         """The agent of a spawn (`call_id`): where it is KOLONİ's Reviewer, each of its calls is
-        held to reading (`_review_refuses`) and no team's tools are offered it. Nothing for any
-        other spawn."""
+        held to reading (`_review_refuses`) and no team's tools are offered it; where it is that or
+        `held` (`_runs_held`), its commands are `_review_runs`' (`_review_commands`). Nothing for
+        any other spawn."""
         if call_id in self._read_only_calls:
             self._read_only_agents.add(agent_id)
+        if held or call_id in self._read_only_calls:
+            # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts runs its
+            # commands as any agent's (asked as the level says); keep it on the agent if met.
+            self._review_commands.add(agent_id)
 
     def _review_refuses(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
         """KOLONİ's Reviewer calls only what reads (`REVIEW_ALLOWED`) and run_command, which
@@ -909,13 +938,13 @@ class ReviewMixin:
     async def _review_runs(
         self: "AgentRunner", ctx: Ctx, root: Path, planned: PlannedCommand
     ) -> bool:
-        """A command of KOLONİ's Reviewer: True where it runs, unasked; else it is refused by
-        raising. It runs only where it only reads (`reads_here`: git's only at the folder's root,
-        with no secret file there) or is one of the project's approved test commands to the letter,
-        in its folder (`_approved_tests`) - and stops by itself and is asked at no level
-        (`_asked_anyway`). The refusal names the approved test commands, so it can run one.
-        Neither the check of the user's own words nor Full auto's judge is asked: neither a read nor
-        such a test line looks harmful."""
+        """A command of a Reviewer (`_review_commands`): True where it runs, unasked; else refused
+        by raising. It runs only where it only reads (`reads_here`: git's only at the folder's root,
+        where git tracks no secret - else said so, `_tracked_refused`) or is one of the project's
+        approved test commands to the letter, in its folder (`_approved_tests`) - and stops by
+        itself and is asked at no level (`_asked_anyway`). The refusal names the approved test
+        commands, so it can run one. Neither the check of the user's own words nor Full auto's judge
+        is asked: neither a read nor such a test line looks harmful."""
         command, cwd = planned.command, planned.cwd_rel
         if planned.keep_running:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why="it would keep running"))
@@ -931,6 +960,7 @@ class ReviewMixin:
                 command == line and test_found.folder_key(folder) == key
                 for line, folder in approved
             ):
+                await self._tracked_refused(root, command, cwd)
                 tests = (
                     "; ".join(
                         f"{json.dumps(line, ensure_ascii=False)} in {folder}"
@@ -944,6 +974,14 @@ class ReviewMixin:
         # What `CommandRunner.run` asks at every level is never asked for it: refused.
         self._never_asked(True, command, await self._asked_anyway(root, command, cwd))
         return True
+
+    @staticmethod
+    async def _tracked_refused(root: Path, command: str, cwd: str) -> None:
+        """A git read refused only for a secret git tracks there (`git_looks.git_held_back`):
+        refused saying so, by raising ToolError. Nothing for any other line."""
+        held = await asyncio.to_thread(git_held_back, command, root, cwd == ".", cwd)
+        if held is not None:
+            raise ToolError((GIT_SECRET if held else GIT_UNSAID).format(command=command, why=held))
 
     @staticmethod
     async def _asked_anyway(root: Path, command: str, cwd: str) -> str:
@@ -1024,17 +1062,23 @@ class ReviewMixin:
         )
 
     def _read_only(
-        self: "AgentRunner", call_id: str, tools: list[str], caps: tuple[str, ...] | None
+        self: "AgentRunner",
+        call_id: str,
+        tools: list[str],
+        caps: tuple[str, ...] | None,
+        held: bool = False,
     ) -> list[str]:
         """The tools of a spawn. Where it is KOLONİ's Reviewer: its role's read tools and
         run_command (held to commands that only read and the approved tests, `_review_runs`), capped
-        by `caps`; it gets no write tool, whatever tools the user gave its role. Any other spawn
-        keeps `tools`."""
-        return (
-            effective_tools([*(tool for tool in tools if tool in READ), REVIEW_RUNS], caps)
-            if (call_id in self._read_only_calls)
-            else tools
-        )
+        by `caps`; it gets no write tool, whatever tools the user gave its role. Where it is `held`
+        (`_runs_held`): its role's tools and run_command so held, capped by `caps` - and no tool
+        that writes a file, whatever the user gave the role. Any other spawn keeps `tools`."""
+        if call_id in self._read_only_calls:
+            return effective_tools([*(tool for tool in tools if tool in READ), REVIEW_RUNS], caps)
+        if held:
+            kept = [tool for tool in tools if tool not in (*WRITE, *DIAGRAM)]
+            return effective_tools([*kept, REVIEW_RUNS], caps)
+        return tools
 
     def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> str | None:
         """Why the gate adds no look of its own, where a recipe step of the turn had its own

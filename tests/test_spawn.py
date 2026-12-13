@@ -19,9 +19,20 @@ from tests.test_chat_flow import text
 READ = ["list_dir", "read_file", "search", "view_image"]  # (28e)
 NOTEBOOK = ["post_note", "read_notes"]
 MEMORY = ["remember", "recall"]
-REVIEWER = [*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
-# What it is offered: show too, after the file tools - every agent's at its own work (slice 39).
-OFFERED_REVIEWER = [*READ, "show", *REVIEWER[len(READ) :], "recall_output"]
+# An opened Reviewer: its role's tools and run_command, held to reads and the approved tests as
+# KOLONİ's own Reviewer's (`ReviewMixin._runs_held`).
+REVIEWER = [*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
+# What it is offered: show too, after the file tools - every agent's at its own work (slice 39) -
+# and ask_secret, which comes with run_command.
+OFFERED_REVIEWER = [
+    *READ,
+    "run_command",
+    "show",
+    "ask_user",
+    "ask_secret",
+    *REVIEWER[6:],
+    "recall_output",
+]
 # The roles a new database has: six, five more since 28a, nine since 43, one 33b, two 52, five and
 # two experts of the user's own (K-takim-duzen, 0103), the Designer (K-belge-ciktilari), three for a
 # site (K-site-roller): the built-in roles and 0103's two experts.
@@ -38,6 +49,30 @@ def step(*calls, content="", i=5, o=2):
 
 def spawn(role, task="do the thing", id="s1"):
     return step(call("spawn_agent", {"role": role, "task": task}, id))
+
+
+def opens(lead):
+    """The Orchestrator's steps where a team's lead (`lead`, its agent's name) runs the recipe's
+    row (T1, `k-tarif-lider`; one team in the chat too): it opens the lead, then answers - a
+    scenario of the Orchestrator running the row moves by `"Lead": opens(lead), lead: <its steps>`."""
+    return [spawn(lead, "the user's message", "l1"), text("its lead reports")]
+
+
+def under(lead, script):
+    """`script` (steps by agent name) moved so: its "Lead" steps are the lead's (`opens`)."""
+    return {**script, "Lead": opens(lead), lead: script["Lead"]}
+
+
+def led(lead, *steps):
+    """A scripted chat of one recipe row run by its lead (`under`): the lead opens `steps` (each a
+    spawn step) in order, then reports."""
+    return under(lead, {"Lead": [*steps, text("at its end")]})
+
+
+def depths(snap):
+    """Each agent by its name: (its depth, the name of its opener)."""
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    return {a["name"]: (a["depth"], names.get(a["parent_agent_id"])) for a in snap["agents"]}
 
 
 def new_role(name, tools, id="r1", **more):

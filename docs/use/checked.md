@@ -16,9 +16,10 @@ The work of a plan you approved ([Plan first](plan-first.md#after-you-approve)) 
 **Change and redo** starts are the same: your click started them.
 `run_checks` only measures - your tests and the type and style checks; under **Test and review**
 the Orchestrator is also told "Have a big change, or one that touches security, read by a Reviewer
-of its own before you call it done.": a review is an agent it opens where it judges one worth it,
-as a session in Claude Code sends a change to an independent reviewer. KOLONİ opens no Reviewer in
-such a chat ([The review](#the-review)).
+of its own before you call it done. It may run commands that only read (git diff, git log) and the
+approved tests: name the branch the work is on in its task.": a review is an agent it opens where it
+judges one worth it, as a session in Claude Code sends a change to an independent reviewer. KOLONİ
+opens no Reviewer in such a chat ([The review](#the-review)).
 
 **A recipe's turn**
 keeps KOLONİ's end check, as the rest of this page tells it: such a turn does not end on the
@@ -904,9 +905,23 @@ Lines a test could run but none did go to the Reviewer, as data: "New lines no t
 
 **In a chat you start** (since 0.1.14) KOLONİ opens no Reviewer, and `run_checks` has none in it:
 under **Test and review** the Orchestrator is told "Have a big change, or one that touches security,
-read by a Reviewer of its own before you call it done." Whether a change is big enough is its
-call - no line count is read for it -, and the Reviewer it opens is an agent like any other: its
-report and findings come back to the Orchestrator. What you
+read by a Reviewer of its own before you call it done. It may run commands that only read (git
+diff, git log) and the approved tests: name the branch the work is on in its task." Whether a change
+is big enough is its call - no line count is read for it -, and its report and findings come back to
+the Orchestrator. The Reviewer or Security reviewer it opens runs commands as KOLONİ's own does
+(below): one that only reads - `git diff main...koloni/coder-3f2a91`, `git log -p` of an agent's
+branch, `git show HEAD~1`, `git blame`, `git branch -a` ([the reads](permissions.md)); git's reads
+only where git neither tracks a file named as a secret in the project nor holds one in its history (an
+ignored `.env` git never took is no such file; where one is, it is told so - "this repository tracks
+a file named as a secret (.env)", "this repository's history holds …" - and to read the changed
+files with `read_file`) - or your approved test command exactly as set runs unasked; any other is
+refused in words, never a card. It gets no tool that writes a file, whatever its role was given, and works on no
+branch of its own, even one the Orchestrator names: it reads an agent's branch with git, and the approved tests
+run on the project as it is checked out, not on that branch - it and the Orchestrator are told so: a
+result says nothing about work not taken in. Its other tools are its role's (asking you, messages, notes), and with **Run commands** it may ask you
+for a secret its commands need, on a card (`ask_secret`); **Run commands** you gave the role is held the same way. Not so for a role
+of your own you named Reviewer, nor for one whose model is a CLI that works with tools of its own:
+those get their role's tools, as any agent. What you
 lose: no Reviewer of KOLONİ's reads a chat's change by itself; a model that skips the review says
 nothing of one under Checked, which says "No review: run_checks runs none" after a `run_checks`.
 Where a Reviewer or Security reviewer the Orchestrator opened in that answer, after its last

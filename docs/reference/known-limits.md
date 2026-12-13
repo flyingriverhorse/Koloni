@@ -258,7 +258,9 @@ messages.
   yourself.
 - KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
   the file on your local branch (with the agent's commits, also one that added and then removed it),
-  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.
+  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model -
+  a Reviewer's too, as such a read runs unasked where the project's own checkout tracks no secret: the
+  branch it names is not looked into for one.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
@@ -289,6 +291,10 @@ messages.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.
+- A project whose git tracks a file named as a secret - a `.env.production`, an `.npmrc` - or holds
+  one in a commit gets every git read asked (a Reviewer's refused, said why): Full auto runs them
+  through its judge, and `read_file` reads the changed files. The three listings it asks git for
+  are not kept between commands (60-140 ms a git read).
 - A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
   agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The
