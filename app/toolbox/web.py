@@ -235,16 +235,16 @@ async def raw(method: str, url: str, headers: dict[str, str], body: bytes | None
 searchers: Callable[[], list] = list
 
 
-async def cli_search(query: str, agy: bool = False) -> list[dict] | None:
-    """Ask a CLI the user has set up (Codex, Claude Code, agy) to search; None when there is
-    none or none answered. A CLI that cannot be held to its search tool (agy) is asked only
-    where the project lets it (`agy`)."""
+async def cli_search(query: str, agy: bool = False) -> tuple[str, list[dict]] | None:
+    """Ask a CLI the user has set up (Codex, Claude Code, agy) to search: which one answered, and
+    what it found; None when there is none or none answered. A CLI that cannot be held to its
+    search tool (agy) is asked only where the project lets it (`agy`)."""
     for client in await asyncio.to_thread(searchers):
         if not (agy or getattr(client, "held_to_search", True)):
             continue
         with contextlib.suppress(Exception):
             if found := await client.search(query):
-                return found
+                return getattr(client, "label", "") or "a CLI", found
     return None
 
 
@@ -944,14 +944,17 @@ async def results(
             given = await way(words)
             if given is None and name == API:
                 continue  # no provider with a key: it was not tried, so it is not said
+            # (a CLI's answer names which one it was: `cli_search`)
+            who, given = given if isinstance(given, tuple) else (name, given)
             found, why = _tidy(given), "no results"
         except WebError as exc:
-            found, why = [], str(exc)
+            who, found, why = name, [], str(exc)
         except Exception as exc:
-            found, why = [], type(exc).__name__  # not its words: they are not ours to vouch for
+            # (not its words: they are not ours to vouch for)
+            who, found, why = name, [], type(exc).__name__
         if found:
-            fell = f" SearXNG did not answer — {name} was used." if missed and search_url else ""
-            return name, found, fell
+            fell = f" SearXNG did not answer — {who} was used." if missed and search_url else ""
+            return who, found, fell
         missed.append(f"{name} did not answer ({why})")
     raise WebError(f"{NO_SEARCH}: {'; '.join(missed)}")
 

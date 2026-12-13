@@ -229,9 +229,11 @@ TOGETHER = frozenset({"spawn_agent"})
 # What a turn does not wait for: a question, whose answer its CLI would never read once its turn
 # is over - it stays the user's, its agent started again with the answer (`app.agent.asks_open`).
 QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
-# ...nor a read, which may wait on the user's card for a place outside. Their calls run apart from
-# the CLI's (`_apart`): let go of, KOLONİ decides what of them goes on.
-LET_GO = QUESTIONS | {"read_file", "list_dir", "search"}
+# ...nor a read, which may wait on the user's card for a place outside - nor a web read, whose card
+# may wait too (live: Codex gave up on a read_page 300 s into its card, which then read "rejected").
+# Their calls run apart from the CLI's (`_apart`): let go of, KOLONİ decides what of them goes on.
+# (Not http_request: it may send, and a turn waits for one at work to put its answer on record.)
+LET_GO = QUESTIONS | {"read_file", "list_dir", "search", "read_page", "web_search"}
 # The call being answered, as `_apart` runs it: (set once its CLI reads it no more; set once KOLONİ
 # has decided what of it goes on - `asks_open.held`; set as KOLONİ's agent takes it in hand).
 LET_GONE: ContextVar[tuple[asyncio.Event, ...] | None] = ContextVar("let_gone", default=None)

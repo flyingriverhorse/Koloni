@@ -515,8 +515,9 @@ and neither is a recipe's own Candidates step: they run as above.
   Claude Code, Codex or GitHub Copilot CLI run Native (or agy) is opened as a read-only role is
   there: Codex in its read-only sandbox, Copilot with its view tool only, Claude Code without its
   write and command tools, each of its own writes and commands refused if it asks all the same.
-  Their own other tools ask as they do for any read-only role: below Full auto a card; at Full auto
-  a tool of your own Claude Code setup's MCP servers runs. A CLI KOLONİ cannot hold so is not run as
+  Their own other tools go as for any read-only role: a tool KOLONİ does not know - one of your own
+  Claude Code setup's MCP servers among them - is refused at every level, Full auto too; KOLONİ's own
+  tools go as always. A CLI KOLONİ cannot hold so is not run as
   one: its start fails, telling the Orchestrator to open that candidate on another provider. No
   measure command runs and no test: nothing was changed, so the project need not be a git
   repository.

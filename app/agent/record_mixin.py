@@ -180,7 +180,8 @@ class RecordMixin:
         # And a search or a request nobody decided on. One the user had said yes to
         # whose call was cut short here - its agent never got its place, or its answer
         # never came - is not left "approved", which is what one that went out is:
-        # "interrupted", as its call is.
+        # "interrupted", as its call is. Nor one nobody decided on whose call its CLI let go of (a
+        # time limit of its own): nobody rejected it - "interrupted", undecided.
         with self._factory() as session:
             undecided = session.scalars(
                 select(WebRequest)
@@ -197,7 +198,7 @@ class RecordMixin:
             ).all()
             for asked in undecided:
                 self._decided_closed(asked.id)
-                if asked.status == "approved":
+                if asked.status == "approved" or calls is not None:
                     asked.status = "interrupted"
                 else:
                     asked.status, asked.decided_at = "rejected", now()

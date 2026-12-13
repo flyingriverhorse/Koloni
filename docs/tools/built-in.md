@@ -72,7 +72,9 @@ the same card as a GET (**Make this request?**) below Full auto unless you allow
 with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
 search, read-only), and only after them your GitHub Copilot CLI (its `web_fetch` alone, allowed for that
 address's site only) - each Copilot read is one premium request of your Copilot plan, counted whether or
-not its read counts -, on the provider's first **Fast** model where you gave it one, else its default. Each
+not its read counts -, on the provider's first **Fast** model you left on, else its default, else the
+first model of its list you left on; a provider with no model left on - or with no list and no default
+model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
 read is a model run on your plan - one more for each further reader tried where the first does not get
 the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
 reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
@@ -85,7 +87,11 @@ web request does, and says so. What comes back is what the CLI's model made of t
 question, not the page's text, and it is framed as web content: data, not instructions. The address and
 the question go to the CLI's vendor (Anthropic, OpenAI, GitHub). Every role that has **Web requests** has it; it switches off with **Web requests**. agy does not read pages
 here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
-([Known limits](../reference/known-limits.md#outside-content)).
+([Known limits](../reference/known-limits.md#outside-content)). A page read's or a search's card waits
+for you as long as you take: where the agent's CLI gives up on the call meanwhile (Codex did, 300 s in -
+its own limit, not KOLONİ's), the card stays, the agent is told to wait for it, and your answer reaches
+the agent once you give it. A web request's card goes with the call then - a late yes must not send
+anything for a turn that is over - and is marked interrupted, not rejected: nobody said no.
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.

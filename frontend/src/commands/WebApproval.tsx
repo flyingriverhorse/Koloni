@@ -33,7 +33,7 @@ function argOf(call: ToolCall | undefined, name: 'body' | 'question'): string | 
   }
 }
 
-/** k-web-cli: a page read (`read_page`) is asked as a GET is - with its question, and who reads it. */
+/** k-web-cli: a page read (`read_page`) is asked as a GET is - with its question, and who may read it. */
 function questionOf(call: ToolCall | undefined) {
   const question = call?.name === 'read_page' ? argOf(call, 'question') : null
   return (
@@ -42,9 +42,11 @@ function questionOf(call: ToolCall | undefined) {
         <pre className="mono cmd-approval-command" aria-label="The question it asks">
           {question}
         </pre>
+        {/* (Which one reads is not on the card's record: who may, and what Copilot's read costs.) */}
         <div className="muted cmd-approval-note">
-          Read by Claude Code or Codex on your plan: the address and this question go to it. Where neither can read it,
-          KOLONİ fetches the page itself.
+          Read by a CLI you set up - Claude Code, Codex or GitHub Copilot CLI - on your plan: the address and this
+          question go to it (where it is Copilot, the read is one premium request). Where none can read it, KOLONİ
+          fetches the page itself.
         </div>
       </>
     )
