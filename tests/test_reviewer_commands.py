@@ -12,7 +12,7 @@ from app.workspace import secret_in_project
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_proof_end_scenarios import begin
-from tests.test_spawn import call, step
+from tests.test_spawn import call, role_id, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 
 pytestmark = needs_git
@@ -37,7 +37,9 @@ def repo(project_dir, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     (project_dir / "lines.txt").write_text("one\ntwo\n", encoding="utf-8")
-    (project_dir / "check.py").write_text("print('checked ok')\n", encoding="utf-8")
+    # (the approved tests: they print the line the project holds as it is checked out)
+    checks = "print('checked', open('lines.txt').read().split()[1])\n"
+    (project_dir / "check.py").write_text(checks, encoding="utf-8")
     repository(project_dir)
     git(project_dir, "checkout", "-q", "-b", BRANCH)
     (project_dir / "lines.txt").write_text("one\nTWO-agent\n", encoding="utf-8")
@@ -46,14 +48,17 @@ def repo(project_dir, monkeypatch):
     return project_dir
 
 
-def reviewing(role, extra=()):
-    """The Orchestrator opens `role` once; it runs git's reads of the branch, the approved test
-    line, each of `REFUSED`, then `extra` calls, and ends."""
+def reviewing(role, extra=(), **spawn):
+    """The Orchestrator opens `role` once (with `spawn`'s more arguments); it runs git's reads of
+    the branch, the approved test line, each of `REFUSED`, then `extra` calls, and ends."""
     lines = [f"git diff main...{BRANCH}", f"git log -p {BRANCH}", TESTS, *REFUSED]
     runs = [call("run_command", {"command": line}, f"r{i}") for i, line in enumerate(lines)]
     task = f"Review the Coder's work on branch {BRANCH}."
     return {
-        "Lead": [step(call("spawn_agent", {"role": role, "task": task}, "s")), text("done")],
+        "Lead": [
+            step(call("spawn_agent", {"role": role, "task": task, **spawn}, "s")),
+            text("done"),
+        ],
         role: [step(*runs, *extra), text("Verdict: MERGE\n\nFindings: none")],
     }, lines
 
@@ -67,24 +72,34 @@ def results(snap, agent_id):
 
 
 @pytest.mark.usefixtures("_this_python_first")
+@pytest.mark.parametrize("named", [False, True])
 @pytest.mark.parametrize("role", review_mixin.REVIEWERS)
 def test_an_opened_reviewer_reads_the_branch_runs_the_tests_and_nothing_else_never_a_card(
-    make_client, wait_run, repo, role
+    make_client, wait_run, repo, role, named
 ):
+    # (`named`: the Orchestrator names the Coder's branch as its own - it still has no worktree)
     write = call("write_file", {"path": "x.py", "content": "x = 1\n"}, "w")
-    steps, lines = reviewing(role, [write])
+    steps, lines = reviewing(role, [write], **({"on_branch": BRANCH} if named else {}))
     client, _model = make_client(steps)
+    # (The user gave the role tools that write: it gets none of them.)
+    tools = next(r for r in client.get("/api/roles").json() if r["name"] == role)["tools"]
+    given = client.patch(
+        f"/api/roles/{role_id(client, role)}",
+        json={"tools": [*tools, "write_file", "edit_file", "diagram_image"]},
+    )
+    assert given.status_code == 200, given.text
     # (At Ask, a command not held would be a card - none of the Reviewer's is.)
     cid, run_id = begin(client, repo, mode="ask", check_command=TESTS, after_change="nothing")
     snap = wait_run(client, cid, run_id, 30)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == role]
     assert "run_command" in agent["tools"], agent["tools"]
-    assert not {"write_file", "edit_file"} & set(agent["tools"]), agent["tools"]
+    assert not {"write_file", "edit_file", "diagram_image"} & set(agent["tools"]), agent["tools"]
     said = results(snap, agent["id"])
     diff, log, tests = (said[f"r{i}"] for i in range(3))
     assert diff[1] == "succeeded" and "+TWO-agent" in diff[2], diff
     assert log[1] == "succeeded" and "the coder's change" in log[2] and "+TWO-agent" in log[2], log
-    assert tests[1] == "succeeded" and "checked ok" in tests[2], tests
+    # (on the project as it is checked out - not the Coder's branch)
+    assert tests[1] == "succeeded" and "checked two" in tests[2], tests
     for i, line in enumerate(lines[3:], start=3):  # (each refused in words, the tests named)
         name, status, result = said[f"r{i}"]
         assert status == "failed", (line, status, result)
@@ -139,3 +154,22 @@ def test_the_orchestrator_is_told_its_reviewer_may_run_reads_and_is_named_the_br
     from app.agent.words import REVIEW_YOURS
 
     assert "only read" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
+
+
+def test_where_the_project_holds_a_secret_file_its_git_reads_are_refused_in_words(
+    make_client, wait_run, repo
+):
+    # (a .env, even one git ignores: git's diff, log and show print a committed secret's lines
+    # without naming it - `reads_here`; the shield is not loosened here)
+    (repo / ".gitignore").write_text(".env\n", encoding="utf-8")
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "-q", "-m", "ignore .env")
+    (repo / ".env").write_text("KEY=1\n", encoding="utf-8")
+    steps, _lines = reviewing("Reviewer")
+    client, _model = make_client(steps)
+    cid, run_id = begin(client, repo, mode="ask", check_command=TESTS, after_change="nothing")
+    snap = wait_run(client, cid, run_id, 30)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    diff = results(snap, agent["id"])["r0"]
+    assert diff[1] == "failed" and "is not available: a Reviewer runs only" in diff[2], diff
+    assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
