@@ -198,8 +198,7 @@ class TakeInMixin:
             and ctx.agent_id not in self._candidates
             and ctx.agent_id not in self._in_recipe
             and not any(
-                ctx.run_id in held
-                for held in (self._recipe_copy, self._away_jobs, self._resumed, self._branch_runs)
+                ctx.run_id in held for held in (self._recipe_copy, self._away_jobs, self._resumed)
             )
             and self._takes_in(ctx.run_id)
             and self._opened_by_lead(ctx)  # (not KOLONİ's own fix ladder's: 0.1.13's way in)
