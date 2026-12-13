@@ -95,17 +95,11 @@ export const fineLine = (n: number) => `The judge let ${n} ${n === 1 ? 'command'
 /** Where the period had more than the log gives (`DecisionLog.more`). */
 export const newestLine = (n: number) => `Showing the newest ${n}.`
 
-/** The Ready for you page's first line, from the record alone: what waits, and - where it is known - how much was decided
- *  since you left (a part not known is left out). */
-export function readySentence(waiting: number, decidedSinceLeft: number | null): string {
-  const waits =
-    waiting === 0
-      ? 'Nothing waits for your word.'
-      : `${waiting} ${waiting === 1 ? 'thing waits' : 'things wait'} for your word.`
-  if (decidedSinceLeft === null) return waits
-  const made = decidedSinceLeft === 1 ? '1 decision was' : `${decidedSinceLeft} decisions were`
-  return `${waits} ${made} made for you since you left.`
-}
+/** The Ready for you page's first line, from the record alone: what waits. */
+export const readySentence = (waiting: number): string =>
+  waiting === 0
+    ? 'Nothing waits for your word.'
+    : `${waiting} ${waiting === 1 ? 'thing waits' : 'things wait'} for your word.`
 
 /** "3 things were decided" / "1 thing was decided". */
 const things = (n: number, done: string, many: string) => (n === 1 ? `1 thing ${done}` : `${n} things ${many}`)

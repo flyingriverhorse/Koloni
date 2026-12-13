@@ -2040,18 +2040,3 @@ button.shared-row:hover,
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
-
-/* The morning's report of a night while you were away (slice 106): wide, with what it says to do. */
-.away-node {
-  width: 560px;
-  cursor: default;
-  border: 2px dashed var(--tool-files);
-}
-.away-node .node-body {
-  padding: 8px 10px 10px;
-}
-/* Long, it scrolls in itself: never over the next turn's nodes. */
-.away-node .node-body {
-  max-height: 560px;
-  overflow-y: auto;
-}

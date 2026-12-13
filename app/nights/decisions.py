@@ -294,8 +294,8 @@ def _cards(session: Session, project_id: str, window: Window, undo: bool) -> lis
 def _answer(
     session: Session | None, question: Question, at: datetime, cid: str, title: str, status: str
 ) -> Decision:
-    """An answer's row - what still undoes it asked of `session`; None: not asked (the night's
-    report, `away_night`: none, no reason)."""
+    """An answer's row - what still undoes it asked of `session`; None: not asked (a count,
+    `unseen_count`: none, no reason)."""
     undo, why_not = (
         card_undo(question, status not in AGENT_TERMINAL, lambda: work(session, question)[1])
         if session is not None
@@ -885,8 +885,8 @@ def of(
     """What was decided for the user in project `project_id` at or after `since` and before
     `until` (each where given; a time with no zone is UTC's), newest first - the newest `MOST`
     (`every`: all), `more` where there were more. `unseen`: only those that wait for your OK. `undo`
-    False: what still undoes an answer is not asked - "none", no reason (the night's report, which
-    shows no undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
+    False: what still undoes an answer is not asked - "none", no reason (a count, which shows no
+    undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
 
     def window(at: When) -> list[ColumnElement[bool]]:
         return [

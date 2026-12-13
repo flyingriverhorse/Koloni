@@ -160,13 +160,6 @@ export type TodoTree = Schemas['TodoTreeOut']
 export type TodoTreeIn = Schemas['TodoTreeIn']
 export type TodoTreeAdded = Schemas['TodoTreeAdded']
 export type DraftStory = Schemas['DraftStory']
-/** ☾ Away: your Go away and its To-do tasks, places kept out, limits ("planned": an old version's offer, shown nowhere). */
-export type Away = Schemas['AwayOut']
-export type AwayJob = Schemas['AwayJobOut']
-/** What a waiting job asks: a yes or a no at its own endpoint, or answered in its chat. */
-export type AwayAsk = Schemas['AwayAsk']
-/** ☾ Away (§10): a row of Waiting for you - what a job parked for you, and your word on it. */
-export type Waiting = Schemas['WaitingOut']
 export type Day = Schemas['DayOut']
 export type DayWords = Schemas['DayWordsOut']
 /** The decision log (karar defteri): what was decided for you in a project, by whom and why, newest first. */

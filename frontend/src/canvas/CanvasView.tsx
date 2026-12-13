@@ -68,8 +68,6 @@ import {
 import {
   AgentNode,
   AttachmentNode,
-  AwayJobNode,
-  AwayNode,
   ChecksNode,
   JudgeNode,
   LookNode,
@@ -123,8 +121,6 @@ const nodeTypes = {
   ready: ReadyNode,
   attachment: AttachmentNode,
   files: FilesNode,
-  awayjob: AwayJobNode,
-  away: AwayNode,
   shared: SharedNode,
   round: RoundNode,
 }
@@ -654,10 +650,8 @@ export function CanvasView({
       const node = rectOf(selectedNode.current)
       const bounds = node || onlySelected || userMoved.current ? null : turnBounds()
       const centred = bounds ? centredOn(bounds, roomIn(stage), view.zoom) : view
-      // B-149: with the nodes at work, those always worth seeing - a night's report, Ready for you - stay in view.
-      const kept = instance
-        .getNodes()
-        .filter(one => (atWork(one.data) || one.type === 'away' || one.type === 'ready') && one.measured?.width)
+      // B-149: with the nodes at work, those always worth seeing - Ready for you - stay in view.
+      const kept = instance.getNodes().filter(one => (atWork(one.data) || one.type === 'ready') && one.measured?.width)
       const next = keepWork(
         centred,
         stage,

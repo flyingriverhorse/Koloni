@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.agent import AgentRunner, recover_interrupted
 from app.db.away_models import Parked
 from app.db.models import BacklogTask, Command, Project
-from app.nights import away
+from app.nights import away, parked
 from app.nights.parked import needs_project
 from tests.test_away_rules_scenarios import start
 from tests.test_away_scenarios import (
@@ -20,7 +20,6 @@ from tests.test_away_scenarios import (
     ended,
     evening,
     go_away,
-    lines,
     looked_at,
     night,
     to_do,
@@ -61,6 +60,62 @@ def parked_rows(client):
         return list(session.scalars(select(Parked).order_by(Parked.seq)))
 
 
+def waiting(client, away_id):
+    """What night `away_id` parked, as its rows hold it, in the order parked - not Change and
+    redo's record -, with why its Run would be closed now (`parked.stale`) and the file an agent
+    wrote that it runs. (Waiting for you, the list that showed them, went in 0.1.14: S5a.)"""
+    with client.app.state.session_factory() as session:
+        rows = session.scalars(
+            select(Parked)
+            .where(Parked.away_run_id == away_id, Parked.kind != "redo")
+            .order_by(Parked.seq)
+        )
+        return [
+            {
+                "id": row.id,
+                "kind": row.kind,
+                "task_id": row.task_id,
+                "what": row.what,
+                "cwd": row.data.get("cwd"),
+                "options": row.data.get("options") or [],
+                "decision": row.decision,
+                "answer": row.answer,
+                "result": row.result,
+                "seq": row.seq,
+                "by": row.data.get("by"),
+                "tip": row.data.get("tip"),
+                "danger": row.data.get("danger") or None,
+                "judged": row.data.get("judged"),
+                "closed": None
+                if row.decision
+                else parked.stale(session, row, session.get_one(BacklogTask, row.task_id)),
+                "wrote": (file or {}).get("rel")
+                if (file := row.data.get("file")) and file.get("agents")
+                else None,
+            }
+            for row in rows
+        ]
+
+
+def test_the_card_endpoint_does_not_decide_a_parked_command(make_client, wait_run, project_dir):
+    client, _m, pid, cid, run_id = evening(
+        make_client,
+        project_dir,
+        [run("echo hi"), text("one done")],
+        mode="ask",
+        plan={"jobs": [{"title": "one"}], "kept_out": []},
+    )
+    wait_run(client, cid, run_id)
+    go_away(client, cid)
+    done = ended(client, pid)
+    (row,) = waiting(client, done["id"])
+    with client.app.state.session_factory() as session:
+        command_id = session.get_one(Parked, row["id"]).ref_id
+    said = client.post(f"/api/commands/{command_id}/approve", json={}, headers=ORIGIN)
+    assert said.status_code == 409
+    assert waiting(client, done["id"])[0]["decision"] is None
+
+
 def test_a_command_card_in_a_job_is_parked_and_the_job_goes_on(make_client, wait_run, project_dir):
     client, _m, pid, cid, run_id = evening(
         make_client, project_dir, [run("echo hi"), text("one done"), text("two done")], mode="ask"
@@ -69,12 +124,11 @@ def test_a_command_card_in_a_job_is_parked_and_the_job_goes_on(make_client, wait
     go_away(client, cid)
     one, two = ended(client, pid)["jobs"]
     assert (one["state"], one["why"], two["state"]) == ("waits", "1 parked", "done")
-    assert one["asks"] == [] and one["kept"]  # its copy was made at park time, and kept
+    assert one["kept"]  # its copy was made at park time, and kept
     (row,) = commands_in(client, one["conversation_id"])
     assert row["status"] == "parked"
     # (and, its copy made as it was parked, what working in it means - `_told_of_copy`)
     assert call_result(client, one["conversation_id"], "c1").startswith(PARKED_HI)
-    assert lines(client, cid) == ["1 of 2 To-do done · 1 waits"]
     (parked,) = parked_rows(client)
     assert (parked.kind, parked.what, parked.ref_id, parked.seq) == (
         "command",

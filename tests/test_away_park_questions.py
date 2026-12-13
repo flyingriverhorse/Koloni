@@ -81,7 +81,7 @@ def test_in_a_job_the_orchestrators_own_question_is_decided_and_is_in_decided_fo
         "the repo uses it",
         "answered",
     )
-    assert done["decided"] == ['"Which database?": Postgres'] and rows(client) == []
+    assert rows(client) == []
 
 
 def test_park_from_the_lead_parks_its_own_question(make_client, wait_run, project_dir):

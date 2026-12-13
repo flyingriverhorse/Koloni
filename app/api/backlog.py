@@ -35,9 +35,7 @@ OWN = [Depends(require_own_origin)]
 class TaskDecideIn(BacklogDecideIn):
     """The user's word on a task an agent proposed - and, from the decision log's Change, the
     state its row showed the Orchestrator's word in (`decisions.as_shown`): None from
-    the To-do page and the chat, which decide what waits now. It lives here, not beside the log's
-    shapes in `app.schemas_decisions`, because those are used in `AwayJobOut`, which `app.schemas`
-    imports."""
+    the To-do page and the chat, which decide what waits now."""
 
     expect: Literal["proposed", "added"] | None = None
 

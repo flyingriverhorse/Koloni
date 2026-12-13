@@ -28,9 +28,8 @@ from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
-from tests.test_away_park import commands_in
+from tests.test_away_park import commands_in, waiting
 from tests.test_away_scenarios import ended, go_away, to_do
-from tests.test_away_waiting import waiting
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start

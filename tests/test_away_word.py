@@ -15,6 +15,7 @@ from app.llm import raw
 from app.todo import backlog
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import repo  # noqa: F401  (a fixture)
+from tests.test_away_park import waiting
 from tests.test_away_push import (
     AGENTS_TASK,
     STEPS,
@@ -40,7 +41,6 @@ from tests.test_away_scenarios import (
     looked_at,
     night,
 )
-from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -89,17 +89,6 @@ def test_a_blank_word_is_none(make_client, wait_run, project_dir):
     client, pid, _cid, started = gone(make_client, wait_run, project_dir, word=" \n\t ")
     assert started.status_code == 200, started.text
     assert started.json()["word"] is None and night(client, pid)["word"] is None
-
-
-def test_a_word_over_2000_characters_is_refused_and_nothing_starts(
-    make_client, wait_run, project_dir
-):
-    client, pid, cid, refused = gone(make_client, wait_run, project_dir, word="x" * 2001)
-    assert refused.status_code == 422, refused.text
-    assert night(client, pid) is None and rows(client) == []
-    # (2000 is taken whole)
-    started = go_away(client, cid, word="y" * 2000)
-    assert started.status_code == 200 and started.json()["word"] == "y" * 2000
 
 
 # --- Task 2: each job's brief; the night's judge reads it first --------------------------------

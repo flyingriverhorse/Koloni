@@ -1,7 +1,7 @@
 import { AGENT_STATUS, SUMMARISING, titleOf } from '../agents/agentStatus'
 import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
-import type { Agent, Away, AwayJob, ChatTeam, ChatTeamState, Run, SharedFile, Team, View } from '../api/types'
+import type { Agent, ChatTeam, ChatTeamState, Run, SharedFile, Team, View } from '../api/types'
 import { type TeamRequest, askerOf, lineLabel, requestsOf, shortWhat, standsLine } from '../agents/teamRequests'
 import { chatColours, isReadyCard, endedEarly, filesOf, rowTokens, tokensLine, turnTeams } from '../agents/teamRun'
 import { talkOf } from '../chat/TalkRow'
@@ -40,9 +40,6 @@ export type NodeKind =
   // A file the user attached to the turn's message (slice 85b), beside its request; past FOLD_FILES of them, a box of them.
   | 'attachment'
   | 'files'
-  // A night while you were away (slice 106), on the turn that put its card: each job's frame, and the morning's report.
-  | 'awayjob'
-  | 'away'
   // The user's (4 Nov): an earlier round of a step in a team's frame, as one line - its agents under it once opened.
   | 'round'
   // Kanıtlı bitiş (plan decision 12): KOLONİ's own checks after the Orchestrator's work (`checksNode`).
@@ -187,14 +184,6 @@ export interface RoundData extends GroupData {
   newest?: boolean
 }
 
-/** A job of a night while you were away, and the night's report (slice 106): as the server says them. */
-export interface AwayJobData {
-  job: AwayJob
-}
-export interface AwayData {
-  away: Away
-}
-
 /** Where a turn's teams meet (slice 84b-2): what each did, the checks its agents reported, and the user's word. */
 export interface ReadyData {
   /** `kept`: B-101 - a team with no recipe beside one: its own kept copy, Take in or Discard on its row; null: none. */
@@ -251,8 +240,6 @@ export interface GraphNode {
     | LookData
     | TeamData
     | ReadyData
-    | AwayJobData
-    | AwayData
     | RoundData
     | AttachmentData
     | GroupData
@@ -818,10 +805,6 @@ export function deriveGraph(
     // Where the turn's teams meet: one node for all of them, each team's line drawn to it.
     readyNode(state, run, ran, nodes, edges, link)
 
-    // A night while you were away, started from this turn's card: its jobs hang off the Lead, and each that is done
-    // (a plain line) or waits for you (a dashed one) leads to the night's report.
-    awayNodes(state, run, nodes, edges, link)
-
     // K-shared-bagli: what the turn's teams (or agents) shared, noted and remembered - one column right of them.
     const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes, edges, shared)
     nodes.push(...column.nodes)
@@ -1227,24 +1210,6 @@ function askLines(between: TeamRequest[], frameOf: Map<string, { id: string; col
       active: open,
       request: { label, open, title, calls: asks.map(r => r.call.id) },
     })
-  }
-}
-
-/** The nights started from a turn's card: their jobs and reports. */
-function awayNodes(state: ConvState, run: Run, nodes: GraphNode[], edges: GraphEdge[], link: Link) {
-  for (const away of state.away.filter(card => card.run_id === run.id && card.started_at)) {
-    const report = `away:${away.id}`
-    const lead = nodes.find(
-      n => n.kind === 'agent' && n.runId === run.id && n.agentId && !(n.data as AgentData).parentId,
-    )
-    for (const job of away.jobs) {
-      const id = `awayjob:${away.id}:${job.task_id ?? job.title}`
-      nodes.push({ id, kind: 'awayjob', runId: run.id, refId: job.conversation_id ?? away.id, data: { job } })
-      if (lead) link(lead.id, id, job.state === 'working')
-      if (job.state === 'done' || job.state === 'waits')
-        edges.push({ id: `${id}>${report}`, source: id, target: report, active: false, waits: job.state === 'waits' })
-    }
-    nodes.push({ id: report, kind: 'away', runId: run.id, refId: away.id, data: { away } })
   }
 }
 

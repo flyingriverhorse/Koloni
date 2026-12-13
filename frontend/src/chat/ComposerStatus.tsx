@@ -23,9 +23,8 @@ interface Props {
  */
 export function ComposerStatus({ conv, compact, running, onStop, model }: Props) {
   const teams = useApp(s => s.teams)
-  const away = useApp(s => s.away)
   if (compact) return null
-  const status = statusOf(conv, teams, away)
+  const status = statusOf(conv, teams)
   return (
     <div className={`composer-status composer-status-${status.tone}`}>
       <span className="composer-status-dot" aria-hidden />
@@ -57,7 +56,6 @@ function Said({ status }: { status: ChatStatus }) {
         <LiveFacts since={status.since} wrote={status.wrote} kind={status.kind} />
       </>
     )
-  if (status.tone === 'away') return <span className="composer-status-what">{status.what}</span>
   return status.tone === 'asks' ? (
     <span className="composer-status-what">
       {status.who} <b>waits for your answer</b>

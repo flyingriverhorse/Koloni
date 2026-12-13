@@ -1,8 +1,6 @@
 import { isReadyCard } from '../agents/teamRun'
 import type {
   Agent,
-  Away,
-  AwayJob,
   BacklogTask,
   Command,
   FileChange,
@@ -33,7 +31,6 @@ export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; 
   | { what: 'outside'; item: ToolCall }
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
-  | { what: 'night'; item: { away: Away; job: AwayJob } }
 )
 
 export const KINDS: WaitingKind[] = ['question', 'decision', 'ready']
@@ -123,18 +120,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...(last?.plan?.status === 'proposed'
       ? [{ ...decision, key: last.id, agentId: null, what: 'plan' as const, item: last }]
       : []),
-    // B-146: a job of Away that waits for your word.
-    ...conv.away.flatMap(a =>
-      a.jobs
-        .filter(job => job.state === 'waits')
-        .map(job => ({
-          ...decision,
-          key: `${a.id}:${job.task_id}`,
-          agentId: null,
-          what: 'night' as const,
-          item: { away: a, job },
-        })),
-    ),
     ...conv.merges
       .filter(m => m.status === 'pending' || keptToTake(m))
       .map(m => ({
@@ -190,7 +175,6 @@ const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],
   merge: ['Take in to finish', 'Take ins to finish'],
-  night: ['away job waiting', 'away jobs waiting'],
 }
 
 /** What can be answered now, in one line - "1 question · 1 command · 1 copy to take in" - as the canvas says it. */
