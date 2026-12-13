@@ -5,12 +5,16 @@ own answer is the ONE plan, proposed as any Plan-first turn's, and approved as a
 repository is needed: they change nothing. An older chat's row of the 0.1.12 pick card still
 loads. The texts asserted are written out, not imported, so a change of them is seen."""
 
-from app.agent import PLAN_TOOLS
+from app.agent import PLAN_TOOLS, candidates_plans
+from app.agent.ctx import Ctx
 from app.db.models import Agent, Message, Run
+from tests.test_background_spawn import tool_result
 from tests.test_candidates_chat import chat, send, sent
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_spawn import call, names, step
+from tests.test_take_in_scenarios import needs_git
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 WISH = {"kind": "candidates", "most": 2}
@@ -79,7 +83,7 @@ def test_plan_candidates_are_read_only_agents_and_the_user_approves_one_plan(
         lines = [m.content for m in session.query(Message).filter(Message.role == "koloni")]
         teams = session.get_one(Run, run_id).teams
     assert sorted(one.name for one in agents) == ["Coder", "Coder 2"]
-    assert all(one.copy is None for one in agents), [one.copy for one in agents]
+    assert all(one.copy is None and not one.mcp for one in agents), [one.copy for one in agents]
     assert not {one.id for one in agents} & set(runner._on_branch)
     for name in ("Coder", "Coder 2"):
         assert all(tools <= READS for tools in offered_to(model, name)), offered_to(model, name)
@@ -215,3 +219,169 @@ def test_a_background_spawn_in_a_plan_turn_is_still_waited_for_in_its_answer(
     lead = [m for m in model.calls if "Your name here is" not in str(m[0]["content"])]
     saw = "\n".join(str(one.get("content")) for one in lead[-1])
     assert "PLAN A" in saw and "PLAN B" in saw, saw
+
+
+def test_candidates_opened_one_reply_at_a_time_are_all_candidates(
+    make_client, wait_run, project_dir
+):
+    """Each spawn is waited for: the first is back before the second is opened - both are the
+    user's candidates, and KOLONİ says who reported each time all opened so far are back."""
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "plan it"}, "o1")),
+                step(call("spawn_agent", {"role": "Coder", "task": "plan it"}, "o2")),
+                text(PLAN),
+            ],
+            "Coder": [text("PLAN A")],
+            "Coder 2": [text("PLAN B")],
+        }
+    )
+    cid = planning(client, project_dir)
+    run_id = asked(client, cid)
+    snap = wait_run(client, cid, run_id, 60)
+    lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert "1 of 1 plan candidates reported: Coder." in lines, lines
+    assert REPORTED in lines, lines
+    assert not client.app.state.runner.__dict__.get("_chat_wishes")  # (let go at its end)
+
+
+def test_the_next_plan_turn_has_the_candidates_reports(make_client, wait_run, project_dir):
+    """ "Use the first one": the chat's next message plans again, its Orchestrator going on from the
+    one that read the candidates' reports."""
+    client, model = make_client(
+        {
+            "Lead": [opens_two(), text(PLAN), text("PLAN A, written out")],
+            "Coder": [text("PLAN A")],
+            "Coder 2": [text("PLAN B")],
+        }
+    )
+    cid = planning(client, project_dir)
+    wait_run(client, cid, asked(client, cid), 60)
+    later = sent(client, cid, "use the first one")
+    snap = wait_run(client, cid, later, 60)
+    assert next(one for one in snap["runs"] if one["id"] == later)["plan"]["text"] == (
+        "PLAN A, written out"
+    )
+    lead = [m for m in model.calls if "Your name here is" not in str(m[0]["content"])]
+    saw = "\n".join(str(one.get("content")) for one in lead[-1])
+    assert "PLAN A" in saw and "PLAN B" in saw and "use the first one" in saw, saw
+
+
+def registry():
+    """Every tool KOLONİ has, as far as its own lists and its dispatcher name them: the schemas,
+    the roles' tools, the turn's tools, every name `_run_call` dispatches on - and an MCP tool."""
+    import re
+    from pathlib import Path
+
+    from app.teams.roles import ALL_TOOLS, LEARN, LOOKUP
+    from app.toolbox import tools, tools_at_work
+
+    found = {s["function"]["name"] for s in tools.TOOL_SCHEMAS}
+    for group in (tools.BACKLOG_SCHEMAS, tools.WEB_SCHEMAS):
+        found |= {
+            s["function"]["name"] for s in (group.values() if isinstance(group, dict) else group)
+        }
+    found |= set(ALL_TOOLS) | set(tools_at_work.AT_WORK_TOOLS)
+    # (Dispatched through constants, not by a literal name: `_tool_call_4`'s, the look-ups.)
+    found |= set(tools.SERVING_TOOLS) | set(tools.BROWSER_TOOLS) | {LEARN, LOOKUP}
+    for source in Path(candidates_plans.__file__).parent.glob("*.py"):
+        code = source.read_text(encoding="utf-8")
+        found |= set(re.findall(r'request\.name == "(\w+)"', code))
+        for listed in re.findall(r"request\.name in \(([^)]*)\)", code):
+            found |= set(re.findall(r'"(\w+)"', listed))
+    return found | {"write_shared", "read_shared", "request_work", "wait_for_team", "srv__tool"}
+
+
+def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn(make_client):
+    client, _model = make_client({"Lead": [text("hi")]})
+    runner = client.app.state.runner
+    runner.__dict__.setdefault("_plans_turns", set()).add("r")  # (a plan turn that opens them)
+    lead = Ctx("r", "c", ".", "lead", "Lead", (), 0)
+    candidate = Ctx("r", "c", ".", "cand", "Coder", (), 1, parent_id="lead")
+    # (Spelled out, not read from the constants checked: a wider list fails here.)
+    plan_tools = (
+        "list_dir",
+        "read_file",
+        "search",
+        "view_image",
+        "ask_user",
+        "read_notes",
+        "recall",
+    )
+    own_reads = ("show", "recall_output", "read_attachment")
+    opens = ("spawn_agent", "stop_agent", "agents_at_work")
+    assert (plan_tools, own_reads, opens) == (
+        PLAN_TOOLS,
+        candidates_plans.OWN_READS,
+        candidates_plans.OPENS,
+    )
+    reads = {*plan_tools, *own_reads}
+    walked = registry()
+    assert len(walked) >= 63 and {"git", "write_shared", "write_file", "run_command"} <= walked
+    for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads)):
+        assert set(candidates_plans.allowed(runner, ctx)) == allowed, ctx.role
+        for tool in walked - allowed:
+            assert candidates_plans.refuses(runner, ctx, tool), (ctx.role, tool)
+        for tool in allowed:
+            assert candidates_plans.refuses(runner, ctx, tool) is None, (ctx.role, tool)
+    # (Any other turn - a plain plan turn too: nothing is refused here.)
+    assert candidates_plans.refuses(runner, Ctx("r2", "c", ".", "l", "Lead", (), 0), "git") is None
+
+
+def git_now(repo):
+    from tests.test_git_view import run
+
+    return (
+        run(repo, "rev-parse", "HEAD"),
+        run(repo, "status", "--porcelain"),
+        run(repo, "stash", "list"),
+        run(repo, "branch", "--list"),
+        (repo / "a.txt").read_text(encoding="utf-8"),
+    )
+
+
+@needs_git
+def test_the_orchestrators_git_is_refused_and_the_repository_unchanged(make_client, wait_run, repo):
+    (repo / "a.txt").write_text("the user's uncommitted work\n", encoding="utf-8")
+    calls = (
+        ("g1", {"action": "stage", "paths": ["a.txt"]}),
+        ("g2", {"action": "stash", "what": "push"}),
+        ("g3", {"action": "commit", "message": "sneaked in a plan turn"}),
+        ("g4", {"action": "branch", "name": "evil", "create": True}),
+    )
+    client, model = make_client(
+        {
+            "Lead": [*(step(call("git", args, id)) for id, args in calls), opens_two(), text(PLAN)],
+            "Coder": [text("PLAN A")],
+            "Coder 2": [text("PLAN B")],
+        }
+    )
+    cid = planning(client, repo)
+    before = git_now(repo)  # (the chat's own measure.py written: the user's folder as it is now)
+    run_id = asked(client, cid)
+    wait_run(client, cid, run_id, 60)
+    lead = [m for m in model.calls if "Your name here is" not in str(m[0]["content"])]
+    for at, (id, _args) in enumerate(calls):
+        said = tool_result(lead[at + 1], id)
+        assert said.startswith("error: git is not available: this turn plans"), said
+    assert not any("git" in one for one in offered_to(model, "Lead"))
+    assert git_now(repo) == before
+
+
+def test_a_cli_koloni_cannot_hold_to_reading_is_no_plan_candidate(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client({"Lead": [opens_two(), text(PLAN)]})
+    runner = client.app.state.runner
+    runner._cannot_be_held = lambda model, provider=None: True  # (as a CLI's own tools are)
+    cid = planning(client, project_dir)
+    run_id = asked(client, cid)
+    snap = wait_run(client, cid, run_id, 60)
+    said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert len(said) == 2 and all("cannot hold to reading" in one for one in said), said
+    lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert (
+        "None of the 2 plan candidates reported. Coder, Coder 2 ended before its plan was done."
+        in (lines)
+    ), lines

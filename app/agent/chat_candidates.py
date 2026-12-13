@@ -68,7 +68,7 @@ PLANS_TOLD = (
     "take, written out whole - it is this turn's plan, which the user approves: say whose it is "
     "and why. Say in your first words how many of which role you open"
 )
-PLANS_OPENED = "the user's plan candidates were opened ({names}): open no more of them"
+PLANS_OPENED = "the user's plan candidates opened so far: {names}"
 PLANS_REPORTED = "{n} of {m} plan candidates reported: {names}."
 PLANS_NONE = "None of the {m} plan candidates reported."
 PLANS_STOPPED = " {names} ended before its plan was done."
@@ -123,10 +123,6 @@ NO_PICK_HERE = (
 )
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this turn: the Orchestrator answered without them."
-# `ways` given anyway in such a turn (`CandidatesMixin._ways_taken`): each is its own call now.
-NO_WAYS = (
-    "there is no ways now: open each of the user's candidates with a spawn_agent call of its own"
-)
 
 
 @dataclass
@@ -309,8 +305,9 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool) -> str:
 
 
 def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
-    """With Plan first on, once every one of them is back: KOLONİ's fact of who reported - said in
-    the chat and returned; no rank, no pick. The wish let go. "" before."""
+    """With Plan first on, each time every one opened so far is back: KOLONİ's fact of who
+    reported - said in the chat and returned; no rank, no pick. "" before. (The wish is let go at
+    its turn's end, `ends`: one opened in a later reply of the answer is one of them too.)"""
     if not all(one in wish.done for one in wish.opened):
         return ""
     names = [_shown(runner, wish, one) for one in wish.opened]
@@ -322,7 +319,6 @@ def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         else PLANS_NONE.format(m=len(names))
     ) + (PLANS_STOPPED.format(names=", ".join(lost)) if lost else "")
     runner._koloni_line(wish.cid, run_id, said)
-    _close(runner, wish)
     return f"\n\n{said}"
 
 
@@ -419,8 +415,11 @@ def _close(runner: "AgentRunner", wish: Wish) -> None:
 
 def ends(runner: "AgentRunner", run_id: str) -> None:
     """A turn ended: where it was a wish's message's and opened none of them, the chat says so and
-    the wish is let go (a later round's answer that opened none: the next answer may)."""
+    the wish is let go (a later round's answer that opened none: the next answer may) - as it is
+    with Plan first on whatever it opened: its candidates were waited for in that answer."""
     wish = _wishes(runner).get(run_id)
     if wish is not None and wish.round == 1 and not wish.opened:
         runner._koloni_line(wish.cid, run_id, NOT_OPENED)
+        _close(runner, wish)
+    elif wish is not None and wish.plans:
         _close(runner, wish)

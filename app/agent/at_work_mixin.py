@@ -178,7 +178,7 @@ class AtWorkMixin:
         Orchestrator at its own work that may open agents (`_at_work_open`) - a CLI's too, over
         MCP; and, for the same agent as `background`, run_command's `background` and
         `quiet_minutes` where command_output and stop_command are its (`_serving_not`); and in a
-        turn whose message asked for candidates, spawn_agent's `ways` (`_wish_open`)."""
+        turn whose message asked for candidates, what spawn_agent says of it (`_wish_open`)."""
         if self._background_offered(ctx):
             goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
@@ -615,8 +615,7 @@ class AtWorkMixin:
             asked = parse_arguments(request.arguments)
         except ToolError:
             return False  # (its call refuses it with the reason)
-        # (`ways` opens the user's candidates: their opening is waited for, as any recipe's)
-        if asked.get("ways") is not None or asked.get("background") is False:
+        if asked.get("background") is False:
             return False
         if asked.get("background") is True:
             return True
