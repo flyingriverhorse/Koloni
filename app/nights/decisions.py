@@ -1013,6 +1013,17 @@ def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
     ]
 
 
+def _taken_undo(merge: Merge) -> str:
+    """What takes a take-in back out: the user's Revert of each change where it is not committed,
+    the git tool's revert of a merged branch's commit - none where its squash brought nothing."""
+    branch, sha = merge.branch or {}, (merge.commit or {}).get("sha")
+    if branch.get("nothing_new"):
+        return "the project held all of it already: no commit was made for it"
+    if branch and sha:
+        return f"it is commit {sha[:7]}: ask the Orchestrator to revert it"
+    return "not committed: each change's own Revert under Changes takes it back"
+
+
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     """A row of a take-in: "Took Coder 2's work into the project (3 files, tests passed) - quoting
     words it gave as yours" (the quote the row's: the model's, never checked as the user's) or
@@ -1042,6 +1053,6 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
         chat=said(title),
         link=DecisionLink(kind="agent", id=merge.agent_id),
         undo="none",
-        undo_reason="uncommitted: each change's own Revert; committed: git's revert of its commit",
+        undo_reason=_taken_undo(merge),
         seen=None,
     )

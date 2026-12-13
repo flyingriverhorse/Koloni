@@ -57,7 +57,7 @@ def plain(said: str) -> str:
     """What the Orchestrator was told, each piece's handle ("Coder #3f2a91"), its branch's id
     ("koloni/coder-3f2a91") and its merge's commit left out."""
     said = re.sub(r"(koloni/[a-z0-9-]+?)-[0-9a-f]{6}\b", r"\1", said)
-    said = re.sub(r"git's revert of [0-9a-f]+ ", "git's revert of <sha> ", said)
+    said = re.sub(r"and sha [0-9a-f]+\.", "and sha <sha>.", said)
     return re.sub(r" #[0-9a-f]{6}(?='s )", "", re.sub(r"^MERGED [0-9a-f]+:", "MERGED <sha>:", said))
 
 
@@ -816,3 +816,6 @@ def test_a_parts_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert row["what"].startswith("Took Coder's work into the project (1 file,"), row["what"]
+    assert (
+        row["undo_reason"] == "not committed: each change's own Revert under Changes takes it back"
+    )

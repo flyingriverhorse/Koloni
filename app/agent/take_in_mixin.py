@@ -42,6 +42,7 @@ from app.agent.take_in_texts import (
     IN_THE_WAY,
     MARKED,
     MERGED,
+    MERGED_NOTHING,
     MOVED_HOLDS,
     NAMED_CARD,
     NAMED_THEIRS,
@@ -604,6 +605,7 @@ class TakeInMixin:
                 or unasked
                 and asks
             ):
+                into_was = await asyncio.to_thread(tip_now, copy.project, state.get("into") or "")
                 try:
                     sha = await to_its_end(
                         asyncio.to_thread(
@@ -620,6 +622,9 @@ class TakeInMixin:
                     why = str(exc)
                 else:
                     self._into_copies(copy.project, look["files"], copy)
+                    # (a squash that brought nothing makes no commit: git's HEAD then is not
+                    # the merge's, and take_in must not name it as the one to revert)
+                    state["nothing_new"] = sha == into_was
         if not moved and not busy and ctx.agent_id not in self._copies:
             self._way_saved(state, said, way, project_id)
         state.update(
@@ -1147,7 +1152,8 @@ class TakeInMixin:
         fact = TAKEN_ON_REASON.format(fact=waiting.red_said(red)) if red else ""  # (rev-k1)
         if branch and sha:  # (a waiting branch, merged: `_merge_waiting`)
             into = branch.get("into")
-            return MERGED.format(sha=sha[:7], branch=branch.get("name"), into=into) + fact
+            merged = MERGED_NOTHING if branch.get("nothing_new") else MERGED
+            return merged.format(sha=sha[:7], branch=branch.get("name"), into=into) + fact
         if left:
             paths = ", ".join(one["path"] for one in left if one.get("note") != SECRET_IN_COPY)
             return (
