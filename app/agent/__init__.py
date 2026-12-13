@@ -3862,8 +3862,8 @@ class AgentRunner(
 
     def _branch_merged(self, ctx: Ctx, copy: copies.Copy) -> None:
         """A branch copy is merged: its line's change records made there went in with it.
-        shortcut: "merged", not "applied" - Undo of the turn leaves the merge in place (git's
-        `git revert -m 1` undoes it); undo by reverting the merge commit if users ask."""
+        "merged", not "applied": a row's Revert leaves the merge in place - git's revert of
+        the merge's commit takes it out (the git tool's revert)."""
         with self._factory() as session:
             rows = session.scalars(
                 select(FileChange).where(
@@ -8668,6 +8668,6 @@ class AgentRunner(
         # No card asked for it: the user sees it beside the chat.
         with contextlib.suppress(ToolError):
             self._show(ctx, ws, {"path": out, "note": f"drawn from {rel}"})
-        # shortcut: the picture is not on the change record, so Undo turn leaves it (the
-        # diagram it was drawn from goes); record it as a binary change if that is missed.
+        # shortcut: the picture is not on the change record, so no row's Revert takes it back;
+        # record it as a binary change if that is missed.
         return f"drew {rel} as {out} ({len(data):,} bytes), beside it; the user sees it there"

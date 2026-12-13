@@ -290,7 +290,7 @@ answer. See [How long it waits](use/checked.md#how-long-it-waits).
 Where your message asked that the tests be left alone ("do not touch the tests"), a red test starts no fix
 round: nothing is changed, and you decide. Where a fix round put a file you asked to change back as it was,
 that is no pass and nothing more runs: you decide, and KOLONİ does not take the round's change back for
-you (its own Undo does). See [A stronger model](use/checked.md#a-stronger-model).
+you (its change's own **Revert** does). See [A stronger model](use/checked.md#a-stronger-model).
 
 **Are canvas positions saved?**
 No. The canvas is drawn from the record each time.

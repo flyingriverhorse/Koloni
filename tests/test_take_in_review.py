@@ -342,20 +342,6 @@ def test_an_error_as_its_tests_run_keeps_the_work_on_its_card(
     assert merge["status"] == "kept" and pathlib.Path(merge["kept_in"]).exists(), merge
 
 
-def test_undo_of_the_turn_the_work_was_made_in_discards_it_and_the_turns_end_never_does(
-    make_client, wait_run, project_dir
-):
-    """The turn's end forgets its agents (`_forget_turn` drops what copies are left): a waiting
-    piece was kept before that, its folder on disk. Undo of that turn discards it - as it
-    discards any kept copy of the turn ("discard its kept working copies")."""
-    client, _cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and pathlib.Path(merge["kept_in"]).exists()
-    assert client.post(f"/api/runs/{snap['runs'][0]['id']}/undo").status_code == 200
-    after_undo = client.get(f"/api/conversations/{snap['conversation']['id']}").json()
-    assert [m["status"] for m in after_undo["merges"]] == ["rejected"]
-
-
 # --- 3: what the tests said, as true; red work of an earlier turn --------------------------
 
 

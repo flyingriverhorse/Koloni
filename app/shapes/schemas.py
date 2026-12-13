@@ -942,45 +942,6 @@ class PartTestIn(BaseModel):
     command: str = Field(max_length=500, pattern=r"^[^\x00-\x1f]*$")
 
 
-class UndoSkip(BaseModel):
-    path: str
-    why: str
-
-
-class UndoTurn(BaseModel):
-    run_id: str
-    # The topic's name, and which turn of it this is; None where it is in no topic, or
-    # never started.
-    topic: str | None
-    turn: int | None
-    # Its own request, as the turn list shows it: the first line of its message, cut.
-    request: str
-
-
-class UndoCopy(BaseModel):
-    """A kept working copy discarded: its folder is deleted, and these files were only there."""
-
-    folder: str
-    files: list[str]
-
-
-class UndoOut(BaseModel):
-    """A turn undone, or the conversation put back to before one - or, looked ahead, what
-    that would do: the turns it takes back; the changes reverted (a path for each,
-    latest first), those skipped and why; the files of kept working copies turned down, and
-    those copies, whose folders are deleted; the commands run and what else is done but not
-    on record to take back (`stays`); and, once done, what happened meanwhile (`note`)."""
-
-    turns: list[UndoTurn]
-    revert: list[str]
-    skip: list[UndoSkip]
-    reject: list[str]
-    copies: list[UndoCopy]
-    commands: list[str]
-    stays: list[str]
-    note: str | None = None
-
-
 # "approved": the user said yes, and its agent waits for a place among the agents at work before the
 # command runs. "rejected" is the user's own no (or nobody decided before the turn ended).
 # "interrupted": cut short - one that ran (a restart, a CLI that never reported its end), or, with

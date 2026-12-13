@@ -130,19 +130,6 @@ def test_discard_of_a_moved_branch_shows_it_again_and_the_next_discard_deletes_i
     assert branches(project_dir) == ""
 
 
-def test_undo_of_a_moved_branchs_turn_says_so_and_leaves_the_branch(
-    make_client, wait_run, project_dir
-):
-    """rev-d2 c5."""
-    client, _cid, run_id, _merge, sha = moved_card(make_client, wait_run, project_dir)
-    ahead = client.get(f"/api/runs/{run_id}/undo").json()
-    assert "it moved since its card" in ahead["copies"][0]["folder"]
-    done = client.post(f"/api/runs/{run_id}/undo")
-    assert done.status_code == 200
-    assert git(project_dir, "rev-parse", "koloni/two") == sha
-    assert any("moved since" in one["why"] for one in done.json()["skip"])
-
-
 def test_a_moved_tip_with_no_check_wants_a_reason_on_the_same_answers_second_call(
     make_client, wait_run, project_dir
 ):
@@ -426,16 +413,12 @@ def test_after_a_restart_a_held_secret_is_never_take_ins_and_the_click_is_told_o
     assert line(project_dir) == "TWO-agent" and not (project_dir / "cfg.txt").exists()
 
 
-@pytest.mark.parametrize("how", ["discard", "undo"])
-def test_on_no_branch_a_moved_branch_is_not_deleted(how, make_client, wait_run, project_dir):
-    """rev-d2b g4 / g4b / h2: with the project on a detached HEAD, Discard and Undo deleted a
-    moved branch with -D right after Undo's list said "it stays"."""
-    client, _cid, run_id, merge, sha = moved_card(make_client, wait_run, project_dir)
+def test_on_no_branch_a_moved_branch_is_not_deleted(make_client, wait_run, project_dir):
+    """rev-d2b g4 / g4b / h2: with the project on a detached HEAD, Discard deleted a moved branch
+    with -D."""
+    client, _cid, _run_id, merge, sha = moved_card(make_client, wait_run, project_dir)
     git(project_dir, "checkout", "-q", "--detach")
-    if how == "discard":
-        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
-    else:
-        assert client.post(f"/api/runs/{run_id}/undo").status_code == 200
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
     assert git(project_dir, "rev-parse", "koloni/two") == sha
 
 

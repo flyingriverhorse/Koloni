@@ -110,42 +110,6 @@ test('with no message the list says so', () => {
   expect(screen.getByText('No message yet.')).toBeInTheDocument()
 })
 
-test('each row restores to before its message: the card, named by the message’s time, looks ahead first; Esc closes the card alone', async () => {
-  const asked = vi.fn(
-    async (_url: string) =>
-      new Response(
-        JSON.stringify({
-          turns: [],
-          revert: ['a.txt'],
-          skip: [],
-          reject: [],
-          copies: [],
-          commands: [],
-          stays: [],
-          note: null,
-        }),
-        { status: 200 },
-      ),
-  )
-  vi.stubGlobal('fetch', asked)
-  show(list([row('r1'), nightly('r2')], 'r2', { conversationId: 'c1' }))
-  const [, older] = Array.from(panel().querySelectorAll<HTMLElement>('.recent-row'))
-  expect(within(panel()).getAllByRole('button', { name: 'Restore to before this' })).toHaveLength(2)
-  await userEvent.click(within(older).getByRole('button', { name: 'Restore to before this' }))
-  const card = screen.getByRole('region', { name: `Restore to before your ${when('2026-10-05T10:00:00Z')} message` })
-  expect(await within(card).findByRole('region', { name: 'Will be reverted' })).toHaveTextContent('a.txt')
-  expect(String(asked.mock.calls[0][0])).toBe('/api/conversations/c1/restore?before=r1')
-  await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('region', { name: /^Restore to before/ })).toBeNull()
-  expect(panel()).toBeInTheDocument()
-  // a trigger's message is not the user's
-  await userEvent.click(within(panel()).getAllByRole('button', { name: 'Restore to before this' })[0])
-  expect(
-    screen.getByRole('region', { name: `Restore to before the ${when('2026-10-05T10:00:00Z')} message` }),
-  ).toBeInTheDocument()
-  vi.unstubAllGlobals()
-})
-
 test('the topic of the message drawn is renamed in place: Enter saves the new name, Esc leaves it as it was', async () => {
   const onRename = vi.fn().mockResolvedValue(undefined)
   show(list([row('a')], 'a', { topic: { id: 'ta', title: 'Fix the greeting' }, onRename }))
@@ -202,10 +166,7 @@ test('slice 107: a message that waits for you further back than the last five is
   expect(screen.queryByRole('region', { name: 'Older, waits for you' })).toBeNull()
 })
 
-test('slice 107: a message still queued or at work has no Restore to before it', () => {
-  show(list([row('a'), row('b', { ended: 'working' }), row('c', { ended: 'queued' })], 'b', { conversationId: 'c1' }))
-  const restores = Array.from(panel().querySelectorAll('.recent-row')).map(
-    li => within(li as HTMLElement).queryByRole('button', { name: 'Restore to before this' }) !== null,
-  )
-  expect(restores).toEqual([false, false, true])
+test('0.1.14: no row has Restore to before it - taking work back is git’s revert, through the Orchestrator', () => {
+  show(list([row('a'), nightly('b'), row('c', { ended: 'working' })], 'a'))
+  expect(within(panel()).queryByRole('button', { name: /Restore/ })).toBeNull()
 })

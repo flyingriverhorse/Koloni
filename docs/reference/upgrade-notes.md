@@ -37,6 +37,12 @@ copies and branches stay: take a kept copy in from its card. **Change and redo**
 job's chat starts a plain turn of that chat. Below Full auto, work you leave running now stops at the
 first command its level asks about (the night parked it and went on): choose the level before you go.
 
+**Undo these changes and Restore to before are gone.** A message has no **↺** any more, and neither its
+**⋯** nor the canvas's **Recent** list has **Restore to before**. To take work back, say so in the chat: the
+Orchestrator reverts the merge's commit with its git tool; a change the Orchestrator wrote itself still has
+**Revert** on its row ([Taking work back](../use/chat-and-canvas.md#taking-work-back)). An older chat's
+undone turns read as they are.
+
 **A push at Full auto goes only on your word.** A
 plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
 needs a sentence you typed asking for this very push - "Push it." in the turn that pushes, a sentence

@@ -54,6 +54,7 @@ def plain(said: str) -> str:
     """What the Orchestrator was told, each piece's handle ("Coder #3f2a91"), its branch's id
     ("koloni/coder-3f2a91") and its merge's commit left out."""
     said = re.sub(r"(koloni/[a-z0-9-]+?)-[0-9a-f]{6}\b", r"\1", said)
+    said = re.sub(r"git's revert of [0-9a-f]+ ", "git's revert of <sha> ", said)
     return re.sub(r" #[0-9a-f]{6}(?='s )", "", re.sub(r"^MERGED [0-9a-f]+:", "MERGED <sha>:", said))
 
 
@@ -703,32 +704,6 @@ def core_line(project_dir, n=1):
 
 
 PART_CODER = [step(edit("two", "TWO-agent", path="core/lines.txt")), text("Done.")]
-
-
-def test_a_parts_card_taken_in_is_taken_out_by_undo_turn(make_client, wait_run, project_dir):
-    client, cid, snap = part_run(
-        make_client, project_dir, wait_run, [PART_SPAWN, take(), text("in")], PART_CODER
-    )
-    assert not snap["merges"][0].get("branch"), snap["merges"]  # (a plain copy's card)
-    assert core_line(project_dir) == "TWO-agent"
-    assert client.post(f"/api/runs/{snap['runs'][0]['id']}/undo").status_code == 200
-    assert core_line(project_dir) == "two"
-
-
-def test_a_parts_card_taken_in_by_a_later_turn_is_not_taken_out_by_its_undo(
-    make_client, wait_run, project_dir
-):
-    client, cid, snap = part_run(
-        make_client, project_dir, wait_run, [PART_SPAWN, text("ready")], PART_CODER
-    )
-    first = snap["runs"][0]["id"]
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2"), text("in")]
-    snap = again(client, cid, "take it", wait_run)
-    assert core_line(project_dir) == "TWO-agent"
-    (later,) = [r["id"] for r in snap["runs"] if r["id"] != first]
-    client.post(f"/api/runs/{later}/undo")
-    assert core_line(project_dir) == "TWO-agent"
 
 
 def test_a_parts_file_that_cannot_be_written_is_said_and_only_the_other_is_on_record(

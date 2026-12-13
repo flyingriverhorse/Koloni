@@ -339,9 +339,10 @@ def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_ask_and_undon
     ]
     assert not any(one["keep_in_project"] for one in snap["attachments"])
     assert "save_attachments" not in json.dumps(model.tool_args)
-    # Undo this turn takes them away again.
-    undone = client.post(f"/api/runs/{run_id}/undo")
-    assert undone.status_code == 200, undone.text
+    # Each row's Revert takes its file away again.
+    for one in snap["file_changes"]:
+        reverted = client.post(f"/api/file-changes/{one['id']}/revert")
+        assert reverted.status_code == 200, reverted.text
     assert sorted(p.name for p in saved.iterdir()) == [f"{day}-shot.png"]
 
 

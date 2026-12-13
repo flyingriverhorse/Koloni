@@ -113,6 +113,17 @@ def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
     assert line(project_dir) == "TWO-agent" and branches(project_dir) == ""
 
 
+def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
+    # (no Undo turn since 0.1.14: what takes the merge out is git's revert of its commit, which
+    # the git tool's revert does - the model is told which commit)
+    client, _cid, _snap = finished(
+        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
+    )
+    sha = git(project_dir, "rev-parse", "--short=7", "HEAD")
+    answer = result_of(model_of(client), "t")
+    assert f"git's revert of {sha} takes it out" in answer and "Undo" not in answer, answer
+
+
 def test_take_in_of_a_later_turn_merges_the_waiting_branch(make_client, wait_run, project_dir):
     client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
     model = model_of(client)
@@ -127,16 +138,6 @@ def test_discard_deletes_the_worktree_and_the_branch(make_client, wait_run, proj
     (merge,) = snap["merges"]
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     assert line(project_dir) == "two"
-    assert branches(project_dir) == "" and worktrees(project_dir) == 1
-
-
-def test_undo_of_its_turn_discards_it_and_names_the_branch(make_client, wait_run, project_dir):
-    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
-    run_id = snap["runs"][0]["id"]
-    ahead = client.get(f"/api/runs/{run_id}/undo").json()
-    (copy,) = ahead["copies"]
-    assert "koloni/two" in copy["folder"]
-    assert client.post(f"/api/runs/{run_id}/undo").status_code == 200
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
 
 

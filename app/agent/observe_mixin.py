@@ -1275,7 +1275,7 @@ class ObserveMixin:
 
         shortcut: whatever else changes the project while it works (the user's editor,
         another agent's command) is found here too and on its record, which says who is
-        not known (`IN_THE_PROJECT`); Undo this turn leaves such a change to its own row.
+        not known (`IN_THE_PROJECT`); its own row's Revert is the user's to click.
         Tell them apart if that is ever wanted."""
         if watch.project is None:
             return

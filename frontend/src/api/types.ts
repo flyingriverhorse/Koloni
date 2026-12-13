@@ -24,8 +24,6 @@ export type Attachment = Schemas['AttachmentOut']
 export type GeminiVoice = Schemas['GeminiVoiceOut']
 export type ToolCall = Schemas['ToolCallOut']
 export type FileChange = Schemas['FileChangeOut']
-/** What undoing a turn (or restoring to before one) does, or - looked ahead - would do. */
-export type Undo = Schemas['UndoOut']
 export type Snapshot = Schemas['SnapshotOut']
 export type PermissionMode = Conversation['permission_mode']
 export type Command = Schemas['CommandOut']

@@ -81,7 +81,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   chat and a plan get no Checked section - except a turn that changed
   nothing right after one whose checks still failed: it says "Still failing as last checked - this
   turn changed nothing" with those failing lines, and **Fix it** stays under the newest turn (not
-  once the turn they came from is undone - also after turns that said them again, and no Fix it
+  once the turn's changes are reverted on their rows - also after turns that said them again, and no Fix it
   is offered for it then -, nor once this chat's checks are off; the canvas draws no Checks node
   for it, as no check ran). A
   change made only by a
@@ -96,7 +96,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   answered changes nothing. The command named is the first of the turn that may have written, with
   how many more there were ("calc.py - git switch feat/halve (+1 more command)"). Of what the
   Orchestrator's [git tool](source-control.md#the-orchestrators-git-tool) did, only what changes
-  the project's files counts - a switch to a branch that was there, a pull, a stash -, not a new branch,
+  the project's files counts - a switch to a branch that was there, a pull, a stash, a revert -, not a new branch,
   staging, a commit, a fetch, a push or a pull request. A tracked test file such a command deleted
   is said "Test removed", as one deleted on record is. A turn whose commands only read or ran tests
   is still a turn that changed nothing.
@@ -531,13 +531,12 @@ written anew since (a later turn put the test back, or ran with other numbers) i
 count has changed since this row"; a later green run with the same numbers keeps its time, and the
 row stays true. A Take in anyway then takes the work in and keeps no count, and the turn's Checked
 says so ("Taken in - the count of tests was not kept: …"). The chat's Take in anyway says the count
-it keeps beside the button, before the click, with "unless the count changed since". **Undo these changes** on
-the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
-file that keep took in, a test file among them, and no later run or click wrote the count anew;
-its answer says so ("The count of tests is back to 48, as before your keep.") and the row ends "… -
-then put back when the turn was undone". The Project page's **Forget it** (Tests and git › Named by the
-Orchestrator) drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
-the old count. The agent is told to put back what was taken away, or to say in its answer that you
+it keeps beside the button, before the click, with "unless the count changed since". Since 0.1.14 there is
+no Undo turn to put a kept count back: where the tests come back (the merge's commit reverted with git, or put
+back by hand), the next green run of the suite writes the count again, and your keep goes with it. A row of
+before then may still end "… - then put back when the turn was undone": Undo turn's, read as it is. The
+Project page's **Forget it** (Tests and git › Named by the Orchestrator) drops the count together with the test
+command KOLONİ kept. Until one of these, each later turn is held to the old count. The agent is told to put back what was taken away, or to say in its answer that you
 asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
 put down to something outside the
 turn only where KOLONİ can show it, test by test: the green run listed each of its passes by name
@@ -656,7 +655,7 @@ before your request - by a change on record or by a command - that pass is no pa
 tests say: "Not a pass: a fix round put `shop/pricing.py` back as it was before your request - you
 decide" (with "(a command did it, with no record of the change)" where a command did it), the
 same line after "After the answer above: " under the Orchestrator's answer, and no round or stronger tier after it. **KOLONİ takes
-nothing back by itself**: the round's change stands where it is, and its own Undo, on its card, is
+nothing back by itself**: the round's change stands where it is, and its own **Revert**, on its row, is
 yours. Fix it on that line asks for your change again. Work in a copy of its own is not taken in.
 This is a net, not a guarantee. It does not see a change undone only in part (the old value back
 but a comment kept) or written another way, nor one the Orchestrator puts back right after a red
@@ -1359,7 +1358,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of **Fix rounds** in Settings; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
 | ✗ Still failing after 1 fix round: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
 | ✗ Still fewer tests, or more skipped, after 1 fix round: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. Where the work is in the project, **Keep N as the count** stands beside Fix it: the tests were meant to go ([The last green state](#the-last-green-state)). |
-| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back when the turn was undone" after it: **Undo these changes** (or a **Restore to before** that takes the turn back) put the count back. |
+| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back when the turn was undone" after it (a row of before 0.1.14): Undo turn, gone since, put the count back. |
 | – Taken in - the count of tests was not kept: `why` | **Take in anyway** took the work in but kept no count, and says why (such as "the count has changed since this row: it no longer says what the count is"): the count before stands. |
 | – Tests went from 48 to 45 (3 removed) - not this turn's change | Fewer tests, or more skipped, than at the last green run, where nothing of the turn's could take them away (deleted by hand, a pull, a branch): said, the new counts the green state. |
 | ✓ Review: Reviewer (`provider · model`) - MERGE, no findings | The Reviewer looked over the whole change and let it stand ("after 1 round" where it held it first). |
@@ -1400,7 +1399,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Test changed: `why` | The stronger model changed a test, quoting your request. The Reviewer reads it, whatever the change's size. |
 | – `model` said test-wrong without the request's words: nothing more is changed - you decide. Its question: “…” | The stronger model holds the code right but quoted nothing you typed: no code is changed to make the old tests pass, and no stronger tier is tried. |
 | ✗ You asked that the tests be left alone: they still fail, and no fix round was started - you decide (Fix it) | Your message asked that the tests be left alone: nothing is changed. **Fix it** asks the Orchestrator why each test fails and what it would do, changing nothing yet ([A stronger model](#a-stronger-model)). |
-| ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". Under the answer it reads "After the answer above: Not a pass: …". |
+| ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own **Revert**. Work in a copy of its own adds ", and the work stays out of the project". Under the answer it reads "After the answer above: Not a pass: …". |
 | – Not checked for an undo of your request: `why` | KOLONİ's look for a fix round that undid your change could not be made. It is said, never taken for a pass. |
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
 | ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE - a HOLD, a blocking finding, or no verdict line: the work stays as failing. |

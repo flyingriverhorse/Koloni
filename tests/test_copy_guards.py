@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from app.agent import IN_THE_PROJECT
-from app.api.undo import BY_WHOM
 from app.config import load_settings
 from app.workspace import copies
 from tests.conftest import Gate
@@ -80,7 +79,7 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
 ):
     """B4-04 (live, 25 Oct): a CLI that asks first and keeps to its copy (Codex, Claude Code)
     had the project watched by no look - a file changed there by hand was on no record, and
-    Undo this turn said nothing of it. Now it is, as one whose maker is not known (K-70-kimin)."""
+    nothing said it. Now it is, as one whose maker is not known (K-70-kimin)."""
     client, provider, _ = native_app(
         [{"koloni": "ask_user", "args": {"question": "Go on?"}}, {"say": "Done."}],
         default_steps=LEAD,
@@ -92,8 +91,6 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert any(said.startswith(f"{IN_THE_PROJECT}: notes.md") for said in by_the_cli(snap))
-    said = client.get(f"/api/runs/{run_id}/undo").json()
-    assert {"path": "notes.md", "why": BY_WHOM} in said["skip"] and "notes.md" not in said["revert"]
     assert (project_dir / "notes.md").read_text(encoding="utf-8") == "by hand\n"
     # Nor is it the CLI's work in the project, where a team's is told (B-84's `_taken`).
     assert client.app.state.runner._taken(run_id) == set()
@@ -416,10 +413,7 @@ def test_what_a_command_of_native_agy_writes_into_the_project_is_on_record_as_th
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert changes(snap) == [("hello.py", "applied", "cli")]
-    # so Undo this turn does not take it back: that is the user's to do, on its own row
-    for undo in (client.get, client.post):
-        said = undo(f"/api/runs/{run_id}/undo").json()
-        assert said["revert"] == [] and said["skip"] == [{"path": "hello.py", "why": BY_WHOM}]
+    # taking it back is the user's to do, on its own row
     assert hello(project_dir) == "print('straight in')\n"
     assert client.post(f"/api/file-changes/{direct['id']}/revert").status_code == 200
     assert hello(project_dir) == "print('hi')\n" and copies_left(settings_env) == []
