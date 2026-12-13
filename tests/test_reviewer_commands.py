@@ -282,7 +282,7 @@ ADMITTED = [
     f"git merge-base main {BRANCH}",
     "git blame lines.txt",
     "git ls-files",
-    "git remote -v",
+    "git remote",
     "wc -l lines.txt",
 ]
 # ...and their siblings that write, or a shell's trick: still no read.
@@ -296,6 +296,8 @@ STILL_REFUSED = [
     "git remote add o https://x",
     "git remote set-url origin https://x",
     "git remote show origin",
+    "git remote -v",  # (a remote's URL may hold a token: .git/config's)
+    "git remote get-url origin",
     "git log --format=%PATH%",
     "git log --format=%H%n%s",
     "git show HEAD^&calc",
@@ -344,3 +346,44 @@ def test_the_admitted_reads_run_for_a_reviewer_and_it_is_told_where_its_tests_ru
     assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
     sent = json.dumps(model.calls_of["Reviewer"][0], ensure_ascii=False)
     assert "not on the agent's branch" in sent, sent[:2000]
+
+
+def ignored_env(folder):
+    (folder / ".gitignore").write_text(".env\n", encoding="utf-8")
+    git(folder, "add", ".gitignore")
+    git(folder, "commit", "-q", "-m", "ignore .env")
+
+
+def test_a_secret_a_merged_side_branch_added_then_removed_stops_git_reads(repo):
+    from app.shell.commands import reads_here
+
+    ignored_env(repo)
+    git(repo, "checkout", "-q", "-b", "side")
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    git(repo, "add", "-f", ".env")
+    git(repo, "commit", "-q", "-m", "a secret")
+    git(repo, "rm", "-q", "--cached", ".env")
+    git(repo, "commit", "-q", "-m", "gone again")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--no-ff", "-m", "side in", "side")
+    git(repo, "branch", "-q", "-D", "side")
+    assert (repo / ".env").exists()  # (ignored, on disk)
+    assert not any(reads_here(line, repo, True) for line in ["git log -p", "git log -p --all"])
+
+
+def test_a_secret_in_a_stash_stops_git_reads(repo):
+    from app.shell.commands import reads_here
+
+    ignored_env(repo)
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    git(repo, "stash", "push", "-q", "--all")
+    (repo / ".env").write_text("KEY=another\n", encoding="utf-8")
+    assert not any(reads_here(line, repo, True) for line in ["git log -p", "git log -p --all"])
+
+
+def test_a_clean_ignored_secret_still_lets_git_read(repo):
+    from app.shell.commands import reads_here
+
+    ignored_env(repo)
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    assert all(reads_here(line, repo, True) for line in ["git log -p", "git log -p --all"])

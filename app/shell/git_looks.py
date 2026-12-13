@@ -193,6 +193,9 @@ def same_repository(project: Path, folder: Path) -> bool:
 TRACKS = "this repository tracks a file named as a secret ({path})"
 IN_HISTORY = "this repository's history holds a file named as a secret ({path})"
 IN_FOLDER = "this folder holds a file named as a secret ({path})"
+# Every commit git could print: of any ref, its reflog's (one reset away, a stash's), each merge's
+# side too - not simplified away (a side branch that added then removed one).
+_EVERY_COMMIT = ("log", "--all", "--reflog", "--full-history")
 # The most secret files' names one look of history is told (a longer list: not looked, refused).
 MOST_LOOKED = 64
 
@@ -215,19 +218,7 @@ def tracked_secret(project: Path) -> str | None:
             and _said(project, git, until, "rev-parse", "-q", "--verify", "HEAD") is None
         )
         logged = (
-            _said(
-                project,
-                git,
-                until,
-                "log",
-                "--all",
-                "-1",
-                "--format=",
-                "--name-only",
-                "-z",
-                "--",
-                *held,
-            )
+            _said(project, git, until, *_EVERY_COMMIT, "-1", "--format=%H", "--", *held)
             if held and len(held) <= MOST_LOOKED and not unborn
             else ""
         )
@@ -239,8 +230,7 @@ def tracked_secret(project: Path) -> str | None:
     found = next((one for one in paths if secret_in_project(one)), None)
     if found is not None:
         return TRACKS.format(path=found)
-    named = next((one for one in logged.split("\0") if one.strip()), None)  # (a commit's names)
-    return None if named is None else IN_HISTORY.format(path=named.strip())
+    return IN_HISTORY.format(path=", ".join(held[:3])) if logged.strip() else None
 
 
 def git_secret(root: Path) -> str | None:

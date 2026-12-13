@@ -100,7 +100,8 @@ committed once and untracked since still counts: `git log -p` prints its lines);
 ignores and never took does not count. Where git cannot say, the command is asked. The reads are
 `git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, `merge-base`,
 `for-each-ref`, a listing `git branch` (`-a`, `--list`, `-v`; not one that names a new branch, `-d`,
-`-m` or `-u`) and `git remote -v` / `get-url` - with `HEAD~1`, `HEAD^` and a format's `%H` in them
+`-m` or `-u`) and a bare `git remote` (names only: `-v` and `get-url` print a URL, which may hold a
+token) - with `HEAD~1`, `HEAD^` and a format's `%H` in them
 (not two `%` that make a name, `%PATH%`), never `--output`, an external diff or `--no-index`; and
 `wc`, as `cat`. As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs

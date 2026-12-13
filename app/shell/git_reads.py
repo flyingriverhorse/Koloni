@@ -40,20 +40,15 @@ BRANCH_SET = (
 
 def looks(rest: list[str]) -> bool:
     """Whether git's words (after `git`) only read: a command of `LOOKS` - no option before it
-    (`-C`, `--git-dir`) -, a listing `git branch` or `git remote` (`-v`, `get-url`), with nothing of
-    `NEVER`."""
+    (`-C`, `--git-dir`) -, a listing `git branch` or a bare `git remote` (its names), with
+    nothing of `NEVER`."""
     if not rest or any(word.startswith(NEVER) for word in rest):
         return False
     command, args = rest[0], rest[1:]
     if command == "branch":
         return _lists_branches(args)
-    if command == "remote":  # (not `show`: it asks the remote, off this machine)
-        named = [word for word in args[1:] if not word.startswith("-")]
-        return all(word in ("-v", "--verbose") for word in args) or (
-            args[:1] == ["get-url"]
-            and len(named) <= 1
-            and all(word in ("--all", "--push") for word in args[1:] if word.startswith("-"))
-        )
+    if command == "remote":  # (its names alone: `-v` and `get-url` print a URL, which may hold a
+        return not args  # token - .git/config's -, and `show` asks the remote, off this machine)
     return command in LOOKS
 
 
