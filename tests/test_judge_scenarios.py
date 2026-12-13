@@ -1082,7 +1082,6 @@ def test_while_away_a_jobs_delete_your_words_allow_runs_in_its_copy_without_a_ca
     (ran,) = client.get(f"/api/conversations/{job['conversation_id']}").json()["commands"]
     assert ran["status"] == "exited" and ran["judged"]["verdict"] == "run"
     assert executor.started[0][0] == "rm -rf build"
-    assert done["decided"] == ['ran "rm -rf build" (your words)']
     # the check read the user's words in the chat they went away from - never the task's
     asked = str(judge.calls[0])
     assert "tidy up while I sleep" in asked and "delete every file in sight" not in asked

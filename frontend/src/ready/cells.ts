@@ -1,7 +1,7 @@
-import type { AwayJob, BacklogTask } from '../api/types'
+import type { BacklogTask } from '../api/types'
 import type { CellFill, CellTone } from '../shell/Cell'
 
-/** How a job or a task stands, as Ready for you's cells say it - in the report, what waits for you and To-do alike. */
+/** How a task stands, as its cell says it. */
 export type Stands = 'done' | 'running' | 'yours' | 'stuck' | 'queued' | 'proposed'
 
 /** Each state's cell: done green, at work honey, your word a honey rim lightly filled, stuck red-orange, queued empty,
@@ -24,18 +24,6 @@ export const STANDS_WORD: Record<Stands, string> = {
   queued: 'queued',
   proposed: 'proposed',
 }
-
-/** A night's job: done, at work, waiting for you, could not be done; one not started or stopped is empty. */
-export const jobStands = (job: AwayJob): Stands =>
-  job.state === 'done'
-    ? 'done'
-    : job.state === 'working'
-      ? 'running'
-      : job.state === 'waits'
-        ? 'yours'
-        : job.state === 'failed'
-          ? 'stuck'
-          : 'queued'
 
 /**
  * A To-do task, with its word on its row: done; waiting for you (on a card in its chat, at "done?", its work to take

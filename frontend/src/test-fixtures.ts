@@ -381,7 +381,6 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     claims: [],
     merges: [],
     attachments: [],
-    away: [],
     warnings: [],
     lastEventId: 0,
     thinkingRunId: null,

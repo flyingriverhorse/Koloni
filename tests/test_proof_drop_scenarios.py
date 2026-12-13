@@ -928,22 +928,6 @@ def test_undo_turn_brings_no_count_back_where_a_command_took_the_test_away(
     assert kept_green(client)["ran"] == 3 and kept_green(client)["taken_in"]["by"] == "user"
 
 
-def test_the_count_a_take_in_keeps_is_said_before_the_click(make_client, wait_run, project_dir):
-    # (re-check: Away's Take in buttons take the same kept copies in - the report says which
-    # count each also keeps, `held_count`; a copy held for no drop keeps none)
-    from app.checked import proof_before
-    from app.db.models import Merge
-
-    client, _model, _cid, _second, rows = held_drop(make_client, wait_run, project_dir)
-    (held,) = [r for r in rows if r["kind"] == "not_taken"]
-    with client.app.state.session_factory() as session:
-        merge = session.get_one(Merge, held["merge_id"])
-        assert proof_before.held_count(session, merge) == 47
-        merge.id = "another"  # (no row of this card says a drop)
-        assert proof_before.held_count(session, merge) is None
-        session.rollback()
-
-
 def test_a_green_rerun_with_the_same_numbers_leaves_the_row_keepable(
     make_client, wait_run, project_dir
 ):
@@ -969,7 +953,6 @@ def test_take_in_anyway_after_the_count_moved_says_it_kept_nothing(
     # (review: the title is offered only where the click keeps the count; where it does not, the
     # turn's Checked says so)
     from app.checked import proof_before
-    from app.db.models import Merge
     from tests.test_chat_teams_scenarios import OWN
 
     client, _model, cid, second, rows = held_drop(make_client, wait_run, project_dir)
@@ -980,7 +963,6 @@ def test_take_in_anyway_after_the_count_moved_says_it_kept_nothing(
             k: {**v, "at": "2026-12-12T00:00:00+00:00"} for k, v in project.tests_green.items()
         }
         session.commit()
-        assert proof_before.held_count(session, session.get_one(Merge, held["merge_id"])) is None
     assert client.post(f"/api/merges/{held['merge_id']}/approve", headers=OWN).status_code == 200
     after = said(rows_of(client.get(f"/api/conversations/{cid}").json(), second))
     wanted = proof_before.NOT_KEPT.format(why=proof_before.CHANGED)

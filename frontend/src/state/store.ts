@@ -5,8 +5,6 @@ import type {
   Agent,
   Attachment,
   Availability,
-  Away,
-  AwayAsk,
   BacklogDrafter,
   BacklogTask,
   BacklogTaskChange,
@@ -221,15 +219,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   seenTask(taskId: string): Promise<void>
   /** What the user typed, written as tasks by a model asked once ("Write it with the Hive keeper"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
-  /** The open project's last ☾ Away (slice 106; since 0.1.14 none starts - an earlier night's record): null: none, or not read yet. */
-  away: Away | null
-  loadAway(): Promise<void>
   /** You type an answer to a question: the Orchestrator does not decide it for you meanwhile (at most once in 30 s). */
   typing(questionId: string): void
-  /** Yes or no to what a waiting job asks, at its own endpoint (Allow and go on, Refuse). Throws ApiError. */
-  answerAsk(ask: AwayAsk, yes: boolean): Promise<void>
-  /** Take in a job's kept copies, one after another (Take in, Take in all). Throws ApiError. */
-  takeIn(mergeIds: string[]): Promise<void>
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
@@ -586,14 +577,6 @@ export const useApp = create<AppStore>()((set, get) => {
     return conversations
   }
 
-  /** The open chat's "While you're away" cards, read again: their night moved, or you said something on one. */
-  async function readCards() {
-    const id = get().conv?.conversation.id
-    if (!id) return
-    const away = await api.get<Away[]>('/conversations/' + id + '/away')
-    set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, away } } : s))
-  }
-
   /** The open chat's folder is now this one: another folder's board, memory and backlog are not shown for it. */
   function follow(projectId: string | null) {
     if (projectId === get().projectId) return
@@ -609,7 +592,6 @@ export const useApp = create<AppStore>()((set, get) => {
       backlogError: null,
       drafter: null,
       stories: null,
-      away: null,
       knowledge: null,
       knowledgeError: null,
     })
@@ -658,11 +640,6 @@ export const useApp = create<AppStore>()((set, get) => {
     if (type === 'backlog.changed') {
       if (get().backlog) void get().loadBacklog()
       void get().loadBoard()
-      // ...and so does a night while you're away (slice 106): its card here, the top bar.
-      void readCards().catch(() => {})
-      void get()
-        .loadAway()
-        .catch(() => {})
       // The next task may have started by itself, in a conversation of its own.
       void refreshConversations().catch(() => {})
     }
@@ -926,38 +903,11 @@ export const useApp = create<AppStore>()((set, get) => {
         conversation_id: openChatId(get()),
       }),
 
-    away: null,
-
-    async loadAway() {
-      const { projectId } = get()
-      if (!projectId) return
-      const away = await api.get<Away | null>('/projects/' + projectId + '/away')
-      if (get().projectId === projectId) set({ away })
-    },
-
     typing(questionId) {
       const now = Date.now()
       if (now - (typed.get(questionId) ?? -Infinity) < 30_000) return
       typed.set(questionId, now)
       void api.post('/questions/' + questionId + '/typing').catch(() => {})
-    },
-
-    async answerAsk(ask, yes) {
-      await api.post(
-        `/${ask.kind}/${ask.id}/${yes ? 'approve' : 'reject'}`,
-        ask.kind === 'commands' || ask.kind === 'web-requests' ? { remember: false } : undefined,
-      )
-      // (Its chat is another as a rule: Ready for you reads the chats again.)
-      await Promise.all([get().loadAway(), readCards(), get().loadReadyChats(true)])
-    },
-
-    async takeIn(mergeIds) {
-      try {
-        for (const id of mergeIds) await api.post('/merges/' + id + '/approve')
-      } finally {
-        // (One refused - a file that changed since, say - and what was taken before it is still shown.)
-        await Promise.all([get().loadAway(), readCards(), get().loadReadyChats(true)])
-      }
     },
 
     async approveMemory(memoryId, text) {

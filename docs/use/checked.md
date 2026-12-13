@@ -530,9 +530,8 @@ no night - and only while the count is still the one the row was measured agains
 written anew since (a later turn put the test back, or ran with other numbers) is refused, "the
 count has changed since this row"; a later green run with the same numbers keeps its time, and the
 row stays true. A Take in anyway then takes the work in and keeps no count, and the turn's Checked
-says so ("Taken in - the count of tests was not kept: …"). An older night's (☾ Away's) **Take in** and **Take in all**
-say beside the button, before the click, the count they keep - only where the click will keep it;
-the chat's Take in anyway says it with "unless the count changed since". **Undo these changes** on
+says so ("Taken in - the count of tests was not kept: …"). The chat's Take in anyway says the count
+it keeps beside the button, before the click, with "unless the count changed since". **Undo these changes** on
 the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
 file that keep took in, a test file among them, and no later run or click wrote the count anew;
 its answer says so ("The count of tests is back to 48, as before your keep.") and the row ends "… -

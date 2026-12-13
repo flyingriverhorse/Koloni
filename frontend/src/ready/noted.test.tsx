@@ -33,7 +33,7 @@ test('a noted decision says the Orchestrator decided, why, and takes your OK and
   vi.stubGlobal('fetch', asked)
   useApp.setState({ loadBoard: vi.fn().mockResolvedValue(undefined) })
   const onLoad = vi.fn().mockResolvedValue({ rows: [noted], judge_fine: 0, more: false })
-  render(<Decisions onLoad={onLoad} leftAt={null} />)
+  render(<Decisions onLoad={onLoad} />)
   const row = (await screen.findByText('Use SQLite for the cart')).closest('li') as HTMLElement
   expect(row).toHaveTextContent('Orchestrator')
   expect(row).toHaveTextContent('Decided: Use SQLite for the cart')

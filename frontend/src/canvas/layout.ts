@@ -565,15 +565,6 @@ function besideTurn(
       y: top,
     }
   }
-  // A night while you were away (slice 106): its jobs one under the other right of the turn, its report right of them.
-  const jobs = own.filter(n => n.kind === 'awayjob')
-  if (jobs.length > 0) {
-    const placed = own.filter(n => positions[n.id] && !n.parent)
-    const x = Math.max(...placed.map(n => positions[n.id].x + (sizes[n.id]?.width ?? NODE_W))) + COL_GAP
-    jobs.forEach((job, i) => (positions[job.id] = { x, y: top + i * (NODE_H + ROW_GAP) }))
-    for (const report of own.filter(n => n.kind === 'away')) positions[report.id] = { x: x + NODE_W + COL_GAP, y: top }
-    used = Math.max(used, jobs.length * (NODE_H + ROW_GAP))
-  }
   return used
 }
 

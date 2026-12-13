@@ -63,8 +63,6 @@ import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
 import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
-import { AwayFrom, AwaySummary } from '../backlog/Away'
-import { NightRow } from '../ready/NightRow'
 import { type BranchSaid, useApp } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
 import { NotSent } from './NotSent'
@@ -623,9 +621,9 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
   }
 }
 
-type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' | 'night' }>
+type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' }>
 
-/** What waits for you that no agent asked leave for: the turn's plan and its work to take in, a night's card and jobs, what was proposed. */
+/** What waits for you that no agent asked leave for: the turn's plan and its work to take in. */
 function turnCard(
   state: ConvState,
   row: TurnWaiting,
@@ -644,8 +642,6 @@ function turnCard(
           onCommit={(message, hooks) => on.onCommitMerge(row.item.id, message, hooks)}
         />
       )
-    case 'night':
-      return <NightRow job={row.item.job} onOpen={cid => void useApp.getState().openConversation(cid)} />
   }
 }
 
@@ -999,7 +995,6 @@ export function MessageList({
     [...shown].sort((a, b) => (turn.get(a.run_id) ?? Infinity) - (turn.get(b.run_id) ?? Infinity)),
   )
   const lastOfRun = new Map(ordered.map(m => [m.run_id, m.id]))
-  const newestAway = ordered.findLast(m => m.role === 'away')?.id
   // What KOLONİ told the lead the same, several times in a row in one turn, is one line (×N): never the
   // user's or an agent's words, nor a turn's last message (what is said under it goes with it).
   const repeated = new Map(
@@ -1381,19 +1376,15 @@ export function MessageList({
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'away':
-        // ☾ Away's one summary: the newest in full (its Away's report), an older one as its line.
-        // shortcut: only the newest is rich - the project's last Away is the one the store reads; read each one's if missed.
+        // An old ☾ Away's one summary (no night starts since 0.1.14, and its report is gone): its line, as it was written.
         return {
           folds: false,
-          node:
-            message.id === newestAway ? (
-              <AwaySummary line={message.content} conv={state} />
-            ) : (
-              <p className="msg msg-from away-said" role="note">
-                <Moon size={13} />
-                {message.content}
-              </p>
-            ),
+          node: (
+            <p className="msg msg-from away-said" role="note">
+              <Moon size={13} />
+              {message.content}
+            </p>
+          ),
         }
       case 'trigger':
         return { folds: false, node: <TriggerMessage message={message} run={run} onShow={onShowTurn} /> }
@@ -1577,7 +1568,6 @@ export function MessageList({
         setAway(!pinned.current)
       }}
     >
-      <AwayFrom chat={state.conversation.id} />
       {turnsOf(ordered, card, ordered.map(groupOf), runId => {
         const line = wokeBy(
           state,

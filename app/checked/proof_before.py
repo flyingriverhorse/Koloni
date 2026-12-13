@@ -475,16 +475,3 @@ def _touched(session: Session, word: dict, merges: dict[str, Merge]) -> set[str]
             )
         )
     )
-
-
-def held_count(session: Session, merge: Merge) -> int | None:
-    """The count of tests a Take in of `merge` also keeps - only where the click will keep it:
-    its turn's Checked holds the work for a drop (`_held`) and `_plan` finds it still true; None
-    else."""
-    note = _note(session, merge.run_id)
-    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or []) if note else []
-    project = _project(session, merge.run_id)
-    if note is None or project is None or not _held(rows, merge):
-        return None
-    plan, why = _plan(rows, dict(project.tests_green or {}), note)
-    return None if why else plan[0][2]

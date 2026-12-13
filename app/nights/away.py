@@ -2,13 +2,12 @@
 they went away from has finished its turn, one task after another, each in a new chat of its own
 and its own copy or branch (`backlog.start`), a task that waits for the user's word or fails
 twice never holding up the next - until the user is back (I'm back, a message of theirs), a
-limit is reached or they say Stop all; and the one summary they come back to. Nothing of it goes
-into the project: that is the user's Take in, on the kept copies and branches."""
+limit is reached or they say Stop all. Nothing of it goes into the project: that is the user's
+Take in, on the kept copies and branches. (0.1.14: no night starts; its morning report is gone.)"""
 
 import asyncio
 import contextlib
 import fnmatch
-import json
 import logging
 import os
 import posixpath
@@ -20,7 +19,6 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.api.usage import money, month_spend, over_budget, spend
-from app.checked import proof_before
 from app.db.away_models import Parked
 from app.db.models import (
     Agent,
@@ -44,10 +42,8 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.nights import away_branch
-from app.shapes.serialize import message_out
 from app.shell.commands import _words
-from app.teams.roles import LEAD, find_role
-from app.teams.team import quoted, would_run
+from app.teams.team import quoted
 from app.todo import backlog, stories
 from app.toolbox import web
 
@@ -322,18 +318,6 @@ def go(
     return night
 
 
-def back(session: Session, project_id: str) -> Message | None:
-    """I'm back, or a message of the user's: the project's Away ends - the job at work finishes,
-    its cards then wait for the user - with its summary in the chat, no notification. The
-    summary, or None where the project was not away. Committed."""
-    night = running(session, project_id)
-    if night is None:
-        return None
-    message, _note = _close(session, night, None, notify=False)
-    session.commit()
-    return message
-
-
 def tasks_of(session: Session, away: AwayRun) -> list[BacklogTask]:
     """Its jobs' tasks in the card's order - those still on the list: the night's, and a task of
     the To-do list's it never started, given back to the list at its end (`_close`), while that
@@ -595,7 +579,7 @@ def _looked_at(session: Session, away: AwayRun) -> None:
     _told_looked_at.add(away.id)
     project = session.get_one(Project, away.project_id)
     if app_settings(session).notify_desktop:
-        send((project.name, f"Every To-do task was looked at. {line(session, away)}."))
+        send((project.name, "Every To-do task was looked at."))
 
 
 # The Aways whose "looked at" was told (`_looked_at`): this process's, as its loop's tasks.
@@ -730,59 +714,11 @@ def turn_ended(session: Session, run: Run, status: str) -> bool:
     return True
 
 
-def after_the_night(session: Session, run: Run) -> Message | None:
-    """A job of a night that is over moved on (Allow and go on, say): the night ends when its
-    last job did - not by Change and redo's turn - and the morning's line says it now - live,
-    both stayed as the night left them ("0 done, 2 wait"). Only a turn of the night or a going-on
-    turn counts. The line changed, or None. Not committed."""
-    task = job_of(session, run.conversation_id)
-    away = session.get(AwayRun, task.away_run_id) if task and task.away_run_id else None
-    # (Only the night's own turn, gone on after it - or its going-on turn: a later message in
-    # the job's chat is not its.)
-    if (
-        away is None
-        or away.status != "ended"
-        or away.ended_at is None
-        or (
-            run.created_at.replace(tzinfo=None) > away.ended_at.replace(tzinfo=None)
-            and not going_on(session, run)
-        )
-    ):
-        return None
-    # (Not by Change and redo's turn, `redo`: a word of the user's after the night, not of it.)
-    if (
-        session.scalar(
-            select(Parked.id).where(Parked.went_on == run.id, Parked.kind == "redo").limit(1)
-        )
-        is None
-    ):
-        away.ended_at = now()
-    # Its own line: written at its end, before a later night of the chat started (one runs at a
-    # time) - not the newest, which may be that later night's.
-    later = session.scalar(
-        select(AwayRun.started_at)
-        .where(
-            AwayRun.conversation_id == away.conversation_id,
-            AwayRun.id != away.id,
-            AwayRun.started_at > away.started_at,
-        )
-        .order_by(AwayRun.started_at)
-        .limit(1)
-    )
-    said = session.scalar(
-        select(Message)
-        .where(
-            Message.conversation_id == away.conversation_id,
-            Message.role == "away",
-            Message.created_at >= away.started_at,
-            *([Message.created_at < later] if later is not None else []),
-        )
-        .order_by(Message.created_at.desc())
-        .limit(1)
-    )
-    if said is not None:
-        said.content = line(session, away)
-    return said
+def after_the_night(_session: Session, _run: Run) -> Message | None:
+    """The night's line in the chat, moved on after a job of it went on - gone with the morning
+    report (0.1.14, S5a): there is no line to move. None.
+    shortcut: kept for `RecordMixin`'s turn end, held by another branch now; S5b deletes both."""
+    return None
 
 
 def waits(session: Session, run_id: str, waiting: bool) -> str | None:
@@ -985,139 +921,25 @@ def stop(
         runner.cut(run_id, why)
 
 
-def counts(session: Session, away: AwayRun) -> dict[str, int]:
-    """How many of its jobs are done, wait, failed and stopped - and not started (no chat)."""
-    tasks = tasks_of(session, away)
-    return {
-        state: sum(1 for task in tasks if task.away_state == state)
-        for state in ("done", "waits", "failed", "stopped")
-    } | {"not_started": sum(1 for task in tasks if task.conversation_id is None)}
-
-
-def decided(session: Session, away: AwayRun) -> list[str]:
-    """What was decided for the user while they were away, in its chats - the cards the
-    Orchestrator answered, the commands their own words let run, and each turn's commands that ran
-    with no judge asked, every judge out of room (one line a turn, as Decided for you's row:
-    `decisions._unasked`) - oldest first."""
-    from app.nights import decisions  # (here: `decisions` reaches `away` through `app.agent`)
-
-    chats = [
-        away.conversation_id,
-        *(task.conversation_id for task in tasks_of(session, away) if task.conversation_id),
-    ]
-    began = (away.started_at or now()).replace(tzinfo=None)
-    ended = away.ended_at.replace(tzinfo=None) if away.ended_at else None
-    window = [
-        Run.conversation_id.in_(chats),
-        *([] if ended is None else [Run.created_at <= ended]),
-    ]
-    answered = session.execute(
-        select(Question.question, Question.answer, Question.created_at)
-        .join(Run, Run.id == Question.run_id)
-        .where(*window, Question.lead_why.is_not(None), Question.created_at >= began)
-    ).all()
-    ran = session.execute(
-        select(
-            Command.id,
-            Command.command,
-            Command.judged,
-            Command.created_at,
-            Command.status,
-            Command.run_id,
-        )
-        .join(Run, Run.id == Command.run_id)
-        .where(*window, Command.judged.is_not(None), Command.created_at >= began)
-        # (one after the night ended is no night's, as Decided for you's window has it)
-        .where(*([] if away.ended_at is None else [Command.created_at < ended]))
-    ).all()
-    said = [(at, f"{quoted(asked[:120])}: {answer}") for asked, answer, at in answered] + [
-        (at, f"ran {quoted(command[:120])} (your words)")
-        for _id, command, judged, at, _status, _run in ran
-        if (judged or {}).get("verdict") == "run"
-    ]
-    unasked: dict[str, list] = {}  # (as Decided for you reads them: `decisions._commands`)
-    for id_, command, judged, at, status, run_id in ran:
-        judged = judged or {}
-        if (
-            judged.get("kind") == "risk"
-            and judged.get("verdict") == "unasked"
-            and status != "refused"
-        ):
-            unasked.setdefault(run_id, []).append((id_, command, judged, at))
-    said += [
-        (
-            max(one[3] for one in turn),
-            decisions._unasked(
-                [(*one[:3], decisions.utc(one[3]), None, None) for one in turn]
-            ).what,
-        )
-        for turn in unasked.values()
-    ]
-    return [text for _at, text in sorted(said, key=lambda one: one[0])]
-
-
-def line(session: Session, away: AwayRun) -> str:
-    """The one summary in the chat the user went away from: "While you were away (23:10 -
-    07:42): 2 of 2 To-do done · 3 decided for you · 1 waits · 0.84 USD"."""
-    found, ended = counts(session, away), away.ended_at or now()
-    began = away.started_at or ended
-    said = [f"{found['done']} of {len(away.jobs)} To-do done"] + [
-        f"{n} {words}"
-        for n, words in (
-            (len(decided(session, away)), "decided for you"),
-            (found["waits"], "waits"),
-            (found["failed"], "could not be done"),
-            (found["stopped"], "stopped"),
-            (found["not_started"], "not started"),
-        )
-        if n
-    ]
-    cost = spent(session, away)
-    if cost["spent"]:
-        said.append(f"{money(cost['spent'])} {cost['currency'] or 'USD'}")
-    return (
-        f"While you were away ({began.astimezone():%H:%M} – {ended.astimezone():%H:%M}): "
-        + " · ".join(said)
-    )
-
-
-def _close(
-    session: Session, away: AwayRun, why: str | None, notify: bool = True
-) -> tuple[Message, tuple | None]:
-    """Away on record as over, with why, and its one summary at the bottom of the chat it was
-    gone from; and the notification for it, where the app shows them on the desktop
-    (`notify_desktop`; not for the user's own coming back: `notify` False). A task of the To-do
-    list's it never started is the list's again. Not committed."""
+def _close(session: Session, away: AwayRun, why: str | None) -> tuple | None:
+    """Away on record as over, with why; and the notification for it, where the app shows them on
+    the desktop (`notify_desktop`). A task of the To-do list's it never started is the list's
+    again. Not committed. (Its summary line in the chat went with the morning report, 0.1.14.)"""
     away.status, away.ended_at, away.why = "ended", now(), why
     # (A task of the To-do list's it never started is the list's again: the night held it.)
     made = {job["task_id"] for job in away.jobs if not job.get("was_todo")}  # (by the night)
     for task in tasks_of(session, away):
         if task.id not in made and task.conversation_id is None:
             task.away_run_id = None
-    said = line(session, away)
-    last = (
-        session.scalar(
-            select(Run.id)
-            .where(Run.conversation_id == away.conversation_id)
-            .order_by(Run.created_at.desc())
-            .limit(1)
-        )
-        or away.run_id
-    )
-    message = Message(conversation_id=away.conversation_id, run_id=last, role="away", content=said)
-    session.add(message)
     project = session.get_one(Project, away.project_id)
-    note = (project.name, f"{why or 'You are back.'} {said}.")
-    return message, note if notify and app_settings(session).notify_desktop else None
+    return (project.name, why or "Away is over.") if app_settings(session).notify_desktop else None
 
 
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
-    """Away is over (why: a limit, Stop all, a failure to start): on record with why, its one
-    summary in the chat it was gone from, and one notification where the app shows them on
-    the desktop. Committed."""
-    message, note = _close(session, away, why)
+    """Away is over (why: a limit, Stop all, a failure to start): on record with why, and one
+    notification where the app shows them on the desktop. Committed."""
+    note = _close(session, away, why)
     session.commit()
-    runner.bus.emit(away.conversation_id, None, "message.created", message_out(message))
     if note:
         send(note)
 
@@ -1145,18 +967,18 @@ async def _notify(name: str, text: str) -> None:
 
 
 def settle(session: Session, notes: list | None = None) -> None:
-    """When the app comes up: a night a previous process left running is over, with its line in
-    the chat as any end. Its jobs at work or waiting were cut with it: failed, `CLOSED` in place
-    of their reason - one that waits only for the project itself too - but one whose last turn
-    completed with something parked waits on for the morning (`_waits_parked`). Its notification
-    goes in `notes`, sent once the app's loop runs. Nothing is started again. Not committed."""
+    """When the app comes up: a night a previous process left running is over, as any end. Its
+    jobs at work or waiting were cut with it: failed, `CLOSED` in place of their reason - one that
+    waits only for the project itself too - but one whose last turn completed with something
+    parked waits on for the morning (`_waits_parked`). Its notification goes in `notes`, sent once
+    the app's loop runs. Nothing is started again. Not committed."""
     for away in session.scalars(select(AwayRun).where(AwayRun.status == "running")).all():
         for task in tasks_of(session, away):
             if task.conversation_id is not None and task.away_state in (None, "waits"):
                 if task.away_state == "waits" and _waits_parked(session, task):
                     continue  # (its turn was over - what it parked waits for the morning)
                 task.away_state, task.away_why = "failed", CLOSED
-        _message, note = _close(session, away, CLOSED)
+        note = _close(session, away, CLOSED)
         if note and notes is not None:
             notes.append(note)
 
@@ -1199,210 +1021,3 @@ def kept_copies(session: Session, cid: str) -> list[Merge]:
             .order_by(Merge.created_at)
         )
     )
-
-
-def taken_in(session: Session, away: AwayRun, cid: str, status: str = "applied") -> list[str]:
-    """A job's files the user took into the project from its kept copy: of its turns of the
-    night - not of later work in its chat. `status` "rejected": the files of a card the user
-    discarded whole, each it offered (such a job did change something)."""
-    night = [Run.created_at >= (away.started_at or now()).replace(tzinfo=None)] + (
-        [Run.created_at <= away.ended_at.replace(tzinfo=None)] if away.ended_at else []
-    )
-    return sorted(
-        {
-            str(one["path"])
-            for merge in session.scalars(
-                select(Merge)
-                .join(Run, Run.id == Merge.run_id)
-                .where(Run.conversation_id == cid, Merge.status == status, *night)
-            )
-            for one in merge.files
-            if (one["state"] == "applied" if status == "applied" else one["state"] != "left_out")
-        }
-    )
-
-
-def doing_now(session: Session, cid: str) -> str | None:
-    """What a job's agents do right now, as the canvas says it: the newest tool
-    of its chat that runs - "Coder · editing a.py"; None while none does."""
-    call = session.scalar(
-        select(ToolCall)
-        .join(Run, Run.id == ToolCall.run_id)
-        .where(Run.conversation_id == cid, ToolCall.status == "running")
-        .order_by(ToolCall.started_at.desc())
-        .limit(1)
-    )
-    if call is None:
-        return None
-    try:
-        args = json.loads(call.arguments)
-    except ValueError:
-        args = {}
-    args = args if isinstance(args, dict) else {}
-    said = (
-        f"editing {args.get('path')}"
-        if call.name in ("write_file", "edit_file")
-        else str(args.get("command"))
-        if call.name == "run_command"
-        else call.name
-    )
-    who = session.get(Agent, call.agent_id)
-    return f"{who.name or who.role_name} · {said}" if who is not None else said
-
-
-def checks(session: Session, cid: str) -> list[str]:
-    """What a job's reviews last said, role by role, as far as its agents reported (as Ready
-    for you says it): "Reviewer: no findings", "Tester: 2 findings left", "Reviewer: 1
-    suggestion" (a finding that does not block: it sends no work back) - and the lines of its
-    newest Checked note that say its work is not taken in."""
-    said = {
-        agent.role_name: agent.findings or []
-        for agent in session.scalars(
-            select(Agent)
-            .join(Run, Run.id == Agent.run_id)
-            .where(Run.conversation_id == cid, Agent.findings.is_not(None))
-            .order_by(Agent.created_at)
-        )
-    }
-
-    def counted(n: int, word: str) -> str:
-        return f"{n} {word}{'s' if n > 1 else ''}"
-
-    lines = []
-    for role, found in said.items():
-        left = sum(1 for f in found if f.get("blocking", True))
-        parts = ([f"{counted(left, 'finding')} left"] if left else []) + (
-            [counted(len(found) - left, "suggestion")] if len(found) > left else []
-        )
-        lines.append(f"{role}: {', '.join(parts) or 'no findings'}")
-    # A job whose tests still fail is not taken in - its Checked line says so.
-    note = session.scalar(
-        select(Message.blocks)
-        .where(Message.conversation_id == cid, Message.role == "checked")
-        .order_by(Message.created_at.desc())
-        .limit(1)
-    )
-    lines += [
-        row["text"] for row in (note or {}).get("rows") or [] if row.get("kind") == "not_taken"
-    ]
-    return lines
-
-
-def report(session: Session, away: AwayRun) -> dict:
-    """The card, and once started its night as the To-do page, the top bar and the morning's
-    node show it (`AwayOut`)."""
-    tasks = {task.id: task for task in tasks_of(session, away)}
-    jobs, by_file, slipped = [], {}, []
-    root = session.get_one(Project, away.project_id).root_path
-    for job in away.jobs:
-        one = {
-            key: job.get(key)
-            for key in ("title", "line", "team", "recipe", "task_id", "mode", "mode_why")
-        }
-        task = tasks.get(job.get("task_id") or "")
-        if task is not None:
-            cid = task.conversation_id
-            kept = kept_copies(session, cid) if cid else []
-            files = sorted({str(f["path"]) for merge in kept for f in merge.files})
-            state = task.away_state or ("working" if at_work(session, task) else "next")
-            run_id = (
-                session.scalar(
-                    select(Run.id)
-                    .where(Run.conversation_id == cid)
-                    .order_by(Run.created_at.desc())
-                    .limit(1)
-                )
-                if cid
-                else None
-            )
-            one |= {
-                "conversation_id": cid,
-                "state": state,
-                "why": task.away_why,
-                "assessment": task.assessment,
-                "kept": [merge.id for merge in kept],
-                # (a kept copy held for a drop in tests: its Take in keeps that count too)
-                "keeps_count": next(
-                    (
-                        n
-                        for merge in kept
-                        if (n := proof_before.held_count(session, merge)) is not None
-                    ),
-                    None,
-                ),
-                "files": files,
-                "taken": taken_in(session, away, cid) if cid else [],
-                "discarded": taken_in(session, away, cid, "rejected") if cid else [],
-                # What its copy changed where the user said not to, refused or not (a
-                # command that wrote there without naming it): for them to see first.
-                "kept_out": [path for path in files if kept_out(away, path, root=root)],
-                "asks": asks(session, run_id) if state == "waits" and run_id else [],
-                "now": doing_now(session, cid) if state == "working" and cid else None,
-                "checks": checks(session, cid) if cid else [],
-                "spent": spend(session, [Conversation.id == cid])["spent"] if cid else None,
-                "branch": away_branch.row(session, cid) if cid else None,
-            }
-            slipped += [
-                {"task_id": task.id, "what": f"{task.title}: changed {path} in its copy"}
-                for path in one["kept_out"]
-            ]
-            if state == "done":
-                for path in files:
-                    by_file.setdefault(path, []).append(task.title)
-        jobs.append(one)
-    for one in jobs:
-        if one.get("state") == "done":
-            one["shared"] = [path for path in one["files"] if len(by_file.get(path, ())) > 1]
-    found = spent(session, away)  # (not started: nothing, in the prices' currency)
-    proposed = (
-        list(
-            session.scalars(
-                select(BacklogTask).where(
-                    BacklogTask.project_id == away.project_id,
-                    BacklogTask.status == "proposed",
-                    BacklogTask.created_at >= away.started_at.replace(tzinfo=None),
-                    *(
-                        [BacklogTask.created_at <= away.ended_at.replace(tzinfo=None)]
-                        if away.ended_at
-                        else []
-                    ),
-                )
-            ).all()
-        )
-        if away.started_at
-        else []
-    )
-    return {
-        "id": away.id,
-        "project_id": away.project_id,
-        "conversation_id": away.conversation_id,
-        "run_id": away.run_id,
-        "status": away.status,
-        "jobs": jobs,
-        "kept_out": away.kept_out,
-        "until": away.until,
-        "money": away.money,
-        "started_at": away.started_at,
-        "ended_at": away.ended_at,
-        "why": away.why,
-        "seen_at": away.seen_at,
-        "tried": away.tried,
-        "slipped": slipped,
-        "spent": found["spent"] if away.started_at else None,
-        "currency": found["currency"] or "USD",
-        "at_least": bool(found["at_least"]),
-        "counts": counts(session, away),
-        "proposed": proposed,
-        "decided": decided(session, away),
-        "job_minutes": (None if (hours := unattended(session)[1]) is None else hours * 60),
-        "on_plan": on_plan(session, away),
-        "word": away.word,
-    }
-
-
-def on_plan(session: Session, away: AwayRun) -> str | None:
-    """The provider the jobs' Orchestrator runs on where it is a plan, whose use counts no money:
-    the money limit holds nothing back there (`app.api.usage._coster`). None otherwise."""
-    evening = session.get(Conversation, away.conversation_id)
-    provider = would_run(session, find_role(session, LEAD), evening).provider
-    return provider.name if provider is not None and provider.plan else None

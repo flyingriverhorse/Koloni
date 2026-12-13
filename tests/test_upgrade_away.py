@@ -7,7 +7,7 @@ stops or goes on with a night or runs what one parked, and nothing on screen say
 from sqlalchemy import select
 
 from app.db.away_models import Parked
-from app.db.models import AwayRun, BacklogTask, Conversation, Run
+from app.db.models import AwayRun, BacklogTask, Conversation, Message, Run
 from app.nights import away
 from tests.keyed import OWN
 from tests.test_chat_flow import text
@@ -79,7 +79,6 @@ def test_a_running_night_ends_at_start_and_runs_nothing(make_client, wait_run, p
         assert session.scalars(select(Run).where(Run.conversation_id == job_chat)).all()[
             0
         ].status == ("interrupted")
-    assert client.get(f"/api/projects/{pid}/away").json()["status"] == "ended"
     # a message in the chat gone from, and in the job's chat, is a plain turn: never a job's
     sent = [
         client.post(f"/api/conversations/{chat}/messages", json={"content": "hi"}).json()["run"][
@@ -111,9 +110,38 @@ def test_undecided_parked_rows_stay_undecided_and_no_route_runs_them(make_client
     with client.app.state.session_factory() as session:
         parked = session.get_one(Parked, row)
         assert (parked.decision, parked.went_on) == (None, None)
-    # (read, as a record: what it parked, nothing of it run)
-    rows = client.get(f"/api/away/{night}/waiting").json()
-    assert [(one["id"], one["decision"]) for one in rows if one["id"] == row] == [(row, None)]
+    # (and no route reads a night any more: S5a)
+    for path in (f"/api/away/{night}/waiting", f"/api/projects/{_pid}/away"):
+        assert client.get(path).status_code == 404, path
+
+
+def test_an_old_database_with_night_rows_still_answers(make_client, project_dir):
+    """S5a: the morning report and Ready's night parts are gone, the rows stay. An old night - its
+    parked rows, its line in the chat it was gone from - neither breaks the chat, Ready for you's
+    reads nor Decided for you."""
+    client, pid, cid, job_chat, ids = earlier_night(make_client, project_dir)
+    with client.app.state.session_factory() as session:
+        night = session.get_one(AwayRun, ids["night"])
+        session.add(
+            Message(
+                conversation_id=cid,
+                run_id=night.run_id,
+                role="away",
+                content="While you were away (23:10 – 07:42): 0 of 1 To-do done · 1 waits",
+            )
+        )
+        session.commit()
+    for path in (
+        f"/api/conversations/{cid}",
+        f"/api/conversations/{job_chat}",
+        f"/api/projects/{pid}/backlog",
+        f"/api/projects/{pid}/decisions",
+        f"/api/projects/{pid}/board",
+        f"/api/projects/{pid}",
+    ):
+        assert client.get(path).status_code == 200, path
+    said = client.get(f"/api/conversations/{cid}").json()["messages"]
+    assert "away" in [one["role"] for one in said]  # (an old row, read as it is)
 
 
 def test_go_away_is_gone(make_client, project_dir):

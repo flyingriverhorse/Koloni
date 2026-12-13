@@ -1,15 +1,14 @@
-import type { Away, AwayJob, BacklogTask, MemoryRecord, ProjectMemory } from '../api/types'
+import type { BacklogTask, MemoryRecord, ProjectMemory } from '../api/types'
 import { type Waiting, waitingOf } from '../chat/waiting'
 import type { ConvState } from '../state/applyEvent'
 
 /** Where a row of Ready for you comes from: its filter on the page (tek-ev §1). */
-export type ReadySource = 'chat' | 'todo' | 'memory' | 'night' | 'other'
+export type ReadySource = 'chat' | 'todo' | 'memory' | 'other'
 
 export const SOURCES: [ReadySource, string][] = [
   ['chat', 'Chats'],
   ['todo', 'To-do'],
   ['memory', 'Memory'],
-  ['night', 'Last night'],
   ['other', 'Other folders'],
 ]
 
@@ -18,7 +17,6 @@ export type ReadyItem = { key: string; source: ReadySource; at: string } & (
   | { what: 'card'; state: ConvState; row: Waiting }
   | { what: 'task'; task: BacklogTask; kind: TaskWait }
   | { what: 'memory'; record: MemoryRecord; suggestion: boolean }
-  | { what: 'night'; away: Away; job: AwayJob }
 )
 
 /** A To-do decision, as the To-do list's own rows name it (`WaitRow`'s `only`). */
@@ -26,7 +24,7 @@ export type TaskWait = 'new task' | 'done?' | 'change'
 
 /** Since when a chat's card waits: its record's own time, else its turn's. */
 function atOf(state: ConvState, row: Waiting): string {
-  const item = row.what === 'night' ? row.item.away : row.item
+  const item = row.item
   if ('created_at' in item && typeof item.created_at === 'string') return item.created_at
   const runId = 'run_id' in item ? item.run_id : null
   return state.runs.find(run => run.id === runId)?.created_at ?? ''
@@ -36,20 +34,18 @@ interface Sources {
   /** The open chat, and the other chats where something waits (`readyChats`). */
   conv: ConvState | null
   chats: Record<string, ConvState>
-  /** The open chat's folder, and its To-do list, memory and night (what a night parked is no row: 0.1.14, no Run of it). */
+  /** The open chat's folder, and its To-do list and memory. */
   projectId: string | null
   backlog: BacklogTask[] | null
   memory: ProjectMemory | null
-  away: Away | null
 }
 
 /**
  * Everything that waits for your word, in one list, oldest first (tek-ev §1): each chat's cards as its chat counts them (`waitingOf`, what can be answered now), the folder's
- * To-do items, Memory's proposals and suggestions, and the night's jobs that wait. Each decision once: a night job whose
- * asks are all cards of its chat already is that card, and a
- * task whose work waits for Take in is its chat's card.
+ * To-do items, Memory's proposals and suggestions. Each decision once: a task whose work waits for Take in is its chat's
+ * card.
  */
-export function readyItems({ conv, chats, projectId, backlog, memory, away }: Sources): ReadyItem[] {
+export function readyItems({ conv, chats, projectId, backlog, memory }: Sources): ReadyItem[] {
   const states = [
     conv,
     ...Object.values(chats).filter(state => state.conversation.id !== conv?.conversation.id),
@@ -61,37 +57,12 @@ export function readyItems({ conv, chats, projectId, backlog, memory, away }: So
         what: 'card' as const,
         key: row.key,
         // (A plain chat is in no folder: not "another folder's".)
-        // shortcut: a night job drawn from its chat's card opens its job's chat without leaving the page it is on (the
-        // chat's JobRow); map it to a 'night' row here, kept in its chat's part of the panel, if that is missed.
-        source:
-          row.what === 'night'
-            ? 'night'
-            : state.conversation.project_id && state.conversation.project_id !== projectId
-              ? 'other'
-              : 'chat',
+        source: state.conversation.project_id && state.conversation.project_id !== projectId ? 'other' : 'chat',
         at: atOf(state, row),
         state,
         row,
       })),
   )
-  const keys = new Set(cards.map(card => card.key))
-  const night: ReadyItem[] = (away?.status === 'planned' ? [] : (away?.jobs ?? []))
-    // (one that waits with nothing to answer waited on what it parked, or on the project itself: since 0.1.14 nothing of
-    // that is decided any more - no row; its kept copy is its chat's card)
-    .filter(job => job.state === 'waits' && job.asks.length > 0)
-    .filter(
-      job =>
-        !keys.has(`${away!.id}:${job.task_id}`) &&
-        !(job.asks.some(ask => ask.kind) && job.asks.every(ask => !ask.kind || keys.has(ask.id))),
-    )
-    .map(job => ({
-      what: 'night',
-      key: `${away!.id}:${job.task_id}`,
-      source: 'night',
-      at: away!.started_at ?? '',
-      away: away!,
-      job,
-    }))
   // Each decision a row, as on the To-do list: a new task, a "done?" (not one whose work waits for Take in), a change.
   // shortcut: a task says no time, so To-do items stand after those that do; give BacklogTaskOut its created_at if that misleads.
   const tasks: ReadyItem[] = (backlog ?? []).flatMap(task =>
@@ -125,7 +96,7 @@ export function readyItems({ conv, chats, projectId, backlog, memory, away }: So
     suggestion,
   }))
   // Oldest first; those with no time last, in the order they came.
-  return [...cards, ...night, ...tasks, ...records].sort((a, b) =>
+  return [...cards, ...tasks, ...records].sort((a, b) =>
     !a.at || !b.at ? Number(!a.at) - Number(!b.at) : a.at.localeCompare(b.at),
   )
 }
@@ -138,8 +109,13 @@ export const ofChat = (items: ReadyItem[], conversationId: string | undefined) =
 export function chatOf(item: ReadyItem): string | null {
   if (item.what === 'card') return item.state.conversation.id
   if (item.what === 'task') return item.task.conversation_id
-  if (item.what === 'memory') return item.record.conversation_id
-  return item.job.conversation_id ?? null
+  return item.record.conversation_id
+}
+
+/** Ready for you's greeting, by this machine's hour. */
+export function greeting(now = new Date()): string {
+  const hour = now.getHours()
+  return hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening'
 }
 
 /** A row's element, by its key: where the panel is asked to bring one into view. */

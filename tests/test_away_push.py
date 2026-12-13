@@ -51,7 +51,6 @@ from app.db.turn_models import Flag
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
 from app.nights import away, away_branch, decisions
-from app.nights.away_branch import PUSHED_WHY
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -62,10 +61,9 @@ from tests.test_away_branch_scenarios import (
     origin_of,
     repo,  # noqa: F401  (a fixture)
 )
-from tests.test_away_park import chat, commands_in, run
+from tests.test_away_park import chat, commands_in, run, waiting
 from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, looked_at
 from tests.test_away_scenarios import night as night_now
-from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
@@ -468,7 +466,7 @@ def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
     # it (no pull request, though the row's own line may name one by the project's way) and the
     # sentence of yours the judge rested on
     row = row_now(client, done)
-    assert (row["decision"], row["by"], row["why"]) == ("run", "koloni", PUSHED_WHY)
+    assert (row["decision"], row["by"]) == ("run", "koloni")
     assert row["result"] == (
         f"Pushed {name} to origin as {sha[:7]}{NO_REQUEST}" + JUDGE_READ.format(quote=quote)
     )

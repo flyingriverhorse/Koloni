@@ -27,7 +27,7 @@ import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 test.afterAll(async ({ request }) => putAppBack(request))
 
 // The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the fake model, light,
-// at 1280×800 (the Away panel's test at 1280×900, its picture at 1280×1080) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
+// at 1280×800 and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
 test.skip(!process.env.KOLONI_SHOTS, 'the guide’s pictures are taken with KOLONI_SHOTS=1')
 test.use({ viewport: { width: 1280, height: 800 } })
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('koloni-theme', 'light')))

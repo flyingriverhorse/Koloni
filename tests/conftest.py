@@ -385,7 +385,6 @@ TAKE_IN_EVERY = (
     "test_recipe_run_scenarios",
     "test_recipes_scenarios",
     "test_ready_after_checks_scenarios",
-    "test_away_night",
     "test_away_branch_scenarios",
     "test_backlog_auto",
     "test_backlog_scenarios",

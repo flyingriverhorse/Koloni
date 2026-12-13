@@ -2,8 +2,8 @@
 
 Everything that waits for your word is in one place: **Ready for you**. Each item is a card with its
 own buttons. You answer it there, or in the chat where it was asked. Since 0.1.10 its page is
-**Work** on the rail, with two tabs: **Ready for you** - what was done and what waits for you - and
-your [To-do](../automation/todo.md), your stories and tasks.
+**Work** on the rail, with two tabs: **Ready for you** - what waits for your word and what was
+decided for you - and your [To-do](../automation/todo.md), your stories and tasks.
 
 Every card has the same shape: a title that says what is asked or told, one sentence on what and why,
 the buttons, and a folded **Details** with the longer notes on what the buttons do. A warning about what
@@ -43,7 +43,7 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
   approvals) and **Ready to take in** (work in a copy), then one line on what was decided for you in
   the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
-- **Elsewhere** lists what waits in other chats, the To-do list, memory and the jobs an older night left.
+- **Elsewhere** lists what waits in other chats, the To-do list and memory.
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
 <video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, Run once answers this chat, the page lists the other, and Open chat answers it there"></video>
@@ -56,8 +56,8 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
 
 ### The page
 
-**Work** is one page of two tabs under its heading: **Ready for you** - what was done and what waits
-for you - and [To-do](../automation/todo.md). The tab shown fills the page and scrolls by itself, its
+**Work** is one page of two tabs under its heading: **Ready for you** - what waits for your word and
+what was decided for you - and [To-do](../automation/todo.md). The tab shown fills the page and scrolls by itself, its
 tabs staying in sight; the arrow keys go from one tab to the other, Home and End to the first and the
 last. What you type on one tab, and a story open on To-do, stay as you switch.
 
@@ -70,37 +70,29 @@ Some ways in open a tab of their own:
 - **To-do**: Ctrl+K's **Work › To-do**, a chat's **Open it in To-do**, **The task** on a decision, and
   the canvas's **To-do →** and its Scout's node.
 
-![Work the morning after a night while you were away, on its Ready for you tab - "Ready for you · 2" and "To-do · 2" under the heading: the greeting, the night's report - "2 of 2 jobs done.", a row per job with its cell, the night's lanes, what was decided and spent, Copy report as Markdown - and Waiting for your word](../images/ready-morning.png)
-
-*An older night's report (☾ Away, before 0.1.14) and what waits for your word, on Work's Ready for you.*
-
 **Ready for you**, from the top:
 
-- **The greeting** and one line: how many things wait for your word, and how many decisions were made
-  for you since you left.
-- **What was done**: in a project that had a ☾ Away before 0.1.14, the report of its last night - one
-  sentence on how it went ("2 of 3 jobs done, 1 could not be done."), then a row for each job: its
-  [cell](#the-cells), its name, what came of it, its branch and checks, **Take in** and **Open its
-  chat**; a lane for each job on the night's clock, **Not checked**, what it spent, **The whole report**
-  and **Copy report as Markdown**. Nothing of that night runs any more ([Leaving work
-  running](../automation/overnight.md)). Without one, or once it is seen and more than a day old, this is
-  one line: "Nothing new since you last looked".
+- **The greeting** and one line: how many things wait for your word.
 - **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Push**, **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
   **Ready to take in** and so on - and whose: a chat's row names its agent, "Coder asks" for its own
   question or request, "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
-  The buttons over the list show one kind at a time: **All**, **Chats**, **To-do**, **Memory**,
-  **Last night** and **Other folders**. When new To-do tasks are proposed, **Approve all** approves
+  The buttons over the list show one kind at a time: **All**, **Chats**, **To-do**, **Memory** and
+  **Other folders**. When new To-do tasks are proposed, **Approve all** approves
   them one by one.
 - **Decided for you**: the project's decisions, with **OK** and **Change** - see
   [Decisions](decisions.md).
+
+There is no morning report any more (it went in 0.1.14 with ☾ Away): what work you left running did
+is in its chat - the Orchestrator's last answer -, what it left for your word is here as cards, and what
+was decided for you is under **Decided for you** ([Leaving work running](../automation/overnight.md)).
 
 The **To-do** tab is [To-do](../automation/todo.md): each story a card, a story opened in a panel over
 the cards, and the rough note the Hive keeper splits into tasks.
 
 ### The cells
 
-A small hexagon - a cell of the hive - says how a thing stands, the same way in the report, in
+A small hexagon - a cell of the hive - says how a thing stands, the same way in
 **Waiting for your word**, on To-do and on [Chats](chats.md#how-each-chat-stands). Its colour never says it alone: a word stands beside it, and
 the cell's own name (its tooltip, and what a screen reader says) is its state.
 
@@ -126,8 +118,8 @@ What waits:
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the
   Orchestrator's pick first). See [Memory](../memory.md#who-writes-what).
-- **Last night**: the jobs an older night (☾ Away, before 0.1.14) left with work to take in - **Open its
-  chat**, or take it in from its card. What a night parked is on record only and never runs: run it
+- An older night's jobs (☾ Away, before 0.1.14) have no row of their own: work one left in a copy is a
+  card of its chat, under **Chats**. What a night parked is on record only and never runs: run it
   yourself, or ask in its chat.
 
 A Project notes offer waits only in its own chat unless that chat has something else waiting.

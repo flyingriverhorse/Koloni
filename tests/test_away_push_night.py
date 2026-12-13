@@ -31,7 +31,7 @@ from tests.test_away_branch_scenarios import (
     lead_record,
     repo,  # noqa: F401  (a fixture)
 )
-from tests.test_away_park import chat
+from tests.test_away_park import chat, waiting
 from tests.test_away_push import (
     AGENTS_TASK,
     PUSH_IT,
@@ -52,7 +52,6 @@ from tests.test_away_push import (
     waits_because,
     waits_unpushed,
 )
-from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run

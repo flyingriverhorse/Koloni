@@ -49,7 +49,6 @@ from app.agent import (
 from app.api import (
     agents,
     attachments,
-    away,
     backlog,
     backup,
     board,
@@ -547,7 +546,6 @@ def create_app(
         board,
         backlog,
         stories,
-        away,
         day,
         decisions,
         views,

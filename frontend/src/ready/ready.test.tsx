@@ -1,11 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Away, BacklogTask, Merge } from '../api/types'
+import type { BacklogTask, Merge } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, command, conversation, convState, memoryRecord, projectMemory, question, run } from '../test-fixtures'
-import { readyItems } from './ready'
+import { greeting, readyItems } from './ready'
 import { ReadyPage, ReadyPanel } from './ReadyViews'
 import { useReady } from './useReady'
 
@@ -70,31 +70,15 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-test('one list, oldest first, each decision once: a night job whose ask is its chat’s card is that card; a task waiting for Take in is its chat’s', () => {
-  const night = {
-    id: 'a',
-    status: 'ended',
-    started_at: '2026-10-05T08:00:00Z',
-    jobs: [
-      {
-        title: 'one',
-        task_id: 'j1',
-        state: 'waits',
-        asks: [{ kind: 'commands', id: 'cmd', text: 'Coder asks to run …' }],
-      },
-      { title: 'two', task_id: 'j2', state: 'waits', asks: [{ kind: null, id: 'call', text: 'asks you something' }] },
-    ],
-  } as unknown as Away
+test('one list, oldest first, each decision once: a task waiting for Take in is its chat’s', () => {
   const items = readyItems({
     conv: here,
     chats: { x: other, c: here },
     projectId: 'p',
     backlog: [task('t1'), task('t3', { status: 'review', not_in: true }), task('t4', { status: 'review' })],
     memory: null,
-    away: night,
   })
   expect(items.map(item => [item.key, item.source])).toEqual([
-    ['a:j2', 'night'],
     ['cmd', 'chat'],
     ['q', 'chat'],
     ['todo:t1:new task', 'todo'],
@@ -108,7 +92,6 @@ test('one list, oldest first, each decision once: a night job whose ask is its c
       projectId: 'p',
       backlog: null,
       memory: null,
-      away: null,
     })[0].source,
   ).toBe('other')
 })
@@ -230,14 +213,14 @@ test('the page: the same list, by where it is from', async () => {
     within(shows)
       .getAllByRole('button')
       .map(button => button.textContent),
-  ).toEqual(['All · 5', 'Chats · 2', 'To-do · 2', 'Memory · 1', 'Last night · 0', 'Other folders · 0'])
+  ).toEqual(['All · 5', 'Chats · 2', 'To-do · 2', 'Memory · 1', 'Other folders · 0'])
   await userEvent.click(within(shows).getByRole('button', { name: 'To-do · 2' }))
   expect(
     screen.getAllByRole('group', { name: /^(chat|to-do|memory)/ }).map(row => row.getAttribute('aria-label')),
   ).toEqual(['to-do: To-do', 'to-do: To-do'])
   await userEvent.click(within(shows).getByRole('button', { name: 'Memory · 1' }))
   expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
-  await userEvent.click(within(shows).getByRole('button', { name: 'Last night · 0' }))
+  await userEvent.click(within(shows).getByRole('button', { name: 'Other folders · 0' }))
   expect(screen.getByText('Nothing waits for you here.')).toBeInTheDocument()
 })
 
@@ -415,18 +398,11 @@ test('the panel asked to open at a card takes the focus to it', () => {
   expect(document.getElementById('ready-cmd')).toHaveFocus()
 })
 
-/** A row the night parked for you (§10), as Waiting for you reads it. */
-const ended = (jobs: unknown[] = []) =>
-  ({ id: 'a', status: 'ended', started_at: '2026-10-05T08:00:00Z', jobs }) as unknown as Away
-
-test('0.1.14: a night job that waits with nothing to answer - what it parked, the project itself - is no row: nothing of it is decided any more', () => {
-  const items = readyItems({
-    conv: null,
-    chats: {},
-    projectId: 'p',
-    backlog: null,
-    memory: null,
-    away: ended([{ title: 'Clean old fixtures', task_id: 'j1', state: 'waits', why: '1 parked', asks: [], kept: [] }]),
-  })
-  expect(items).toEqual([])
+test('the greeting by the hour', () => {
+  expect([6, 13, 19, 2].map(hour => greeting(new Date(2026, 10, 26, hour)))).toEqual([
+    'Good morning',
+    'Good afternoon',
+    'Good evening',
+    'Good evening',
+  ])
 })

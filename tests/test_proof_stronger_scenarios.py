@@ -249,7 +249,6 @@ def test_an_away_job_whose_tests_still_fail_ends_not_taken_in(make_client, proje
     _snap, rows = job_rows(client, job)
     held = [r for one in rows for r in one if r["kind"] == "not_taken"]
     assert held and held[0]["text"].startswith("Not taken in"), rows
-    assert any(one.startswith("Not taken in") for one in job["checks"]), job
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"  # (never taken in)
 
 

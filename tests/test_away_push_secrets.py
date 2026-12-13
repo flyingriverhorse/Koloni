@@ -23,9 +23,9 @@ from tests.test_away_branch_scenarios import (
     origin_of,
     repo,  # noqa: F401  (a fixture)
 )
+from tests.test_away_park import waiting
 from tests.test_away_push import push, row_now
 from tests.test_away_scenarios import ended, evening, go_away
-from tests.test_away_waiting import waiting
 from tests.test_chat_flow import text
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git

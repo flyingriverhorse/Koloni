@@ -851,7 +851,6 @@ const asks = () =>
     projectId: null,
     backlog: null,
     memory: null,
-    away: null,
   })
 
 test('a chat’s row says what waits for your word in it - Ready for you’s own rows of it - and stands first; Now counts them as the rail’s badge does and goes to Ready', async () => {

@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.agent import recover_interrupted
-from app.db.models import AwayRun, Message
+from app.db.models import AwayRun
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.nights import away
 from app.todo import backlog
@@ -24,7 +24,6 @@ from tests.test_away_scenarios import (
     ended,
     evening,
     go_away,
-    lines,
     night,
     to_do,
 )
@@ -271,7 +270,7 @@ def test_the_night_stops_at_its_money_as_usage_counts_it(make_client, wait_run, 
     start(client, cid)
     done = ended(client, pid)
     assert done["why"] == "Stopped at 10.50 of 5.00 USD, the spend limit."
-    assert done["spent"] == 10.5 and done["jobs"][1]["state"] == "next"
+    assert done["jobs"][1]["state"] == "next"
 
 
 def test_a_job_that_works_its_ceiling_is_cut_and_the_next_goes_on(
@@ -296,7 +295,6 @@ def test_a_job_that_works_its_ceiling_is_cut_and_the_next_goes_on(
     one, two = done["jobs"]
     assert (one["state"], one["why"]) == ("failed", away.too_long(away.CEILING_HOURS))
     assert two["state"] == "done" and done["why"] is None
-    assert done["job_minutes"] == away.CEILING_HOURS * 60
 
 
 def test_a_card_with_no_time_has_no_stop_time_and_the_clock_never_ends_it(
@@ -316,7 +314,8 @@ def test_a_card_with_no_time_has_no_stop_time_and_the_clock_never_ends_it(
         assert away.over(session, found, datetime.now(UTC) + timedelta(days=3)) is None
     gate.release()
     done = ended(client, pid)
-    assert done["why"] is None and done["until"] is None and done["counts"]["done"] == 2
+    assert done["why"] is None and done["until"] is None
+    assert [job["state"] for job in done["jobs"]] == ["done", "done"]
 
 
 def test_a_card_with_no_money_has_no_spend_limit(make_client, wait_run, project_dir, monkeypatch):
@@ -369,20 +368,10 @@ def test_a_budget_set_before_start_caps_the_jobs_and_stops_them_once_spent(
     assert ended(client, pid)["why"] == "Stopped at 3.00 of 3.00 USD, the spend limit."
 
 
-def test_the_card_says_when_its_jobs_run_on_a_plan(make_client, wait_run, project_dir):
-    client, _model, pid, cid, run_id = evening(make_client, project_dir, [])
-    wait_run(client, cid, run_id)
-    started = start(client, cid, task_ids=[])
-    assert started["on_plan"] is None and started["currency"] == "USD"
-    local = client.get("/api/providers").json()[0]
-    assert client.patch(f"/api/providers/{local['id']}", json={"plan": True}).status_code == 200
-    assert night(client, pid)["on_plan"] == local["name"]
-
-
 # --- 12, nits: how a night ends ---------------------------------------------------------------
 
 
-def test_a_restart_ends_the_night_with_its_line_and_its_one_notification(
+def test_a_restart_ends_the_night_with_its_one_notification(
     make_client, wait_run, project_dir, gate
 ):
     client, _model, pid, cid, run_id = evening(
@@ -396,12 +385,8 @@ def test_a_restart_ends_the_night_with_its_line_and_its_one_notification(
     recover_interrupted(factory, notes)
     with factory() as session:
         (found,) = session.scalars(select(AwayRun)).all()
-        said = session.scalars(
-            select(Message.content).where(Message.conversation_id == cid, Message.role == "away")
-        ).all()
     assert (found.status, found.why) == ("ended", away.CLOSED)
-    assert lines(client, cid) == ["0 of 2 To-do done · 1 could not be done · 1 not started"]
-    assert [note[-1] for note in notes] == [f"{away.CLOSED} {said[0]}."]
+    assert [note[-1] for note in notes] == [away.CLOSED]  # (its summary line went in 0.1.14)
     gate.release()
 
 

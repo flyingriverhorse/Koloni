@@ -186,7 +186,6 @@ export function App() {
   const drafter = useApp(s => s.drafter)
   const stories = useApp(s => s.stories)
   const chatList = useApp(s => s.conversations)
-  const away = useApp(s => s.away)
   // What waits for your word anywhere (tek-ev §1): the rail's badge, the panel and the page.
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
@@ -194,16 +193,6 @@ export function App() {
   const readyPanel = useApp(s => s.readyPanel)
   const readyTab = useApp(s => s.readyTab)
   const [view, setView] = useState<View>('canvas')
-  // Whether you opened another page since KOLONİ opened: the morning never takes you off it (M1).
-  const opened = useRef(false)
-  useEffect(() => {
-    if (view !== 'canvas') opened.current = true
-  }, [view])
-  // The morning (slice 106): KOLONİ opened after a night while you were away opens Ready for you, where the night's
-  // strip is - until the night has been on screen (the strip, or the report on the canvas, says so). Asked once, of the
-  // first answer about the night after the page opens: never over a page you opened meanwhile, nor later (a first read
-  // that failed, a night that ends while you are here) - M1.
-  const morning = useRef(false)
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
   const [settingsWanted, setSettingsOpen] = useState(false)
   // Where Ctrl+K went on a page - a role, a provider, a server, words to search: the page opens
@@ -257,7 +246,7 @@ export function App() {
     useApp.setState({ readyTab: 'ready' })
   }
   // "Open chat" on Ready for you: the chat on the canvas, open - and, for a card of it (`key`), the panel at that card,
-  // now under This chat; a To-do, Memory or night row has no card in the chat: the panel closes.
+  // now under This chat; a To-do or Memory row has no card in the chat: the panel closes.
   const openChat = async (id: string, key?: string) => {
     await useApp.getState().openConversation(id)
     useApp.getState().showReady(key !== undefined, key === undefined ? undefined : waitingId(key))
@@ -342,31 +331,15 @@ export function App() {
 
   // This month's spend against the budget, all of KOLONİ's (the strip, the toast, Usage): read as often as what waits.
   useEffect(() => {
-    const read = () => {
+    const read = () =>
       void useApp
         .getState()
         .loadBudget()
         .catch(() => {})
-      // ...and the project's night while you're away (slice 106): the top bar says it on every page.
-      if (!projectId) return
-      const first = !morning.current
-      morning.current = true
-      void useApp
-        .getState()
-        .loadAway()
-        .then(() => {
-          const night = useApp.getState().away
-          if (first && night?.status === 'ended' && !night.seen_at && !opened.current) {
-            setView('ready')
-            useApp.setState({ readyTab: 'ready' })
-          }
-        })
-        .catch(() => {})
-    }
     read()
     const timer = setInterval(() => document.hidden || read(), BOARD_POLL_MS)
     return () => clearInterval(timer)
-  }, [projectId])
+  }, [])
 
   // K-bilgi: the project's knowledge is read when Memory opens (either part: the sources' tab says how many may be old),
   // and on Agents (a role's Knowledge tab).
@@ -810,25 +783,11 @@ export function App() {
     <ReadyPage
       items={waiting}
       openChat={openChat}
-      // (The night's whole report: its node on the canvas, as its chat's "On the canvas" opens it.)
-      onReport={
-        away?.started_at
-          ? () =>
-              void useApp
-                .getState()
-                .openTurn(away.conversation_id, away.run_id)
-                .then(() => {
-                  useApp.getState().select('away:' + away.id)
-                  show('canvas')
-                })
-          : undefined
-      }
       // (The open folder's decision log: none for a plain chat's.)
       decisions={
         projectId
           ? {
               onLoad: decisionsOf,
-              leftAt: away?.started_at ?? null,
               asked: decisionsAsked,
               onOpened: decisionsOpened,
               onOpenChat: id => void openChat(id),
@@ -861,7 +820,6 @@ export function App() {
         backlog={backlog}
         error={backlogError}
         drafter={drafter}
-        away={away}
         providers={providers}
         onAdd={useApp.getState().addTask}
         onDraft={useApp.getState().draftTasks}

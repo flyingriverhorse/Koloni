@@ -13,8 +13,7 @@ from tests.test_agent_writes import write
 from tests.test_away_going_on import (
     morning,
 )
-from tests.test_away_park import run
-from tests.test_away_waiting import waiting
+from tests.test_away_park import run, waiting
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_spawn import spawn
