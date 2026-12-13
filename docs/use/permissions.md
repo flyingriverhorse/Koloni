@@ -474,8 +474,10 @@ get a card, at any level. You decide once, when their work comes back:
 - **In a chat turn you start from the page** (0.1.14), whatever model is the Orchestrator,
   none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
-  named by its card (`Coder #3f2a91`): its files, its own tests (passed, failed, none, not run
-  and why, or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
+  named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
+  its changed tests: they passed" or "failed"; "it changed no test file"; "KOLONİ did not run its
+  changed tests (…: no test command of its part - not run)"; "KOLONİ ran its changed test files
+  and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
   card's own Take in: at Full auto on its own judgement; below it where your message asked for
   it ("…and put it in"); in a later turn where you say so ("ok, take it"). Say "I'll look first"
   and it waits. Not taken in, it waits on its card, and each later turn's Orchestrator is told it

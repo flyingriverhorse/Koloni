@@ -14,10 +14,12 @@ from app.agent.take_in_texts import (
     MAY_FULL_AUTO,
     MAY_IF_ASKED,
     MERGED,
+    NO_TEST_CHANGED,
     NOTHING_WAITS,
     ON_BRANCH,
     TAKE_IN_SCHEMA,
     TAKEN_ON_REASON,
+    TESTS_RAN,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
@@ -37,6 +39,7 @@ from tests.test_take_in_scenarios import (
     root_runs,
     start,
 )
+from tests.test_take_in_scenarios import OWN as OWN_FILE
 
 # Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
 start = partial(start, repo=True)
@@ -67,7 +70,7 @@ SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "
 PLACE = ON_BRANCH.format(branch="koloni/coder")
 
 
-def facts(clause, files=FILES_ONE, place=PLACE, tests="none", clashes="none"):
+def facts(clause, files=FILES_ONE, place=PLACE, tests=NO_TEST_CHANGED, clashes="none"):
     return WAITS_FACTS.format(
         name="Coder", files=files, place=place, tests=tests, clashes=clashes, may=clause
     )
@@ -173,7 +176,7 @@ def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_l
         task="change line two",
         files=FILES_ONE,
         place=PLACE,
-        tests="none",
+        tests=NO_TEST_CHANGED,
         clashes="none",
         may=MAY_IF_ASKED,
     )
@@ -425,7 +428,7 @@ REASON = "the failing test asks for the old line two, which the user asked to ch
 def red_facts(clause: str) -> str:
     """Red work's facts: the level's clause, then the fact beside it (`take_in_gates.clause`)."""
     fact = take_in_texts.TESTS_FACT.format(tests="failed")
-    return facts(f"{clause} {fact}", files="2 files", tests="failed")
+    return facts(f"{clause} {fact}", files="2 files", tests=TESTS_RAN.format(state="failed"))
 
 
 def test_red_work_needs_a_reason_and_takes_none_without_it(make_client, wait_run, project_dir):
@@ -526,6 +529,56 @@ def waiting_stale() -> str:
     from app.agent import waiting
 
     return waiting.tests_of({"command": "pytest x", "state": "passed", "stale": True})
+
+
+# --- what the facts say of the agent's own tests: what KOLONİ did, never a bare "none" -------
+
+# Seen live (24 of 25): "own tests: none" where the Coder had changed an existing test file that
+# KOLONİ did not run (no test command of its part) - a cheap model read it as "it has no tests".
+OLD_TEST = "def test_one():\n    assert True\n"
+TOUCH_TEST = edit("assert True", "assert 'TWO-agent' in open('lines.txt').read()", "e2", OWN_FILE)
+
+
+def test_each_value_of_the_facts_own_tests_says_what_koloni_did():
+    from app.agent import waiting
+    from app.checked.proof_related import NO_PART
+
+    unrun = {"command": "", "state": "not_run", "note": NO_PART.format(path=OWN_FILE)}
+    none_ran = {"command": "pytest x", "state": "not_run", "ran_none": True}
+    said = [
+        waiting.tests_said(one)
+        for one in (None, unrun, none_ran, {"command": "pytest x", "state": "passed"})
+    ]
+    assert said == [
+        NO_TEST_CHANGED,
+        take_in_texts.NOT_RUN_HERE.format(why=NO_PART.format(path=OWN_FILE)),
+        take_in_texts.NONE_RAN,
+        TESTS_RAN.format(state="passed"),
+    ]
+    # (what vouches for the work is as before: KOLONİ's codes, never these words)
+    assert [waiting.tests_of(one) for one in (None, unrun, none_ran)] == ["none"] * 3
+    for code in ("stale: its files changed since they ran", "not run: declined on its card"):
+        assert waiting.said_as(code) == code
+
+
+@pytest.mark.parametrize("runs", [root_runs(), None], ids=["test command", "none known"])
+def test_a_changed_existing_test_file_is_its_own_test_in_the_facts(
+    make_client, wait_run, project_dir, runs
+):
+    from app.checked.proof_related import NO_PART
+
+    (project_dir / OWN_FILE).write_text(OLD_TEST, encoding="utf-8")
+    coder = [step(edit("two", "TWO-agent")), step(TOUCH_TEST), text("Done.")]
+    client, _cid, _snap = run(
+        make_client, project_dir, wait_run, [SPAWN, text("ready")], coder=coder, project=runs
+    )
+    told = plain(result_of(model_of(client), "s"))
+    tests = (
+        TESTS_RAN.format(state="passed")
+        if runs
+        else take_in_texts.NOT_RUN_HERE.format(why=NO_PART.format(path=OWN_FILE))
+    )
+    assert f"own tests: {tests};" in told, told
 
 
 def test_the_reason_is_masked_like_the_quote(make_client, wait_run, project_dir):

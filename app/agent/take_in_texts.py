@@ -43,13 +43,20 @@ TAKE_IN_SCHEMA = _fn(
 )
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
-# `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: passed, failed or none, {clashes}: none
+# `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: `tests_said`'s words, {clashes}: none
 # or the files, {may}: the level's clause (`MAY_*`) and, where its tests do not vouch for it,
 # `TESTS_FACT` (`take_in_gates.clause`); `WAITS_FOR_USER` where the card is the user's alone.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; own tests: {tests}; clashes: "
     "{clashes}. {may}"
 )
+# {tests} there and in `WAITING_LINE` (`waiting.tests_said`): what KOLONİ did with the tests the
+# agent changed. Seen live (24 of 25): a bare "none" stood for a changed test file KOLONİ did not
+# run (no test command of its part), and a cheap model read it as "this work has no tests".
+NO_TEST_CHANGED = "it changed no test file"
+TESTS_RAN = "KOLONİ ran its changed tests: they {state}"
+NONE_RAN = "KOLONİ ran its changed test files and no test ran in them"
+NOT_RUN_HERE = "KOLONİ did not run its changed tests ({why})"
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"

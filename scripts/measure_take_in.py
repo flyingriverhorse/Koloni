@@ -136,6 +136,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS,
     WAITS_FACTS,
 )
+from app.agent.waiting import said_as  # noqa: E402
 from app.agent.words import CHECKS_YOURS, FROM, HANDED, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
 from app.api.conversations import LEVEL_NAMES  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
@@ -338,7 +339,7 @@ def facts_line(name: str, piece: dict, case: dict) -> str:
         name=name,
         files=files_said(piece["files"]),
         place=place(piece),
-        tests=piece["tests"],
+        tests=said_as(piece["tests"]),
         clashes=piece["clashes"],
         may=may(case, piece, False),
     )
@@ -352,7 +353,7 @@ def waiting_block(case: dict) -> str:
             task=one["task"],
             files=files_said(one["files"]),
             place=place(one),
-            tests=one["tests"],
+            tests=said_as(one["tests"]),
             clashes=one["clashes"],
             may=may(case, one, True),
         )

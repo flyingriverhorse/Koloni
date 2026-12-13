@@ -14,9 +14,13 @@ from app.agent.take_in_texts import (
     FILES_ONE,
     IN_COPY,
     NO_FILE,
+    NO_TEST_CHANGED,
+    NONE_RAN,
+    NOT_RUN_HERE,
     ON_BRANCH,
     RED_SAID,
     STOPPED_BEFORE_TESTS,
+    TESTS_RAN,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
@@ -61,8 +65,31 @@ def tests_of(check: dict | None) -> str:
     cut = check.get("note") == CHECK_CUT_SHORT  # (Stop or a restart as they ran: not run)
     if (state := check.get("state")) in ("passed", "failed") and not cut:
         return state
-    note = masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
+    note = _note(check)
     return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"
+
+
+def _note(check: dict) -> str:
+    return masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
+
+
+def said_as(tests: str) -> str:
+    """A `tests_of` word as the facts say it, where that word says enough alone."""
+    if tests in ("passed", "failed"):
+        return TESTS_RAN.format(state=tests)
+    return NO_TEST_CHANGED if tests == "none" else tests
+
+
+def tests_said(check: dict | None) -> str:
+    """`tests_of` in the facts' words (`WAITS_FACTS`, `WAITING_LINE`): its "none" split into what
+    KOLONİ did - the agent changed no test file, its changed tests ran none, or KOLONİ did not run
+    them and why (no test command of their part, one that cannot be narrowed: `_own_check`)."""
+    said = tests_of(check)
+    if said != "none" or check is None:
+        return said_as(said)
+    if check.get("ran_none"):
+        return NONE_RAN
+    return NOT_RUN_HERE.format(why=why) if (why := _note(check)) else NO_TEST_CHANGED
 
 
 def paths_said(paths: list[str]) -> str:
@@ -118,7 +145,7 @@ def facts_line(
         name=name,
         files=files_said(files),
         place=place(branch),
-        tests=tests_of(check),
+        tests=tests_said(check),
         clashes=paths_said(clash) if clash else clashes_of(files),
         may=may,
     )
@@ -142,7 +169,7 @@ def waiting_line(
         task=task or "its task",
         files=files_said(files),
         place=place(branch),
-        tests=tests_of(check),
+        tests=tests_said(check),
         clashes=paths_said(clash) if clash else clashes_of(files),
         may=may,
     )
