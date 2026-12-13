@@ -5,7 +5,7 @@
 
 from datetime import timedelta
 
-from app.db.models import Agent, Merge, Message, Question, Run, now
+from app.db.models import Agent, Command, Merge, Message, Question, Run, now
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -104,3 +104,26 @@ def test_an_old_turn_that_still_waits_comes_with_the_first_page(client, project_
     assert [m["status"] for m in page["merges"]] == ["interrupted"]
     assert len(page["questions"]) == 1
     assert (page["older"], page["older_from"]) == (7, ids[7])
+
+
+def test_an_old_record_of_the_words_check_waits_for_nothing(client, project_dir):
+    """A record of the check of the user's words (gone in 0.2.0), never OK'd, has no row left to OK
+    it: its old turn does not come with the first page as one that waits. A refusal of the judge's
+    not said on yet does - its "Not done this turn" waits for Allow or Leave."""
+    cid, ids = chat_of(client, project_dir, 12)
+    with client.app.state.session_factory() as session:
+        for at, judged in (
+            (1, {"kind": "words", "verdict": "run", "quote": "Delete build/.", "source": "rules"}),
+            (2, {"kind": "", "verdict": "refuse", "quote": "Never push.", "source": "message"}),
+            (
+                3,
+                {"kind": "risk", "verdict": "refuse", "why": "It sends .env away.", "looked": True},
+            ),
+        ):
+            row = Command(run_id=ids[at], agent_id=lead_of(client, ids[at]), command="git push")
+            session.add(row)
+            row.location, row.status, row.judged = "host", "refused", judged
+            row.timeout_seconds = 60
+        session.commit()
+    page = client.get(f"/api/conversations/{cid}", params={"turns": 5}).json()
+    assert [run["id"] for run in page["runs"]] == [ids[3], *ids[7:]]
