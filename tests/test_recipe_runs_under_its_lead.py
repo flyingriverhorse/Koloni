@@ -19,24 +19,9 @@ from tests.test_recipe_run_scenarios import (
     own_test,
     row,
 )
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, depths, led, spawn, step
 
 READY = "Ready for you"
-
-
-def led(lead, *steps):
-    """A scripted chat of one team run by its lead (`lead`, its agent's name): the Orchestrator
-    opens the lead and answers; the lead opens `steps` (each a spawn step) in order, then reports."""
-    return {
-        "Lead": [spawn(lead, "the user's message", "l1"), text("its lead reports")],
-        lead: [*steps, text("at its end")],
-    }
-
-
-def depths(snap):
-    """Each agent by its name: (its depth, the name of its opener)."""
-    names = {a["id"]: a["name"] for a in snap["agents"]}
-    return {a["name"]: (a["depth"], names.get(a["parent_agent_id"])) for a in snap["agents"]}
 
 
 def take_in(client, wait_run, cid, run_id):

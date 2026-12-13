@@ -8,6 +8,8 @@ Contract: see `tests/test_experts_scenarios.py`. An expert is offered `learn` at
 passed; an expert that learned is still one who checks (it wrote nothing).
 """
 
+import pytest
+
 from app.db.models import OwnRequest
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
@@ -20,9 +22,12 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import asked, by_call, manual, recipe_named, row, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, names, spawn, step
+from tests.test_spawn import begin, call, names, opens, spawn, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 NONE = "Fine.\n\nChecked: read the plan\n\nFindings: none"
+LEAD = "Payments lead"  # (runs its team's recipe since T1, `k-tarif-lider`)
 
 
 def docs(project_dir):
@@ -241,7 +246,8 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
     docs(project_dir)
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Users expert", "learn", "u0"),
                 spawn("Pay expert", "learn your sources", "p1"),
                 text(GUIDE),
@@ -266,12 +272,13 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
     cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
 
     snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    calls = by_call(snap)
+    calls = by_call(snap)[1:]  # (the team's lead's: the Orchestrator's opened it first)
     # Learn is for the expert whose guide is old: the other is no role of the step.
     assert calls[0][0] == "failed" and "at its Learn step, for Pay expert" in calls[0][1]
     assert "the Users expert role is not one of its roles" in calls[0][1]
-    # (The Tester's call is the one the card is asked in.)
-    assert [status for status, _said in calls[1:]] == ["succeeded"] * 5 + ["running"]
+    # (The card is asked in the Orchestrator's call that opened the lead, at the lead's end.)
+    assert [status for status, _said in calls[1:]] == ["succeeded"] * 6
+    assert by_call(snap)[0][0] == "running"
     # The expert that learned checks the plan too: it wrote nothing, nobody is asked who checks.
     assert not any("Who checks" in q["question"] for q in snap["questions"])
     assert strip(row(snap)) == [
@@ -286,13 +293,15 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
 
 def test_with_every_guide_fresh_learn_is_passed(make_client, project_dir):
     docs(project_dir)
-    client, _model = make_client({"Lead": [spawn("Pay expert", "learn", "p0"), text("so")]})
+    client, _model = make_client(
+        {"Lead": opens(LEAD), LEAD: [spawn("Pay expert", "learn", "p0"), text("so")]}
+    )
     team, pay = payments(client, project_dir)
     learn(project_dir, pay["knowledge"])
     cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
 
-    snap = until(client, cid, lambda s: by_call(s) and by_call(s)[0][0] != "running")
-    refused = by_call(snap)[0]
+    snap = until(client, cid, lambda s: len(by_call(s)) > 1 and by_call(s)[1][0] != "running")
+    refused = by_call(snap)[1]  # (the lead's: the Orchestrator's opened it first)
     assert refused[0] == "failed" and "at its Plan step, for Planner" in refused[1]
     # (Passed, nobody to fill it: drawn skipped, with why - not done.)
     assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "now", 0)]
