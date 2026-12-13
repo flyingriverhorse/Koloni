@@ -39,11 +39,15 @@ messages.
   13 Dec 2026 (Claude Code haiku, Codex luna), neither followed a redirect to another host nor reached this
   machine. A read the CLI asks for at another address is not counted: KOLONİ fetches the page itself. A
   CLI that says it could not open the page is counted where its stream does not show the failure (Codex);
-  the agent is told to ask for the page with a web request then. Only Claude Code and
-  Codex read pages: Copilot does not yet - its own tool search has no switch that turns it off, and its
-  `web_fetch` in KOLONİ's own empty Copilot home is not measured -, and agy never, as it cannot be held to
-  one tool. Where the address read sits in Codex's stream (`action.url`) is taken from the measurement of
-  13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by KOLONİ instead.
+  the agent is told to ask for the page with a web request then. Claude Code, Codex and
+  GitHub Copilot CLI read pages, Copilot last (measured 13 Dec 2026, `fusion`: its `web_fetch` alone,
+  allowed for the address's site; a redirect to another site is refused, and its model then answers from
+  memory - such a read never counts, as its stream shows the fetch failed). Its read is given its prompt as
+  its session is (not on its command line, as measured), and is not yet run live that way. Copilot never
+  searches: asked for its `web_search`, it said there is no such tool and made results up. agy never reads
+  a page, as it cannot be held to one tool. Where the address read sits in Codex's stream (`action.url`)
+  is taken from the measurement of 13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by
+  KOLONİ instead.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
