@@ -9,7 +9,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 [![A turn's life: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded, and the Scout's follow-up tasks after the answer](../diagrams/turn.svg)](../diagrams/turn.svg)
 
-*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram still shows the Scout's follow-up tasks after the answer, which are gone since 0.1.14: the Orchestrator adds what is left with [add_task](../automation/todo.md#follow-up-tasks).)*
+*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram is older than the way work goes now: it draws sub-agents in working copies and the Scout's follow-up tasks. Today each agent the Orchestrator opens works on a git branch of its own and its work waits on its card ([below](#what-the-chat-shows)), and the Orchestrator adds what is left to To-do with [add_task](../automation/todo.md#follow-up-tasks).)*
 
 ## The chat
 
@@ -126,11 +126,20 @@ unread and how many things wait for you.
   **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its turn one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
   options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the turn.
-- A job of a night (☾ Away, before 0.1.14) shows as its task: **From To-do**, its title and "Done when: …", its whole
-  brief under **The whole brief**. Under its last turn the chat asks **Done? - "…"** (**Yes, done** /
-  **Not yet**); once every task of a story is done, **Story done? - "…"** (**Close the story**). Nothing
-  of To-do starts in a chat by itself: tell the Orchestrator which tasks to work on
-  ([To-do](../automation/todo.md#working-through-to-do)).
+- **A finished agent's work** waits on its card in the chat, under the answer that opened it, and in
+  [Ready for you](ready.md): **Merge koloni/coder-3f2a91 into main?** with the files it changed, each with
+  its diff, and "Coder made these on branch koloni/coder-3f2a91, in a worktree of its own, where KOLONİ
+  committed them." **Merge** brings what the branch holds then into your branch as one commit by KOLONİ
+  and deletes the branch (**Keep this branch after merging** keeps it); **Discard** deletes the branch
+  and its worktree. The Orchestrator may take it in itself with
+  [take_in](../tools/built-in.md#take-in): the card then says **Taken in by the Orchestrator**, on its own
+  judgement or with the words of yours it quoted, and which commit it made ("Committed 2 files of
+  Coder's as 3f2a91c0d1: …"). Where the folder is no git repository the agent writes in the project
+  itself, and no card comes. See
+  [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card-0114).
+- Nothing of To-do starts in a chat by itself: tell the Orchestrator which tasks to work on
+  ([To-do](../automation/todo.md#working-through-to-do)). A To-do task's turn an older version ran still
+  shows as its task (**From To-do**, with **Done? - "…"** under it).
 - A link in an answer to a file of the project - Created `[sales-review.pptx](reports/sales-review.pptx)`, a
   path from the project's folder or one under it written in full - opens the
   [Workspace](workspace.md#show-in-folder) on that file, where **Show in folder** (and, for a document,
@@ -147,8 +156,9 @@ unread and how many things wait for you.
 - **Copy** (the answer as written) and **Read aloud** stand at the foot's left: always under the latest
   answer, under older ones when you point at them or tab into them.
 - A message's **⋯** menu has **Copy** and **Show its work on the canvas**.
-- While a story of To-do works in the chat, one line over the messages says so: **Story · Login · 2 / 3 ·
-  📓 notes** - the story and the place of its task at work among its tasks. **📓 notes**, there once the notebook has a note, opens the
+- While a task of a To-do story is marked **doing** in this chat (the Orchestrator marks the task it works
+  on), one line over the messages says so: **Story · Login · 2 / 3 · 📓 notes** - the story and that task's
+  place among its tasks. **📓 notes**, there once the notebook has a note, opens the
   story's [notebook](../automation/todo.md#the-storys-notebook). In a narrow chat only the story and its place stay.
 - A long chat opens on its newest 40 turns, and on every older one that still waits for you (a card to take in, a
   question, a decision to OK). Over them, **Show 40 earlier turns** reads the 40 before, as often as you press it;
@@ -162,7 +172,7 @@ KOLONİ has no Undo button of its own for a turn (since 0.1.14 there is no **Und
 in a terminal:
 
 - **Work an agent did** reaches the project as one commit, when it is merged (its card's **Merge**, or the
-  Orchestrator's take-in: "Merged as abc1234 into main"). Say "take that back" in the chat: the Orchestrator
+  Orchestrator's take-in; the card names it: "Committed 2 files of Coder's as abc1234…"). Say "take that back" in the chat: the Orchestrator
   reverts that commit with the git tool's `revert`, which makes one new commit that takes its changes out
   (`git revert abc1234`). At **Ask** and **Auto-edit** it is a card first; at **Full auto**, with Full
   auto's judge on, it goes to the judge, which may let it run, give it a card or refuse it
@@ -218,8 +228,9 @@ own list of what runs without asking.
 ## The canvas
 
 Every agent is a small box of at most three lines: its name and model, its state, and what it did,
-counted. The window icon at the right of its name opens its window. An agent at work that an agent opened has
-**Stop** (it alone stops, its work kept for **Take in**) and **Message** (its window, at its Tell box) beside it
+counted. The window icon at the right of its name opens its window. An agent on a branch of its own says so
+in its box ("works on branch koloni/coder-3f2a91"). An agent at work that an agent opened has
+**Stop** (it alone stops, its work kept on its card) and **Message** (its window, at its Tell box) beside it
 ([Talking while agents work](talk-while-agents-work.md#stop-and-message-on-one-agent)). An agent at work says on its state's line what it does now, how long it has worked, the tokens it wrote
 (where its CLI tells them) and its tier or model: "pytest -q · 12s · ↓ 1.2k tokens · Fast". Where the box is
 narrow, the tier goes first, then the tokens, then the time; what it does is cut last. Its tools, commands and files are in the Inspector and its window (below). Lines show work
