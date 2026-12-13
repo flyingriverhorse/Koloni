@@ -165,6 +165,8 @@ def test_a_kept_copy_is_gone_on_in(client, tmp_path, started):
     assert row["undo"] == "change_and_redo"
     assert redo_it(client, pid, ids["answer"]).status_code == 204
     assert started["resume"] == [(started["start"][0], kept)]
+    with client.app.state.session_factory() as session:  # (held Fix it's way: no take_in there)
+        assert session.get_one(Run, started["start"][0]).users_click is False
 
 
 def in_topic(client, question_id, topic, task=None):

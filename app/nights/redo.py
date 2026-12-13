@@ -115,7 +115,15 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     if cast(CursorResult, marked).rowcount != 1:
         session.rollback()
         raise Refused(409, CHANGED)
-    run = Run(conversation_id=cid, topic_id=turn.topic_id, status="running", started_at=now())
+    # The user's click: it takes work in as a plain chat's turn - never their word. Not where it
+    # goes on in a kept copy (`resume_on`): that is held Fix it's way, 0.1.13's, end check and all.
+    run = Run(
+        conversation_id=cid,
+        topic_id=turn.topic_id,
+        status="running",
+        started_at=now(),
+        users_click=merge is None,
+    )
     session.add(run)
     session.flush()
     message = Message(

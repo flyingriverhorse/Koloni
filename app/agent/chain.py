@@ -1,9 +1,11 @@
 """A message's chain, and what of KOLONİ is still at work.
 
-A chain is the turn of the user's own message and the answers its agents' reports wake
-(`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what the message
-said (the roles it names, the clause take_in reads) count for all of them. Never the user's own
-word for a push: that stays the turn's own (`Run.by_user`, `JudgeMixin._push_leave`)."""
+A chain is the turn of the user's own message - or of their click with no words of theirs, an
+approved plan's work or Change and redo's (`Run.users_click`) - and the answers its agents'
+reports wake (`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what
+the message said (the roles it names, the clause take_in reads) count for all of them. Never the
+user's own word for a push: that stays the turn's own (`Run.by_user`, `JudgeMixin._push_leave`);
+nor is a click's message ever the user's word (each reader asks `Run.by_user` of the head)."""
 
 from sqlalchemy import ColumnElement, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -15,12 +17,13 @@ from app.db.models import Agent, Run
 
 def chain_of(session: Session, run_id: str) -> list[str]:
     """The turns a turn counts with, its head first: for the turn of the user's own message
-    (`Run.by_user`), itself and the answers its agents' reports woke (`Run.woken_by`, followed
-    back to it, however many wakes deep); for a woken answer, the chain of the turn that woke it -
-    by who woke it, never by where it stands in the chat (Send now making it the user's keeps it
-    there). Any other turn - a To-do task's, a plan's work, a job's, Fix it, a comparison -, a
-    woken one whose waking turn is not found, not the user's own or of another chat, or a turn not
-    found: itself alone. Always holds `run_id`; never another chat's turn."""
+    (`Run.by_user`) or click (`Run.users_click`: an approved plan's work, Change and redo's),
+    itself and the answers its agents' reports woke (`Run.woken_by`, followed back to it, however
+    many wakes deep); for a woken answer, the chain of the turn that woke it - by who woke it,
+    never by where it stands in the chat (Send now making it the user's keeps it there). Any other
+    turn - a To-do task's, a job's, Fix it, a comparison -, a woken one whose waking turn is not
+    found, neither the user's own nor their click's or of another chat, or a turn not found: itself
+    alone. Always holds `run_id`; never another chat's turn."""
     run = session.get(Run, run_id)
     if run is None:
         return [run_id]
@@ -37,7 +40,7 @@ def chain_of(session: Session, run_id: str) -> list[str]:
     found = session.get(Run, head) if head else None
     if head is None or found is None or found.conversation_id != run.conversation_id:
         return [run_id]
-    if not found.by_user:
+    if not (found.by_user or found.users_click):
         return [run_id]
     return [head, *(one for one in woke if _root(woke, one) == head)]
 

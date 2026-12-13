@@ -650,12 +650,15 @@ class JudgeMixin:
         user's own message whose agents' reports woke it (`chain_of`: by `woken_by`, never by
         where it stands) - only while that head's start of the repository is kept
         (`_chain_git`: a bare "push it" is of the work in hand then). None for any other turn
-        (a To-do task's, a plan's, a job's, Fix it's, a chain not found)."""
+        (a To-do task's, a plan's or its work's - its chain's too: the plan is the model's -, a
+        job's, Fix it's, a chain not found)."""
         run = session.get_one(Run, ctx.run_id)
         if run.by_user:
             return run.id
         head = chain_of(session, run.id)[0] if run.woken else run.id
-        return head if head != run.id and head in self._chain_git else None
+        if head == run.id or head not in self._chain_git:
+            return None
+        return head if session.get_one(Run, head).by_user else None
 
     def _words_start(self: "AgentRunner", ctx: Ctx) -> tuple[dict | None, bool]:
         """`_word_start` of `ctx`'s turn of the user's words (`_push_turn`; None for none), and
