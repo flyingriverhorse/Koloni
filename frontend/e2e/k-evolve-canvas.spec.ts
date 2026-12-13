@@ -59,6 +59,7 @@ const spine = (page: Page) =>
     const cards = [...document.querySelectorAll<HTMLElement>('.react-flow__node:not(.react-flow__node-team)')]
       .map(el => ({
         id: el.dataset.id!,
+        lead: /coordinator/.test(el.textContent ?? ''),
         box: box(el.getBoundingClientRect()),
         dots: [...el.querySelectorAll('.react-flow__handle')].map(h => {
           const r = h.getBoundingClientRect()
@@ -103,8 +104,11 @@ const spine = (page: Page) =>
       .filter(line => cards.some(c => c.id === line.source || c.id === line.target) || line.target === frame.dataset.id)
       .filter(line => !line.source.startsWith('checks:'))
     const found: string[] = []
+    // T2b redraws this: the frame→lead line runs in the gutter today
+    const toLead = (line: { source: string; target: string }) =>
+      line.source === frame.dataset.id && cards.some(c => c.lead && c.id === line.target)
     for (const line of lines) {
-      if (line.points.some(p => p.x > f.x + 1 && p.x < left - 1 && p.y > f.y && p.y < f.y + f.h))
+      if (!toLead(line) && line.points.some(p => p.x > f.x + 1 && p.x < left - 1 && p.y > f.y && p.y < f.y + f.h))
         found.push(`${line.id} left of the cards`)
       for (const card of cards.filter(c => c.id !== line.source && c.id !== line.target))
         if (line.points.some(p => inside(p, card.box, 2))) found.push(`${line.id} through ${card.id}`)
@@ -120,6 +124,8 @@ const spine = (page: Page) =>
     const count = (test: (line: (typeof lines)[number]) => boolean) => lines.filter(test).length
     const kinds = {
       door: count(line => line.target === frame.dataset.id),
+      lead: count(toLead),
+      fromLead: count(line => cards.some(c => c.lead && c.id === line.source)),
       brackets: count(line => line.target.startsWith('judge:')),
       spine: count(line => line.id.startsWith('spine:')),
       checks: count(line => line.target.startsWith('checks:')),
@@ -206,7 +212,7 @@ for (const theme of ['dark', 'light'] as const)
       await snap(frame, theme)
       const open = await spine(page)
       expect(open.found).toEqual([])
-      expect(open.kinds).toEqual({ door: 1, brackets: 8, spine: 3, checks: 1, all: 13 })
+      expect(open.kinds).toEqual({ door: 1, lead: 1, fromLead: 2, brackets: 8, spine: 3, checks: 1, all: 16 })
     } finally {
       await putBack(page, request, models)
     }
@@ -230,7 +236,7 @@ test('an Evolve stopped after its first round: one line in, its bracket, one lin
     await snap(page.locator('.react-flow__node-team'), 'one-round')
     const one = await spine(page)
     expect(one.found).toEqual([])
-    expect(one.kinds).toEqual({ door: 1, brackets: 2, spine: 0, checks: 1, all: 4 })
+    expect(one.kinds).toEqual({ door: 1, lead: 1, fromLead: 2, brackets: 2, spine: 0, checks: 1, all: 7 })
   } finally {
     await putBack(page, request, models)
   }

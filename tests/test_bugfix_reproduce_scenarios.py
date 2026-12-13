@@ -40,7 +40,7 @@ from tests.test_recipe_proof_scenarios import (
     scripts,
 )
 from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
-from tests.test_spawn import call, role_id, step
+from tests.test_spawn import call, role_id, spawn, step
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -85,12 +85,24 @@ def card_at_reproduce(client, cid):
     return approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
 
 
-def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_dir):
-    # (a) - so it was before: the Debugger's own test fails, Fix it's Coder makes it pass.
+def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_dir, lead_runs_row):
+    # (a) - so it was before: the Debugger's own test fails, Fix it's Coder makes it pass - under
+    # the team's lead since T1 (`k-tarif-lider`), which opens both steps.
     debugger = [step(write(TEST, "def test_calc(): 1 / 0\n", "wr")), cmd(RUN, "kr"), text("ok")]
-    client, cid, run_id = bugfix(make_client, project_dir, debugger, [REPRO])
+    client, _model = make_client(
+        {
+            "Lead": [spawn("Backend / API lead", "the user's message", "l1"), text("reported")],
+            "Backend / API lead": THIN,
+            "Debugger": debugger,
+            "Coder": fixed(),
+        },
+        executor=ScriptedExecutor([REPRO]),
+    )
+    cid, run_id = bugfix_run(client, project_dir, ready=True)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
+    assert opened(snap) == ["Backend / API lead"], by_call(snap)
+    under = [a["role_name"] for a in snap["agents"] if a["depth"] == 2]
+    assert under == ["Debugger", "Coder"], by_call(snap)
     assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
 
 

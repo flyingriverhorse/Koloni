@@ -420,6 +420,36 @@ function talk92(messages) {
   return say('Coder is at work on it.')
 }
 
+// T1 (k-tarif-lider): a recipe always runs under its team's lead, one team in the chat too. The Orchestrator, told so
+// in spawn_agent's "Now:", opens the lead with the user's words - the lead then plays the branch those words pick, as
+// the Orchestrator did before - and once the lead has reported, says what it said ("Web app lead finished.\n\n<its words>
+// \n\n…"), or that the recipe's work is in where the user took it in at Ready for you.
+const LEAD_REPORT = report =>
+  report.includes('The user took the work in')
+    ? 'The recipe is done and in the project.'
+    : (report.split('\n\n')[1] ?? report)
+
+function toItsLead(messages, last, tools) {
+  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content))) return null
+  const said = String(tools.find(t => t.function?.name === 'spawn_agent')?.function?.description ?? '')
+  const lead = /\nNow: the .+? team works by its .+? recipe: open (.+?) with the user's message/.exec(said)
+  // (84b-chat-teams: "make farewell" has the Orchestrator ask for a Coder itself, refused and told to open the lead.)
+  if (lead && last.role === 'user' && !/make farewell/i.test(String(last.content)))
+    return toolCall('lead1', 'spawn_agent', { role: lead[1], task: String(last.content) })
+  if (last.role === 'tool' && last.tool_call_id === 'lead1') return say(LEAD_REPORT(String(last.content)))
+  // Refused a step's role itself, it says so and opens the lead it is told to (a step of words: 84b's fold).
+  const told = /is not yours to open: .+? is run by its lead - open (.+?) with spawn_agent/.exec(String(last.content))
+  if (told && last.role === 'tool')
+    return [
+      ...say('Its coordinator runs the recipe: I open it.').slice(0, -1),
+      ...toolCall('lead1', 'spawn_agent', {
+        role: told[1],
+        task: String(messages.findLast(m => m.role === 'user')?.content),
+      }),
+    ]
+  return null
+}
+
 function nextStep(all, tools = [], model = '') {
   // (A message with files sent as they are - slice 85b - is read by its text parts.)
   const read = all.map(m =>
@@ -434,6 +464,18 @@ function nextStep(all, tools = [], model = '') {
       : m,
   )
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
+  // T1: a recipe's lead plays the part the Orchestrator played before - it opens the steps - so the branches below read
+  // it as the Orchestrator (its system line names it no sub-agent).
+  // (Not one opening the user's /candidates: it has a branch of its own.)
+  const task = String(messages[1]?.content)
+  if (
+    /Your team's recipe, which KOLONİ keeps you to one step after another/.test(task) &&
+    !/The user asked for candidates/.test(task)
+  )
+    messages[0] = {
+      ...messages[0],
+      content: String(messages[0].content).replace(/(You are the [^\n]*) sub-agent\./, '$1 lead.'),
+    }
   const last = messages.at(-1)
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
   // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY.
@@ -467,6 +509,8 @@ function nextStep(all, tools = [], model = '') {
   }
   const left = leave(messages)
   if (left) return left
+  const led = toItsLead(messages, last, tools)
+  if (led) return led
   // Slice 85b: the files attached reach the Lead listed; it hands one on by its name, and says a line for each.
   // Asked to say a project's day in words (slice 56): its numbers, in a few sentences. First of all: the day
   // carries the titles of its conversations, which the branches below would take for what is asked.
