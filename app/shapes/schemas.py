@@ -1050,7 +1050,8 @@ class WebRequestOut(Out):
     # How many characters its body has; None without one.
     body_chars: int | None
     # "interrupted": the user said yes, and the turn ended before its answer was there -
-    # its agent never got its place, or the request was cut short on its way.
+    # its agent never got its place, or the request was cut short on its way; or, undecided
+    # (`decided_at` None), its call ended before the user answered (its CLI let go of it).
     status: Literal["proposed", "approved", "rejected", "interrupted"]
     created_at: datetime
     decided_at: datetime | None

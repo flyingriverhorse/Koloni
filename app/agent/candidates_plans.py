@@ -118,9 +118,10 @@ def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
     them, told it writes a plan (`TOLD`) - on a CLI that works with tools of its own, held to
     reading as a read-only role is (`_unheld`). Or why it cannot start: a CLI KOLONİ cannot hold
     so - said with where to open it instead (`CLI_CANNOT`). Any other turn: as it is.
-    shortcut: such a CLI's own tools are not asked through `refuses`: below Full auto each that is
-    no write, command or read of its own is a card; at Full auto one of the user's own Claude Code
-    setup's MCP servers runs as for any read-only role there. Hold it in `_approve` if met."""
+    Such a CLI's own tools are not asked through `refuses` but by `_approve`, as for any role that
+    may not both write and run: one KOLONİ does not know - a tool of the user's own Claude Code
+    setup's MCP servers among them, never KOLONİ's own (`koloni_tool`) - is refused in words, at
+    every level (`_approve_read`)."""
     from app.agent import PLAN_TOOLS  # (it imports this module)
     from app.db.models import Provider
 

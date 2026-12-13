@@ -225,6 +225,60 @@ def test_copilot_reads_last_and_never_searches(client):
     assert [type(one) for one in search_clients(factory)] == [ClaudeSearch, CodexSearch]
 
 
+def test_a_reader_runs_only_on_a_model_the_user_left_on(client):
+    """A Copilot with every Fast model off and no default was built with no model: a read then ran
+    on whatever Copilot picked - a premium request on a model KOLONİ does not know. Now: its Fast
+    tier, its default, else the first of its list left on in the user's order - and with none, it
+    is no reader. Claude Code and Codex alike."""
+    from app.db.models import Provider
+    from app.llm.providers import READERS, routing_of, search_clients
+
+    client.headers.update(ORIGIN)
+    models = [
+        {"name": "gpt-fast", "tier": "fast", "enabled": False},
+        {"name": "opus", "enabled": False},
+        {"name": "fusion"},
+    ]
+    made = {}
+    for kind in ("copilot_cli", "claude_cli", "codex_cli"):
+        body = {"name": kind, "kind": kind, "models": models}
+        if kind == "copilot_cli":
+            body |= {
+                "api_key": TOKEN,
+                "models": [*models[:2], {"name": "fusion", "routing": "fast"}],
+            }
+        done = client.post("/api/providers", json=body)
+        assert done.status_code == 201, done.text
+        made[kind] = done.json()["id"]
+    factory = client.app.state.session_factory
+
+    def readers():
+        return [(type(one), one._model) for one in search_clients(factory, READERS)]
+
+    assert readers() == [(ClaudeRead, "fusion"), (CodexRead, "fusion"), (CopilotRead, "fusion")]
+    copilot = search_clients(factory, READERS)[-1]
+    with factory() as session:
+        provider = session.get_one(Provider, made["copilot_cli"])
+        assert routing_of(provider, "fusion") == "fast" == copilot._routing  # (still sent)
+    # Nothing left on: none of them reads - never on a model of the CLI's own choosing.
+    for kind in made:
+        off = [{**one, "enabled": False} for one in models]
+        assert client.patch(f"/api/providers/{made[kind]}", json={"models": off}).status_code == 200
+    assert readers() == [] and search_clients(factory) == []
+
+
+def test_a_cli_with_no_list_and_no_default_model_neither_reads_nor_searches(client):
+    # (it ran on the CLI's own model before - one KOLONİ does not know, never one left on)
+    from app.llm.providers import READERS, search_clients
+
+    client.headers.update(ORIGIN)
+    for kind in ("claude_cli", "codex_cli", "copilot_cli"):
+        done = client.post("/api/providers", json={"name": kind, "kind": kind})
+        assert done.status_code == 201, done.text
+    factory = client.app.state.session_factory
+    assert search_clients(factory, READERS) == [] and search_clients(factory) == []
+
+
 # --- B. a native Copilot is given KOLONİ's web tools ----------------------------------------
 
 BRIDGED = {"koloni-web_search", "koloni-read_page", "koloni-http_request"}

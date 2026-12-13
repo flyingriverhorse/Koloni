@@ -145,10 +145,10 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
 
     class Client:
         def __init__(self, name, found):
-            self.name, self.found = name, found
+            self.label, self.found = name, found
 
         async def search(self, query):
-            asked.append((self.name, query))
+            asked.append((self.label, query))
             if isinstance(self.found, Exception):
                 raise self.found
             return self.found
@@ -163,10 +163,25 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
             Client("never", FOUND),
         ],
     )
-    assert await app.toolbox.web.cli_search("q") == FOUND
+    # (which one answered, named: the search row says it - "answered by third")
+    assert await app.toolbox.web.cli_search("q") == ("third", FOUND)
     assert asked == [("broken", "q"), ("silent", "q"), ("third", "q")]
     monkeypatch.setattr(app.toolbox.web, "searchers", list)
     assert await app.toolbox.web.cli_search("q") is None
+
+
+@pytest.mark.anyio
+async def test_a_search_a_cli_answered_names_that_cli(monkeypatch):
+    # (seen live: the row said "answered by a CLI" - which one, and so whose plan, was not said)
+    class Codex:
+        label = "Codex"
+
+        async def search(self, query):
+            return FOUND
+
+    monkeypatch.setattr(app.toolbox.web, "searchers", lambda: [Codex()])
+    said = await app.toolbox.web.search("q", None, "cli", paid=False)
+    assert said.startswith('Web search for "q": answered by Codex.\n'), said
 
 
 def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client):
@@ -194,7 +209,8 @@ def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client
 
 def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch):
     """A web search is held to "Never run a model that is not on this list" too: a CLI whose
-    default model is not on its list is not asked to search - the next way is, as when it is off."""
+    default model is not on its list searches on the first of its list that may run instead, and
+    one with none that may is not asked to search - the next way is, as when it is off."""
     from app.llm.providers import search_clients
 
     factory = client.app.state.session_factory
@@ -208,15 +224,19 @@ def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch
         return [one._model for one in search_clients(factory) if isinstance(one, ClaudeSearch)]
 
     assert offered() == ["m"]  # (not held to its list: as before)
-    for listed, searches in ((["m"], ["m"]), (["other"], [])):
+    for listed, searches in ((["m"], ["m"]), (["other"], ["other"])):
         held = {"models": [{"name": name} for name in listed], "only_listed": True}
         assert client.patch(url, json=held).status_code == 200
         assert offered() == searches, listed
-    # With no default model a CLI runs its own, which no list holds: not asked either.
+    # With no default model: the first of its list that may run - never none, which runs the
+    # CLI's own, a model no list holds; with none left on, not asked at all.
     assert (
         client.patch(url, json={"default_model": None, "models": [{"name": "m"}]}).status_code
         == 200
     )
+    assert offered() == ["m"]
+    off = {"models": [{"name": "m", "enabled": False}]}
+    assert client.patch(url, json=off).status_code == 200
     assert offered() == []
     asked = []
 
