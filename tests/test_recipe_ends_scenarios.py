@@ -32,6 +32,9 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, spawn, step
 
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+
 
 def build_then_test(client):
     return made(
@@ -52,6 +55,7 @@ def kept_of(snap):
     return kept
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: the recipe's own copy, R7)
 def test_stop_keeps_the_recipes_copy_and_take_in_takes_it_in(
     make_client, wait_run, project_dir, gate
 ):
@@ -82,6 +86,7 @@ def test_stop_keeps_the_recipes_copy_and_take_in_takes_it_in(
     assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: the recipe's own copy)
 def test_discard_after_stop_throws_the_recipes_copy_away(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         {
@@ -103,6 +108,7 @@ def test_discard_after_stop_throws_the_recipes_copy_away(make_client, wait_run, 
     assert not (project_dir / "a.py").exists() and not Path(kept["kept_in"]).exists()
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you's Take in)
 def test_stop_during_take_in_keeps_only_what_did_not_go_in(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -144,6 +150,7 @@ def test_stop_during_take_in_keeps_only_what_did_not_go_in(
     assert "a.py" not in offered
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R10 - the kept card)
 def test_a_next_turn_leaves_a_stopped_rows_kept_work_for_take_in(
     make_client, wait_run, project_dir, gate
 ):
@@ -180,6 +187,7 @@ def test_a_next_turn_leaves_a_stopped_rows_kept_work_for_take_in(
     assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: the recipe's own copy, R10)
 def test_a_stopped_recipes_copy_outlives_a_restart(settings_env, project_dir):
     from app.config import load_settings
     from app.main import create_app
@@ -259,6 +267,7 @@ def as_picked(monkeypatch):
     )
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
 def test_ready_for_you_waits_for_a_team_not_started_yet(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -529,6 +538,7 @@ def test_teams_picked_for_an_earlier_message_are_not_opened_beside(
     assert len(model.calls_of["Lead"]) == 2  # (and not told the others have to work)
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: the recipe's own copy, R7)
 def test_a_team_whose_work_went_in_with_the_copy_is_in_not_failed(
     make_client, wait_run, project_dir
 ):
@@ -610,6 +620,7 @@ class Session(ScriptedModel):
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
 def test_a_cli_session_lead_that_skips_a_step_is_told_then_ready_for_you_says_so(
     settings_env, project_dir
 ):
@@ -641,6 +652,7 @@ def test_a_cli_session_lead_that_skips_a_step_is_told_then_ready_for_you_says_so
     assert not (project_dir / "a.py").exists() and kept_of(snap)["kept_in"]
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R10 - the kept work)
 def test_a_picked_team_that_never_started_is_shown_waiting_and_its_work_kept(
     make_client, wait_run, project_dir
 ):
@@ -720,7 +732,8 @@ def test_a_team_that_has_to_work_the_lead_skips_is_asked_for_twice_then_named(
     )
     snap = wait_run(client, cid, run_id)
     calls = model.calls_of["Lead"]
-    told = "the Product team has to work on this message and did not: open one of its roles ("
+    # (its recipe's row is its lead's to run: the Orchestrator is told to open the lead)
+    told = "the Product team has to work on this message and did not: open Product lead with"
     assert len(calls) == 6 and told in calls[3][-1]["content"] and told in calls[5][-1]["content"]
     assert (row(snap)["status"], row(snap)["team"]) == ("waiting", "Product")
 

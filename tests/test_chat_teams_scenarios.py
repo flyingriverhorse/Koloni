@@ -22,11 +22,15 @@ Contract:
 - A project's `teams_mode` and `teams` (the same rows) are what its new chats start with.
 """
 
+import pytest
+
 from tests.conftest import ready_recipe as recipe
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, names, step
 from tests.test_tier_scenarios import ORIGIN
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 OWN = {"Origin": ORIGIN}
 
@@ -417,7 +421,7 @@ def test_no_recipe_in_one_chat_leaves_the_teams_default_to_the_others(
         client.patch(f"/api/conversations/{cid}", json={"teams": both}, headers=OWN).status_code
         == 422
     )
-    # Another chat with the same team: its default, its first step's role only.
+    # Another chat with the same team: its default, run by its lead.
     other = client.post(f"/api/projects/{snap['conversation']['project_id']}/conversations").json()[
         "id"
     ]
@@ -439,7 +443,7 @@ def test_no_recipe_in_one_chat_leaves_the_teams_default_to_the_others(
     ).json()["run"]["id"]
     snap = wait_run(client, other, run_id)
     ((status, said),) = spawned(snap)
-    assert status == "failed" and "Docs writer" in said, said
+    assert status == "failed" and "open Docs lead" in said, said  # (it runs the recipe's steps)
     assert snap["conversation"]["teams"][0]["no_recipe"] is False
     # As a folder's default, a new chat there starts with it.
     pid = snap["conversation"]["project_id"]

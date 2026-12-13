@@ -15,6 +15,8 @@ Contract:
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from app.config import load_settings
 from app.main import create_app
 from app.shapes.schemas import RecipeGraph
@@ -29,7 +31,10 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import READY, asked, by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, opens, spawn, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 HI, YO = b"print('hi')\n", b"print('yo')\n"
 
@@ -114,7 +119,8 @@ def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_t
 def test_a_discussion_inside_a_recipe_is_its_steps_work(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 discuss("Is hello.py fine?", ["Reviewer", "Tester"], rounds=1),
                 text("Fine by me."),
                 text("done"),
@@ -137,6 +143,9 @@ def test_a_discussion_inside_a_recipe_is_its_steps_work(make_client, wait_run, p
     assert len(opened) == 2 and set(opened) <= set(row(snap)["agents"])
 
 
+# (Not moved: its patch makes every agent a CLI that works in the project itself - the team's lead
+# too, which then runs no recipe; part 2 narrows the patch to the members.)
+@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_no_cli_that_works_in_the_project_itself_joins_a_discussion_in_a_recipe(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -179,7 +188,8 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     *(
                         call("spawn_agent", {"role": role, "task": "do your part"}, f"x{at}")
@@ -198,7 +208,7 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
     )
     snap = wait_run(client, cid, run_id, timeout=20)
     assert client.get("/api/settings").json()["spawn_max_agents"] == 6
-    calls = by_call(snap)
+    calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
     assert [status for status, _ in calls[:7]] == ["succeeded"] * 7
     # (The recipe is at its end by then: nothing more is opened for it.)
     assert calls[7][0] == "failed"
@@ -208,7 +218,8 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
 def test_one_step_opens_as_many_as_it_draws_and_no_more(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Coder", "task": "a"}, "c1"),
                     call("spawn_agent", {"role": "Coder", "task": "b"}, "c2"),
@@ -282,6 +293,9 @@ class _AsksTwice(ScriptedModel):
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
+# (Not moved: its CLI model scripts the Orchestrator opening the step's Coders - part 2 scripts the
+# lead's session.)
+@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_one_more_of_a_step_whose_agents_card_waits_is_told_to_wait_for_the_users_approval(
     settings_env, project_dir
 ):
@@ -352,15 +366,15 @@ def test_the_runs_total_comes_from_the_drawing():
 def test_the_lead_is_told_what_the_step_draws_and_the_runs_total(
     make_client, wait_run, project_dir
 ):
-    client, model = make_client({"Lead": [text("nothing to do")]})
+    client, model = make_client({"Lead": opens(LEAD), LEAD: [text("nothing to do")]})
     web = teams_of(client)["Web app"]
     cid, run_id = manual(
         client, project_dir, (web, at_once(client, "Fix it together", ["Coder", "Reviewer"]))
     )
     wait_run(client, cid, run_id)
     offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
+    )  # (the lead's first call: the Orchestrator's opened it)
     assert "for Coder, Reviewer: it draws 2 agents, 2 in all for the run" in offered["description"]
 
 
@@ -387,7 +401,7 @@ def test_a_room_step_drawn_before_is_an_all_at_once_group_of_its_roles(
 ):
     # Rooms are gone: saved (or in a folder's file) it reads as a group in its place - its arrows
     # still meet it - with a step of each role, which the Lead opens at once with spawn_agent.
-    client, model = make_client({"Lead": [text("nothing to do")]})
+    client, model = make_client({"Lead": opens(LEAD), LEAD: [text("nothing to do")]})
     saved = made(
         client,
         "Meet on it",
@@ -410,8 +424,8 @@ def test_a_room_step_drawn_before_is_an_all_at_once_group_of_its_roles(
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], saved))
     wait_run(client, cid, run_id)
     offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
+    )  # (the lead's first call: the Orchestrator's opened it)
     assert "for Coder, Reviewer: it draws 2 agents, 2 in all for the run" in offered["description"]
 
 
@@ -580,6 +594,9 @@ def test_a_saved_recipe_that_no_longer_reads_is_listed_as_broken(make_client):
 # --- review round (84e): the Take-in guarantee on every way --------------------------------------
 
 
+@pytest.mark.usefixtures(
+    "orchestrator_runs_row"
+)  # (T2 deletes it: R10 - the kept card, the recipe's own copy)
 def test_an_agent_beside_a_recipe_is_kept_for_the_user_and_its_kept_copy_is_not_the_recipes(
     settings_env, project_dir
 ):
@@ -655,6 +672,7 @@ def test_an_agent_beside_a_recipe_is_kept_for_the_user_and_its_kept_copy_is_not_
         assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: the recipe's own copy)
 def test_a_project_that_cannot_be_copied_runs_no_recipe(
     make_client, wait_run, project_dir, monkeypatch
 ):
