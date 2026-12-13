@@ -1,10 +1,11 @@
-"""Change and redo: on a card the Orchestrator answered for the user, its agent finished since,
-the user's own answer in its place - and a going-on turn of its chat: on KOLONİ's message, never
-the user's; in the turn's kept copy, where one is kept. Never in an earlier ☾ Away job's chat
-(0.1.14: nothing of an old night runs - `decisions.OLD_JOB`). The
-question and both answers are agents' and models' words: masked, cut, marked where they read like
-orders and quoted - data, never an instruction. Only from the app's own page
-(`app.api.questions`); not twice for one decision."""
+"""Change and redo: on a card the Orchestrator answered for the user, its agent finished since, the
+user's own answer in its place - and a going-on turn of its chat: on KOLONİ's message, never the
+user's word, but their click (`Run.users_click`: it takes work in as a plain chat's turn does, its
+agents on branches, its work on cards for take_in); in the turn's kept copy, where one is kept -
+held Fix it's way there, 0.1.13's, with no `users_click`. Never in an earlier ☾ Away job's chat
+(0.1.14: nothing of an old night runs - `decisions.OLD_JOB`). The question and both answers are
+agents' and models' words: masked, cut, marked where they read like orders and quoted - data, never
+an instruction. Only from the app's own page (`app.api.questions`); not twice for one decision."""
 
 from typing import cast
 
@@ -95,8 +96,9 @@ def _allowed(
 
 def redo(session: Session, project_id: str, question_id: str, answer: str, runner) -> str:
     """The user's Change and redo: their answer on record in place of the Orchestrator's - looked
-    at, as Change leaves it - and a going-on turn of its chat on KOLONİ's message, started; the
-    chat is out of the archive. Its run's id;
+    at, as Change leaves it - and a going-on turn of its chat on KOLONİ's message, started (their
+    click's: `Run.users_click`, but where it goes on in a kept copy); the chat is out of the
+    archive. Its run's id;
     `Refused`: why not. Nothing awaited between the last look and the commit: a second click
     finds it changed (and the record's own condition holds it besides)."""
     question, turn = _decision(session, project_id, question_id)

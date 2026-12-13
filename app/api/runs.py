@@ -256,6 +256,13 @@ def start_work(session: Session, run: Run, plan: str, proposed: dict) -> tuple[R
         session, run.conversation_id, run.topic_id, APPROVED + plan, users_click=True
     )
     message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
+    asked = session.scalar(
+        select(Message)
+        .where(Message.run_id == run.id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    )  # (what of the request they pasted, as the page marked it, is never their word: `push_words`)
+    message.pasted = asked.pasted if asked is not None else None
     session.get_one(Conversation, run.conversation_id).updated_at = now()  # (activity, as ever)
     return work, message
 

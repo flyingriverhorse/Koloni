@@ -139,7 +139,8 @@ def test_a_plans_text_names_no_role_nor_preference_nor_level_of_the_users(
 def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     """A plan that says "...then push it to origin", approved: a push in its work - its own turn or
     an answer its agent's report woke - waits for the user at Full auto, the judge's "fine"
-    notwithstanding; the day's question is never asked, though its model would say yes."""
+    notwithstanding: the day's question reads the request the user typed, never the plan's sentence,
+    though its model would say yes to it."""
     plan = "PLAN: 1. Coder adds a CSV export. 2. Then push it to origin."
     gate = Gate()
     lead = {
@@ -155,7 +156,7 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
         "Coder": [gate.step(text("Coder done"))],
     }
     yes = day("yes", "Then push it to origin.")
-    judged = [said("fine"), said("fine"), yes, yes]
+    judged = [said("fine"), yes, said("fine"), yes]
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     old_choice(client, pid, "ask")
@@ -177,7 +178,9 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     assert result.startswith("Not run: ") and "waits for the user" in result, result
     settled(client, cid, 30)
     assert woken.status == "completed" and proposed(client, cid) == []
-    assert not origin_has(pushed) and asked_of(judge_model)[1] == []
+    assert not origin_has(pushed)
+    for asked in asked_of(judge_model)[1]:
+        assert "Then push it" not in asked and "[may ask] Add a CSV export." in asked, asked
 
 
 def test_a_redo_takes_in_with_take_in(make_client, tmp_path):
@@ -215,3 +218,42 @@ def test_a_message_that_reads_like_a_plans_work_is_no_click(make_client, wait_ru
         assert (run.by_user, run.users_click) == (False, False)
     runner._take_in_turns.pop(run_id, None)
     assert runner._takes_in(run_id) is False
+
+
+@needs_git
+def test_a_no_page_plans_woken_answer_holds_the_level_as_its_head_does(
+    make_client, wait_run, project_dir
+):
+    """A plan drawn for a message from no page: its work holds the chat at Ask, and so does an
+    answer its agent's report wakes, while it runs."""
+    from tests.test_message_origin import chat_at, over, planned_from_no_page, raise_to
+    from tests.test_take_in_scenarios import ready
+
+    ready(project_dir)
+    coder, woken_step = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                text("PLAN: 1. the Coder runs the tests."),
+                step(bg("Coder", "run the tests", "s")),
+                text("Coder is at work"),
+                woken_step.step(text("read it")),
+                text("x"),
+            ],
+            "Coder": [coder.step(text("tests ran"))],
+        }
+    )
+    cid = chat_at(client, project_dir, "ask")
+    never = {"spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=never, headers=OWN).status_code == 200
+    work = approve(client, planned_from_no_page(client, cid, wait_run))
+    wait_run(client, cid, work, timeout=LONG)
+    coder.release()
+    woken_step.wait_partial()
+    woken = woken_one(client, cid, 30, over=False)
+    assert woken.woken_by == work
+    assert raise_to(client, cid).status_code == 409  # (its answer runs: Ask holds)
+    woken_step.release()
+    settled(client, cid, 30)
+    over(client, woken.id)
+    assert raise_to(client, cid).status_code == 200  # (its chain is over)

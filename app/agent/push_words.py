@@ -35,7 +35,9 @@ TOLD = (
 def _rows(session, cid: str) -> list:
     """The user's own messages in chat `cid`, newest first, at most `judge.MOST_MESSAGES`: those
     whose turn the app's own page started (`Run.by_user`; queued too), and those KOLONİ started
-    with their words in (`Message.typed`: Fix it's reply by its own route, an approved plan's)."""
+    with their words in (`Message.typed`: Fix it's reply by its own route, an approved plan's
+    work's - the request the plan answers, its turn their click's: `Run.users_click` - which may
+    ask)."""
     return session.execute(
         select(
             Message.id,
@@ -45,7 +47,9 @@ def _rows(session, cid: str) -> list:
             Message.content,
             Run.status,
             Message.created_at,
-            Run.by_user,
+            # (a click's turn - an approved plan's work - asks by what they typed alone: the
+            # request the plan answers, never the plan's text, `runs.start_work`)
+            or_(Run.by_user, Run.users_click),
         )
         .join(Run, Run.id == Message.run_id)
         .where(
