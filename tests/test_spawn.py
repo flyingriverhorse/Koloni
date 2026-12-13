@@ -96,15 +96,15 @@ def test_a_role_the_lead_names_but_never_opened_is_said_so_under_its_answer(
     def koloni(snap):
         return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
 
-    assert koloni(wait_run(client, cid, run_id)) == ["Reviewer was not opened this turn."]
+    assert koloni(wait_run(client, cid, run_id)) == ["Reviewer was not opened."]
     again = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": "again"},
         headers={"Origin": "http://127.0.0.1:8790"},
     ).json()["run"]["id"]
     # Opened this time: no line. KOLONİ's line is the user's to read, never the Lead's.
-    assert koloni(wait_run(client, cid, again)) == ["Reviewer was not opened this turn."]
-    assert "not opened this turn" not in json.dumps(model.calls)
+    assert koloni(wait_run(client, cid, again)) == ["Reviewer was not opened."]
+    assert "was not opened." not in json.dumps(model.calls)
 
 
 def test_a_role_merely_named_is_not_said_so_but_one_the_lead_says_it_asked_is(
@@ -131,7 +131,7 @@ def test_a_role_merely_named_is_not_said_so_but_one_the_lead_says_it_asked_is(
         json={"content": "again"},
         headers={"Origin": "http://127.0.0.1:8790"},
     ).json()["run"]["id"]
-    assert koloni(wait_run(client, cid, again)) == ["Tester was not opened this turn."]
+    assert koloni(wait_run(client, cid, again)) == ["Tester was not opened."]
 
 
 def test_a_role_named_in_a_table_a_quote_or_code_is_no_claim(make_client, wait_run, project_dir):
@@ -161,7 +161,7 @@ def test_a_role_named_in_a_table_a_quote_or_code_is_no_claim(make_client, wait_r
         json={"content": "again"},
         headers={"Origin": "http://127.0.0.1:8790"},
     ).json()["run"]["id"]
-    assert koloni(wait_run(client, cid, again)) == ["Tester was not opened this turn."]
+    assert koloni(wait_run(client, cid, again)) == ["Tester was not opened."]
 
 
 def test_a_step_loads_only_the_tool_calls_of_the_messages_it_sends(

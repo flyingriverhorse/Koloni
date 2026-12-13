@@ -367,6 +367,12 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
     ).json()["run"]["id"]
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (its Coder works on past the answer - a CLI Orchestrator's too - and its report wakes the
+    # answer that is told the facts)
+    from tests.test_wake_scenarios import settled, woken_one
+
+    snap = settled(client, cid, LONG)
+    assert woken_one(client, cid, LONG).woken_by == run_id
     assert lines(project_dir)[1] == "two"
     assert merges(snap) == ["kept"]
     told = [plain(m["content"] or "") for m in snap["messages"]]

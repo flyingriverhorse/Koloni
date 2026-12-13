@@ -49,9 +49,9 @@ test('turns are shown in order even when a queued message arrived mid-turn', () 
 })
 
 test('KOLONİ’s line after the Lead’s answer stands above it: the answer stays the turn’s last word, its end line under it', () => {
-  // R178 (live): "Tester was not opened this turn." came last, under the summary, and was missed.
+  // R178 (live): "Tester was not opened." came last, under the summary, and was missed.
   const note: Message = {
-    ...assistantMessage('k', 'r', 'Tester was not opened this turn.'),
+    ...assistantMessage('k', 'r', 'Tester was not opened.'),
     role: 'koloni',
     agent_id: null,
   }
