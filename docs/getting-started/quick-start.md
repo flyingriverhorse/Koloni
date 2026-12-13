@@ -70,8 +70,9 @@ turn: each agent as a box with its tools, commands and files.
 ## 5. Answer the cards
 
 In a new project the Orchestrator plans, asks and checks, and hands every change to files to a
-sub-agent (for code, a Coder). The sub-agent usually works in its own copy of the project, not in your
-folder. So the first turn asks you on cards in the chat:
+sub-agent (for code, a Coder). The sub-agent works on a git branch of its own, not in your folder. The
+Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
+Orchestrator's next answer. The first message asks you on cards in the chat:
 
 **Open this sub-agent?** shows the role, the model it runs on, its task and its tools. Press
 **Open agent** to let it start, or **Reject**.
@@ -83,13 +84,17 @@ folder. So the first turn asks you on cards in the chat:
   this chat.
 - **Reject** turns it down.
 
-**Take in …'s work?** (with the sub-agent's name) comes when the sub-agent has finished. It lists
-the files it changed; click a file to see its diff. Nothing is in your folder yet. Press **Take in**
-to bring the changes into your project, or **Discard** to throw the copy away. See
+**Merge koloni/coder-… into main?** (with the sub-agent's branch) comes when the sub-agent has
+finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
+Below Full auto the Orchestrator takes the work in only where your message asked for it ("…and take it
+in"); otherwise press **Merge** to bring the changes into your project, or **Discard** to throw the
+branch away. To have the tests run, say so: **Checked** under the answer says what passed, what failed
+and what was not run. See
 [Working copies and Take in](../use/workspace.md).
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who
-changes the files**), or no copy can be made (a very large project), each change comes on a card
+changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
+project), each change comes on a card
 with its diff and **Approve** or **Reject** instead, and after it is written you can still
 **Revert** it.
 
