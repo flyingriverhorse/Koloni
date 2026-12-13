@@ -1349,8 +1349,8 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(60), unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
     # Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
-    # it, in no list of roles; it runs the team where the chat has another team too.
-    # Off: the Lead always runs the team itself.
+    # it, in no list of roles; it runs the team's recipe, and with none where the chat
+    # has another team too. Off: the Lead runs a team with no recipe itself.
     lead_role_id: Mapped[str | None] = mapped_column(String(32), default=None)
     lead_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether the Lead may pick this team itself, where it decides a chat's teams.

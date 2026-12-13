@@ -11,7 +11,8 @@ from sqlalchemy import func, select
 
 from app.agent import candidates_pick, candidates_review
 from app.agent.ctx import Ctx
-from app.agent.merge import keep_turn
+from app.agent.merge import _cli, keep_turn
+from app.agent.words import SAME_MESSAGE
 from app.db.models import (
     Conversation,
     ConversationTeam,
@@ -34,10 +35,44 @@ from app.shapes.schemas import (
 from app.shapes.serialize import conversation_out, run_out
 from app.teams import candidates_chat, evolve, recipe_run
 from app.teams.candidates_chat import CANDIDATES_TEAM
-from app.teams.roles import find_agent_role, stage_roles, team_roles, title_of
+from app.teams.roles import (
+    Door,
+    chat_teams,
+    find_agent_role,
+    stage_roles,
+    team_roles,
+    title_of,
+)
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+# Till 0.1.14 the Orchestrator ran a recipe's row itself in a chat of one team (or its team's lead
+# off). The suite's older recipe tests still script that way: `tests/conftest` turns this on for
+# them. T1b (`k-tarif-test`) moves them to the lead and removes it, with the Orchestrator's arms.
+ORCHESTRATOR_RUNS_ROW = False
+
+LEADS_RUN = (
+    "this chat's teams are run by their leads ({leads}): open only those the user's "
+    f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
+    "teams' roles; a message none of them is for, answer yourself; where two teams' "
+    "work meets (one file, API or contract), say so in both leads' tasks: a team's "
+    "coordinator writes the contract into the shared folder (contracts/) and asks the "
+    "other team for its part with request_work"
+)
+# What the Orchestrator is told of a chat of one team whose recipe its lead runs (`_door`).
+LEAD_RUNS_RECIPE = (
+    "the {team} team works by its {recipe} recipe: open {lead} with the user's message and your "
+    "brief; it runs the recipe's steps and reports at its end - do not open the steps' roles "
+    "yourself"
+)
+# ... and opening a step's role itself all the same (`_to_its_lead`).
+STEP_TO_LEAD = (
+    "{role} is not yours to open: the {team} team's {recipe} recipe is run by its lead - open "
+    "{lead} with spawn_agent, with the user's message and your brief, and it opens the steps' roles"
+)
+# A row whose team has no lead (none is made but with the team) is run by nobody (`_start_runs`).
+NO_LEAD = "the {team} team has no lead: open it on the Agents page"
 
 
 class ChatRowsMixin:
@@ -178,7 +213,10 @@ class ChatRowsMixin:
     def _own_rows(
         self: "AgentRunner", session, cid: str
     ) -> list[tuple[ConversationTeam, Team, Role | None]]:
-        """`_rows` of the chat's own teams."""
+        """`_rows` of the chat's own teams. A row with a recipe of its own (or its team's default)
+        is run by its team's lead, one team in the chat too and its lead switched off (`lead_on` is
+        for a team with No recipe) - not a step of candidates a turn put on it (`taken_by`): who
+        runs a row does not change mid-turn."""
         conversation = session.get_one(Conversation, cid)
         if conversation.teams_mode == "none":
             return []
@@ -186,9 +224,55 @@ class ChatRowsMixin:
         found = []
         for row in conversation.teams:
             team = session.get_one(Team, row.team_id)
-            lead = session.get(Role, team.lead_role_id or "") if several and team.lead_on else None
-            found.append((row, team, lead))
+            led = (several and team.lead_on) or (
+                not (ORCHESTRATOR_RUNS_ROW or row.no_recipe)
+                and bool(row.recipe_id or team.default_recipe_id)
+            )
+            found.append((row, team, session.get(Role, team.lead_role_id or "") if led else None))
         return found
+
+    def _door(self: "AgentRunner", session, ctx: Ctx) -> Door:
+        """`chat_teams`, narrowed where this agent runs a recipe: to its step's roles (a row
+        not started in this turn, to its first step's); for the Orchestrator, to the teams' leads
+        where a lead runs a row - beside another team (`LEADS_RUN`), or running its one team's
+        recipe (`LEAD_RUNS_RECIPE`). A row with no recipe adds its team's roles; one ended adds
+        none."""
+        door = chat_teams(session, session.get_one(Conversation, ctx.cid))
+        rows = self._rows(session, ctx.cid)
+        leads = [lead.name for _r, _t, lead in rows if lead] if ctx.depth == 0 else []
+        allowed, said = {lead.casefold() for lead in leads}, []
+        narrowed = bool(leads)
+        for row, team in self._runs(session, ctx):
+            state = self._live_state(row, ctx.run_id)
+            if state is None:
+                found = self._recipe_of(session, row, team)
+                # shortcut: a row with no recipe (nor a team default) keeps its team's roles,
+                # in no order KOLONİ holds; hold them to its stages' order if that is missed.
+                if found is None:
+                    allowed |= {name.casefold() for name in team_roles(session, team)}
+                    continue
+                state = recipe_run.begin(
+                    found[1], ctx.run_id, found[0], self._slots_of(session, team, ctx.root, ctx.cid)
+                )
+            elif state["status"] in (recipe_run.IN, recipe_run.DONE):
+                # Its recipe has ended in this turn - a small follow-up (seen live: a finding
+                # it left) is opened outside it, by the chat's teams as without one.
+                # shortcut: a Take in that left something out ends "stopped" and stays shut;
+                # lift that too if a follow-up is wanted there.
+                continue
+            narrowed = True
+            allowed |= recipe_run.allowed(state)
+            said.append(self._where(team.name, state, _cli(ctx)))
+        if len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
+            found = self._recipe_of(session, rows[0][0], rows[0][1])
+            said.append(
+                LEAD_RUNS_RECIPE.format(
+                    team=rows[0][1].name, recipe=found[0] if found else "own", lead=leads[0]
+                )
+            )
+        elif leads:
+            said.append(LEADS_RUN.format(leads=", ".join(leads)))
+        return door._replace(step=(frozenset(allowed), "; ".join(said))) if narrowed else door
 
     def _a_lead(self: "AgentRunner", session, cid: str, name: str) -> bool:
         """Whether `name` is a team's lead of the chat, by its role or its title."""
