@@ -16,13 +16,6 @@ from tests.test_spawn import begin, call, opens, spawn, step
 pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="T1b: under its team's lead the user's choice narrows no step - `_chosen` reads only "
-    "the cards of the step's runner (app/agent/spawn_mixin.py:648, Question.agent_id), and a "
-    "lead running its recipe may not ask the user (B-202); the Orchestrator's card, asked before "
-    "it opens the lead, is not its",
-)
 def test_the_users_choice_on_a_card_of_some_of_an_all_at_once_steps_roles_opens_only_those(
     make_client, wait_run, project_dir
 ):
@@ -72,9 +65,6 @@ def test_the_users_choice_on_a_card_of_some_of_an_all_at_once_steps_roles_opens_
     assert "Left out by the user's choice: Security review, UI review." in told
 
 
-# (Not moved, as the loop round below: under its lead the user's choice narrows no step - the xfail
-# above - so this would hold whatever the product did; part 2 moves it with the gap's fix.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_a_choice_that_names_a_role_not_opened_leaves_the_step_as_drawn(
     make_client, wait_run, project_dir
 ):
@@ -93,9 +83,9 @@ def test_a_choice_that_names_a_role_not_opened_leaves_the_step_as_drawn(
                         "q1",
                     )
                 ),
-                spawn("Reviewer", "review cart.py", "r1"),
-                text("reviewed"),
+                *opens(LEAD),
             ],
+            LEAD: [spawn("Reviewer", "review cart.py", "r1"), text("reviewed")],
             "Reviewer": [text(NONE)],
             "Security reviewer": [text(NONE)],
             "UI designer": [text(NONE)],
@@ -112,7 +102,7 @@ def test_a_choice_that_names_a_role_not_opened_leaves_the_step_as_drawn(
     )
     answer(client, asked(until(client, cid, asked)), "Without the UI designer")
     snap = wait_run(client, cid, run_id)
-    assert sorted(a["role_name"] for a in snap["agents"] if a["depth"] == 1) == [
+    assert sorted(a["role_name"] for a in snap["agents"] if a["depth"] == 2) == [
         "Reviewer",
         "Security reviewer",
         "UI designer",
@@ -154,18 +144,15 @@ EVERY_REVIEW = {
 }
 
 
-# (Not moved, as the loop round below: under its lead the user's choice narrows no step - the xfail
-# above - so this would hold whatever the product did; part 2 moves it with the gap's fix.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_a_later_all_three_undoes_an_earlier_only_the_reviewer(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
             "Lead": [
                 choose("q1"),
                 choose("q2"),
-                spawn("Reviewer", "review cart.py", "r1"),
-                text("reviewed"),
+                *opens(LEAD),
             ],
+            LEAD: [spawn("Reviewer", "review cart.py", "r1"), text("reviewed")],
             **EVERY_REVIEW,
         }
     )
@@ -176,12 +163,9 @@ def test_a_later_all_three_undoes_an_earlier_only_the_reviewer(make_client, wait
         asked(until(client, cid, lambda s: asked(s) and asked(s)["id"] != "q1" and asked(s))),
         "All three",
     )
-    assert reviewers(wait_run(client, cid, run_id), 1) == ALL_THREE
+    assert reviewers(wait_run(client, cid, run_id)) == ALL_THREE
 
 
-# (Not moved, as the loop round below: under its lead the user's choice narrows no step - the xfail
-# above - so this would hold whatever the product did; part 2 moves it with the gap's fix.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_an_answer_the_lead_gave_for_the_user_does_not_narrow(make_client, wait_run, project_dir):
     from app.db.models import Question
     from tests.conftest import Gate
@@ -191,9 +175,9 @@ def test_an_answer_the_lead_gave_for_the_user_does_not_narrow(make_client, wait_
         {
             "Lead": [
                 choose(),
-                held.step(spawn("Reviewer", "review cart.py", "r1")),
-                text("reviewed"),
+                *opens(LEAD),
             ],
+            LEAD: [held.step(spawn("Reviewer", "review cart.py", "r1")), text("reviewed")],
             **EVERY_REVIEW,
         }
     )
@@ -206,7 +190,7 @@ def test_an_answer_the_lead_gave_for_the_user_does_not_narrow(make_client, wait_
         session.get_one(Question, card["id"]).lead_why = "The user is away."
         session.commit()
     held.release()
-    assert reviewers(wait_run(client, cid, run_id), 1) == ALL_THREE
+    assert reviewers(wait_run(client, cid, run_id)) == ALL_THREE
 
 
 def build_and_review(client):
@@ -240,9 +224,6 @@ def build_and_review(client):
     )
 
 
-# (Not moved, as the loop round below: under its lead the user's choice narrows no step - the xfail
-# above - so this would hold whatever the product did; part 2 moves it with the gap's fix.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_a_card_answered_before_the_step_was_come_to_does_not_narrow_it(
     make_client, wait_run, project_dir
 ):
@@ -250,6 +231,9 @@ def test_a_card_answered_before_the_step_was_come_to_does_not_narrow_it(
         {
             "Lead": [
                 choose(options=["Only with the Reviewer", "Both"]),
+                *opens(LEAD),
+            ],
+            LEAD: [
                 spawn("Coder", "build it", "c1"),
                 spawn("Reviewer", "review it", "r1"),
                 text("done"),
@@ -268,9 +252,9 @@ def test_a_card_answered_before_the_step_was_come_to_does_not_narrow_it(
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": build_and_review(client)["id"]}],
     )
-    # (Asked while the build was the step: not a choice for the reviews.)
+    # (Asked before the lead was opened, for the build, its first step: not a choice for the reviews.)
     answer(client, asked(until(client, cid, asked)), "Only with the Reviewer")
-    assert reviewers(wait_run(client, cid, run_id), 1) == ["Coder", "Reviewer", "Security reviewer"]
+    assert reviewers(wait_run(client, cid, run_id)) == ["Coder", "Reviewer", "Security reviewer"]
 
 
 # (Not moved: a card mid-recipe has no way under the lead - a lead running its recipe asks the user
