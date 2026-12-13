@@ -163,7 +163,9 @@ def test_a_session_lead_answer_ends_and_its_report_wakes_a_fresh_session(
     snap = settled(client, cid, 30)
     woken = woken_one(client, cid, 30)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
-    assert snap["messages"][-1]["content"] == "A is in.", snap["messages"][-1]
+    # (the woken answer's line: the report's own message may share its moment, so no order)
+    said = [m["content"] for m in snap["messages"] if m["run_id"] == woken.id]
+    assert "A is in." in said, snap["messages"][-3:]
     # A new session of the CLI, nothing of it kept in the user's own home: never resumed.
     argv = session_app.record()["argv"]
     assert "--no-session-persistence" in argv and "--resume" not in argv, argv
