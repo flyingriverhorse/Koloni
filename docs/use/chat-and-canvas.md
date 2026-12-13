@@ -126,7 +126,7 @@ unread and how many things wait for you.
   **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its turn one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
   options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the turn.
-- **A finished agent's work** waits on its card in the chat, under the answer that opened it, and in
+- **A finished agent's work** waits on its card in the chat, and as a **Take in** row in
   [Ready for you](ready.md): **Merge koloni/coder-3f2a91 into main?** with the files it changed, each with
   its diff, and "Coder made these on branch koloni/coder-3f2a91, in a worktree of its own, where KOLONİ
   committed them." **Merge** brings what the branch holds then into your branch as one commit by KOLONİ

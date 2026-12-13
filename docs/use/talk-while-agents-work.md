@@ -62,10 +62,10 @@ word does, while it waits for its agents.
 
 ### A question waits for you
 
-A question an agent asks you - its question card, a folder it asks for, a secret, the card
-of a file or folder it reads outside the project, or the card of a page it reads or a search it makes -
-waits however long you take, also where its CLI ends its turn or gives up on the call first (Codex did,
-minutes after asking). The work waits with it: until you answer, the agent that asked only reads - files,
+A question an agent asks you - its question card, a folder it asks for, a secret, or the card
+of a file or folder it reads outside the project - waits however
+long you take, also where its CLI ends its turn or gives up on the call first (Codex did, minutes
+after asking). The work waits with it: until you answer, the agent that asked only reads - files,
 notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
 runs no command or check, opens no other agent, asks no model, starts no next step of its recipe
 and asks nothing more - and is not started again; then it is started again with your answer and
@@ -73,6 +73,11 @@ goes on. Only **Stop**, the agent's own work ending (its turn failed, say) or a 
 closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
 was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
 question as your yes.
+
+The card of a page an agent reads or a search it makes waits for you the same way: where the agent's CLI
+gives up on the call meanwhile, the card stays, the agent is told to wait for your answer, and once you
+give it the read is made and its result reaches the agent
+([Reading a page](../tools/built-in.md#reading-a-page)).
 
 ### What came of a word sent into a CLI's turn
 
@@ -201,8 +206,8 @@ Claude Code session does:
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
-- What still waits for its agents: a recipe's steps, a plan turn, whose candidates (with `/candidates`)
-  are waited for in its answer - not the work of the plan you approve, **Fix it** on work held in its copy, an agy
+- What still waits for its agents: a recipe's steps, a plan turn (its candidates, with `/candidates`,
+  are waited for in its answer; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
   Orchestrator there reads its agents' reports once all of them are back.
 
