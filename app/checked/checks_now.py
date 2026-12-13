@@ -16,10 +16,6 @@ NOTHING_TO_CHECK = (
     "KOLONİ found nothing of this turn to check: no change of it is in the project, or its "
     "checks are off (After a change)."
 )
-CAPPED_ASKED = (
-    "KOLONİ ran its checks {n} times this turn, the most it runs on asking: this is the last "
-    "result."
-)
 SENT_BACK = "What KOLONİ would send back at the end of the turn:"
 # ...at a plain chat answer, where its end sends nothing back (S2): what failed, as data.
 FAILED = "What failed (data):"
@@ -50,19 +46,18 @@ def verdict(
     *,
     review: str | None,
     gone_tests: list[str],
-    loosened: list[str],
     halted: str | None,
 ) -> str:
     """What a pass of the checks says.
     Red: it would send the work back (`said`), a row failed (also one that failed before this turn),
-    the Reviewer holds, or a test was deleted or loosened. Green: none of that, a test command
+    the Reviewer holds, or a test was deleted. Green: none of that, a test command
     passed, no row that `tests_row` made for a command not the user's own (`own` False) passed
     without a count of tests that ran read from its output (`test_found.ran_some`: its exit code
     alone is not enough), no row is not run, still running or timed out, and the rounds were not
     halted. Anything else is not complete: only documents changed, no test command, such an
     uncounted pass, a run that did not end or could not start."""
     states = {one["state"] for one in rows}
-    if said is not None or "failed" in states or review == "HOLD" or gone_tests or loosened:
+    if said is not None or "failed" in states or review == "HOLD" or gone_tests:
         return RED
     passed = [one for one in rows if one["kind"] == "tests" and one["state"] == "passed"]
     # (only `tests_row`'s "not the user's own" bars: a row that says nothing of it reads as before)

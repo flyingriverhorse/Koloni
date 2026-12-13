@@ -81,8 +81,6 @@ function blockingMerge(verdict: string, said: string | null) {
       why: null,
       sent: null,
       fixers: [],
-      diagnosis: null,
-      tier: null,
     },
   ]
   return convState({

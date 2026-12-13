@@ -756,7 +756,7 @@ class LoopMixin:
             if status != "completed" or (
                 answered and (self._gate_ran(ctx.run_id) or self._recipe_at_work(ctx))
             ):
-                await self._stronger_at_end(ctx, status)  # (as at the gate's end)
+                await self._hold_at_end(ctx, status)  # (as at the gate's end)
                 return status, error
             # (and KOLONİ's end check, `_proof_left`)
             left = await (self._proof_left(ctx) if answered else self._end_left(ctx))

@@ -917,7 +917,7 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
     // Settings › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
-    // rounds, Then a stronger model (Check by kind of work is under its More, below; Named by the Orchestrator is the
+    // rounds (Check by kind of work is under its More, below; Named by the Orchestrator is the
     // Project page's since 0.1.11).
     const settings = await appSettings(page, 'When the work is done')
     await expect(settings.getByLabel('After a change')).toBeVisible()
@@ -982,7 +982,6 @@ test.describe('proven finish (0.1.6)', () => {
     test.setTimeout(120_000)
     const had = (await (await page.request.get('/api/settings')).json()) as {
       fix_rounds: number | null
-      stronger_model: boolean
     }
     try {
       // (3 tests until kanit.py is written, then 2: the k-kanit turn's drop.)
@@ -991,8 +990,8 @@ test.describe('proven finish (0.1.6)', () => {
         "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
       )
       await openFreshConversation(page)
-      // (after the fresh chat, which puts the app's settings back: one fix round, no stronger model)
-      await setProject(page, { fix_rounds: 1, stronger_model: false })
+      // (after the fresh chat, which puts the app's settings back: one fix round)
+      await setProject(page, { fix_rounds: 1 })
       await checksOn(page, 'python count_tests.py')
       await level(page, 'auto_edit')
       await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
@@ -1006,7 +1005,7 @@ test.describe('proven finish (0.1.6)', () => {
       await expect(checked).toContainText('Still fewer tests, or more skipped, after 1 fix round')
       await picture(checked, 'checked-keep-count')
     } finally {
-      await setProject(page, { fix_rounds: had.fix_rounds, stronger_model: had.stronger_model })
+      await setProject(page, { fix_rounds: had.fix_rounds })
     }
   })
 

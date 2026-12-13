@@ -111,7 +111,7 @@ starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`; green mean
 checks passed, nothing more. Say "if the tests pass, commit it" and the Orchestrator commits only on
 green. A red answer says which tests failed, where and on what assertion (pytest, Playwright), and
 when the failure looks like the environment rather than the code. It is no fix round; in a turn
-that keeps KOLONİ's end check (a recipe's, an approved plan's work) the end still runs its own
+that keeps KOLONİ's end check (a recipe's) the end still runs its own
 checks and its review. See
 [Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":

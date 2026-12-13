@@ -143,7 +143,7 @@ The card does not ask:
 - at any level - Auto-edit and Ask too - when KOLONİ's checks left it failing or a Reviewer still
   holds it after the fix rounds: the work stays in its copy, and the turn's **Checked** section
   says "Not taken in" with **Take in anyway** (no look first) and **Fix it** (its turn checks and
-  looks at the whole kept work again) ([docs](checked.md#a-stronger-model)). Held because fewer
+  looks at the whole kept work again) ([docs](checked.md#after-the-rounds)). Held because fewer
   tests ran than at the last green run, **Take in anyway** also keeps the new count, and says so
   beforehand ("… and keeps 47 as the count of tests") - no answer of an agent's does
   ([The last green state](checked.md#the-last-green-state)).

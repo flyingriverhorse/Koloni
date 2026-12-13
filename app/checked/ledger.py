@@ -37,22 +37,11 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# Why a stronger model's rounds were no pass - a test changed without leave, the Reviewer held or
-# did not read the test change, the tests gave no verdict, they still fail, a round undid the
-# request - and "kinds": a kind's check still fails; "left_alone": the user asked that the tests be
-# left alone (no round ran). A Checked row's code (`proof.Row`): Fix it's words go by it.
-Reason = Literal[
-    "touched",
-    "held",
-    "unread",
-    "no_verdict",
-    "still",
-    "on_hold",
-    "removed",
-    "kinds",
-    "undone",
-    "left_alone",
-]
+# A Checked row's code (`proof.Row`): Fix it's words go by it. "on_hold": a look still holds the
+# work; "removed": fewer tests ran, or more were skipped; "kinds": a kind's check still fails;
+# "undone": a fix round undid the request; "left_alone": the user asked that the tests be left
+# alone (no round ran). (The fix ladder's codes went with it in 0.1.14: an old row's reads as none.)
+Reason = Literal["on_hold", "removed", "kinds", "undone", "left_alone"]
 # A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn, or of
 # agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
 # call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what

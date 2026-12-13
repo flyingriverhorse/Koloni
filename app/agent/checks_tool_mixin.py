@@ -95,8 +95,8 @@ class ChecksToolMixin(StatusToolMixin):
 
     def _answer_end_free(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the Orchestrator's answer ends with nothing run by KOLONİ: a plain chat answer -
-        the user's message from the page and the answers its work wakes (`_take_in_here`: not a
-        recipe's copy, a To-do task's, a story's, a plan's or held Fix it's)."""
+        the user's message from the page, an approved plan's work, and the answers its work wakes
+        (`_take_in_here`: not a recipe's copy, a To-do task's, a story's or held Fix it's)."""
         # (S2, the owner, 12 Dec 2026: "each piece of work runs its own tests, the main test runs
         # last, as we do here". Off where take_in is off - the suite's older modules pin 0.1.13's
         # way in, `tests/conftest.TAKE_IN_ON`: the end check there as before.)
@@ -222,18 +222,11 @@ class ChecksToolMixin(StatusToolMixin):
                 self._proofs.pop(ctx.run_id, None)
 
     async def _checks_asked(self: "AgentRunner", ctx: Ctx, held: Proof) -> str:
-        """`_run_checks` while its call holds the turn's checks: a pass each call, at most Fix
-        rounds + 1 a turn - past them, not complete (nothing run says the work is checked). A
-        pass counts as it starts: one stopped half way (a CLI that gave up on the call) was paid
-        for all the same, but a call where nothing was due runs no pass, is not counted, and
-        answers not complete (`checks_now.NOTHING_TO_CHECK`)."""
-        if held.asked_runs > held.most:
-            capped = checks_now.CAPPED_ASKED.format(n=held.asked_runs)
-            return checks_now.answer(checks_now.NOT_COMPLETE, [], None, None, capped)
-        held.asked_runs += 1
+        """`_run_checks` while its call holds the turn's checks: a pass each call (one test run
+        at a time: the slots, `SlotsMixin`); a call where nothing was due runs no pass and answers
+        not complete (`checks_now.NOTHING_TO_CHECK`)."""
         ran, said = await self._proof_pass(ctx, True)
         if ran is None:  # (nothing was due: no pass)
-            held.asked_runs -= 1
             return checks_now.answer(
                 checks_now.NOT_COMPLETE, [], None, None, checks_now.NOTHING_TO_CHECK
             )
@@ -255,10 +248,9 @@ class ChecksToolMixin(StatusToolMixin):
             said,
             review=None,  # (S4: run_checks has no review)
             gone_tests=gone,
-            loosened=held.loosened,
             halted=held.halted,
         )
-        held.answered = (verdict, list(rows), len(gone), len(held.loosened), held.look)
+        held.answered = (verdict, list(rows), len(gone), held.look)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)

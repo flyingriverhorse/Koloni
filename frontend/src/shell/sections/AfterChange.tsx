@@ -3,7 +3,7 @@ import type { AppSettings, Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { afterChangeSaid } from './afterChangeWords'
 import { FoundTests } from './FoundTests'
-import { fromOf, Marked, Row, useField } from './part'
+import { fromOf, Row, useField } from './part'
 import { USUAL } from './usual'
 
 /** Kanıtlı bitiş: what KOLONİ checks after a turn that changed code, in every project (0.1.11). */
@@ -19,12 +19,9 @@ export const AFTER_CHANGE_WHY =
 /** The Fix rounds one may choose (k-canli-016: up to 10, the user's). */
 export const FIX_ROUNDS = Array.from({ length: 10 }, (_, n) => n + 1)
 export const FIX_ROUNDS_NOTE =
-  'How often a turn’s failing tests or the Reviewer’s blocking findings go back to the Orchestrator: until it passes (the default) - while each round makes progress, at most 20 times and within the turn’s token limit -, or 1 to 10 times; then you decide (Fix it).'
+  'For a recipe’s turn - a chat you start and an approved plan’s work run none: how often its failing tests or the Reviewer’s blocking findings go back to the Orchestrator: until it passes (the default) - while each round makes progress, at most 20 times and within the turn’s token limit -, or 1 to 10 times; then you decide (Fix it).'
 /** k-canli-016 (the user's): the choice that goes on while each round makes progress - the project's null. */
 export const UNTIL = 'Until it passes'
-/** S11 (decisions 18, 19): the rounds spent and a test still failing, the next stronger tier tries; off, the work waits. */
-export const STRONGER_NOTE =
-  'The rounds spent with a test still failing, the next stronger tier on the Models page tries (it says what is wrong first; its model’s use is said). Failing work is never taken in: you decide. A Reviewer’s hold after the rounds waits for you (Fix it).'
 /** 0162: 89m's switch turned off is Nothing - said, never silently. */
 export const FROM_OFF =
   'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change.'
@@ -70,12 +67,9 @@ export function useAfterChange(settings: AppSettings, project: Project | null) {
   // (null: until it passes - the default)
   const rounds = settings.fix_rounds ?? null
   const [fix, setFix] = useField<number | null>(rounds)
-  const strongerSaved = settings.stronger_model
-  const [stronger, setStronger] = useField(strongerSaved)
   const patch = {
     ...(after !== saved && { after_change: after }),
     ...(fix !== rounds && { fix_rounds: fix ?? ('until' as const) }),
-    ...(stronger !== strongerSaved && { stronger_model: stronger }),
   }
   const view = (
     <>
@@ -87,7 +81,7 @@ export function useAfterChange(settings: AppSettings, project: Project | null) {
         from={fromOf(after, saved, USUAL.after_change)}
         warn={
           <span id="after-change-note" className="choice-note">
-            {afterChangeSaid({ ...project, ...settings }, after, fix, stronger)}
+            {afterChangeSaid({ ...project, ...settings }, after, fix)}
             {settings.after_change_from_off && after === 'nothing' && (
               <span data-testid="after-change-from-off"> {FROM_OFF}</span>
             )}
@@ -109,21 +103,12 @@ export function useAfterChange(settings: AppSettings, project: Project | null) {
         </select>
       </Row>
       {fixRoundsRow(fix, setFix, rounds)}
-      <Marked from={fromOf(stronger, strongerSaved, USUAL.stronger_model)}>
-        <label className="choice">
-          <input type="checkbox" checked={stronger} onChange={e => setStronger(e.target.checked)} />
-          <span>
-            Then a stronger model
-            <span className="choice-note">{STRONGER_NOTE}</span>
-          </span>
-        </label>
-      </Marked>
     </>
   )
   return {
     patch,
     view,
-    now: { after_change: after, fix_rounds: fix, stronger_model: stronger },
+    now: { after_change: after, fix_rounds: fix },
   }
 }
 

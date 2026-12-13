@@ -52,8 +52,8 @@ class AppSettings(Base):
     # findings, one count a turn - 1 to 10; None (the default): until it passes, while each round
     # makes progress (`proof.UNTIL_CEILING`).
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # Then a stronger model - the fix rounds spent with a test still failing, the next
-    # stronger tier tries; off: the work waits after the first model's rounds.
+    # Then a stronger model (the fix ladder, gone in 0.1.14): kept for old databases, never read -
+    # no migration; the field left the API.
     stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether what was taken from a sub-agent is offered to the user for a commit of those files,
     # where the project folder is the top of a git repository.

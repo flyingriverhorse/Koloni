@@ -9,7 +9,6 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.review_mixin import STOPPED_LOOK, ReviewMixin
-from app.agent.stronger_mixin import StrongerMixin
 
 CTX = SimpleNamespace(agent_id="lead", run_id="r", cid="c")
 
@@ -22,7 +21,6 @@ class Runner:
         self.started = asyncio.Event()
         self._looks: dict[str, set] = {}
         self._read_only_calls: set[str] = set()
-        self._joins_copy: set[str] = set()
         self._proofs: dict = {}
         self.stopped: list[str] = []
 
@@ -49,7 +47,6 @@ class Runner:
 
 LOOKS = {
     "review": lambda runner: ReviewMixin._review_look(runner, CTX, "Reviewer", "look"),
-    "stronger": lambda runner: StrongerMixin._koloni_agent(runner, CTX, "fix", {}),
 }
 
 
