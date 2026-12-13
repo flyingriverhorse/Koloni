@@ -168,10 +168,11 @@ Claude Code session does:
   **Native** and signed in for KOLONİ alone (the provider's own sign-in folder) go on in the same session
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
-  without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's own
-  tools other than reading the project and opening its sub-agents are not run - its web tools and your own
-  MCP servers' tools (with **Use my own Claude Code setup**: a pull request, a chat post) among them: the CLI
-  is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). That holds for
+  without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
+  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are not run:
+  the CLI is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). Its
+  built-in tools - its web fetch and web search among them - go as in an answer you typed for, at the
+  chat's level: run at Full auto, a card below it. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
   at Full auto they run. agy does not wake yet: an agy Orchestrator

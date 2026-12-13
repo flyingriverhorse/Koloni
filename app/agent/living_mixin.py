@@ -430,8 +430,9 @@ class LivingMixin:
 
     def _waits_you(self: "AgentRunner", ctx: Ctx) -> Callable[[str], Awaitable[str]] | None:
         """In a woken answer's own step (the Orchestrator's, nobody typed for it), what a card of a
-        command - a push, a pull request, a line its level asks about, a CLI's own call - does in
-        place of being waited on: closed on record at once, not run ("refused", its words in its
+        command - a push, a pull request, a line its level asks about, a tool of the user's own MCP
+        servers on a native Claude Code (`_approve`; the CLI's built-in tools are not held) - does
+        in place of being waited on: closed on record at once, not run ("refused", its words in its
         output), and the model told it waits for the user (`WAITS_YOU`) - so it goes on, and the
         next report still wakes an answer. None anywhere else: the card is the user's, waited on.
         shortcut: not run later by a Run of the user's - its row in Decided for you is a record
