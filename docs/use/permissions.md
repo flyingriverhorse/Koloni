@@ -1068,9 +1068,11 @@ is pasted or not typed by you on this page, an address git resolves that changed
 and the push, a push whose commits touch a file named as a secret - add, change or delete it - (`.env`,
 `id_rsa`, a `.pem` - the names the git tool's push refuses, looked for against what the remote says it
 holds just before it sends; the card names the file, never what is in it, and says why where what the
-push sends cannot be read), and anything KOLONİ cannot read to facts. Every other push card names such
-files too, as this repository's record of the remote shows them. A script that pushes (`sh
-deploy.sh`) is not read as a push: Full auto's judge decides it as any other command, or it is a card.
+push sends cannot be read), and anything KOLONİ cannot read to facts. The card of a line KOLONİ reads as
+a plain push of a branch, run at the project's top, names such files too, as this repository's record
+of the remote shows them; elsewhere - a push line it does not read as one (`HEAD:x`, a chained line,
+`--no-verify`), a push in a sub-folder or in an agent's copy not made yet, a script that pushes (`sh
+deploy.sh`) - the card is as before: look at what it sends yourself.
 
 **What this does not guard against, as your own Claude Code session does not** (since 0.1.14, the owner's
 "simpler"): a push on your word runs with the repository's hooks, as your click on a card always did -

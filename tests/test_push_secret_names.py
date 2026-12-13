@@ -13,14 +13,19 @@ from app import git as app_git
 from app.agent.git_tool_mixin import FETCH_FIRST
 from app.agent.risk_judge_mixin import _named_in
 from tests.fakes import Script
+from tests.keyed import OWN
 from tests.test_agent_commands import cmd
+from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_full_auto_harm import why_asked
 from tests.test_full_auto_judge import go, said
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_git_tool import acts, origin, told  # noqa: F401  (a fixture)
 from tests.test_git_view import run
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_native_agent import start as start_native
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
     card,
@@ -222,3 +227,33 @@ def test_the_git_tool_s_push_finds_a_root_commit_s_secret(make_client, wait_run,
     wait_run(client, cid, run_id)
     assert "bring in a secret by its name (.env)" in told(model, 1)
     assert "fresh" not in run(origin, "branch", "--list")
+
+
+@pytest.mark.parametrize("dirty", ["named", "checked out"])
+def test_a_push_card_s_note_is_of_the_branch_the_line_names(measured, wait_run, pushed, dirty):  # noqa: F811
+    # (`git push origin <branch>` sends that branch, whatever HEAD is on: the note reads it)
+    git(pushed, "switch", "-q", "-c", "clean", "main")
+    git(pushed, "switch", "-q", BRANCH)
+    env_commit(pushed)
+    named = BRANCH if dirty == "named" else "clean"
+    git(pushed, "switch", "-q", "clean" if dirty == "named" else BRANCH)
+    client, _lead, _judged, executor = measured(
+        [cmd(f"git push origin {named}"), text("x")], [], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.", mode="auto_edit")
+    shown = a_card(client, cid, run_id, wait_run) or ""
+    assert ("(.env)" in shown) is (dirty == "named"), shown
+    assert executor.started == [] and not origin_holds_env(pushed)
+
+
+def test_a_cli_s_own_push_card_says_what_it_brings_in_by_name(native_app, wait_run, pushed):  # noqa: F811
+    env_commit(pushed)
+    client, provider, _ = native_app([{"run": "git push", "output": "ok\n"}, {"say": "x"}])
+    cid, run_id = start_native(client, pushed, provider, "auto_edit")
+    snap = wait_status(client, cid, "waiting_approval")
+    (asked,) = snap["commands"]
+    shown = why_asked(snap, asked) or ""
+    assert "as this repository's record of origin has it, " + SAID in shown, shown
+    client.post(f"/api/commands/{asked['id']}/reject", headers=OWN)
+    wait_run(client, cid, run_id)
+    assert not origin_holds_env(pushed)

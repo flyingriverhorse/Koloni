@@ -236,10 +236,13 @@ messages.
   secret's value it knows: where the commits it sends touch such a file (add, change or delete it,
   also one the remote already holds), the push is your card, naming the file - also where the remote
   holds commits not fetched here (fetch first, it says, and the names as read now); where what it
-  sends cannot be read, the card says why instead. Any other card of a push says, from this
-  repository's own record of the remote, which such files its commits bring in: your **Run** would
-  send them. A script that pushes (`sh deploy.sh`) is not read as a push: it is Full auto's judge's
-  to decide, like any other command, or its card's.
+  sends cannot be read, the card says why instead. The card of a line KOLONİ reads as a plain push
+  (of the branch checked out or the one it names, run at the project's top - by an agent of
+  KOLONİ's or a CLI's own shell) also says, from this repository's own record of the remote, which
+  such files its commits bring in: your **Run** would send them. Elsewhere - a push line it does not
+  read as one (`HEAD:x`, a chained line, `--no-verify`), a push in a sub-folder or in an agent's copy
+  not made yet, a script that pushes (`sh deploy.sh`) - the card is as before: look at what it sends
+  yourself.
 - KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
   the file on your local branch (with the agent's commits, also one that added and then removed it),
   and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.

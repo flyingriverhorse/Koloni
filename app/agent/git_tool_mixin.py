@@ -44,7 +44,7 @@ from app.shell import git_looks
 from app.shell.command_runner import refused_by_rule, rejected
 from app.shell.commands import held_back, web_off_reason
 from app.todo import stories
-from app.toolbox.tools import PlannedCommand, ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import is_secret
 from app.workspace.project_view import standing as standing_files
 
@@ -244,7 +244,9 @@ def push_named(root: Path, command: str, why: str, judged: dict | None) -> str:
     read = push_judge.read(command)
     if read is None or read.delete or push_judge.pinned(judged) is not None:
         return why
-    tip = f"refs/tags/{read.tag}" if read.tag else "HEAD"
+    # (what the line sends: its tag, the branch it names - whatever HEAD is on -, else HEAD)
+    named = f"refs/heads/{read.word}" if read.word not in ("", "HEAD") else "HEAD"
+    tip = f"refs/tags/{read.tag}" if read.tag else named
     try:
         found = _secret_in_push(root, {"remote": read.remote, "to": "", "publish": True}, None, tip)
     except git.Refused:
@@ -253,7 +255,7 @@ def push_named(root: Path, command: str, why: str, judged: dict | None) -> str:
     if not found or said in why:
         return why
     line = f"as this repository's record of {read.remote} has it, {said}"
-    return f"{why}; {line}" if why else line
+    return f"{why.rstrip('.')}; {line}" if why else line
 
 
 FETCH_FIRST = (
@@ -811,19 +813,21 @@ class GitToolMixin:
             words.append(f"--body=({len(body)} characters, not shown here)")
         return _line(*words), False, open_it
 
-    async def _card_why(
+    async def _why_on(
         self: "AgentRunner",
         ctx: Ctx,
         call_id: str,
-        planned: PlannedCommand,
+        command: str,
+        cwd: str | None,
         place: Path | None,
         why: str,
         judged: dict | None,
     ) -> None:
         """A command's card's why on its call (`why`: why it is asked at every level), and a push's
-        secrets by their names where it runs at the project's top (`push_named`)."""
-        if place and planned.cwd_rel in ("", ".") and push_judge.read(planned.command):
-            why = await asyncio.to_thread(push_named, place, planned.command, why, judged)
+        secrets by their names where it runs at the project's top (`push_named`) - `cwd`: where
+        `command` runs (None: not known)."""
+        if place and cwd in ("", ".") and push_judge.read(command):
+            why = await asyncio.to_thread(push_named, place, command, why, judged)
         if why:
             self._set_call(ctx.cid, call_id, why_asked=why)
 
