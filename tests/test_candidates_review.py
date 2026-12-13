@@ -587,29 +587,6 @@ def test_a_recipe_with_its_own_review_step_after_has_no_look_inside(
     wait_run(client, cid, run_id, timeout=60)
 
 
-def test_candidates_typed_in_the_chat_get_no_look_inside(
-    make_client, wait_run, project_dir, _this_python_first
-):
-    from tests.test_candidates_chat import chat, sent, ways
-
-    client, _model = make_client(
-        {
-            "Lead": [step(ways(2)), text("tried it two ways"), *FILL],
-            "Coder": [step(write("a.py", FIRST)), text("built"), *FILL],
-            "Coder 2": [step(write("a.py", SECOND, id="w2")), text("built"), *FILL],
-            "Reviewer": [MERGE, *FILL],
-        }
-    )
-    (project_dir / "a.py").write_text(START, encoding="utf-8")
-    cid = chat(client, project_dir)
-    (project_dir / "measure.py").write_text(SCORE, encoding="utf-8")
-    run_id = sent(client, cid, wish={"kind": "candidates", "most": None})
-    snap = wait_run(client, cid, run_id, timeout=120)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == FIRST
-    assert "the Reviewer" not in results(snap) and "Review before the pick" not in str(snap)
-    assert not [one for one in lookers(client) if one[1] in ("Coder", "Coder 2")]
-
-
 def test_the_end_checks_do_not_look_again_at_unchanged_looked_at_work(
     make_client, wait_run, project_dir, monkeypatch, _this_python_first
 ):
@@ -1098,7 +1075,7 @@ def test_candidates_typed_in_the_chat_are_known_by_koloni_s_own_step_not_by_a_na
     from app.agent import candidates_review
     from app.teams import candidates_chat
 
-    wish = candidates_chat.graph_of("Coder", 2, "candidates", 4)
+    wish = candidates_chat.graph_of("Coder", 2)
     run = SimpleNamespace(
         teams=[
             {

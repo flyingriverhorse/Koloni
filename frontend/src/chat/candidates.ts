@@ -2,7 +2,7 @@ import type { ChatTeam, ChatTeamState } from '../api/types'
 
 /** The entry a message's Candidates hold on their turn (`Run.teams`): app/teams/candidates_chat.py CANDIDATES_TEAM. */
 export const CANDIDATES_TEAM = 'koloni-candidates'
-/** The Evolve wish's target, as the server sets it (candidates_chat.EVOLVE_TARGET). */
+/** The Evolve wish's target, as the server sets it (app/agent/chat_candidates.py TARGET). */
 export const EVOLVE_TARGET = 80
 
 export interface CandidatesWish {

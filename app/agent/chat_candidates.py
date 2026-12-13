@@ -32,10 +32,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
 
-TARGET = 80  # (the wish's own target, as a recipe's Evolve step gives one: `candidates_chat`)
-# Till the step's own way goes (with Plan first's), the suite's older tests of the pick still run a
-# wish as a step of its turn: `tests/conftest` turns this off for them.
-ON = True
+TARGET = 80  # (the wish's own target, as a recipe's Evolve step gives one)
 # Refused at send (`app.api.conversations._wish_refused`): each candidate works on a branch.
 NO_GIT = (
     "Candidates need the project to be a git repository (its top folder, a commit, on a branch) "
@@ -198,9 +195,7 @@ def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
     said = runner._wish_told(ctx) if now is None else now
     for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
         if now is None:
-            spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
-                runner, ctx.run_id
-            )
+            spawn["parameters"]["properties"]["ways"] = dict(candidates_plans.WAYS_PLANS)
         spawn["description"] += f"\nNow: {said}." if said else ""
 
 

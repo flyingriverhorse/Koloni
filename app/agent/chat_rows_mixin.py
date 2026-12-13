@@ -523,20 +523,15 @@ class ChatRowsMixin:
             one = candidates_chat.wish_of(session.get(Run, ctx.run_id))
             if one is None or one.get("graph"):
                 return ""
-            settings = app_settings(session)
-            most, rounds = settings.candidates_most, settings.evolve_rounds
+            most = app_settings(session).candidates_most
         n = one["wish"]["most"]
         led = f". {candidates_chat.WISH_LED}" if candidates_chat.is_led(one) else ""
         return (
-            candidates_chat.WISH_TOLD_PLANS if one.get("plans") else candidates_chat.WISH_TOLD
-        ).format(
-            how=candidates_chat.EVOLVE_HOW.format(
-                rounds=rounds, target=candidates_chat.EVOLVE_TARGET
+            candidates_chat.WISH_TOLD_PLANS.format(
+                count=f" = {n}, the user's number" if n else f" = how many, 2 to {most}",
             )
-            if one["wish"]["kind"] == "evolve"
-            else "/candidates",
-            count=f" = {n}, the user's number" if n else f" = how many, 2 to {most}",
-        ) + led
+            + led
+        )
 
     def _to_open(self: "AgentRunner", session, row: ConversationTeam, roles: list[str]) -> str:
         """What `_not_run` says to open of a row no lead runs: one of its team's roles - for the

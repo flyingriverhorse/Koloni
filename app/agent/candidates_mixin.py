@@ -170,14 +170,6 @@ KEPT_CANDIDATES = (
     "own card there - tell them so if they ask; opening its team again asks nothing about them: "
     "its recipe starts again"
 )
-# ... where they were the user's own, asked for in a message (`candidates_chat`) on a team's row.
-KEPT_WISH = (
-    "An earlier turn's candidates the user asked for in a message no pick took in wait for the "
-    "user at Ready for you, each a kept copy of its own: {rows}. Taking one in or discarding it is "
-    "the user's alone, on its own card there - tell them so if they ask; opening its team again "
-    "asks nothing about them and runs none of them again: new candidates are the user's to ask "
-    "for, with /candidates or /evolve"
-)
 
 
 def _moved(made: copies.Copy, seed: dict[str, str | None]) -> list[str]:
@@ -1196,7 +1188,7 @@ class CandidatesMixin:
             task = quoted(str(args.get("task") or ""))
             return kept | {
                 "role": lead.name,
-                "task": candidates_plans.lead_task(self, ctx.run_id).format(
+                "task": candidates_plans.LEAD_TASK.format(
                     n=most, role=role.name, said=said, task=task
                 ),
             }
@@ -1219,9 +1211,7 @@ class CandidatesMixin:
             raise ToolError(candidates_chat.WAYS_BOUNDS.format(most=settings.candidates_most))
         role = self._ways_role(session, ctx, " ".join(str(args.get("role") or "").split()))
         most = min(wanted, settings.candidates_most) if wanted else ways
-        graph = candidates_chat.graph_of(
-            role.name, most, one["wish"]["kind"], settings.evolve_rounds
-        )
+        graph = candidates_chat.graph_of(role.name, most)
         if wrong := [found["msg"] for found in problems(session, graph, self.providers)]:
             raise ToolError(candidates_chat.WAYS_WRONG.format(why="; ".join(wrong)))
         return role, most, graph
@@ -1467,21 +1457,8 @@ class CandidatesMixin:
             )
         ]
         left = [state for state in kept if state not in carded]
-        wish = [state for state in left if self._a_wish_ran(session, state)]
         return "\n\n".join(
             said.format(rows=_rows_told(states))
-            for said, states in (
-                (asked, carded),
-                (KEPT_CANDIDATES, [state for state in left if state not in wish]),
-                (KEPT_WISH, wish),
-            )
+            for said, states in ((asked, carded), (KEPT_CANDIDATES, left))
             if states
         )
-
-    @staticmethod
-    def _a_wish_ran(session, state: dict) -> bool:
-        """Whether a chat row's state is the run of a message's Candidates on it: its turn's
-        entry ran them on that row's team (`candidates_chat.taken_by`)."""
-        one = candidates_chat.wish_of(session.get(Run, state["run_id"]))
-        team = session.get(Team, (one or {}).get("row") or "")
-        return candidates_chat.is_led(one) and team is not None and team.name == state.get("team")

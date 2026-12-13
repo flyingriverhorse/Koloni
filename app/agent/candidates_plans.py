@@ -260,16 +260,6 @@ def in_a_candidate(runner: "AgentRunner", ctx: "Ctx") -> str:
     return IN_A_PLAN if of(runner, ctx.run_id) else IN_A_CANDIDATE + runner._measure_as_is(ctx)
 
 
-def ways_property(runner: "AgentRunner", run_id: str) -> dict:
-    """spawn_agent's `ways` as offered in the turn (`_at_work_offered`)."""
-    return dict(WAYS_PLANS if of(runner, run_id) else candidates_chat.WAYS_PROPERTY)
-
-
-def lead_task(runner: "AgentRunner", run_id: str) -> str:
-    """What a led team's lead that opens the user's candidates is told (`_ways_taken`)."""
-    return LEAD_TASK if of(runner, run_id) else candidates_chat.LEAD_WISH_TASK
-
-
 def beside(runner: "AgentRunner", run_id: str) -> str:
     """What the opener is told of the candidates KOLONİ opened beside its call."""
     from app.agent.candidates_mixin import CANDIDATES_BESIDE  # (it imports this module)

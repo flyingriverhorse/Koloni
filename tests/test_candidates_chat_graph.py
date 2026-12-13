@@ -1,13 +1,13 @@
-"""The Candidates a message asks for, by themselves (`app.teams.candidates_chat`): the one step
-they run by, the turn's entry, and the row the runner reads - never one of the chat's, never in a
-session."""
+"""The Candidates a message asks for with Plan first on, by themselves (`app.teams.candidates_chat`):
+the one step they run by, the turn's entry, and the row the runner reads - never one of the chat's,
+never in a session. (A chat's other wishes open ordinary agents: `tests/test_chat_candidates.py`.)"""
 
 import pytest
 from sqlalchemy import inspect
 
 from app.agent import AgentRunner
 from app.db.models import ConversationTeam, Run, Team
-from app.shapes.schemas import ChatTeamOut
+from app.shapes.schemas import ChatTeamOut, RecipeGraph
 from app.shapes.schemas_at_work import CandidatesWish
 from app.teams import candidates_chat, recipe_run
 from app.teams.recipes import problems
@@ -15,21 +15,14 @@ from tests.test_candidates_chat import chat, sent
 from tests.test_chat_flow import text
 
 
-@pytest.mark.parametrize(("kind", "rounds"), [("candidates", 4), ("evolve", 2), ("evolve", 6)])
-def test_the_step_runs_for_both_kinds(make_client, kind, rounds):
+def test_the_step_runs(make_client):
     client, _model = make_client({})
-    graph = candidates_chat.graph_of("Coder", 3, kind, rounds)
+    graph = candidates_chat.graph_of("Coder", 3)
     with client.app.state.runner._factory() as session:
         assert problems(session, graph, client.app.state.providers) == []
     (step,) = graph.steps
     assert (step.who.candidates, step.who.most) == ("Coder", 3)
-    if kind == "evolve":
-        assert step.name == "Evolve it" and step.who.target == candidates_chat.EVOLVE_TARGET == 80
-        assert [(one.from_, one.to, one.rounds) for one in graph.loops] == [
-            ("try", "try", rounds - 1)
-        ]
-    else:
-        assert (step.name, step.who.target, graph.loops) == ("Try it 3 ways", None, [])
+    assert (step.name, step.who.target, graph.loops) == ("Try it 3 ways", None, [])
     assert graph.checks is None  # (the project's After a change, as for a turn of a recipe)
 
 
@@ -52,12 +45,12 @@ def test_the_row_is_never_one_of_a_sessions_and_its_saves_keep_the_wish_and_the_
     make_client, wait_run, project_dir
 ):
     client, _model = make_client({"Lead": [text("done")] * 3})
-    cid = chat(client, project_dir)
+    cid = chat(client, project_dir, plan_first=True)
     plain = sent(client, cid, "plain")
     wait_run(client, cid, plain)
     run_id = sent(client, cid, wish={"kind": "candidates", "most": None})
     wait_run(client, cid, run_id)
-    graph = candidates_chat.graph_of("Coder", 2, "candidates", 4)
+    graph = candidates_chat.graph_of("Coder", 2)
     with client.app.state.runner._factory() as session:
         assert candidates_chat.row_of(session, cid, plain) is None  # (asked for none)
         run = session.get_one(Run, run_id)
@@ -105,10 +98,17 @@ def test_a_turn_that_ends_late_never_takes_the_next_ones_candidates(make_client)
     session.close()
 
 
-@pytest.mark.parametrize(("kind", "rounds"), [("evolve", 4), ("evolve", 6), ("candidates", None)])
-def test_the_strip_says_an_evolves_rounds_in_all(kind, rounds):
+@pytest.mark.parametrize("rounds", [4, 6, None])
+def test_the_strip_says_an_evolves_rounds_in_all(rounds):
     """Any Evolve's - a recipe's step with a loop to itself too: its loop's rounds and the first."""
-    graph = candidates_chat.graph_of("Coder", 3, kind, rounds or 4)
+    graph = RecipeGraph.model_validate(
+        {
+            "steps": [{"id": "try", "name": "Tries", "who": {"candidates": "Coder", "most": 3}}],
+            "ends": [{"id": "end", "then": "in"}],
+            "arrows": [{"from": "start", "to": "try"}, {"from": "try", "to": "end"}],
+            "loops": [{"from": "try", "to": "try", "rounds": rounds - 1}] if rounds else [],
+        }
+    )
     row = ConversationTeam(state={})
     state = recipe_run.begin(graph, "r", "Tries", lambda s: [("Coder",)])
     AgentRunner._save_row(row, Team(name="Web app"), state)

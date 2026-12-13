@@ -1,5 +1,7 @@
-"""Candidates a message asks for: the user's `/candidates` or `/evolve` on the app's own page sends
-the message with a wish (`CandidatesWish`), never read from its text. The turn's own Run holds it,
+"""Candidates a message asks for with Plan first on: the user's `/candidates` on the app's own page
+sends the message with a wish (`CandidatesWish`), never read from its text - candidates that write
+plans (`candidates_plans`; any other wish opens ordinary agents: `chat_candidates`, and an older
+turn's entry is still read and drawn, never written). The turn's own Run holds it,
 as an entry of `Run.teams` (`entry`): no team and no row of the chat's. In that turn alone the
 Orchestrator opens the candidates - the role, how many (the user's number kept) and the models its
 own choice - with spawn_agent's `ways`; KOLONİ then builds the one step they run by (`graph_of`),
@@ -24,7 +26,6 @@ CANDIDATES_TEAM = "koloni-candidates"
 TEAM_NAME = "Candidates"
 # What the canvas, the line over the box and Ready for you call it, by the wish.
 NAMES = {"candidates": TEAM_NAME, "evolve": "Evolve"}
-EVOLVE_TARGET = 80
 STEP = "try"
 
 # Refused at send, before anything is written (the field fans out agent runs).
@@ -49,21 +50,10 @@ WAYS_PROPERTY = {
         "KOLONİ opens the others beside it, and the best one's work goes on"
     ),
 }
-WISH_TOLD = (
-    "the user asked for candidates in this message ({how}): pick the role the task needs and "
-    "open it once with spawn_agent and ways{count}; you may look first. KOLONİ opens the others "
-    "beside it, each in a copy of its own, and the best one's work goes on. Say in your first "
-    "words how many of which role you open"
-)
 # Where a team of the chat is run by its lead (`led`): who opens them, and what that lead is told.
 WISH_LED = (
     "In this chat a role of a team run by its lead goes to that lead, who opens them: give "
     "spawn_agent the role and ways, never the lead"
-)
-LEAD_WISH_TASK = (
-    "The user asked for candidates: {n} {role} each do the whole task their own way, in a copy "
-    "of their own. Open {role} once with spawn_agent - KOLONİ opens the others beside it, and the "
-    "best one's work goes on. {said}The task, as given (its quotes and escapes kept):\n{task}"
 )
 WISH_FIRST = (
     "the user asked for candidates in this message: give spawn_agent the role the task needs, "
@@ -87,7 +77,6 @@ NOT_OPENED = "Candidates were not opened in this turn: the Orchestrator answered
 NONE_OPENED = (
     "Candidates were not opened in this turn: their step was set, but no {role} was opened."
 )
-EVOLVE_HOW = "/evolve: round after round, up to {rounds} rounds, until one scores {target}"
 # ... with Plan first on (`candidates_plans`): they write plans, and the user picks one.
 WISH_TOLD_PLANS = (
     "the user asked for candidates in this message (/candidates, with Plan first on): pick the "
@@ -163,23 +152,20 @@ def wish_of(run: Run | None) -> dict | None:
     )
 
 
-def graph_of(role: str, most: int, kind: str, rounds: int) -> RecipeGraph:
-    """The one step the candidates run by: "Try it N ways"; Evolve: "Evolve it", a loop to itself
-    of `rounds - 1` back (rounds in all) and a target of `EVOLVE_TARGET`."""
-    evolve = kind == "evolve"
+def graph_of(role: str, most: int) -> RecipeGraph:
+    """The one step the candidates run by: "Try it N ways" - Plan first's alone (a chat's other
+    wishes open ordinary agents: `chat_candidates`)."""
     return RecipeGraph.model_validate(
         {
             "steps": [
                 {
                     "id": STEP,
-                    "name": "Evolve it" if evolve else f"Try it {most} ways",
-                    "who": {"candidates": role, "most": most}
-                    | ({"target": EVOLVE_TARGET} if evolve else {}),
+                    "name": f"Try it {most} ways",
+                    "who": {"candidates": role, "most": most},
                 }
             ],
             "ends": [{"id": "end", "then": "in"}],
             "arrows": [{"from": "start", "to": STEP}, {"from": STEP, "to": "end"}],
-            "loops": [{"from": STEP, "to": STEP, "rounds": rounds - 1}] if evolve else [],
         }
     )
 

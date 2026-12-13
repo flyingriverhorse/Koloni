@@ -1200,9 +1200,8 @@ def _users_turn(
         # (`candidates_plans`; not `/evolve`), and the turn's Orchestrator opens them.
         plan_turn=conversation.plan_first and project is not None and body.candidates is None,
     )
-    if body.candidates is not None and _a_step(conversation, body):  # (a step of the turn's)
-        plans = _plans(conversation, body)
-        run.teams = [candidates_chat.entry(run.id, body.candidates, plans)]
+    if body.candidates is not None and _plans(conversation, body):  # (a step of the turn's)
+        run.teams = [candidates_chat.entry(run.id, body.candidates, True)]
     elif body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
         wish = body.candidates
         chat_candidates.asked(
@@ -1237,7 +1236,7 @@ def _wish_refused(
         else None
     )
     # (Not on a branch, N candidates would write in one folder: none is opened that way.)
-    if not why and not _a_step(conversation, body) and not _branches(session, conversation):
+    if not why and not _plans(conversation, body) and not _branches(session, conversation):
         why = chat_candidates.NO_GIT
     if why:
         raise HTTPException(422, why)
@@ -1249,12 +1248,6 @@ def _plans(conversation: Conversation, body: MessageIn) -> bool:
     return bool(
         body.candidates and conversation.plan_first and body.candidates.kind == "candidates"
     )
-
-
-def _a_step(conversation: Conversation, body: MessageIn) -> bool:
-    """Whether the wish runs as a step of its turn (`candidates_chat`): Plan first's - or every
-    wish where the suite's older tests keep 0.1.14's way (`chat_candidates.ON` off)."""
-    return _plans(conversation, body) or not chat_candidates.ON
 
 
 def _branches(session: Session, conversation: Conversation) -> bool:
