@@ -46,7 +46,7 @@ from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
 from app.nights import away
 from app.teams.roles import find_role, shown_name
-from app.toolbox import signs
+from app.toolbox import signs, web
 from app.toolbox.tools import ToolError
 from app.workspace import standing_asks
 
@@ -683,16 +683,15 @@ class LimitsMixin:
         )
 
     def _tell_stuck(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
-        """Tell the desktop, as the card goes up, that the Orchestrator seems stuck - as a
-        night's end is told (`away.send`): where notices are on, within `_toasts`. Never fails
-        the turn."""
+        """Tell the desktop, as the card goes up, that the Orchestrator seems stuck (`web.send`):
+        where notices are on, within `_toasts`. Never fails the turn."""
         with contextlib.suppress(Exception):
             with self._factory() as session:
                 project = self._project(session, ctx.cid)
                 if not (app_settings(session).notify_desktop and self._toasts.take(ctx.cid)):
                     return
                 note = (project.name if project else None, CIRCLING_TOLD.format(tool=tool))
-            away.send(note)
+            web.send(note)
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:
         """Start the clocks of a turn on a task's words outside its night (☾ Away's Try again):

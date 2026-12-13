@@ -38,7 +38,7 @@ from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.memory import preference_words
-from app.nights import away, away_branch
+from app.nights import away
 from app.shell import cards
 from app.shell.commands import _reasons, harm_class, with_cwd
 from app.teams.roles import LEAD, find_role
@@ -231,7 +231,7 @@ class JudgeMixin:
             # (a push the words name runs on no one key: it goes the door every push at Full auto
             # goes - Full auto's judge and the day's question, `RiskJudgeMixin._push_goes` - or its
             # card; its "refuse" stands)
-            if (found[1] or {}).get("verdict") == "run" and away_branch.pushes(command):
+            if (found[1] or {}).get("verdict") == "run" and push_judge.pushes(command):
                 found = (reason, None)
             if found[1] is None and reason and not asked_anyway:
                 return reason, await self._said_so(ctx, command, cwd)

@@ -665,10 +665,10 @@ class TakeInMixin:
         """What a pull request's click asks of git and gh now, as 0.1.13's card does before its
         push: the repository and why none can be opened (`git.pr_ready`), git's config, and
         why it waits for a click (`_pr_asks`)."""
-        from app.nights import away_branch
+        from app.judge.push_judge import config_digest
 
         repo, pr_off = await asyncio.to_thread(git.pr_ready, copy.project)
-        config = await asyncio.to_thread(away_branch.config_digest, copy.project)
+        config = await asyncio.to_thread(config_digest, copy.project)
         return {"repo": repo, "off": pr_off, "config": config, "asks": await self._pr_asks(copy)}
 
     async def _pr_waiting(

@@ -15,7 +15,7 @@ from app.agent.ctx import Ctx
 from app.agent.merge import _secret_forms
 from app.agent.waiting import paths_said
 from app.db.models import Agent, Message
-from app.nights import away_branch
+from app.git import pr_words
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -104,7 +104,7 @@ class StoryBranchMixin:
         if not ctx.depth:
             return f"{self._shown_name(ctx)}: {first}\n\nKoloni-Agent: {ctx.name}"
         named = (copy.branch or "").removeprefix(git.BRANCH_PREFIX).replace("-", " ")
-        named = away_branch.titled(named, copy.every_secret())  # (as the task line is: `first`)
+        named = pr_words.titled(named, copy.every_secret())  # (as the task line is: `first`)
         return f"{self._shown_name(ctx)}: {named}\n\n{first}\n\nKoloni-Agent: {ctx.name}"
 
     def _kept_branch_gone(
@@ -195,7 +195,7 @@ class StoryBranchMixin:
                     .limit(1)
                 )
         first = ((task or "").strip().splitlines() or [copy.branch or ""])[0]
-        return away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
+        return pr_words.titled(first, copy.every_secret())[:COMMIT_LINE]
 
     def _merge_asks(
         self: "AgentRunner",

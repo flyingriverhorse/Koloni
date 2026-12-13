@@ -82,7 +82,6 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
 from app.agent.away_mixin import AwayMixin
-from app.agent.away_mixin import branch_held as branch_held
 from app.agent.before_mixin import BeforeMixin
 from app.agent.browser_mixin import BrowserMixin
 from app.agent.candidates_mixin import CANDIDATE_KEPT as CANDIDATE_KEPT
@@ -112,6 +111,7 @@ from app.agent.cards import lead_pick as lead_pick
 from app.agent.cards import needs_full_auto as needs_full_auto
 from app.agent.cards import outside_a_copy as outside_a_copy
 from app.agent.cards import sandbox_denied as sandbox_denied
+from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
 from app.agent.checks_tool_mixin import ChecksToolMixin
 from app.agent.claims_mixin import ClaimsMixin
@@ -348,7 +348,8 @@ from app.db.settings_models import app_settings
 from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
-from app.judge import injection
+from app.git import pr_words
+from app.judge import injection, push_judge
 from app.judge.outside_read import too_wide
 from app.llm import raw
 from app.llm.limits import at_limit
@@ -356,7 +357,7 @@ from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
 from app.llm.providers import Providers
 from app.memory import knowledge
-from app.nights import away, away_branch
+from app.nights import away
 from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates, WhoRole
 from app.shapes.serialize import (
     conversation_out,
@@ -901,7 +902,7 @@ BRANCH_NOT_KEPT = (
     "or could not be read to tell"
 )
 BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not known"
-# (its body: `away_branch.team_pr_body`)
+# (its body: `pr_words.team_pr_body`)
 PR_CONFIG = (
     ".git/config changed during this turn - a push runs what it names (an address, a "
     "credential helper, an ssh command): look at it, then Open pull request"
@@ -2241,7 +2242,7 @@ class AgentRunner(
                     await asyncio.to_thread(standing_files, str(made.project)), made.project
                 )
             # (...in every scope: a global one, a worktree's)
-            mine = await asyncio.to_thread(away_branch.config_digest, made.project)
+            mine = await asyncio.to_thread(push_judge.config_digest, made.project)
             self._git_at_start[ctx.run_id].setdefault("all", mine or "")
         elif left:
             # Its branch not opened again, and still there: a later go-on tries it again
@@ -3289,7 +3290,7 @@ class AgentRunner(
             # A push runs what git's config names (an address, a credential helper, an ssh
             # command): not unasked where it changed during the turn, as Take in's commit asks.
             config = (
-                await asyncio.to_thread(away_branch.config_digest, copy.project)
+                await asyncio.to_thread(push_judge.config_digest, copy.project)
                 if way == "pull_request"
                 else None
             )
@@ -3677,10 +3678,8 @@ class AgentRunner(
             else "none ran: this branch has no test file of its own to run"
         )
         known = copy.every_secret()  # (its files' names too)
-        body = away_branch.team_pr_body(
-            first, ctx.name, branch, look["files"], tested, notes, known
-        )
-        title = away_branch.titled(first, known)  # (a secret by its shape alone too)
+        body = pr_words.team_pr_body(first, ctx.name, branch, look["files"], tested, notes, known)
+        title = pr_words.titled(first, known)  # (a secret by its shape alone too)
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
@@ -3690,7 +3689,7 @@ class AgentRunner(
                 way = session.get_one(
                     Project, session.get_one(Conversation, ctx.cid).project_id
                 ).finish_way
-            config = await asyncio.to_thread(away_branch.config_digest, copy.project)
+            config = await asyncio.to_thread(push_judge.config_digest, copy.project)
             if config != seen[0] or seen[1] is not None and way != seen[1]:
                 raise git.Refused(
                     "git's config or the project's way changed just now: look at the card again"

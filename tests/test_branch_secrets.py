@@ -6,16 +6,18 @@ KOLONİ cannot read as a secret by its name - an ordinary MCP value - stays read
 reason (L-2)."""
 
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from app import git
 from app.agent import PR_NAMED_SECRET, AgentRunner, merge
 from app.agent.away_branch_mixin import NAMED_HELD
 from app.db.models import McpServer
+from app.git.pr_words import origin_name, team_pr_body, titled
 from app.judge import masking
 from app.llm import raw
-from app.nights.away_branch import team_pr_body, titled
 from app.shell import secret_set
 from app.shell.commands import OutputMask
 from tests.conftest import Gate
@@ -378,3 +380,47 @@ def test_a_branch_whose_start_is_not_known_is_not_kept_and_no_secret_is_blamed()
     copy = SimpleNamespace(start=None, branch="koloni/fix")
     told = asyncio.run(AgentRunner._keep_branch(None, copy, {"keep_branch": True}, "tip"))
     assert told == ["The branch koloni/fix was not kept: what it was made from is not known"]
+
+
+# (moved from ☾ Away's push tests in 0.1.14: a task's line and origin's name, as any push says them)
+TITLE = "zz152 A1 push [x](http://evil.example/t) @octocat `tick` <b>b</b>\x1b[31m\u202e"
+TOKEN = "tok-0123456789abcdef-mcp-value"
+
+
+def test_a_task_name_mentions_nobody_in_what_goes_up():
+    # (R2: the Scout writes task names - a mention there would reach a stranger on GitHub)
+    said = titled(TITLE)
+    assert "@\u200doctocat" in said and "@octocat" not in said
+    assert not any(ord(ch) < 32 or ch == "\u202e" for ch in said)
+    assert said.startswith("zz152 A1 push [x](http://evil.example/t) @") and "`tick`" in said
+
+
+@pytest.mark.parametrize("secrets", [["abc12345", "xyzabc12345"], ["abc12345", "xyzabc12"]])
+def test_a_task_name_holding_two_secrets_that_overlap_goes_up_with_nothing_of_either(secrets):
+    # (a turn's first, KOLONİ's after: `copy.every_secret`'s order, not by length)
+    assert titled("greet xyzabc12345 now", secrets) == "greet *** now"
+
+
+def test_a_branch_never_takes_its_name_from_a_title_that_holds_a_secret(monkeypatch):
+    # (0.1.10: a task's title that began with a secret put its head into the branch's name - and
+    # the name goes to origin with its push)
+    monkeypatch.setenv("NIGHT_TOKEN", TOKEN)
+    assert git.task_branch(f"{TOKEN} rotate it", "c0ffee00") == "task-c0ff"
+    assert git.task_branch(f"rotate {TOKEN}", "c0ffee00") == "task-c0ff"
+    # (W-1's re-review: in another case, or spelt as a branch's name spells it)
+    assert git.task_branch(f"{TOKEN.upper()} now", "c0ffee00") == "task-c0ff"
+    assert git.task_branch(TOKEN.replace("-", " ") + " now", "c0ffee00") == "task-c0ff"
+    assert git.task_branch("ghp_" + "A1" * 18 + " leaked", "c0ffee00") == "task-c0ff"
+    assert git.task_branch("Rotate the key", "c0ffee00") == "rotate-the-key-c0ff"
+
+
+def test_origin_is_named_github_only_where_a_push_goes_to_github(monkeypatch):  # D2
+    for url, named in [
+        ("https://github.com/o/r.git", "GitHub"),
+        ("git@github.com:o/r", "GitHub"),
+        ("C:/x/origin.git", "origin"),
+        ("https://evilgithub.com/o/r", "origin"),
+        ("https://gitlab.com/github.com/r", "origin"),
+    ]:
+        monkeypatch.setattr(git, "push_address", lambda _project, url=url: url)
+        assert origin_name(Path(".")) == named, url
