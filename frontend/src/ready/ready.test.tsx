@@ -23,7 +23,6 @@ const task = (id: string, over: Partial<BacklogTask> = {}): BacklogTask => ({
   assessment: null,
   not_in: false,
   after: [],
-  stuck: null,
   waiting: false,
   kind: 'task',
   created_at: '2026-10-05T10:00:00Z',

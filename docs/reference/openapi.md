@@ -34,10 +34,8 @@ The page sends a message with `shown_level`, the level its box showed as Send wa
 `auto_edit` or `full_auto`): a chat above it refuses the message (409, nothing written), and says both
 levels. A message may carry `candidates` (`{kind: "candidates" | "evolve", most: 2-5 | null}`, the
 app's own page only: [Candidates from the chat](../use/candidates.md)). A plan approved
-(`POST /api/runs/{id}/plan/approve`), Fix it on held work (`POST /api/runs/{id}/held/fix`), a message
-sent again (`POST /api/runs/{id}/send`), a To-do task queued in a chat
-(`POST /api/projects/{id}/backlog/do-in-chat`) and a stuck task's Fix it (`POST /api/backlog/{id}/fix`)
-take it too. Left out, nothing is checked, as before.
+(`POST /api/runs/{id}/plan/approve`), Fix it on held work (`POST /api/runs/{id}/held/fix`) and a
+message sent again (`POST /api/runs/{id}/send`) take it too. Left out, nothing is checked, as before.
 
 ## The schema
 

@@ -20,7 +20,6 @@ const task = (over: Partial<BacklogTask>): BacklogTask => ({
   assessment: null,
   not_in: false,
   after: [],
-  stuck: null,
   waiting: false,
   kind: 'task',
   created_at: '2026-10-05T10:00:00Z',
@@ -319,7 +318,7 @@ test('what is decided is never cut before its button: a waiting row wraps whole,
   render(
     <>
       <WaitRow task={form} onDecide={props.onDecide} onChange={props.onChange} onOpen={props.onOpen} />
-      <BacklogPage {...props} backlog={[form, task({ title: 'calc', status: 'blocked', stuck: long })]} />
+      <BacklogPage {...props} backlog={[form, task({ title: 'calc', status: 'review', not_in: true })]} />
     </>,
   )
   await loose()
@@ -704,9 +703,9 @@ test('the cards: stories at the top (a goal’s too), a cell for each task and h
   ).toEqual(['Şifre sıfırlama: 0 of 1 done', 'Login düzelt: 1 of 1 done', 'Without a story: 0 of 1 done'])
   const running = within(cards).getByRole('button', { name: 'Şifre sıfırlama: 0 of 1 done' })
   expect(running).toHaveAttribute('aria-expanded', 'false')
-  expect(running).toHaveTextContent('E-posta gönderimi: at work')
+  expect(running).toHaveTextContent('E-posta gönderimi: doing')
   // A cell for each task, named - its colour never says it alone.
-  expect(running.querySelector('.cell-comb .cell')).toHaveAttribute('title', 'E-posta gönderimi: at work')
+  expect(running.querySelector('.cell-comb .cell')).toHaveAttribute('title', 'E-posta gönderimi: doing')
   expect(within(cards).getByRole('button', { name: /^Login düzelt/ })).toHaveTextContent('Mobilde buton kayık: done')
   // Done: only the done task, under its story.
   await userEvent.click(screen.getByRole('button', { name: 'Done', pressed: false }))
@@ -729,8 +728,8 @@ test('a story opened: its facts, its notebook with when and who, its tasks with 
   // Its notebook, in the panel: each note with its kind, its words, who wrote it and when.
   const book = within(panel).getByRole('region', { name: "The job's notebook" })
   expect(within(book).getAllByRole('listitem')[0]).toHaveTextContent(/^Decision a · Orchestrator · /)
-  // Its chat: Continue in chat.
-  await userEvent.click(within(panel).getByRole('button', { name: 'Continue in chat' }))
+  // Its chat: Open its chat.
+  await userEvent.click(within(panel).getByRole('button', { name: 'Open its chat' }))
   expect(props.onOpen).toHaveBeenCalledWith('c1')
   // Its task, as To-do's row: its tick, its chat, ⋯.
   expect(within(panel).getByRole('listitem', { name: 'E-posta gönderimi' })).toBeVisible()
@@ -755,7 +754,7 @@ test('asked to open at a task (Open it in To-do), its card opens at its row; ask
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveFocus()
 })
 
-test('a story’s tick ticks its open tasks; its ⋯ has no Goal (0.1.10)', async () => {
+test('a story’s ⋯ has no Goal (0.1.10); no task is ticked to start it', async () => {
   const props = page()
   const tree = {
     onStory: vi.fn(async () => {}),
@@ -768,9 +767,7 @@ test('a story’s tick ticks its open tasks; its ⋯ has no Goal (0.1.10)', asyn
   ]
   render(<BacklogPage {...props} backlog={backlog} stories={STORIES} tree={tree} />)
   await open('Şifre sıfırlama')
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Tick the story Şifre sıfırlama' }))
-  expect(screen.getByRole('checkbox', { name: 'Tick one' })).toBeChecked()
-  expect(screen.getByRole('checkbox', { name: 'Tick two' })).toBeDisabled() // (done: nothing to do in a chat)
+  expect(screen.queryByRole('checkbox', { name: 'Tick one' })).toBeNull() // (0.1.14: Do in chat went)
   await userEvent.click(screen.getByRole('button', { name: 'Şifre sıfırlama: more' }))
   expect(
     within(screen.getByRole('menu'))
@@ -906,13 +903,13 @@ test('under a filter, the card of no story counts only its own tasks, and a pane
   const panel = await open('Şifre sıfırlama')
   // (Its done task is filtered out of the card; its facts and its chat are still the story's.)
   expect(panel).toHaveTextContent('1 of 2 tasks done')
-  expect(within(panel).getByRole('button', { name: 'Continue in chat' })).toBeVisible()
+  expect(within(panel).getByRole('button', { name: 'Open its chat' })).toBeVisible()
 })
 
 test('a card is named by its story and count, and described by its tasks, each with its word; the legend is said once', async () => {
   render(<BacklogPage {...page()} backlog={TREE_TASKS} stories={STORIES} />)
   const card = screen.getByRole('button', { name: 'Şifre sıfırlama: 0 of 1 done' })
-  expect(card).toHaveAccessibleDescription('E-posta gönderimi: at work;')
+  expect(card).toHaveAccessibleDescription('E-posta gönderimi: doing;')
   expect(card.querySelector('.cell')).toHaveAttribute('aria-hidden', 'true')
   const legend = document.querySelector('.cell-legend')!
   expect(legend).not.toHaveAttribute('aria-label')

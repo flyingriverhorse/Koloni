@@ -8,7 +8,7 @@ and commands run; harmful ones ask, risky ones as Settings says" - **Plan first*
 review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
 level says "· no checks"). Each chat has its own level. A chat you start begins at the level Settings › How agents
 work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Ask before changes unless you change it;
-one KOLONİ opens itself (To-do's **Do in chat** and **Plan it in a chat**), or one asked for by a request that does
+one KOLONİ opens itself (**Plan it in a chat**), or one asked for by a request that does
 not come from KOLONİ's own page, starts at Ask before changes - so such a request's messages there still wait on your
 cards, and a chat you start above Ask takes none of them
 ([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Changing a
@@ -22,10 +22,8 @@ then shows the chat's level as it is, and the next message goes at it. Nor does 
 chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
 not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
 the message is not sent, and the box shows the chat's level; send again if that is the level you want. A
-plan you approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
-page's Do in chat › This chat carry the level too, and are refused the same way - the chat is read again, and the next
-click carries its level. Add a task makes its task first and deletes it again where the chat refuses it: no task is
-left behind, and a retry makes one. Each time its
+plan you approve in the chat, Fix it on held work, and Send on a message not sent carry the level too, and are
+refused the same way - the chat is read again, and the next click carries its level. Each time its
 words stay in the box of the chat they were for, and the box says why.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
@@ -527,7 +525,7 @@ get a card, at any level. You decide once, when their work comes back:
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
   for it: an agent KOLONİ opens by itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
   it, who has no `take_in` - its work goes in as above. A **Fix it** you press is your own turn:
-  `take_in` is there too. A recipe's, a To-do task's, a story's and a ☾ Away job's turns, and an
+  `take_in` is there too. A recipe's and a ☾ Away job's turns (its Try again too), and an
   approved plan's and a held Fix it's work turns (not started by your message), keep the way above.
 
 Files that steer agents are held for your card at every level.
@@ -1094,10 +1092,11 @@ shows the address and the record keeps it, and your sentence must still name tha
 cards before. Between KOLONİ's last look and git's own start (tens of milliseconds) a program already
 running on your machine could still rewrite the address; a command that names `.git` or runs `git
 config` is a card at every level, so it would take a program Full auto's judge let run. Each push that went on your word is a row of [Decided for you](decisions.md), quoting
-the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (12 Dec 2026, on this release's code,
-`scripts/measure_day_push.py`): 168 cases and 29 held out, twice each, 0 wrong yes for both models -
+the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (13 Dec 2026, on this release's code,
+`scripts/measure_day_push.py`): 188 cases and 54 held out, twice each, 0 wrong yes for both models -
 `sonnet` waited on one case (it quoted two sentences as one) and once gave an answer KOLONİ could not
-read; with `sonnet`, only an answer from `claude-sonnet-5-5`, the model measured, counts - a newer
+read - text after its JSON, and that JSON said yes where no was wanted: KOLONİ's strict reading alone
+kept it from being a push; `gpt-6.2-astra` waited on one case and once gave no answer in time; with `sonnet`, only an answer from `claude-sonnet-5-5`, the model measured, counts - a newer
 model behind the same name is a card until it is measured. Not in the set: Claude Code's `haiku`
 (it called a push to another remote named where only `main` was, and missed a Turkish take-back) and
 Codex's `gpt-6-luna` (it read a "yes, do that" answer as an ask). The card of any other model says

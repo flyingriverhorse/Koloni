@@ -116,7 +116,7 @@ the cell's own name (its tooltip, and what a screen reader says) is its state.
 | Cell | Means |
 |---|---|
 | Green, full | done |
-| Honey, full | at work |
+| Honey, full | at work (on To-do also a task marked doing, which nothing runs by) |
 | Honey rim, lightly filled | waits for your word |
 | Red-orange, full | stuck: it could not be done, or is blocked |
 | Empty | queued, not started, or stopped |

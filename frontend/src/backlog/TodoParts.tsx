@@ -3,7 +3,7 @@ import type { BacklogTask, Story } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { usePanel } from '../shell/usePanel'
-import { tickable, type Filter } from './tree'
+import type { Filter } from './tree'
 
 /** To-do's parts (0.1.10, the tree gone for cards): its bar, a task's marks, a story's ⋯, its Rename and its Delete. */
 
@@ -185,26 +185,7 @@ export function TodoBar({ filter, onFilter }: { filter: Filter; onFilter: (filte
   )
 }
 
-/** A task row's tick and its type - a bug in rose. */
-export function TaskMarks({
-  task,
-  ticked,
-  onTick,
-}: {
-  task: BacklogTask
-  ticked: boolean
-  onTick: (on: boolean) => void
-}) {
-  return (
-    <>
-      <input
-        type="checkbox"
-        aria-label={`Tick ${task.title}`}
-        checked={ticked}
-        disabled={!tickable(task)}
-        onChange={e => onTick(e.target.checked)}
-      />
-      <span className={`tag${task.kind === 'bug' ? ' tag-del' : ''}`}>{task.kind}</span>
-    </>
-  )
+/** A task row's type - a bug in rose. */
+export function TaskMarks({ task }: { task: BacklogTask }) {
+  return <span className={`tag${task.kind === 'bug' ? ' tag-del' : ''}`}>{task.kind}</span>
 }

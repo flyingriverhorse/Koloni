@@ -841,10 +841,11 @@ BACKLOG_SCHEMAS = {
     "read_backlog": _fn(
         "read_backlog",
         f"Read the project's To-do list in its order, {LISTED} tasks at a time: each task's id, "
-        "status, priority, date, title and what makes it done, and whether a change or an "
-        "assessment is on it. With a task_id: that one task in full - its detail, when it is done, "
-        "conversation, assessment and a change waiting. Optional: only the tasks of one status "
-        "(open: every one not done) or of one story.",
+        "status, priority, date, title and what makes it done, whether a change or an "
+        "assessment is on it, and the tasks not done it waits for. With a task_id: that one "
+        "task in full - its detail, when it is done, conversation, assessment and a change "
+        "waiting. Optional: only the tasks of one status (open: every one not done) or of one "
+        "story.",
         {
             "task_id": {"type": "string", "description": "Optional: one task's id."},
             "from": {
@@ -867,13 +868,14 @@ BACKLOG_SCHEMAS = {
     ),
     "change_task": _fn(
         "change_task",
-        "Change a task of the project's To-do list at once: only the fields you name; not its "
-        "words while it is queued or at work. Marking it done needs evidence. The user sees "
-        "each change, and can remove the task or reopen it on the To-do page.",
+        "Change a task of the project's To-do list at once: only the fields you name. Doing "
+        "marks it worked on in this chat and starts nothing: you do the work. Marking it done "
+        "needs evidence. The user sees each change, and can remove the task or reopen it on "
+        "the To-do page.",
         {
             "task_id": _TASK_ID,
             **_TASK_FIELDS,
-            "status": {"type": "string", "enum": ["todo", "blocked", "done"]},
+            "status": {"type": "string", "enum": ["todo", "doing", "blocked", "done"]},
             "evidence": _string(
                 "Required for done: the commit, the test run, or in one sentence why it is done; "
                 "shown with the task."

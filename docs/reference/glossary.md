@@ -245,14 +245,14 @@ KOLONİ's own words, as they appear on screen.
   Tools page and give them to roles.
 
 **Stop everything**
-: The button in the top bar that stops every turn in every chat and holds the To-do tasks
-  waiting in a chat's queue, and work while you're away. While it holds, it reads **Held · Resume**. See
+: The button in the top bar that stops every turn in every chat and holds work while
+  you're away. While it holds, it reads **Held · Resume**. See
   [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
-  only when you close it. It has a short notebook, given to each of its turns as data, and its tasks go
-  on in one topic of a chat. A **bug** is a task about something that works wrong. See
+  only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
+  given to a night's job of it as data. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
@@ -283,16 +283,15 @@ KOLONİ's own words, as they appear on screen.
   the Models page. A model with no tier is never picked by itself.
 
 **To-do**
-: A project's tasks, in your order, on the Work page's To-do tab: stories hold tasks and bugs. Ticked tasks run
-  in a chat you give them to (**Do in chat**), one by one, at that chat's level and on its model. The
-  Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See [To-do](../automation/todo.md).
+: A project's tasks, in your order, on the Work page's To-do tab: stories hold tasks and bugs. Nothing on it
+  starts by itself: you tell the Orchestrator in a chat which tasks to work on, and it marks the one it
+  works on **doing** - a label, which starts and holds nothing. The Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See [To-do](../automation/todo.md).
 
 **Topic**
 : The turns of a chat that go on with one piece of work. The Orchestrator is sent its own topic's
   turns, and the chat's other topics by name only; an agent of an earlier turn is gone on with only
-  inside its topic. **New topic**, under the message box, starts one with your next message. A To-do
-  story given to a chat goes on in a topic of its own, its tasks one after another. See
-  [Topics](../memory.md#topics) and [Doing tasks in a chat](../automation/todo.md#doing-tasks-in-a-chat).
+  inside its topic. **New topic**, under the message box, starts one with your next message. See
+  [Topics](../memory.md#topics).
 
 **Turn**
 : Everything that happens for one message, and for those you send into it with **Send now**: the

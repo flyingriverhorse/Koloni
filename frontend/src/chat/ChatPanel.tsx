@@ -29,7 +29,6 @@ import { ofChat } from '../ready/ready'
 import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
-import { ChatTodoQueue } from './TodoQueue'
 import { candidatesArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
 import { type Checks, judgeWordsOf, type Start, startOf } from './levels'
@@ -625,8 +624,6 @@ export function ChatPanel() {
       <AskCard conv={conv} open={open} tab={tab} onAnswer={app.answerQuestion} />
       {/* suggest_preference: a line for your preferences from your own words, yours to Add. */}
       <PreferenceAsk conv={conv} open={open} />
-      {/* 0.1.8: the chat's To-do queue, over the box: what waits, and that your message goes first. */}
-      <ChatTodoQueue conv={conv} open={open} />
       {/* Open, under the chat; closed, the small box's one line - the same box, the same draft. */}
       <Composer
         compact={!open}

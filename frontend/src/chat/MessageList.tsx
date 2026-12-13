@@ -1535,8 +1535,7 @@ export function MessageList({
     }
     if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} />])
     // 0.1.8: a To-do task's Done?, Stuck or its story's Story done?, under its turn here.
-    if (run?.task_id)
-      cards.push(['todo', <TodoTurnCards key="todo" cid={state.conversation.id} runs={state.runs} runId={run.id} />])
+    if (run?.task_id) cards.push(['todo', <TodoTurnCards key="todo" runs={state.runs} runId={run.id} />])
     return cards.map(([key, node]) => ({ key, node, folds: false }))
   }
 

@@ -5,8 +5,9 @@ project; deleting a goal or a story keeps what was under it, deleting the projec
 from datetime import datetime
 
 import pytest
+from sqlalchemy import select
 
-from app.db.models import BacklogTask, Story
+from app.db.models import Agent, BacklogTask, Run, Story
 from app.todo import backlog, stories
 from app.todo.stories import goal_progress, story_state
 from tests.test_backlog import ORIGIN, agent, setup
@@ -16,22 +17,25 @@ def story(closed: bool = False) -> Story:
     return Story(title="s", closed_at=datetime(2026, 11, 24) if closed else None)
 
 
-def t(status: str, place: int | None = None) -> BacklogTask:
-    return BacklogTask(title="t", status=status, flow={"place": place} if place else None)
+def t(status: str, place: int | None = None, id: str | None = None) -> BacklogTask:
+    return BacklogTask(id=id, title="t", status=status, flow={"place": place} if place else None)
 
 
 def test_a_storys_state_comes_from_its_tasks():
-    assert story_state(story(), []) == "todo"
-    assert story_state(story(), [t("done"), t("doing")]) == "running"
-    assert story_state(story(), [t("todo", place=1)]) == "running"
-    assert story_state(story(), [t("done"), t("blocked")]) == "stuck"
-    assert story_state(story(), [t("done"), t("done")]) == "done?"
-    assert story_state(story(closed=True), [t("todo")]) == "done"
-    assert story_state(story(), [t("proposed")]) == "todo"
-    assert story_state(story(), [t("done"), t("proposed")]) == "done?"  # (a proposal is not one)
+    assert story_state(story(), [], ()) == "todo"
+    # (at work: a task whose own turn is - `stories.at_work`; doing alone is a label)
+    assert story_state(story(), [t("done"), t("doing", id="w")], {"w"}) == "running"
+    assert story_state(story(), [t("done"), t("doing")], ()) == "todo"
+    assert story_state(story(), [t("done"), t("blocked")], ()) == "stuck"
+    assert story_state(story(), [t("done"), t("done")], ()) == "done?"
+    assert story_state(story(closed=True), [t("todo")], ()) == "done"
+    assert story_state(story(), [t("proposed")], ()) == "todo"
+    assert (
+        story_state(story(), [t("done"), t("proposed")], ()) == "done?"
+    )  # (a proposal is not one)
     # (each waiting at "done?" for the user's word: the story's done? too)
-    assert story_state(story(), [t("done"), t("review")]) == "done?"
-    assert story_state(story(), [t("review"), t("todo")]) == "todo"
+    assert story_state(story(), [t("done"), t("review")], ()) == "done?"
+    assert story_state(story(), [t("review"), t("todo")], ()) == "todo"
 
 
 def test_goal_progress_counts_closed_stories():
@@ -91,6 +95,28 @@ def test_a_goal_and_a_story_are_added_listed_and_linked(client, project_dir):
     assert (reopened.json()["state"], reopened.json()["title"]) == ("done?", "Login")
     renamed = client.patch(f"/api/goals/{goal['id']}", json={"title": "Sign-in holds"})
     assert renamed.status_code == 200 and renamed.json()["title"] == "Sign-in holds"
+
+
+def test_close_the_story_only_closes_it(client, project_dir):
+    """0.1.14: no story branch, no Close turn - a story an earlier version left on its branch (on
+    its Orchestrator's record) closes at once, no turn started; the branch stays in git, untouched."""
+    pid, (one,) = setup(client, project_dir, "one")
+    story_id = client.post(f"/api/projects/{pid}/stories", json={"title": "s"}).json()["id"]
+    client.patch(f"/api/backlog/{one}", json={"story_id": story_id, "status": "done"})
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, task_id=one, status="completed")
+        session.add(run)
+        session.flush()
+        run_id, held = run.id, {"on_branch": "koloni/s-abcd"}
+        session.add(
+            Agent(run_id=run.id, role_name="Lead", name="Lead", tools=[], depth=0, copy=held)
+        )
+        session.commit()
+    closed = client.patch(f"/api/stories/{story_id}", json={"closed": True})
+    assert closed.status_code == 200 and closed.json()["state"] == "done", closed.text
+    with client.app.state.session_factory() as session:
+        assert list(session.scalars(select(Run.id).where(Run.conversation_id == cid))) == [run_id]
 
 
 def test_only_the_apps_own_page_writes_them(client, project_dir):

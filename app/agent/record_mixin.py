@@ -426,7 +426,7 @@ class RecordMixin:
             return
         try:
             with self._factory() as session:
-                said = self._landed_on_branch(session, run_id) or landed(session, run_id)
+                said = landed(session, run_id)
                 note = session.scalar(
                     select(Message).where(Message.run_id == run_id, Message.role == "landed")
                 )
@@ -507,15 +507,14 @@ class RecordMixin:
         self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None
     ) -> list[str]:
         """Put the turn on record as over, with `status` and `error`, and do what follows at
-        once: the chat is marked updated, and seen where it is on screen as the turn ends; the
-        To-do task it worked on moves (`backlog.turn_ended`) and an Away job's turn ends
+        once: the chat is marked updated, and seen where it is on screen as the turn ends; an Away
+        job's task moves (`backlog.turn_ended`) and its turn ends
         (`away.turn_ended`); what was said in the turn is indexed for recall
         (`app.memory.earlier`; where that cannot be written the turn ends all the same and is
         indexed at the next start); its agents are closed and a note of where the work stands is
         written (`_continuation_note`); the events go out; then the user's own message queued
         behind the turn starts (`start_next`) and - not while KOLONİ closes, nor after a side of
-        a comparison - a night's next job and the chats' queues of To-do tasks go on. Returns the
-        backlog tasks it moved, or whose turn stopped the backlog working itself."""
+        a comparison - a night's next job goes on. Returns the backlog tasks it moved."""
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
@@ -530,7 +529,6 @@ class RecordMixin:
             job = away.turn_ended(session, run, status)
             later = away.after_the_night(session, run) if job else None
             session.commit()
-            backlog.tell(session, self.bus)  # (where its turn stopped the chat's To-do queue)
             payload, conversation_payload = run_out(run), conversation_out(conversation)
             if later is not None:
                 self.bus.emit(later.conversation_id, None, "message.completed", message_out(later))
@@ -552,8 +550,7 @@ class RecordMixin:
         self.bus.emit(cid, None, "conversation.updated", conversation_payload)
         self.bus.emit(cid, run_id, "run.finished", payload)
         # The user's own message queued behind the turn goes first (`start_next`); then a
-        # night's next job, and the chats' queues of To-do tasks (`backlog.go_on`: one waits
-        # while its chat is at work). None raises.
+        # night's next job. None raises.
         # Not after a side of a comparison: only the conversation's own turns move them.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)
@@ -566,8 +563,6 @@ class RecordMixin:
         if not self._closing and not side:
             with contextlib.suppress(Exception), self._factory() as session:
                 changed = away.go_on(session, project_id, self) or changed
-            with contextlib.suppress(Exception), self._factory() as session:
-                changed = backlog.go_on(session, project_id, self.bus, self.start) or changed
         if moved or changed:  # (once, after the chain: a halt it set is seen too)
             announce(self._factory, self.bus, project_id, "backlog.changed")
         return moved

@@ -855,9 +855,7 @@ def test_a_led_teams_lead_cannot_write_the_shared_notes_in_a_plans_turn(
     assert not (project_dir / ".koloni" / "shared").exists()
 
 
-def test_a_plans_turn_holds_no_teams_work_and_works_on_no_story_branch(plans_app, project_dir):
-    from types import SimpleNamespace
-
+def test_a_plans_turn_holds_no_teams_work(plans_app, project_dir):
     client, _model = plans_app({"Lead": [text("hi")]}, Judge())
     runner = client.app.state.runner
     cid, run_id = begin(client, project_dir, n=2)
@@ -871,13 +869,6 @@ def test_a_plans_turn_holds_no_teams_work_and_works_on_no_story_branch(plans_app
         assert runner._holds_teams(session, ctx) is False
         run.teams = None  # (the same turn with no wish: held, as ever)
         assert not candidates_plans.reads_only(run)
-    # A To-do task's branch is never taken by a turn of plans' candidates.
-    turn = SimpleNamespace(
-        on_branch=("a story", "s1"), root=str(project_dir), planning=False, job=False
-    )
-    runner.__dict__.setdefault("_plans_turns", {})["branchless"] = True
-    client.portal.call(runner._turn_on_branch, "branchless", turn, ctx)
-    assert "branchless" not in runner._branch_runs and ctx.agent_id not in runner._on_branch
 
 
 # --- what a plan is, kept once ---------------------------------------------------------------

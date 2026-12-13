@@ -8,7 +8,6 @@ import { ChatTeams } from './agents/ChatTeams'
 import { AwayStatus } from './backlog/Away'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
-import { doInChat } from './chat/todoActions'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
 import { RoleApproval } from './agents/RoleApproval'
@@ -885,10 +884,6 @@ export function App() {
         onChange={useApp.getState().changeTask}
         onDelete={useApp.getState().deleteTask}
         onDecide={useApp.getState().decideTask}
-        onDoInChat={async (ids, cid) => {
-          await doInChat(ids, cid)
-          setView('canvas')
-        }}
         onOpen={id => {
           void useApp.getState().openConversation(id)
           setView('canvas')

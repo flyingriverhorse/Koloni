@@ -17,11 +17,7 @@ from app.agent.risk_judge_mixin import (
     NO_CARD_HERE,
     NO_CARD_SAID,
 )
-from app.agent.story_branch_mixin import STORY_NO_CARD
 from app.db.models import Project, ToolCall
-from app.teams.team import quoted
-from tests.test_agent_writes import write as write_file
-from tests.test_backlog_auto import until as git_until
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
@@ -32,9 +28,7 @@ from tests.test_recipe_run_scenarios import READY, answer, asked, made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, spawn, step
-from tests.test_story_branch import branches, two_tasks
-from tests.test_take_in_scenarios import LONG, RUNS, needs_git
-from tests.test_todo_chat import snap, task
+from tests.test_take_in_scenarios import LONG, RUNS
 
 pytestmark = pytest.mark.no_po
 
@@ -240,40 +234,3 @@ def test_the_line_is_said_once_in_a_turn_however_often_the_card_is_shown(
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert said_in_chat(snap).count(said_of("take_in")) == 1, said_in_chat(snap)
     assert (project_dir / "a.py").read_bytes() == b"mine\n" and not marker.exists()
-
-
-@needs_git
-@pytest.mark.judge
-def test_close_the_story_whose_check_cannot_be_carded_keeps_the_branch_and_says_why(
-    make_client, repo, tmp_path
-):
-    """Close the story at Full auto runs its check on the user's word, but a line Full auto's judge
-    holds runs only on its card - and Close the story's turn has no call to show one: nothing runs,
-    the branch stays, and the story's last task says why and how to have it run."""
-    marker = tmp_path / "RAN"
-    client, pid, cid, s, (t1, t2) = two_tasks(
-        make_client,
-        repo,
-        second=write_file("test_evil.py", evil(marker), "w2"),
-        project={"after_change": "nothing"},
-    )
-    with client.app.state.session_factory() as session:
-        found = {".": {"command": RUNS, "from": "orchestrator", "at": "x"}}
-        session.get_one(Project, pid).tests_found = found
-        session.commit()
-    (branch,) = branches(repo)
-    for task_id in (t1, t2):
-        client.patch(f"/api/backlog/{task_id}", json={"status": "done"})
-    client.patch(f"/api/stories/{s}", json={"closed": True})
-    git_until(lambda: task(client, t2)["status"] == "blocked")
-    stuck = task(client, t2)["stuck"]
-    assert stuck.startswith("the check ") and stuck.endswith(STORY_NO_CARD.split("{command}")[1]), (
-        stuck
-    )
-    assert client.get(f"/api/projects/{pid}/stories").json()["stories"][0]["closed_at"] is None
-    assert branches(repo) == [branch] and not (repo / "one.py").exists() and not marker.exists()
-    now = snap(client, cid)
-    assert not [c for c in now["commands"] if c["command"].startswith(RUNS)], now["commands"]
-    # (no card follows at Close the story: nothing in the chat promises one)
-    assert not [one for one in said_in_chat(now) if "on the work's card" in one], said_in_chat(now)
-    assert quoted(f"{RUNS} test_evil.py") in stuck, stuck

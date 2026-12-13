@@ -12,7 +12,7 @@ from app.todo import stories
 from tests.test_backlog import run_todo, setup
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
-from tests.test_story_notebook import ORDERS, db, said, story_task, until
+from tests.test_story_notebook import ORDERS, db, story_task, until
 
 KEPT = "kept in this task's notebook too: its next turns are given it"
 
@@ -34,15 +34,18 @@ def test_a_task_of_no_story_keeps_its_own_notebook_and_its_turn_writes_and_reads
         ]
     )
     pid, (tid,) = setup(client, project_dir, "fix the parser")
-    cid = run_todo(client, pid)["conversation_id"]
+    cid = run_todo(client, pid)["conversation_id"]  # (a night's Try again: its end moves a task)
     until(lambda: _task(client, pid, tid)["status"] == "review")
     assert [(n["kind"], n["text"]) for n in _task(client, pid, tid)["notes"]] == [
         ("note", "the parser lives in app/parse.py"),
         ("result", "“fix the parser” — done?"),
         ("decision", "kept the old parser"),
     ]
-    # Its first message told it of its notebook (empty then); the tools said where notes went.
-    assert stories.SAY_TASK_NOTE in said(client, cid)[0]
+    # A night's job is first told of its notebook (`backlog.start`); the tools said where notes went.
+    with client.app.state.session_factory() as session:
+        assert stories.SAY_TASK_NOTE in stories.brief(
+            session, session.get_one(BacklogTask, tid), None, True
+        )
     posted, read = (
         one["result"]
         for one in client.get(f"/api/conversations/{cid}").json()["tool_calls"]

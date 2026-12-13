@@ -20,7 +20,6 @@ import { paidOf, type Paid } from '../models/cards'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { usePanel } from '../shell/usePanel'
-import { TodoDock } from './Dock'
 import { DraftTree } from './DraftTree'
 import { NotebookButton } from './Notebook'
 import { StoryPicker } from './StoryPicker'
@@ -80,8 +79,6 @@ interface Props {
   onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
   onDecide: (taskId: string, decision: SpawnDecision) => Promise<void>
-  /** Do in chat: the ticked tasks wait in this chat's queue (null: a new chat's), which opens. Throws ApiError. */
-  onDoInChat?: (taskIds: string[], conversationId: string | null) => Promise<void>
   onOpen: (conversationId: string) => void
   /** 0.1.8: the project's stories (null until read), its chats' titles by id, and its id (☾ Away's chat is of it). */
   stories?: Story[] | null
@@ -387,24 +384,22 @@ function Said({ task }: { task: Pick<BacklogTask, 'detail' | 'criteria'> }) {
 
 /** Where a task stands in a run of the backlog (K-symphony), in a few words; null: its status says it. */
 function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
-  if (task.status === 'blocked' && task.stuck) return `stuck: ${task.stuck}`
-  if (task.status === 'doing') return task.waiting ? 'waiting for you' : 'running'
+  if (task.status === 'doing') return task.waiting ? 'waiting for you' : null // (a label: nothing runs by it)
   // Its work not in the project yet (B-78): nothing to call done before it is taken in or thrown away.
   if (task.status === 'review' && task.not_in)
     return 'Its work is not in the project yet: take it in or discard it in its chat.'
   if (task.status !== 'todo') return null
   const waits = waitsFor(task, listed)
-  if (waits.length) return `waits for: ${waitWords(waits)}`
-  return task.place != null ? 'queued in its chat' : null
+  return waits.length ? `waits for: ${waitWords(waits)}` : null
 }
 
 /** A task's state at a glance, on the right of its row: its word, and the tag's colour. */
 function stateTag(task: BacklogTask): [string, string] {
   if (task.status === 'review' && task.not_in) return ['needs you · Take in', ' tag-warn']
-  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['running', ' tag-accent']
-  if (task.status === 'blocked') return [task.stuck ? 'stuck' : 'blocked', ' tag-del']
+  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['doing', ' tag-accent']
+  if (task.status === 'blocked') return ['blocked', ' tag-del']
   if (task.status === 'done') return ['done', ' tag-ok']
-  return [task.status === 'todo' && task.place != null ? 'queued' : STATUS_WORD[task.status], '']
+  return [STATUS_WORD[task.status], '']
 }
 
 // Done, not "done?": work waiting for Take in is not in the project yet.
@@ -732,9 +727,7 @@ interface RowProps {
   onChange: Props['onChange']
   onDelete: Props['onDelete']
   onOpen: Props['onOpen']
-  /** 0.1.8: whether it is ticked, and its story to choose. */
-  ticked: boolean
-  onTick: (on: boolean) => void
+  /** Its story to choose. */
   choice: StoryChoice
 }
 
@@ -857,7 +850,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
       <StoryFields id={id} task={editing} onTask={setEditing} {...tree.choice} />
       {others.length > 0 && (
         <div className="field">
-          <label htmlFor={`${id}-after`}>Waits for (it starts once these are done)</label>
+          <label htmlFor={`${id}-after`}>Waits for (a note the Orchestrator reads: these first)</label>
           <select
             id={`${id}-after`}
             className="input"
@@ -935,7 +928,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
         editForm(editing)
       ) : (
         <div className="backlog-row">
-          <TaskMarks task={task} ticked={tree.ticked} onTick={tree.onTick} />
+          <TaskMarks task={task} />
           {/* Only the grip drags (by mouse); from the keyboard, ⋯'s Move up and Move down. */}
           <span
             className="backlog-grip muted"
@@ -1100,29 +1093,19 @@ function useOpened(cards: Card[], read: boolean) {
   return { card, at: opened?.at, open, close }
 }
 
-/** How the ticked tasks run, and what it runs and spends: in sight, never behind an ⓘ. */
+/** How To-do is worked: in sight, never behind an ⓘ. */
 function TodoNotes() {
   return (
     <>
       <div className="muted memory-hint">
-        Open a story, tick its tasks and press Do in chat: they run in that chat, one by one; you decide when each is
-        done.{' '}
+        Nothing on this list starts by itself: tell the Orchestrator in a chat which tasks to work on. It reads this
+        list and changes it, marks what it works on, and you decide when each is done.{' '}
         <Hint doc={GUIDE.todoInChat}>
-          The ticked tasks wait in the chat’s queue, above its message box, and run there one by one - your own message
-          still goes first. Each story goes into a topic of its own, where its tasks go on in one session; a task of no
-          story gets a topic of its own. A task runs at its chat’s level, on its chat’s model, and asks on cards there.
-          A task that waits for others (⋯, Waits for) starts once they are done. When its work ends, the chat asks
-          “Done?”. The Hive keeper and the Scout can propose tasks and changes; they wait under Waiting for your word.
-          Going away? ☾ Away on a chat’s line works through the tasks you tick, each in a copy of its own, until you are
-          back.
+          The Orchestrator reads To-do with its tools, adds and changes tasks, and marks a task doing in the chat it
+          works on it in - that starts nothing by itself: it opens agents as for any message. A task that waits for
+          others (⋯, Waits for) says so to it. Going away? ☾ Away on a chat’s line works through the tasks you tick,
+          each in a copy of its own, until you are back.
         </Hint>
-      </div>
-      <div id="backlog-rules" className="muted memory-hint">
-        A task not finished gets one fix round; still not, it is stuck and the next goes on. A stop, a restart or the
-        month’s budget stops the chat’s queue and says why there. When a task’s work ends, a fast model, if you have
-        one, writes the Scout’s view of it - what of what makes it done looks met: one more request, and only an
-        opinion. None is written for work that failed, was stopped, only made a plan or went over its turn’s token
-        limit.
       </div>
     </>
   )
@@ -1131,7 +1114,7 @@ function TodoNotes() {
 /**
  * The project's To-do (0.1.10: the Work page's To-do tab), kept like a Hive keeper would: each story a card - a cell for
  * each task - and the tasks of no story one more; a card opens its story's panel, with its tasks and all they can do;
- * ticked ones go to a chat's queue (Do in chat). Under the cards, a rough note the Hive keeper splits into tasks. What
+ * nothing on it starts by itself: the user tells the Orchestrator which tasks to work on. Under the cards, a rough note the Hive keeper splits into tasks. What
  * waits for your word on To-do is on the Ready for you tab, with the rest of it. `pushes`: the tasks whose push the night
  * parked for you.
  */
@@ -1148,11 +1131,9 @@ export function BacklogPage({
   onChange,
   onDelete,
   onDecide,
-  onDoInChat,
   onOpen,
   stories,
   chats = {},
-  projectId,
   tree = NO_TREE,
   asked,
   pushes = NO_PUSH,
@@ -1166,10 +1147,7 @@ export function BacklogPage({
   useAsked(asked, backlog ? cards : null, open)
   /** All of a card's tasks, whatever the filter shows. */
   const whole = (one: Card) => wholeOf(one, listed, view.stories)
-  const dock = (
-    <TodoDock listed={listed} selected={view.selected} onSelect={view.select} projectId={projectId} onDo={onDoInChat} />
-  )
-  /** A card's tasks, each with all it can do: its tick, its place, its notebook, its chat and ⋯. */
+  /** A card's tasks, each with all it can do: its place, its notebook, its chat and ⋯. */
   const rows = (one: Card) => (
     <ol className="backlog-rows todo-tree" aria-label="Tasks">
       {one.tasks.map(task => (
@@ -1184,8 +1162,6 @@ export function BacklogPage({
           onChange={onChange}
           onDelete={onDelete}
           onOpen={onOpen}
-          ticked={view.selected.has(task.id)}
-          onTick={on => view.select([task.id], on)}
           choice={view.choice}
         />
       ))}
@@ -1222,7 +1198,6 @@ export function BacklogPage({
       )}
       {cards.length > 0 && <CellLegend />}
       <TodoNotes />
-      {!card && dock}
       {card && (
         <StoryPanel
           key={card.key}
@@ -1233,14 +1208,11 @@ export function BacklogPage({
           chats={chats}
           away={away}
           actions={tree}
-          selected={view.selected}
-          onSelect={view.select}
           onOpenChat={onOpen}
           onClose={close}
           covered={covered}
         >
           {rows(card)}
-          {dock}
         </StoryPanel>
       )}
     </section>

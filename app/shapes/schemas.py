@@ -3832,14 +3832,12 @@ class HoldStopped(BaseModel):
 
 class HoldOut(BaseModel):
     """Stop everything (`app.api.hold`): whether it holds, since when, how many turns of every
-    chat have not ended, and what a hold holds (the projects with To-do tasks
-    waiting in a chat's queue - `backlogs` - and the projects' nights while the user is away) -
+    chat have not ended, and what a hold holds (the projects' nights while the user is away) -
     and, while it holds, the turns it stopped."""
 
     held: bool
     since: datetime | None
     running: int
-    backlogs: list[str]
     nights: list[str]
     stopped: list[HoldStopped]
     # Of the turns it stopped, those that have not ended yet.
@@ -4176,7 +4174,7 @@ class BacklogTaskOut(Out):
     priority: Priority
     status: Literal["proposed", "todo", "doing", "review", "done", "blocked"]
     position: int
-    # The conversation "Work the backlog" started it in.
+    # The chat it is worked on in (the Orchestrator's doing; a night's job's chat).
     conversation_id: str | None
     created_by: Literal["user", "agent"]
     # A change an agent proposed and the user has not decided on: the fields it would set.
@@ -4187,10 +4185,8 @@ class BacklogTaskOut(Out):
     # (`backlog.not_in`):
     # read by the backlog's list only, false elsewhere.
     not_in: bool = False
-    # The tasks it waits for (until each is done), and why it is stuck (status blocked) -
-    # `BacklogTask.flow`.
+    # The tasks it waits for (until each is done) - `BacklogTask.flow`.
     after: list[str] = []
-    stuck: str | None = None
     # Doing, its turn waiting for the user's word now (`backlog.waiting`): the list's only.
     waiting: bool = False
     # Proposed by the Scout at a turn's end (before 0.1.14), or by add_task with words that read
@@ -4199,11 +4195,9 @@ class BacklogTaskOut(Out):
     # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
     proposed_in: str | None = None
     created_at: datetime
-    # Its story (None: of no story), whether it is a task or a bug, and its place in a
-    # chat's queue (None: not queued there).
+    # Its story (None: of no story), and whether it is a task or a bug.
     story_id: str | None = None
     kind: TaskKind = "task"
-    place: int | None = None
     # Its notebook, where it is of no story (`stories.notebook_of`); always a list here.
     notes: "list[StoryNoteOut] | None" = None
     # Its story's title and its goal's, and who opened each ("agent": an agent's proposal opened
@@ -4272,29 +4266,6 @@ class BacklogTaskPatch(BaseModel):
 
 class BacklogDecideIn(BaseModel):
     decision: Literal["approve", "reject"]
-
-
-class BacklogDoIn(BaseModel):
-    """Do in chat: the ticked tasks, for the queue of this chat - or of a new one (None)."""
-
-    task_ids: list[str] = Field(min_length=1, max_length=100)
-    conversation_id: str | None = None
-    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
-    shown_level: PermissionMode | None = None
-
-
-class BacklogFixIn(BaseModel):
-    """Fix it on a stuck task's card, in its chat."""
-
-    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
-    shown_level: PermissionMode | None = None
-
-
-class BacklogDoOut(BaseModel):
-    """The chat the tasks wait in, and the ids queued there, in their order."""
-
-    conversation_id: str
-    queued: list[str]
 
 
 class BacklogDrafter(BaseModel):

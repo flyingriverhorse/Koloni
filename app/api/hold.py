@@ -1,6 +1,6 @@
 """Stop everything: one Stop for every turn of every chat, each as its own
 Stop does (`runs.stop`) - a night's job as its Stop all cuts it (`away.stop`); and what
-starts by itself - a chat's queue of To-do tasks, a night's next job - waits until
+starts by itself - a night's next job, a report that wakes an answer - waits until
 Resume (`backlog.held`). The user's own messages are not held: what the user sends still starts.
 The hold is a row of `flags`, so it outlives a restart with no table of its own.
 shortcut: KOLONİ's own model calls after a turn that ended (a task's assessment, the note of
@@ -19,7 +19,7 @@ from app.agent import TERMINAL, announce
 from app.agent.chain import busy_runs
 from app.api.deps import get_session, require_own_origin
 from app.api.runs import stop
-from app.db.models import AwayRun, BacklogTask, Conversation, Flag, Project, Run, now
+from app.db.models import AwayRun, Conversation, Flag, Project, Run, now
 from app.nights import away
 from app.shapes.schemas import HoldOut
 from app.todo import backlog
@@ -91,18 +91,6 @@ def _state(session: Session) -> dict:
         "held": since is not None,
         "since": since,
         "running": session.scalar(select(func.count()).select_from(Run).where(busy_runs())),
-        # (the projects with To-do tasks waiting in a chat's queue - they wait for Resume.)
-        "backlogs": sorted(
-            {
-                name
-                for name, flow in session.execute(
-                    select(Project.name, BacklogTask.flow)
-                    .join(BacklogTask, BacklogTask.project_id == Project.id)
-                    .where(BacklogTask.conversation_id.is_not(None))
-                )
-                if (flow or {}).get("place") is not None
-            }
-        ),
         "nights": list(
             session.scalars(
                 select(Project.name)
@@ -152,9 +140,9 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
 
 @router.post("/hold/resume", response_model=HoldOut, dependencies=OWN)
 async def resume(request: Request, session: Session = Depends(get_session)):
-    """What was held goes on: each backlog that works itself with its next task, each night
-    with its next job. What was stopped stays stopped, and the answer says so (`stays_stopped`,
-    read before the hold that lists them goes)."""
+    """What was held goes on: each night with its next job, and a report that waited wakes its
+    answer. What was stopped stays stopped, and the answer says so (`stays_stopped`, read before
+    the hold that lists them goes)."""
     flag = session.get(Flag, backlog.HOLD)
     stays = _state(session)["stays_stopped"]
     if flag is not None:
@@ -162,14 +150,6 @@ async def resume(request: Request, session: Session = Depends(get_session)):
         session.commit()
         request.app.state.runner.wake_held()  # (a report that waited for the hold wakes now)
         state = request.app.state
-        # (The chats' queues of To-do tasks: their next task, or a fix round due.)
-        for project_id in session.scalars(
-            select(BacklogTask.project_id)
-            .where(BacklogTask.conversation_id.is_not(None), BacklogTask.away_run_id.is_(None))
-            .distinct()
-        ).all():
-            if backlog.go_on(session, project_id, state.bus, state.runner.start):
-                _told(request, project_id)
         for project_id in session.scalars(
             select(AwayRun.project_id).where(AwayRun.status == "running")
         ).all():

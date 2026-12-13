@@ -1,7 +1,7 @@
 // Slice 52 in the browser: the project's To-do - since 0.1.10 a tab of Work, each story a card. The user
 // adds tasks and orders them by keyboard in a card's panel; a task the Lead proposes waits under Waiting for your word
-// (and on the rail's badge) until it is approved; one waits for another (⋯, Waits for). Running tasks is Do in chat's
-// since 0.1.8 (52-todo-in-chat). The page reads at 4.5 in both themes.
+// (and on the rail's badge) until it is approved; one waits for another (⋯, Waits for). Nothing on it
+// starts by itself (0.1.14): the Orchestrator is told which tasks to work on. The page reads at 4.5 in both themes.
 import { expect, test, type Locator, type Page } from './fixtures'
 import { OWN, contrasts, e2eProject, openFreshConversation, rail, say, shot, story, todo } from './helpers'
 
