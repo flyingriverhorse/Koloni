@@ -238,7 +238,7 @@ NAMED = 3  # files named in that line; the rest counted
 # (Asked and not run: not.)
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
-WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
+WEB = ("web_search", "http_request", "read_page", "claude__WebSearch", "claude__WebFetch")
 # A line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})

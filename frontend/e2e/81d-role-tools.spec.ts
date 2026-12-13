@@ -42,7 +42,7 @@ for (const theme of ['light', 'dark'] as const) {
     const coder = await one(request, 'Coder')
     await expect(panel.getByText(/^May use/)).toContainText(
       // (36 until 0.1.10 took propose_trigger and open_room away)
-      /^May use \d+ of 34 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
+      /^May use \d+ of 35 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
     )
     await expect(panel.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'true')
     await expect(panel.getByRole('button', { name: 'Write files' })).toContainText('asks')

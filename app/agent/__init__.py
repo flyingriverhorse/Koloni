@@ -389,6 +389,7 @@ from app.teams.roles import (
     LEARN,
     LOOKUP,
     READ,
+    WEB,
     find_role,
     list_roles,
     shown_name,
@@ -586,7 +587,7 @@ LIVE_SECONDS = 1.0
 # Where text a tool brought in came from, in a warning's words.
 WEB_WHERE = {
     "web_search": "a web search",
-    "http_request": "a web request",
+    **dict.fromkeys(("http_request", "read_page"), "a web request"),
     # (pages read from the web once, framed as a search's answer is)
     LOOKUP: "a lookup in its knowledge's pages",
 }
@@ -629,8 +630,7 @@ PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
 # the user's word each time (`_plain_read`).
 PLAIN_READS = ("read_file", "list_dir")
 PLAIN_TOOLS = (
-    "web_search",
-    "http_request",
+    *WEB,
     "spawn_agent",
     "create_role",
     "ask_user",
@@ -5204,7 +5204,7 @@ class AgentRunner(
         except ToolError as exc:
             status, output = "failed", f"error: {exc}"
         finally:
-            if request.name == "http_request":
+            if request.name in ("http_request", "read_page"):
                 # Decided, whichever way - or stopped: nobody is looking at a card any more.
                 # Nothing raised here takes the place of the call's own end (or of a Stop).
                 with contextlib.suppress(Exception), self._factory() as session:

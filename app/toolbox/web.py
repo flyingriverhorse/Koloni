@@ -1,10 +1,11 @@
-"""What an agent reaches outside this machine: a web search, an HTTP request, a notification.
-Four places lead out, and nothing else does: `raw` (one request, to an address that was
-checked), `resolve` (the addresses of a name), `cli_search` (a CLI asked to search) and
-`api_search` (the Anthropic API asked to). A fifth, `desktop`, leads to the user's own
-screen. Every rule is above them and looks them up when
-it is used, so a test stands in for those and the rules still hold: which addresses are
-reachable, how a redirect is followed, where a text is cut, in what order a search is tried.
+"""What an agent reaches outside this machine: a web search, an HTTP request, a page read, a
+notification. Five places lead out, and nothing else does: `raw` (one request, to an address that
+was checked), `resolve` (the addresses of a name), `cli_search` (a CLI asked to search),
+`cli_read` (a CLI asked to read a page whose address was checked) and `api_search` (the Anthropic
+API asked to search). A sixth, `desktop`, leads to the user's own screen. Every rule is above
+them and looks them up when it is used, so a test stands in for those and the rules still hold:
+which addresses are reachable, how a redirect is followed, where a text is cut, in what order
+a search is tried.
 
 What comes back is handed to the agent as web content - data, not instructions. That is
 not a wall: a model can still be swayed by what it reads. What holds is what the agent is
@@ -61,6 +62,7 @@ PARSE_SECONDS = 1.0
 MAX_RESULTS = 8
 MAX_NOTE = 2000
 MAX_QUERY = 300
+MAX_QUESTION = 500  # (a page read's)
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
 REDIRECTS = (301, 302, 303, 307, 308)
 # What a connection is made of is not the agent's to say.
@@ -243,6 +245,21 @@ async def cli_search(query: str, agy: bool = False) -> list[dict] | None:
         with contextlib.suppress(Exception):
             if found := await client.search(query):
                 return found
+    return None
+
+
+# Set when the app starts: the clients of the CLIs that can read a page, in the user's order.
+readers: Callable[[], list] = list
+
+
+async def cli_read(url: str, question: str) -> tuple[str, str] | None:
+    """Ask a CLI the user has set up (Claude Code, Codex) to read the page at `url` for `question`:
+    which one answered, and what its model made of the page. None when there is none, or none
+    answered with the page read and nothing else done (`model_cli_read._Reads`)."""
+    for client in await asyncio.to_thread(readers):
+        with contextlib.suppress(Exception):
+            if said := await client.read(url, question):
+                return client.label, said
     return None
 
 
@@ -937,6 +954,44 @@ async def results(
             return name, found, fell
         missed.append(f"{name} did not answer ({why})")
     raise WebError(f"{NO_SEARCH}: {'; '.join(missed)}")
+
+
+# --- a page read --------------------------------------------------------------------------
+
+
+def question_of(question: object) -> str:
+    """A page read's question, evened out; WebError for none, or one too long."""
+    words = " ".join(question.split()) if isinstance(question, str) else ""
+    if not words:
+        raise WebError("missing required argument: question")
+    if len(words) > MAX_QUESTION:
+        raise WebError(f"a question has at most {MAX_QUESTION} characters")
+    return words.encode("utf-8", "replace").decode()
+
+
+async def read_page(url: str, question: str, may: Callable[[str], bool] | None = None) -> str:
+    """A page read for an agent, once `url` has had the leave a GET of it needs (`_web`): a CLI
+    reads it where one can, else KOLONİ fetches it as `request` does (`may`: its redirects).
+    Before any CLI is given the address its host is looked up and every address it stands for has
+    to be public (`check`); one that holds what looks like a secret (`kept_url`) is never handed to
+    a CLI - it would go to the CLI's provider too. What a CLI wrote is framed: data, not
+    instructions.
+    shortcut: a redirect the CLI's own fetch follows is not seen (one it asks for as another
+    address is: not counted), and its fetch looks the host up again; read the address with KOLONİ's
+    own fetch first if a CLI is seen led inside."""
+    await check(url)
+    shown = kept_url(url)
+    read = None if shown != url else await cli_read(url, question)
+    if read:
+        name, said = read
+        return (
+            f"Page {shown} read by {name} for {json.dumps(question, ensure_ascii=False)}: what "
+            "its model made of the page for that question, not the page's own text - if it says "
+            "it could not open the page, call http_request for it.\n" + framed(said[:MAX_CHARS])
+        )
+    why = "its address holds what looks like a secret" if shown != url else "no CLI read it"
+    told = await request("GET", url, None, None, may)
+    return f"Page read: {why} - KOLONİ fetched it itself.\n{told}"
 
 
 # --- a notification ------------------------------------------------------------------------

@@ -1318,18 +1318,17 @@ class _Searches(CliStepClient):
         """What is written to the CLI's stdin to ask it: the prompt as it is."""
         return prompt
 
-    async def search(self, query: str) -> list[dict] | None:
-        """The results the CLI found, as it gave them; None when it gave no list - or
-        made no search: what a model writes without one is not a result."""
-        # An empty folder of its own: nothing of the project is within the CLI's reach.
-        workdir = Path(tempfile.mkdtemp(prefix="koloni-search-"))
+    async def _alone(self, prompt: str, prefix: str) -> str:
+        """The CLI's output for `prompt`, run in an empty folder of its own (`prefix`): nothing of
+        the project is within its reach."""
+        workdir = Path(tempfile.mkdtemp(prefix=prefix))
         try:
             command, shim = self._command()
             arguments = await asyncio.to_thread(self._arguments, workdir)
             # Not the work of the agent that asked: nothing of it is in that agent's raw stream.
             with of(None):
                 _code, stdout, _stderr = await self._run(
-                    [*command, *arguments], shim, self._stdin(SEARCH_PROMPT + query), workdir
+                    [*command, *arguments], shim, self._stdin(prompt), workdir
                 )
         finally:
             # A child of the CLI's can hold the folder a moment after it is stopped (Windows):
@@ -1339,6 +1338,12 @@ class _Searches(CliStepClient):
                 if not workdir.exists():
                     break
                 await asyncio.sleep(0.2)
+        return stdout
+
+    async def search(self, query: str) -> list[dict] | None:
+        """The results the CLI found, as it gave them; None when it gave no list - or
+        made no search: what a model writes without one is not a result."""
+        stdout = await self._alone(SEARCH_PROMPT + query, "koloni-search-")
         if not self._searched(stdout):
             return None
         said = self._read(stdout)[0]
@@ -1398,13 +1403,15 @@ class ClaudeSearch(_Searches, ClaudeCliClient):
     Measured on 10 Oct 2026: Claude Code with `WebSearch` as its only tool, and none of the user's
     own settings or MCP servers, answers a search."""
 
+    TOOL = "WebSearch"  # its one tool
+
     def _arguments(self, workdir: Path) -> list[str]:
         arguments = [
             "-p",
             "--tools",
-            "WebSearch",
+            self.TOOL,
             "--allowedTools",
-            "WebSearch",
+            self.TOOL,
             "--setting-sources",
             "",
             "--strict-mcp-config",

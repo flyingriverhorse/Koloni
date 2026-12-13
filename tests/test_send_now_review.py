@@ -176,6 +176,7 @@ def test_a_step_that_answers_writes_nothing_through_any_tool(make_client, wait_r
         "run_command",
         "run_skill_script",
         "http_request",
+        "read_page",  # (a GET as http_request's, through a CLI)
         "github__create_or_update_file",
     ]
     assert all(runner._listen_refuses(lead, name) == LISTEN for name in refused)
