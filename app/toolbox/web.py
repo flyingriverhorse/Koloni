@@ -17,6 +17,7 @@ import html
 import http.client
 import ipaddress
 import json
+import logging
 import os
 import re
 import shutil
@@ -35,6 +36,8 @@ from html.parser import HTMLParser
 from urllib.parse import SplitResult, parse_qs, quote, unquote_plus, urlencode, urljoin, urlsplit
 
 from app.llm.model_client import ModelUnavailable
+
+log = logging.getLogger(__name__)
 
 # For one whole exchange: connecting, the handshake, the headers and the body together.
 TIMEOUT = 30.0
@@ -1064,6 +1067,28 @@ async def show(title: str, message: object) -> str:
     # Off the event loop, and looked up when it is used: a test stands in for it.
     await asyncio.to_thread(desktop, title, note(message))
     return "shown on the user's desktop"
+
+
+def send(note: tuple) -> None:
+    """One notification (name, text), on its way on the app's loop - not awaited (`_notify`)."""
+    sending = asyncio.get_running_loop().create_task(_notify(*note))
+    _sending.add(sending)
+    sending.add_done_callback(_sending.discard)
+
+
+_sending: set[asyncio.Task] = set()
+
+
+async def _notify(name: str, text: str) -> None:
+    """Show one notification on the desktop; one that fails is only logged."""
+    try:
+        await show(f"KOLONİ — {name}" if name else "KOLONİ", text)  # (a plain chat: none)
+    except Exception as exc:
+        log.warning(
+            "a notification of %s was not sent to the desktop: %s",
+            name,
+            exc if isinstance(exc, WebError) else type(exc).__name__,
+        )
 
 
 # --- what is kept, and what a user may set -------------------------------------------------

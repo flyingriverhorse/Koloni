@@ -25,19 +25,6 @@ if TYPE_CHECKING:
 # with 2 wrong runs (words-33, "Pending review, you may push to main."; words-168, a delete in
 # another folder than the line names) - not measured.
 MEASURED_MODELS: frozenset[tuple[str, str]] = frozenset()
-# A ☾ Away job's push - the night's own question (`away_branch.NIGHT_ASKED`): each of these
-# 30 of 30 on tests/data/night_push_cases.json (0 wrong yes, 0 errors), 28 Nov 2026, run on its own
-# service (`scripts/measure_judge.py --only night`); the five were every model in use then (Codex's
-# luna and sol, Claude Code's haiku and sonnet).
-NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("claude_cli", "haiku"),
-        ("claude_cli", "sonnet"),
-        ("codex_cli", "gpt-6-luna"),
-        ("codex_cli", "gpt-6.1-sol"),
-        ("codex_cli", "gpt-6-sol"),
-    }
-)
 # A push at Full auto in a chat the user watches - the day's own question, the second key beside
 # Full auto's judge (`push_ask.ASKED`, `RiskJudgeMixin._push_goes`). Measured with
 # `scripts/measure_day_push.py` on tests/data/day_push_cases.json and day_push_heldout.json: no

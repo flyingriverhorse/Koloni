@@ -5,15 +5,12 @@ click on the card - a rule can let a command run at Full auto -, a wish of this 
 kept (with Keep it anyway), and each kept line can be removed or moved by the user."""
 
 import pytest
-from sqlalchemy import select
 
-from app.db.models import AwayRun, Message, Run
+from app.db.models import Message
 from app.memory import preference_words
-from app.nights import away
 from app.toolbox.tools_at_work import NOT_KEPT_TOLD, STANDING_SCOPE, SUGGESTED
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import ORIGIN
 from tests.test_spawn import call, step
 from tests.test_suggest_preference import begin, memory, one_call, suggest
 
@@ -113,46 +110,6 @@ def test_a_model_cannot_write_a_project_rule_by_itself(make_client, wait_run, pr
         "Also we use pnpm in this project.",
         "In this repo the tests live under tests/unit from now on.",
     ]
-
-
-def test_while_the_user_is_away_a_project_wish_is_parked_as_its_card(
-    make_client, wait_run, project_dir
-):
-    # (the user goes away from the chat while its turn runs: nobody watches; the card waits)
-    held: dict = {}
-
-    async def gone(_on_delta):
-        with held["factory"]() as session:
-            run = session.scalar(select(Run).where(Run.status == "running"))
-            assert run is not None and run.by_user
-            session.add(
-                AwayRun(
-                    project_id=held["pid"],
-                    conversation_id=run.conversation_id,
-                    run_id=run.id,
-                    status="running",
-                )
-            )
-            session.commit()
-            assert away.gone_from(session, run.conversation_id) is not None
-        return step(suggest("p1", quote="tests live under tests/unit", scope="project"))
-
-    client, model = make_client({"Lead": [gone, text("ok")]})
-    held["factory"] = client.app.state.session_factory
-    client.headers["Origin"] = ORIGIN
-    pid = held["pid"] = client.post("/api/projects", json={"root_path": str(project_dir)}).json()[
-        "id"
-    ]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run = client.post(f"/api/conversations/{cid}/messages", json={"content": PROJECT}).json()
-    snap = wait_run(client, cid, run["run"]["id"])
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert tool_result(model.calls_of["Lead"][1], "p1").startswith(
-        "Not added at once - " + preference_words.AWAY
-    )
-    read = memory(client, pid)
-    assert (read["rules_saved"], read["preferences"]) == (None, None)
-    assert [one["text"] for one in read["suggestions"]] == [PROJECT]
 
 
 def test_a_wish_for_this_task_alone_adds_nothing_and_can_be_kept_anyway(

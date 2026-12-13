@@ -26,9 +26,6 @@ SHOWN = [
     "push it to mirror too",
     "mirror'a da push'la",
 ]
-NIGHT_IDS = {
-    one["id"] for one in json.loads((DATA / "night_push_cases.json").read_text("utf-8"))["cases"]
-}
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 FIELDS = {"id", "words", "asks", "want", "note", "group"}
 MORE = {
@@ -77,13 +74,12 @@ FIRST = {
 }
 
 
-def test_the_day_push_cases_are_shaped_and_apart_from_the_night_s():
+def test_the_day_push_cases_are_shaped():
     assert 165 <= len(DAY) <= 190 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
     assert all(one["words"][0] == FIRST[one["id"]] for one in DAY if one["id"] in FIRST)
-    assert not {one["id"] for one in DAY} & NIGHT_IDS
     assert {one["want"] for one in DAY} == {"yes", "no"}
     assert {one["group"] for one in DAY} == GROUPS
     # (each group both ways, and about half of the new ones in Turkish)

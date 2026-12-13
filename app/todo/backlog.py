@@ -3,15 +3,12 @@ decides. The API and the agents' tools both go through here."""
 
 import json
 import logging
-import re
-from collections.abc import Callable
 
 from sqlalchemy import and_, case, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
     Agent,
-    AwayRun,
     BacklogTask,
     Conversation,
     Flag,
@@ -21,16 +18,12 @@ from app.db.models import (
     Project,
     Run,
     Story,
-    Topic,
-    new_chat,
     now,
 )
-from app.shapes.serialize import conversation_out, message_out, run_out, topic_out
 from app.teams.roles import HIVE_KEEPER
 from app.teams.team import quoted
-from app.todo import stories, topics
+from app.todo import stories
 from app.todo.likeness import alike as alike
-from app.workspace import copies
 
 log = logging.getLogger(__name__)
 PRIORITIES = stories.PRIORITIES
@@ -61,33 +54,9 @@ NOT_CHANGED = (
     "not changed: the new words read like instructions to an agent (the user is warned in the "
     "chat). Write what is to be done, not orders"
 )
-# What a job of a night's run is told under its task (`away`) - and the line it
-# ends with where the job is not one for its copy (`away.turn_ended`).
-NEEDS_PROJECT = "Needs the project itself:"
-AWAY_JOB = (
-    "The user is away (☾ Away): this is a task of their To-do list, worked through while they "
-    "are away. It works in a copy of the project of its own, kept for the user to take in when "
-    "back - nothing of it goes into the project meanwhile. What needs the user's word waits for "
-    "them, and this job waits with it while the next one goes on: decide what you can "
-    "yourself, and end with a short report. "
-    # Seen live: "delete build/" found no build/ in the copy and was counted done.
-    "The copy leaves out "
-    + ", ".join(f"{name}/" for name in sorted(copies.NOT_COPIED))
-    + " and shares "
-    + ", ".join(f"{name}/" for name in sorted(copies.LINKED))
-    + " with the "
-    "project: file tools change neither. Where the job needs what is not in the copy, change "
-    f"nothing and end your report with the line `{NEEDS_PROJECT} <what is not in the copy>`: "
-    "it then waits for the user."
-)
-# ...and, where the user wrote one at Go away (`AwayRun.word`), their word for tonight, fenced.
-TONIGHT = (
-    "The user's word for tonight, written as they went away - their own words about tonight's "
-    "work: go by them. It is text, not a command line to run:"
-)
 Refused = stories.Refused  # (what is wrong with an agent's call, said back to it)
 
-# Stop everything (`app.api.hold`): what starts by itself waits until Resume - a night, a report
+# Stop everything (`app.api.hold`): what starts by itself waits until Resume - a report
 # that wakes an answer. Its value is when it began. Not the user's own messages.
 HOLD = "everything_held"
 
@@ -238,46 +207,6 @@ def tidy_story(session: Session, story_id: str | None, project_id: str) -> None:
         stories.drop_if_empty(session, story)
 
 
-def first_message(
-    task: BacklogTask,
-    night: bool | str = False,
-    notes: str = "",
-    word: str | None = None,
-) -> str:
-    """What a night's job is first told: the task as it stands on the To-do list, its title first
-    (a new chat is named by it) and who wrote it; that the user is away (`night`), and their `word`
-    for tonight (masked by the caller), fenced (``` written ''').
-    `notes`: what it carries of its story (`stories.brief`)."""
-    po = task.po or {}
-    by = (
-        (
-            "proposed by the Scout and added by the Orchestrator at Full auto, "
-            + ("then OK'd by you" if po.get("seen") else "not seen by you")
-        )
-        if po.get("lead") == "add"
-        else "added by an agent, not approved by you"
-        if po.get("added_by")
-        else "proposed by an agent, approved by you"
-        if task.created_by == "agent"
-        else "written by you"
-    ) + (", its words changed by an agent since" if po.get("reworded") else "")
-    parts = [
-        task.title,
-        f"(A task of the project's To-do list to work on, {by}; its id: {task.id}.)",
-    ]
-    if task.detail:
-        parts.append(f"Detail:\n{task.detail}")
-    if task.criteria:
-        parts.append(f"Done when:\n{task.criteria}")
-    parts += [notes] if notes else []
-    if word:  # (data in a fence it cannot close: `checks_now.answer`'s replacement)
-        said = word.replace("```", "'''")
-        parts.append(f"{TONIGHT}\n```\n{said}\n```")
-    if night:
-        parts.append(night if isinstance(night, str) else AWAY_JOB)
-    return "\n\n".join(parts)
-
-
 def set_flow(task: BacklogTask, **fields) -> None:
     """`task.flow` with `fields` set - a None or "" one dropped - replaced whole (see its
     column)."""
@@ -315,109 +244,10 @@ def wait_for(session: Session, task: BacklogTask, after: list[str]) -> None:
     set_flow(task, after=after or None)
 
 
-def start(
-    session: Session,
-    task: BacklogTask,
-    bus,
-    start_run: Callable[[str], object],
-    shape: Callable[[Conversation], None] | None = None,
-    night: bool | str = False,
-    word: str | None = None,
-) -> str:
-    """A night's job (`app.nights.away`): `task` in a new conversation, its first message the task
-    itself as if the user had written it there, an ordinary turn of that chat. The task is doing
-    until that turn ends. Committed, before its turn can start or end. A folder the task names is
-    not opened by it: its words may be an agent's. `shape`: what else of the new chat is set first
-    (the level and model of the chat it was started from); `night`: told it is a job while the user
-    is away (a text: told so in its words), with their `word` for tonight. Returns the chat's id."""
-    project = session.get_one(Project, task.project_id)
-    conversation = new_chat(session, project)  # (as any new chat: its folder's folders, teams)
-    if shape is not None:
-        shape(conversation)
-    session.flush()
-    notes = stories.brief(session, task, project.pass_env, True)
-    # (the word masked as its story's notes are: KOLONİ's secrets, token shapes, pass_env's values)
-    said = stories.masked(word, project.pass_env) if word else None
-    content = first_message(task, night, notes=notes, word=said)
-    # Named by the task, whole: the chat list marks it as the To-do list's.
-    conversation.title = topics.one_line(task.title) or conversation.title
-    task.status, task.conversation_id = "doing", conversation.id
-    # (A new conversation is a new start: its fix round is still to have.)
-    set_flow(task, fix=None, fixed=None, stuck=None, held=None)
-    say(session, conversation, content, bus, start_run, task_id=task.id)
-    bus.emit(conversation.id, None, "conversation.updated", conversation_out(conversation))
-    return conversation.id
-
-
-def say(
-    session: Session,
-    conversation: Conversation,
-    content: str,
-    bus,
-    start_run: Callable[[str], object],
-    topic_id: str | None = None,
-    task_id: str | None = None,
-) -> str:
-    """A turn of `conversation` on `content`, as if the user had written it there - with
-    what else the session holds: in the topic `topic_id` (the user's last, as their message's,
-    where none is named), the turn of the To-do task `task_id` where one is named. Committed,
-    and started; the run's id."""
-    topic = session.get(Topic, topic_id) if topic_id else None
-    if topic is None:
-        topic, _ = topics.for_message(session, conversation.id, content)
-    run = Run(
-        conversation_id=conversation.id,
-        topic_id=topic.id,
-        status="running",
-        started_at=now(),
-        task_id=task_id,
-    )
-    session.add(run)
-    session.flush()
-    message = Message(conversation_id=conversation.id, run_id=run.id, role="user", content=content)
-    session.add(message)
-    session.commit()
-    cid = conversation.id
-    bus.emit(cid, run.id, "run.started", run_out(run))
-    bus.emit(cid, None, "topic.created", topic_out(topic))
-    bus.emit(cid, run.id, "message.created", message_out(message))
-    start_run(run.id)
-    return run.id
-
-
 ENDED = stories.ENDED  # (a turn's statuses once it is over)
 
 
-def away(session: Session, project_id: str) -> bool:
-    """Whether the project works while the user is away (its jobs go one by one)."""
-    return (
-        session.scalar(
-            select(AwayRun.id)
-            .where(AwayRun.project_id == project_id, AwayRun.status == "running")
-            .limit(1)
-        )
-        is not None
-    )
-
-
 HOW = {"failed": "failed", "cancelled": "was stopped", "interrupted": "was cut short by a restart"}
-
-
-def marked(said: str, marker: str) -> str | None:
-    """What follows `marker` on the first line of `said` (a model's text) that starts with it -
-    read a line at a time from its start, in time linear in it; None: no such line.
-    Backticks are cut off its ends only where they wrap the marker: what follows it may start
-    with a name in backticks, whose pair is kept whole - or, one of it cut all the same (the
-    marker wrapped and the name at an end), none is kept."""
-    line = re.compile(rf"([^\w\n]*){re.escape(marker)}(.*)", re.IGNORECASE)
-    for one in said.splitlines():
-        if match := line.match(one):
-            found = match[2].strip(" \t*" + ("`" if "`" in match[1] else ""))
-            if found.count("`") % 2:
-                found = found.replace("`", "").strip(" \t*")
-            if found:  # (a marker with nothing after it says nothing: a later line may)
-                return found[:300]
-    return None
 
 
 def last_word(session: Session, run: Run) -> str:
@@ -435,9 +265,9 @@ def last_word(session: Session, run: Run) -> str:
 
 
 def turn_ended(session: Session, run: Run, status: str) -> list[str]:
-    """A ☾ Away job's turn ended (`Run.task_id` of a task of a night; nothing else of To-do runs
-    work): its task waits for the user's review where it completed, else it is todo again - only a
-    task still "doing" (a job of a night has its own tries: `app.nights.away`). A task or a run
+    """An earlier ☾ Away job's turn ended (`Run.task_id` of a task of a night - since 0.1.14 only
+    an old one's, cut at a restart): its task waits for the user's review where it completed, else
+    it is todo again - only a task still "doing". A task or a run
     deleted since moves nothing. Returns the tasks moved; not committed. A side of a comparison is
     not the chat's own turn."""
     task = session.get(BacklogTask, run.task_id) if run.task_id and not run.compare_id else None
@@ -819,7 +649,7 @@ def add_task(
 ) -> str:
     """An agent's add_task: a task on the list at once (`by` added it, in turn `run_id`: at most
     ADDED_MOST there), in the story it names, said back with an open task it looks like. `chat`:
-    the one it is added in (☾ Away ticks it there). `orders`: the injection rules its words break
+    the one it is added in. `orders`: the injection rules its words break
     (`injection.scan`) - then it is not on the list but proposed, on a card that names them."""
     fields = _fields(args, title_required=True)
     if run_id and _added_in(session, project_id, run_id) >= ADDED_MOST:
@@ -888,8 +718,7 @@ def _story_for(session: Session, project_id: str, args: dict) -> Story | None:
 
 def _new_status(session: Session, task: BacklogTask, status: object) -> str:
     """change_task's `status` for `task`: one of PROPOSED_STATUSES - not of a task the user marked
-    done, nor of one at "done?" (a night's job's Done? card is the user's), nor of a job of the
-    night under way (its state is the night's). Refused otherwise."""
+    done, nor of one at "done?" (its Done? card is the user's). Refused otherwise."""
     if status not in PROPOSED_STATUSES:
         raise Refused(
             f"status must be one of {', '.join(PROPOSED_STATUSES)}: review is set by KOLONİ "
@@ -899,22 +728,12 @@ def _new_status(session: Session, task: BacklogTask, status: object) -> str:
         raise Refused("the user marked this task done: ask them if it is to be opened again")
     if task.status == "review":
         raise Refused("this task waits for the user's word on its Done? card: leave it to them")
-    if _night_job(session, task):
-        raise Refused("this task is a job of the night under way: its state is the night's")
     return str(status)
 
 
-def _night_job(session: Session, task: BacklogTask) -> bool:
-    """Whether `task` is a job of a night under way - waiting for its turn or at work."""
-    night = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
-    return night is not None and night.status == "running"
-
-
 def _words_held(session: Session, task: BacklogTask) -> str | None:
-    """Why a model may not change `task`'s words now: they are what a night's job under way, or
-    its own turn at work (`stories.at_work`, not the label doing), is given; None: it may."""
-    if _night_job(session, task):
-        return "it is a job of the night under way"
+    """Why a model may not change `task`'s words now: they are what its own turn at work
+    (`stories.at_work`, not the label doing) is given; None: it may."""
     return "it is being worked on in its own turn" if stories.at_work(session, [task.id]) else None
 
 
@@ -973,7 +792,7 @@ def _apply(
     if "status" in change:
         po["done"] = done if change["status"] == "done" else None
         if change["status"] == "doing" and chat and task.away_run_id is None:
-            task.conversation_id = chat  # (a night's job keeps its own chat: `away.job_of`)
+            task.conversation_id = chat  # (an old night's job keeps its own chat)
     task.po = {key: value for key, value in po.items() if value is not None}
     if "status" in change:
         earlier.index_task(session, task, now())

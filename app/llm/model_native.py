@@ -312,7 +312,7 @@ PATCH_FILE = re.compile(r"\*\*\* (Add|Update|Delete) File: (.+)")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # What `_decide` asks its runner (`call_tool`) of such a command: true where it may be a patch.
 PATCH_MAY_RUN = "patch_may_run"
-# ☾ Away: not a tool either - its hook saying one of KOLONİ's tools is used by a sub-agent of the
+# Not a tool either - its hook saying one of KOLONİ's tools is used by a sub-agent of the
 # CLI's own (`agent_type`), before that call comes: the call is put under that sub-agent.
 USED_INSIDE = "used_inside"
 

@@ -9,11 +9,8 @@ import app.toolbox.web
 from app.api.usage import month_spend, over_month
 from app.db.models import OwnRequest
 from app.db.settings_models import app_settings
-from app.nights.away import most_money
 from tests.conftest import Gate
 from tests.keyed import OWN
-from tests.test_away_rules_scenarios import start
-from tests.test_away_scenarios import evening
 from tests.test_board_scenarios import go, talk
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
@@ -217,25 +214,6 @@ def test_two_currencies_are_never_added_and_the_nearest_is_told(make_client, tmp
         True,
         False,
     )
-
-
-def test_a_nights_money_is_capped_by_the_currency_nearest_the_budget(make_client, tmp_path):
-    client, _model, pids, _chats = setup(make_client, tmp_path, [], monthly_budget=15)
-    spent_in(client, (pids[0], "EUR", 10), (pids[1], "USD", 1))
-    with client.app.state.session_factory() as session:
-        assert (most_money(session), most_money(session, 3), most_money(session, 9)) == (5, 3, 5)
-
-
-def test_another_projects_spend_shrinks_a_nights_money(
-    make_client, wait_run, project_dir, tmp_path
-):
-    """7 spent in another project of a budget of 10: a night in this one may spend 3."""
-    client, _model, _pid, cid, run_id = evening(make_client, project_dir, [], monthly_budget=10)
-    wait_run(client, cid, run_id)
-    (tmp_path / "other").mkdir()
-    other = client.post("/api/projects", json={"root_path": str(tmp_path / "other")}).json()["id"]
-    spent_in(client, (other, "USD", 7))
-    assert start(client, cid, task_ids=[])["money"] == 3
 
 
 def test_a_request_koloni_made_for_no_project_counts(make_client, tmp_path):

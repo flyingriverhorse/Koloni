@@ -96,23 +96,23 @@ def test_it_reads_what_waits_and_what_was_done_of_its_own_project_alone(client, 
     for one in (
         '"python alpha.py"',  # (a command's card)
         '"alpha asks?"',  # (a question's)
-        '"npm run alpha"',  # (parked)
-        '"push koloni/alpha"',  # (the morning's push)
         '"alpha proposed"',  # (To-do's proposal)
         '"alpha review"',  # (at "done?")
-        '"koloni/alpha", 3 commits',  # (a branch, its commits on record)
+        '"koloni/alpha" - chat',  # (a branch on record)
         '"alpha decided?" -> "Yes"; why: "the tests need it"',  # (a decision)
         "Spent this month, all of KOLONİ:",
     ):
         assert one in said, (one, said)
     assert "bravo" not in said and "alpha" not in read(client, b)
+    # (an old night's parked rows are a record nobody reads since 0.1.14)
+    assert "npm run alpha" not in said and "push koloni/alpha" not in said
     assert said.startswith(status_now.HEAD) and len(said) <= status_now.MOST_CHARS
 
 
 def test_an_empty_project_says_none_of_each_never_a_guess(client, tmp_path):
     pid, _cid = chat(client, tmp_path / "a")
     said = read(client, pid)
-    for kind in ("Cards", "Parked while away", "To-do proposals", "Work kept, not taken in"):
+    for kind in ("Cards", "To-do proposals", "Work kept, not taken in"):
         assert f"{kind}: none." in said
     assert "Decisions taken for the user, newest first: none yet." in said
     assert "None" not in said and "null" not in said

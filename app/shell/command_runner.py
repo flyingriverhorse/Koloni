@@ -577,13 +577,6 @@ HELD_BACK = (
 )
 
 
-def _held_note(names: list[str], into: list[str] | None) -> str:
-    """The note of the secrets held back - or none, where they go `into` a list (`run`)."""
-    if into is not None:
-        into.extend(names)
-    return f"\n{HELD_BACK.format(names=', '.join(names))}" if names and into is None else ""
-
-
 # A command that keeps running (a dev server): the tool answers once it printed
 # its address, or its output went quiet for SERVE_QUIET after it began, or SERVE_AT_MOST is up.
 SERVE_QUIET = 1.0
@@ -703,7 +696,6 @@ class CommandRunner:
         disposable: dict | None = None,
         env: Mapping[str, str] | None = None,
         park: Callable[[str], Awaitable[str]] | None = None,
-        held_into: list[str] | None = None,
         seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
@@ -721,9 +713,8 @@ class CommandRunner:
         disposable, {"what", "allowed"}: `allowed` lifts the level's own ask only (`_free`), and its
         card offers "Allow such deletes in every project" where it is asked. `env`: what its
         environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
-        command. `park` (☾ Away): one asked is parked, not waited on - what it returns, the model is
-        told. `held_into` (☾ Away's morning): the secrets held back go into it by name, not into the
-        result. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
+        command. `park` (`_waits_you`): one asked is not waited on - what it returns, the model is
+        told. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
         (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
@@ -855,7 +846,7 @@ class CommandRunner:
         self.bus.emit(cid, run_id, "command.created", payload)
         if forbidden and judgement:  # a sentence of the user's forbids it - not run
             return "denied", refused_by_rule(judgement)
-        if refused or asks and park is not None:  # (☾ Away: a card parked, not waited on)
+        if refused or asks and park is not None:  # (a card not waited on: `_waits_you`)
             by = None if refused else park
             return "denied", await by(command_id) if by else PLANTED_REFUSED.format(why=planted)
 
@@ -917,7 +908,7 @@ class CommandRunner:
             if location == "host"
             else []
         )
-        note = _held_note(held, held_into)
+        note = f"\n{HELD_BACK.format(names=', '.join(held))}" if held else ""
         started = time.monotonic()
         if not planned.keep_running:
             watched = self._through(cid, command_id, running, ws.root, planned.timeout)

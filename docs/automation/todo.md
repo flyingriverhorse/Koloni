@@ -114,8 +114,7 @@ Orchestrator**, with **Add**.
 
 Each **story** is a card, in the stories' order: its name, how many of its tasks are done ("3 / 4"), a
 [cell](../use/ready.md#the-cells) for each task in a row of honeycomb, and its tasks, each with its cell
-and how it stands - *done*, *doing*, *done?*, *waits for Take in*, *push waits for you*, *stuck*,
-*to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
+and how it stands - *done*, *doing*, *done?*, *waits for Take in*, *blocked*, *to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
 mean is said under the cards. (Since 0.1.10 there is no goal level over the stories. A goal made before
 stays in the database, and its stories stand at the top like any other.)
 
@@ -148,7 +147,7 @@ a dialog over the whole page, Tab going round within it.
   one ("Batch  Alpha" and "Batch Alpha") both stay: an agent naming one gets the story of exactly that
   name, and where neither is, it is told both names and asked for the exact one.
 
-The filters on the bar show **All**, what is **Todo** (to do, or stuck), what is **Running** (at work, or
+The filters on the bar show **All**, what is **Todo** (to do, or blocked), what is **Running** (at work, or
 done? and waiting for your word - a story at done? too) or what is **Done** (a story only once you closed
 it). A story whose tasks are all filtered out still shows when its own state fits.
 

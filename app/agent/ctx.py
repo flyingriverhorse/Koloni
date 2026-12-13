@@ -4,8 +4,7 @@
 (`_Transcript`), the watch over a copy (`_Watch`, `_Hold`), `TERMINAL`, `announce` /
 `announce_memory`, which tell the page what changed, and `sent_effort` (the thinking level a
 step's model is sent).
-A leaf: at run time it imports nothing else of `app.agent` (`app.nights.clock` takes
-`announce` from `app.agent` at its top).
+A leaf: at run time it imports nothing else of `app.agent`.
 """
 
 import asyncio
@@ -350,8 +349,7 @@ class _Watch:
         whether a sub-agent's identical call was waiting: then which is whose is not told apart
         and the call spends no allowance (the agent's own taken first). Failing closed: one the hook
         said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
-        else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer
-        leaves it out).
+        else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
         queued = self.koloni_inside.get(inside_key(name, arguments)) or []

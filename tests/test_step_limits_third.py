@@ -6,12 +6,9 @@ import asyncio
 from collections import Counter
 from types import SimpleNamespace
 
-import pytest
-
-from app.agent.limits_mixin import THIRD_ASKED, THIRD_REFUSED
+from app.agent.limits_mixin import THIRD_ASKED
 from app.db import models
 from app.toolbox import signs
-from app.toolbox.tools import ToolError
 from tests.conftest import Gate
 from tests.test_b413 import fails
 from tests.test_backlog_auto import until as until_true
@@ -104,40 +101,6 @@ def test_its_card_keeps_the_reason_it_has_besides(make_client, wait_run, project
     assert agent(wait_run(client, cid, run_id, timeout=30), "Coder 3")["status"] == "completed"
 
 
-def test_a_role_stopped_twice_is_not_opened_a_third_time_where_nobody_is_there(
-    make_client, wait_run, project_dir
-):
-    third, last = Gate(), Gate()
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", id="s1"),
-                spawn("Coder", id="s2"),
-                third.step(spawn("Coder", id="s3")),
-                last.step(text("did the rest myself")),
-            ],
-            "Coder": circling(),
-            "Coder 2": circling(),
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    third.wait_partial()
-    runner = client.app.state.runner
-    lead = next(c for c in runner._ctxs.values() if c.run_id == run_id and not c.depth)
-    # (a job nobody watches - a night's - for this one opening; its end is a turn's as any)
-    runner._away_jobs[run_id] = lead.agent_id
-    third.release()
-    last.wait_partial()
-    runner._away_jobs.pop(run_id)
-    last.release()
-    snap = wait_run(client, cid, run_id, timeout=30)
-    third = spawned(snap, "s3")
-    refused = f"error: {THIRD_REFUSED.format(role='Coder')}"
-    assert (third["status"], third["result"]) == ("failed", refused)
-    assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder", "Coder 2"]  # (none parked)
-    assert snap["questions"] == []
-
-
 def test_the_count_is_the_turns_alone(make_client, wait_run, project_dir):
     client, model = make_client(
         {
@@ -174,10 +137,6 @@ def test_who_is_asked_where(client):
     )
     assert runner._third_opening(lead, "c1", "Tester", recipe=False) == ""  # (once)
     assert runner._third_opening(lead, "c1", "Coder", recipe=True) == ""  # (a recipe's step)
-    runner._away_jobs["r1"] = "a1"
-    with pytest.raises(ToolError, match="not opened a third time while nobody is here"):
-        runner._third_opening(lead, "c1", "Coder", recipe=False)
-    runner._away_jobs.pop("r1")
     runner._stopped_roles.pop("r1")
 
 

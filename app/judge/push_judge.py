@@ -25,7 +25,8 @@ from app import git
 from app.executors import host
 from app.judge.risk_judge import _PLAIN
 from app.llm import raw
-from app.nights.away_branch import config_digest
+from app.shell.commands import _commands_in, _git_sub, _program
+from app.shell.push_forms import unread_push
 from app.shell.read_edges import chained
 
 # Pushed only on a card, whatever origin's default is - casefolded: on a disk that folds case
@@ -46,6 +47,39 @@ _NEVER = ("remote.{}.push", "push.pushoption", "remote.{}.receivepack")
 _OFF = ("remote.{}.mirror", "push.followtags")
 # An address git reaches over a network: a scheme's (not file://), or scp's `host:path`.
 _REMOTE = re.compile(r"(?i)(?!file:)(?:[a-z][a-z0-9+.-]*://|[^/\\:]{2,}:)")
+
+
+def pushes(command: str) -> bool:
+    """Whether a line runs `git push` - in any of its parts, and in what a shell or a wrapper is
+    handed (`bash -c`, `cmd /c`), as `git -C . push` or git's own `git-push`. A line too deep to
+    read is not (its card asks it: `reaches_shared_git`)."""
+    return any(
+        words and (_git_sub(words)[0] == "push" or unread_push(words, _program(words[0])))
+        for words in _commands_in(command)
+    )
+
+
+def config_digest(project: Path) -> str | None:
+    """What git's config is for the project, in every scope it reads - system, the user's global
+    one, the repository's, a worktree's `config.worktree`, and what they include - as one digest
+    (`git config --list --show-origin`: a push runs what it names, an address, a credential
+    helper, an ssh command). None where git does not answer."""
+    try:
+        exe, _folder = git.repository(project)
+    except git.Refused:
+        return None
+    code, out, _said = git._in(
+        project,
+        exe,
+        *git.UNASKED,
+        "config",
+        "--list",
+        "--show-origin",
+        "-z",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return hashlib.sha256(out).hexdigest() if code == 0 else None
 
 
 def shape(line: str) -> str | None:
@@ -190,7 +224,7 @@ def _a_branch(word: str) -> bool:
 def at_start(root: Path) -> dict | None:
     """What a push goes by, as a turn begins: where a push to origin goes (`git.push_address`: its
     pushurl and git's rewrites applied; "" for none), git's config in every scope as one digest
-    (`away_branch.config_digest`: a `remote set-url`, a hooksPath, an ssh command, a credential
+    (`config_digest`: a `remote set-url`, a hooksPath, an ssh command, a credential
     helper; None: not read) and origin's default branch (`_default`). None where git is not
     found or the project is no repository's top folder. Blocking.
     shortcut: a push that changes git's config (`git push -u`, a branch made to track one) makes

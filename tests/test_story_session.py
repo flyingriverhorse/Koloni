@@ -180,7 +180,7 @@ def test_a_task_whose_story_is_another_projects_is_of_no_story(make_client, proj
     assert row["story_title"] is None
     with db(client) as session:
         task = session.get_one(BacklogTask, tid)
-        brief = backlog.first_message(task, notes=stories.brief(session, task, None, True))
+        brief = stories.brief(session, task, None, True)
         assert "Theirs zq" not in brief, brief
         assert stories.story_of(session, task.story_id, task.project_id) is None
 

@@ -1,4 +1,5 @@
-"""T1 (F605): at night `runs_another` read a `|` in quotes as a pipe - `git log --format="%an <%ae> |
+"""T1 (F605): `runs_another` (a harm handed to another program is asked at every level,
+`commands._asked_anyway`) read a `|` in quotes as a pipe - at night `git log --format="%an <%ae> |
 %cn <%ce>"` was parked as "Runs a command through a shell". A `|`, `;` or line's end in quotes, in
 sh's reading and PowerShell's both, is text now (`quoting.hidden`); a real pipe is still found, and
 a line those readings do not follow is split blind to quotes, as before."""

@@ -8,7 +8,6 @@ from sqlalchemy import text as sql
 
 from app.db.models import (
     Agent,
-    AwayRun,
     BacklogTask,
     Base,
     Memory,
@@ -132,11 +131,6 @@ def test_not_while_anything_of_it_is_at_work_or_waits(make_client, wait_run, pro
     assert "running" in refused_for(client, pid)
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
-        session.add(AwayRun(project_id=pid, conversation_id=cid, run_id=run_id, status="running"))
-        session.commit()
-    assert "away" in refused_for(client, pid)
-    with factory() as session:
-        session.get_one(AwayRun, session.scalars(select(AwayRun.id)).one()).status = "ended"
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
         merge = Merge(run_id=run_id, agent_id=lead, files=[])  # finished work waits
         session.add(merge)

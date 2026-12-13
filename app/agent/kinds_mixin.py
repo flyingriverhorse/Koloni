@@ -245,18 +245,17 @@ class KindsMixin:
         self: "AgentRunner", ctx: Ctx, ws: Workspace, paths: list[str], held: "Proof"
     ) -> list[Row]:
         """Code style and types: the project's own tools on the turn's files, where the work is
-        (`proof_style.planned`), each run as KOLONİ's own command (`_style_may`). In a turn the user
-        watches, what asks at every level still does; else no card at Full auto, nor where an Always
+        (`proof_style.planned`), each run as KOLONİ's own command. What asks at every level still
+        does; else no card at Full auto, nor where an Always
         run rule of the chat covers the line; at Ask and Auto-edit a card, whose Always run rule is
         the line's fixed part - the program and its options up to the first file it is given -,
         never the bare program. A yes covers that exact line in that folder for the turn
-        (`held.yes`, as the test command's); a no stands for the tool in that folder. In a job done
-        while the user is away: no card (`_style_may` says what is not run there). Never a program
-        the turn planted (`proof_style.planted`); a tool the project's own check ran in this pass is
-        not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy, in its one
-        window, and what one writes there (a cache) is put back. A problem on a line the turn wrote
-        fails (a fix round, its words as data); the others are said. `STYLE_SECONDS` is the time
-        for them all, the wait for the slot too. Returns the rows."""
+        (`held.yes`, as the test command's); a no stands for the tool in that folder. Never a
+        program the turn planted (`proof_style.planted`); a tool the project's own check ran in this
+        pass is not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy, in
+        its one window, and what one writes there (a cache) is put back. A problem on a line the
+        turn wrote fails (a fix round, its words as data); the others are said. `STYLE_SECONDS` is
+        the time for them all, the wait for the slot too. Returns the rows."""
         runs, notes = await asyncio.to_thread(proof_style.planned, ws.root, paths)
         rows = [proof.row(proof_style.STYLE, "note", one) for one in notes]
         if not runs:
@@ -296,19 +295,11 @@ class KindsMixin:
                 session, ctx.run_id, ctx.agent_id, self._sharing(ctx)
             )
 
-    def _style_may(self: "AgentRunner", ctx: Ctx) -> str:
-        """Its leave: "ask" - the level decides, an Always rule covers it -; in a job done while the
-        user is away (`_away_now`) "run": the project's own installed tool is ordinary work, run
-        with no card while nobody is there. Then a line `_run_in_copy` would ask at every level - a
-        working copy's, a branch's or a night's reason (`_night_asks`) - is not run ("not run
-        unasked"), and a program the turn planted is held already (`_style_how`); the command
-        runner asks nothing else of it."""
-        return "run" if self._away_now(ctx) else "ask"
-
     async def _style_how(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, run: "proof_style.Run", held: "Proof"
     ) -> str | list[Row]:
-        """How a tool's command goes (`_style_may`: "ask" or "run"), or what is said instead: a
+        """How a tool's command goes ("ask": the level decides, an Always rule covers it), or what
+        is said instead: a
         no on its card this turn (the tool in that folder), a program the turn planted or one
         outside the project (`proof_style.planted`, by real paths)."""
 
@@ -326,7 +317,7 @@ class KindsMixin:
             proof_style.planted, ws.root, Path(ctx.folder), run, written
         ):
             return note(why)
-        return self._style_may(ctx)
+        return "ask"
 
     def _installs_written(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
         """What agents of any turn in this project wrote on record under an install folder

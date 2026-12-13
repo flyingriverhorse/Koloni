@@ -17,19 +17,16 @@ from alembic import command
 from sqlalchemy import select
 
 from app import workspace
-from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen, named_files
+from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen
 from app.checked import test_found
 from app.config import REPO_ROOT
 from app.db.models import Project
 from app.llm import model_native
-from app.nights import parked
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
-from tests.test_away_park import commands_in, waiting
-from tests.test_away_scenarios import ended, go_away, to_do
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start
@@ -792,66 +789,20 @@ FAR_RUNS = list(
 )
 
 
-@pytest.mark.parametrize(
-    "step", [{"run": "node x.js", "cwd": FAR_HERE}, *({"run": line} for line in FAR_RUNS)]
-)
-def test_a_night_jobs_parked_card_never_looks_up_a_far_folder_or_file(
-    native_app,  # noqa: F811
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-    step,
-):
-    """A night job's Codex says `node x.js` runs in a far folder, or runs a far file by its path:
-    its card is parked, and the file it runs is not looked for - the morning's row says the line
-    was not read whole."""
-    looked = far_looks(monkeypatch, "koloni-far-dev")
-    client, provider, _ = native_app(
-        [{**step, "output": "hi\n"}, {"say": "done, node waits"}],
-        default_steps=[to_do({"jobs": [{"title": "one"}]}), text("on your To-do")],
-    )
-    client.headers.update(ORIGIN)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
-    first = client.post(f"/api/conversations/{cid}/messages", json={"content": "sleep"}).json()
-    wait_run(client, cid, first["run"]["id"])
-    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]})
-    assert go_away(client, cid, kept_out=[]).status_code == 200
-    night = ended(client, pid)
-    (card,) = commands_in(client, night["jobs"][0]["conversation_id"])
-    assert card["status"] == "parked", card
-    (row,) = waiting(client, night["id"])  # (the morning's list, as the page shows it)
-    assert row["wrote"] == parked.UNREAD_FILES, row
-    assert looked == [], looked
-
-
-@pytest.mark.parametrize("line", ["cd {far} && node x.js", "pushd {far} & make"])
-def test_a_line_that_goes_to_a_far_folder_is_not_read_and_nothing_looks_there(
-    tmp_path, monkeypatch, line
-):
-    looked = far_looks(monkeypatch, "koloni-far-dev")
-    # (in the folder it runs in: the `cd` of its line goes to the far one)
-    assert named_files(tmp_path, line.format(far=FAR_HERE.replace("\\", "/")), ".") is None
-    assert looked == [], looked
-
-
 @pytest.mark.parametrize("line", FAR_RUNS)
 def test_the_file_a_line_runs_is_never_looked_up_where_it_is_far(tmp_path, monkeypatch, line):
     """The file a line runs, found by its name (`_named_file`: Full auto's judge, its look again
-    as the line runs, a parked card), is not looked up where its name or its folder is far - as
-    none found: the judge reads the line alone, a parked card's is not read whole."""
+    as the line runs), is not looked up where its name or its folder is far - as none found: the
+    judge reads the line alone."""
     looked = far_looks(monkeypatch, "koloni-far-dev")
     assert _named_file(tmp_path, line, ".") == (None, False)
     assert _named_file(tmp_path, "node x.js", FAR_HERE) == (None, False)
     for cwd in (".", FAR_HERE):  # (nothing found, nothing changed)
         assert not RiskJudgeMixin._risk_moved(line, _Seen(tmp_path, cwd, None, None, "", []))
-    assert named_files(tmp_path, line, ".") is None
     assert looked == [], looked
     # An ordinary file of the folder is found as before.
     (tmp_path / "x.js").write_text("1\n")
     assert _named_file(tmp_path, "node x.js", ".")[0] == (tmp_path / "x.js").resolve()
-    assert named_files(tmp_path, "node x.js", ".") == [(tmp_path / "x.js").resolve()]
 
 
 @pytest.mark.judge

@@ -25,14 +25,13 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Literal, cast
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.agent import waiting
 from app.agent.living_mixin import WAITS_YOU
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
-from app.db.away_models import Parked
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     Agent,
@@ -148,21 +147,16 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     """The work of the turn a card was answered in, as it stands: the newest Merge of the copy the
     agent that asked worked in, in that turn - its own, or, where it worked in the copy of the
     agent it works for, that one's, up the line (`merge._line_on_record`'s way, upward; never a
-    sibling's copy, nor an agent's above it with a copy of its own) - or of a turn that went on
-    with that work since, as its record says (`Parked.went_on`: the morning's going-on turn, Change
-    and redo's in a job's chat), in its topic; never another topic's, a message of the user's, a
-    To-do story's next task, a plan's work, a rerun, a comparison's side or a room's (a Take in or
-    a Discard keeps its Merge: `parked.where`'s by-turn record) - its id, and why Change and redo
+    sibling's copy, nor an agent's above it with a copy of its own) - never another turn's, a
+    message of the user's, a To-do story's next task, a plan's work, a rerun, a comparison's side
+    or a room's (a Take in or a Discard keeps its Merge) - its id, and why Change and redo
     cannot go on with it, None where it can (a kept copy none of which was taken in). None, None
     where none is on record: the turn changed nothing, or worked in the project itself - a fresh
     turn goes on there. Its state alone is read, never its files' diffs: whether one of them was
     taken in is asked of the database.
-    shortcut: a turn that went on with a kept copy is known by its record alone - Fix it's, Change
-    and redo's outside a job's chat, a job's second try (`away.TRIES`) and its Try again leave none
-    (a `Parked.went_on` row would make them going-on turns, `away.going_on`): the card's own copy,
-    given to it, reads as discarded (refused, never another's work); so does a morning's going-on
-    turn put in another topic (`parked.begin`: the chat's last turn's). Keep the copy a turn went on
-    in on its record if that is seen.
+    shortcut: a turn that went on with a kept copy - Fix it's, Change and redo's - leaves no
+    record of it: the card's own copy, given to it, reads as discarded (refused, never another's
+    work). Keep the copy a turn went on in on its record if that is seen.
     shortcut: an agent's own card is its own copy's alone - an Orchestrator that works in the
     project, its sub-agents each in a copy of their own, has none: a fresh turn, none of theirs
     taken for its work; read the line down too if an Orchestrator's own card is seen to want one
@@ -207,10 +201,8 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
             Run.conversation_id == turn.conversation_id,
             Run.topic_id == turn.topic_id,  # (none: IS NULL - a turn on record with no topic)
             Run.created_at >= utc(turn.created_at).replace(tzinfo=None),
-            or_(
-                and_(Run.id == turn.id, Merge.agent_id == owner),
-                and_(Run.id != turn.id, exists().where(Parked.went_on == Run.id)),
-            ),
+            Run.id == turn.id,
+            Merge.agent_id == owner,
         )
         .order_by(Merge.created_at.desc())
         .limit(1)
@@ -301,7 +293,6 @@ def _answer(
         if session is not None
         else ("none", None)
     )
-    note = _pushed(session, cid) if session is not None and undo == "change_and_redo" else None
     return Decision(
         id=f"answer:{question.id}",
         at=at,
@@ -319,25 +310,8 @@ def _answer(
         link=DecisionLink(kind="question", id=question.id),
         undo=undo,
         undo_reason=why_not,
-        undo_note=note,
         seen=question.seen_at is not None,
     )
-
-
-def _pushed(session: Session, cid: str) -> str | None:
-    """What Change and redo adds to in a job's chat whose branch went to origin (its push row you
-    said Run - or KOLONİ pushed as the job ended, `data["by"]`): that branch - KOLONİ's name for it,
-    not an agent's word."""
-    data = session.scalar(
-        select(Parked.data)
-        .join(BacklogTask, BacklogTask.id == Parked.task_id)
-        .where(BacklogTask.conversation_id == cid, Parked.kind == "push", Parked.decision == "run")
-        .order_by(Parked.decided_at.desc())
-        .limit(1)
-    )
-    branch, by = (data or {}).get("branch"), (data or {}).get("by")
-    who = "KOLONİ pushed as the job ended" if by == "koloni" else "you pushed"
-    return f"adds to the branch {branch} that {who}" if branch else None
 
 
 def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | None) -> Decision:
@@ -366,7 +340,7 @@ def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | 
 # check of the user's words is kind "words" ("" on a record from before 0.1.9); its "ask" was the
 # user's card, not a decision. The judge's "fine" is counted (`of`); its "refuse" is a row only
 # where its model looked ("looked", `risk_judge_mixin._risk_asked`). Its "risky" is none: the user
-# was asked - its card, or its row parked at night, waits for them or they decided it - nothing
+# was asked - its card waits for them or they decided it - nothing
 # was decided for them.
 COMMANDS: dict[tuple[str, str], tuple[Literal["judge", "your_words"], str, str]] = {
     ("words", "run"): (

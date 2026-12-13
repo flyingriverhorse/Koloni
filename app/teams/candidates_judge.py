@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+from app.git.pr_words import fenced
 from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import MOST_ANSWER as MOST_ANSWER
@@ -24,7 +25,6 @@ from app.judge.strict import WHOLE as WHOLE
 from app.judge.strict import whole_object
 from app.llm import raw
 from app.memory import one_line
-from app.nights.away_branch import fenced
 from app.teams.team import quoted
 from app.workspace import secret_in_project
 from app.workspace.views import kind_of

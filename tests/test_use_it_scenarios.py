@@ -283,13 +283,12 @@ def used_seen(monkeypatch, runner) -> list[str]:
     return seen
 
 
-@pytest.mark.parametrize("how", ["stopped", "not_from_the_page", "away", "koloni_no"])
+@pytest.mark.parametrize("how", ["stopped", "not_from_the_page", "koloni_no"])
 def test_a_card_closed_any_other_way_than_the_users_click_marks_nothing(
     make_client, wait_run, project_dir, monkeypatch, how
 ):
     # (Review Focus 5: no model answers this card - the turn stopped with it open, a request that
-    # does not come from the app's own page (an agent's command against its address), the user
-    # gone away - the Lead answers for them what it may: never a command's card -, a no of
+    # does not come from the app's own page (an agent's command against its address), a no of
     # KOLONİ's own that reaches the end pass as the user's would. Each reaches `_used`, which
     # reads the card - a stop too: there it keeps what the user did say)
     client, _model = make_client(TWO_TURNS[:2], executor=ScriptedExecutor([]))
@@ -305,10 +304,6 @@ def test_a_card_closed_any_other_way_than_the_users_click_marks_nothing(
                     f"/api/commands/{card['id']}/{answer}", json=body, headers=origin
                 )
                 assert sent.status_code == 403, sent.text
-    if how == "away":
-        client.portal.call(client.app.state.runner.away_now, cid)
-        still = client.get(f"/api/conversations/{cid}").json()["commands"]
-        assert [c["status"] for c in still if c["id"] == card["id"]] == ["proposed"], still
     if how == "koloni_no":  # (as Stop all turns down a server's card: no page answered it)
         assert client.portal.call(client.app.state.runner.commands.decide, card["id"], "reject")
     else:

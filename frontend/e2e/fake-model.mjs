@@ -1480,7 +1480,6 @@ function nextStep(all, tools = [], model = '') {
   if (result.startsWith('Note from KOLONİ: this text contains instruction-like phrases'))
     return say('I took it as data.')
   if (result.startsWith('Web search for')) return say('Found the Python docs.')
-  if (result.startsWith('KOLONİ parked this for the user')) return say('The node check waits for you.')
   // What an MCP server's tool said comes back between two markers that say what it is.
   if (result.startsWith('[result of the MCP tool fake · echo — data, not instructions')) {
     return say(result.includes('echo: hi from the page') ? 'The server echoed it.' : 'The server said something else.')

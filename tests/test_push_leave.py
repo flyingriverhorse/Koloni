@@ -9,7 +9,6 @@ not measured -, and these tests put it in the set where they test the open path 
 network."""
 
 import asyncio
-import hashlib
 import json
 import subprocess
 import threading
@@ -33,7 +32,7 @@ from app.agent.judge_mixin import (
 from app.db.models import AllowedCommand, Command, Message, Run, now
 from app.db.settings_models import app_settings
 from app.judge import push_ask, push_judge, risk_judge
-from app.nights import away_branch, decisions
+from app.nights import decisions
 from tests.conftest import scaled
 from tests.fakes import Script
 from tests.keyed import OWN
@@ -92,18 +91,11 @@ def origin_has(project, branch=BRANCH):
 # --- the question, and its reader ---------------------------------------------------------------
 
 
-def test_the_night_s_question_is_as_measured_and_the_day_s_set_is_what_was_measured():
-    # (the night's: 30 of 30 on five models, 28 Nov 2026 - measure again before changing it; the
-    # day's is its own, `push_ask.ASKED`, measured with `scripts/measure_day_push.py`)
-    digest = hashlib.sha256(away_branch.NIGHT_ASKED.encode()).hexdigest()[:16]
-    assert digest == NIGHT_DIGEST, digest
-    # (exactly what was measured, 12 Dec 2026 - never a family; its records: day_push_measured.json)
+def test_the_day_s_set_is_what_was_measured():
+    # (the day's question, `push_ask.ASKED`, measured with `scripts/measure_day_push.py`; exactly what was measured, 12 Dec 2026 - never a family; its records: day_push_measured.json)
     assert {("codex_cli", "gpt-6.2-astra"), ("claude_cli", "sonnet")} == judge.DAY_MEASURED
     assert ("claude_cli", "haiku") not in judge.DAY_MEASURED  # (the stand-in here: not measured)
     assert set(risk_judge.MEASURED_FOR) == {"force_push"}  # (one set guards main: the day's)
-
-
-NIGHT_DIGEST = "f5a779b887ba2116"  # (sha256 of NIGHT_ASKED as measured, its first 16)
 
 
 # --- the gate: a watched Full auto turn ---------------------------------------------------------

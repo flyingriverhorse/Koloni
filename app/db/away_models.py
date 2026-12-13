@@ -1,5 +1,6 @@
-"""☾ Away's table of parked cards. `app.db` imports this module, so `Base.metadata` - Alembic,
-the deletes that walk it - has it."""
+"""☾ Away's table of parked cards - a record of older versions' nights: since 0.1.14 nothing writes
+or reads a row of it (old databases keep theirs). `app.db` imports this module, so
+`Base.metadata` - Alembic, the deletes that walk it - has it."""
 
 from datetime import datetime
 
@@ -10,7 +11,7 @@ from app.db.models import Base, new_id, now
 
 
 class Parked(Base):
-    """What a job parked for the user while they were away (`app.nights.parked`): a command's card,
+    """What a job parked for the user while they were away (before 0.1.14): a command's card,
     an Orchestrator's question it could not answer - not run, not answered; the agent was told so
     and went on. The user decides it under Waiting for you: "run", "reject", "answer" - or "stop"
     (Stop this task, Try again). Once a task's rows are all decided, KOLONİ runs what was Run in
@@ -22,7 +23,7 @@ class Parked(Base):
     # The job's To-do task (by id alone: a task outlives its chat).
     task_id: Mapped[str] = mapped_column(String(32), index=True)
     seq: Mapped[int] = mapped_column(Integer)  # (in its Away: the order parked)
-    kind: Mapped[str] = mapped_column(String(16))  # `parked.KINDS`: "command", "question", ...
+    kind: Mapped[str] = mapped_column(String(16))  # "command", "question", "push", "redo"
     # Its Command or Question; None for a record of KOLONİ's own.
     ref_id: Mapped[str | None] = mapped_column(String(32), default=None)
     what: Mapped[str] = mapped_column(Text)  # the line or the question, whole (data, never read)

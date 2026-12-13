@@ -1,59 +1,148 @@
-"""T1: a job's branch in a repository git checks out with CRLF (`core.autocrlf=true`, git's Windows
-default) where the project's files are LF: git stores the two alike, so the project's file is not
-"changed on both sides" - Take in is offered, and what it writes keeps the project's own line ends.
-A real change of the project's meanwhile is still one. (`core.autocrlf` is read on every platform:
-a checkout with it true writes CRLF on Linux too.)"""
+"""T1: a branch in a repository git checks out with CRLF (`core.autocrlf=true`, git's Windows
+default) where the project's files are LF: git stores the two alike (`copies._stored_alike`), so
+the project's file is not "changed on both sides". A chat's agent on its branch: its card's Merge
+brings in the line it changed, never the whole file's line ends - a file of CRLF lines arrives
+byte for byte - and a real change of the project's meanwhile is still in the way.
+(`core.autocrlf` is read on every platform: a checkout with it true writes CRLF on Linux too.)"""
 
+import subprocess
 from types import SimpleNamespace
 
 import pytest
 
 from app import git
 from app.workspace import copies
-from tests.test_agent_writes import edit
-from tests.test_away_branch_scenarios import branch_night, repo  # noqa: F401  (a fixture)
+from tests.test_branch_snapshot import needs_merge_base
 from tests.test_chat_flow import text
+from tests.test_copy_scenarios import seen
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git_run
-from tests.test_take_in_scenarios import needs_git
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, card, edit, needs_git, start
 
 pytestmark = needs_git
-MINE = b"print('hi')\nprint('mine')\n"
+LF = LINES.encode()
+CRLF = LINES.replace("\n", "\r\n").encode()
 
 
-def night(make_client, wait_run, repo, autocrlf, meanwhile=None):
-    """A night whose job edits hello.py on its branch, git's `core.autocrlf` as given (`meanwhile`:
-    what the user does after it): (client, the job's chat, its kept work's card, its files by
-    path)."""
+def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
+    """notes.txt committed as `held`, git's `core.autocrlf` as given; a chat's Coder on its branch
+    `koloni/fix` changes its line two, and the user presses the card's Merge - after `meanwhile`
+    (what they do before it; then Discard, as the card still waits): (the card after its Merge,
+    what notes.txt holds as the turn is over)."""
+    (repo / "notes.txt").write_bytes(held)
+    (repo / "lines.txt").write_bytes(LF)  # (as `start` writes them: nothing of yours uncommitted)
+    (repo / "check.py").write_bytes(CHECK.encode())
+    git_run(repo, "add", "-A")
+    git_run(repo, "commit", "-qm", "notes")
     git_run(repo, "config", "core.autocrlf", autocrlf)
     assert git_run(repo, "status", "--porcelain") == ""
-    client, _model, _pid, _done, job = branch_night(
-        make_client, wait_run, repo, [edit(), text("one done")]
-    )
+    lead = [
+        step(call("spawn_agent", {"role": "Coder", "task": "fix two", "on_branch": "fix"}, "s")),
+        text("done"),
+    ]
+    coder = [step(edit("two", "TWO-agent", path="notes.txt")), text("A done")]
+    client, _pid, cid, run_id = start(make_client, repo, coder, lead=lead, permission_mode="ask")
+    merge = card(client, cid)
     if meanwhile is not None:
         meanwhile(repo)
-    snap = client.get(f"/api/conversations/{job['conversation_id']}").json()
-    (merge,) = snap["merges"]
-    return client, job["conversation_id"], merge, {one["path"]: one for one in merge["files"]}
+    went = client.post(f"/api/merges/{merge['id']}/approve")
+    assert went.status_code == 200, went.text
+    if meanwhile is not None:
+        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id)
+    return went.json(), (repo / "notes.txt").read_bytes()
 
 
+@pytest.mark.parametrize(
+    ("autocrlf", "held"),
+    [("true", LF), ("false", LF), ("false", CRLF)],
+    ids=["autocrlf_true_lf", "autocrlf_false_lf", "autocrlf_false_crlf"],
+)
+def test_line_ends_alone_are_no_change_of_the_projects_and_merge_keeps_them(
+    make_client, wait_run, repo, autocrlf, held
+):
+    merge, after = merged(make_client, wait_run, repo, autocrlf, held)
+    assert merge["status"] == "applied" and merge["branch"]["dirty"] == [], merge
+    # (one line changed: never the whole file's line ends, in the card or in git's commit)
+    assert (merge["files"][0]["additions"], merge["files"][0]["deletions"]) == (1, 1), merge
+    stored = subprocess.run(["git", "show", "HEAD:notes.txt"], cwd=repo, capture_output=True)
+    assert stored.stdout == held.replace(b"two", b"TWO-agent")
+    if autocrlf == "false":  # (byte for byte: a file of CRLF lines keeps them)
+        assert after == held.replace(b"two", b"TWO-agent")
+    # (with autocrlf on, git's merge writes the file as git checks it out - CRLF - as a `git merge`
+    # of yours would: as git keeps it, nothing of it is changed)
+    assert git_run(repo, "status", "--porcelain") == ""
+
+
+def test_a_real_change_of_the_projects_is_still_in_the_way(make_client, wait_run, repo):
+    mine = LF.replace(b"five", b"five-mine")
+    merge, after = merged(
+        make_client, wait_run, repo, "true", LF, lambda repo: (repo / "notes.txt").write_bytes(mine)
+    )
+    assert merge["status"] == "pending" and merge["branch"]["dirty"] == ["notes.txt"], merge
+    assert after == mine  # (nothing merged over yours)
+
+
+def kept(make_client, wait_run, repo, autocrlf, meanwhile=None):
+    """hello.txt committed with LF lines, git's `core.autocrlf` as given; an agent's branch copy
+    (`koloni/x`, its worktree as git checks it out) whose hello.txt it changed, kept over a crash -
+    its card has no branch and goes in file by file, `_apply` - and the user's Take in of it, after
+    `meanwhile` (what they do first): (the client, the chat, the card after it)."""
+    from app.agent import recover_copies
+    from app.db.models import Agent
+
+    (repo / "hello.txt").write_bytes(b"one\ntwo\n")
+    git_run(repo, "add", "hello.txt")
+    git_run(repo, "commit", "-qm", "hello")
+    git_run(repo, "config", "core.autocrlf", autocrlf)
+    client, _model = make_client([text("hi")])
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
+    (lead,) = wait_run(client, cid, run_id["run"]["id"])["agents"]
+    root = client.app.state.settings.runtime_root
+    copy = copies.make_branch(repo, root, lead["id"], "x")
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, lead["id"]).copy = {
+            "state": "own",
+            "tree": str(copy.root),
+            "on_branch": copy.branch,
+            "start": list(copy.start),
+            "snapshot": copy.snapshot_sha,
+        }
+        session.commit()
+    there = copy.root / "hello.txt"  # (CRLF where autocrlf is on: KOLONİ's edit keeps them)
+    there.write_bytes(there.read_bytes().replace(b"two", b"TWO-agent"))
+    recover_copies(client.app.state.session_factory, root)
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert card["status"] == "kept" and card["branch"] is None, card
+    if meanwhile is not None:
+        meanwhile(repo)
+    client.post(f"/api/merges/{card['id']}/approve", json={"shown": seen(card)})
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    return client, cid, card
+
+
+@needs_merge_base
 @pytest.mark.parametrize("autocrlf", ["true", "false"])
 def test_line_ends_alone_are_no_change_of_the_projects_and_take_in_keeps_them(
     make_client, wait_run, repo, autocrlf
 ):
-    client, _cid, merge, files = night(make_client, wait_run, repo, autocrlf)
-    assert set(files) == {"hello.py"} and files["hello.py"]["state"] == "ready", files
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    assert (repo / "hello.py").read_bytes() == b"print('hello')\n"  # (LF, as the project's was)
+    _client, _cid, card = kept(make_client, wait_run, repo, autocrlf)
+    assert [(f["path"], f["state"]) for f in card["files"]] == [("hello.txt", "applied")], card
+    assert (repo / "hello.txt").read_bytes() == b"one\nTWO-agent\n"  # (LF, as the project's was)
 
 
+@needs_merge_base
 def test_a_real_change_of_the_projects_is_still_a_conflict(make_client, wait_run, repo):
-    client, cid, merge, _files = night(
-        make_client, wait_run, repo, "true", lambda repo: (repo / "hello.py").write_bytes(MINE)
+    mine = b"one\ntwo\nmine\n"
+    _client, _cid, card = kept(
+        make_client, wait_run, repo, "true", lambda repo: (repo / "hello.txt").write_bytes(mine)
     )
-    client.post(f"/api/merges/{merge['id']}/approve")  # (shown again: nothing taken)
-    assert (repo / "hello.py").read_bytes() == MINE
-    (again,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-    assert {one["path"]: one["state"] for one in again["files"]} == {"hello.py": "conflict"}
+    assert (repo / "hello.txt").read_bytes() == mine  # (shown again: nothing taken)
+    assert {f["path"]: f["state"] for f in card["files"]} == {"hello.txt": "conflict"}, card
 
 
 @pytest.mark.parametrize(
