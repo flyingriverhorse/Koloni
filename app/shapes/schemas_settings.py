@@ -63,12 +63,11 @@ class AppSettingsOut(Out):
     hide_secrets: bool
     canary: bool
     # When the work is done (`app.checked.proof`): what KOLONİ checks after a turn that changed
-    # code; how often the end check sends work back a turn (null: until it passes); then a
-    # stronger model; whether what is taken from a sub-agent is offered for a commit; Check by
+    # code; how often the end check sends work back a turn (null: until it passes); whether what
+    # is taken from a sub-agent is offered for a commit; Check by
     # kind of work - {kind: on}, left out: on, but `proof.OFF_UNLESS_TICKED`.
     after_change: AfterChange
     fix_rounds: int | None
-    stronger_model: bool
     git_commit: bool
     check_kinds: dict[str, bool] = {}
     # A change this big is read by the Reviewer (lines added and removed, files: of code,
@@ -148,7 +147,6 @@ class AppSettingsPatch(BaseModel):
     after_change: AfterChange | None = None
     # 1 to 10, or "until" (null too) - until it passes.
     fix_rounds: Annotated[int, Field(ge=1, le=10, strict=True)] | Literal["until"] | None = None
-    stronger_model: bool | None = None
     git_commit: bool | None = None
     # The kinds switched, merged into what is saved (a kind left out keeps its switch).
     check_kinds: dict[CheckKind, bool] | None = None

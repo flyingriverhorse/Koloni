@@ -98,10 +98,19 @@ does not have, and nobody misses there):
 A setting or a recipe saved with one of these boxes reads as before, the box left out; a turn on
 record from before still shows its rows.
 
-**A stronger model no longer starts the work over.** Its diagnosis is fix-incomplete or test-wrong:
-approach-wrong is gone, and with it "Started over in a fresh copy" - a turn's copy was dropped and made
-again on that model's word. Its rounds now always go on from the work as it is, in the project or in
-its copy ([A stronger model](../use/checked.md#a-stronger-model)).
+**No stronger model takes the fix over.** **Then a stronger model** (Settings › When the work is done) is
+gone, and with it the fix ladder: where a recipe's Fix rounds (an approved plan's work's too, before
+0.1.14) were spent with a test still failing, KOLONİ handed the fix to the next stronger tier on the
+Models page by itself. If you had it
+on, nothing runs it any more: the work it would have handed on waits as the switch's "off" did - held in
+its copy ("Not taken in", **Take in anyway** or **Fix it**), or failing in the project with **Fix it**.
+The Orchestrator may open a stronger agent itself (`spawn_agent` with `tier: strongest`), and you can ask
+it to. Your saved choice stays in the database and is not read; a turn on record from before still shows
+its rows, a ladder row as its text ([After the rounds](../use/checked.md#after-the-rounds)).
+
+**No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
+new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
+**Reproduce it** step checks it ([A bug fix](../use/checked.md#a-bug-fix)).
 
 **No "Add to Project notes?" card at the end of a turn.** The lines you added from it stay in the
 Project notes box, and the Orchestrator is given them as before; an offer that still waited when you

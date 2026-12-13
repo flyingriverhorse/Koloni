@@ -25,16 +25,14 @@ export interface LoopCard {
 
 /**
  * One pass of KOLONİ's checks (F), as its record says it: how its tests came out, who looked and what each said, the first
- * blocking finding, a stronger tier's diagnosis, who fixed it after - and why it went back, and how.
+ * blocking finding, who fixed it after - and why it went back, and how.
  */
 export interface LoopRound {
   n: number
-  /** "check": KOLONİ's steps; "stronger": a stronger tier's round (its diagnosis, its fixer, the tests again). */
+  /** "check": KOLONİ's steps; "asked": the Orchestrator's run_checks. */
   kind: Pass['kind']
-  tier: string | null
   tests: Pass['tests']
   looks: { agentId: string; name: string; verdict: string | null }[]
-  diagnosis: { agentId: string; name: string } | null
   finding: string | null
   fixed: { agentId: string; name: string; files: number }[]
   /** Why it went back ("tests fail", "2 blocking findings"); null: it did not, or for a test. */
@@ -101,20 +99,19 @@ const AT_WORK: ReadonlySet<Agent['status']> = new Set(['proposed', 'queued', 'ru
 const atWork = (agent: Agent) => AT_WORK.has(agent.status)
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** How an agent stands in the box: one of its looks, a stronger tier's diagnosis (its own kind, no look), a fixer. */
-type As = 'look' | 'diagnosis' | 'fix'
-const AS_NAME: Record<As, string> = { look: '', diagnosis: ' · diagnosis', fix: ' · fix' }
+/** How an agent stands in the box: one of its looks, or a fixer. */
+type As = 'look' | 'fix'
+const AS_NAME: Record<As, string> = { look: '', fix: ' · fix' }
 
 /**
  * The agents in the box: as KOLONİ's passes name them (`Message.passes`, written with its Checked section) - each pass's looks,
- * a stronger tier's diagnosis, the fixers its send-back had the Lead open or the tier's own -, with what a fixer opened under it.
+ * the fixers its send-back had the Lead open -, with what a fixer opened under it.
  * Never read off the order agents were opened in. Before that section (a live turn), only the agents KOLONİ's own calls opened.
  * shortcut: live, the Orchestrator's fixers are its own nodes until the section names them - send the passes live (an event of
  * their own) if that is felt.
  */
 interface Box {
   looks: Agent[]
-  diagnoses: Agent[]
   fixes: Agent[]
   /** What a fixer opened under it: in the box with its fixer, no node of its own. */
   under: string[]
@@ -131,7 +128,6 @@ function boxOf(state: ConvState, run: Run, passes: Pass[] | null): Box {
     const fixes = named(passes.flatMap(pass => pass.fixers))
     return {
       looks: named(passes.flatMap(pass => pass.looks.map(look => look.agent_id))),
-      diagnoses: named(passes.map(pass => pass.diagnosis)),
       fixes,
       under: underOf(mine, fixes),
       passes,
@@ -145,8 +141,7 @@ function boxOf(state: ConvState, run: Run, passes: Pass[] | null): Box {
   )
   const fixes = kolonis.filter(a => kind(a) === 'fix')
   return {
-    looks: kolonis.filter(a => kind(a) !== 'fix' && kind(a) !== 'diagnose'),
-    diagnoses: kolonis.filter(a => kind(a) === 'diagnose'),
+    looks: kolonis.filter(a => kind(a) !== 'fix'),
     fixes,
     under: underOf(mine, fixes),
     passes: null,
@@ -180,14 +175,12 @@ function roundsOf(box: Box, state: ConvState): LoopRound[] {
   return (box.passes ?? []).map(pass => ({
     n: pass.n,
     kind: pass.kind,
-    tier: pass.tier ?? null,
     tests: pass.tests,
     looks: pass.looks.map(look => ({
       agentId: look.agent_id,
       name: name(look.agent_id, look.role),
       verdict: saidVerdict(look.verdict, byId.get(look.agent_id), look.said),
     })),
-    diagnosis: pass.diagnosis ? { agentId: pass.diagnosis, name: name(pass.diagnosis, 'Diagnosis') } : null,
     finding:
       pass.looks
         .map(look => byId.get(look.agent_id)?.findings?.find(one => one.blocking !== false)?.what)
@@ -240,7 +233,7 @@ function cardSaid(
   return endedSaid(agent, as, state, verdicts)
 }
 
-/** How an agent of the box ended: a fix by its files, a diagnosis by its verdict word, a look by its pass's verdict; else as its state reads. */
+/** How an agent of the box ended: a fix by its files, a look by its pass's verdict; else as its state reads. */
 function endedSaid(
   agent: Agent,
   as: As,
@@ -249,7 +242,6 @@ function endedSaid(
 ): [string, Tone] {
   if (agent.status !== 'completed') return [AGENT_STATUS[agent.status][0], 'bad']
   if (as === 'fix') return [plural(filesOf(state, agent.id), 'file'), 'note']
-  if (as === 'diagnosis') return [/Diagnosis:\s*([\w-]+)/i.exec(agent.report ?? '')?.[1] ?? 'done', 'note']
   const verdict = verdicts.has(agent.id) ? saidVerdict(verdicts.get(agent.id) ?? null, agent) : verdictOf(agent)
   return [verdict ?? 'done', verdict?.startsWith('HOLD') ? 'bad' : verdict === 'MERGE' ? 'ok' : 'note']
 }
@@ -286,21 +278,18 @@ function endOf(data: ChecksData, rows: Row[], failed: boolean, checked: boolean)
       : 'still failing'
 }
 
-/** The passes, counted where there were: "3 looks", "2 fix rounds", "1 stronger round". */
+/** The passes, counted where there were: "3 looks", "2 fix rounds". */
 function countsOf(passes: Pass[]): string[] {
   const looked = passes.filter(pass => pass.looks.length).length
   const fixed = passes.filter(pass => pass.kind === 'check' && pass.sent === 'fix').length
-  const stronger = passes.filter(pass => pass.kind === 'stronger').length
-  return [
-    looked && plural(looked, 'look'),
-    fixed && plural(fixed, 'fix round'),
-    stronger && plural(stronger, 'stronger round'),
-  ].filter((one): one is string => Boolean(one))
+  return [looked && plural(looked, 'look'), fixed && plural(fixed, 'fix round')].filter((one): one is string =>
+    Boolean(one),
+  )
 }
 
 /** What the round at work does now: waits for you (an agent of it asks), looks, fixes - else KOLONİ's test run. */
 function doing(box: Box, asking: ReadonlySet<string>): string {
-  const now = [...box.looks, ...box.diagnoses, ...box.fixes].filter(atWork)
+  const now = [...box.looks, ...box.fixes].filter(atWork)
   if (now.some(a => asking.has(a.id) || a.status === 'proposed')) return WAITS
   const running = now.filter(a => a.status === 'running')
   return running.some(a => !box.fixes.includes(a))
@@ -337,13 +326,10 @@ function testsCard(rows: Row[], data: ChecksData): LoopCard {
 /** Why the checks stopped where a round held: the Checked section's own line ("Still on hold after 2 fix rounds: …", "Stopped after round 3: …"). */
 const stopOf = (rows: Row[]) =>
   rows.find(
-    row =>
-      row.state === 'failed' &&
-      /^(Still|Stopped)/.test(row.text) &&
-      ['review', 'rounds', 'stronger'].includes(row.kind),
+    row => row.state === 'failed' && /^(Still|Stopped)/.test(row.text) && ['review', 'rounds'].includes(row.kind),
   )?.text ?? null
 
-/** A dot a pass: each but the last went back (or was handed up) - a neutral one where it only asked for a test -; the last as the box ends, or at work. */
+/** A dot a pass: each but the last went back - a neutral one where it only asked for a test -; the last as the box ends, or at work. */
 function dotsOf(box: Box, running: boolean, tone: Tone): Loop['dots'] {
   const last: Loop['dots'][number] = running ? 'running' : tone === 'ok' ? 'passed' : 'held'
   if (!box.passes) return running ? [last] : []
@@ -382,7 +368,7 @@ export function loopOf(
   const checked = state.messages.find(m => m.run_id === run.id && m.role === 'checked')
   if (checked && !checked.passes) return null
   const box = boxOf(state, run, checked?.passes ?? null)
-  const all = [...box.looks, ...box.diagnoses, ...box.fixes]
+  const all = [...box.looks, ...box.fixes]
   if (!all.length) return null
   const rows = checked?.checked ?? []
   // (Before its section, a turn at work is still being checked: nothing of how it ends is said.)
@@ -403,7 +389,7 @@ export function loopOf(
 }
 
 /**
- * The box's two columns: its looks (or, sent back for the tests alone, the Tests) and a stronger tier's diagnoses ⇄ its fixes -
+ * The box's two columns: its looks (or, sent back for the tests alone, the Tests) ⇄ its fixes -
  * each look's card by the verdict its pass recorded.
  */
 function columnsOf(
@@ -421,7 +407,7 @@ function columnsOf(
       ? cardsOf(box.looks, 'look', state, asking, verdicts)
       : [testsCard(rows, data)]
   return {
-    looks: [...left, ...cardsOf(box.diagnoses, 'diagnosis', state, asking, verdicts)],
+    looks: left,
     fixes: cardsOf(box.fixes, 'fix', state, asking, verdicts),
   }
 }

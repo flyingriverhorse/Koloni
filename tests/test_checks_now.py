@@ -23,7 +23,7 @@ from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git
 
-NONE = {"review": None, "gone_tests": [], "loosened": [], "halted": None}
+NONE = {"review": None, "gone_tests": [], "halted": None}
 
 
 def row(kind, state, text, command=None):
@@ -52,7 +52,6 @@ TIMED_OUT = row("tests", "timed_out", "Tests timed out after 10 min: npm test", 
         ([PASSED], "Not the end yet: …", {}, RED),
         ([PASSED], None, {"review": "HOLD"}, RED),
         ([PASSED], None, {"gone_tests": ["t.py"]}, RED),
-        ([PASSED], None, {"loosened": ["t.py"]}, RED),
         ([PASSED, row("style", "failed", "ruff: 2 problems")], None, {}, RED),
         ([row("tests", "not_run", "Tests not run: …", "pytest")], None, {}, NOT_COMPLETE),
         ([PASSED, row("tests", "not_run", "Tests not run: …", "npm test")], None, {}, NOT_COMPLETE),

@@ -98,7 +98,6 @@ const APP = new Set([
   'canary',
   'after_change',
   'fix_rounds',
-  'stronger_model',
   'git_commit',
   'check_kinds',
   'monthly_budget',
@@ -166,7 +165,6 @@ const APP_DEFAULTS = {
   max_agents: null,
   turn_token_limit: null,
   fix_rounds: null,
-  stronger_model: true,
   git_commit: false,
   check_kinds: {
     docs: true,

@@ -106,12 +106,12 @@ test('When you’re asked › More: what of it is not its default, in words - sa
 })
 
 test('When the work is done: what runs after a change, how far failing work goes back, and whether it is offered as a commit', () => {
-  const now = { after_change: 'check', fix_rounds: null, stronger_model: true, git_commit: false } as const
+  const now = { after_change: 'check', fix_rounds: null, git_commit: false } as const
   expect(doneSaid(now)).toBe(
-    'After a change tests run, and a Reviewer reads a big or security-touching one (in a chat, one the Orchestrator opens); failing work goes back until it passes, then to a stronger model.',
+    'After a change tests run, and a Reviewer reads a big or security-touching one (in a chat, one the Orchestrator opens); in a recipe’s turn failing work goes back until it passes.',
   )
-  expect(doneSaid({ ...now, after_change: 'tests', fix_rounds: 1, stronger_model: false, git_commit: true })).toBe(
-    'After a change tests run; failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit.',
+  expect(doneSaid({ ...now, after_change: 'tests', fix_rounds: 1, git_commit: true })).toBe(
+    'After a change tests run; in a recipe’s turn failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit.',
   )
   // (0.1.11: how a team's finished branch reaches yours is the Project page's: no longer said here)
   expect(doneSaid({ ...now, after_change: 'nothing' })).toBe('Nothing is tested or reviewed after a change.')

@@ -229,7 +229,7 @@ export function FixIt({ asked }: { asked: string }) {
 /** What Take in anyway also does, where the work was held for a drop in its tests: the server keeps the count only while it is still the one the row fell from - else the turn's Checked says it kept none. */
 const keepsSaid = (count: number) => ` - and keeps ${count} as the count of tests, unless the count changed since`
 
-/** S11 (decision 18): failing work not taken in - Take in anyway takes its kept copy in, the user's word; Fix it sends their answer to the stronger model's question. No pop-up card. */
+/** S11 (decision 18): failing work not taken in - Take in anyway takes its kept copy in, the user's word; Fix it sends their answer to its question. No pop-up card. */
 function NotTaken({ row, runId, count }: { row: Row; runId: string | null; count: number | null }) {
   const [said, setSaid] = useState<string | null>(null)
   const [answering, setAnswering] = useState(false)

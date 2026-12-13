@@ -19,7 +19,7 @@ from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
 from app.agent.proof_mixin import Proof
 from app.agent.words import RUN_CHECKS_LEAD
 from app.checked import proof, test_found
-from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
+from app.checked.checks_now import NOTHING_TO_CHECK
 from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
@@ -375,7 +375,9 @@ def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
     assert ("read no count from this runner" in end) is not own, texts(snap)
 
 
-def test_the_cap_is_fix_rounds_plus_one(make_client, wait_run, project_dir):
+def test_run_checks_has_no_cap_each_call_runs_one_pass(make_client, wait_run, project_dir):
+    # (0.1.14, S3: no count past Fix rounds + 1 - each call a pass, one after another: the test
+    # slots keep one test run at a time, as before)
     steps = []
     for n in range(4):  # (each after an edit)
         steps += [write("test_a.py", f"x = {n}\n", f"w{n}"), asked(f"k{n}")]
@@ -385,10 +387,8 @@ def test_the_cap_is_fix_rounds_plus_one(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     outs = answers(snap)
-    # (past the cap, on work no pass saw - and no git to say what changed: not complete)
-    assert len(outs) == 4 and outs[3] == f"CHECKS: not complete\n{CAPPED_ASKED.format(n=3)}"
-    # (3 asked passes, and the end's own: the last edit was never checked)
-    assert passes(snap) == ["asked", "asked", "asked", "check"] and len(executor.started) == 4
+    assert len(outs) == 4 and all(one.startswith("CHECKS: green\n") for one in outs), outs
+    assert passes(snap)[:4] == ["asked"] * 4, passes(snap)
 
 
 # --- a step tied to a condition ---------------------------------------------------------------
@@ -631,56 +631,27 @@ def test_a_command_after_green_that_may_write_still_gets_the_ends_pass(
 
 
 def test_the_ends_hand_off_never_takes_run_checks_record_for_its_own(make_client, monkeypatch):
-    # (L3: an answer that ends the turn after a word of KOLONİ's hands a stronger model only
-    # what the end gate itself found - never a run_checks pass's failures)
+    # (L3: an answer that ends the turn after a word of KOLONİ's holds only what the end gate
+    # itself found - never a run_checks pass's failures)
     client, _model = make_client([])
     runner, handed = client.app.state.runner, []
 
-    async def stronger(_self, _ctx, held):
+    async def held_after(_self, _ctx, held):
         handed.append(held)
 
     async def no_hold(_self, _ctx, _held):
         return None
 
-    monkeypatch.setattr(AgentRunner, "_stronger", stronger)
+    monkeypatch.setattr(AgentRunner, "_held_after_rounds", held_after)
     monkeypatch.setattr(AgentRunner, "_on_hold", no_hold)
     ctx = SimpleNamespace(run_id="r1", depth=0, cid="c1", agent_id="a1")
     runner._proofs["r1"] = Proof(left_failing=[(None, "1 failed")])  # (run_checks' alone)
-    asyncio.run(runner._stronger_at_end(ctx, "completed"))
+    asyncio.run(runner._hold_at_end(ctx, "completed"))
     assert handed == []
     runner._proofs["r1"].gated = True  # (the control: the end gate's own)
-    asyncio.run(runner._stronger_at_end(ctx, "completed"))
+    asyncio.run(runner._hold_at_end(ctx, "completed"))
     assert len(handed) == 1
     runner._proofs.pop("r1")
-
-
-def test_a_pass_stopped_half_way_still_counts_toward_the_cap(make_client, monkeypatch):
-    # (round 3, M1: a CLI that gives up on the call cancels it - its tests and Reviewer were
-    # paid for all the same: no way round Fix rounds + 1)
-    client, _model = make_client([])
-    runner, started = client.app.state.runner, []
-
-    async def pass_(_self, _ctx, asked=False):
-        started.append(asked)
-        if len(started) == 1:
-            await asyncio.Event().wait()  # (the first: stopped half way)
-        return None, None
-
-    monkeypatch.setattr(AgentRunner, "_proof_pass", pass_)
-    held, ctx = Proof(most=0), SimpleNamespace(run_id="r1")
-
-    async def main():
-        going = asyncio.ensure_future(runner._checks_asked(ctx, held))
-        while not started:
-            await asyncio.sleep(0)
-        going.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await going
-        return await runner._checks_asked(ctx, held)
-
-    again = asyncio.run(main())
-    assert held.asked_runs == 1 and started == [True]
-    assert again == f"CHECKS: not complete\n{CAPPED_ASKED.format(n=1)}"
 
 
 # --- slice 3a: the Orchestrator names the project's test command -------------------------------

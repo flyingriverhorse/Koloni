@@ -239,10 +239,9 @@ def test_fix_it_on_held_work_a_hold_keeps_it_held(make_client, wait_run, project
     assert not (project_dir / "calc.py").exists()
 
 
-def test_at_the_turns_end_a_hold_after_a_stronger_pass_keeps_the_copy_out(make_client):
-    # (`_stronger_at_end`: the Orchestrator's answer changed nothing - the gate is not run again,
-    # the stronger model's hand-off and its look may still come; a hold then keeps the work out,
-    # as at the gate's end)
+def test_at_the_turns_end_a_hold_keeps_the_copy_out(make_client):
+    # (`_hold_at_end`: the Orchestrator's answer changed nothing - the gate is not run again; a
+    # hold then keeps the work out, as at the gate's end)
     import asyncio
 
     from app.agent.ctx import Ctx
@@ -254,7 +253,7 @@ def test_at_the_turns_end_a_hold_after_a_stronger_pass_keeps_the_copy_out(make_c
     held.verdict = "HOLD"
     runner._proofs["r"], runner._resumed["r"], runner._copies["lead"] = held, "lead", object()
     try:
-        asyncio.run(runner._stronger_at_end(Ctx("r", "c", "x", "lead", "Lead", (), 0), "completed"))
+        asyncio.run(runner._hold_at_end(Ctx("r", "c", "x", "lead", "Lead", (), 0), "completed"))
         assert runner._held_back.get("r") == ON_HOLD
     finally:
         for one in (runner._proofs, runner._resumed, runner._held_back):

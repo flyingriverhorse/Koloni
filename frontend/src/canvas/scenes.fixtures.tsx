@@ -127,8 +127,6 @@ export function fixRound() {
     why: fixers.length ? '1 blocking finding' : null,
     sent: fixers.length ? ('fix' as const) : null,
     fixers,
-    diagnosis: null,
-    tier: null,
   })
   return convState({
     runs: over(),

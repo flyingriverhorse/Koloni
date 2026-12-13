@@ -62,8 +62,6 @@ def test_each_pass_says_its_tests_its_looks_why_it_went_back_and_who_fixed_it(
             "why": "tests fail",
             "sent": "fix",
             "fixers": [coder],
-            "diagnosis": None,
-            "tier": None,
         },
         {
             "n": 2,
@@ -73,8 +71,6 @@ def test_each_pass_says_its_tests_its_looks_why_it_went_back_and_who_fixed_it(
             "why": "1 blocking finding",
             "sent": "fix",
             "fixers": [],  # (the Orchestrator fixed it itself)
-            "diagnosis": None,
-            "tier": None,
         },
         {
             "n": 3,
@@ -84,8 +80,6 @@ def test_each_pass_says_its_tests_its_looks_why_it_went_back_and_who_fixed_it(
             "why": None,
             "sent": None,
             "fixers": [],
-            "diagnosis": None,
-            "tier": None,
         },
     ], passes(snap)
 
