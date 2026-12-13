@@ -94,8 +94,16 @@ block is fed, it may reach any secret file of the folder. A loop that reads file
 (`for f in *.py; do head -1 "$f"; done`) asks there too, as `gc $f` does; the brackets of a message
 (`git commit -m "fix (rg x)"`, `echo "done (ls)"`) and a commit message's here-document hold none.
 
-A plain `git` command counts as read-only only when it runs at the top of the project and the
-project holds no secret file. As in Claude Code, these are no read either: a line that sets `PATH` or
+A plain `git` command counts as read-only only when it runs at the top of the project and git
+neither tracks a file named as a secret there nor holds one the folder has in any commit (a `.env`
+committed once and untracked since still counts: `git log -p` prints its lines); a `.env` git
+ignores and never took does not count. Where git cannot say, the command is asked. The reads are
+`git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, `merge-base`,
+`for-each-ref`, a listing `git branch` (`-a`, `--list`, `-v`; not one that names a new branch, `-d`,
+`-m` or `-u`) and a bare `git remote` (names only: `-v` and `get-url` print a URL, which may hold a
+token) - with `HEAD~1`, `HEAD^` and a format's `%H` in them
+(not two `%` that make a name, `%PATH%`), never `--output`, an external diff or `--no-index`; and
+`wc`, as `cat`. As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs
 git runs), a redirection to bash's `/dev/tcp/` or `/dev/udp/` (it reaches the internet), and a wildcard
 that may expand to an option (`find *`, `rg foo *`, `cat -*`: a file named `-delete` or `--pre=x` in the
@@ -474,8 +482,10 @@ get a card, at any level. You decide once, when their work comes back:
 - **In a chat turn you start from the page** (0.1.14), whatever model is the Orchestrator,
   none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
-  named by its card (`Coder #3f2a91`): its files, its own tests (passed, failed, none, not run
-  and why, or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
+  named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
+  its changed tests: they passed" or "failed"; "it changed no file named like a test"; "KOLONİ did not run its
+  changed tests (…: no test command of its part - not run)"; "KOLONİ ran its changed test files
+  and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
   card's own Take in: at Full auto on its own judgement; below it where your message asked for
   it ("…and put it in"); in a later turn where you say so ("ok, take it"). Say "I'll look first"
   and it waits. Not taken in, it waits on its card, and each later turn's Orchestrator is told it

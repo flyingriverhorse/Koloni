@@ -69,7 +69,10 @@ Click a role to open its panel. It has four tabs:
   Reviewer, Debugger and Security reviewer keep the tools their job needs: reading files for all five,
   writing files for the Coder and the Debugger, **Run commands** for the Coder, the Tester and the
   Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's checks and recipes need it". Their other tools
-  are yours to change, and **Reset to default** still works. A sub-agent never has a tool its opener
+  are yours to change, and **Reset to default** still works. A Reviewer or Security reviewer an agent opens is also given
+  **Run commands**, held to commands that only read and your approved test command. Give the role a tool
+  that writes a file and it works as any agent that writes: on a branch of its own, its commands asked as
+  the chat's level says ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
   may not hand on: an Orchestrator without **Run commands** gives no Tester one. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
@@ -106,7 +109,7 @@ Click a role to open its panel. It has four tabs:
   its tier, else the allowed Default, else the list's first allowed model. Where nothing allowed is
   left for it (a role's **One model** off the list or switched off for agents, or a list with no
   allowed model), the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
-  role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search, and a role
+  role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search or page read, and a role
   set to a provider with no list whose **Agents may use this provider** is off - see
   [Agents may use](../models/tiers.md#agents-may-use).
 
@@ -161,7 +164,8 @@ Click a role to open its panel. It has four tabs:
   opens one only while it waits for it - one it asks to open in the background, by another name, or
   with a model, level or anything else of its own choosing, is refused. At **Ask**, a role that can
   change things is a card before it opens, as opening an agent is.
-- **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web**, or
+- **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web** (search, requests, read
+  pages), or
   **Pick tools one by one**.
 - **This role will** sums up what the role will do, as you change the form.
 

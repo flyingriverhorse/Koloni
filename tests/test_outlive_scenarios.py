@@ -831,6 +831,7 @@ async def _give(runner, call_id, value):
 def test_a_later_answers_orchestrator_lists_and_stops_a_living_coder(
     make_client, wait_run, project_dir
 ):
+    from app.agent.words import STOP_DONE_NOTHING
     from tests.test_background_spawn import tool_result
 
     client, model, cid, run_id, gate = outlived(
@@ -852,7 +853,8 @@ def test_a_later_answers_orchestrator_lists_and_stops_a_living_coder(
     assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
     last = model.calls_of["Lead"][-1]
     assert "- Coder (Coder role): " in tool_result(last, "w1")
-    assert tool_result(last, "x1").startswith("Stopped Coder.")
+    # (it had written nothing: no work of it is kept)
+    assert tool_result(last, "x1") == STOP_DONE_NOTHING.format(name="Coder")
     until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled")
     gone(client, run_id)
     gate.release()

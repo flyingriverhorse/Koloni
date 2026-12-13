@@ -627,8 +627,11 @@ class SpawnMixin:
 
     def _chosen(self: "AgentRunner", ctx: Ctx, state: dict) -> frozenset[str]:
         """Of an "all at once" part's roles (casefolded), those the user's newest answer on a
-        card of its runner's (`ctx`) names - a card offering choices, answered since the part
-        was come to (`recipe_run._reached`; its first part: in the turn), by the user, not
+        card of its runner's (`ctx`) or of one above it (`_line`: a team's lead's Orchestrator,
+        asked before it opened the lead, which asks the user nothing while its recipe runs -
+        B-202) names - a card offering choices, answered since the part was come to
+        (`recipe_run._reached`; its first part: in the turn - so a card asked before the lead
+        was opened chooses for its row's first part only), by the user, not
         KOLONİ's leave for a tool nor the Orchestrator for them: "Only with the Reviewer" chooses
         the Reviewer; "All three", none. Empty: no choice, or no group.
         shortcut: a name is a choice, "not" is not read - "Without the UI designer" chooses it;
@@ -645,7 +648,7 @@ class SpawnMixin:
                         select(Question)
                         .where(
                             Question.run_id == ctx.run_id,
-                            Question.agent_id == ctx.agent_id,
+                            Question.agent_id.in_((ctx.agent_id, *self._line(ctx))),
                             Question.status == "answered",
                             Question.leave.is_(False),
                             Question.lead_why.is_(None),
@@ -2210,7 +2213,8 @@ class SpawnMixin:
                 for _r, _t, one in self._rows(session, ctx.cid)
             )
             caps = self._caps(ctx)
-            tools = self._read_only(call_id, effective_tools(role.tools, caps), caps)
+            held = self._runs_held(role, model, provider)  # (a built-in Reviewer: `_review_runs`)
+            tools = self._read_only(call_id, effective_tools(role.tools, caps), caps, held)
             self._held_to_read(call_id, model, provider)
             # PAID_SWITCH: KOLONİ's move of it onto a provider paid per token (not a pick, not
             # the user's Run there). The user's word on that provider in this turn stands.
@@ -2271,7 +2275,7 @@ class SpawnMixin:
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
-        self._mark_read_only(call_id, child.agent_id)
+        self._mark_read_only(call_id, child.agent_id, held)
         if lead:  # (its own agents are capped by what its opener may hand on)
             self._leads[child.agent_id] = tuple(self._caps(ctx))
 
@@ -2279,11 +2283,11 @@ class SpawnMixin:
         # about at every permission level and for every role, unless nothing ever is. The
         # user's own Run there was the yes to this very agent, and their model in the recipe the
         # yes to that model (`users`).
-        # (KOLONİ's Reviewer changes nothing: its run_command runs only reads and the approved
+        # (A Reviewer changes nothing: its run_command runs only reads and the approved
         # tests, `_review_runs`.)
-        other = _asked_about(approval, mode, () if call_id in self._read_only_calls else tools) or (
-            chosen and not users and approval != "never"
-        )
+        other = _asked_about(
+            approval, mode, () if child.agent_id in self._review_commands else tools
+        ) or (chosen and not users and approval != "never")
         asks = bool(third) or not yes and (other or said is None and approval != "never")
         if asks and said is None:
             # (Its word is kept for the turn - a no only where nothing else asked the card: a
@@ -2815,10 +2819,8 @@ class SpawnMixin:
                     and not another_account(
                         provider, session.get_one(Provider, entry.provider_id), failure
                     )
-                    # (KOLONİ's own Reviewer: never onto a CLI KOLONİ cannot hold to reading)
-                    and not self._unheld_for(
-                        agent.tool_call_id, session.get_one(Provider, entry.provider_id)
-                    )
+                    # (A Reviewer: never onto a CLI KOLONİ cannot hold to reading)
+                    and not self._unheld_for(agent.id, session.get_one(Provider, entry.provider_id))
                 ),
                 None,
             )

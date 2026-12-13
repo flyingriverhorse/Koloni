@@ -14,7 +14,7 @@ import pytest
 import app.main
 from app.config import Settings, load_settings
 from app.db.session import upgrade_db
-from app.llm.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable, OwnStop
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
@@ -383,6 +383,7 @@ def _no_gate(monkeypatch):
 # ways T1 leaves as they were (recipes, Away nights, To-do and story turns, Ready for you, Undo).
 TAKE_IN_EVERY = (
     "test_recipe_run_scenarios",
+    "test_recipe_run_choices",  # (out of test_recipe_run_scenarios, its size: T1b)
     "test_recipe_runs_under_its_lead",
     "test_recipes_scenarios",
     "test_ready_after_checks_scenarios",
@@ -439,6 +440,16 @@ def lead_runs_row(monkeypatch):
     from app.agent import chat_rows_mixin
 
     monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", False)
+
+
+@pytest.fixture
+def orchestrator_runs_row(lead_runs_row, monkeypatch):
+    """A test of a module moved to the lead whose subject T2 (`k-tarif-dal`) deletes - the recipe's
+    end gate, Ready for you, its own copy: the old way, the Orchestrator running a one-team row,
+    till then (after `lead_runs_row`, which the module asks for)."""
+    from app.agent import chat_rows_mixin
+
+    monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", True)
 
 
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
@@ -556,6 +567,22 @@ def claude_is_never_run_to_read_its_limits(monkeypatch):
     monkeypatch.setattr(app.llm.limits, "agy_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_signed_in", unread)
+
+
+@pytest.fixture(autouse=True)
+def no_real_cli_searches_or_reads_a_page(monkeypatch):
+    """A web search goes to a CLI first (0.2.0) and a page is read through one: a test's Claude
+    Code or Codex provider would start the real CLI. One that wants it gives it a launcher
+    (`fake_cli.py`); without one it is a CLI that could not be started."""
+    from app.llm import model_cli
+
+    def command(self):
+        if not self._launcher:
+            raise OwnStop("a test reached a real CLI's web search or page read")
+        return super(model_cli._Searches, self)._command()
+
+    # (`_Reads` is one of them.)
+    monkeypatch.setattr(model_cli._Searches, "_command", command, raising=False)
 
 
 @pytest.fixture

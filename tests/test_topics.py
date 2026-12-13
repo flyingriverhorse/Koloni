@@ -594,7 +594,8 @@ def test_a_role_widened_since_gives_no_more_than_the_lead_has(make_client, wait_
     client, model, pid, cid = setup(make_client, project_dir, scripts)
     snap, first = turn(client, wait_run, cid, FIRST)
     old = next(a for a in agents_of(snap, first["id"]) if a["name"] == "Reviewer")
-    assert "write_file" not in old["tools"] and "run_command" not in old["tools"]
+    # (the built-in Reviewer as it came: run_command held to reads and the approved tests)
+    assert "write_file" not in old["tools"] and "run_command" in old["tools"]
     reviewer, lead = role_of(client, "Reviewer"), role_of(client, "Lead")
     assert (
         client.patch(

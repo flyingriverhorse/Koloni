@@ -23,7 +23,10 @@ from tests.test_recipe_checks_scenarios import run_of
 from tests.test_recipe_run_scenarios import by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, step
+from tests.test_spawn import begin, call, opens, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 THREE = step(
@@ -102,7 +105,8 @@ def test_a_step_of_at_most_two_coders_opens_two_at_once_and_refuses_a_third(
 ):
     client, model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Coder", "task": "a.py"}, "c1"),
                     call("spawn_agent", {"role": "Coder", "task": "b.py"}, "c2"),
@@ -125,22 +129,23 @@ def test_a_step_of_at_most_two_coders_opens_two_at_once_and_refuses_a_third(
     cid, run_id = manual(client, project_dir, (web, two))
     snap = wait_run(client, cid, run_id)
     # (Not waited for: the first done at once does not end the step before the others opened.)
-    calls = sorted(by_call(snap))
+    calls = sorted(by_call(snap)[1:])  # (the lead's: the Orchestrator's opened it)
     assert [status for status, _said in calls] == ["failed", "succeeded", "succeeded"]
     assert (
         "recipe draws 2 agents, and has them: ask for at most 2 in one reply; do this part "
         "yourself or give it to one of them"
     ) in calls[0][1]
     state = row(snap)
+    lead = next(a["id"] for a in snap["agents"] if a["name"] == LEAD)  # (the row's, not its step's)
     assert state["status"] == "done" and state["passes"] == [
-        {"part": "build", "agents": state["agents"]}
+        {"part": "build", "agents": [one for one in state["agents"] if one != lead]}
     ]
-    assert len(state["agents"]) == 2
+    assert len(state["agents"]) == 3  # (its two Coders and the lead)
     # (What the strip counts its "Coder ×2" by: a step of one has none.)
     assert [s.get("draws") for s in state["steps"]] == [{"Coder": 2}, None]
     offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
+    )  # (the lead's first call: the Orchestrator's opened it)
     assert "up to 2 Coder: where the work splits into independent parts" in offered["description"]
 
 

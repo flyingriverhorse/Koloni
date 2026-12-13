@@ -2,6 +2,8 @@
 they meet again waits for all of them. A way is one group (which keeps its own wait) or steps one
 after another; what cannot run so is refused as it is saved."""
 
+import pytest
+
 from app.agent import AgentRunner
 from app.shapes.schemas import RecipeGraph, WhoLead
 from app.teams import recipe_run
@@ -13,7 +15,10 @@ from tests.test_recipe_branches import said, spawns, strip_of
 from tests.test_recipe_run_scenarios import READY, answer, asked, made, manual, row
 from tests.test_recipes_scenarios import SMALL, graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, step
+from tests.test_spawn import call, opens, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 # R172: "Your message" to two groups - Checks (first done) and All at once - both to the end.
 TWO_GROUPS = graph(
@@ -302,7 +307,8 @@ def test_r172_the_second_group_runs_beside_the_first_and_both_go_to_the_end(
 ):
     client, _model = make_client(
         {
-            "Lead": [spawns("Coder", "Docs writer", "Reviewer", "UI designer"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawns("Coder", "Docs writer", "Reviewer", "UI designer"), text("done")],
             # (Held: Write docs is done first, so Checks stops it.)
             "Coder": [
                 step(write("a.py", "a\n")),
@@ -343,7 +349,8 @@ def test_r172_the_second_group_runs_beside_the_first_and_both_go_to_the_end(
 def test_a_step_forking_into_two_runs_both_then_the_third(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawns("Coder"),
                 spawns("Tester", "Docs writer"),
                 spawns("Reviewer"),

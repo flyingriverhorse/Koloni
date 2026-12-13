@@ -26,7 +26,9 @@ from tests.test_recipe_run_scenarios import (
     row,
     strip,
 )
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, opens, spawn, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 # K-takim-duzen's: the team, its new default, and the roles any recipe may call.
 DEFAULTS = {
@@ -205,7 +207,10 @@ def fix(role, by, at):
 def ran(make_client, project_dir, team, lead, said, ready=True):
     """The team's chat run by its default recipe, as far as Ready for you (an "in" end) or its
     end (a report); the snapshot."""
-    client, _model = make_client({"Lead": [*lead, text("all done")], **said})
+    lead_of = f"{team} lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+    client, _model = make_client(
+        {"Lead": opens(lead_of), lead_of: [*lead, text("all done")], **said}
+    )
     own_test(client, project_dir)
     cid, _run_id = begin(
         client,
@@ -229,7 +234,8 @@ def ran(make_client, project_dir, team, lead, said, ready=True):
 
 
 def opened(snap):
-    return [a["role_name"] for a in snap["agents"] if a["depth"] == 1]
+    """The steps' agents, under the team's lead."""
+    return [a["role_name"] for a in snap["agents"] if a["depth"] == 2]
 
 
 def in_waves(names, *sizes):
@@ -422,6 +428,7 @@ def test_upkeep_updates_tests_debugs_only_when_they_fail_and_tests_again(make_cl
     ]
 
 
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
 def test_a_report_recipe_whose_step_wrote_a_file_ends_at_take_in(
     make_client, wait_run, project_dir
 ):

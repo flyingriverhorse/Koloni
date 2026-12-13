@@ -33,6 +33,17 @@ messages.
   the model; a model can still follow what it says.
 - Only KOLONİ's own tools frame what they bring in. A CLI's own web fetch, MCP servers or file reads
   are not framed.
+- A page read through a CLI (**Read pages**) returns what the CLI's model made of the page for the
+  question, not the page's own text: it can leave out or get wrong what the page says. The CLI's own
+  fetch is not checked hop by hop by KOLONİ, and it looks the host up again after KOLONİ did; measured on
+  13 Dec 2026 (Claude Code haiku, Codex luna), neither followed a redirect to another host nor reached this
+  machine. A read the CLI asks for at another address is not counted: KOLONİ fetches the page itself. A
+  CLI that says it could not open the page is counted where its stream does not show the failure (Codex);
+  the agent is told to ask for the page with a web request then. Only Claude Code and
+  Codex read pages: Copilot does not yet - its own tool search has no switch that turns it off, and its
+  `web_fetch` in KOLONİ's own empty Copilot home is not measured -, and agy never, as it cannot be held to
+  one tool. Where the address read sits in Codex's stream (`action.url`) is taken from the measurement of
+  13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by KOLONİ instead.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
@@ -247,7 +258,9 @@ messages.
   yourself.
 - KOLONİ does not stop a model's own git command on that branch. `git merge koloni/coder-3f2a91` puts
   the file on your local branch (with the agent's commits, also one that added and then removed it),
-  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model.
+  and `git log -p koloni/coder-3f2a91` or `git diff main koloni/coder-3f2a91` shows it to the model -
+  a Reviewer's too, as such a read runs unasked where the project's own checkout tracks no secret: the
+  branch it names is not looked into for one.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
@@ -278,6 +291,10 @@ messages.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.
+- A project whose git tracks a file named as a secret - a `.env.production`, an `.npmrc` - or holds
+  one in a commit gets every git read asked (a Reviewer's refused, said why): Full auto runs them
+  through its judge, and `read_file` reads the changed files. The three listings it asks git for
+  are not kept between commands (60-140 ms a git read).
 - A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
   agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The

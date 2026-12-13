@@ -42,7 +42,7 @@ export const USUAL = {
   evolve_rounds: 4,
   memory_links: [],
   search_url: null,
-  search_order: 'builtin',
+  search_order: 'cli',
   search_agy: false,
   notify_desktop: false,
   new_chat_mode: 'ask',

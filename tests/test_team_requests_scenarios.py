@@ -20,11 +20,16 @@ import json
 import time
 from datetime import datetime
 
+import pytest
+
 from app.workspace import copies, shared
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, recipe
 from tests.test_spawn import begin, call, spawn, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 WEB, API = "Web app", "Backend / API"
 # (B-161: in Manual the Lead opens the teams the message concerns - here both, at once.)

@@ -4,6 +4,8 @@ superseded (no longer answered) and asked again, naming the files."""
 
 import hashlib
 
+import pytest
+
 from app.agent import CHANGED_SINCE, Ctx
 from app.db.models import Agent, Conversation, FileChange, Run
 from tests.test_chat_flow import text
@@ -15,7 +17,10 @@ from tests.test_recipe_run_scenarios import answer as say
 from tests.test_recipe_run_scenarios import asked, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import spawn, step
+from tests.test_spawn import opens, spawn, step
+
+pytestmark = pytest.mark.usefixtures("lead_runs_row")
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
 def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
@@ -23,7 +28,8 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
 ):
     client, _ = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build it", "c1"),
                 text("done"),
@@ -153,7 +159,8 @@ def test_a_spec_approval_is_asked_again_when_a_command_wrote_a_file_in_the_copy(
     # it - and the card was not asked again.
     client, _ = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
                 text("done"),
                 text("done"),

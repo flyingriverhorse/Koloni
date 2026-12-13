@@ -43,10 +43,13 @@ Only these, and each only when you set it up or an agent is allowed to:
 1. **Model providers**: your messages and the agents' work go to the providers you add. CLIs talk to
    their own vendors. The Orchestrator's `ask_advisor` sends its summary, its question and its turn's
    last steps, masked, to the **Advisor model** - by default a provider other than the Orchestrator's.
-2. **Web searches**: to your own SearXNG if you set one, then DuckDuckGo and a CLI's search, in the
-   order you set, and last the Anthropic API with a provider's key. Below Full auto a search asks first,
-   unless you allowed searching in that chat.
-3. **Web requests** agents make, to public addresses, after a card or a rule.
+2. **Web searches**: to your own SearXNG if you set one, then a CLI's search and DuckDuckGo, in the
+   order you set (a CLI first unless you chose otherwise), and last the Anthropic API with a provider's
+   key. Below Full auto a search asks first, unless you allowed searching in that chat.
+3. **Web requests** agents make, to public addresses, after a card or a rule. A page an agent reads for a
+   question (**Read pages**) is such a request: its address and the question also go to the CLI that reads
+   it (Claude Code's or Codex's vendor), unless the address holds what looks like a secret - then KOLONİ
+   fetches the page itself.
 4. **The agents' browser**: previews on this machine, and sites you allowed.
 5. **Voice**: Gemini's voices send the text they read to Google, only with your key. Speech recognition
    is your browser's: in Chrome and Edge what you say is sent to Google's or Microsoft's service. A

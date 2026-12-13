@@ -1437,11 +1437,11 @@ def _is_on_disk(session, change: FileChange) -> bool:
 
 
 def _forget_secrets(session, call: ToolCall) -> None:
-    """An `http_request` call as it is kept once its request has been decided - gone,
-    failed, rejected or cut short: what looks like a secret in its address and its body
+    """An `http_request` (or `read_page`) call as it is kept once its request has been decided -
+    gone, failed, rejected or cut short: what looks like a secret in its address and its body
     is hidden (`web.kept`) in the call, in the request the user was asked about, and
     in the events that told of either while the user could still look."""
-    if call.name != "http_request":
+    if call.name not in ("http_request", "read_page"):
         return
     call.arguments = _kept(web.kept, call.arguments)
     for asked in session.scalars(select(WebRequest).where(WebRequest.tool_call_id == call.id)):

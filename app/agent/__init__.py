@@ -389,6 +389,7 @@ from app.teams.roles import (
     LEARN,
     LOOKUP,
     READ,
+    WEB,
     find_role,
     list_roles,
     shown_name,
@@ -586,7 +587,7 @@ LIVE_SECONDS = 1.0
 # Where text a tool brought in came from, in a warning's words.
 WEB_WHERE = {
     "web_search": "a web search",
-    "http_request": "a web request",
+    **dict.fromkeys(("http_request", "read_page"), "a web request"),
     # (pages read from the web once, framed as a search's answer is)
     LOOKUP: "a lookup in its knowledge's pages",
 }
@@ -629,8 +630,7 @@ PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
 # the user's word each time (`_plain_read`).
 PLAIN_READS = ("read_file", "list_dir")
 PLAIN_TOOLS = (
-    "web_search",
-    "http_request",
+    *WEB,
     "spawn_agent",
     "create_role",
     "ask_user",
@@ -1387,12 +1387,12 @@ class AgentRunner(
         self._in_recipe: set[str] = set()
         self._at_work_init()
         self._living_init()
-        # The spawn calls of KOLONİ's end-of-turn Reviewers - read tools only, no recipe
-        # started by them (`ReviewMixin._review_look`).
+        # KOLONİ's end-of-turn Reviewers' spawn calls (read tools only, no recipe started by them:
+        # `ReviewMixin._review_look`) and agents (`_review_refuses`); the Reviewers whose commands
+        # `_review_runs` judges (theirs, `_runs_held`'s); by run, a recipe step's; the looks now.
         self._read_only_calls: set[str] = set()
-        # ...their agents (`_review_refuses`), a recipe step's Reviewers by run, and the looks
-        # running now (Stop this check ends them).
         self._read_only_agents: set[str] = set()
+        self._review_commands: set[str] = set()
         self._recipe_reviewers: dict[str, set[str]] = {}
         self._looks: dict[str, set[asyncio.Future]] = {}
         # The agents opened as a step's candidates - each in a copy of its own until one
@@ -5204,7 +5204,7 @@ class AgentRunner(
         except ToolError as exc:
             status, output = "failed", f"error: {exc}"
         finally:
-            if request.name == "http_request":
+            if request.name in ("http_request", "read_page"):
                 # Decided, whichever way - or stopped: nobody is looking at a card any more.
                 # Nothing raised here takes the place of the call's own end (or of a Stop).
                 with contextlib.suppress(Exception), self._factory() as session:
@@ -5369,8 +5369,8 @@ class AgentRunner(
         unasked = False
         if request.name == "run_skill_script":
             args, unasked = self._skill_script(ctx, args)
-        # KOLONİ's Reviewer runs where it reads - no working copy made for it.
-        review = ctx.agent_id in self._read_only_agents
+        # A Reviewer runs where it reads - no working copy made for it.
+        review = ctx.agent_id in self._review_commands
         # Where it runs in a working copy, why it is asked at every level there
         # (`_in_copy_asks`) - for one this command makes, with the links it will have.
         owner = None if review else self._works_in(ctx)

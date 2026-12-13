@@ -54,6 +54,7 @@ OWN = {"Origin": ORIGIN}
 PLAIN = {
     "web_search",
     "http_request",
+    "read_page",
     "spawn_agent",
     "create_role",
     "ask_user",

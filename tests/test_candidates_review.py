@@ -332,7 +332,7 @@ def test_the_reviewer_writes_nothing_and_runs_only_reading_commands(
         )
         copy = client.app.state.runner._copies
     assert "is not available: KOLONİ's Reviewer reads, it changes nothing" in said["rw"], said
-    assert "is not available: KOLONİ's Reviewer runs only a command that only reads" in said["rc"]
+    assert "is not available: a Reviewer runs only a command that only reads" in said["rc"]
     assert not any((one.root / "x.txt").exists() for one in copy.values())
     assert all(
         "taken over" not in (one.root / "a.py").read_text(encoding="utf-8")

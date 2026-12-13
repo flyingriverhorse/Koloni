@@ -284,12 +284,19 @@ OWN_TESTS = (
     "which you did not run; the Orchestrator runs the project's whole test command once the work "
     "is together. If you changed code, add or update a test for it, or say why none fits."
 )
+# Where a Reviewer's approved tests run (`ReviewMixin._review_runs`) - said to it and its opener.
+REVIEW_TESTS_WHERE = (
+    "The approved tests run on the project as it is checked out, not on the agent's branch: "
+    "their result says nothing about work that is not taken in - read that work with git diff or "
+    "git show."
+)
 # ...under Test and review (S4, 0.1.14: run_checks has no Reviewer of KOLONİ's in it), that a
 # review is an agent it opens itself where it judges one is worth it - as the owner's own session
 # decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
-    "call it done."
+    "call it done. It may run commands that only read (git diff, git log) and the approved tests: "
+    "name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.
@@ -369,9 +376,25 @@ YOU_STOPPED_BRANCH = (
 YOU_STOPPED_HERE = (
     "You stopped {name}. It worked in the project itself: what it wrote so far is in the project."
 )
+# ...one whose stop left nothing - no card: its branch or copy held no change (`_you_stopped`). Seen
+# live: a Coder that had only read was said "committed on its branch ... waits on its card".
+YOU_STOPPED_NOTHING = "You stopped {name}. It left no change: there is no work of it to take in."
+# ...one in the project itself, with no write on KOLONİ's record - which misses a command's.
+YOU_STOPPED_UNSEEN = (
+    "You stopped {name}. It worked in the project itself; KOLONİ's record shows no file written "
+    "by it."
+)
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
+# The Orchestrator's stop_agent, as the user's lines are chosen (`_you_stopped`).
 STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."
+)
+STOP_DONE_HERE = (
+    "Stopped {name}. It worked in the project itself: what it wrote so far is in the project."
+)
+STOP_DONE_NOTHING = "Stopped {name}. It left no change: there is no work of it to take in."
+STOP_DONE_UNSEEN = (
+    "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = (

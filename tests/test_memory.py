@@ -183,6 +183,7 @@ def without_memory(tools):
         *NEW_TOOLS,
         "web_search",
         "http_request",
+        "read_page",  # (k-web-cli)
         "notify",
         "show",
         "open_room",
@@ -210,7 +211,7 @@ def without_memory(tools):
             listed["description"] = (
                 listed["description"]
                 .replace(", remember, recall", "")
-                .replace(", web_search, http_request, notify", "")
+                .replace(", web_search, http_request, read_page, notify", "")
                 .replace(", open_room", "")
                 .replace(", add_skill", "")
                 .replace(", ask_folder", "")

@@ -38,7 +38,6 @@ from app.agent.words import (
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
-    STOP_DONE,
     STOP_FINISHED,
     STOP_KOLONIS,
     STOP_NONE,
@@ -446,7 +445,7 @@ class AtWorkMixin:
             raise ToolError(STOP_NONE.format(name=named))
         if why := await self.stop_agent(found, by=ctx):
             raise ToolError(why)
-        return STOP_DONE.format(name=named)
+        return await self._stop_told.pop(found)  # (once its stop is through: `_stop_after`)
 
     async def stop_agent(
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
@@ -513,9 +512,9 @@ class AtWorkMixin:
         else:  # (its end on record is no stop of KOLONİ's, if one came before: not marked)
             self._koloni_stopped.pop(agent_id, None)
             self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
+            self._stop_after(agent_id, agent.name, (cid, agent.run_id), by)  # (its line)
         work.cancel()
         if by is None and failed is None:
-            self._koloni_line(cid, agent.run_id, self._you_stopped(agent_id, agent.name))
             # (its answer ended: a note its next answer reads - `_adopt_notes`)
             opener = self._ctxs.get(agent.parent_agent_id or "") or self._leads_after.get(
                 agent.run_id
@@ -551,6 +550,7 @@ class AtWorkMixin:
             return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
+            self._stop_through(child.agent_id)
 
     async def _see_through_place(
         self: "AgentRunner", ctx: Ctx, child: Ctx
@@ -845,7 +845,7 @@ class AtWorkMixin:
         CLI Orchestrator is seen writing as it answers."""
         if ctx.agent_id in self._listening and (
             name in HANDED  # (write_file, edit_file, diagram_image)
-            or name in ("run_command", "run_skill_script", "http_request", "git")
+            or name in ("run_command", "run_skill_script", "http_request", "read_page", "git")
             or "__" in name  # (an MCP server's tool: what it does is the server's)
         ):
             return LISTEN

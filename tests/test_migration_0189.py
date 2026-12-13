@@ -22,9 +22,9 @@ _spec.loader.exec_module(M)
 
 def before_0189(name: str) -> list[str]:
     """A built-in role's tools as app.roles had them before 0189 took propose_trigger off (and
-    0193 open_room, the Lead's after message_agent): what the older migrations' tests compare
-    with."""
-    tools = list(BUILTIN_ROLES[name].tools)
+    0193 open_room, the Lead's after message_agent; read_page came with 0225): what the older
+    migrations' tests compare with."""
+    tools = [one for one in BUILTIN_ROLES[name].tools if one != "read_page"]
     if name == "Lead":
         tools.insert(tools.index("message_agent") + 1, "open_room")
     if name in M.AFTER:

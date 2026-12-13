@@ -134,6 +134,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "show",
         "web_search",
         "http_request",
+        "read_page",
         "spawn_agent",
         "create_role",
         "add_skill",
@@ -582,14 +583,17 @@ def test_a_sub_agent_can_run_as_a_session(session_app, wait_run, project_dir):
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert read["agent_id"] == reviewer["id"]
     seen = session_app.record()
-    # the Reviewer's own
+    # the Reviewer's own, and run_command held to reads and the approved tests (a session's tools
+    # are KOLONİ's: `_runs_held`), with ask_secret, which comes with it
     assert seen["tools"] == [
         "list_dir",
         "read_file",
         "search",
         "view_image",
+        "run_command",
         "show",
         "ask_user",
+        "ask_secret",
         "message_agent",
         "post_note",
         "read_notes",
