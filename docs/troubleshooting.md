@@ -275,8 +275,8 @@ Since 0.1.12 Full auto's judge decides a plain read outside the project in a cha
 and the read is a line of the turn's [Not done this turn](use/permissions.md#not-done-this-turn), where
 **Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
 a turn, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
-outside the project?** card still comes with Full auto's judge switched off, in a
-To-do task's turn, and, at every level, for a store of logins, cookies
+outside the project?** card still comes with Full auto's judge switched off
+and, at every level, for a store of logins, cookies
 or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
 another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
 user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the

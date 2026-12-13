@@ -64,7 +64,7 @@ nav = [
     { "What the project knows" = "memory.md" },
     { "Sources to look things up in" = "knowledge.md" },
   ] },
-  { "Automation" = [
+  { "Work over time" = [
     { "To-do" = "automation/todo.md" },
     { "Leaving work running" = "automation/overnight.md" },
     { "Answering for you" = "automation/answering-for-you.md" },

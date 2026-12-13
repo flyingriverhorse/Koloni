@@ -10,9 +10,9 @@ The Memory page has two parts, as two tabs near its top: **What the project know
 in it: "1 waits for your word" (a fact an agent put forward), "2 may be old" (a source whose guide may be
 out of date).
 
-Memory is one of the two places KOLONİ keeps notes. The other is a job's
-[notebook](automation/todo.md#the-storys-notebook): what a To-do story's or task's turns
-note for the turns after them, for as long as the job runs. Memory is what stays true of the
+Memory is one of the two places KOLONİ keeps notes. The other is a To-do story's
+[notebook](automation/todo.md#the-storys-notebook), in its panel on To-do: notes kept on that
+piece of work, such as the Hive keeper's as it drafts the story. Memory is what stays true of the
 project.
 
 KOLONİ never shows a memory as surer than it is. A fact rests on lines of a file, and KOLONİ
@@ -354,14 +354,10 @@ What each agent is given:
 - On any other model the Orchestrator is sent the topic's history each turn, and KOLONİ summarises its older part
   past **Summarise a long context at (%)** of the window (75 by default; see
   [Going on from the last turn](models/setup-cli.md#going-on-from-the-last-turn)).
-- **A To-do story** goes on in a topic of its own, so in one session; its next task starts a new topic of
-  the story after a task of it ended badly, or a day later - told the story so far - never for a session's size.
-  Every turn of the story is given its [notebook](automation/todo.md#the-storys-notebook), as data.
-  The other topics' names come with how a story's or a To-do task's stands: (done), (done?) or (stuck).
 
-[![Who remembers what: one chat's two topics with the line New topic draws between them, and where the turns before are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last turn; Codex, Native on its own sign-in, does too; and a To-do story's tasks going on in a topic of its own, a new topic of the story after a task that ended badly or a day later, its notebook given at every turn](diagrams/topics.svg)](diagrams/topics.svg)
+[![Who remembers what: one chat's two topics with the line New topic draws between them, and where the turns before are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last turn; Codex, Native on its own sign-in, does too](diagrams/topics.svg)](diagrams/topics.svg)
 
-*Who remembers what, by topic and by kind of model - and a To-do story in its own topic.*
+*Who remembers what, by topic and by kind of model.*
 
 **When to press New topic**: when the next message is about other work. The Orchestrator then starts
 with a short history - cheaper, and nothing of the other work leads it astray - and Claude Code,

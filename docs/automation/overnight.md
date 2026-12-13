@@ -1,20 +1,19 @@
 # Leaving work running
 
-There is no away mode. To leave work running - for an hour, an afternoon or the night - say so in the
-chat, as you would to a colleague, and go:
+To leave work running while you do something else, say so in the chat, as you would to a colleague,
+and go:
 
 > Do the two search tasks on To-do, push each when its tests pass - I'm going.
 
-That is an ordinary message. The Orchestrator reads [To-do](todo.md) if you point at it, opens an agent
-for each piece of work and its answer ends. The agents [work on in the background](../use/talk-while-agents-work.md),
-each in its own copy of the project (or on its own branch). When one finishes, its report wakes a new
-answer of the Orchestrator's in the same chat: it reads the report, takes the work in with `take_in`
-(one commit you can undo), runs the checks, marks the task done, opens the next agent - and says what
-came back and what waits for you. Leave KOLONİ running: closing it stops the agents.
-
-Before 0.1.14 this was **☾ Away**: a panel, a stop time, a spend limit, each task in a chat of its own
-and a rule set of its own for the night. All of that is gone; see
-[Upgrade notes](../reference/upgrade-notes.md#0114) for a night that was running when you upgraded.
+That is an ordinary message; there is no mode to switch on. The Orchestrator reads [To-do](todo.md) if
+you point at it, opens an agent for each piece of work and its answer ends. The agents
+[work on in the background](../use/talk-while-agents-work.md), each on a git branch of its own (where
+git holds no branch, in the project itself - and then the Orchestrator waits for it). When one
+finishes, its report wakes a new answer of the Orchestrator's in the same chat: it reads the report,
+takes the work in with `take_in` (one commit; say "take that back" and it
+[reverts it](../use/chat-and-canvas.md#taking-work-back) with the git tool), runs the checks, marks the
+task done, opens the next agent - and says what came back and what waits for you. Leave KOLONİ
+running: closing it stops the agents.
 
 ## One rule set, you there or not
 
@@ -27,10 +26,10 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
   Orchestrator. Work left at **Ask** or **Auto-edit** stops early: choose the level before you go.
 - **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
   "fine" runs it. A push and a request that sends something off the machine wait on their card, and
-  so do a delete and an install in an agent's own copy; the answer a report wakes works in the project
+  so do a delete and an install in an agent's own worktree; the answer a report wakes works in the project
   itself, where a delete or an install goes to the judge like any other line. A judge that gives no
   verdict - no model, an error, a timeout - gives the card: the work waits for you. Where every judge's
-  provider has **no room** (a quota or a rate limit, likely late at night), the line goes as with the
+  provider has **no room** (a quota or a rate limit), the line goes as with the
   judge switched off (below), and the chat says so once a turn.
 - **With the judge switched off** (Settings › When you're asked) Full auto runs everything the list
   does not hold, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
@@ -82,5 +81,6 @@ agent goes on from there.
 Open the chat: the Orchestrator's last answer says what was done and what waits. **Ready for you**
 lists every card that waits, and **Decided for you** what was decided while nobody watched - with
 **OK** and **Change**. If notifications are on, a desktop notification says when an agent you were
-not looking at finished. Work an agent finished and nobody took in waits on its card: **Take in**,
-**Keep this branch** or **Discard**.
+not looking at finished. Work an agent finished and nobody took in waits on its branch's card,
+**Merge koloni/coder-3f2a91 into main?**: **Merge** (tick **Keep this branch** to keep it after) or
+**Discard**.
