@@ -82,6 +82,8 @@ def what(name: str, arguments: str) -> str:
     with contextlib.suppress(ValueError):
         said = json.loads(arguments)
         if isinstance(said, dict) and (asked := said.get(_ASKS.get(name, ""))):
+            # (an address as its card's row keeps it: a key in its query hidden)
+            asked = web.kept_url(str(asked)) if name == "read_page" else asked
             return quoted(str(asked)[:300])
     return name
 
