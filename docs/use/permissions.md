@@ -533,9 +533,9 @@ the project. `ask_advisor` sends what it asks, masked, to your Advisor model (by
 provider than the Orchestrator's). Its `git` tool is held as a command is - its `status` and
 `pr_comments` only read (the second with your own `gh`), its other actions go by your level - its
 `revert` (one new commit that takes a commit out, as you, none of your hooks) is a card at Ask and
-Auto-edit; at Full auto, unlike its `commit` (ordinary local git, never asked about), it goes to Full
-auto's judge as a command does, which may let it run, give it a card or refuse it; a filter of yours it
-would run is a card at every level; see
+Auto-edit; at Full auto with Full auto's judge on (as it is in a new project), unlike its `commit`
+(ordinary local git, not put to the judge), it goes to the judge as a command does, which may let it
+run, give it a card or refuse it; a filter of yours it would run is a card at every level; see
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 Its `try_changes_together` changes nothing in the project either, but runs the project's own test

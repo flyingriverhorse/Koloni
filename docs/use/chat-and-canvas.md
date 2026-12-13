@@ -164,8 +164,8 @@ in a terminal:
 - **Work an agent did** reaches the project as one commit, when it is merged (its card's **Merge**, or the
   Orchestrator's take-in: "Merged as abc1234 into main"). Say "take that back" in the chat: the Orchestrator
   reverts that commit with the git tool's `revert`, which makes one new commit that takes its changes out
-  (`git revert abc1234`). At **Ask** and **Auto-edit** it is a card first; at **Full auto** it goes to
-  Full auto's judge, which may let it run, give it a card or refuse it
+  (`git revert abc1234`). At **Ask** and **Auto-edit** it is a card first; at **Full auto**, with Full
+  auto's judge on, it goes to the judge, which may let it run, give it a card or refuse it
   ([the Orchestrator's git tool](source-control.md#the-orchestrators-git-tool)).
 - **What the Orchestrator wrote itself** in the project, and **work taken in but not committed** (an
   agent's copy taken in, or work in a folder with no git): KOLONİ commits neither. Each change has a
