@@ -4,6 +4,7 @@ import json
 import shutil
 from collections.abc import Callable
 from functools import partial
+from math import inf
 from time import monotonic
 from typing import Literal
 
@@ -24,6 +25,7 @@ from app.llm.model_cli import (
     CliStepClient,
     CodexSearch,
 )
+from app.llm.model_cli_read import ClaudeRead, CodexRead
 from app.llm.model_client import (
     SLOTS,
     ModelClient,
@@ -669,21 +671,41 @@ def _may_run(provider: Provider, model: str | None) -> bool:
     return True
 
 
-def search_clients(session_factory) -> list:
-    """The CLIs a web search can be handed to, in the user's order.
+# The CLIs a page is read through (`web.cli_read`), by kind: those that can be held to their fetch
+# tool and whose stream shows the address it read (measured 13 Dec 2026). Not agy: it cannot be
+# held to its tool (`AgySearch`).
+# shortcut: Copilot is not here - its own tool search has no flag that turns it off (`model_session.
+# CopilotSessionClient`), and its `web_fetch` in KOLONİ's empty COPILOT_HOME is not measured; add a
+# reader once both are.
+READERS = {"claude_cli": ClaudeRead, "codex_cli": CodexRead}
+
+
+def fast_model(provider: Provider) -> str | None:
+    """The model a provider runs KOLONİ's own small web jobs on (a search, a page read): the first
+    of its Fast tier in the user's order (Models page) that may run (`allowed`: on, listed), else
+    its default model - never its dearest only because that is its default. (Not held to the
+    models agents may pick: a CLI's are closed to agents unless the user opens them.)"""
+    fast = sorted(
+        (m for m in provider.models or [] if m.get("tier") == "fast"),
+        key=lambda m: m.get("order", inf),
+    )
+    return next((m["name"] for m in fast if _may_run(provider, m["name"])), provider.default_model)
+
+
+def search_clients(session_factory, kinds: dict | None = None) -> list:
+    """The CLIs a web search can be handed to, in the user's order (`kinds`: by provider kind, the
+    client to build - `READERS` for a page read).
     They are each Codex, Claude Code and agy provider that is not on a model server of the user's,
-    on its own default model - where it may run with that model (`allowed`: switched on, and on its
-    list where "Only these models" is on). agy reads only, however it is set to run. Copilot: not
-    yet."""
-    kinds = {"codex_cli": CodexSearch, "claude_cli": ClaudeSearch, "agy_cli": AgySearch}
+    on its fast model (`fast_model`) - where it may run with that model (`allowed`: switched on, and
+    on its list where "Only these models" is on). agy reads only, however it is set to run.
+    Copilot: not yet."""
+    kinds = kinds or {"codex_cli": CodexSearch, "claude_cli": ClaudeSearch, "agy_cli": AgySearch}
     with session_factory() as session:
         return [
-            kinds[provider.kind](provider.executable, provider.default_model, SEARCH_SECONDS)
+            kinds[provider.kind](provider.executable, model, SEARCH_SECONDS)
             # (Not one on a model server of the user's: it has no search of its own.)
-            for provider in list_providers(session)
-            if provider.kind in kinds
-            and not provider.base_url
-            and _may_run(provider, provider.default_model)
+            for provider, model in ((one, fast_model(one)) for one in list_providers(session))
+            if provider.kind in kinds and not provider.base_url and _may_run(provider, model)
         ]
 
 

@@ -11,7 +11,10 @@ const tileOf = (name: string) => ROLE_TOOLS.find(tool => tool.name === name)?.la
 /** What each of KOLONİ's own switchable tools does; one the server lists that is not here shows by its name. */
 const BUILT_IN: Record<string, { label: string; line: string }> = {
   web_search: { label: tileOf('web_search'), line: 'Looks things up on the web: a few results with their addresses' },
-  http_request: { label: tileOf('http_request'), line: 'Calls an address on the internet and reads its answer' },
+  http_request: {
+    label: tileOf('http_request'),
+    line: 'Calls an address on the internet and reads its answer; off, no page is read for a question either',
+  },
   read_attachment: {
     label: 'Read attached files',
     line: 'Reads the text of files you attach to a message: code, PDF, Word',

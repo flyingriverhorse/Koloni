@@ -102,6 +102,21 @@ if mode in ("hang", "hang_with_child"):
     time.sleep(120)
 
 answer = plan.get("answer", {"text": "hello", "tool_calls": []})
+# A page read (`model_cli_read._Reads`): what its tool did, each {"url": ...} - and "name" (Claude's tool),
+# "failed", or "item" (Codex: an item of another kind, as it starts) - then its answer as text.
+reads = plan.get("reads")
+said = answer if isinstance(answer, str) else json.dumps(answer)
+
+
+def emit(event):
+    print(json.dumps(event), flush=True)
+
+
+def after_reads():
+    if plan.get("hang_after"):  # it would go on working: only a stop ends it
+        time.sleep(120)
+
+
 if codex:
     if mode == "reported_error":
         print(json.dumps({"type": "error", "message": "usage limit reached, try again later"}))
@@ -143,6 +158,14 @@ if codex:
                 }
             )
         )
+    for one in reads or []:
+        if "item" in one:
+            emit({"type": "item.started", "item": {"id": "x", "type": one["item"]}})
+        else:
+            action = {"type": one.get("type", "open_page"), "url": one["url"]}
+            emit({"type": "item.completed", "item": {"type": "web_search", "action": action}})
+    if reads:
+        after_reads()
     print(
         json.dumps(
             {
@@ -155,7 +178,7 @@ if codex:
         json.dumps(
             {
                 "type": "item.completed",
-                "item": {"type": "agent_message", "text": json.dumps(answer)},
+                "item": {"type": "agent_message", "text": said if reads else json.dumps(answer)},
             }
         )
     )
@@ -298,28 +321,42 @@ else:
                 }
             )
         )
-    # Its own way of answering is a tool too; that one is not a request for KOLONİ.
-    print(
-        json.dumps(
+    for at, one in enumerate(reads or []):
+        use = {"type": "tool_use", "id": f"toolu_r{at}", "name": one.get("name", "WebFetch")}
+        use["input"] = {"url": one["url"], "prompt": "p"}
+        emit({"type": "assistant", "message": {"content": [use]}})
+        told = {"type": "tool_result", "tool_use_id": use["id"], "content": "a reading"}
+        emit(
             {
-                "type": "assistant",
-                "message": {
-                    "content": [
-                        {
-                            "type": "tool_use",
-                            "id": "toolu_0",
-                            "name": "StructuredOutput",
-                            "input": answer,
-                        }
-                    ]
-                },
+                "type": "user",
+                "message": {"content": [{**told, "is_error": bool(one.get("failed"))}]},
             }
         )
-    )
+    if reads:
+        after_reads()
+    # Its own way of answering is a tool too; that one is not a request for KOLONİ.
+    if not reads:  # (a page read has none: it answers in text)
+        print(
+            json.dumps(
+                {
+                    "type": "assistant",
+                    "message": {
+                        "content": [
+                            {
+                                "type": "tool_use",
+                                "id": "toolu_0",
+                                "name": "StructuredOutput",
+                                "input": answer,
+                            }
+                        ]
+                    },
+                }
+            )
+        )
     result = {
         "type": "result",
         "is_error": False,
-        "result": json.dumps(answer),
+        "result": said if reads else json.dumps(answer),
         "total_cost_usd": 0.5,
     }
     if plan.get("structured", True):

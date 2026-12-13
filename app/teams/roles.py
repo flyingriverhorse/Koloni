@@ -19,7 +19,8 @@ WRITE = ("write_file", "edit_file")
 CHANGES = (*WRITE, "run_command")
 # What reaches outside this machine: a search and a request, which can be asked about, and
 # a notification, which goes only where the user said (`app.toolbox.web`).
-WEB = ("web_search", "http_request")
+# A page read is a GET too, through a CLI where one can read (`web.read_page`).
+WEB = ("web_search", "http_request", "read_page")
 # A headless browser of the agent's own: this machine's previews, and sites the user allows; it
 # runs unasked on a preview (a site is asked for), so a role is given it or not (the Tools tab).
 BROWSER = (
@@ -86,12 +87,14 @@ def tools_off(session: Session) -> frozenset[str]:
     """The tools switched off on the Tools page.
     Only tools that can still be switched count: one that left `SWITCHABLE` is never kept off by a
     row left behind."""
-    return frozenset(
+    off = frozenset(
         name.removeprefix(OFF)
         for name in session.scalars(
             select(Flag.name).where(Flag.name.startswith(OFF, autoescape=True))
         )
     ) & frozenset(SWITCHABLE)
+    # A page read is a web request: off with http_request, no switch of its own.
+    return off | {"read_page"} if "http_request" in off else off
 
 
 # The project's backlog: read it, add to it and change it - at once, on the record (0.1.14).

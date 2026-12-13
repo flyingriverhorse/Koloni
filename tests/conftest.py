@@ -14,7 +14,7 @@ import pytest
 import app.main
 from app.config import Settings, load_settings
 from app.db.session import upgrade_db
-from app.llm.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable, OwnStop
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
@@ -556,6 +556,22 @@ def claude_is_never_run_to_read_its_limits(monkeypatch):
     monkeypatch.setattr(app.llm.limits, "agy_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_signed_in", unread)
+
+
+@pytest.fixture(autouse=True)
+def no_real_cli_searches_or_reads_a_page(monkeypatch):
+    """A web search goes to a CLI first (0.2.0) and a page is read through one: a test's Claude
+    Code or Codex provider would start the real CLI. One that wants it gives it a launcher
+    (`fake_cli.py`); without one it is a CLI that could not be started."""
+    from app.llm import model_cli
+
+    def command(self):
+        if not self._launcher:
+            raise OwnStop("a test reached a real CLI's web search or page read")
+        return super(model_cli._Searches, self)._command()
+
+    # (`_Reads` is one of them.)
+    monkeypatch.setattr(model_cli._Searches, "_command", command, raising=False)
 
 
 @pytest.fixture

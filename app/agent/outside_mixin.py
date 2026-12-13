@@ -197,6 +197,9 @@ class OutsideMixin:
                 return await self._web_search(
                     ctx, call_id, args, asks, expert, search_url, order, search_agy
                 )
+            if name == "read_page":  # a bare GET's rules, all of them (`web.read_page`)
+                question = web.question_of(args.get("question"))  # (before anybody is asked)
+                args = {"method": "GET", "url": args.get("url"), "question": question}
             verb, url, headers, body = web.planned(
                 args.get("method"), args.get("url"), args.get("headers"), args.get("body")
             )
@@ -232,6 +235,9 @@ class OutsideMixin:
                 return verb == "GET" and other in self._web_rules(cid)[1]
 
             self._within(self._requests, cid, "30 requests")
+            if name == "read_page":
+                read = await web.read_page(url, args["question"], may if asks else None)
+                return "succeeded", read
             return "succeeded", await web.request(
                 verb, url, headers, args.get("body"), may if asks else None
             )

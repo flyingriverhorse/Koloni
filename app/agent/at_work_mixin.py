@@ -848,7 +848,7 @@ class AtWorkMixin:
         CLI Orchestrator is seen writing as it answers."""
         if ctx.agent_id in self._listening and (
             name in HANDED  # (write_file, edit_file, diagram_image)
-            or name in ("run_command", "run_skill_script", "http_request", "git")
+            or name in ("run_command", "run_skill_script", "http_request", "read_page", "git")
             or "__" in name  # (an MCP server's tool: what it does is the server's)
         ):
             return LISTEN

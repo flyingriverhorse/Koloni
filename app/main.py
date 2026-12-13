@@ -108,7 +108,7 @@ from app.llm.local_server import LocalServer
 from app.llm.model_agy import sweep_homes
 from app.llm.model_client import ModelClient
 from app.llm.model_native import sweep_codex_threads, sweep_copilot_homes
-from app.llm.providers import Providers, search_apis, search_clients, seed_providers
+from app.llm.providers import READERS, Providers, search_apis, search_clients, seed_providers
 from app.memory import earlier
 from app.shell import secret_set
 from app.teams.roles import seed_builtin_roles
@@ -481,6 +481,8 @@ def create_app(
     )
     # The CLIs a web search can fall back on: the user's own providers, read when asked.
     web.searchers = lambda: search_clients(factory)
+    # ...and those a page can be read through.
+    web.readers = lambda: search_clients(factory, READERS)
     # ...and the Anthropic providers with a key, for the last way a search is tried.
     web.apis = lambda: search_apis(factory)
     # (and those given on a card this turn - and the page's own key, which drives

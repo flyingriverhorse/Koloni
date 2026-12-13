@@ -146,8 +146,9 @@ function useWeb(settings: AppSettings) {
                 The built-in search sends the query to DuckDuckGo. It is not an official service and can stop working.
               </span>{' '}
               <span id="search-order-more">
-                A CLI is your Codex or Claude Code provider (and agy, reading only, if you let it below); a search with
-                it uses your plan.
+                A CLI is your Codex or Claude Code provider (and agy, reading only, if you let it below). A search or a
+                page read through a CLI is a model run on your plan each (a read one more where the first reader cannot
+                open the page), on its fast model where you set one; KOLONİ’s token limits and budget do not count them.
               </span>
             </span>
           }
@@ -159,8 +160,8 @@ function useWeb(settings: AppSettings) {
             aria-describedby="search-order-note search-order-more"
             onChange={e => setSearchOrder(e.target.value as AppSettings['search_order'])}
           >
-            <option value="builtin">The built-in search first, then a CLI</option>
             <option value="cli">A CLI first, then the built-in search</option>
+            <option value="builtin">The built-in search first, then a CLI</option>
           </select>
         </Row>
         {agyShown && (
