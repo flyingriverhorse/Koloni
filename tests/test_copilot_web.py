@@ -4,7 +4,11 @@ A: Copilot reads a page for read_page (`CopilotRead`), after Claude Code and Cod
 premium request of the user's plan; it never searches (measured 13 Dec 2026: it has no search tool).
 Its reading counts only where its stream shows ONE `web_fetch` of that very address that succeeded -
 denied, its model answered from memory all the same (measured).
-No test runs a real CLI, model or network (`fake_cli.py`).
+B: a NATIVE Copilot - no web tool of its own given - is given KOLONİ's web_search, read_page and
+http_request over its bridge, where its role has them and the Tools page has not switched them off;
+they run as in a session, under KOLONİ's rules and cards. Claude Code and Codex, which have their
+own, are given none of KOLONİ's.
+No test runs a real CLI, model or network (`fake_cli.py`, `fake_copilot_headless.py`, `Net`).
 """
 
 import json
@@ -16,6 +20,14 @@ import pytest
 from app.llm.model_cli import ClaudeSearch, CodexSearch
 from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import OwnStop
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from tests.test_agents_teams_scenarios import patch_role, spawn
+from tests.test_chat_flow import text
+from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_spawn import begin, step
+from tests.test_web_tool_scenarios import Net, results
+from tests.test_web_tools import asked_of, decide
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_cli.py"))]
 URL = "https://docs.example.com/guide?page=2"
@@ -95,7 +107,9 @@ async def test_without_a_token_it_signs_in_by_gh_and_names_no_secret(copilot):
 @pytest.mark.parametrize(
     "reads",
     [
-        [{"url": URL, "failed": True}],  # no leave (or a redirect elsewhere): it answers from memory
+        [
+            {"url": URL, "failed": True}
+        ],  # no leave (or a redirect elsewhere): it answers from memory
         [],  # it read nothing
         [{"url": OTHER}],
         [{"url": URL}, {"url": URL}],  # not the one read measured
@@ -199,3 +213,93 @@ def test_copilot_reads_last_and_never_searches(client):
     copilot = readers[-1]
     assert (copilot._model, copilot._api_key, copilot._base_url) == ("fusion", TOKEN, None)
     assert [type(one) for one in search_clients(factory)] == [ClaudeSearch, CodexSearch]
+
+
+# --- B. a native Copilot is given KOLONİ's web tools ----------------------------------------
+
+BRIDGED = {"koloni-web_search", "koloni-read_page", "koloni-http_request"}
+
+
+def test_a_native_copilot_is_given_kolonis_web_tools_and_none_of_its_own(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = copilot_native([{"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    given = copilot_native.record()["create"]["availableTools"]
+    assert set(given) >= BRIDGED  # (the Orchestrator's role has them all)
+    assert {"web_search", "read_page", "http_request"} <= set(copilot_native.record()["tools"])
+    assert "web_fetch" not in given and "web_search" not in given  # (its own: not yet)
+
+
+def test_a_web_tool_switched_off_is_not_given_to_a_native_copilot(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = copilot_native([{"say": "ok"}])
+    for tool in ("web_search", "http_request"):  # (read_page goes off with http_request)
+        off = client.put(f"/api/builtin-tools/{tool}", json={"on": False}, headers=ORIGIN)
+        assert off.status_code == 200, off.text
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert not BRIDGED & set(copilot_native.record()["create"]["availableTools"])
+
+
+@pytest.mark.parametrize("role, web", [("Reviewer", False), ("Researcher", True)])
+def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_them(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    role,
+    web,
+):
+    client, provider = copilot_native(
+        [{"say": "ok"}], default_steps=[step(spawn(role)), text("done")]
+    )
+    assert patch_role(client, role, provider_id=provider["id"]).status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    agents = wait_run(client, cid, run_id)["agents"]
+    assert [a["status"] for a in agents] == ["completed", "completed"], agents
+    given = set(copilot_native.record()["create"]["availableTools"])
+    assert (BRIDGED & given) == (BRIDGED if web else set())
+
+
+def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    net = Net(monkeypatch)
+    url = "https://docs.example.com/guide"
+    client, provider = copilot_native(
+        [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    _snap, asked = asked_of(client, cid)
+    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "GET", "docs.example.com")
+    assert decide(client, asked, "reject").json()["status"] == "rejected"
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = results(snap, "http_request")
+    assert status == "denied" and "declined" in said
+    assert net.asked == []  # (nothing reached the outside)
+
+
+def test_claude_code_and_codex_native_are_given_none_of_kolonis_web_tools(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    assert (CopilotNativeClient.own_web, getattr(CodexNativeClient, "own_web", True)) == (
+        False,
+        True,
+    )
+    assert getattr(ClaudeNativeClient, "own_web", True)  # (WebSearch / WebFetch of its own)
+    client, provider, _ = native_app([{"koloni": "read_notes"}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    offered = set(native_app.record()["tools"])
+    assert "read_notes" in offered and not {"web_search", "read_page", "http_request"} & offered

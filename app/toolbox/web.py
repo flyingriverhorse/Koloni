@@ -253,9 +253,9 @@ readers: Callable[[], list] = list
 
 
 async def cli_read(url: str, question: str) -> tuple[str, str] | None:
-    """Ask a CLI the user has set up (Claude Code, Codex; Copilot last) to read the page at `url` for
-    `question`: which one answered, and what its model made of the page. None when there is none,
-    or none answered with the page read and nothing else done (`model_cli_read._Reads`)."""
+    """Ask a CLI the user has set up (Claude Code, Codex; Copilot last) to read the page at `url`
+    for `question`: which one answered, and what its model made of the page. None when there is
+    none, or none answered with the page read and nothing else done (`model_cli_read._Reads`)."""
     for client in await asyncio.to_thread(readers):
         with contextlib.suppress(Exception):
             if said := await client.read(url, question):
