@@ -30,6 +30,7 @@ from app.db.models import (
     FileChange,
     Flag,
     Merge,
+    Message,
     Project,
     Question,
     Recipe,
@@ -711,6 +712,13 @@ def turn_ended(session: Session, run: Run, status: str) -> bool:
         task.away_state = "failed"
         task.away_why = run.error or backlog.HOW.get(status, "was stopped").capitalize()
     return True
+
+
+def after_the_night(_session: Session, _run: Run) -> Message | None:
+    """The night's line in the chat, moved on after a job of it went on - gone with the morning
+    report (0.1.14, S5a): there is no line to move. None.
+    shortcut: kept for `RecordMixin`'s turn end, held by another branch now; S5b deletes both."""
+    return None
 
 
 def waits(session: Session, run_id: str, waiting: bool) -> str | None:
