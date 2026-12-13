@@ -4,6 +4,8 @@ their work waits on a card for the Orchestrator's take_in, its answers' ends run
 themselves, and an agent's report wakes an answer of their chain. The plan's text is the model's:
 never the user's word for a push, a role, a preference or the level (`Run.by_user` stays false)."""
 
+import re
+
 import pytest
 
 from app.agent import AgentRunner
@@ -178,7 +180,9 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     assert woken.status == "completed" and proposed(client, cid) == []
     assert not origin_has(pushed)
     for asked in asked_of(judge_model)[1]:
-        assert "Then push it" not in asked and "[may ask] Add a CSV export." in asked, asked
+        assert "Then push it" not in asked and asked.count("Add a CSV export.") == 1, asked
+        # (the request once, as the work's - k-plan-al: never again as the planning turn's)
+        assert re.search(r"\[may ask\](?: \[began this work\])? Add a CSV export\.", asked), asked
 
 
 def test_a_redo_takes_in_with_take_in(make_client, tmp_path):

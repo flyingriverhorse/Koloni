@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app import judge
 from app.agent import push_words
+from app.api.runs import APPROVED
 from app.db.models import Agent, Message, Question, Run, now
 from tests.keyed import OWN
 from tests.test_chat_flow import text
@@ -130,3 +131,62 @@ def test_fix_it_s_reply_by_its_own_route_can_take_back(make_client, project_dir)
         session.commit()
         said = push_words.timeline(session, cid)
     assert [(one.asks, one.text) for one in said][-1] == (False, "do not push it"), said
+
+
+# k-plan-al's corner: an approved plan's work row carries the request the plan answers, written as
+# the plan is approved (`runs.start_work`) - after what the user answered the planner meanwhile.
+REQUEST = "Fix the footer and push it."
+NO = "No, don't push it yet."
+
+
+def _planned(make_client, project_dir):
+    """A plan's request, the planner's question answered "no", then its work on the user's click."""
+    client, _model = make_client([text("ok")])
+    cid = chat_at(client, project_dir, "full_auto")
+    plan = _sent(client, cid, REQUEST)
+    with client.app.state.session_factory() as session:
+        agent = session.scalar(select(Agent.id).where(Agent.run_id == plan))
+        at = now()
+        session.add(
+            Question(
+                run_id=plan,
+                agent_id=agent,
+                question="Push it too?",
+                options=[],
+                status="answered",
+                answer=NO,
+                answered_at=at + timedelta(seconds=1),
+            )
+        )
+        work = Run(conversation_id=cid, users_click=True, status="running")
+        session.add(work)
+        session.flush()
+        session.add(
+            Message(
+                conversation_id=cid,
+                run_id=work.id,
+                role="user",
+                content=APPROVED + "1. Fix the footer.",
+                typed=REQUEST,
+                pasted=[],
+                created_at=at + timedelta(seconds=2),
+            )
+        )
+        session.commit()
+    return client, cid, work.id
+
+
+def test_a_no_to_the_planners_question_before_approval_still_holds(make_client, project_dir):
+    client, cid, work = _planned(make_client, project_dir)
+    with client.app.state.session_factory() as session:
+        _words, said, _short = push_words.read(session, cid, work)
+    # (the request where it was typed, the "no" after it: never asked again by the approval)
+    assert [one.text for one in said] == [REQUEST, NO], said
+
+
+def test_the_plans_request_is_read_once(make_client, project_dir):
+    client, cid, work = _planned(make_client, project_dir)
+    with client.app.state.session_factory() as session:
+        words, said, _short = push_words.read(session, cid, work)
+    assert [(one.text, one.now) for one in words] == [(REQUEST, True)], words
+    assert [one.text for one in said].count(REQUEST) == 1, said
