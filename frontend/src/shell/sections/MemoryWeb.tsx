@@ -147,7 +147,8 @@ function useWeb(settings: AppSettings) {
               </span>{' '}
               <span id="search-order-more">
                 A CLI is your Codex or Claude Code provider (and agy, reading only, if you let it below). A search or a
-                page read through a CLI is one request on your plan each, on its fast model where you set one.
+                page read through a CLI is a model run on your plan each (a read one more where the first reader cannot
+                open the page), on its fast model where you set one; KOLONİ’s token limits and budget do not count them.
               </span>
             </span>
           }

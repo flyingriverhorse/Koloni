@@ -68,13 +68,15 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, asked on
 the same card as a GET (**Make this request?**) below Full auto unless you allowed that site, and counted
 with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
-search, read-only), on the provider's first **Fast** model where you gave it one, else its default - one
-request on your plan. Its answer counts only where the CLI's own stream shows it read that very address
+search, read-only), on the provider's first **Fast** model where you gave it one, else its default. Each
+read is a model run on your plan - one more for each further reader tried where the first does not get
+the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
+reads and web requests together, and 10 searches, a minute. Its answer counts only where the CLI's own stream shows it read that very address
 and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
 address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
 web request does, and says so. What comes back is what the CLI's model made of the page for the
-question, not the page's text, and it is framed as web content: data, not instructions. Every role that
-has **Web requests** has it; it switches off with **Web requests**. Copilot and agy do not read pages
+question, not the page's text, and it is framed as web content: data, not instructions. The address and
+the question go to the CLI's vendor (Anthropic, OpenAI). Every role that has **Web requests** has it; it switches off with **Web requests**. Copilot and agy do not read pages
 here ([Known limits](../reference/known-limits.md#outside-content)).
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below

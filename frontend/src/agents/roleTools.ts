@@ -118,7 +118,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Web',
     label: 'Read pages',
     line: 'a page, for a question',
-    hint: 'read a web page for a question, through Claude Code or Codex where one can',
+    hint: 'read a web page for a question, through Claude Code or Codex where one can: the address and the question go to its vendor',
     asks: true,
   },
   // Slice 51: a headless browser of its own, on this machine's previews unasked; K-tarayici-disari: and the sites you allow.

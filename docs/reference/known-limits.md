@@ -34,9 +34,12 @@ messages.
 - Only KOLONİ's own tools frame what they bring in. A CLI's own web fetch, MCP servers or file reads
   are not framed.
 - A page read through a CLI (**Read pages**) returns what the CLI's model made of the page for the
-  question, not the page's own text: it can leave out or get wrong what the page says. A redirect the
-  CLI's fetch follows by itself is not seen by KOLONİ (one it asks for as another address is: then KOLONİ
-  fetches the page itself), and the CLI looks the host up again after KOLONİ did. Only Claude Code and
+  question, not the page's own text: it can leave out or get wrong what the page says. The CLI's own
+  fetch is not checked hop by hop by KOLONİ, and it looks the host up again after KOLONİ did; measured on
+  13 Dec 2026 (Claude Code haiku, Codex luna), neither followed a redirect to another host nor reached this
+  machine. A read the CLI asks for at another address is not counted: KOLONİ fetches the page itself. A
+  CLI that says it could not open the page is counted where its stream does not show the failure (Codex);
+  the agent is told to ask for the page with a web request then. Only Claude Code and
   Codex read pages: Copilot does not yet - its own tool search has no switch that turns it off, and its
   `web_fetch` in KOLONİ's own empty Copilot home is not measured -, and agy never, as it cannot be held to
   one tool. Where the address read sits in Codex's stream (`action.url`) is taken from the measurement of

@@ -329,10 +329,12 @@ What is not framed:
 - **Commands in Docker** (the [Project page](../use/project-page.md#commands) › **Run commands on**): a fresh container for each command, with only
   the folder mounted and the network off unless you allow it.
 - **Web searches and requests** reach only public addresses, never this machine or your local
-  network. A page read through a CLI (**Read pages**) gets the same leave a plain GET does, and its
-  host is looked up and found public before any CLI is given the address; the CLI is started with its
-  fetch tool alone, and its answer counts only where its stream shows that tool read that very address -
-  anything else it does stops it, and KOLONİ fetches the page itself. The agents' browser opens previews on this machine and the sites you allowed.
+  network. A page read through a CLI (**Read pages**) is asked about as a plain GET is, and its host is
+  looked up and found public before any CLI is given the address; the CLI is started with its fetch tool
+  alone, and its answer counts only where its stream shows that tool read that very address - anything
+  else it does stops it, and KOLONİ fetches the page itself. The CLI's own fetch is not checked hop by hop
+  by KOLONİ: measured on 13 Dec 2026 (Claude Code haiku, Codex luna), neither followed a redirect to
+  another host nor reached this machine. The agents' browser opens previews on this machine and the sites you allowed.
 - **KOLONİ's own calls**: a model's tool call never passes for one of KOLONİ's own - one named as
   KOLONİ names its own (`koloni_…`, `cli_…`) gets an id of its own when it is recorded.
 - **KOLONİ's record under a report** ("What it did · from KOLONİ's record") is drawn only where KOLONİ
