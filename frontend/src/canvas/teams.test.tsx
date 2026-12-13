@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import { expect, test, vi } from 'vitest'
-import type { Away, ChatTeamState, Merge } from '../api/types'
+import type { ChatTeamState, Merge } from '../api/types'
 import {
   agent,
   assistantMessage,
@@ -541,8 +541,7 @@ test('B-142: a Take in that met a clash needs you - its card waits in the list',
   expect(screen.queryByText('Nothing waits to be taken in.')).toBeNull()
 })
 
-test('B-142 review: what else of the chat waits - a job of Away, another turn’s clash - is counted, but needs no Take in here', () => {
-  const card = { id: 'a1', run_id: 'r', status: 'running', jobs: [{ task_id: 't', state: 'waits' }] } as unknown as Away
+test('B-142 review: what else of the chat waits - another turn’s clash - is counted, but needs no Take in here', () => {
   const theirs = {
     id: 'm',
     run_id: 'other',
@@ -551,8 +550,8 @@ test('B-142 review: what else of the chat waits - a job of Away, another turn’
     files: [],
     kept_in: null,
   } as unknown as Merge
-  const data = ready(team('in', 'You', { away: [card], merges: [theirs] }))
-  expect([data.waiting.count, data.waiting.mine]).toEqual([2, 0])
+  const data = ready(team('in', 'You', { merges: [theirs] }))
+  expect([data.waiting.count, data.waiting.mine]).toEqual([1, 0])
   draw(<ReadyNode {...props('ready:r', data)} />)
   expect(screen.queryByText('NEEDS YOU')).toBeNull()
 })

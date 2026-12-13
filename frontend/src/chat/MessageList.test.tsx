@@ -2352,7 +2352,7 @@ the rest`,
   expect(container.querySelector('details.turn-steps')!.nextElementSibling?.textContent ?? '').not.toMatch(/^↳/)
 })
 
-test('a night’s closing line stays a plain line in the new flow: outside the fold', () => {
+test('an old night’s closing line (0.1.14: its report is gone) stays a plain line in the new flow: outside the fold', () => {
   const night = {
     ...assistantMessage('w', 'r', 'While you were away: 2 done - on the canvas'),
     role: 'away' as const,

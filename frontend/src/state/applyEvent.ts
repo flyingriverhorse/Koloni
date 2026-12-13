@@ -3,7 +3,6 @@ import type {
   AllowedCommand,
   AllowedWeb,
   Attachment,
-  Away,
   BoardPost,
   ChannelMessage,
   Claim,
@@ -66,8 +65,6 @@ export interface ConvState {
   merges: Merge[]
   /** The files you attached (slice 85b): those sent with messages, and those added to the next one. */
   attachments: Attachment[]
-  /** The "While you're away" cards the Lead put in this chat, with their nights (slice 106). */
-  away: Away[]
   /** Where text from outside read like orders to an agent (93-A4), oldest first. */
   warnings: InjectionWarning[]
   lastEventId: number
@@ -156,7 +153,6 @@ function keptOf(s: Snapshot) {
     // (A server from before working copies sends none.)
     merges: s.merges ?? [],
     attachments: s.attachments ?? [],
-    away: s.away ?? [],
     warnings: s.warnings ?? [],
   }
 }

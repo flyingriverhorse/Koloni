@@ -7,13 +7,12 @@ import {
   FileText,
   ListChecks,
   MagnifyingGlass,
-  Moon,
   Robot,
   Scales,
   User,
 } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useContext, useState } from 'react'
 import { api, errorText } from '../api/client'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
@@ -22,15 +21,11 @@ import { useNow } from '../agents/useNow'
 import { SignChip } from '../agents/signs'
 import { ranOn } from '../shell/modelName'
 import { StatusLabel } from '../shell/StatusLabel'
-import { AwayReport } from '../backlog/Away'
-import { doneSaid } from '../backlog/awayText'
 import { useApp } from '../state/store'
 import { StopAndMessage } from './agentStop'
 import {
   type AgentData,
   type AttachmentData,
-  type AwayData,
-  type AwayJobData,
   type DiscussionData,
   type GroupData,
   type PlanData,
@@ -954,62 +949,6 @@ export function ReadyNode({ data, selected }: NodeProps<Node<ReadyData & Record<
             </button>
           </div>
         )}
-      </div>
-    </div>
-  )
-}
-
-const JOB_WORD = {
-  planned: '',
-  next: 'NEXT',
-  working: 'WORKING',
-  waits: 'WAITS',
-  done: 'DONE',
-  failed: 'NOT DONE',
-  stopped: 'STOPPED',
-} as const
-const openChat = (cid: string) => void useApp.getState().openConversation(cid)
-
-/** A job of a night while you were away (slice 106), closed: its chat holds its agents, opened from here. */
-export function AwayJobNode({ data, selected }: NodeProps<Node<AwayJobData & Record<string, unknown>>>) {
-  const { job } = data
-  const tone = job.state === 'working' ? 'running' : job.state === 'waits' ? 'approval' : 'idle'
-  const chat = job.conversation_id
-  return (
-    <Card icon={<Moon size={13} />} title={job.title} label={JOB_WORD[job.state]} tone={tone} selected={selected}>
-      <div className="node-said">
-        {[job.team, job.state === 'done' ? doneSaid(job) : job.why].filter(Boolean).join(' · ')}
-      </div>
-      {chat && (
-        <button type="button" className="link-btn nodrag" onClick={() => openChat(chat)}>
-          ▸ open its chat
-        </button>
-      )}
-    </Card>
-  )
-}
-
-/** The morning's report of a night while you were away (slice 106): its own node, never written into the chat. */
-export function AwayNode({ data, selected }: NodeProps<Node<AwayData & Record<string, unknown>>>) {
-  const { away } = data
-  // On screen: KOLONİ opened from now on does not go to it again (the morning's jump, App).
-  const unseen = away.status === 'ended' && !away.seen_at ? away.id : null
-  useEffect(() => {
-    if (unseen) void api.post('/away/' + unseen + '/seen').catch(() => {})
-  }, [unseen])
-  const needs = (away.counts.waits ?? 0) > 0 || away.jobs.some(job => job.state === 'done' && job.kept.length > 0)
-  return (
-    <div className={`node away-node${selected ? ' node-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} isConnectable={false} />
-      <div className="node-head">
-        <span className="node-icon">
-          <Moon size={13} />
-        </span>
-        <span className="node-title">{away.status === 'running' ? "While you're away" : 'While you were away'}</span>
-        <span className="node-label mono">{away.status === 'running' ? 'WORKING' : needs ? 'NEEDS YOU' : 'DONE'}</span>
-      </div>
-      <div className="node-body nodrag nowheel">
-        <AwayReport away={away} onOpen={openChat} />
       </div>
     </div>
   )

@@ -380,47 +380,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/away/{away_id}/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Seen
-         * @description The night's report was on the user's screen: KOLONİ opened from now on does not go to it.
-         */
-        post: operations["seen_api_away__away_id__seen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/waiting": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Waiting
-         * @description Waiting for you: what the card's jobs parked, its jobs in order, each in the order
-         *     parked.
-         */
-        get: operations["read_waiting_api_away__away_id__waiting_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/backlog/{task_id}": {
         parameters: {
             query?: never;
@@ -1002,26 +961,6 @@ export interface paths {
          *     are.
          */
         post: operations["delete_conversations_api_conversations_delete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/conversations/{cid}/away": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Cards
-         * @description The cards the Lead put in this chat, oldest first - with their nights.
-         */
-        get: operations["read_cards_api_conversations__cid__away_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2717,29 +2656,6 @@ export interface paths {
          *     The sites, the project's, are `/sites`.
          */
         get: operations["project_allowed_api_projects__project_id__allowed_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/away": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Night
-         * @description The project's night that runs, else its last one; null: it never had one; 404 for an
-         *     unknown project. Only this answer carries the night's strip on Ready for you
-         *     (`away_night`): building it reads every decision of the night, and a chat's snapshot, on
-         *     the event loop, reads every night the chat had.
-         */
-        get: operations["read_night_api_projects__project_id__away_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6159,226 +6075,6 @@ export interface components {
             sign_in?: components["schemas"]["RunCommand"] | null;
             /** Signed In */
             signed_in?: boolean | null;
-        };
-        /**
-         * AwayAsk
-         * @description What a waiting job's turn asks: `kind` the endpoint that answers it with yes or no
-         *     (/api/{kind}/{id}/approve), or None - answered in its chat.
-         */
-        AwayAsk: {
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: ("commands" | "file-changes" | "web-requests" | "agents") | null;
-            /** Text */
-            text: string;
-        };
-        /**
-         * AwayBranchOut
-         * @description A job's branch as its turn left it (`away_branch.row`): its name, its commit and the
-         *     branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
-         *     address (never its password) and what moved outside it meanwhile. `why` is what git said
-         *     where it could not look at the branch; `gone` is true once git deleted it at its Take in or
-         *     Discard.
-         */
-        AwayBranchOut: {
-            /** Checks */
-            checks: ("green" | "red" | "not complete") | null;
-            /** Commits */
-            commits: number | null;
-            /** Files */
-            files: number | null;
-            /** From Head */
-            from_head?: string | null;
-            /**
-             * Gone
-             * @default false
-             */
-            gone: boolean;
-            /** Into */
-            into: string | null;
-            /**
-             * Moved
-             * @default []
-             */
-            moved: string[];
-            /** Name */
-            name: string | null;
-            /** Origin */
-            origin: string | null;
-            /** Tip */
-            tip: string | null;
-            /** Why */
-            why?: string | null;
-        };
-        /**
-         * AwayJobOut
-         * @description A job of the card, and once started how it stands: next (not started), working, waits,
-         *     done, failed or stopped (cut by the night's time, money or Stop all). `why` says why it
-         *     waits, failed or stopped.
-         */
-        AwayJobOut: {
-            /**
-             * Asks
-             * @default []
-             */
-            asks: components["schemas"]["AwayAsk"][];
-            /** Assessment */
-            assessment?: string | null;
-            branch?: components["schemas"]["AwayBranchOut"] | null;
-            /**
-             * Checks
-             * @default []
-             */
-            checks: string[];
-            /** Conversation Id */
-            conversation_id?: string | null;
-            /**
-             * Decisions
-             * @default []
-             */
-            decisions: components["schemas"]["Decision"][];
-            /**
-             * Discarded
-             * @default []
-             */
-            discarded: string[];
-            /** Ended At */
-            ended_at?: string | null;
-            /**
-             * Files
-             * @default []
-             */
-            files: string[];
-            /** Keeps Count */
-            keeps_count?: number | null;
-            /**
-             * Kept
-             * @default []
-             */
-            kept: string[];
-            /**
-             * Kept Out
-             * @default []
-             */
-            kept_out: string[];
-            /** Line */
-            line: string | null;
-            /** Mode */
-            mode?: ("copy" | "branch" | "push") | null;
-            /** Mode Why */
-            mode_why?: string | null;
-            /** Not Checked */
-            not_checked?: string[] | null;
-            /** Now */
-            now?: string | null;
-            /** Recipe */
-            recipe: string | null;
-            /**
-             * Shared
-             * @default []
-             */
-            shared: string[];
-            /** Spent */
-            spent?: number | null;
-            /** Started At */
-            started_at?: string | null;
-            /**
-             * State
-             * @default planned
-             * @enum {string}
-             */
-            state: "planned" | "next" | "working" | "waits" | "done" | "failed" | "stopped";
-            /**
-             * Taken
-             * @default []
-             */
-            taken: string[];
-            /** Task Id */
-            task_id?: string | null;
-            /** Team */
-            team: string | null;
-            /** Title */
-            title: string;
-            /** Why */
-            why?: string | null;
-        };
-        /**
-         * AwayOut
-         * @description ☾ Away (`app.nights.away`): the user's Go away and what came of it - or ("planned") an
-         *     offer to go away a version before 0.1.14 left, shown nowhere.
-         */
-        AwayOut: {
-            /** At Least */
-            at_least: boolean;
-            /** Conversation Id */
-            conversation_id: string;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /** Currency */
-            currency: string;
-            /**
-             * Decided
-             * @default []
-             */
-            decided: string[];
-            /** Ended At */
-            ended_at: string | null;
-            /** Id */
-            id: string;
-            /** Job Minutes */
-            job_minutes: number | null;
-            /** Jobs */
-            jobs: components["schemas"]["AwayJobOut"][];
-            /** Kept Out */
-            kept_out: string[];
-            /** Money */
-            money: number | null;
-            /** On Plan */
-            on_plan?: string | null;
-            /** Project Id */
-            project_id: string;
-            /** Proposed */
-            proposed: components["schemas"]["BacklogTaskOut"][];
-            /** Run Id */
-            run_id: string;
-            /** Seen At */
-            seen_at: string | null;
-            /**
-             * Slipped
-             * @default []
-             */
-            slipped: components["schemas"]["AwayTried"][];
-            /** Spent */
-            spent: number | null;
-            /** Started At */
-            started_at: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "planned" | "running" | "ended" | "dismissed";
-            /** Tried */
-            tried: components["schemas"]["AwayTried"][];
-            /** Until */
-            until: string | null;
-            /** Why */
-            why: string | null;
-            /** Word */
-            word?: string | null;
-        };
-        /**
-         * AwayTried
-         * @description Something a job tried or changed in a place the user kept out (`AwayOut.tried` and
-         *     `slipped`): `what` says what, and `task_id` is the To-do task of that job, None for none.
-         */
-        AwayTried: {
-            /** Task Id */
-            task_id: string | null;
-            /** What */
-            what: string;
         };
         /**
          * BacklogDoneOut
@@ -12453,11 +12149,6 @@ export interface components {
              * @default []
              */
             attachments: components["schemas"]["AttachmentOut"][];
-            /**
-             * Away
-             * @default []
-             */
-            away: components["schemas"]["AwayOut"][];
             /** Board Posts */
             board_posts: components["schemas"]["BoardPostOut"][];
             /** Channel Messages */
@@ -12716,9 +12407,7 @@ export interface components {
          * TaskDecideIn
          * @description The user's word on a task an agent proposed - and, from the decision log's Change, the
          *     state its row showed the Orchestrator's word in (`decisions.as_shown`): None from
-         *     the To-do page and the chat, which decide what waits now. It lives here, not beside the log's
-         *     shapes in `app.schemas_decisions`, because those are used in `AwayJobOut`, which `app.schemas`
-         *     imports.
+         *     the To-do page and the chat, which decide what waits now.
          */
         TaskDecideIn: {
             /**
@@ -13160,59 +12849,6 @@ export interface components {
             conversation_title?: string | null;
             /** Path */
             path: string;
-        };
-        /**
-         * WaitingOut
-         * @description A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words
-         *     alone, and - not decided yet - why it cannot be now (`closed`; None: it can).
-         */
-        WaitingOut: {
-            /** Answer */
-            answer: string | null;
-            /** By */
-            by?: string | null;
-            /** Closed */
-            closed: string | null;
-            /** Conversation Id */
-            conversation_id: string | null;
-            /** Cwd */
-            cwd: string | null;
-            /** Danger */
-            danger: string | null;
-            /** Decision */
-            decision: string | null;
-            /** Held */
-            held: boolean;
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: string;
-            /** Opens Pr */
-            opens_pr?: boolean | null;
-            /** Options */
-            options: string[];
-            /** Place */
-            place: ("copy" | "project" | "gone") | null;
-            /** Result */
-            result: string | null;
-            /** Seq */
-            seq: number;
-            /** Task */
-            task: string;
-            /** Task Id */
-            task_id: string;
-            /** Tip */
-            tip?: string | null;
-            /** Warn */
-            warn: string | null;
-            /** What */
-            what: string;
-            /** What Shown */
-            what_shown: string;
-            /** Why */
-            why: string;
-            /** Wrote */
-            wrote: string | null;
         };
         /**
          * WarningOut
@@ -13938,66 +13574,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttachmentTextOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    seen_api_away__away_id__seen_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_waiting_api_away__away_id__waiting_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingOut"][];
                 };
             };
             /** @description Validation Error */
@@ -14930,37 +14506,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationsDeletedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_cards_api_conversations__cid__away_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"][];
                 };
             };
             /** @description Validation Error */
@@ -17871,37 +17416,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatRulesOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_night_api_projects__project_id__away_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"] | null;
                 };
             };
             /** @description Validation Error */

@@ -2,7 +2,6 @@ import { DotsSixVertical } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { type SpawnDecision } from '../agents/SpawnApproval'
 import type {
-  Away,
   BacklogDrafter,
   BacklogDraft,
   BacklogTask,
@@ -65,8 +64,6 @@ interface Props {
   /** Who "Write it with the Hive keeper" asks, or why nobody can; null until read. */
   drafter?: BacklogDrafter | null
   providers: Provider[]
-  /** The project's night while you're away (slice 106): the one that runs, else its last. */
-  away?: Away | null
   /** Each throws ApiError; the backlog is read again after it. */
   onAdd: (task: NewBacklogTask) => Promise<void>
   /** What is typed, written as stories and tasks by a model asked once; nothing is saved. Throws ApiError. */
@@ -1122,7 +1119,6 @@ export function BacklogPage({
   backlog,
   error,
   drafter,
-  away,
   providers,
   onAdd,
   onDraft,
@@ -1206,7 +1202,6 @@ export function BacklogPage({
           at={at}
           listed={listed}
           chats={chats}
-          away={away}
           actions={tree}
           onOpenChat={onOpen}
           onClose={close}

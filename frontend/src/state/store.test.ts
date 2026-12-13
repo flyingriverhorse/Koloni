@@ -524,22 +524,6 @@ test('a project setting saved without the Commands section keeps the Docker imag
   ])
 })
 
-test('Take in all that is refused part way still reads the night again: what was taken before is shown', async () => {
-  const asked: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      asked.push(url)
-      if (url.endsWith('/m2/approve'))
-        return new Response(JSON.stringify({ detail: 'a.txt changed since you looked' }), { status: 409 })
-      return new Response(url.endsWith('/away') ? 'null' : '{}', { status: 200 })
-    }),
-  )
-  useApp.setState({ projectId: 'p' })
-  await expect(useApp.getState().takeIn(['m1', 'm2', 'm3'])).rejects.toThrow('a.txt changed since you looked')
-  expect(asked).toEqual(['/api/merges/m1/approve', '/api/merges/m2/approve', '/api/projects/p/away'])
-})
-
 test('no agent’s window opens by itself, on any provider - a Lead or a sub-agent; the user opens it', async () => {
   vi.stubGlobal(
     'fetch',
@@ -1219,7 +1203,7 @@ test('what an event of the open chat has the page read again, in the order it as
     asked.push(`${init?.method ?? 'GET'} ${path}`)
     if (/conversations\/[^/]+$/.test(path))
       return new Response(JSON.stringify({ ...snapshot('a'), messages: [], agents: [worker] }), { status: 200 })
-    return new Response(/\/(board|away|memory|quota)$/.test(path) ? '{}' : '[]', { status: 200 })
+    return new Response(/\/(board|memory|quota)$/.test(path) ? '{}' : '[]', { status: 200 })
   })
   useApp.setState({ projectId: 'p' })
   await useApp.getState().openConversation('a')
@@ -1235,7 +1219,7 @@ test('what an event of the open chat has the page read again, in the order it as
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
   const roles = ['GET /api/roles', 'GET /api/teams', 'GET /api/categories']
-  const rest = [...board, 'GET /api/conversations/a/away', 'GET /api/projects/p/away', 'GET /api/conversations']
+  const rest = [...board, 'GET /api/conversations']
   expect(await on('role.created')).toEqual(roles)
   expect(await on('skill.created')).toEqual([...roles, 'GET /api/skills'])
   // (Nobody has looked at the memory or the backlog: neither is read.)

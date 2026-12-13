@@ -7,15 +7,13 @@ import { useApp } from '../state/store'
 import { since } from '../usage/period'
 import { fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
 
-type Chip = 'left' | 'today' | 'week' | 'unseen'
+type Chip = 'today' | 'week' | 'unseen'
 const CHIPS: [Chip, string][] = [
-  ['left', 'Since I left'],
   ['today', 'Today'],
   ['week', 'Week'],
   ['unseen', 'Not seen'],
 ]
 const EMPTY: Record<Chip, string> = {
-  left: 'Nothing was decided for you since you left.',
   today: 'Nothing was decided for you today.',
   week: 'Nothing was decided for you this week.',
   unseen: 'Nothing waits for your OK.',
@@ -33,16 +31,11 @@ interface Props {
   /** Reads the project's decision log from a moment on - `unseen`: what waits for your OK, of any age. Throws
    *  ApiError. */
   onLoad: (since: string | null, unseen?: boolean) => Promise<DecisionLog>
-  /** When the project's last ☾ Away started; null: it had none ("Since I left" is not offered). */
-  leftAt: string | null
   /** Opens a chat: where a decision's card, command or agent is. */
   onOpenChat?: (conversationId: string) => void
   /** "Open in Ready for you" asked for it in view - "unseen": at Not seen; `onOpened` once it is. */
   asked?: 'unseen' | 'any' | null
   onOpened?: () => void
-  /** How many were decided since you left, read with "Since I left" (the page's first line); null: more than the log
-   *  gives. */
-  onLeft?: (count: number | null) => void
 }
 
 /**
@@ -50,13 +43,11 @@ interface Props {
  * Orchestrator, KOLONİ's judge or a rule of yours - with why, from the record, and your OK and Change on it where they
  * still work. Copy as Markdown copies it as masked as shown.
  */
-export function Decisions({ onLoad, leftAt, onOpenChat, asked = null, onOpened, onLeft }: Props) {
+export function Decisions({ onLoad, onOpenChat, asked = null, onOpened }: Props) {
   const id = useId()
-  // (Since I left first where there is a ☾ Away to have left by - known once it is read: so at the render.)
-  const [picked, setPicked] = useState<Chip | null>(null)
-  const chip = chipOf(picked, leftAt)
+  const [chip, setPicked] = useState<Chip>('today')
   const box = useRef<HTMLElement>(null)
-  const { log, error, reread } = useLog(onLoad, chip, leftAt, onLeft)
+  const { log, error, reread } = useLog(onLoad, chip)
 
   useEffect(() => {
     if (!asked) return
@@ -69,7 +60,7 @@ export function Decisions({ onLoad, leftAt, onOpenChat, asked = null, onOpened, 
 
   return (
     <section ref={box} tabIndex={-1} aria-labelledby={id} className="decisions">
-      <Head id={id} log={log} chip={chip} left={leftAt !== null} onPick={setPicked} />
+      <Head id={id} log={log} chip={chip} onPick={setPicked} />
       {error && (
         <div role="alert" className="alert">
           The decisions could not be read: {error}
@@ -88,15 +79,13 @@ export function Decisions({ onLoad, leftAt, onOpenChat, asked = null, onOpened, 
 function useLog(
   onLoad: Props['onLoad'],
   chip: Chip,
-  leftAt: string | null,
-  onLeft: Props['onLeft'],
 ): { log: DecisionLog | null; error: string | null; reread: () => void } {
   const [log, setLog] = useState<DecisionLog | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [again, setAgain] = useState(0)
   const heard = useApp(s => heardOf(s.backlog, s.conv))
   const shown = useRef<[string, Props['onLoad']] | null>(null)
-  const from = chip === 'left' && leftAt ? leftAt : chip === 'week' ? weekStart() : since('today')!
+  const from = chip === 'week' ? weekStart() : since('today')!
   useEffect(() => {
     const back = () => setAgain(n => n + 1)
     window.addEventListener('focus', back)
@@ -115,25 +104,19 @@ function useLog(
         if (!live) return
         setLog(read)
         setError(null)
-        if (chip === 'left') onLeft?.(read.more ? null : read.rows.length)
       },
       err => live && (setLog(null), setError(errorText(err))),
     )
     return () => {
       live = false
     }
-  }, [onLoad, from, again, chip, onLeft, heard])
+  }, [onLoad, from, again, chip, heard])
   return { log, error, reread: () => setAgain(n => n + 1) }
 }
 
-/** The period shown: the one picked - Since I left only where there is a ☾ Away to have left by -, else since you left
- *  where you did, else today. */
-const chipOf = (picked: Chip | null, leftAt: string | null): Chip =>
-  picked === 'left' && !leftAt ? 'today' : (picked ?? (leftAt ? 'left' : 'today'))
-
 /** Its title - how many, how many not seen - and the period's chips. */
-function Head(props: { id: string; log: DecisionLog | null; chip: Chip; left: boolean; onPick: (one: Chip) => void }) {
-  const { id, log, chip, left, onPick } = props
+function Head(props: { id: string; log: DecisionLog | null; chip: Chip; onPick: (one: Chip) => void }) {
+  const { id, log, chip, onPick } = props
   const unseen = log?.rows.filter(row => row.seen === false).length ?? 0
   return (
     <div className="decisions-head">
@@ -145,7 +128,7 @@ function Head(props: { id: string; log: DecisionLog | null; chip: Chip; left: bo
         </span>
       </h2>
       <div role="group" aria-label="Decisions since" className="chips decisions-chips">
-        {CHIPS.filter(([one]) => one !== 'left' || left).map(([one, label]) => (
+        {CHIPS.map(([one, label]) => (
           <button key={one} type="button" className="chip" aria-pressed={chip === one} onClick={() => onPick(one)}>
             {label}
           </button>

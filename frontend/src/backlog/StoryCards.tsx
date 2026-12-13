@@ -1,6 +1,6 @@
 import { X } from '@phosphor-icons/react'
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
-import type { Away, BacklogTask, Story } from '../api/types'
+import type { BacklogTask, Story } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import { CELL, STANDS_WORD, type Stands, taskStands } from '../ready/cells'
 import { Cell } from '../shell/Cell'
@@ -128,37 +128,12 @@ const chatOf = (tasks: BacklogTask[]) =>
   (tasks.find(task => task.status === 'doing' && task.conversation_id) ?? tasks.findLast(task => task.conversation_id))
     ?.conversation_id ?? null
 
-/** A story's facts, from the record: its branch where a night's job of it had one, its chat, how it stands. */
-function Facts({
-  story,
-  tasks,
-  chats,
-  away,
-}: {
-  story: Story
-  tasks: BacklogTask[]
-  chats: Record<string, string>
-  away?: Away | null
-}) {
-  const ids = new Set(tasks.map(task => task.id))
-  // (N12: not one git deleted at its Take in or Discard)
-  const branches = [
-    ...new Set(
-      (away?.jobs ?? []).flatMap(job =>
-        ids.has(job.task_id ?? '') && job.branch?.name && !job.branch.gone ? [job.branch.name] : [],
-      ),
-    ),
-  ]
+/** A story's facts, from the record: its chat, how it stands. */
+function Facts({ story, tasks, chats }: { story: Story; tasks: BacklogTask[]; chats: Record<string, string> }) {
   const chat = chatOf(tasks)
   const done = tasks.filter(task => task.status === 'done').length
   return (
     <dl className="todo-facts">
-      {branches.length > 0 && (
-        <>
-          <dt>Night branch</dt>
-          <dd className="mono">{branches.join(', ')}</dd>
-        </>
-      )}
       {chat && chats[chat] && (
         <>
           <dt>Chat</dt>
@@ -323,7 +298,6 @@ interface PanelProps {
   /** Every task on To-do (proposals left out): whether the story may be closed. */
   listed: BacklogTask[]
   chats: Record<string, string>
-  away?: Away | null
   actions: TreeActions
   onOpenChat: (conversationId: string) => void
   onClose: () => void
@@ -345,7 +319,6 @@ export function StoryPanel({
   at,
   listed,
   chats,
-  away,
   actions,
   onOpenChat,
   onClose,
@@ -386,7 +359,7 @@ export function StoryPanel({
           <X size={16} />
         </button>
       </div>
-      {card.story && <Facts story={card.story} tasks={all} chats={chats} away={away} />}
+      {card.story && <Facts story={card.story} tasks={all} chats={chats} />}
       {card.story && card.story.notes.length > 0 && (
         <section className="todo-book" aria-label="The job's notebook">
           <h4>The job’s notebook</h4>

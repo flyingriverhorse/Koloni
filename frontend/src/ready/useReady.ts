@@ -9,9 +9,8 @@ export function useReady() {
   const projectId = useApp(s => s.projectId)
   const backlog = useApp(s => s.backlog)
   const memory = useApp(s => s.memory)
-  const away = useApp(s => s.away)
   return useMemo(
-    () => readyItems({ conv, chats, projectId, backlog, memory, away }),
-    [conv, chats, projectId, backlog, memory, away],
+    () => readyItems({ conv, chats, projectId, backlog, memory }),
+    [conv, chats, projectId, backlog, memory],
   )
 }

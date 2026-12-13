@@ -81,7 +81,6 @@ const snapshot: Snapshot = {
   claims: [],
   merges: [],
   attachments: [],
-  away: [],
   warnings: [],
   last_event_id: 0,
 }
