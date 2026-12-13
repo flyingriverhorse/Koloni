@@ -10,7 +10,7 @@ import pytest
 
 import app.llm.model_native
 from app.agent.tiers_mixin import REFUSED_LAST
-from app.llm import raw
+from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
 from app.workspace import SECRET_CARD
 from tests.test_agent_writes import wait_status
@@ -25,7 +25,16 @@ from tests.test_spawn import begin, step
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 APPROVE, REJECT = "approve-once", "reject"
 ACCOUNT = ("someone-on-github", "someone@example.com")
+P4 = {"protocol": 4, "version": "1.0.114"}  # (a Copilot that speaks protocol 4, as 1.0.114 does)
 UNASKED = "ran without KOLONİ being asked (GitHub Copilot CLI's own rules)"
+
+
+@pytest.fixture
+def p3_below_full_auto(monkeypatch):
+    """A protocol-3 Copilot run natively below Full auto all the same: how its requests are read,
+    as at Full auto, where it runs so (below it, its talker runs: `cli_surface._copilot`)."""
+    checked = cli_surface.checked
+    monkeypatch.setattr(cli_surface, "checked", lambda client, _asks=False: checked(client))
 
 
 def answers(copilot_native):  # noqa: F811
@@ -48,7 +57,8 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
         [
             {"shell": "pytest -q", "output": "2 passed", "touches": {"ran.txt": "x"}},
             {"say": "Tests pass."},
-        ]
+        ],
+        **P4,  # (below Full auto a Copilot on protocol 3 runs as its talker)
     )
     cid, run_id = start(client, project_dir, provider, mode="ask")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
@@ -57,7 +67,7 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("shell", APPROVE)]
+    assert answers(copilot_native) == [("hook", APPROVE)]
     (done,) = snap["commands"]  # one record: the card is the command
     assert (done["status"], done["exit_code"]) == ("exited", 0)
     assert done["output"].strip() == "2 passed"
@@ -70,14 +80,14 @@ def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
     project_dir,  # noqa: F811
 ):
     client, provider = copilot_native(
-        [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
+        [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
     )
     cid, run_id = start(client, project_dir, provider, mode="ask")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"  # a rejection carries the turn on
-    assert answers(copilot_native) == [("shell", REJECT)]
+    assert answers(copilot_native) == [("hook", REJECT)]
     assert not (project_dir / "ran.txt").exists()
     assert [c["status"] for c in snap["commands"]] == ["rejected"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
@@ -446,9 +456,7 @@ def test_a_copilot_that_never_answers_is_stopped(
 ):
     # (Its version is waited for for its error: not 10 s here. Before its run, one that says
     # nothing runs the old way - `test_cli_surface`: here its run is reached all the same.)
-    from app.llm import cli_surface
-
-    async def unchecked(client):
+    async def unchecked(client, _asks=False):
         return client
 
     monkeypatch.setattr(cli_surface, "checked", unchecked)
@@ -572,6 +580,7 @@ def test_a_turn_that_ends_aborted_is_not_a_success(
 # above; these are of a version that does.)
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     copilot_native,
     wait_run,
@@ -589,6 +598,7 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     assert (project_dir / "notes.txt").read_text(encoding="utf-8") == "kept\n"
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_deletion_is_asked_about_as_one(copilot_native, wait_run, project_dir):  # noqa: F811
     client, provider = copilot_native([{"delete": "hello.py", "edits": True}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider, mode="ask")
@@ -708,6 +718,7 @@ def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_
     assert not (project_dir / ".github").exists()
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_at_auto_edit_copilots_read_only_word_can_only_make_a_command_asked(
     copilot_native,
     wait_run,
@@ -868,6 +879,7 @@ def test_only_a_whole_single_quoted_here_string_to_apply_patch_is_a_patch(comman
     assert _heredoc_patch(command, "C:/p", powershell=True) is None
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_at_auto_edit_copilots_powershell_patch_is_taken_as_a_patch_without_a_card(
     copilot_native,
     wait_run,
@@ -915,6 +927,7 @@ def test_a_powershell_patch_copilot_asks_to_run_outside_its_sandbox_stays_a_comm
     assert answers(copilot_native) == [("shell", REJECT)] and not (project_dir / "b.py").exists()
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     copilot_native,
     wait_run,
@@ -932,6 +945,7 @@ def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     assert answers(copilot_native) == [("shell", REJECT)] and hello(project_dir) != "x"
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
     copilot_native,
     wait_run,
@@ -1090,6 +1104,7 @@ def test_after_a_command_that_may_move_copilots_shell_a_patch_is_asked_as_a_comm
     assert [c["command"] for c in snap["commands"]] == [before, here_string(ADD_B)]
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 @pytest.mark.parametrize("shell_type", [None, "cmd"])
 def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
     copilot_native,
@@ -1342,6 +1357,7 @@ def test_in_a_working_copy_a_new_shells_work_in_the_scratch_is_still_a_card(
 TWO = "*** Begin Patch\n*** Add File: a.txt\n+made a\n*** Add File: b.txt\n+made b\n*** End Patch"
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_one_file_apply_patch_is_its_file_card(
     copilot_native,
     wait_run,
@@ -1363,6 +1379,7 @@ def test_a_one_file_apply_patch_is_its_file_card(
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
     copilot_native,
     wait_run,
@@ -1386,6 +1403,7 @@ def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_one_refused_file_of_an_apply_patch_refuses_it_all(
     copilot_native,
     wait_run,

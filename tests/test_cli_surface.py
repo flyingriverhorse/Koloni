@@ -144,6 +144,32 @@ def test_copilot_runs_natively_or_the_old_way_by_its_protocol_and_its_card_says(
     assert shown["version_note"] == said
 
 
+@pytest.mark.parametrize(
+    "mode, native", [("auto_edit", False), ("ask", False), ("full_auto", True)]
+)
+def test_below_full_auto_a_protocol_3_copilot_runs_as_its_session_and_its_card_says(
+    copilot_native,
+    wait_run,
+    project_dir,
+    mode,
+    native,  # noqa: F811
+):
+    # (Protocol 3 runs some tools of its own with no request: it asks first only on protocol 4,
+    # `team.ASKS_FIRST`. Below Full auto one measured on protocol 3 runs as KOLONİ's session.)
+    client, provider = copilot_native([{"say": "done"}], version="1.0.105")
+    cid, run_id = start(client, project_dir, provider, mode)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert ("--headless" in copilot_native.record()["argv"]) is native
+    (shown,) = [one for one in client.get("/api/providers").json() if one["id"] == provider["id"]]
+    assert shown["version_note"] == (
+        None
+        if native
+        else f"{COPILOT} 1.0.105 does not ask before each of its tools (protocol 3), so below "
+        "Full auto it is not run natively; running the old way"
+    )
+
+
 def test_copilots_version_and_protocol_are_read_in_one_start_with_no_auto_update(
     copilot_native,
     wait_run,
@@ -190,7 +216,7 @@ def test_its_run_itself_asks_a_protocol_3_copilot_its_version_before_it_works_na
 ):
     # (Its program replaced between the check and the run: the run asks again, and works
     # natively only on a measured version.)
-    async def unchecked(client):
+    async def unchecked(client, _asks=False):
         return client
 
     monkeypatch.setattr(cli_surface, "checked", unchecked)
@@ -314,7 +340,7 @@ def test_its_run_refuses_a_protocol_3_copilot_that_does_not_say_its_version_in_t
     project_dir,
     monkeypatch,  # noqa: F811
 ):
-    async def unchecked(client):
+    async def unchecked(client, _asks=False):
         return client
 
     monkeypatch.setattr(cli_surface, "checked", unchecked)

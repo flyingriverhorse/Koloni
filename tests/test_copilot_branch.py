@@ -15,7 +15,7 @@ from app.teams.team import NATIVE_NEEDS_TOOLS, only_in_project
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_copilot_headless_scenarios import REJECT, hello
+from tests.test_copilot_headless_scenarios import P4, REJECT, hello
 from tests.test_native_copies import begin
 from tests.test_outlive_scenarios import until_true
 from tests.test_parallel import statuses, until
@@ -27,9 +27,13 @@ pytestmark = needs_git
 
 # (held until the test answers it: the stand-in waits on KOLONİ's ask_user over the bridge)
 ASKED = {"koloni": "ask_user", "args": {"question": "which greeting?", "options": ["hello", "hey"]}}
-# (below Full auto: there the Orchestrator would answer the question for the user)
+# (below Full auto: there the Orchestrator would answer the question for the user; and there a
+# Copilot asks first only on protocol 4 - `P4`)
 ASKS = "auto_edit"
-WRITE = {"write": "hello.py", "content": "print('hello')\n"}
+# (its apply_patch at protocol 4's hook: its create and edit there write nothing in the stand-in)
+PATCH = {
+    "patch": "*** Begin Patch\n*** Update File: hello.py\n@@\n-print('hi')\n+print('hello')\n*** End Patch"
+}
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +64,7 @@ def test_copilot_works_in_its_worktree(copilot_native, wait_run, project_dir):  
         text("Taken in."),
     ]
     client, provider = copilot_native(
-        [ASKED, WRITE, {"say": "Changed the greeting."}], default_steps=lead
+        [ASKED, PATCH, {"say": "Changed the greeting."}], default_steps=lead, **P4
     )
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
     # The answer ends while the Copilot Coder works (its question waits for the user).
@@ -85,7 +89,7 @@ def test_where_git_holds_no_branch_copilot_works_in_the_project_and_is_waited_fo
 ):
     lead = [step(bg("Coder", "Change the greeting", "s1")), *[text("The Coder is done.")] * 4]
     client, provider = copilot_native(
-        [ASKED, WRITE, {"say": "Changed the greeting."}], default_steps=lead
+        [ASKED, PATCH, {"say": "Changed the greeting."}], default_steps=lead, **P4
     )
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
     snap = until(client, cid, pending, timeout=30)

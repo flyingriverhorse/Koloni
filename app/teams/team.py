@@ -14,7 +14,6 @@ from app.api.usage import over_limit
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
 from app.llm.limits import plan_used
-from app.llm.model_native import CopilotNativeClient
 from app.llm.providers import (
     CLI_NAMES,
     HTTP_KINDS,
@@ -50,12 +49,13 @@ RUNS = {
 }
 RUNS_OWN_ASKS = "with its own tools, asks first"
 RUNS_OWN = "with its own tools, needs Full auto"
-# The CLIs that ask KOLONİ for leave before a tool of their own acts (Codex over its
-# app-server; agy through its hook). Not Copilot: its sandboxed commands were
-# seen to run unasked. Codex looks at files only by running commands: a role short of
+# The CLIs that ask KOLONİ for leave before a tool of their own acts (Claude Code and agy
+# through their hook, Codex over its app-server, Copilot through its hook - protocol 4; one on
+# protocol 3, which runs some tools unasked, runs as its talker where it must ask first:
+# `cli_surface.checked`). Codex looks at files only by running commands: a role short of
 # the write and command tools would be refused it, so it is started read-only for such
 # a role, with KOLONİ's read tools over the bridge (`reads_only`).
-ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli")
+ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")
 # What a CLI that works with its own tools, and does not ask first, does whatever it is
 # offered: only a role allowed all of these may work that way.
 NATIVE_NEEDS_TOOLS = ("write_file", "edit_file", "run_command")
@@ -535,14 +535,9 @@ def _in_the_way(
     # role short of NATIVE_NEEDS_TOOLS.)
     # shortcut: judged by the kind's table, not the client (`AgentRunner._needs_its_tools`);
     # `spawn_agent` judges the client again. Judge it here too if the two are seen to part.
-    # But Copilot, the one kind that works so, is started with its view tool only for
-    # a role short of the write and command tools (`reads_only`): no tools of its own
-    # act unasked then. Its tier passed it over for such a role, onto the conversation's model.
-    unasked = _runs(one) == RUNS_OWN and not reads_only(
-        CopilotNativeClient if one.kind == "copilot_cli" else None, has
-    )
+    # (Every native kind asks first today: none is passed over below Full auto.)
     return _in_step(role, step, has, one) or cannot_pick(
-        unasked, shown_name(one.name), mode, has, role.name
+        _runs(one) == RUNS_OWN, shown_name(one.name), mode, has, role.name
     )
 
 

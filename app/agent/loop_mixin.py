@@ -53,7 +53,7 @@ from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
-from app.teams.team import ClosedToAgents, quoted, tier_of
+from app.teams.team import ClosedToAgents, quoted, reads_only, tier_of
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
@@ -905,7 +905,8 @@ class LoopMixin:
         request, runs the older way - the agent and its model's info as they now stand."""
         if (
             getattr(ctx.model, "native", False)
-            and (model := await cli_surface.checked(ctx.model)) is not ctx.model
+            and (model := await cli_surface.checked(ctx.model, self._asks_first(ctx)))
+            is not ctx.model
         ):
             # A version not measured that did not answer its protocol's first
             # request runs the older way, as in a plain chat above.
@@ -913,6 +914,11 @@ class LoopMixin:
             self._steps_keep_model(ctx, model)
             info = await self._model_of(ctx).info()
         return ctx, info
+
+    def _asks_first(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether a CLI at work with tools of its own must ask KOLONİ before each one acts:
+        below Full auto, unless it is started read-only (`reads_only`)."""
+        return not self._full_auto(ctx) and not reads_only(ctx.model, ctx.tools)
 
     def _steps_keep_model(self: "AgentRunner", ctx: Ctx, model) -> None:
         """`_steps`: the agent's kept context has the model it now runs on."""

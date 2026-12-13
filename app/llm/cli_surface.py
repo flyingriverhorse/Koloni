@@ -69,8 +69,9 @@ def note(kind: str, executable: str | None) -> str | None:
     return _said.get((command, executable or "")) if command else None
 
 
-async def checked(client):
+async def checked(client, asks: bool = False):
     """The client to run instead of `client` (a CLI about to work with tools of its own).
+    `asks`: it must ask KOLONİ before each tool of its own acts (below Full auto, not read-only).
     That is `client` itself, or its talker where its version was not measured and its first request
     went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
@@ -78,7 +79,7 @@ async def checked(client):
     gets `client` itself for Codex, Claude Code and agy; Copilot gets its talker (the old way)."""
     command = client.command
     if command == "copilot":
-        return await _copilot(client, (command, client._executable or ""))
+        return await _copilot(client, (command, client._executable or ""), asks)
     if command not in FIRST and command != "agy":
         return client
     whose = (command, client._executable or "")
@@ -121,12 +122,13 @@ async def checked(client):
     return client.talker()
 
 
-async def _copilot(client, whose: tuple[str, str]):
+async def _copilot(client, whose: tuple[str, str], asks: bool = False):
     """Copilot by what its own `status.get` says, as KOLONİ starts it: itself or its talker.
     It runs natively on a protocol KOLONİ speaks (`PROTOCOLS`: 3 or 4) when the version was measured
-    with KOLONİ, and on protocol 4 (through KOLONİ's hook) whatever the version. Any other,
-    including one that does not say its version or protocol, runs the old way, and the Models page
-    says why."""
+    with KOLONİ, and on protocol 4 (through KOLONİ's hook) whatever the version. Where it must ask
+    first (`asks`) only protocol 4 does: protocol 3 runs some tools of its own with no request
+    (`team.ASKS_FIRST`). Any other, including one that does not say its version or protocol, runs
+    the old way, and the Models page says why."""
     told = await client._status()
     version, protocol = told.get("version"), told.get("protocolVersion")
     if not isinstance(version, str) or not version.strip() or type(protocol) is not int:
@@ -134,7 +136,7 @@ async def _copilot(client, whose: tuple[str, str]):
         return client.talker()
     label, version = SURFACE["copilot"]["label"], version.strip()
     known = measured("copilot", version)
-    if protocol in PROTOCOLS and (protocol == 4 or known):
+    if protocol in PROTOCOLS and (protocol == 4 or known and not asks):
         if known:
             _said.pop(whose, None)
         else:
@@ -143,7 +145,10 @@ async def _copilot(client, whose: tuple[str, str]):
     _said[whose] = (
         f"{label} {version} "
         + (
-            "not measured"
+            "does not ask before each of its tools (protocol 3), so below Full auto it is not "
+            "run natively"
+            if known and protocol == 3
+            else "not measured"
             if protocol in PROTOCOLS
             else "is newer than KOLONİ knows"
             if protocol > max(PROTOCOLS)
