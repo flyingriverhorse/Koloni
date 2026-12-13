@@ -114,6 +114,7 @@ def test_built_in_roles_match_the_design():
     assert tools["Researcher"] == READ + [
         "web_search",
         "http_request",
+        "read_page",
         *BROWSER,
         "ask_user",
         "message_agent",

@@ -288,9 +288,10 @@ CREATE_ROLE_SCHEMA = _fn(
             "type": "array",
             "items": {"type": "string"},
             "description": "Tool names the role may use, from: list_dir, read_file, search, "
-            "write_file, edit_file, run_command, web_search, http_request, notify, spawn_agent, "
-            "create_role, add_skill, ask_user, ask_folder, message_agent, discuss, read_backlog, "
-            "add_task, change_task, assess_task, post_note, read_notes, remember, recall.",
+            "write_file, edit_file, run_command, web_search, http_request, read_page, notify, "
+            "spawn_agent, create_role, add_skill, ask_user, ask_folder, message_agent, discuss, "
+            "read_backlog, add_task, change_task, assess_task, post_note, read_notes, remember, "
+            "recall.",
         },
         "knows": {
             "type": "string",
