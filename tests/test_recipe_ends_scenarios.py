@@ -21,12 +21,13 @@ import pytest
 
 from app.db.models import Conversation, ConversationTeam
 from app.toolbox.tools import ToolError
+from tests.conftest import over
 from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import READY, answer, asked, made, manual, one_step, row
+from tests.test_recipe_run_scenarios import made, manual, one_step, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, spawn, step
@@ -145,11 +146,10 @@ def test_the_teams_leads_work_at_the_same_time_opened_by_koloni_beside_the_first
             for team, recipe in rows_of(client, True)
         ],
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert [row(snap, at)["status"] for at in range(3)] == ["ready"] * 3
     # Three leads at once in the recipe's copy: nothing of it in the project before Take in.
     assert not (project_dir / "a.py").exists() and not (project_dir / "b.md").exists()
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert [row(snap, at)["status"] for at in range(3)] == ["in"] * 3
     assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
@@ -195,13 +195,12 @@ def test_in_manual_the_lead_is_told_to_open_its_leads_in_one_message_and_they_wo
         }
     )
     cid, run_id = manual(client, project_dir, *rows_of(client, False))
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert [row(snap, at)["status"] for at in range(2)] == ["ready", "ready"]
     spawn_of = next(
         t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
     )
     assert SAME_MESSAGE in spawn_of["description"]
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
@@ -228,8 +227,7 @@ def test_teams_the_lead_picked_in_its_turn_have_to_work_their_leads_opened_besid
     cid, run_id = begin(
         client, project_dir, mode="auto_edit", spawn_approval="never", teams_mode="lead"
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
     assert sorted(a["role_name"] for a in snap["agents"] if a["depth"] == 1) == [
         "Docs lead",
@@ -263,8 +261,7 @@ def test_a_lead_refused_before_it_opens_opens_none_beside_it(
     )
     as_picked(monkeypatch)
     cid, run_id = manual(client, project_dir, *rows_of(client, False))
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
     refused, opened = [t for t in snap["tool_calls"] if t["provider_call_id"] in ("l0", "l1")]
     assert refused["status"] == "failed" and "beside" not in refused["result"]
@@ -333,8 +330,7 @@ def test_teams_picked_for_an_earlier_message_are_not_opened_beside(
     run_id = client.post(
         f"/api/conversations/{cid}/messages", headers=OWN, json={"content": "fix the button"}
     ).json()["run"]["id"]
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
     assert [a["role_name"] for a in snap["agents"] if a["role_name"].endswith(" lead")] == [
         "Web app lead"

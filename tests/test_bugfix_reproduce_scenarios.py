@@ -21,6 +21,7 @@ from app.main import create_app
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
+from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
@@ -156,12 +157,11 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
         ("end", "next", 0),
     ], state
     answer(client, card, "Go on")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     # (At its end the user still hears no bug was shown.)
     assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
     assert "Take in" in asked(snap)["options"], asked(snap)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
 
@@ -322,7 +322,6 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
         answer(client, asked(snap), "Stop")
     else:
         assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
-        answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
@@ -544,7 +543,6 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
         assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), question)
         (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
         assert list(kept_reds(client)) == [red] and set(kept_reds(client)[red]) == {TEST}
-        answer(client, asked(snap), "Take in")
     else:
         said = TESTS_CHANGED.format(files=TEST) if want == "held" else NOT_REPRODUCED["what"]
         assert said in question, question
@@ -579,7 +577,7 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     client = cli_debugger(cli, [], kind="claude_cli", mode="native", said=[GO_ON] if gut else [])
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     if gut:
-        snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+        snap = until(client, cid, over)
         assert row(snap)["why"] == f"Not checked: {TESTS_CHANGED.format(files=TEST)}", row(snap)
     else:  # (at Full auto, shown: taken in unasked)
         snap = wait_run(client, cid, run_id)
@@ -588,5 +586,4 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
     assert list(kept_reds(client)) == [red], kept_reds(client)
     if gut:
-        answer(client, asked(snap), "Take in")
         wait_run(client, cid, run_id)

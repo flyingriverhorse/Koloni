@@ -19,13 +19,14 @@ import pytest
 from app.config import load_settings
 from app.main import create_app
 from app.teams.team import ONLY_IN_THE_PROJECT
+from tests.conftest import over
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, made, manual
+from tests.test_recipe_run_scenarios import by_call, made, manual
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, role_id, spawn
@@ -165,9 +166,8 @@ def taken_in(client, project_dir, wait_run):
     cid, run_id = manual(
         client, project_dir, (former(client, "Product")["Product"], product_recipe(client))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=60)
+    snap = until(client, cid, over, timeout=60)
     assert not (project_dir / "docs").exists()  # KOLONİ's write_file wrote in the recipe's copy
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "docs" / "spec.md").read_bytes() == SPEC.encode()
     assert not (project_dir / "docs" / "own.md").exists()  # its own write never happened

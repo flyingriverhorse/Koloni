@@ -7,6 +7,7 @@ Tester that ran no command but reads or ones that check nothing (`python -c "pas
 
 from app.agent import stronger_mixin
 from app.agent.words import RAN_NOTHING, REPRODUCE_FIRST, RUN_TO_PASS
+from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -14,7 +15,7 @@ from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_conditions import FAILING
-from tests.test_recipe_run_scenarios import NONE, READY, asked, by_call, made, recipe_named, row
+from tests.test_recipe_run_scenarios import NONE, asked, by_call, made, recipe_named, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, spawn, step
@@ -374,7 +375,7 @@ def test_a_check_whose_command_the_user_declined_stops_at_ready_for_you(
     )
     (proposed,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert client.post(f"/api/commands/{proposed['id']}/reject", headers=OWN).status_code == 200
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert (row(snap)["status"], row(snap)["why"]) == (
         "ready",
         f"Not checked: you declined {PYTEST}",

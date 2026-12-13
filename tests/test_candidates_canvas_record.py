@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.db.models import ConversationTeam
 from app.shapes.schemas import ChatTeamState
 from app.teams.roles import judge_role
+from tests.conftest import over
 from tests.test_candidates_judge_asked import (  # noqa: F401 (the fixture)
     EVIL,
     Judge,
@@ -49,8 +50,7 @@ def picks(snap) -> list[tuple[str, str, str]]:
 
 
 def taken_in(client, cid, run_id, wait_run):
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    until(client, cid, over, 60)
     return wait_run(client, cid, run_id, timeout=60)
 
 

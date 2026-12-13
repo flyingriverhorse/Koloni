@@ -8,6 +8,7 @@ import pytest
 
 from app.shapes.schemas import RecipeStep
 from app.teams import recipe_run
+from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -348,9 +349,8 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
     )
     cid, run_id = quality_run(client, project_dir)
     # B-178: the fix is the user's Take in, at Ready for you - not a kept copy's card.
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
+    snap = until(client, cid, over)
     assert not (project_dir / "calc.py").exists()
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "calc.py").read_text() == "x = 1\n"
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)

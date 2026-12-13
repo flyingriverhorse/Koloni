@@ -351,7 +351,7 @@ def test_in_the_recipes_copy_a_tools_writes_are_put_back_never_taken_in(make_cli
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_claim_scenarios import write as written
     from tests.test_parallel import until
-    from tests.test_recipe_run_scenarios import READY, answer, asked, made
+    from tests.test_recipe_run_scenarios import made
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
     from tests.test_spawn import begin as begun
@@ -394,9 +394,6 @@ def test_in_the_recipes_copy_a_tools_writes_are_put_back_never_taken_in(make_cli
     assert [command for command, _cwd in executor.started][:2] == ["python check.py", LINE]
     here = os.path.realpath(project_dir)
     assert os.path.realpath(executor.started[1][1]) != here, executor.started  # (in the copy)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    if asked(snap) and READY in asked(snap)["question"]:
-        answer(client, asked(snap), "Take in")
     assert until(client, cid, lambda _s: (project_dir / "app.py").exists(), timeout=20)
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n", executor.started
 

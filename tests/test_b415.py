@@ -18,14 +18,14 @@ from app.agent import AgentRunner
 from app.config import load_settings
 from app.llm.model_client import OwnStop
 from app.main import create_app
-from tests.conftest import Gate
+from tests.conftest import Gate, over
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import READY, answer, asked, manual, one_step, row, two_steps
+from tests.test_recipe_run_scenarios import asked, manual, one_step, row, two_steps
 from tests.test_spawn import begin, call, spawn, step
 
 # As `CodexSessionClient._unwanted` says it.
@@ -151,9 +151,8 @@ def test_a_lead_stopped_while_its_coder_works_leaves_the_coders_work_to_take_in(
         # Its Coder still works: the row is not failed under it.
         assert (row(snap)["status"], row(snap)["why"]) == ("running", None)
         built.release()
-        snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=30)
+        snap = until(client, cid, over, timeout=30)
         assert (row(snap)["status"], row(snap)["why"]) == (status, why)
-        answer(client, asked(snap), "Take in")
         snap = wait_run(client, cid, run_id, timeout=30)
     assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["in", "in"]
     assert (project_dir / "a.py").read_bytes() == b"a\n" and (project_dir / "b.md").exists()
@@ -203,11 +202,10 @@ def test_a_lead_opened_again_before_the_coder_is_back_owns_the_rows_end(
         snap = until(client, cid, over)
         assert (row(snap)["status"], row(snap)["why"]) == ("running", None)  # the new lead's
         then.release()
-        snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=30)
+        snap = until(client, cid, over, timeout=30)
         assert row(snap)["status"] == "stopped" and row(snap)["why"].startswith(
             "Web app lead 2 ended before its end"
         )  # (the new lead's end, not the old one's)
-        answer(client, asked(snap), "Take in")
         snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_bytes() == b"a\n"
 
@@ -237,10 +235,9 @@ def test_a_ready_for_you_due_only_at_the_leads_end_is_asked_under_an_agents_call
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=30)
+    snap = until(client, cid, over, timeout=30)
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
     assert asked(snap)["tool_call_id"] == coder["tool_call_id"]
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert row(snap)["status"] == "in" and (project_dir / "a.py").read_bytes() == b"a\n"

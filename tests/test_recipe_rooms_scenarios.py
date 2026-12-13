@@ -21,6 +21,7 @@ from app.config import load_settings
 from app.main import create_app
 from app.shapes.schemas import RecipeGraph
 from app.teams.recipe_run import cap, slot_map
+from tests.conftest import over
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -28,7 +29,7 @@ from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claims import edit
 from tests.test_discussion import discuss
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import READY, asked, by_call, made, manual, row
+from tests.test_recipe_run_scenarios import by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
@@ -102,7 +103,7 @@ def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_t
         graph([part("do", "Write", {"role": "Docs writer"})], [("start", "do"), ("do", "end")]),
     )
     cid, _run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
+    snap = until(client, cid, over, timeout=20)
     (refused,) = [(t["status"], t["result"]) for t in snap["tool_calls"] if t["name"] == "ask_user"]
     assert refused[0] == "denied" and "does not ask the user" in refused[1]
     assert "Build step, for Coder" in refused[1]

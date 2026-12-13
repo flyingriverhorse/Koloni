@@ -13,6 +13,7 @@ from app.agent import candidates_pick
 from app.db.models import Merge
 from app.teams import candidates, recipe_run
 from app.teams.candidates import TIMED_OUT, Candidate, beats, evidence_of, fewest, gate, order, pick
+from tests.conftest import over
 from tests.test_candidates_evidence import BAD as FAILS
 from tests.test_candidates_evidence import (
     GOOD,
@@ -336,8 +337,7 @@ def test_row_1_ask_and_auto_edit_a_card_with_the_pick_first_and_only_those_that_
     assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in card["question"]
     assert card["options"] == ["Coder 2", "Coder", "Stop"]
     answer(client, card, "Coder")  # (the user's word: a flagged one, picked by the user)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 30)
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over, 30)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x\n" + ORDERS
     assert picked_rows(snap) == []  # (the card said it)

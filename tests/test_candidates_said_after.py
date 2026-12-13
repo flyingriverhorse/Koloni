@@ -8,6 +8,7 @@ import pytest
 
 from app.checked import ledger
 from app.db.models import FileChange, ToolCall
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)
@@ -32,8 +33,7 @@ def picked(make_client, wait_run, project_dir, first, second):
     snap = until(client, cid, lambda s: picking(s) and any(results(s)), 30)
     (done,) = [one.split(" finished.")[0] for one in results(snap) if one]
     answer(client, asked(snap), done)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 30)
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over, 30)
     return done, wait_run(client, cid, run_id, timeout=30)
 
 

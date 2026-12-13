@@ -8,7 +8,7 @@ import os
 import pytest
 
 from app.agent.stronger_mixin import ON_HOLD
-from tests.conftest import scaled
+from tests.conftest import over, scaled
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
@@ -16,7 +16,7 @@ from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_proof_end_scenarios import PASS
 from tests.test_proof_review_scenarios import BIG, MERGE
-from tests.test_recipe_run_scenarios import READY, answer, asked, made
+from tests.test_recipe_run_scenarios import READY, made
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, spawn, step
@@ -76,7 +76,7 @@ def test_the_look_reads_and_runs_in_the_recipes_copy(make_client, project_dir):
     client, executor, cid, _run_id = started(
         make_client, project_dir, "auto_edit", [reads, MERGE], [PASS, PASS, PASS]
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
+    snap = until(client, cid, over, timeout=20)
     looked = calls_of(snap, "Reviewer")
     # (the file only the copy has: found, not "does not exist")
     assert looked["r1"]["status"] == "succeeded" and "x89 = 89" in looked["r1"]["result"], looked
@@ -86,7 +86,6 @@ def test_the_look_reads_and_runs_in_the_recipes_copy(make_client, project_dir):
     assert [cmd for cmd, _cwd in executor.started] == [CHECK, CHECK], executor.started
     assert all(os.path.realpath(cwd) != here for _c, cwd in executor.started), executor.started
     assert not (project_dir / "calc.py").exists()
-    answer(client, asked(snap), "Take in")
     assert until(client, cid, lambda _s: (project_dir / "calc.py").exists(), timeout=20)
 
 
@@ -98,9 +97,8 @@ def test_what_the_looks_run_writes_in_the_copy_is_not_taken_in(make_client, proj
     client, executor, cid, _run_id = started(
         make_client, project_dir, "auto_edit", [runs, MERGE], [PASS, wrote, PASS]
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
+    snap = until(client, cid, over, timeout=20)
     assert calls_of(snap, "Reviewer")["r2"]["status"] == "succeeded", calls_of(snap, "Reviewer")
-    answer(client, asked(snap), "Take in")
     assert until(client, cid, lambda _s: (project_dir / "calc.py").exists(), timeout=20)
     assert not (project_dir / "htmlcov").exists()
 
@@ -357,8 +355,7 @@ def test_a_tracked_file_the_gates_own_test_run_writes_in_the_copy_is_not_the_wor
     client, executor, cid, _run_id = started(
         make_client, project_dir, "auto_edit", [MERGE], [wrote, PASS, PASS]
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
-    answer(client, asked(snap), "Take in")
+    until(client, cid, over, timeout=20)
     assert until(client, cid, lambda _s: (project_dir / "calc.py").exists(), timeout=20)
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "as it was\n", executor.started
 

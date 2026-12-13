@@ -13,7 +13,7 @@ from app.judge import injection
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import problems
-from tests.conftest import Gate
+from tests.conftest import Gate, over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -322,10 +322,9 @@ def test_two_branches_of_two_steps_each_both_finish_then_the_group_goes_on(
     assert strip_of(snap)[1][0] == ("Write docs", "done")
     gate.release()
 
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     # (Done, none stopped: the strip says "Checks ✓" alone.)
     assert (row(snap)["steps"][0]["state"], row(snap)["steps"][0]["branches"]) == ("done", None)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "docs.md").exists()
     calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
@@ -398,7 +397,7 @@ def test_first_a_long_branch_whose_next_step_koloni_opens_can_be_done_first(
 ):
     client, cid, run_id, _snap = long_and_short(make_client, project_dir, gate, "first")
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert strip_of(snap) == [
         [("Build it", "done"), ("Test it", "done")],
         [("Write docs", "stopped")],
@@ -407,7 +406,6 @@ def test_first_a_long_branch_whose_next_step_koloni_opens_can_be_done_first(
     assert (
         docs["status"] == "failed" and "another branch of its group was done first" in docs["error"]
     )
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists()
     # (Its one step was held, then stopped: what it wrote stays in the work.)
@@ -421,9 +419,8 @@ def test_all_the_long_branch_goes_on_by_itself_and_the_group_waits_for_the_short
     assert strip_of(snap) == [[("Build it", "done"), ("Test it", "done")], [("Write docs", "now")]]
     assert row(snap)["status"] == "running" and asked(snap) is None
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert row(snap)["steps"][0]["state"] == "done"
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "docs.md").exists()
 
@@ -516,10 +513,9 @@ def test_first_a_failing_branch_is_out_while_another_can_still_be_done_first(
     # Its If it fails is "stop": not while the other branch may still be done first.
     assert row(snap)["status"] == "running" and asked(snap) is None
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert strip_of(snap) == [[("Quick", "stopped")], [("Slow", "done")]]
     assert [q["question"] for q in snap["questions"] if READY not in q["question"]] == []
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "docs.md").exists()
 
@@ -566,7 +562,7 @@ def test_first_one_branch_done_stops_the_other_and_the_recipe_goes_on(
     )
     slow.release()
 
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     state = row(snap)
     assert state["status"] == "ready" and state["steps"][0]["state"] == "done"
     assert strip_of(snap) == [[("Quick", "done")], [("Slow", "stopped"), ("Review", "stopped")]]
@@ -580,7 +576,6 @@ def test_first_one_branch_done_stops_the_other_and_the_recipe_goes_on(
     # No failure card for the stopped one, nor findings from its branch's review.
     assert [q["question"] for q in snap["questions"] if READY not in q["question"]] == []
     assert not (project_dir / "more.md").exists()
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists()
     # What the stopped branch had written already stays in the work, taken in with it.
@@ -632,7 +627,7 @@ def test_a_branch_stopped_on_purpose_is_no_failure_and_is_not_opened_again(
     slow.release()
     answer(
         client,
-        asked(until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])),
+        asked(until(client, cid, over)),
         "Take in",
     )
     snap = wait_run(client, cid, run_id)

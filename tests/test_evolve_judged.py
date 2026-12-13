@@ -18,6 +18,7 @@ from app.db.models import Agent, BoardPost, ConversationTeam
 from app.teams import candidates_judge, evolve, recipe_run
 from app.teams.candidates import beats, keep
 from app.teams.candidates_judge import Shown
+from tests.conftest import over
 from tests.test_candidates_evidence import (  # noqa: F401 (autouse: the measure runs `python`)
     START,
     _this_python_first,
@@ -640,8 +641,7 @@ def test_auto_edit_one_request_a_round_the_card_says_the_scores_are_the_judge_s(
     assert "Coder 4 (Local): 90 by the Judge" in card["question"] and said in card["question"], card
     assert len(blocks(judge.briefs[1])) == 3
     answer(client, card, "Coder 4")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    until(client, cid, over, 60)
     wait_run(client, cid, run_id, timeout=60)
     assert brought(project_dir) == "w" * 20 and len(own_requests(client)) == 2
 
@@ -657,8 +657,7 @@ def test_a_round_the_judge_cannot_be_asked_of_is_one_round_and_says_why(
     assert "Judge not asked: no model can be asked." in card["question"], card["question"]
     assert ONE_ROUND in card["question"] and "by the Judge" not in card["question"]
     answer(client, card, "Coder 2")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    until(client, cid, over, 60)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 2  # (one round)
     assert state_of(client).get("unscored") is None  # (read, let go by `advance`)
@@ -716,8 +715,7 @@ def test_c_a_kept_work_the_judge_cannot_be_shown_whole_stays_and_the_round_asks(
     said = "The Judge was not shown all of the work kept: it stays, whatever this round scores."
     assert said in card["question"], card["question"]
     answer(client, card, "Coder 4")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    until(client, cid, over, 60)
     wait_run(client, cid, run_id, timeout=60)
     assert brought(project_dir) == odd  # (95 is of another request: the work kept stays)
     top = state_of(client)["kept_best"]["build"]
@@ -806,8 +804,7 @@ def asked_when(client, cid, word: str, seconds=120) -> dict:
 
 
 def ready_and_take_in(client, cid, run_id, wait_run):
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    until(client, cid, over, 60)
     return wait_run(client, cid, run_id, timeout=60)
 
 

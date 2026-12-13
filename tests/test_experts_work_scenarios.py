@@ -13,13 +13,14 @@ import pytest
 from app.db.models import OwnRequest
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
 from tests.test_experts_scenarios import GUIDE, READS, learn
 from tests.test_knowledge_page import expert as made_expert
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import asked, by_call, manual, recipe_named, row, strip
+from tests.test_recipe_run_scenarios import by_call, manual, recipe_named, row, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, names, opens, spawn, step
@@ -271,7 +272,7 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
     team, _pay = payments(client, project_dir)
     cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
 
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
+    snap = until(client, cid, over)
     calls = by_call(snap)[1:]  # (the team's lead's: the Orchestrator's opened it first)
     # Learn is for the expert whose guide is old: the other is no role of the step.
     assert calls[0][0] == "failed" and "at its Learn step, for Pay expert" in calls[0][1]

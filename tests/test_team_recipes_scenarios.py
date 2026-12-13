@@ -12,6 +12,7 @@ from app.shapes.schemas import RecipeGraph, WhoRole
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from app.workspace import koloni
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import FORMER, former, teams_of
 from tests.test_claim_scenarios import write
@@ -19,7 +20,6 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
-    asked,
     by_call,
     checked,
     own_test,
@@ -223,9 +223,7 @@ def ran(make_client, project_dir, team, lead, said, ready=True):
     snap = until(
         client,
         cid,
-        (lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-        if ready
-        else (lambda s: row(s)["status"] == "done"),
+        (over) if ready else (lambda s: row(s)["status"] == "done"),
         timeout=10,
     )
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)

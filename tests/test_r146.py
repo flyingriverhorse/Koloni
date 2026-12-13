@@ -1,13 +1,13 @@
 """K-r146: REA's R146 - once a recipe has ended in a turn, the Orchestrator may open an agent
 outside it for a small follow-up (a finding the recipe left)."""
 
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     FOUND,
-    READY,
     answer,
     asked,
     build_review_ship,
@@ -37,7 +37,7 @@ def ends_with_findings(client, project_dir, lead):
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], build_review_ship(client))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     return client, cid, run_id, asked(snap)
 
 
@@ -99,7 +99,6 @@ def test_a_running_recipe_still_refuses_a_role_its_step_does_not_name(
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], build_review_ship(client))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert "the Reviewer role is not one of its roles now" in by_call(snap)[0][1]
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)

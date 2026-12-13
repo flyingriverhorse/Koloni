@@ -22,6 +22,7 @@ from app.teams import candidates, recipe_run
 from app.teams.candidates import Candidate
 from app.teams.roles import LEAD, find_role, judge_role
 from app.teams.team import would_run
+from tests.conftest import over
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_candidates_evidence import GOOD, START
@@ -343,8 +344,7 @@ def test_auto_edit_one_request_recommends_and_the_card_still_asks(make, wait_run
     assert len(judge.briefs) == 1 and own_requests(client) == ["quick"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START  # (only recommended)
     answer(client, card, "Coder")  # (the user's word wins over the recommendation)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over, 60)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
     assert picked_rows(snap) == [] and len(judge.briefs) == 1  # (never asked again)

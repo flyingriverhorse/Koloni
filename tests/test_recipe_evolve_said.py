@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.db.models import BoardPost
 from app.teams import recipe_run
 from app.teams.evolve import ROUND_RESULT, lessons
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_recipe_evolve_models import ORIGIN, WHY, coder, drawn
@@ -101,16 +102,13 @@ def test_a_call_for_one_candidate_too_many_is_not_on_the_card_nor_in_the_note(
     )
     assert not [one for one in REFUSAL if one in question], question
     answer(client, asked(snap), "Coder 2")
-    snap = until(
-        client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], timeout=30
-    )
+    snap = until(client, cid, over, timeout=30)
     # A step with no loop of its own has one round: no next round is said to start.
     note = notes(client)["1"]
     assert note.startswith(
         f"{ROUND_RESULT}1 of Tries: Coder 2 on Local went on (3); the recipe goes on from its work."
     ), note
     assert "a next round" not in note and not [one for one in REFUSAL if one in note], note
-    answer(client, asked(snap), "Take in")
     assert row(wait_run(client, cid, run_id, timeout=30))["status"] == "in"
 
 

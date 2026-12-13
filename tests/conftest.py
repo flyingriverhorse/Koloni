@@ -22,6 +22,13 @@ from tests.live_lock import pytest_collection_modifyitems as pytest_collection_m
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
 
+
+def over(snap) -> bool:
+    """Every turn of the chat's snapshot is over - T2: no Ready for you card waits at a recipe's
+    end, the turn ends."""
+    return all(run["status"] in TERMINAL for run in snap["runs"])
+
+
 # How much longer the shared waits below last on a CI runner (GitHub sets CI): a ceiling for
 # something that does happen, never what a test asserts. Run 42408875343 on windows-latest took
 # 60 s for one fresh migration (2 s here) and its 5 s waits ran out with every sub-agent done;

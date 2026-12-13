@@ -8,6 +8,7 @@ import pytest
 
 from app.agent import CHANGED_SINCE, Ctx
 from app.db.models import Agent, Conversation, FileChange, Run
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -70,9 +71,7 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
     assert answer(client, card["id"], "Go on").status_code == 409
     say(client, again, "Go on")  # (unchanged since this card: the recipe goes on)
 
-    ready = asked(
-        until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    )
+    ready = asked(until(client, cid, over))
     say(client, ready, "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "spec.md").read_text() == "v2\n"

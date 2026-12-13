@@ -12,12 +12,12 @@ Contract:
 
 import pytest
 
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
-    READY,
     answer,
     asked,
     by_call,
@@ -68,13 +68,12 @@ def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_ru
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
     answer(client, asked(until(client, cid, asked)), "Try again")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     # The new agent read the failed one's file: the copy is the recipe's, not the agent's.
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert "a = 1" in read["result"]
     # Its opener is told from the record what the failed one wrote (K-kanit's line).
     assert 'wrote 1 ("a.py")' in by_call(snap)[1][1]  # (the lead's: the Orchestrator's opened it)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").read_bytes() == b"a = 1\n"
     assert landed(snap) == ["In the project: a.py (+1 −0)."]

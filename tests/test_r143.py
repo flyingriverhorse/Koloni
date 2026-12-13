@@ -6,7 +6,7 @@ from app.agent import native_mixin
 from app.llm import model_native
 from app.llm.model_client import ModelUnavailable
 from app.shell import command_runner
-from tests.conftest import scaled
+from tests.conftest import over, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import root_test
 from tests.test_agent_commands import approve, cmd
@@ -18,7 +18,7 @@ from tests.test_claim_scenarios import write
 from tests.test_native_agent import _roles_on, native_app, start  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_ends_scenarios import SCRIPTS, build_then_test
-from tests.test_recipe_run_scenarios import READY, answer, asked, manual, one_step, row
+from tests.test_recipe_run_scenarios import answer, asked, manual, one_step, row
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_take_in_scenarios import RUNS, own_test
 
@@ -236,7 +236,7 @@ def test_ready_for_you_offers_ask_for_changes_first_where_a_team_failed(
         (teams["Web app"], build_then_test(client)),
         (teams["Docs"], one_step(client, "Just write", "Docs writer")),
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert row(snap, 0)["status"] == "failed" and row(snap, 1)["status"] == "ready"
     card = asked(snap)
     assert card["options"] == ["Ask for changes", "Take in"]
@@ -285,8 +285,6 @@ def test_an_agent_of_a_stopped_team_is_not_reachable_by_a_note(
     assert client.post(stop, headers=OWN).status_code == 200
     assert "Coder" not in [name for name, _kind in reached()]
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
@@ -350,8 +348,7 @@ def test_a_recipes_take_in_at_auto_edit_runs_the_check_first_and_a_failing_one_i
     # (0.1.7: the root part's test command, which Take in's check narrows to the Coder's test -
     # after `manual`, which sets one of its own)
     root_test(client, pid, RUNS)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over)
     snap = until(
         client,
         cid,

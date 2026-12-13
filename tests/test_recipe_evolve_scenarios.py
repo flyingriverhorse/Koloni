@@ -17,7 +17,7 @@ from app.shapes.schemas import RecipeGraph, RecipeStep
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from app.workspace import copies
-from tests.conftest import Gate
+from tests.conftest import Gate, over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -388,11 +388,8 @@ def test_at_auto_edit_the_card_ranks_them_and_the_users_pick_goes_in(
     )
     assert card["options"] == ["Coder 2", "Coder", "Stop"]
     answer(client, card, "Coder")
-    snap = until(
-        client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], timeout=30
-    )
+    snap = until(client, cid, over, timeout=30)
     assert not (project_dir / "a.py").exists()  # (in the recipe's copy, till Take in)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"
     assert row(snap)["status"] == "in"
