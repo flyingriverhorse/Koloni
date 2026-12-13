@@ -1068,6 +1068,6 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
         chat=said(title),
         link=DecisionLink(kind="agent", id=merge.agent_id),
         undo="none",
-        undo_reason="git's revert of its commit takes it out",
+        undo_reason="uncommitted: each change's own Revert; committed: git's revert of its commit",
         seen=None,
     )

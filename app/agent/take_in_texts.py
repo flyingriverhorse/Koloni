@@ -123,8 +123,8 @@ WAITING_LINE = "- {name} ({task}): {files} {place}; own tests: {tests}; clashes:
 
 # take_in's answers.
 TAKEN = (
-    "TAKEN: {name}'s work is in the project now ({files}), not committed: once it is, git's "
-    "revert of that commit takes it out."
+    "TAKEN: {name}'s work is in the project now ({files}), not committed: each change's own "
+    "Revert takes it back; once it is committed, git's revert of that commit does."
 )
 MERGED = "MERGED {sha}: {branch} is merged into {into}. git's revert of {sha} takes it out."
 PULL_REQUEST = (
@@ -245,7 +245,8 @@ ROOT_OF_PART = (
 )
 TAKEN_EARLIER = (
     "TAKEN: {name}'s work is in the project now ({files}), made in an earlier turn; not "
-    "committed: once it is, git's revert of that commit takes it out."
+    "committed: each change's own Revert takes it back; once it is committed, git's revert of "
+    "that commit does."
 )
 # T1, round 5: a take-in some of whose files went in and some did not (one could not be written):
 # what went in, and what waits on the card, with why.

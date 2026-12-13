@@ -1,9 +1,11 @@
 """The git tool's revert (0.1.14, when Undo turn went): `git revert --no-edit <sha>` of a commit of
 HEAD's history - one new commit as the user, none of the repository's hooks, no signing. Refused,
 saying why, mid-merge / rebase / revert, with something staged, for a sha outside HEAD's history, and
-where the user's uncommitted work is in a file the commit touches. One that does not apply cleanly is
-taken back with `git revert --abort` - only a revert KOLONİ itself started in that call. Its gate is
-the commit's. Real git in a temporary repository; no model."""
+where the user's uncommitted work is in a file the commit touches or a folder above it is no plain
+folder. One that does not apply cleanly is taken back with `git revert --abort` - only a revert KOLONİ
+itself started in that call. A card at Ask and Auto-edit as a commit is (at Full auto the judge's),
+and at every level where a filter of the user's would run on what it brings back. Real git in a
+temporary repository; no model."""
 
 import os
 import subprocess

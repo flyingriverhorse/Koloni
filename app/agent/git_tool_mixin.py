@@ -650,7 +650,8 @@ class GitToolMixin:
     ) -> tuple[str, bool, Callable[[], str]]:
         """Plan a revert of the commit `sha` (`git.revert`: one new commit that takes its changes
         out, as the user, none of the repository's hooks). Refused by what `git.may_revert`
-        refuses, before anyone is asked and again as it is done. Gated as a commit is."""
+        refuses, before anyone is asked and again as it is done. Its line goes as a command does:
+        at Full auto to the judge (no ordinary local git, as a commit is)."""
         sha = args.get("sha")
         if not isinstance(sha, str) or not sha.strip():
             raise ToolError("sha: the commit to revert, as log shows it")

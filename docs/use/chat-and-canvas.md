@@ -164,19 +164,23 @@ in a terminal:
 - **Work an agent did** reaches the project as one commit, when it is merged (its card's **Merge**, or the
   Orchestrator's take-in: "Merged as abc1234 into main"). Say "take that back" in the chat: the Orchestrator
   reverts that commit with the git tool's `revert`, which makes one new commit that takes its changes out
-  (`git revert abc1234`). At **Ask** and **Auto-edit** it is a card first, as a commit is
+  (`git revert abc1234`). At **Ask** and **Auto-edit** it is a card first; at **Full auto** it goes to
+  Full auto's judge, which may let it run, give it a card or refuse it
   ([the Orchestrator's git tool](source-control.md#the-orchestrators-git-tool)).
-- **What the Orchestrator wrote itself** in the project is not committed by KOLONİ. Each change has a
-  **Revert** on its row in **Changes**, which puts that file back as it was, unless it was edited since. If
-  the Orchestrator committed it with the git tool, ask it to revert that commit.
+- **What the Orchestrator wrote itself** in the project, and **work taken in but not committed** (an
+  agent's copy taken in, or work in a folder with no git): KOLONİ commits neither. Each change has a
+  **Revert** on its row in **Changes**, which puts that file back as it was, unless it was edited since.
+  Once it is committed (by the Orchestrator's git tool, or by you), ask for that commit to be reverted.
 - **Your own last commit**, not pushed yet: **Undo the last commit** in
   [Source Control](source-control.md) takes it back and keeps its changes staged.
 - Several turns back: ask for each commit to be reverted, newest first, or use git yourself
   (`git reset`). KOLONİ has no button for it.
 
-A revert never touches your own work: the Orchestrator's revert is refused while something is staged,
-while a merge or a rebase is under way, or where you have uncommitted changes in a file the commit
-touches. If the commit does not revert cleanly, nothing is left half done: the card says "does not revert
+Before a revert KOLONİ looks at your own work, just before git runs: the Orchestrator's revert is
+refused while something is staged, while a merge or a rebase is under way, where you have uncommitted
+changes in a file the commit touches, or where something of yours that git does not track stands where
+the revert would write (a file at a path it brings back; a file, a link or a junction where it needs a
+folder). If the commit does not revert cleanly, nothing is left half done: the card says "does not revert
 cleanly: form.py". The chat stays as it is - no message is deleted. What commands did, and notes put in
 memory, are not taken back.
 

@@ -861,7 +861,9 @@ def _reverted(project: Path, git: str, sha: str) -> list[str] | None:
     """The paths the commit `sha` (a full id) touches - those its revert brings back, changes or
     takes out. None where git does not answer."""
     words = ("diff-tree", "--root", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z")
-    code, out, _said = core._in(project, git, *core.UNASKED, *words, sha, **core.UNASKED_ENV)
+    code, out, _said = core._in(
+        project, git, *core.UNASKED, *words, sha, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV
+    )
     return out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else None
 
 
