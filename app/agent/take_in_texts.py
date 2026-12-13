@@ -199,14 +199,19 @@ DISCARD_HOLDS = (
 # ...a card that held anything back (a secret given in its turn, the project's own file there) is
 # the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
 # (HELD_CARD) - a secret's value lives only in the turn it was given in.
+# ...and every one of those: reaching the branch another way waits for the user too (`YOURS`).
+THE_USERS_ALONE = (
+    "the branch is the user's alone to decide, from its card - reaching it another way, a "
+    "command that names it, waits for the user too"
+)
 HELD_THEIRS = (
     "its card held back {n} file(s) - named as a secret, holding one, or the project's own file "
-    "there: the user merges it from its card"
+    "there: " + THE_USERS_ALONE
 )
 # ...and where a secret was given while its agent worked, though no file of it was held back.
 SECRET_THEIRS = (
     "a secret was given while its agent worked, and KOLONİ no longer has its value to look for "
-    "it: the user merges it from its card"
+    "it: " + THE_USERS_ALONE
 )
 SECRET_CARD = (
     "A secret was given while this card's agent worked: after its turn KOLONİ does not look for "
@@ -220,13 +225,20 @@ HELD_CARD = (
 # ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`): never
 # take_in's (NAMED_THEIRS); said on the card before the user's Merge (NAMED_CARD), whose click is
 # then theirs - nothing rewrites the agent's commits. Names only, never a value.
-NAMED_THEIRS = (
-    "its branch's own commits hold {files}, named as a secret: the user merges it from its card"
-)
+NAMED_THEIRS = "its branch's own commits hold {files}, named as a secret: " + THE_USERS_ALONE
 NAMED_CARD = (
     "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
     "into your branch's history."
 )
+# ...and while such a card waits (not merged nor discarded), a model's command or git-tool call that
+# names its branch is a card for the user at every level, Full auto and its judge too (`_yours`).
+YOURS = "{branch} {why}: only you decide what happens to it"
+YOURS_WHY = {
+    "named": "holds a file named as a secret ({files})",
+    "held": "had {n} file(s) held back from its card - named as a secret, holding one, or your own "
+    "file there",
+    "secrets": "was worked on while a secret was given, which KOLONİ no longer looks for",
+}
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # ...and where its project's work goes as a pull request, or which way is not chosen yet: never

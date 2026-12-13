@@ -64,6 +64,8 @@ from app.agent.take_in_texts import (
     WAITS,
     WAY_THEIRS,
     WORKTREE_KEPT,
+    YOURS,
+    YOURS_WHY,
 )
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
@@ -483,7 +485,7 @@ class TakeInMixin:
         state = {
             **{key: look[key] for key in ("name", "conflicts", "dirty", "tip")},
             "into": copy.start[0],
-            "note": holds or marks or blocked or noted or _named_said(named),
+            "note": _named_first(named, holds or marks or blocked or noted),
             "start": list(copy.start),
             "snapshot": copy.snapshot_sha,
             "line": first,
@@ -622,7 +624,7 @@ class TakeInMixin:
             self._way_saved(state, said, way, project_id)
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
-            note=why or noted or _named_said(state["named"]),
+            note=why or noted,
             **said_too,
         )
         if pr is not None and not why:
@@ -757,6 +759,7 @@ class TakeInMixin:
     ) -> None:
         """A waiting branch's card, not merged, as the branch is now (`_merge_waiting`): its files,
         what it says, and - its tip moved - its check marked of an earlier state."""
+        state["note"] = _named_first(state.get("named") or [], state.get("note"))
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             merge.branch = state
@@ -1263,6 +1266,16 @@ def _users_why(state: dict) -> str | None:
     return SECRET_THEIRS if state.get("secrets") else None
 
 
+def yours(branch: str, state: dict) -> str | None:
+    """Why a command naming a waiting branch is the user's (`AwayMixin._yours`): its card is
+    theirs alone (`_users_why`) - said by what makes it so, names only. None: it is not."""
+    if not _users_why(state):
+        return None
+    held, named = state.get("held") or {}, state.get("named")
+    why = YOURS_WHY["named" if named else "held" if held else "secrets"]
+    return YOURS.format(branch=branch, why=why.format(files=paths_said(named or []), n=len(held)))
+
+
 def _named_in(files: dict[str, str]) -> list[str]:
     """What a branch's own commits hold that is named as a secret (`secret_in_branch`), by path,
     from its diff against its base (`look["files"]`: path -> git's letter) - its deletion is no
@@ -1270,9 +1283,13 @@ def _named_in(files: dict[str, str]) -> list[str]:
     return sorted(path for path, one in files.items() if one != "D" and secret_in_branch(path))
 
 
-def _named_said(named: list[str]) -> str | None:
-    """The card's word on `_named_in`, before the user's Merge (None for none)."""
-    return NAMED_CARD.format(files=waiting.paths_said(named)) if named else None
+def _named_first(named: list[str], note: str | None) -> str | None:
+    """A card's note with its word on `_named_in` first, whatever else it says (a card that
+    holds a file named as a secret always says so, before the user's Merge)."""
+    first = NAMED_CARD.format(files=waiting.paths_said(named)) if named else ""
+    if not first or (note or "").startswith(first):
+        return note or first or None
+    return f"{first} {note}" if note else first
 
 
 def _red(tests: str, why: str | None, although: str | None, state: dict) -> dict:
