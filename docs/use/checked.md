@@ -918,9 +918,11 @@ the Orchestrator. The Reviewer or Security reviewer it opens runs commands as KO
 branch, `git show HEAD~1`, `git blame`, `git branch -a` ([the reads](permissions.md)), an `rg` search of
 named files (`rg -n -C 8 "form" app/index.html` - not of a folder, whose reach an ignore file can widen to
 `.git`), and such a read piped into what only picks from its text (`git show koloni/coder-3f2a91:app.py |
-Select-Object -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`; never a stage that writes,
-runs what it is handed or opens a file - `| sh`, `| iex`, `| xargs`, `| ForEach-Object { … }`, `| Out-File`,
-`| tee`, a redirection); git's reads only where git neither tracks a file named as a secret in the project
+Select-Object -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`, a bare `… | sort`; never a
+stage that writes, runs what it is handed or opens a file - `| sh`, `| iex`, `| xargs`, `| ForEach-Object { … }`,
+`| Out-File`, `| tee`, a redirection, a filter after a listing (`ls | Select-String url` opens each file
+listed) -, a stage's program by its path or quoted (`| .\ft`), nor a line a shell may read otherwise: a `\"`,
+a curly quote, a `;`, `&` or `|` inside quotes once it is piped - one such costs it a round); git's reads only where git neither tracks a file named as a secret in the project
 nor holds one in its history (an ignored `.env` git never took is no such file; where one is, it is told
 so - "this repository tracks a file named as a secret (.env)", "this repository's history holds …", "a
 commit git still keeps in its reflog holds …" (`git reflog` shows it) - and where the files it wants

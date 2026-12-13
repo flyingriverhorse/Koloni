@@ -462,13 +462,71 @@ PIPED_REFUSED = [
     "rg url lines.txt .g*",  # (sh makes `.g*` `.git`)
     "rg url lines.txt ~/x",
     "tree",
+    # (a review ran these: a lister's file objects or names into a filter that opens each)
+    "ls .git | sls url",
+    "gci .git -Filter config | Select-String url",
+    "ls | sls url",
+    "dir | Select-String url",
+    "Get-ChildItem | Select-Object -First 5 | sls url",
+    "ls | grep url",
+    "ls | findstr url",
+    "pwd | sls url",
+    "git log | grep url .git/config",
+    # (a stage's program by its path, its extension or quoted: a file of the folder's own)
+    "cat lines.txt | .\\Select-Object.ps1",
+    "cat lines.txt | ./ft",
+    "cat lines.txt | C:\\x\\select.exe",
+    "cat lines.txt | head.exe -n 1",
+    'cat lines.txt | "head" -n 1',
+    "cat.exe lines.txt | head",
+    ".\\cat lines.txt | head",
+    # (quotes the shells read otherwise than the rule: sh's `\"`, PowerShell's curly quotes)
+    'cat lines.txt | select-object -first \\" ; touch pwned ; echo \\"',
+    'cat lines.txt | Select-Object -First "1\u201d ; ni pwned ; echo \u201cb"',
+    "cat lines.txt x\\| head",
+    'cat lines.txt | Select-String "a;b"',
+    "cat lines.txt | Select-String 'a&b'",
+    'cat lines.txt | grep -E "a|b"',
+    'cat lines.txt | grep "foo("',
+    'cat lines.txt | Select-String "a$b"',
+    # (rg's folder spelt so the rule did not see it; a pattern given by an option: no pattern word)
+    'rg url lines.txt s"rc"',
+    "rg -uuu url lines.txt s\\rc/..",
+    "rg url lines.txt src/..",
+    "rg url lines.txt '.g'*",
+    "rg -e url src lines.txt",
+    "rg --regexp=url src lines.txt",
+    "rg -f lines.txt src",
+    "rg url lines.txt nothing.txt",
+    # (findstr's options that reach files; sort's and uniq's that write)
+    "git log | findstr /S url",
+    "git log | findstr /G:lines.txt",
+    "git log | findstr url lines.txt",
+    "git log | uniq lines.txt x.txt",
+    "git log | measure -Line",
+]
+# What the slice was meant to admit, and the over-asks a review named that are inert everywhere.
+PIPED_TOO = [
+    f"git diff main...{BRANCH} | Select-String TWO",
+    "cat lines.txt | head -n 50",
+    "rg -n TWO lines.txt | wc -l",
+    "git log --oneline | tail -5",
+    "rg tests lines.txt",  # (rg's first word is its pattern: a folder's name is no folder there)
+    "rg -n -C 8 src lines.txt",
+    "Get-ChildItem | Select-Object -First 5",
+    "git log | sort",
+    "git log | sort | uniq",
+    "git log | measure",
+    "git log | findstr /I /N TWO",
+    'git log | findstr /R /C:"the coder"',
 ]
 
 
-@pytest.mark.parametrize("line", PIPED)
+@pytest.mark.parametrize("line", PIPED + PIPED_TOO)
 def test_a_search_of_a_named_file_and_a_pipe_into_what_only_picks_are_reads(repo, line):
     from app.shell.review_reads import reviewer_reads
 
+    folders(repo)
     assert reviewer_reads(line, repo), line
 
 
@@ -476,7 +534,15 @@ def test_a_search_of_a_named_file_and_a_pipe_into_what_only_picks_are_reads(repo
 def test_their_siblings_that_write_run_or_reach_further_are_not(repo, line):
     from app.shell.review_reads import reviewer_reads
 
+    folders(repo)
     assert not reviewer_reads(line, repo), line
+
+
+def folders(repo):
+    """Folders named as a search's pattern or reached by a spelling the rule must see through."""
+    for name in ("src", "tests"):
+        (repo / name).mkdir(exist_ok=True)
+        (repo / name / "a.py").write_text("url = 1\n", encoding="utf-8")
 
 
 @pytest.mark.usefixtures("_this_python_first")
