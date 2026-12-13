@@ -1,12 +1,13 @@
 """Agents that outlive their Orchestrator's answer (0.1.14) - `LivingMixin`.
 
-An agent the API Orchestrator opened in the background and did not wait for (`_outlives`) goes on
-working after the answer ends, as a background agent of a Claude Code session does: the answer is
-over (its record, its Stop), the agent is not. What the agent holds - its place, its copy, its
-files, the secrets given in its turn and the canary planted there - stays while it works; what the
-turn held is let go when its last such agent ends (`_ended_living`). Its report is a note left for
-the Orchestrator that opened it (`_comes_later`): an answer of the chat that is at work reads it at
-its next step (`_adopt_notes`). Nothing wakes a new answer by itself.
+An agent the Orchestrator - an API model's or a CLI's - opened in the background and did not wait
+for (`_outlives`) goes on working after the answer ends, as a background agent of a Claude Code
+session does: the answer is over (its record, its Stop), the agent is not. What the agent holds -
+its place, its copy, its files, the secrets given in its turn and the canary planted there - stays
+while it works; what the turn held is let go when its last such agent ends (`_ended_living`). Its
+report is a note left for the Orchestrator that opened it (`_comes_later`): an answer of the chat
+that is at work reads it at its next step (`_adopt_notes`); with none at work, it wakes a new
+answer (`_wake`).
 """
 
 import asyncio
@@ -151,7 +152,8 @@ class LivingMixin:
 
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
-        one the API Orchestrator at its own work opened itself (`_background_offered`), in a
+        one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
+        or a CLI's in any mode, whose spawns are never waited for (`_cli_call`) -, in a
         plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, a plan's work, Fix
         it, nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
         in a place of its own - its own copy or branch, or one that changes nothing. An agent that
@@ -160,7 +162,7 @@ class LivingMixin:
         return (
             child is not None
             and child.depth == 1
-            and (self._background_offered(ctx) or self._cli_lives(ctx))
+            and not (ctx.depth or ctx.answering or ctx.discussion)
             and self._takes_in(ctx.run_id)
             and ctx.run_id not in self._recipe_copy
             and child.agent_id not in self._candidates
@@ -236,16 +238,6 @@ class LivingMixin:
         if (copy := self._copies.get(agent_id)) is not None and copy.branch:
             return YOU_STOPPED_BRANCH.format(name=name, branch=copy.branch)
         return YOU_STOPPED.format(name=name)
-
-    @staticmethod
-    def _cli_lives(ctx: Ctx) -> bool:
-        """Whether a CLI Orchestrator's agents outlive its answer (`_outlives`), its report waking
-        a new one (`_wake`): one run natively whose own session KOLONİ goes on in (`resumes`:
-        Codex, Claude Code and Copilot signed in for KOLONİ alone - measured in their clients), so
-        a woken answer goes on in it. Its spawns are never waited for anyway (`_cli_call`)."""
-        return not (ctx.depth or ctx.answering or ctx.discussion) and bool(
-            getattr(ctx.model, "native", False) and getattr(ctx.model, "resumes", False)
-        )
 
     def _lives(
         self: "AgentRunner", ctx: Ctx, child_id: str, later: asyncio.Future, work: asyncio.Future
@@ -636,8 +628,8 @@ class LivingMixin:
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]
             conversation = session.get_one(Conversation, cid)
             # Only a report left for a turn whose agent outlived it, on record (`_lives`); not in
-            # a chat put away, nor where its Orchestrator is a CLI whose session KOLONİ does not
-            # go on in: there it waits for the next answer, which reads it (`_adopt_notes`).
+            # a chat put away, nor where its Orchestrator could not run: there it waits for the
+            # next answer, which reads it (`_adopt_notes`).
             woke = session.get(Run, notes[0].run_id) if notes else None
             if woke is None or not woke.outlived or conversation.archived_at is not None:
                 return
@@ -682,10 +674,12 @@ class LivingMixin:
 
     def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
         """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""
-        for an API model's; for a CLI's only one run natively whose session KOLONİ goes on in
-        (`_cli_lives`' `resumes`), and then why its plan holds it - its own last word of its
-        limits says reached (`limits.at_limit`: the user's subscription, never spent past it).
-        None: not woken - no Orchestrator, none it could run on, any other CLI."""
+        for an API model's; for a CLI's in any mode why its plan holds it - its own last word of
+        its limits says reached (`limits.at_limit`: the user's subscription, never spent past it).
+        A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
+        new run sent the chat, as the user's next message would be. None: not woken - no
+        Orchestrator, none it could run on (`client` refuses it).
+        shortcut: agy's wake is unmeasured, it wakes as native; look at it in a live try."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
             return None
@@ -693,11 +687,9 @@ class LivingMixin:
             would = would_run(session, lead, conversation, tools=lead.tools)
             if would.provider is None or would.provider.kind not in CLI_KINDS:
                 return ""
-            client = self.providers.client(would.provider, would.model_id)
+            self.providers.client(would.provider, would.model_id)  # (refuses one it cannot run)
         except Exception:
             return None  # (none it could run on: the user's next message says why)
-        if not (getattr(client, "native", False) and getattr(client, "resumes", False)):
-            return None
         reached = at_limit(self.providers.limits.last(would.provider), would.model_id)
         return PLAN_REACHED.format(name=would.provider.name) if reached else ""
 

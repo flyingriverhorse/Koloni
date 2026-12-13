@@ -489,10 +489,14 @@ def test_an_archived_chats_report_wakes_nothing_and_its_list_says_it_waits(
     assert listed["reports"] == 1
 
 
-def test_no_wake_where_the_chats_orchestrator_is_now_a_cli(make_client, wait_run, project_dir):
-    from app.db.models import Conversation, Provider
+def test_a_wake_where_the_chats_orchestrator_is_now_a_cli_runs_on_it(
+    make_client, wait_run, project_dir
+):
+    # (Claude Code in its default mode, on the user's own sign-in: a woken answer is a new run of
+    # it sent the chat. The scripted model stands in for the CLI - no real one runs.)
+    from app.db.models import Agent, Conversation, Provider
 
-    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
+    client, model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
     with client.app.state.session_factory() as session:
         cli = Provider(name="Claude Code here", kind="claude_cli", executable="claude")
         session.add(cli)
@@ -500,10 +504,12 @@ def test_no_wake_where_the_chats_orchestrator_is_now_a_cli(make_client, wait_run
         session.get_one(Conversation, cid).provider_id = cli.id
         session.commit()
     gate.release()
-    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
-    gone(client, run_id)
-    time.sleep(scaled(0.5))
-    assert woken_runs(client, cid) == []
+    woken = woken_one(client, cid, 30)
+    assert (woken.status, woken.woken_by) == ("completed", run_id)
+    with client.app.state.session_factory() as session:
+        (lead,) = session.query(Agent).filter(Agent.run_id == woken.id, Agent.depth == 0).all()
+        assert lead.provider_name == "Claude Code here"
+    assert said_in(model.calls_of["Lead"][-1], "A done")
 
 
 def test_a_wake_needs_a_turn_whose_agent_outlived_it(client):
