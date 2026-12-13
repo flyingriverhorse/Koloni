@@ -324,12 +324,8 @@ class ProofMixin:
         for name in self.PROOF_STEPS:
             if asked and name == "_proof_review":  # (S4: run_checks measures; a review is an agent
                 # the Orchestrator opens - said at a plain answer, whose end looks at nothing)
-                if (
-                    "review" in held.checks.on
-                    and self._answer_end_free(ctx)
-                    and not any(one["kind"] in ("review", "finding") for one in held.rows)
-                ):
-                    held.rows.append(proof.row("review", "note", checks_now.NO_REVIEW_ASKED))
+                if "review" in held.checks.on and self._answer_end_free(ctx):
+                    self._asked_review(ctx, held, opened)
                 continue
             try:
                 said = await getattr(self, name)(ctx, held)
@@ -359,6 +355,42 @@ class ProofMixin:
                 )
                 or 0
             )
+
+    def _asked_review(self: "AgentRunner", ctx: Ctx, held: "Proof", opened: list[str]) -> None:
+        """run_checks' review line (`checks_now.review_note`), as of this pass: an earlier pass's
+        is replaced. Who looked: the Orchestrator's own Reviewer or Security reviewer of this
+        answer (`opened`) that finished, opened after the last call that changed a file on record
+        - never what it found.
+        shortcut: a change a command made (no call on record) is not seen as later than the look;
+        compare the commands' too if a look is said beside a change made after it."""
+        from app.agent.review_mixin import REVIEWERS  # (here: it imports this module's)
+
+        held.rows = [one for one in held.rows if not checks_now.is_review_note(one)]
+        if any(one["kind"] in ("review", "finding") for one in held.rows):
+            return
+        order = literal_column("tool_calls.rowid")
+        with self._factory() as session:
+            last = session.scalar(
+                select(func.max(order))
+                .select_from(FileChange)
+                .join(ToolCall, ToolCall.id == FileChange.tool_call_id)
+                .where(
+                    FileChange.run_id == ctx.run_id,
+                    FileChange.status.not_in(ledger.NOT_WRITTEN),
+                )
+            )
+            lookers = session.scalars(
+                select(Agent.name)
+                .join(ToolCall, ToolCall.id == Agent.tool_call_id)
+                .where(
+                    Agent.id.in_(opened),
+                    Agent.role_name.in_(REVIEWERS),
+                    Agent.status == "completed",
+                    order > (last or 0),
+                )
+                .order_by(order)
+            ).all()
+        held.rows.append(proof.row("review", "note", checks_now.review_note(list(lookers))))
 
     def _lead_opened(self: "AgentRunner", run_id: str, lead_id: str) -> list[str]:
         """The agents the turn's Orchestrator opened by a call of its own, oldest first - a spawn,
