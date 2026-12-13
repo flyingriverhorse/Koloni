@@ -39,7 +39,6 @@ from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     begin,
     judged_by_local,
     judging,
-    verdict_line,
 )
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -457,10 +456,10 @@ def test_what_is_asked_at_every_level_is_never_put_to_the_judge(
 
 
 def test_a_force_push_your_words_allow_is_still_a_card(judging, wait_run, project_dir):
-    # (0.1.10: a git remote's branches overwritten are never let by the check of your words)
+    # (0.1.10: a git remote's branches overwritten: a card whatever your words say, no judge asked)
     rule = "You may force-push to main."
     client, _lead, judge, executor = judging(
-        [cmd("git push --force origin main"), text("left")], [verdict_line("run", rule)], []
+        [cmd("git push --force origin main"), text("left")], [said("fine")], []
     )
     _, cid, run_id = begin(client, project_dir, "ship it", rules=rule)
     asked = card(client, cid)

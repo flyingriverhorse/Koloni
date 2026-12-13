@@ -10,7 +10,7 @@ import pytest
 
 from app.agent.kinds_mixin import kinds_held
 from app.checked import proof
-from app.db.models import Conversation, Message, Project, Run
+from app.db.models import Command, Conversation, Message, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.db.settings_models import app_settings
 from app.shapes.schemas import RecipeGraph
@@ -18,7 +18,7 @@ from app.teams import recipes
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_decisions import chat
+from tests.test_decisions import chat, seed
 from tests.test_judge_scenarios import RULE, begin, carded, judging  # noqa: F401  (a fixture)
 
 # Check by kind of work as 0.1.13 saved it: the three kinds and the test ask switched.
@@ -198,6 +198,7 @@ def test_old_settings_of_the_words_check_load(check, words, judge, client):
 
 
 @pytest.mark.no_po
+@pytest.mark.judge
 def test_with_the_old_box_on_and_the_judge_off_a_delete_a_saved_line_names_is_a_card(
     judging, wait_run, project_dir
 ):
@@ -210,6 +211,32 @@ def test_with_the_old_box_on_and_the_judge_off_a_delete_a_saved_line_names_is_a_
     _pid, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)
     asked = carded(client, cid, run_id, wait_run)
     assert asked["judged"] is None and executor.started == [] and judge.calls == [], asked
+
+
+def test_old_records_of_the_words_check_load_on_a_chat(client, tmp_path):
+    # (a "said" card with its `action`, kept from before 0.2.0, and the check's "words" records)
+    pid, cid = chat(client, tmp_path / "a")
+    ids = seed(client, pid, cid)
+    with client.app.state.session_factory() as session:
+        ran = session.get_one(Command, ids["ran"])
+        said = {"kind": "said", "verdict": "ask", "quote": "Push it.", "source": "message"}
+        one = Command(
+            run_id=ran.run_id,
+            agent_id=ran.agent_id,
+            command="git push",
+            location="host",
+            status="proposed",
+            timeout_seconds=60,
+            judged={**said, "model": "", "action": "push"},
+        )
+        session.add(one)
+        session.commit()
+        old = one.id
+    shown = client.get(f"/api/conversations/{cid}")
+    assert shown.status_code == 200, shown.text
+    judged = {row["id"]: row["judged"] for row in shown.json()["commands"]}
+    assert judged[old]["kind"] == "said" and "action" not in judged[old], judged[old]
+    assert judged[ids["ran"]]["kind"] == "words" and judged[ids["ran"]]["verdict"] == "run"
 
 
 def test_an_old_checked_row_with_a_ladder_reason_reads(client, tmp_path):

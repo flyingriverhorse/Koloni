@@ -41,7 +41,7 @@ from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_full_auto_judge_classes import FORCE, measured  # noqa: F401  (a fixture)
-from tests.test_judge_scenarios import begin, judging, verdict_line  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
     bare,

@@ -3,7 +3,6 @@ scripted judge (`judging`), a chat begun at a level with the user's rules and pr
 (`begin`), a card turned down (`carded`). (K-yargıç's check of the user's words, whose scenarios
 this file held, is gone in 0.2.0: Full auto's judge's are in tests/test_full_auto_judge*.py.)"""
 
-import json
 import re
 from pathlib import Path
 
@@ -14,16 +13,12 @@ from app.main import create_app
 from tests.fakes import ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import not_the_users, text
+from tests.test_chat_flow import not_the_users
 from tests.test_spawn import spawn  # noqa: F401  (others take it from here)
 from tests.test_team import ADDRESS, SECRET
 
 RULE = "You may delete build/ and dist/."
 APP = Path(__file__).resolve().parents[1] / "app"
-
-
-def verdict_line(verdict, quote="", why="It names build/."):
-    return text(json.dumps({"verdict": verdict, "quote": quote, "why": why}), i=30, o=10)
 
 
 @pytest.fixture

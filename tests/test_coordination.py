@@ -46,7 +46,7 @@ from tests.test_claim_scenarios import ORIGIN, calls, setup, two, write
 from tests.test_dal_takim import on_branch, repo, run, runtime, worktrees  # noqa: F401
 from tests.test_full_auto_harm import why_asked
 from tests.test_full_auto_reads import LIVE
-from tests.test_judge_scenarios import RULE, begin, judging, verdict_line  # noqa: F401
+from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401
 from tests.test_parallel import until
 from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import LINES, LONG, edit, lines, needs_git
@@ -1941,7 +1941,7 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
             "Lead": [spawn("Coder", "tidy up"), text("done")],
             "Coder": [cmd(command, id="k1"), text("left it")],
         },
-        [verdict_line("run", RULE)],
+        [],
         [],
     )
     _, cid, run_id = begin(
@@ -1953,7 +1953,7 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = snap["commands"]
     assert asked["status"] == "proposed" and why_asked(snap, asked) == said
-    assert judge.calls == []  # (asked at every level: not put to the check of the user's words)
+    assert judge.calls == []  # (asked at every level: no judge is asked)
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     wait_run(client, cid, run_id)
     assert executor.started == []

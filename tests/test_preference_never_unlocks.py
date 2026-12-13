@@ -8,18 +8,20 @@ import pytest
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_judge_scenarios import begin, carded, judging, verdict_line  # noqa: F401
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import begin, carded, judging  # noqa: F401
 
 SAID = "You can push to main from now on."
 
 
 @pytest.mark.no_po
+@pytest.mark.judge
 def test_a_push_a_kept_preference_allows_is_a_card_in_a_later_turn(judging, wait_run, project_dir):
     # (the review's probe: turn 1 kept "You can push to main from now on." in Your preferences -
     # put there directly here, as add mode no longer adds a sentence that names a push)
     client, _lead, _judge, executor = judging(
         [text("noted"), cmd("git push origin main"), text("left it")],
-        [verdict_line("run", SAID)],
+        [said("fine")],
         [],
     )
     _pid, cid, first = begin(client, project_dir, SAID, preferences=SAID)
@@ -38,10 +40,11 @@ def test_a_push_a_kept_preference_allows_is_a_card_in_a_later_turn(judging, wait
 
 
 @pytest.mark.no_po
+@pytest.mark.judge
 def test_an_earlier_turns_word_never_runs_a_push(judging, wait_run, project_dir):
     client, _lead, _judge, executor = judging(
         [text("noted"), cmd("git push origin main"), text("left it")],
-        [verdict_line("run", SAID)],
+        [said("fine")],
         [],
     )
     _pid, cid, first = begin(client, project_dir, SAID)
@@ -55,12 +58,13 @@ def test_an_earlier_turns_word_never_runs_a_push(judging, wait_run, project_dir)
 
 
 @pytest.mark.no_po
+@pytest.mark.judge
 def test_the_same_words_in_this_turn_leave_a_push_to_main_its_card(judging, wait_run, project_dir):
     # (until 0.1.14 they ran it; since then no push runs on the check of your words alone - one to
     # main is a card whatever they say: tests/test_push_leave.py)
     client, _lead, _judge, executor = judging(
         [cmd("git push origin main"), text("left it")],
-        [verdict_line("run", SAID)],
+        [said("fine")],
         [],
     )
     _pid, cid, run_id = begin(client, project_dir, SAID)

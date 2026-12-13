@@ -16,7 +16,6 @@ from tests.test_judge_scenarios import (  # noqa: F401
     begin,
     carded,
     judging,
-    verdict_line,
 )
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
@@ -47,7 +46,7 @@ def planned(client, cid, words):
     return run_id
 
 
-# --- "Check what I said first": a pull request or a merge on the user's sentence ------------------
+# --- a pull request or a merge a sentence of the user's names: its card, in a plan's work too -----
 
 
 @pytest.mark.judge
@@ -64,7 +63,7 @@ def test_an_earlier_messages_sentence_is_no_word_for_a_plans_work(
     plan = f"PLAN: 1. add a CSV export. 2. {sentence if plan_repeats else 'say done.'}"
     client, _lead, _judge, executor = judging(
         [text("noted"), text(plan), cmd(line), text("done")],
-        [verdict_line("run", sentence, why="It asks for it.")],
+        [said("fine")],
         [Script([])],
     )
     _pid, cid, first = begin(client, project_dir, sentence)
