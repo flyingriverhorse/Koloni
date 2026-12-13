@@ -289,7 +289,8 @@ OWN_TESTS = (
 # decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
-    "call it done."
+    "call it done. It may run commands that only read (git diff, git log) and the approved tests: "
+    "name the branch the work is on in its task."
 )
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.

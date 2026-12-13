@@ -2177,7 +2177,8 @@ class SpawnMixin:
                 for _r, _t, one in self._rows(session, ctx.cid)
             )
             caps = self._caps(ctx)
-            tools = self._read_only(call_id, effective_tools(role.tools, caps), caps)
+            held = self._runs_held(role, model, provider)  # (a built-in Reviewer: `_review_runs`)
+            tools = self._read_only(call_id, effective_tools(role.tools, caps), caps, held)
             self._held_to_read(call_id, model, provider)
             # PAID_SWITCH: KOLONİ's move of it onto a provider paid per token (not a pick, not
             # the user's Run there). The user's word on that provider in this turn stands.
@@ -2238,7 +2239,7 @@ class SpawnMixin:
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
-        self._mark_read_only(call_id, child.agent_id)
+        self._mark_read_only(call_id, child.agent_id, held)
         if lead:  # (its own agents are capped by what its opener may hand on)
             self._leads[child.agent_id] = tuple(self._caps(ctx))
 
@@ -2246,11 +2247,11 @@ class SpawnMixin:
         # about at every permission level and for every role, unless nothing ever is. The
         # user's own Run there was the yes to this very agent, and their model in the recipe the
         # yes to that model (`users`).
-        # (KOLONİ's Reviewer changes nothing: its run_command runs only reads and the approved
+        # (A Reviewer changes nothing: its run_command runs only reads and the approved
         # tests, `_review_runs`.)
-        other = _asked_about(approval, mode, () if call_id in self._read_only_calls else tools) or (
-            chosen and not users and approval != "never"
-        )
+        other = _asked_about(
+            approval, mode, () if child.agent_id in self._review_commands else tools
+        ) or (chosen and not users and approval != "never")
         asks = bool(third) or not yes and (other or said is None and approval != "never")
         if asks and said is None:
             # (Its word is kept for the turn - a no only where nothing else asked the card: a
@@ -2775,10 +2776,8 @@ class SpawnMixin:
                     and not another_account(
                         provider, session.get_one(Provider, entry.provider_id), failure
                     )
-                    # (KOLONİ's own Reviewer: never onto a CLI KOLONİ cannot hold to reading)
-                    and not self._unheld_for(
-                        agent.tool_call_id, session.get_one(Provider, entry.provider_id)
-                    )
+                    # (A Reviewer: never onto a CLI KOLONİ cannot hold to reading)
+                    and not self._unheld_for(agent.id, session.get_one(Provider, entry.provider_id))
                 ),
                 None,
             )

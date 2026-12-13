@@ -967,7 +967,7 @@ def test_the_reviewer_runs_a_read_and_the_approved_tests_and_nothing_else_never_
         "succeeded",
     ], said
     for line, _i in runs[1:4]:  # (each refusal said to it, the approved line named)
-        assert "is not available: KOLONİ's Reviewer runs only" in said[line][1], said[line]
+        assert "is not available: a Reviewer runs only" in said[line][1], said[line]
         assert f'"{TESTS}" in .' in said[line][1], said[line]
     assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")], snap[
         "commands"
@@ -1027,7 +1027,7 @@ def test_the_reviewers_approved_tests_are_the_users_and_approved_ci(client, proj
     assert "npm ci" not in refused  # (not plain: it would be refused again)
     assert runs("pytest -q", "api").startswith("pytest -q is not available")
     # (a read `CommandRunner.run` asks at every level - in a standing or a secret folder: refused)
-    asked = "is not available: KOLONİ's Reviewer is never asked about (it names"
+    asked = "is not available: a Reviewer is never asked about (it names"
     assert runs("cat rules.md", ".koloni").startswith(f"cat rules.md {asked} .koloni")
     assert runs("ls", ".ssh").startswith(f"ls {asked} a secret file")
     with client.app.state.session_factory() as session:  # (a workflow changed: no CI line)
