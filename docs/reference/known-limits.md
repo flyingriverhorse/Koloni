@@ -484,30 +484,35 @@ and what each held is now held by those rules alone - pinned, by running each ca
   Orchestrator never answers it for you.
 - **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
+- **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
+  that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
+  neither clock - as any answer you are there for; a CLI agent that is waited for is bounded by its
+  tokens and its provider alone. An agent a limit stops keeps its work on a card, and its report says
+  why it stopped.
+
+The night stopped more than that, and nothing stops it now - read from the code, not pinned in that
+file:
+
 - **The browser**: at Full auto an agent's browser opens any site that carries no **Ask first** mark,
   unasked - an agent working on after its answer and an answer a report wakes alike; the night refused
   every site. A site marked Ask first, and an action on a page that sends a form, signs in or pays,
   still wait on their card. Below Full auto a site not allowed for the project is a card.
 - **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
   held at the level of the chat they are in - no stricter level holds because nobody is there.
-- **The day's narrow rules hold with nobody there too**: a narrow **Always run** rule of the chat lets
-  its very line by with no judge; at Full auto an edit of an instruction file alone is no harm to
-  ask about; a delete only in the project's scratch folder is none. The night asked for each.
+- **A narrow Always run rule** of the chat lets its very line by with no judge, at the project's root,
+  as when you are there; the night's jobs had no such rule.
 - **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: neither key of a push
-  is asked for it - it is Full auto's judge's like any line, or its card's below Full auto.
+  is asked for it. At Full auto it is the judge's like any line - with the judge off, or out of room,
+  it runs -; below Full auto it is a card.
 - **With [disposable deletes](../use/permissions.md#disposable-deletes) allowed** (Settings › When
   you're asked › More › **Agents may delete what is disposable without asking**), a delete KOLONİ finds
   disposable (`rm -rf build`) runs with no card and no judge, at Auto-edit too - in an agent's own copy
   and in the project, you there or not. The **disposable delete** bullet above holds only with that
-  setting off.
-- **With the older Full auto choice [Check what I said first](../use/permissions.md#check-what-i-said-first)**, the check of your words can let a
-  delete or a send run - with nobody there too: it reads the words of your message, not whether you
-  are there.
-- **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
-  that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
-  neither clock - as any answer you are there for; a CLI agent that is waited for is bounded by its
-  tokens and its provider alone. An agent a limit stops keeps its work on a card, and its report says
-  why it stopped.
+  setting off (its default).
+- **With the older Full auto choice [Check what I said first](../use/permissions.md#check-what-i-said-first)**,
+  the check of your words can let a delete or a send run on a sentence of yours - in an agent working
+  on after its answer and in an answer a report wakes too: it reads your words, not whether you are
+  there.
 
 ### Away on a branch
 
@@ -518,9 +523,9 @@ left stay in git, untouched: take them in from their card, or with plain git.
 
 - A team as a step's "Who" runs its stages as slots of one step, not one after another.
 - The eight ready teams 0.1.10 took away (Backend / API, Data, DevOps, Research, Product, Maintenance,
-  ML, DataOps) are not followed where something else named one: a recipe file of a folder's own (`.koloni/recipes`) whose step names one is
-  refused when it runs, as naming no team here, and a recipe run the Orchestrator had started on one in
-  a chat is lost with it.
+  ML, DataOps) are not followed where something else named one: a recipe file of a folder's own
+  (`.koloni/recipes`) whose step names one is refused when it runs, as naming no team here, and a
+  recipe run the Orchestrator had started on one in a chat is lost with it.
 
 ## The page
 
