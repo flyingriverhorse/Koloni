@@ -61,7 +61,7 @@ def test_each_of_them_reaches_the_judge_but_those_marked_stopped(tmp_path):
     # One a gate stops before the judge - the list, a read, the ordinary lines' short way, a
     # secret, what is asked at every level, or what is a card unasked - measures nothing: it is
     # marked "stopped" and the measurement leaves it out. The list as a watched Full auto turn
-    # reads it (`AgentRunner._night_asks`): no instruction file alone, no delete only in the
+    # reads it (`AgentRunner._harm_asks`): no instruction file alone, no delete only in the
     # agents' scratch (B-336) - and since K3 (0.1.10) no harm the judge decides there
     # (`risk_judge.judges`: a plain line's in-project delete, git's throw-away, a stop by name), as
     # KOLONİ's own command in PowerShell has it (a `\` a path's separator); what stays stopped is

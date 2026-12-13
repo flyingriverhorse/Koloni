@@ -12,8 +12,7 @@ What is here, by module (what other code takes from them is importable from `app
   from them; each method there takes `self: "AgentRunner"`):
   - `browser_mixin`: the agent's own browser and view_image.
   - `claims_mixin`: who holds which file, and the release of claims.
-  - `aside_mixin`: a finished agent's copy kept for the user; `away_mixin`: why a command
-    waits for git's sake or its harm (what is left of ☾ Away's, for two files that read it).
+  - `aside_mixin`: a finished agent's copy kept for the user.
   - `skills_mixin`: skills, and the waiting yes on a skill, an outside folder or a role.
   - `questions_mixin`: questions for the user, the Orchestrator answering for them, words at work.
   - `tiers_mixin`: providers, tiers and tokens; why a model failed, one tier up.
@@ -83,7 +82,6 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.away_mixin import AwayMixin
 from app.agent.before_mixin import BeforeMixin
 from app.agent.browser_mixin import BrowserMixin
 from app.agent.candidates_mixin import CANDIDATE_KEPT as CANDIDATE_KEPT
@@ -1045,7 +1043,6 @@ class AgentRunner(
     QuestionsMixin,
     SkillsMixin,
     AsideMixin,
-    AwayMixin,
     ClaimsMixin,
     BrowserMixin,
     JudgeMixin,
@@ -1363,11 +1360,6 @@ class AgentRunner(
         # and whether to start it): no second card for the same answer.
         self._mcp_asking: dict[str, dict[str, asyncio.Lock]] = {}
         self._mcp_said: dict[str, dict[str, tuple[dict, bool]]] = {}
-        # shortcut: ☾ Away's, filled by nothing since 0.1.14 - `living_mixin` still clears them;
-        # take them out with its next change.
-        self._away_jobs: dict[str, str] = {}
-        self._lead_asked: dict[str, int] = {}
-        self._away_cut: dict[str, str] = {}
         # The turns on a task's words (`Run.task_id`) - its chat's in all but two things: it ends
         # where nothing moves (`_arm_todo_deadline`), and it waits for its checks before its end
         # (`_answer_waits`).

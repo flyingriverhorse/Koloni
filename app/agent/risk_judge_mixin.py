@@ -547,7 +547,7 @@ def _named_in(root: Path, push: dict) -> str:
     """Why a push both keys let go is its card after all, "" for none: the git tool's last look
     (`_looked_again`) of the very commit pinned - a secret by its name in what it brings in, by
     what the remote itself holds, or that look not read. A delete sends no commit."""
-    from app.agent.git_tool_mixin import _looked_again  # (it imports this module, by away_mixin)
+    from app.agent.git_tool_mixin import _looked_again  # (a cycle: by `app.agent`)
 
     if push.get("delete"):
         return ""
