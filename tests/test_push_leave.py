@@ -1269,8 +1269,8 @@ def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
     assert fact() == push_ask.TESTS_NOT_RUN
     row = {"kind": "tests", "state": "passed", "command": "pytest -q", "counts": None, "own": True}
     look = (proof.Before("a" * 40, {}, True), seen)
-    runner._proofs["r1"] = Proof(seen=seen, answered=("red", [row], "HOLD", 1, 0, look))
-    ran = {"verdict": "red", "rows": [row], "held": True, "gone": 1, "loosened": 0}
+    runner._proofs["r1"] = Proof(seen=seen, answered=("red", [row], 1, 0, look))
+    ran = {"verdict": "red", "rows": [row], "gone": 1, "loosened": 0}
     ran |= {"head": "a" * 40, "dirty": True}
     assert fact() == push_ask.tests_fact(ran, "c" * 40, False)
     later[0] = seen + timedelta(seconds=1)
@@ -1280,8 +1280,8 @@ def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
         != push_ask.tests_fact(ran, "c" * 40, False)
     )
     later[0] = seen - timedelta(seconds=1)
-    runner._proofs["r1"].answered = ("green", [row], None, 0, 0, None)  # (no look: unknown)
-    ran = {"verdict": "green", "rows": [row], "held": False, "gone": 0, "loosened": 0}
+    runner._proofs["r1"].answered = ("green", [row], 0, 0, None)  # (no look: unknown)
+    ran = {"verdict": "green", "rows": [row], "gone": 0, "loosened": 0}
     assert fact() == push_ask.tests_fact({**ran, "head": None, "dirty": None}, "c" * 40, False)
 
 

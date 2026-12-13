@@ -7,17 +7,20 @@ end check as before."""
 
 import pytest
 
+from app.agent.review_mixin import REVIEWERS, ReviewMixin
 from app.checked import checks_now
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_proof_end_scenarios import PASS, begin, checked, failing, proof_calls, texts, told
+from tests.test_proof_review_scenarios import BIG, MERGE, hold
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import RUNS, edit, own_test
 from tests.test_take_in_tool import SPAWN, again, model_of, result_of, run, take
 
 GREEN = [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("Done.")]
+SHELL = "import subprocess\n\n\ndef go(x):\n    subprocess.run(x, shell=True)\n"
 
 
 def checks(id="k"):
@@ -198,3 +201,140 @@ def test_run_checks_scope_is_the_files_of_the_work_that_went_in_not_the_whole_ol
         scope = runner._checked_scope(session, later)
         paths = {one.path for one in proofs.changes(session, later, head.id, (), scope)}
     assert paths == {"lines.txt", "test_lines.py"}, paths
+
+
+# --- S4: run_checks measures; a review is an agent the Orchestrator opens --------------------
+
+LOOK = ReviewMixin._proof_review  # (the real look: `_no_review` puts a stand-in in this module)
+
+
+def reviewers(snap):
+    return sorted(a["role_name"] for a in snap["agents"] if a["role_name"] in REVIEWERS)
+
+
+@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
+@pytest.mark.parametrize("plain", [True, False], ids=["plain answer", "holdout"])
+def test_run_checks_runs_no_reviewer(plain, make_client, wait_run, project_dir, monkeypatch):
+    """A big change under Test and review: run_checks runs the tests and opens no Reviewer - green
+    means the tests and the checks passed. A holdout's end gate (a recipe's, a plan's turn) still
+    has its Reviewer look after it, and sends its hold back, exactly as before."""
+    from app.agent import AgentRunner
+
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    if not plain:
+        monkeypatch.setattr(AgentRunner, "_takes_in", lambda self, run_id: False)
+    lead = [write("a.py", BIG), asked(), text("done")]
+    fixed = [write("a.py", BIG + "y = 1\n", "w2"), text("fixed")]
+    client, _model = make_client(
+        {
+            "Lead": lead + ([] if plain else fixed),
+            "Reviewer": [hold("a.py names nothing")],
+            "Reviewer 2": [MERGE],
+        },
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    assert said.startswith("CHECKS: green\n") and "Review" not in said, said
+    if plain:  # (no look of KOLONİ's at all: the Orchestrator was told to open one where it fits)
+        assert reviewers(snap) == [] and not [r for r in checked(snap) if r["kind"] == "review"]
+        return
+    assert reviewers(snap) == ["Reviewer", "Reviewer"], reviewers(snap)
+    rows = texts(snap)
+    assert any("Sent back to fix" in one and "1 blocking finding" in one for one in rows), rows
+    assert any(one.endswith("MERGE, no findings after 1 round") for one in rows), rows
+
+
+@pytest.mark.no_po
+def test_run_checks_after_the_ends_hold_reads_its_tests_alone(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """A holdout: the end gate's Reviewer holds and sends the work back; the Orchestrator calls
+    run_checks before it fixes - green on its tests, the end's hold no row of that answer. The end
+    then looks again for itself."""
+    from app.agent import AgentRunner
+
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(AgentRunner, "_takes_in", lambda self, run_id: False)
+    lead = [write("a.py", BIG), text("done"), asked()]
+    lead += [write("a.py", BIG + "y = 1\n", "w2"), text("fixed")]
+    client, _model = make_client(
+        {"Lead": lead, "Reviewer": [hold("a.py names nothing")], "Reviewer 2": [MERGE]},
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    assert said.startswith("CHECKS: green\n") and "names nothing" not in said, said
+    assert reviewers(snap) == ["Reviewer", "Reviewer"], reviewers(snap)
+    assert any(one.endswith("MERGE, no findings after 1 round") for one in texts(snap))
+
+
+@pytest.mark.parametrize(("after", "told"), [("check", True), ("tests", False)])
+def test_the_review_sentence_is_told_under_test_and_review(
+    after, told, make_client, wait_run, project_dir
+):
+    """Test and review in a plain chat: the tests, the kinds, and one sentence to the
+    Orchestrator that a big or security-touching change is read by a Reviewer it opens."""
+    from app.agent.words import CHECKS_YOURS, REVIEW_YOURS
+
+    client, model = make_client([text("nothing to change")])
+    cid, run_id = begin(client, project_dir, check_command="python check.py", after_change=after)
+    wait_run(client, cid, run_id)
+    lead = str(model.calls[0][0]["content"])
+    assert CHECKS_YOURS in lead and (REVIEW_YOURS in lead) == told
+
+
+@pytest.mark.no_po
+def test_push_green_needs_no_review(make_client, wait_run, project_dir, monkeypatch):
+    """A big change that touches security, under Test and review: run_checks is green with no
+    Reviewer, and the push's tests fact - all a "when the tests pass" is read from - is that green
+    pass with no Reviewer's word in it. A sentence that asks for a review ("push it if nothing is
+    wrong") is the push question's own reading: a condition KOLONİ cannot check - its card."""
+    from types import SimpleNamespace
+
+    from app.judge import push_ask
+    from tests.test_push_ask import PUSH, answer, now
+
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    facts: list[str] = []
+    holder: list = []
+
+    async def push_fact(_on_delta):  # (what a push now would be told, read while the turn lives)
+        runner = holder[0].app.state.runner
+        (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
+        with runner._factory() as session:
+            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+        return text("done")
+
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", BIG), write("tool.py", SHELL, "w2"), asked(), push_fact],
+            "Reviewer": [hold("tool.py runs a shell with what it is given")],
+            "Security reviewer": [hold("tool.py runs a shell with what it is given")],
+        },
+        executor=ScriptedExecutor([PASS] * 2),
+    )
+    holder.append(client)
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert reviewers(snap) == []
+    (fact,) = facts
+    assert "- its verdict, as the Checked section shows it: green" in fact, fact
+    assert "Reviewer" not in fact, fact
+    leave, _why = push_ask.says(
+        answer(quote="Push it when the tests pass.", condition="tests"),
+        {**PUSH, "tests": fact},
+        now("Push it when the tests pass."),
+        set(),
+    )
+    assert leave is not None and leave.condition == "tests" and leave.tests == fact
+    wrong = "Push it if nothing is wrong."
+    assert push_ask.says(answer(quote=wrong, condition="other"), PUSH, now(wrong), set()) == (
+        None,
+        push_ask.OTHER_CONDITION,
+    )
