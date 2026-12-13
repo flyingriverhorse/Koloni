@@ -111,7 +111,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   const warnings = [
     /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level/,
     /the tests the sub-agent wrote or changed run in its working copy - only those/,
-    /a search with it uses your plan/,
+    /A search or a page read through a CLI is one request on your plan each/,
     /a CLI that reports no tokens is not limited by this/,
     // tek-ev: what every chat's sub-agents and discussions spend
     /Agents on a CLI that work at the same time spend your subscription at the same time/,

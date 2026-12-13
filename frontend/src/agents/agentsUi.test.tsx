@@ -184,7 +184,7 @@ test('editing a role is the same form, filled, opened at the section its Edit na
   await userEvent.click(within(panel).getByRole('button', { name: 'Save' }))
   expect(h.onSave).toHaveBeenCalledWith(
     'r1',
-    expect.objectContaining({ tools: ['read_file', 'write_file', 'web_search', 'http_request'] }),
+    expect.objectContaining({ tools: ['read_file', 'write_file', 'web_search', 'http_request', 'read_page'] }),
   )
 })
 
