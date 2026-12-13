@@ -323,9 +323,7 @@ BIG2 = "".join(f"y{i} = {i}\n" for i in range(90))
 
 
 @pytest.mark.no_po
-@pytest.mark.usefixtures(
-    "orchestrator_runs_row"
-)  # (T2 deletes it: R5 - KOLONİ's reviewer at the end)
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R5 - KOLONİ's reviewer)
 def test_a_big_fix_through_bugfix_gets_one_kolonis_reviewer_and_goes_in(make_client, project_dir):
     from tests.test_proof_review_scenarios import MERGE, reviewers
     from tests.test_recipe_review_once_scenarios import ended
@@ -568,9 +566,7 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
 
 
 @pytest.mark.no_po
-@pytest.mark.usefixtures(
-    "orchestrator_runs_row"
-)  # (T2 deletes it: R5 - KOLONİ's reviewer at the end)
+@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R5 - KOLONİ's reviewer)
 def test_a_big_feature_still_gets_one_kolonis_reviewer(make_client, project_dir):
     # (The UI designer is none of KOLONİ's reviewers: its look keeps KOLONİ's from no change.)
     from tests.test_proof_review_scenarios import MERGE, reviewers
