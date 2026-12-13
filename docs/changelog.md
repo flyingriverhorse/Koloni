@@ -62,6 +62,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: the row of a push that went at Full auto on [two keys](use/permissions.md#two-keys-for-a-push) said "Not run · your rule: “Push it.” (your message)" under it. It now says what happened: "Ran on your word: “Push it.” (your message)".
 - **Chat**: an old turn whose command a line of yours let run or refused before 0.2.0, never OK'd, no longer comes with a long chat's first page as a turn that waits for you: nothing is left there to OK.
 - **Agents**: the facts on waiting work said "own tests: it changed no file named like a test" for work that changed `tests/integration-check.cjs`, while the same answer's Checked said "New tests: tests/integration-check.cjs". One rule now says what a test file is - by its name or its folder (`tests/`, `test/`, `__tests__/`, `e2e/`): such a file is the work's own test, run where its part's test command can be narrowed to it, else said "KOLONİ did not run its changed tests (…)" - which `take_in` wants the Orchestrator's reason for, as for any test it did not run. With none, the facts say "it changed no test file".
+- **Chat**: the turn's git line said "Coder said branch koloni/coder-27c82d: said, not seen in git." for a branch `take_in` had merged and removed in that very answer; it now says "seen: merged (<commit>)". And "A worktree was opened at …/.koloni/worktrees/… Not reported." is no longer said of the worktree KOLONİ opened for an agent itself ([docs](use/source-control.md)).
 
 ### Security
 

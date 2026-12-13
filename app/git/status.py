@@ -998,6 +998,7 @@ def turn_note(
     cli: str | None,
     said: list[tuple[str, dict]],
     own: Iterable[str] = (),
+    koloni: tuple[Iterable[str], dict[str, str | None]] = ((), {}),
 ) -> str | None:
     """What a turn did to the project's git, for the chat: its branch switched, a worktree
     opened - each "not reported" where no agent said so with report_git - and what an agent
@@ -1005,9 +1006,12 @@ def turn_note(
     `where` at the turn's start and end; `cli`: the one CLI agent of the turn, named as the
     doer; None where there were none or several ("during this turn"). `said`: (agent, what
     it reported). `own`: the branch KOLONİ's own `git` tool last switched the project to on an
-    agent's call - the call is the report. None where there is nothing to say. Lines of text,
-    never run anywhere."""
+    agent's call - the call is the report. `koloni` (G21, G22): what KOLONİ did itself this turn -
+    its agents' worktrees (no line: KOLONİ opened them) and the branches it merged, each with its
+    commit (a reported branch merged and removed is "seen: merged", never "not seen"). None
+    where there is nothing to say. Lines of text, never run anywhere."""
     lines = []
+    trees = {core.folder_key(one, project) for one in koloni[0]}
     told_branches = {one.get("branch") for _who, one in said} | set(own)
     told_folders = {
         core.folder_key(one["worktree"], project) for _who, one in said if one.get("worktree")
@@ -1023,7 +1027,7 @@ def turn_note(
         lines.append(line if after["branch"] in told_branches else f"{line} Not reported.")
     had = {core.folder_key(one["path"], project) for one in before["worktrees"]}
     for one in after["worktrees"]:
-        if (key := core.folder_key(one["path"], project)) in had:
+        if (key := core.folder_key(one["path"], project)) in had | trees:
             continue
         on = f" on branch {one['branch']}" if one["branch"] else ""
         line = (
@@ -1032,34 +1036,50 @@ def turn_note(
             else f"A worktree was opened at {one['path']}{on}"
         ) + " during this turn."
         lines.append(line if key in told_folders else f"{line} Not reported.")
-    folders = {core.folder_key(one["path"], project) for one in after["worktrees"]}
+    folders = trees | {core.folder_key(one["path"], project) for one in after["worktrees"]}
     for who, one in said:
-        # (Commits are looked for on the project's own branch only: made in another worktree
-        # or on another branch, its HEAD does not show them.)
-        here = not one.get("worktree") and one.get("branch") in (None, after["branch"])
-        missing = [
-            *(
-                [f"branch {one['branch']}"]
-                if one.get("branch") and one["branch"] not in after["names"]
-                else []
-            ),
-            *(
-                [f"a worktree at {one['worktree']}"]
-                if one.get("worktree") and core.folder_key(one["worktree"], project) not in folders
-                else []
-            ),
-            *(
-                [f"{one['commits']} commits"]
-                if one.get("commits")
-                and here
-                and after["head"] == before["head"]
-                and after["branch"] == before["branch"]
-                else []
-            ),
-        ]
-        if missing:
-            lines.append(f"{who} said {', '.join(missing)}: said, not seen in git.")
+        lines += core._said_lines(who, one, before, after, project, folders, koloni[1])
     return "\n".join(lines) or None
+
+
+def _said_lines(
+    who: str,
+    one: dict,
+    before: dict,
+    after: dict,
+    project: Path,
+    folders: set[str],
+    merged: dict[str, str | None],
+) -> list[str]:
+    """`turn_note`'s lines of what one agent reported: what git does not show ("said, not seen in
+    git"), and its branch KOLONİ merged this turn ("seen: merged") - its worktree, KOLONİ's own,
+    went with it (`folders` holds KOLONİ's)."""
+    # (Commits are looked for on the project's own branch only: made in another worktree
+    # or on another branch, its HEAD does not show them.)
+    here = not one.get("worktree") and one.get("branch") in (None, after["branch"])
+    branch = one.get("branch")
+    gone = bool(branch) and branch not in after["names"]
+    missing = [
+        *([f"branch {branch}"] if gone and branch not in merged else []),
+        *(
+            [f"a worktree at {one['worktree']}"]
+            if one.get("worktree") and core.folder_key(one["worktree"], project) not in folders
+            else []
+        ),
+        *(
+            [f"{one['commits']} commits"]
+            if one.get("commits")
+            and here
+            and after["head"] == before["head"]
+            and after["branch"] == before["branch"]
+            else []
+        ),
+    ]
+    lines = [f"{who} said {', '.join(missing)}: said, not seen in git."] if missing else []
+    if gone and branch in merged:
+        sha = merged[branch]
+        lines.append(f"{who} said branch {branch}: seen: merged{f' ({sha[:12]})' if sha else ''}.")
+    return lines
 
 
 # How much of each field of report_git is kept and shown: the agent's own words.

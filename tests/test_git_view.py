@@ -209,6 +209,26 @@ def test_a_new_worktree_is_said_and_what_was_said_but_not_seen(tmp_path):
     assert git.turn_note(tmp_path, BEFORE, BEFORE, "Codex", []) is None
 
 
+def test_what_koloni_did_itself_is_neither_unreported_nor_unseen(tmp_path):
+    # G21, G22 (seen live): a Coder reported its branch; take_in merged it and removed it - the
+    # git line said "said, not seen in git". And the worktree KOLONİ opened for an agent was
+    # "Not reported". KOLONİ's own acts are on its record: said as what they are.
+    tree = str(tmp_path / ".koloni" / "worktrees" / "abc" / "coder" / "tree")
+    branch = "koloni/coder-27c82d"
+    opened = {**BEFORE, "worktrees": [*BEFORE["worktrees"], {"path": tree, "branch": branch}]}
+    said = [("Coder", {"branch": branch, "worktree": tree, "why": "my work"})]
+    gone = {**BEFORE}  # (merged: the branch and its worktree are gone at the answer's end)
+    assert git.turn_note(tmp_path, BEFORE, opened, None, [], (), ([tree], {})) is None
+    assert git.turn_note(tmp_path, BEFORE, gone, None, said, (), ([tree], {branch: "0" * 40})) == (
+        f"Coder said branch {branch}: seen: merged ({'0' * 12})."
+    )
+    # (What a model's own command did is still said: a worktree of no agent of KOLONİ's.)
+    assert git.turn_note(tmp_path, BEFORE, opened, None, []).endswith("Not reported.")
+    assert git.turn_note(tmp_path, BEFORE, gone, None, said) == (
+        f"Coder said branch {branch}, a worktree at {tree}: said, not seen in git."
+    )
+
+
 def test_the_git_section_of_a_clis_instructions():
     said = git_prompt("main", in_copy=True, reports=True)
     assert "on branch “main”" in said or 'on branch "main"' in said

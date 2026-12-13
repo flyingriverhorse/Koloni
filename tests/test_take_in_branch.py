@@ -120,6 +120,34 @@ def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
     assert line(project_dir) == "TWO-agent" and branches(project_dir) == ""
 
 
+def test_the_git_line_knows_the_worktree_koloni_opened(make_client, wait_run, project_dir):
+    # G22: the turn's git line reads the worktree KOLONİ opened for the Coder off its record (as
+    # git lists it) - no "A worktree was opened ... Not reported." of KOLONİ's own.
+    import os
+
+    from app import git as core
+
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    trees, merged = client.app.state.runner._koloni_git(snap["runs"][0]["id"])
+    seen = core.where(project_dir)
+    before = {**seen, "worktrees": seen["worktrees"][:1]}
+    listed = {core.folder_key(one["path"], project_dir) for one in seen["worktrees"][1:]}
+    ours = {core.folder_key(one, project_dir) for one in [*trees, *map(os.path.realpath, trees)]}
+    assert listed and listed <= ours and merged == {}, (listed, ours)
+    assert "Not reported" in (core.turn_note(project_dir, before, seen, None, []) or "")
+    koloni = ([*trees, *map(os.path.realpath, trees)], merged)
+    assert core.turn_note(project_dir, before, seen, None, [], (), koloni) is None
+
+
+def test_the_git_line_knows_the_branch_take_in_merged(make_client, wait_run, project_dir):
+    # G21: a branch take_in merged (and removed) is on the record with its commit.
+    client, _cid, snap = finished(
+        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
+    )
+    _trees, merged = client.app.state.runner._koloni_git(snap["runs"][0]["id"])
+    assert merged == {"koloni/two": git(project_dir, "rev-parse", "HEAD")}, merged
+
+
 def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
     # (no Undo turn since 0.1.14: what takes the merge out is git's revert of its commit, which
     # the git tool's revert does - the model is told which commit)
