@@ -42,8 +42,10 @@ messages.
   the agent is told to ask for the page with a web request then. Claude Code, Codex and
   GitHub Copilot CLI read pages, Copilot last (measured 13 Dec 2026, `fusion`: its `web_fetch` alone,
   allowed for the address's site; a redirect to another site is refused, and its model then answers from
-  memory - such a read never counts, as its stream shows the fetch failed). Its read is given its prompt as
-  its session is (not on its command line, as measured), and is not yet run live that way. Copilot never
+  memory - such a read never counts, as its stream shows the fetch failed). Its read is given its prompt on
+  stdin, as its session is; that very line was run on 13 Dec 2026: it read docs.python.org and example.com,
+  an address with a port (`httpbin.org:443`) too, and an address that redirects to another site did not
+  count, so KOLONİ fetched it itself. Copilot never
   searches: asked for its `web_search`, it said there is no such tool and made results up. agy never reads
   a page, as it cannot be held to one tool. Where the address read sits in Codex's stream (`action.url`)
   is taken from the measurement of 13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by
