@@ -714,23 +714,28 @@ by, the command is its card, as above. Another judge is asked only where the fir
 command that confuses or fails the first judge never gets to a second one, and never runs unlooked-at.
 
 **When every judge refused for want of room** - a quota or a rate limit, the likely state late at night -
-the command is **its card**, as with a judge that errors or times out (since 0.1.14; in 0.1.13 it ran as
-with the judge's switch off). The card says why: `KOLONİ's judge: it has no room right now (Codex, Claude
-Code: no room) - this waits for you`, and so does its record (a line the list itself holds and hands to the
-judge - a delete, an instruction file in an agent's copy - keeps the list's own sentence). It is the same rule whether you are there or
-not: an agent that works on after its answer waits on that card, and in an answer a report wakes the card is
-closed at once and the Orchestrator told it waits for you. Nothing of it is kept: once a judge has room
-again, the next such line is asked. The advisor, asked then, tells the agent only that no advisor can be
-asked now - the reason is in the chat.
+the command is done **as with the judge's switch off**, you there or not: one the judge would have looked
+at runs without a card (an agent's own script, a `python -c` or `node -e` one-liner, `npx …`, `curl … | sh`,
+an append to `AGENTS.md`, an install in the project). What asks at every level still asks, the list's own
+cards stay the list's cards (a push, a POST, `.koloni/`, git's hooks, a delete or an install in an agent's
+copy), and Ask and Auto-edit ask as always. Two cards stay that the switch off would not keep: a line the
+judge already called risky in the turn where KOLONİ kept its verdict, and one that reads like orders to a
+model. Each such command's record says `Judge could not be asked ({providers}: no room) - done as with Full
+auto's judge off`; the chat says it once a turn, in one line said anew as more come - `Judge could not be
+asked 14:02-14:09 (Codex, Claude Code: no room): 3 commands ran as with Full auto's judge off.` - and
+**Decided for you** has one row for the turn, the same sentence, with **The 3 commands** to unfold and one
+**OK** for them all. Nothing of it is kept: once a judge has room again, the next such line is asked. Its
+agent is told nothing it is not told with the switch off (and the advisor, asked then, tells it only that no
+advisor can be asked now - the reason is in the chat).
 
 **What this costs.** The judge's requests come out of the same plan or bill as your agents', a full window
 included - the judge spends credits at a full window as the agents do. One genuine refusal skips that
 provider for up to ten minutes, in every chat. An agent can bring about "every judge refused" only by using up
 every judge provider's room - by working, or on purpose; then, until one has room again, the commands only
-the judge would look at wait on their cards. Past the refusal limits a turn's
+the judge would look at run unlooked-at, and the turn lists them once. Past the refusal limits a turn's
 remaining judge-only commands are refused unasked. **Allow** is for the exact line and the file it names as it
 is now - not for what that file loads (a module it imports, rewritten after your Allow, runs with it). A Judge model on a provider your agents do not use, and a second
-Fast-tier model on another provider, keep the judge looking.
+Fast-tier model on another provider, keep the judge looking; or stay below Full auto where a card matters.
 
 **Its card** (Ask me, or one it gave no verdict for) offers **Run once** and
 **Reject**, and, where KOLONİ can keep the line, a box, **Don't ask about this line again here**. Run once runs the line, and the judge does not ask about it again in that
@@ -949,7 +954,7 @@ The same table holds whether you are there or not: work you leave running meets 
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **risky** is its card, and in 0.1.14 so is **fine** ([two keys](#two-keys-for-a-push)); any other model: the list's card | Card |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
-| Anything else | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: its card ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
+| Anything else | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
 `origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)
@@ -1569,9 +1574,10 @@ can only read, search and ask you. It cannot write or run anything, at any level
 Nothing changes when you leave: work you leave running - agents that work on after the answer, and
 the answers their reports wake - is held by the same level, the same command gate and the same judge
 ([Leaving work running](../automation/overnight.md)). Below Full auto an agent stops at the first command
-its level asks about, and its card holds it alone. At Full auto a judge that cannot answer - no room at its
-provider included - gives the card, so work left running waits rather than going on unlooked-at; with the
-judge switched off, Full auto runs whatever the list does not hold, you there or not (the table above).
+its level asks about, and its card holds it alone. At Full auto a judge that gives no verdict - an error,
+a timeout, no judge model - gives the card; where every judge's provider has no room, the command goes as
+with the judge switched off, and the chat says so. With the judge switched off, Full auto runs whatever the
+list does not hold, you there or not (the table above).
 
 KOLONİ's own check of [code style and types](checked.md#documents-config-files-and-scripts) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks
@@ -1588,7 +1594,7 @@ install folder, while the file still holds it - is never run.
 - **Full auto** is for work you are ready to let run. What reaches out of the project, sends, or touches
   secrets and risky files still asks; [Full auto's judge](#full-autos-judge) decides the rest - a delete
   in the project too - and everything it calls fine runs. Where every judge's provider refuses it for want
-  of room, the commands only the judge would look at wait on their cards until one has room again
+  of room, the commands only the judge would look at run unlooked-at until one has room again
   ([which](#full-autos-judge)); a Judge model on a provider your agents do not use keeps it looking. A script that opens `.env` without naming it can still read it, unless
   KOLONİ's own commands run in Docker (the [Project page](project-page.md#commands)) or Copilot's
   sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.

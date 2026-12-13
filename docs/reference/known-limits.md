@@ -278,14 +278,12 @@ messages.
       no answer in time or none it could read, its program changed while it looked - is never kept: a
       Run on its card runs it once, and its card has no box. With no model to ask at all, every command
       it would look at is such a card (it fails closed): pick a Judge model, or turn the judge off.
-    - Where every judge's provider refuses it for want of room - a quota or a rate limit, likely late
-      at night - each command only the judge would look at is its card ("it has no room right now …
-      this waits for you"; a line the list itself holds and hands to the judge - an instruction file in an
-      agent's copy, a delete - keeps the list's own sentence), as with a judge that errors or times out
-      (since 0.1.14; in 0.1.13 such
-      commands ran as with its switch off). An agent can bring that about by using up that room, by
-      working or on purpose: work left running then waits for you rather than going on unlooked-at. A
-      Judge model on a provider your agents do not use keeps the judge looking.
+    - Where every judge's provider refuses it for want of room (since 0.1.13) - a quota or a rate limit,
+      likely late at night - the commands only the judge would look at run as with its switch off -
+      unlooked-at - until one has room again, you there or not. An agent can bring that about by using
+      up that room, by working or on purpose. The turn lists them once (one line in the chat, one row
+      under Decided for you); a Judge model on a provider your agents do not use keeps the judge
+      looking.
     - What a kept program imports in turn is not looked at - not even a file in its folder that shadows
       a standard module (a `json.py` beside `x.py`): a changed import does not make `python x.py`
       another line.
@@ -442,8 +440,8 @@ and what each held is now held by those rules alone - pinned, by running each ca
   The judge reads the line, not what the program it starts will do: one that sends something off
   the machine inside the program's own code (`python -c "…urlopen(…)"`) is the judge's alone, one in
   words the gate reads (`bash -c 'curl -X POST …'`) is still a card. **With the judge on and out of
-  room** (every judge's provider refusing it), each is its card - it fails closed. Below Full auto every
-  such line is a card.
+  room** (every judge's provider refusing it), each runs as with the judge off, and the chat says so.
+  Below Full auto every such line is a card.
 - A card holds only the agent that asked: an agent working on after its answer waits on it. In an answer
   a report wakes, a command's card is closed at once - nobody is there to say yes - and the Orchestrator is told
   "Not run: … waits for the user - nobody is here to say yes to it now, and nothing was sent or changed.
