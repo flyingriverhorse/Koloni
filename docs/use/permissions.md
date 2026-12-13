@@ -1585,7 +1585,8 @@ often writes one). "Open a PR." covers `gh pr create` alone, not the `git push` 
 
 With **Plan first** on, each new message first gets a plan to approve. While it plans, an agent
 can only read, search and ask you. It cannot write or run anything, at any level. The work you
-approve runs at the chat's level; the plan's words are the model's, not yours: a push, a pull
+approve runs at the chat's level. The request you typed is your word in the work, as a message is;
+the plan's words are the model's, not yours - nor is an edit you make to the plan: a push, a pull
 request, a role it names, a preference or a level it states rest on nothing it says
 ([After you approve](plan-first.md#after-you-approve)).
 
