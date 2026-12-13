@@ -29,6 +29,24 @@ plan was not decided": reject it, or ask again.
 If KOLONİ is over its monthly budget, approving asks "Start the work anyway?" with **Go on anyway**
 and **Cancel**.
 
+## After you approve
+
+Your click starts the work, and it runs as a message you write does (0.1.14):
+
+- Each agent the Orchestrator opens works on a git branch of its own (`koloni/coder-3f2a91`), in the
+  background where it may; the Orchestrator's answer can end while it works, and its report wakes a
+  new answer ([Leaving work running](../automation/overnight.md)).
+- An agent's finished work waits on its card. The Orchestrator takes it in with `take_in` - at Full
+  auto on its own judgement, below it only where it reads that you asked for the work to be put
+  in - and runs the project's main check with `run_checks` once the work is together. Or use the
+  card's buttons ([Sub-agents](permissions.md#sub-agents)).
+- Nothing runs by itself at the end of an answer: no end check, no fix rounds, no stronger model
+  taking over (before 0.1.14 the plan's work was checked at its end and failing work sent back in
+  rounds). Say "run the tests" and it does. See [Checked](checked.md).
+- The plan's words are the model's, not yours, even once you approve them: a push, a pull request, a
+  role the plan names or a line it says to keep as a preference rests on nothing it says. A push in
+  the work waits on its card at every level, Full auto too.
+
 ## On the canvas
 
 A plan turn shows a small **Plan** node under your message, on a short dashed line down from it. It

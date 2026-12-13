@@ -2,8 +2,8 @@
 work wakes (`TakeInMixin._takes_in`) - KOLONİ runs nothing by itself; the Orchestrator runs the
 project's main check with run_checks when the work is together, and an answer whose change no
 check ran on says "Not checked". run_checks checks the message's chain: what it wrote and what it
-took in. The holdouts (a recipe, a To-do task, a story, a ☾ Away job, a plan's work) keep their
-end check as before."""
+took in - an approved plan's work's too (`test_plan_take_in`). The holdouts (a recipe, a To-do
+task, a story, a ☾ Away job) keep their end check as before."""
 
 import pytest
 
@@ -92,8 +92,8 @@ def test_a_red_run_checks_sends_nothing_back(make_client, wait_run, project_dir)
 def test_a_turn_that_is_no_plain_answer_still_runs_its_end_check(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    """A holdout - a recipe's, a To-do task's, a story's, a ☾ Away job's or a plan's turn, which
-    `_takes_in` keeps out of a plain answer - runs KOLONİ's end check as before."""
+    """A holdout - a recipe's, a To-do task's, a story's or a ☾ Away job's turn, which `_takes_in`
+    keeps out of a plain answer - runs KOLONİ's end check as before."""
     from app.agent import AgentRunner
 
     monkeypatch.setattr(AgentRunner, "_takes_in", lambda self, run_id: False)
