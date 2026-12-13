@@ -26,7 +26,7 @@ def test_run_checks_of_red_work_taken_in_later_is_red_and_this_turns(
     model.by_agent["Lead"] += [take(id="t2", although="the user wants it in"), checks()]
     model.by_agent["Lead"] += [text("in; a test fails")]
     again(client, cid, "take it in even so and run the tests", wait_run)
-    assert result_of(model, "t2").startswith("TAKEN")
+    assert result_of(model, "t2").startswith("MERGED")
     said = result_of(model, "k")
     assert said.startswith("CHECKS: red"), said
     assert "before" not in said.split("What failed (data):")[0], said

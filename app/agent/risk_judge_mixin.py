@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import judge
+from app import git, judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.judge_room_mixin import JudgeRoomMixin
@@ -36,6 +36,7 @@ from app.judge import no_room, push_ask, push_judge, risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
+from app.memory import one_line
 from app.nights import away
 from app.shell import commands, secret_set
 from app.shell.command_runner import _planted
@@ -607,6 +608,22 @@ class _Seen(NamedTuple):
     earlier: list[str]
 
 
+def _named_in(root: Path, push: dict) -> str:
+    """Why a push both keys let go is its card after all, "" for none: the git tool's last look
+    (`_looked_again`) of the very commit pinned - a secret by its name in what it brings in, by
+    what the remote itself holds, or that look not read. A delete sends no commit."""
+    from app.agent.git_tool_mixin import _looked_again  # (it imports this module, by away_mixin)
+
+    if push.get("delete"):
+        return ""
+    to = {"remote": push.get("remote") or "origin", "to": push["to"], "publish": False}
+    try:
+        _looked_again(root, to, push.get("sends") or push["tip"], then="")
+    except git.Refused as refused:  # (git's words, or the remote's: one line, cut)
+        return one_line(str(refused))[:600] or "what the push would send could not be read"
+    return ""
+
+
 class RiskJudgeMixin(JudgeRoomMixin):
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
@@ -680,6 +697,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         shell: str | None = None,
         spends: bool = True,
         cli: bool = False,
+        tool: bool = False,
     ) -> tuple[str, dict | None]:
         """Full auto's judge: why `command` (run in `cwd` of `root`, the project or the copy it
         works in) waits for the user on a card though KOLONİ found no reason of its own - asked
@@ -705,6 +723,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
         card unasked:
         `risk_judge.risky_unasked`; one with no model to ask, `_risk_asked`.
+        `tool`: the git tool's line - its push looks again as it runs (`_git_pinned`).
         `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
         never spends its Lead's allowance (`_not_asked`).
         `known`: False where `cwd` is no fact (a CLI's folder not known, or its model's word):
@@ -760,7 +779,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # more as it runs: `_gate_open`, and a push's branch and commit: `push_judge.moved`)
             if pushed is not None:  # (its "fine": the second key, `_push_goes`)
                 return await self._push_goes(
-                    ctx, command, cwd, (root, known), found, judged, pushed
+                    ctx, command, cwd, (root, known), found, judged, pushed, tool
                 )
             if (
                 takes
@@ -930,6 +949,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         found: tuple[str, dict | None],
         judged: tuple[str, dict | None],
         pushed: dict,
+        tool: bool = False,
     ) -> tuple[str, dict | None]:
         """A push Full auto's judge called fine (`judged`) goes with no card only on a second key
         (0.1.14): a sentence of the user's own typed words that asks for this very push
@@ -937,7 +957,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked after the judge, never in place of it. Without one, its card, saying why - quoting
         the user's sentence where `_said_so` found one (`found`'s record). With both, what it
         sends is looked at again (`_push_takes`: the judge and the question may take seconds; it
-        must be the push asked of; only now is origin asked), their words looked at after that
+        must be the push asked of; only now is origin asked) and for a secret by its name in what
+        it brings in (`_named_in`: the git tool's last look; `tool`: its own push, which takes it
+        as it runs), their words looked at after that
         last look (`_push_words_still`: a "don't" sent meanwhile stops it), and the sentence
         claimed for this push - a sentence that is no standing word carries one push
         (`push_ask.USED`). Their sentence goes on its record (`quote`, `source`, `word`,
@@ -964,6 +986,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         )
         if again is None or any(again.get(one) != pushed.get(one) for one in sent):
             return found
+        if not tool and (named := await asyncio.to_thread(_named_in, root, again)):
+            return named, found[1]
         # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own start
         # there is a moment no look covers - a word typed then, or a ref moved, is not seen
         if not self._push_words_still(ctx, digest):
