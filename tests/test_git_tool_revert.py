@@ -10,6 +10,7 @@ import subprocess
 import pytest
 
 from app import git
+from app.checked import ledger
 from app.git import control
 from tests.test_agent_writes import wait_status
 from tests.test_claim_scenarios import setup
@@ -78,6 +79,18 @@ def test_a_revert_that_clashes_is_aborted_and_says_which_files(repo, tmp_path, m
     assert (repo / "notes.md").read_bytes() == b"new, mine"
 
 
+def test_an_abort_that_fails_is_said_plainly(repo, tmp_path, monkeypatch):  # noqa: F811
+    sha = made(repo, "a.txt", "one\ntwo\nthree\n", "three")
+    made(repo, "a.txt", "one\ntwo\nfour\n", "four")
+    real = git._in
+    monkeypatch.setattr(
+        git, "_in", lambda *a, **k: (1, b"", b"held") if "--abort" in a else real(*a, **k)
+    )
+    with pytest.raises(git.Refused, match="the revert is still under way"):
+        git.revert(repo, sha, tmp_path / "no-hooks")
+    assert git.state(repo)["under_way"] == "a revert"
+
+
 @pytest.mark.parametrize("how", ["rebase", "revert", "staged"])
 def test_no_revert_mid_rebase_or_with_staged_changes(repo, tmp_path, monkeypatch, how):  # noqa: F811
     sha = made(repo, "c.txt", "c\n", "c")
@@ -134,6 +147,7 @@ def test_the_user_s_uncommitted_work_in_a_touched_file_refuses_the_revert(repo, 
         run(repo, "commit", "-q", "-m", "remove gone")
         sha = head(repo)
         if where == "ignored there":
+            (repo / ".git" / "info").mkdir(exist_ok=True)
             (repo / ".git" / "info" / "exclude").write_text("gone.txt\n")
         path, mine = repo / "gone.txt", b"mine, not git's"
     path.write_bytes(mine)
@@ -180,6 +194,8 @@ def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, m
     assert told(model, 2).startswith(f"Reverted {sha[:12]}"), told(model, 2)
     assert not (repo / "c.txt").exists()
     assert run(repo, "log", "-1", "--format=%s") == 'Revert "Add c"'
+    # (it rewrites the project's files: Checked takes it for a command that may have written)
+    assert not ledger.tool_wrote_nothing("git", "koloni", lines[1])
 
 
 def test_a_revert_where_a_filter_is_attached_is_a_card_at_full_auto(make_client, wait_run, repo):  # noqa: F811

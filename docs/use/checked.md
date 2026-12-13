@@ -96,7 +96,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   answered changes nothing. The command named is the first of the turn that may have written, with
   how many more there were ("calc.py - git switch feat/halve (+1 more command)"). Of what the
   Orchestrator's [git tool](source-control.md#the-orchestrators-git-tool) did, only what changes
-  the project's files counts - a switch to a branch that was there, a pull, a stash -, not a new branch,
+  the project's files counts - a switch to a branch that was there, a pull, a stash, a revert -, not a new branch,
   staging, a commit, a fetch, a push or a pull request. A tracked test file such a command deleted
   is said "Test removed", as one deleted on record is. A turn whose commands only read or ran tests
   is still a turn that changed nothing.

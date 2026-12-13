@@ -815,6 +815,7 @@ YOURS_IN_IT = (
     "aside first"
 )
 NOT_CLEAN = "does not revert cleanly: {files}"
+THE_ABORT = "the user ends it themselves (git revert --abort)"
 _HEX = re.compile(r"[0-9a-fA-F]{4,64}")
 
 
@@ -899,8 +900,9 @@ def revert(project: Path, sha: str, no_hooks: Path) -> str:
             raise core.Refused(f"git revert failed: {core._text(out, said)[-core.TAIL :]}")
         words = ("diff", "--name-only", "--diff-filter=U", "-z")
         clashed = core._in(project, git, *words, seconds=core.SHORT_SECONDS, **off)[1]
-        core._in(project, git, *own, "revert", "--abort", seconds=seconds, **more)
+        aborted = core._in(project, git, *own, "revert", "--abort", seconds=seconds, **more)
     names = clashed.decode("utf-8", "surrogateescape").split("\0")[:-1]
-    raise core.Refused(
-        NOT_CLEAN.format(files=", ".join(names)[:300] or "its changes are no longer there")
-    )
+    said = NOT_CLEAN.format(files=", ".join(names)[:300] or "its changes are no longer there")
+    if aborted[0] != 0:  # (said plainly: the revert is still under way)
+        said += f"; and git revert --abort failed, the revert is still under way: {THE_ABORT}"
+    raise core.Refused(said)

@@ -326,7 +326,8 @@ It is refused, saying why, for a commit that is not in the branch's history (or 
 while something is staged, while a merge, a rebase or a revert is under way, and where you have
 uncommitted changes in a file the commit touches - your own work is never written over. Where the
 commit does not revert cleanly, KOLONİ takes its own revert back at once (`git revert --abort`) and the
-Orchestrator is told "does not revert cleanly: form.py"; nothing is left half done.
+Orchestrator is told "does not revert cleanly: form.py"; nothing is left half done (should the abort
+itself fail, it says the revert is still under way, for you to end with `git revert --abort`).
 
 `status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
 says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a

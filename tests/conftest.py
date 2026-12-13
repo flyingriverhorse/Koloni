@@ -389,7 +389,6 @@ TAKE_IN_EVERY = (
     "test_backlog_auto",
     "test_backlog_scenarios",
     "test_story_branch",
-    "test_undo_turn_scenarios",
 )
 TAKE_IN_ON = (
     "test_take_in_tool",
