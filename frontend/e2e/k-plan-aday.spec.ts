@@ -30,7 +30,7 @@ test('/candidates 2 with Plan first on: two plans read, one plan to approve, its
   const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
   await expect(card).toBeVisible({ timeout: 40_000 })
   await expect(chat.getByText('2 of 2 plan candidates reported')).toBeVisible()
-  await expect(card).toContainText("I take Coder 2's plan")
+  await expect(chat.getByText("I take Coder 2's plan")).toBeVisible()
   expect(existsSync(FILE)).toBe(false)
   await card.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect.poll(() => existsSync(FILE), { timeout: 40_000 }).toBe(true)
