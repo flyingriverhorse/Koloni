@@ -88,6 +88,8 @@ def test_an_approved_plans_work_waits_on_a_card_for_take_in(
     gate.release()
     woken = woken_one(client, cid, 30)
     assert woken.status == "completed" and woken.woken_by == work
+    with client.app.state.session_factory() as session:  # (its chain's head: the plan's words)
+        assert SpawnMixin._named(session, woken.id) == frozenset()  # (it names "Coder")
     assert result_of(model_of(client), "t").startswith("MERGED ")
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = settled(client, cid, 30)["merges"]
@@ -128,6 +130,7 @@ def test_a_plans_text_names_no_role_nor_preference_nor_level_of_the_users(
         assert (run.by_user, run.users_click) == (False, True)
         assert SpawnMixin._named(session, work) == frozenset()  # (no role it names is opened)
         assert session.get_one(Conversation, cid).permission_mode == "auto_edit"
+    # (raising it is the page's alone, whatever a turn's words: `test_new_chat_start`)
 
 
 @needs_git
