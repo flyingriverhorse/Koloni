@@ -32,13 +32,15 @@ from app.agent.words import (
     STOP_DONE,
     STOP_DONE_HERE,
     STOP_DONE_NOTHING,
+    STOP_DONE_UNSEEN,
     YOU_STOPPED,
     YOU_STOPPED_BRANCH,
     YOU_STOPPED_HERE,
     YOU_STOPPED_NOTHING,
+    YOU_STOPPED_UNSEEN,
 )
 from app.checked.ledger import changed_nothing
-from app.db.models import Agent, Command, Conversation, Message, Role, Run, now
+from app.db.models import Agent, Command, Conversation, Merge, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
@@ -156,6 +158,10 @@ class LivingMixin:
         # for them (`RecordMixin._finish`); each such answer's Orchestrator, as it was - asked to
         # answer an agent's question (`_lead_for`), never at work again; what ends with them.
         self._living: dict[str, set[str]] = {}
+        # An agent stopped alone (`_stop_after`): its line once its stop is through, and the
+        # Orchestrator's stop_agent's answer waiting for it.
+        self._stop_through_do: dict[str, Callable[[], None]] = {}
+        self._stop_told: dict[str, asyncio.Future[str]] = {}
         self._answer_over: set[str] = set()
         self._index_due: set[str] = set()
         self._leads_after: dict[str, Ctx] = {}
@@ -260,25 +266,73 @@ class LivingMixin:
             return self._copies[child.agent_id] is None
         return not self._git_holds(ctx.run_id)
 
-    def _you_stopped(self: "AgentRunner", agent_id: str, name: str, lead: bool = False) -> str:
-        """The chat's line on an agent the user stopped - `lead`: the Orchestrator's stop_agent's
-        answer -, as its work stands: none written (KOLONİ's record: `changed_nothing`), in the
-        project itself (git holding no branch for it), on its branch's card, or a copy kept for
-        Take in.
-        shortcut: a CLI's write the record misses reads as none (`changed_nothing`'s own limit);
-        look at its copy too if a card is seen after this line."""
-        nothing, here, branch, kept = (
-            (STOP_DONE_NOTHING, STOP_DONE_HERE, STOP_DONE, STOP_DONE)
+    def _stop_after(
+        self: "AgentRunner", agent_id: str, name: str, at: tuple[str, str], by: Ctx | None
+    ) -> None:
+        """The line on an agent stopped by the user (the chat's, `at`: the chat and the turn) or
+        by the Orchestrator (`by`: its stop_agent's answer, `_stop_told`), once its stop is
+        through - its work kept on a card or let go, in the call that opened it
+        (`_stop_through`) - as that work then stands (`_you_stopped`). Where it works is read now:
+        its copy is gone by then."""
+        copy = self._copies.get(agent_id, False)
+        place = "here" if copy is None else getattr(copy, "branch", None) or ""
+        told = asyncio.get_running_loop().create_future()
+        if by is not None:  # (its answer waits for it)
+            self._stop_told[agent_id] = told
+
+        def through() -> None:
+            try:
+                line = self._you_stopped(agent_id, name, place, by is not None)
+            except Exception:  # (a look that broke: the line as its place says it)
+                log.warning("agent %s: its stop's line could not be read", agent_id, exc_info=True)
+                line = (STOP_DONE if by else YOU_STOPPED).format(name=name)
+            told.set_result(line)
+            if by is None:
+                self._koloni_line(*at, line)
+
+        self._stop_through_do[agent_id] = through
+
+    def _stop_through(self: "AgentRunner", agent_id: str) -> None:
+        """`_stop_after`'s line, said once the call that opened the stopped agent is over (its
+        `_take_in` with it) - at once where no such call is at work."""
+        if (through := self._stop_through_do.pop(agent_id, None)) is None:
+            return
+        task = asyncio.current_task()
+        if task is None:
+            through()
+        else:
+            task.add_done_callback(lambda _task: through())
+
+    def _you_stopped(
+        self: "AgentRunner", agent_id: str, name: str, place: str, lead: bool = False
+    ) -> str:
+        """`_stop_after`'s line, by what its stop left: a card - its branch's (`place`: the branch)
+        or a kept copy's -, or none (the look that makes a card - git's at its branch, a copy's
+        own - found no change). Where it worked in the project itself (`place` "here") nothing is
+        kept apart: only KOLONİ's record says whether it wrote (`changed_nothing`)."""
+        nothing, here, unseen, branch, kept = (
+            (STOP_DONE_NOTHING, STOP_DONE_HERE, STOP_DONE_UNSEEN, STOP_DONE, STOP_DONE)
             if lead
-            else (YOU_STOPPED_NOTHING, YOU_STOPPED_HERE, YOU_STOPPED_BRANCH, YOU_STOPPED)
+            else (
+                YOU_STOPPED_NOTHING,
+                YOU_STOPPED_HERE,
+                YOU_STOPPED_UNSEEN,
+                YOU_STOPPED_BRANCH,
+                YOU_STOPPED,
+            )
         )
         with self._factory() as session:
-            if changed_nothing(session, agent_id):
-                return nothing.format(name=name)
-        if agent_id in self._copies and self._copies[agent_id] is None:
-            return here.format(name=name)
-        if (copy := self._copies.get(agent_id)) is not None and copy.branch:
-            return branch.format(name=name, branch=copy.branch)
+            if place == "here":
+                return (unseen if changed_nothing(session, agent_id) else here).format(name=name)
+            card = session.execute(
+                select(Merge.branch).where(
+                    Merge.agent_id == agent_id, Merge.status.in_(("pending", "kept", "interrupted"))
+                )
+            ).first()
+        if card is None:
+            return nothing.format(name=name)
+        if named := place or (card[0] or {}).get("name"):
+            return branch.format(name=name, branch=named)
         return kept.format(name=name)
 
     def _lives(

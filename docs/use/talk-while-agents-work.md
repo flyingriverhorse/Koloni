@@ -251,10 +251,11 @@ earlier turn: one that asks otherwise is told so.
 An agent at work that the Orchestrator (or one of its agents) opened has **Stop** and **Message** on
 its node on the canvas and in its window's head:
 
-- **Stop** stops that agent alone. The chat says *"You stopped Coder. Its work so far is kept for
-  your Take in; nothing of it is in the project."* - or, where it had written nothing yet, *"You
-  stopped Coder before it wrote anything: its stop leaves no work to take in."* (no card comes).
-  The Orchestrator's own `stop_agent` is answered the same way. The Orchestrator is told, as KOLONİ's word, not to
+- **Stop** stops that agent alone. Once its work is kept on its card (or let go), the chat says
+  what the stop left: *"You stopped Coder. Its work so far is kept for your Take in; nothing of it
+  is in the project."* (or *"… is committed on its branch koloni/coder-… and waits on its card"*) -
+  or, where no card comes, *"You stopped Coder. It left no change: there is no work of it to take
+  in."* The Orchestrator's own `stop_agent` is answered the same way. The Orchestrator is told, as KOLONİ's word, not to
   open it again unless you ask; the rest of the turn goes on. The Orchestrator has its own
   `stop_agent` for one it opened.
 - **Stop** on an answer stops that answer, not the agents it opened in the background: they work on,

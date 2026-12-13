@@ -2,11 +2,17 @@
 the Orchestrator that opened it (`stop_agent`): its work so far kept for the user's Take in,
 nothing of it in the project, its cards closed, the rest of the turn going on."""
 
+import os
+import sys
+from pathlib import Path
+
 import pytest
 
 from app.agent.words import (
     STOP_DONE,
+    STOP_DONE_HERE,
     STOP_DONE_NOTHING,
+    STOP_DONE_UNSEEN,
     USER_STOPPED,
     YOU_STOPPED,
     YOU_STOPPED_BRANCH,
@@ -238,19 +244,31 @@ def test_the_orchestrators_stop_agent_stops_its_own(make_client, wait_run, proje
 READ = step(call("read_file", {"path": "lines.txt"}, "r1"))
 
 
+# A test run that writes a file: a write no record of KOLONİ's sees (a command's, as a CLI's own).
+WRITES = "def test_w():\n    open('made.txt', 'w').write('x')\n"
+RUN_IT = cmd("python -m pytest -q -p no:cacheprovider test_w.py")
+
+
 @needs_git
-@pytest.mark.parametrize("wrote", [True, False], ids=["wrote", "only read"])
+@pytest.mark.parametrize("did", ["wrote", "a command wrote", "only read"])
 def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
-    make_client, wait_run, project_dir, wrote, monkeypatch
+    make_client, wait_run, project_dir, did, monkeypatch
 ):
     """Seen live: a Coder that had read files and written none, stopped, was said "committed on
-    its branch ... waits on its card" - no branch held work of it, and no card came."""
+    its branch ... waits on its card" - no branch held work of it, and no card came. The line
+    goes by what its stop left on its branch - its card -, never by KOLONİ's record of writes,
+    which misses a command's."""
     from app.agent import take_in_gates
 
     monkeypatch.setattr(take_in_gates, "ON", True)  # (0.1.14's way: an agent on a branch)
+    # (`python` in the shell: the one running these tests, which has pytest - not a CI runner's)
+    monkeypatch.setenv(
+        "PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
+    )
+    (project_dir / "test_w.py").write_text(WRITES, encoding="utf-8")
     ready(project_dir)  # (a repository: the Coder works on a branch of its own)
     a = Gate()
-    first = step(write("a.txt", "A")) if wrote else READ
+    first = {"wrote": step(write("a.txt", "A")), "a command wrote": RUN_IT}.get(did, READ)
     client, _model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -263,14 +281,11 @@ def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
     snap = wait_run(client, cid, run_id)  # (its answer over: the Coder works on past it)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     a.release()
-    living = client.app.state.runner._living
-    # (its work saved - a card, or none - once it is no longer at work past its answer)
-    snap = until(
-        client, cid, lambda s: statuses(s)["Coder"] == "cancelled" and run_id not in living
-    )
+    # (said once its stop is through: its work on its card, or let go)
+    snap = until(client, cid, lambda s: any("stopped Coder" in one for one in lines(s)))
     said = lines(snap)
     branch = YOU_STOPPED_BRANCH.split("{branch}")[0].format(name="Coder")
-    if wrote:
+    if did != "only read":
         assert any(one.startswith(branch) for one in said), said
         assert YOU_STOPPED_NOTHING.format(name="Coder") not in said
         assert snap["merges"], snap["merges"]  # (its card)
@@ -304,6 +319,39 @@ def test_the_orchestrators_stop_of_one_that_wrote_nothing_says_so(
     stopped = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "x1")
     assert stopped["result"] == STOP_DONE_NOTHING.format(name="Coder")
     assert snap["merges"] == []
+
+
+@pytest.mark.parametrize("wrote", [True, False], ids=["wrote", "only read"])
+def test_the_orchestrators_stop_of_one_in_the_project_itself_says_so(
+    make_client, wait_run, project_dir, wrote, monkeypatch
+):
+    """With no repository an agent of 0.1.14 has no branch and works in the project itself: what
+    it wrote is there; where KOLONİ's record holds no write of it, the line says only that."""
+    from app.agent import take_in_gates
+
+    monkeypatch.setattr(take_in_gates, "ON", True)
+    a, then = Gate(), Gate()
+    (project_dir / "lines.txt").write_text("one\n", encoding="utf-8")
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                then.step(step(call("stop_agent", {"name": "Coder"}, "x1"))),
+                text("stopped it"),
+            ],
+            "Coder": [step(write("a.txt", "A")) if wrote else READ, a.step(text("A done"))],
+        },
+    )
+    a.wait_partial()
+    then.release()
+    snap = wait_run(client, cid, run_id)
+    a.release()
+    stopped = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "x1")
+    said = STOP_DONE_HERE if wrote else STOP_DONE_UNSEEN
+    assert stopped["result"] == said.format(name="Coder")
+    assert (project_dir / "a.txt").exists() is wrote and snap["merges"] == []
 
 
 def test_the_turns_stop_still_stops_everything_after_one_stop(make_client, wait_run, project_dir):
