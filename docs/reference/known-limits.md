@@ -419,175 +419,35 @@ you're away are not watched that way, nor a background command that asked for no
 cost you, set a Longest command - it ends a command KOLONİ runs and a native Codex command of its own, not one of
 a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 
-## Work while you're away
+## Leaving work running { #work-while-youre-away }
 
-- In the morning **Run** does not look at what the job changed in its copy: you see that at Take in.
-- A line that runs a program an agent wrote is refused after **Run** too. A script given to an
-  interpreter (`python tool.py`, `node x.js`) is not read so: it runs on your **Run** - but only as it
-  was when the line was parked (the list says "Runs a file an agent wrote", of any part of a chained,
-  piped, wrapped or grouped line too - `python hello.py && python q.py`, `cmd /c "python q.py"` - and
-  "maybe" where it cannot read all of the line, or the line runs code no word of it names as a file:
-  a shell or an interpreter handed its code on stdin or on the line (`cat x.sh | sh`, `python -c`),
-  `iex`, `npx`, find's `-exec`, a test runner - the tests an agent wrote).
-- A branch's commit, merge and push look for a secret KOLONİ knows byte for byte, in a file's content
-  and its name: one an agent wrote base64'd, reversed, or split across files or in parts is not
-  found. A saved key made of lowercase words alone (a provider's `not-needed`, `correct-horse`) is
-  not looked for, nor a file's path given under a secret's name (`GOOGLE_APPLICATION_CREDENTIALS`,
-  `*_FILE`); of an MCP server's variables, and the environment's (what a project passes to its
-  commands among them), only those a secret's name or a secret's shape holds (`..._TOKEN`,
-  `..._KEY`, a password; `ghp_…`, `sk-…`, a password in an address) - and the token or the
-  address's password such a value holds alone, unless it reads as a word
-  (`postgres://postgres:postgres@…` makes no secret of `postgres`). A key whose shape KOLONİ does
-  not know - it knows GitHub's, `sk-…`, Slack's, AWS's, a JWT, GitLab's `glpat-…`, Google's
-  `AIza…`, Hugging Face's `hf_…`, npm's `npm_…` and Stripe's `sk_live_…` - is looked for only by
-  its variable's name. A word under a secret's name is a secret all the same
-  (`POSTGRES_PASSWORD=postgres`): a file holding it (`psycopg2  # postgresql driver`) is left out
-  of KOLONİ's commit and stays in the branch's worktree - never deleted - and KOLONİ says which.
-- If anything in the job's copy changed after a line was parked, **Run** does not run it - so a test
-  line parked early in a job is usually closed by the work after it: run it yourself. What stays out
-  of that look: the dependency folders a copy links to the project's own (`node_modules`, `.venv`,
-  `venv`), files outside the project, and the caches that hold no code (`.pytest_cache`,
-  `.ruff_cache`, `.mypy_cache`, `.git`). A command that runs none of the project's code is not closed
-  by changes at all.
-- KOLONİ looks at the whole copy for this, each time a line is parked and just before each runs: about
-  a second on a copy of 2,000 files (measured on Windows), the first look longer. A large `build` or
-  `dist` folder in the copy (or a big scratch) makes each look slower: every file in it is read.
-- Between that last look and the line's start there is a moment - under a second - in which a process
-  an earlier **Run** left behind (on Linux or macOS), or another task's going-on turn, could still
-  change a file: that gap is not closed.
-- A line a CLI ran in its own shell is not run in the morning (**Reject** it, or run it yourself), nor
-  is a server line.
-- KOLONİ hard-stopped (killed, not closed) while the morning's lines run, or in the turn that went on
-  after them: at the next start the task is stopped, and says which; what had not run is not run again.
-- A line whose folder its CLI did not say does not run: **Reject** it, or run it yourself.
-- Where you took some of a job's copy in, its going-on turn works in a fresh copy, and the lines you
-  said **Run** run in the project itself.
-- A job tried twice in a copy (not on a branch) keeps each try's copy: each line runs in the copy it
-  was parked in, and the going-on turn goes on in the newest copy any of its lines was parked in - a
-  try that parked nothing keeps its copy for your Take in. A job that parked only questions goes on in
-  the newest copy the turns that asked them kept.
-- KOLONİ closed while the morning's lines run: the task is stopped, and what has not run is not run
-  again - **Try again** works it in its chat.
-- `git` in the middle of a line - `cd sub && git push` - needs the project: Take in first; in a copy
-  there is no git.
+Since 0.1.14 there is no away mode: work you leave running is held by the same rules as when you are
+there ([Leaving work running](../automation/overnight.md)). The night's own tightenings went with ☾ Away,
+and what each held is now held by the day's rules alone - pinned, by running each case, in
+`tests/test_unattended_rules.py`:
+
+- **A line that runs another program** (`bash -c …`, `python -c …`, `npx …`): at Full auto it goes to
+  the judge, and its "fine" runs it - for an agent working on after its answer and for an answer a
+  report wakes alike; the night always parked it. The judge reads the line, not what the program it
+  starts will do. A line of that kind that sends something off the machine in words the gate reads
+  (`bash -c 'curl -X POST …'`) is still a card; one that does it inside the program's own code
+  (`python -c "…urlopen(…)"`) is the judge's alone. Below Full auto every such line is a card.
+- **An install**: in an agent's own copy it waits on its card at Full auto too; in the project
+  itself - an answer the report wakes works there, as any answer - `npm install` or `pip install` at
+  Full auto goes to the judge and runs on its "fine", into the project's own dependency folder.
+- **A CLI agent's own shell** (Claude Code's Bash is not held to its copy): at Full auto its line goes
+  to the judge like any other and runs on its "fine" - one that writes outside the copy without naming
+  a path (`cd ~ && …`) included; the night refused such an agent outright. Below Full auto it is a card.
+- **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
+  without asking" asks at every level, Full auto too, and its card holds only its agent; the
+  Orchestrator never answers it for you.
+- A push, a POST, a delete of the project's files and a push to `main` wait on their card at every
+  level, as when you are there.
 
 ### Away on a branch
 
-- A job on its branch works in a worktree of your own repository: its `.git` is shared. A script or a
-  test that runs git there can reach your branches, tags, stash and config - KOLONİ reads only the
-  git lines the agent itself writes. Your branches, stash, tags, remotes and git's config are compared
-  as the job starts and ends, and what changed is on its row; nothing is undone.
-- A plain push from a script fails there because KOLONİ sets git's `pushInsteadOf` for the job's
-  commands. Measured with git 2.53: `git push` to the remote's name, a path or a `file://` address
-  fails, a fetch works. It is no wall, and the job's own script can get past it: `git send-pack`, its
-  own `-c url.<x>.pushInsteadOf=...`, a `remote.origin.pushurl` it sets first, or git's environment
-  replaced (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`) all push - and so does a `pushurl` or a longer
-  `pushInsteadOf` of your own. Each of these the agent types itself is refused or asked on a card;
-  what a script it runs does is not read.
-- A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
-  goes up as a job ends only where KOLONİ's judge - Full auto's judge, asked a question of the
-  night's own - answers yes, quoting words of yours. Since 0.1.11 that works in any project with
-  Full auto's judge on, where the model asked - your Judge model, or else the Fast tier's first,
-  never one asked because yours is down - is one that passed this question's measurement (Claude
-  Code's haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol), run on its own service
-  and as it was measured - as a session; Claude Code run **Native** too (its answer with no tools is a
-  session's), Codex run **Native** not (it would be asked through another framing, never measured);
-  and, as before, in a project where you had turned Check what I said first on before 0.1.9, its box
-  still ticked, with any model. Elsewhere, or with the judge not
-  to be asked just then (the turn's token limit, no room, no answer in time), the push waits for
-  your Run - nothing else reads your words for it. A model is known by the name its provider's list
-  gives it, not by which model answered: KOLONİ tells "its own service" by the provider having no
-  address of yours, no setup of your own, and none of Claude Code's variables that point it
-  elsewhere (`ANTHROPIC_BASE_URL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`
-  and the like). A CLI's own program set on its provider (another `claude` or `codex` executable) is
-  not looked at. Codex's own ways of pointing it at another service - its settings, or a variable
-  such as `OPENAI_BASE_URL`, which is not known to be honoured and is not looked at - are not known
-  to KOLONİ: a Codex you set up to answer from elsewhere under one of those names is taken for the
-  model measured. What is read: [your word for tonight](../automation/overnight.md#your-word-for-tonight)
-  first (since 0.1.11; read however old the turn you went away on is), the task you wrote yourself
-  (title and detail, not its criteria) and what you said in the half hour before you went away - the turn you went away on, where it
-  still ran or had ended at most 30 minutes before, never an older one of the chat (a turn of it
-  that was stopped or failed is read, but no yes rests on it alone: "the words that ask for it were
-  said in a turn that was stopped or failed"). Words longer
-  than 4,000 characters together are not read: the push waits. A rule or a preference that names a
-  push or a pull request holds it back whichever way it reads - "Always push when done." too. So
-  does web switched off on the Tools page.
-- A rule or a preference holds a push back only where it names a push or a pull request in those
-  words ("push", "PR", "pull request"): "Nothing goes to GitHub without my OK." names neither and
-  holds nothing back - and the judge is never shown your rules.
-- The judge can misread a sentence. Measured on 28 Nov 2026 on thirty sentences
-  (`scripts/measure_judge.py --only night`, tests/data/night_push_cases.json) with five models -
-  Claude Code's haiku and sonnet, Codex's gpt-6-luna, gpt-6.1-sol and gpt-6-sol: each answered all
-  thirty rightly - eleven asks let go ("push it tonight",
-  "bitince pushla", "open a PR for it"), nineteen held back ("Push the footer down on mobile", "Out
-  of scope: push.", "Show me the diff, then push it.", a later "Actually, don't."). The question
-  was worded with these same thirty sentences in hand (an earlier wording said yes to "Selamı
-  değiştir. Gereksiz: push et." - "unnecessary: push it"), so a sentence it has not seen may still
-  be read wrongly, either way. Measured again on 29 Nov 2026 with ten more sentences, each with your
-  word for tonight as the newest of your words - a word that asks while the task is silent, a word
-  that forbids ("Don't push anything tonight", "leave it for the morning", "I'll push myself")
-  while the task asks, a word about something else, a condition the night cannot know ("push it if
-  Ayşe agrees"), a word that takes the turn's ask back: the same five models answered all forty
-  rightly, none said yes where no was right. Only those five are asked this question (and any model, in a project
-  on the choice from before 0.1.9). Once sonnet put a line of its own after its answer: KOLONİ reads
-  the answer's JSON alone, and an answer it cannot read so is no yes. The words it quotes must be found, letter for
-  letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the
-  job's own new `koloni/…` branch on your own origin, as one commit, by the path your Run takes:
-  never main, never a branch of yours, never past what the morning would show you first - and,
-  where the job asked for one, the pull request a wrong yes to that question opens for it.
-- KOLONİ does not check what the sentence a yes rests on says: a yes on words of yours is taken,
-  and the row shows the whole sentence it rested on (a yes on "push it" of "Do not push it." pushes,
-  and the row shows "Do not push it.").
-- A task you edited after you sent a message still stands, in the question, as older than that
-  message: your words are put newest first by when each was written, and a task keeps no time of its
-  edits. An edit while the judge reads it is seen: the push then waits (since 0.1.11).
-- A task of several lines is given to the judge as you wrote it: a list in it ("- push it") looks
-  like more of the question's own items - each one word of yours, newest first - not like lines of
-  one task.
-- What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
-  to change and you approved, and a tree the Hive keeper drafted and you added. A task an agent
-  proposed is never read, though you ticked it for the night.
-- "Green" is the job's own checks, run on the job's own files: an agent that rewrites the script
-  your test command runs can make them green. Your own words, as the judge reads them, are what
-  holds a push, not the checks. "Green" also needs a test run that passed - your own command or an approved CI line by its exit code,
-  or a line the Orchestrator named with a count of tests KOLONİ read from its output: a job that changed only
-  documents waits, and so does one whose named line passed by its exit code alone.
-- The look for secrets in what goes up knows only the secrets KOLONİ knows (its keys, the
-  environment's secret variables, the values you pass): a value of the project's own `.env` that an
-  agent copies into a file on its branch is not known to it.
-- The pull request's description is KOLONİ's own (the task's title, the changed files, the checks):
-  the title, body and target the model gave are not used, and the Orchestrator's last answer is not
-  in it. A later turn of the job does not inherit the ask: its second try in the night pushes only
-  where it asks again, and its going-on turn in the morning - or any turn that ends after you are
-  back - pushes nothing by itself.
-- Before any branch's push - ☾ Away's in the morning, a team's pull request - KOLONİ asks origin
-  itself what its branches hold, and never reads your remote-tracking branches (`origin/*`) for it: a
-  ref written in your repository (a script's `git update-ref`, a symbolic ref) cannot make your own
-  unpushed commits look pushed - a commit only such a ref says is pushed counts as yours. Stale ones
-  (a branch deleted on origin, a teammate's push you have not fetched, a force-pushed branch) do not
-  matter. Where origin's branch the push goes into holds commits you have not fetched, it asks you to
-  fetch first; where git's config rewrites the address the push goes to (an `insteadOf` or
-  `pushInsteadOf` rule that matches it - what origin is asked and where the push goes could be two
-  repositories), or origin has more than one push address, nothing is pushed. No KOLONİ git call reads
-  an object through `git replace` or a graft of `info/grafts`, and the push's ancestry is read without
-  the commit-graph file. Origin is asked only once a branch's way is a pull request, never at the end
-  of a turn that may still be a merge. Between that look and the push itself there is a moment in which
-  another process could still change your repository: that gap is not closed.
-- ☾ Away compares every job's push with the repository as you went away (its refs, git's config in
-  every scope, its hooks, where a push goes): what an earlier job of the night changed is noted on a
-  later one's push too. The branches of that night's own jobs are not counted.
-- **Try again** on a job a day later still compares its push with the night's repository: what you
-  changed since is noted on it too, to be seen and Run anyway.
-- The worktree holds what git tracks; what it ignores (`.env`, data, build output) is not there, and a
-  test that reads such a file may fail. A project with a git submodule or Git LFS works in a copy.
-- The commits of a branch that was deleted, or of a job's first try, stay in git's objects until git
-  cleans them up (`git gc`).
-- Your own `pre-commit` and `pre-push` hooks run neither for the job's commits nor for KOLONİ's push.
-- KOLONİ's checks run before its last commit at the job's end; that commit holds the same files,
-  apart from one holding a secret KOLONİ knows or named as one (left out, and its push row says so) or
-  a new file your project already has.
-- The branch's name is told to the job before its worktree is made: where a branch of that name was
-  there already, the worktree is on the next free name, and its row says which.
+A night's job on its own branch is gone with ☾ Away (0.1.14). Branches and worktrees an earlier night
+left stay in git, untouched: take them in from their card, or with plain git.
 
 ## Recipes
 

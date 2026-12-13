@@ -365,6 +365,45 @@ function wake92(messages) {
   return say('Coder is at work on it.')
 }
 
+// 0.1.14 (k-leave, step 8 S4): no ☾ Away - "do these two, I'm going" is an ordinary message. The Orchestrator opens
+// two agents in the background and its answer ends. Coder writes bye.py in its copy and reports: that wakes an answer,
+// which takes the work in and notes a decision. Tester's command waits on its card and holds Tester alone; its report,
+// once you said no to the card, wakes one more answer.
+const LEAVE = "do these two, I'm going"
+const LEAVE_CODER = 'Write bye.py (k-leave)'
+const LEAVE_TESTER = 'Run the check (k-leave)'
+function leave(messages) {
+  const told = task => messages.some(m => m.role === 'user' && String(m.content) === task)
+  const acted = messages.some(m => m.tool_calls?.length)
+  if (told(LEAVE_CODER))
+    return acted ? say('Wrote bye.py.') : toolCall('lv-a', 'write_file', { path: 'bye.py', content: "print('bye')\n" })
+  if (told(LEAVE_TESTER))
+    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: 'python check.py' })
+  const asked = messages.findLastIndex(m => m.role === 'user' && String(m.content) === LEAVE)
+  if (asked < 0) return null
+  const report = messages.findLastIndex(m => /^Message from (Coder|Tester) \(/.test(String(m.content)))
+  if (report < asked) {
+    if (messages.slice(asked).some(m => m.tool_calls?.length)) return say('Coder and Tester are at work; go.')
+    return toolCalls([
+      ['lv1', 'spawn_agent', { role: 'Coder', task: LEAVE_CODER, background: true }],
+      ['lv2', 'spawn_agent', { role: 'Tester', task: LEAVE_TESTER, background: true }],
+    ])
+  }
+  // (a woken answer: the report is the last word of the user's role in it)
+  if (/^Message from Tester \(/.test(String(messages[report].content))) return say('Tester is done too.')
+  const since = messages
+    .slice(report)
+    .flatMap(m => m.tool_calls ?? [])
+    .map(c => c.function.name)
+  if (!since.includes('take_in')) return toolCall(`lv-t${report}`, 'take_in', { agent: 'Coder' })
+  if (!since.includes('note_decision'))
+    return toolCall(`lv-n${report}`, 'note_decision', {
+      what: 'Took bye.py in as Coder wrote it',
+      why: 'It is what you asked for, one commit you can undo.',
+    })
+  return say('Took in Coder’s bye.py; Tester waits on your card.')
+}
+
 function talk92(messages) {
   if (held92(messages)) return say('Counted.')
   if (!messages.some(m => m.role === 'user' && String(m.content) === TALK_92)) return null
@@ -426,6 +465,8 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
+  const left = leave(messages)
+  if (left) return left
   // Slice 85b: the files attached reach the Lead listed; it hands one on by its name, and says a line for each.
   // Asked to say a project's day in words (slice 56): its numbers, in a few sentences. First of all: the day
   // carries the titles of its conversations, which the branches below would take for what is asked.
@@ -530,7 +571,7 @@ function nextStep(all, tools = [], model = '') {
     return say('The cart keeps its items in SQLite - noted under Decided for you.')
   }
   // K-vekil-karar: the Lead is asked to answer for the user, who is away - the first option, and why.
-  if (String(messages[0].content).startsWith('The user is away and lets you')) {
+  if (String(messages[0].content).startsWith('The user has not answered it in time and lets you')) {
     const first = /The options:\n- (".*")/.exec(String(messages[0].content))
     return say(
       JSON.stringify({

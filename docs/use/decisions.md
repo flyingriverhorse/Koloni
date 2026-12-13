@@ -93,7 +93,7 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   the agent that asked worked in, in the turn the card was answered in (its own, or the one of the
   agent it worked for - also where it had none of its own, a Reviewer that only read, say), or the
   work of a turn that went on with it since (an earlier Change and redo in a job's chat, the
-  morning's after [Waiting for you](../automation/overnight.md#waiting-for-you)): never another
+  morning's after [Waiting for you](../automation/overnight.md)): never another
   sub-agent's copy of that turn, nor the Orchestrator's where the agent had a copy of its own,
   another topic's of the same chat, a message of yours, nor another turn of KOLONİ's (a To-do
   story's next task, an approved plan's work, a rerun, a comparison's side); and "its work was taken
@@ -102,7 +102,7 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   it says "its work was discarded": KOLONİ keeps no record of which copy such a turn went on in -
   change a card of that later turn instead. In a job's
   chat from a [☾ Away](../automation/overnight.md) it is a job's turn, as the turn after
-  [Waiting for you](../automation/overnight.md#waiting-for-you) is: its work is kept for your **Take
+  [Waiting for you](../automation/overnight.md) is: its work is kept for your **Take
   in**, at Full auto too; in any other chat it is a turn of that chat, its work going into the
   project as the chat's level says. In a job whose branch you pushed, its button says so too - "adds
   to the branch koloni/… that you pushed" ("… that KOLONİ pushed as the job ended" where your own

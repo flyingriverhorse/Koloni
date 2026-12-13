@@ -39,7 +39,7 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_ask_advisor import ask
 from tests.test_away_park import call_result
-from tests.test_away_scenarios import ended, proposed_in, to_do
+from tests.test_away_scenarios import ended, go_away, to_do
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claude_fresh_scenarios import SESSION, claude  # noqa: F401  (a fixture)
@@ -453,9 +453,7 @@ def test_a_jobs_line_at_night_goes_as_with_the_switch_off(chained, wait_run, pro
         ).is_success
     pid, cid, run_id = go(client, project_dir, GONE_WORDS)
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     ended(client, pid)
     with client.app.state.session_factory() as session:

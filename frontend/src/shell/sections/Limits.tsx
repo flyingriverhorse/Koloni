@@ -300,8 +300,9 @@ function MoneyLimits({
           <span className="choice-note">
             <span id="turn-token-limit-note">
               {turn.value === undefined ? 'A whole number above zero, or empty for no limit. ' : ''}A job’s budget:
-              tokens sent and written by all the agents working on one message, together - yours, a To-do task’s, or a
-              job’s while you’re away. A job tried again, or a message that goes on with it, starts from zero.
+              tokens sent and written by all the agents working on one message, together - and by every answer their
+              reports wake after it: work you leave running for the night, this is its limit. A message that goes on
+              with it starts from zero.
             </span>{' '}
             <span id="turn-token-limit-more">
               Checked before each model step, and for a CLI session as its messages arrive. Once over, whatever is still

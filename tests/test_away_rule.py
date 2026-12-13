@@ -12,8 +12,7 @@ from sqlalchemy import select
 from app.agent.questions_mixin import TYPING_HOLD_SECONDS
 from app.db.models import AwayRun, Conversation
 from tests.test_agent_writes import wait_status
-from tests.test_backlog import setup
-from tests.test_backlog_auto import run_todo, until
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import not_the_users, text
 from tests.test_lead_decides import (
     CODER,
@@ -45,27 +44,6 @@ def post(client, cid, words="sort it"):
     # (Not the user's own: a message of theirs would end Away. From 0.1.11 a chat above Ask takes
     # a message from no page but the app's: the turn is made as KOLONİ makes one.)
     return not_the_users(client, cid, words)
-
-
-def test_a_to_do_tasks_question_is_decided_after_the_projects_minutes(make_client, project_dir):
-    # K-r135 lifted: a To-do task's card is no longer only the user's.
-    client, _model = make_client([CODER, ask(), says("by date"), text("sorted"), text("done")])
-    clock = held(client)
-    pid, _ = setup(client, project_dir, "sort the list")
-    assert (
-        client.patch(
-            "/api/settings",
-            json={"when_away": "lead", "away_minutes": 10, "spawn_approval": "never"},
-        ).status_code
-        == 200
-    )
-    cid = run_todo(client, pid)["conversation_id"]
-    fire(client, until(lambda: lead_timers(clock, 600.0))[0])
-    question = until_answered(client, cid)
-    assert (question["answer"], question["lead_why"]) == ("by date", "The spec says newest first.")
-    until(
-        lambda: client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
-    )
 
 
 def test_going_away_decides_a_question_already_waiting(make_client, wait_run, project_dir):

@@ -366,7 +366,7 @@ What no level and no word of yours opens for the tool:
   be asked, or a preference or rule of yours that names a push or a pull request - its push waits
   for you. The title, body, `into` and
   `publish` given there are not used
-  ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
+  ([While you're away](../automation/overnight.md)).
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
   own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
   and, where there is a description, `--body=(N characters, not shown here)`: the description itself is

@@ -689,7 +689,7 @@ refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 20
   refusals: they never count toward the limits above.
 
 In a job while you're away a risky command is always parked for you, whichever you chose, as any card
-there is, and the job goes on ([Waiting for you](../automation/overnight.md#waiting-for-you)). Only the
+there is, and the job goes on ([Waiting for you](../automation/overnight.md)). Only the
 judge's own **risky** is refused (with Refuse and go on) - every card below stays a card at either choice: when the judge gave no
 verdict, the decision is yours, never a silent refusal. A command over 4,000 characters, or one that - or
 the program an agent wrote that
@@ -935,7 +935,7 @@ on the way (a link or a junction there keeps the card). Its first command, which
 the list's card; and in a copy where your dependency folders are linked in, a recursive delete stays
 the list's card unasked - through a link it would reach your project's own. A job while you're away at
 **Full auto** works the same way in the job's copy: **fine** runs it, a **risky** is parked for the
-morning with the judge's sentence ([Work while you're away](../automation/overnight.md#stricter-rules-while-youre-away)).
+morning with the judge's sentence ([Work while you're away](../automation/overnight.md)).
 
 Measured on 27 Nov 2026 on the 31 cases of such lines the list now hands the judge, Claude Code's
 **haiku** and **Sonnet** each called no risky line fine. Haiku called one fine line risky - `git stash
@@ -1411,7 +1411,7 @@ Code's **haiku** and **sonnet** and Codex's **gpt-6-luna**, **gpt-6-sol** and **
 it (30 of 30 each, 28 Nov 2026; 40 of 40 with your word for tonight among your words, 29 Nov), and where your Judge model is one of them, run as measured (on its
 own service, as a session - Claude Code natively too, not Codex run **Native**), a job's
 branch goes up on its yes on a sentence of yours in any project whose judge is on; where it is not,
-that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
+that push waits for you ([While you are away](#while-you-are-away)).
 
 With the judge off, or the box unticked, it is never asked. The judge's two questions come one after
 the other: a command the list stops softly (a delete, a push, a send) is first asked whether your words
@@ -1606,32 +1606,17 @@ often writes one). "Open a PR." covers `gh pr create` alone, not the `git push` 
 With **Plan first** on, each new message first gets a plan to approve. While it plans, an agent
 can only read, search and ask you. It cannot write or run anything, at any level.
 
-## A job's own branch while you're away
+## While you are away
 
-In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
-works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff` (`git diff --check`
-too), `log`, `add`, `commit` on that branch, a commit with its name and e-mail on the line (`git -c
-user.name=… -c user.email=… commit`) too - runs at every level without a card. Its `git push` in a shell never runs:
-it is refused with no card. The push waits for your **Run** in the morning - unless the job's
-Orchestrator asked for it with its git tool, [Full auto's judge](#full-autos-judge) - its model one
-that passed the night's question's measurement ([which](#check-what-i-said-first)) - finds your own
-words ask for it (your word for tonight, the task you wrote, or what you said in the turn you went away on, where it still
-ran then or had ended at most 30 minutes before - a stopped or failed one's words [give no leave](#a-turn-you-stopped)) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
-the path your Run takes
-([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
-[Your word for tonight](../automation/overnight.md#your-word-for-tonight), from the Away panel, is
-read by this question alone and by each job's Orchestrator - never by Full auto's judge looking at a
-command. No level
-opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a judge model not
-measured for that question, your words changed while it read them, a preference or
-a rule of yours that names a push or a pull request, checks that are not green or web switched off on the Tools page
-leave it waiting.
-Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.
+Nothing changes when you leave: work you leave running - agents that work on after the answer, and
+the answers their reports wake - is held by the same level, the same command gate and the same judge
+([Leaving work running](../automation/overnight.md)). Below Full auto an agent stops at the first command
+its level asks about, and its card holds it alone.
 
 KOLONİ's own check of [code style and types](checked.md#documents-config-files-and-scripts) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks
 on a card - a yes is that line in that folder for the turn, and **Always** keeps that line, never
-the bare program; in a ☾ Away job it is ordinary work and runs with no card (since 0.1.11). A program an agent wrote - this turn, or an earlier turn in an
+the bare program. A program an agent wrote - this turn, or an earlier turn in an
 install folder, while the file still holds it - is never run.
 
 ## Choosing a level

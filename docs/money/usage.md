@@ -122,7 +122,7 @@ tab on the Models page. See [Limits](../models/limits.md).
 ## A night's limits
 
 On the **Go away** card: **Until** a time, and **spend at most** an amount. A night with a monthly budget is held to
-what the month has left too. See [Work while you're away](../automation/overnight.md#going-away).
+what the month has left too. See [Work while you're away](../automation/overnight.md).
 
 ## Plan meters
 

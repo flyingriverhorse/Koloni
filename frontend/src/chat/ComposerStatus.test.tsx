@@ -19,16 +19,16 @@ const atWork = (over: Parameters<typeof agent>[2] = {}) =>
     commands: [command('k', 'r', { tool_call_id: '1', status: 'running', exit_code: null, ended_at: null })],
   })
 
-test('ready, running, asking and queued, in one line over the box - ☾ Away at its end; Stop while it runs', async () => {
+test('ready, running, asking and queued, in one line over the box (0.1.14: no ☾ Away chip); Stop while it runs', async () => {
   const onStop = vi.fn()
   const { container, rerender } = render(
     <ComposerStatus {...at} conv={convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })} />,
   )
   const line = () => container.querySelector('.composer-status')
-  expect(line()).toHaveTextContent(/^Orchestrator is ready☾ Away$/)
+  expect(line()).toHaveTextContent(/^Orchestrator is ready$/)
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
   rerender(<ComposerStatus {...at} conv={atWork()} running onStop={onStop} />)
-  expect(line()).toHaveTextContent(/^pytest -q · 12s · ↓ 1\.2k tokens · Fast · 1 queued☾ Away$/)
+  expect(line()).toHaveTextContent(/^pytest -q · 12s · ↓ 1\.2k tokens · Fast · 1 queued$/)
   await userEvent.click(screen.getByRole('button', { name: 'Stop' }), { advanceTimers: vi.advanceTimersByTime })
   expect(onStop).toHaveBeenCalled()
   const asks = convState({
@@ -37,7 +37,7 @@ test('ready, running, asking and queued, in one line over the box - ☾ Away at 
     questions: [question('q', 'r')],
   })
   rerender(<ComposerStatus {...at} conv={asks} running />)
-  expect(line()).toHaveTextContent(/^Orchestrator waits for your answer☾ Away$/)
+  expect(line()).toHaveTextContent(/^Orchestrator waits for your answer$/)
   // (The closed chat's small box has none.)
   rerender(<ComposerStatus {...at} conv={asks} compact />)
   expect(line()).toBeNull()
@@ -64,7 +64,7 @@ test('ready while a whole suite goes on after the answer: the line says Full tes
     />,
   )
   expect(container.querySelector('.composer-status')).toHaveTextContent(
-    /^Orchestrator is ready · Full tests running… \(0:12\)☾ Away$/,
+    /^Orchestrator is ready · Full tests running… \(0:12\)$/,
   )
 })
 
@@ -78,7 +78,7 @@ test('a turn in which any agent’s tokens are not known shows no token count', 
     />,
   )
   expect(container.querySelector('.composer-status')).not.toHaveTextContent(/tokens|↓/)
-  expect(container.querySelector('.composer-status')).toHaveTextContent(/^pytest -q · 12s · Fast · 1 queued☾ Away$/)
+  expect(container.querySelector('.composer-status')).toHaveTextContent(/^pytest -q · 12s · Fast · 1 queued$/)
 })
 
 test('the status line is no live region: its clock is not read out every second', () => {

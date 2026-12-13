@@ -86,7 +86,7 @@ Some ways in open a tab of their own:
   job on the night's clock, the decisions made for you on its lane, **Not checked**, how many were
   decided for you on its jobs (**See them** opens them under **Decided for you**), what it spent, **The whole
   report** and **Copy report as Markdown** - see
-  [The night on Ready for you](../automation/overnight.md#the-night-on-ready-for-you). With no night,
+  [The night on Ready for you](../automation/overnight.md). With no night,
   or one you have seen that ended more than a day ago, this is one line: "Nothing new since you last
   looked" - with **The whole report** of that night, where there is one. Where the record says why the
   night ended (its money limit, its time, **Stop all**), the report says it too. KOLONİ opened after a night opens on this tab, until the night has been on screen - not
@@ -138,9 +138,9 @@ What waits:
 - **Last night**: what the night's jobs parked for you, and the jobs that wait. A job's push comes first:
   **Push** - **Push and open PR** where the project's way is a pull request - or **Not now**; where
   KOLONİ notes something first, its notes and **Push anyway**. (A push the job asked for and [your own
-  words asked for](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch), its checks
+  words asked for](../automation/overnight.md), its checks
   green, went up as the job ended: its row is decided already, with what came of it.) Then each command it parked, **Run** or **Reject**, and each question, its answer - the rows
-  of [Waiting for you](../automation/overnight.md#waiting-for-you), decided only once you are back and
+  of [Waiting for you](../automation/overnight.md), decided only once you are back and
   the job is not at work; a row that cannot be decided now says why. A job that waits for something
   else is answered in its chat (**Open its chat to answer**).
 

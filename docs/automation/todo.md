@@ -167,7 +167,7 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 Each story keeps a short notebook: in its panel on To-do, and **📓 notes** on the
 [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) the story works in. A task of no story
-keeps its own (since 0.1.10): a task done in a chat, and a [night's job](overnight.md#how-the-jobs-run),
+keeps its own (since 0.1.10): a task done in a chat, and a [night's job](overnight.md),
 with **📓 N notes** beside the task. It is the job's notebook, for as long as the job runs: what its next
 turns go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
 **note** - with who wrote it:

@@ -673,7 +673,7 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
 
 def test_the_judges_risky_in_a_job_is_parked(judging, wait_run, project_dir):
     from app.db.away_models import Parked
-    from tests.test_away_scenarios import ended, proposed_in, to_do
+    from tests.test_away_scenarios import ended, go_away, to_do
 
     jobs = {"jobs": [{"title": "one"}, {"title": "two"}]}
     client, _lead, judge, executor = judging(
@@ -692,9 +692,7 @@ def test_the_judges_risky_in_a_job_is_parked(judging, wait_run, project_dir):
     # card: the judge's waits for them)
     assert client.get("/api/settings").json()["when_away"] == "lead"
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     one, two = ended(client, pid)["jobs"]
     # (§10: parked for the user, never run; the job went on, and waits for the morning)

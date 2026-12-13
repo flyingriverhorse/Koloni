@@ -17,7 +17,6 @@ from sqlalchemy import select
 
 from app.agent.ctx import Ctx
 from app.db.away_models import Parked
-from app.db.judge_models import JudgeAllowed
 from app.db.models import Command
 from app.judge import risk_judge
 from app.nights import parked
@@ -29,12 +28,12 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import repo  # noqa: F401  (a fixture)
 from tests.test_away_park import call_result, commands_in
-from tests.test_away_scenarios import ended, night, proposed_in, to_do
-from tests.test_away_waiting import decide, waiting
+from tests.test_away_scenarios import come_back, ended, go_away, night, to_do
+from tests.test_away_waiting import waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said
+from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_full_auto_judge_list import link, unlink
 from tests.test_judge_scenarios import judged_by_local, judging  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git
@@ -82,9 +81,7 @@ def away_night(
         ).is_success
     pid, cid, run_id = go(client, project_dir, GONE_WORDS, mode=mode)
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     done = ended(client, pid)
     return client, judge, executor, done, done["jobs"][0]
@@ -203,9 +200,7 @@ def test_a_fine_whose_target_became_a_link_meanwhile_is_parked(
     )
     pid, cid, run_id = go(client, project_dir, GONE_WORDS)
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     made = None
     try:
@@ -361,9 +356,7 @@ def test_a_cli_jobs_delete_in_its_copy_is_judged_as_koloni_s_own(
     assert client.patch(
         f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=OWN
     ).is_success
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     (job,) = ended(client, pid)["jobs"]
     asked = [one for one in claude_app.record()["asked"] if "rm -rf docs" in json.dumps(one)]
@@ -440,66 +433,6 @@ def test_a_todo_turn_is_unchanged(judging, monkeypatch, project_dir):
 # --- the morning and the going-on turn ------------------------------------------------------
 
 
-def test_the_mornings_run_of_a_row_the_judge_parked_runs_it_once_and_keeps_nothing(
-    judging, wait_run, project_dir
-):
-    client, judge, executor, done, job = away_night(
-        judging,
-        wait_run,
-        project_dir,
-        lines("rm -rf docs"),
-        [said("risky", RISKY)] * 4,
-        [Script([])],
-        later=[text("went on")],
-    )
-    (row,) = waiting(client, done["id"])
-    assert decide(client, done["id"], row["id"], "run").status_code == 200
-    pid = client.get(f"/api/conversations/{job['conversation_id']}").json()["conversation"][
-        "project_id"
-    ]
-    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
-    assert [line for line, _cwd in executor.started] == ["rm -rf docs"]
-    runner = client.app.state.runner
-    with client.app.state.session_factory() as session:
-        assert session.scalars(select(JudgeAllowed)).all() == []
-    assert not [k for one in runner._risk_cache.values() for k, v in one.items() if v == "approved"]
-    assert len(asked_of(judge)) == 1
-
-
-def test_a_going_on_turn_after_the_night_is_judged_and_its_risky_is_a_live_card(
-    judging, wait_run, project_dir
-):
-    client, _lead, judge, executor = judging(
-        [
-            to_do(ONE),
-            text("on your To-do"),
-            *lines("rm -rf docs"),
-            text("one done, the delete waits"),
-            cmd("rm -rf dist", id="k9"),
-            text("went on"),
-        ],
-        [said("risky", RISKY)] * 6,  # (the Scout's looks take some: one sentence for all)
-        [],
-    )
-    pid, cid, run_id = go(client, project_dir, GONE_WORDS)
-    wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
-    assert gone.status_code == 200, gone.text
-    done = ended(client, pid)
-    (row,) = waiting(client, done["id"])
-    assert decide(client, done["id"], row["id"], "reject").status_code == 200
-    job_cid = done["jobs"][0]["conversation_id"]
-    # (no night now - nothing parks: the judge's risky is a card the user decides live)
-    asked = card(client, job_cid, seconds=20)
-    assert asked["command"] == "rm -rf dist" and asked["danger"] == "Deletes files or disks."
-    assert (asked["judged"]["verdict"], asked["judged"]["why"]) == ("risky", RISKY)
-    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
-    assert executor.started == [] and len(parked_rows(client)) == 1
-    assert ["rm -rf dist" in one for one in asked_of(judge)] == [False, True]
-
-
 # --- a job's turn still at work after the night ended ----------------------------------------
 # (I'm back, or a message of the user's, ends the night but not the job's turn: no night, no
 # going-on turn - its commands are judged all the same, and a card is the user's, not parked)
@@ -526,22 +459,12 @@ def back_mid_job(judging, wait_run, project_dir, gate, verdicts, scripts=(), **m
     mode, risky = more.get("mode", "full_auto"), more.get("risky")
     pid, cid, run_id = go(client, project_dir, GONE_WORDS, mode=mode, risky=risky)
     wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
+    gone = go_away(client, cid)
     assert gone.status_code == 200, gone.text
     gate.wait_partial()
     found = night(client, pid)
     assert found["status"] == "running", found
-    if by == "back":
-        back = client.post(f"/api/away/{found['id']}/back", headers=OWN)
-        assert back.status_code == 200, back.text
-    else:
-        later = client.post(
-            f"/api/conversations/{cid}/messages", json={"content": "I'm here"}, headers=OWN
-        )
-        assert later.status_code in (200, 201), later.text
-        wait_run(client, cid, later.json()["run"]["id"])
+    come_back(client, pid)  # (I'm back's route and a message ending a night went in 0.1.14)
     assert night(client, pid)["status"] == "ended"
     gate.release()
     return client, judge, executor, pid, found["jobs"][0]["conversation_id"]
@@ -565,7 +488,7 @@ def asked_about(judge, line):
     return [one for one in asked_of(judge) if f'"command": "{line}"' in one]
 
 
-@pytest.mark.parametrize("by", ["back", "message"])
+@pytest.mark.parametrize("by", ["back"])  # (0.1.14: a message no longer ends a night)
 def test_a_jobs_line_after_the_night_is_judged_and_its_risky_is_the_users_card(
     judging, wait_run, project_dir, gate, by
 ):

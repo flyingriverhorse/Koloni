@@ -1,22 +1,20 @@
 """Change and redo: on a card the Orchestrator answered for the user, its agent finished since,
-the user's own answer in its place - and a going-on turn of its chat, as after a parked command
-(`AwayMixin._go_on_parked`): on KOLONİ's message, never the user's; in the turn's kept copy, where
-one is kept; in a job's chat a job's turn (a `Parked` row of kind "redo" it went on from:
-`away.going_on` - its work kept for Take in, on its branch, held to the job's ceiling). The
+the user's own answer in its place - and a going-on turn of its chat: on KOLONİ's message, never
+the user's; in the turn's kept copy, where one is kept. In an earlier night's job's chat too it
+is a plain turn of that chat (0.1.14: no night starts or goes on any more - never a job's). The
 question and both answers are agents' and models' words: masked, cut, marked where they read like
 orders and quoted - data, never an instruction. Only from the app's own page
-(`app.api.questions`); not while the project is away, nor twice for one decision."""
+(`app.api.questions`); not twice for one decision."""
 
 from typing import cast
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
 from app.agent.words import AGENT_TERMINAL, KOLONIS
 from app.api.usage import over_budget
-from app.db.away_models import Parked
 from app.db.models import Agent, Conversation, Message, Question, Run, now
-from app.nights import away, decisions
+from app.nights import decisions
 from app.shapes.serialize import conversation_out, message_out, question_out, run_out
 from app.teams.team import quoted
 from app.todo import backlog
@@ -30,9 +28,6 @@ CHANGED = "you changed this decision already"
 AGENT_AT_WORK = "the agent that asked is at work: Change it instead"
 CHAT_AT_WORK = "a turn of its chat is at work: try again once it is over"
 NOT_AN_OPTION = "change it to another of its options"
-# (a going-on turn now would be its job's second one - what it parked waits for it, then the
-# rows' own turn; once decided, Change and redo goes on after it.)
-PARKED_FIRST = "decide what its job parked first"
 
 
 class Refused(ValueError):
@@ -78,12 +73,9 @@ def _allowed(
     session: Session, project_id: str, question: Question, chat: str, new: str
 ) -> str | None:
     """The kept copy the going-on turn goes on in, by its Merge's id (None: a fresh one), where
-    Change and redo may be done now - else `Refused`, why not: the user is away, `new` is not
-    one of `decisions.offered`, the card cannot be redone (`decisions.card_undo`), a turn of the
-    chat is at work, its job waits for decisions on what it parked, or a budget or a provider's
-    limit is spent (`over_budget`)."""
-    if away.running(session, project_id) is not None:
-        raise Refused(409, away.AWAY_NOW)
+    Change and redo may be done now - else `Refused`, why not: `new` is not one of
+    `decisions.offered`, the card cannot be redone (`decisions.card_undo`), a turn of the chat is
+    at work, or a budget or a provider's limit is spent (`over_budget`)."""
     if new not in decisions.offered(question):
         raise Refused(422, NOT_AN_OPTION)
     asker = session.get(Agent, question.agent_id)
@@ -96,8 +88,6 @@ def _allowed(
         select(Run.id).where(Run.conversation_id == chat, Run.status.not_in(backlog.ENDED)).limit(1)
     ):
         raise Refused(409, CHAT_AT_WORK)
-    if (job := away.job_of(session, chat)) is not None and away.parked_left(session, job.id):
-        raise Refused(409, PARKED_FIRST)
     if over := over_budget(session, session.get(Conversation, chat)):
         raise Refused(409, f"KOLONİ is {over}.")
     return merge
@@ -125,14 +115,7 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     if cast(CursorResult, marked).rowcount != 1:
         session.rollback()
         raise Refused(409, CHANGED)
-    task = away.job_of(session, cid)
-    run = Run(
-        conversation_id=cid,
-        topic_id=turn.topic_id,
-        status="running",
-        started_at=now(),
-        task_id=task.id if task is not None else None,
-    )
+    run = Run(conversation_id=cid, topic_id=turn.topic_id, status="running", started_at=now())
     session.add(run)
     session.flush()
     message = Message(
@@ -143,25 +126,6 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     chat.archived_at = (
         None  # (written in again, by the user's own click: it is back, as on a message)
     )
-    if task is not None and task.away_run_id is not None:  # (a job's chat: a job's turn)
-        seq = session.scalar(
-            select(func.max(Parked.seq)).where(Parked.away_run_id == task.away_run_id)
-        )
-        session.add(
-            Parked(
-                away_run_id=task.away_run_id,
-                task_id=task.id,
-                seq=(seq or 0) + 1,
-                kind="redo",
-                ref_id=question.id,
-                what=question.question,
-                decision="answer",
-                answer=new,
-                went_on=run.id,
-                decided_at=now(),
-            )
-        )
-        task.status, task.away_state, task.away_why = "doing", None, None
     session.commit()
     session.refresh(question)
     runner.bus.emit(cid, question.run_id, "question.updated", question_out(question))

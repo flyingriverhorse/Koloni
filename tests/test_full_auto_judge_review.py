@@ -18,10 +18,9 @@ from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 from tests.conftest import scaled
 from tests.fakes import Script
-from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit
-from tests.test_away_scenarios import ended, proposed_in, to_do
+from tests.test_away_scenarios import ended, go_away, to_do
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go, said
 from tests.test_full_auto_judge_copy import coder
@@ -100,9 +99,7 @@ def test_a_delete_reaching_a_junction_at_the_copys_top_is_parked_at_night_unjudg
     )
     pid, cid, run_id = go(client, project_dir, GONE_WORDS)
     wait_run(client, cid, run_id)
-    assert client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    ).is_success
+    assert go_away(client, cid).is_success
     made = None
     try:
         assert looked.wait(scaled(10))

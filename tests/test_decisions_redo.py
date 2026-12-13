@@ -13,8 +13,8 @@ from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Message, Question, Run
 from app.judge import injection
 from app.llm import raw
-from app.nights import away, decisions, parked, redo
-from tests.test_agent_writes import edit, write
+from app.nights import away, decisions, redo
+from tests.test_agent_writes import edit
 from tests.test_away_going_on import chat as snapshot
 from tests.test_away_going_on import morning
 from tests.test_backlog_auto import until
@@ -105,24 +105,6 @@ def test_another_projects_decision_is_not_found(client, tmp_path, started):
     pid, _cid, ids = finished(client, tmp_path / "c")
     assert redo_it(client, pid, ids["users"], "Spaces").status_code == 404
     assert redo_it(client, pid, "no-such-card").status_code == 404
-    assert started["start"] == []
-
-
-def test_not_while_the_project_is_away(client, tmp_path, started):
-    pid, cid, ids = finished(client, tmp_path)
-    with client.app.state.session_factory() as session:
-        session.add(
-            AwayRun(
-                project_id=pid,
-                conversation_id=cid,
-                run_id="r",
-                status="running",
-                started_at=datetime.now(UTC),
-            )
-        )
-        session.commit()
-    got = redo_it(client, pid, ids["answer"])
-    assert (got.status_code, got.json()["detail"]) == (409, away.AWAY_NOW)
     assert started["start"] == []
 
 
@@ -430,9 +412,7 @@ def test_hostile_words_arrive_quoted_and_masked(client, tmp_path, started, monke
     assert said.endswith("). Go on with the task.")
 
 
-def test_in_a_jobs_chat_the_turn_is_a_jobs_turn_its_work_kept_for_take_in(
-    make_client, wait_run, project_dir
-):
+def test_in_a_jobs_chat_it_is_a_plain_turn_of_that_chat(make_client, wait_run, project_dir):
     # (as §10's going-on turn: at Full auto too, nothing of it goes into the project unasked)
     client, pid, done, cid = morning(
         make_client,
@@ -465,25 +445,13 @@ def test_in_a_jobs_chat_the_turn_is_a_jobs_turn_its_work_kept_for_take_in(
     assert redo_it(client, pid, qid, "hello").status_code == 204
     until(lambda: len(snapshot(client, cid)["runs"]) == 2)
     going = snapshot(client, cid)["runs"][1]
+    # (0.1.14, S4: no night goes on - a plain turn of the chat, never a job's)
     with client.app.state.session_factory() as session:
-        (row,) = session.scalars(select(Parked).where(Parked.kind == "redo"))
-        assert (row.went_on, row.ref_id, row.answer) == (going["id"], qid, "hello")
-        assert away.going_on(session, session.get_one(Run, going["id"]))
-        assert parked.waiting(session, session.get_one(AwayRun, done["id"])) == []
-        assert session.get_one(BacklogTask, row.task_id).away_run_id == done["id"]
+        assert session.scalars(select(Parked).where(Parked.kind == "redo")).all() == []
+        run = session.get_one(Run, going["id"])
+        assert run.task_id is None and not away.going_on(session, run)
+    assert client.app.state.runner._away_jobs == {}
     wait_run(client, cid, going["id"])
-    job = until(
-        lambda: (
-            (j := client.get(f"/api/projects/{pid}/away").json()["jobs"][0])["state"] == "done"
-            and j
-        )
-    )
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"  # nothing went in
-    assert job["files"] == ["hello.py"] and job["kept"] and job["taken"] == []
-    # A word of yours after the night, not of it: its end, and its job's on the strip, stay.
-    after = client.get(f"/api/projects/{pid}/away").json()
-    assert after["ended_at"] == done["ended_at"]
-    assert job["ended_at"] == done["jobs"][0]["ended_at"]
 
 
 def test_an_option_on_the_card_not_offered_is_refused(client, tmp_path, started, monkeypatch):
@@ -501,101 +469,6 @@ def test_an_option_on_the_card_not_offered_is_refused(client, tmp_path, started,
     assert started["start"] == []
     with client.app.state.session_factory() as session:
         assert session.get_one(Question, ids["answer"]).answer == "SQLite"
-
-
-def test_in_a_jobs_chat_it_goes_on_in_the_jobs_kept_work(make_client, wait_run, project_dir):
-    client, pid, _done, cid = morning(
-        make_client,
-        wait_run,
-        project_dir,
-        [
-            spawn("Coder", "make hello say hello"),
-            edit(),
-            text("edited"),
-            text("one done"),
-            spawn("Coder", "add b", id="s2"),
-            write("b.txt", "b\n", id="w2"),
-            text("wrote"),
-            text("went on"),
-        ],
-        mode="full_auto",
-    )
-    before = client.get(f"/api/projects/{pid}/away").json()["jobs"][0]
-    assert before["files"] == ["hello.py"] and len(before["kept"]) == 1
-    with client.app.state.session_factory() as session:
-        first = session.scalar(select(Run).where(Run.conversation_id == cid))
-        lead = session.scalar(select(Agent).where(Agent.run_id == first.id, Agent.depth == 0))
-        question = Question(
-            run_id=first.id,
-            agent_id=lead.id,
-            question="Add b too?",
-            options=["No", "Yes"],
-            status="answered",
-            answer="No",
-            lead_why="not asked for",
-        )
-        session.add(question)
-        session.commit()
-        qid = question.id
-    assert redo_it(client, pid, qid, "Yes").status_code == 204
-    until(lambda: len(snapshot(client, cid)["runs"]) == 2)
-    wait_run(client, cid, snapshot(client, cid)["runs"][1]["id"])
-    job = until(
-        lambda: (
-            (j := client.get(f"/api/projects/{pid}/away").json()["jobs"][0])["state"] == "done"
-            and j
-        )
-    )
-    # One kept work, the night's change and the redo's: nothing of it in the project.
-    assert (job["files"], len(job["kept"]), job["taken"]) == (["b.txt", "hello.py"], 1, [])
-    assert not (project_dir / "b.txt").exists()
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
-
-
-def test_not_while_its_job_waits_for_what_it_parked(client, tmp_path, started):
-    # (The review's M3: a going-on turn now would cut across the turn that goes on after what the
-    # job parked - its command's Run would find the copy changed. Decide those first.)
-    pid, cid, ids = finished(client, tmp_path)
-    with client.app.state.session_factory() as session:
-        night = AwayRun(
-            project_id=pid,
-            conversation_id=cid,
-            run_id="r",
-            status="ended",
-            started_at=datetime(2026, 11, 24, 1, tzinfo=UTC),
-            ended_at=datetime(2026, 11, 24, 8, tzinfo=UTC),
-        )
-        session.add(night)
-        session.flush()
-        task = BacklogTask(
-            project_id=pid,
-            title="job",
-            status="doing",
-            position=1,
-            created_by="user",
-            conversation_id=cid,
-            away_run_id=night.id,
-            away_state="waits",
-        )
-        session.add(task)
-        session.flush()
-        night.jobs = [{"title": "job", "task_id": task.id, "was_todo": True}]
-        row = Parked(
-            away_run_id=night.id, task_id=task.id, seq=1, kind="command", what="npm i x", data={}
-        )
-        session.add(row)
-        session.commit()
-        task_id, row_id = task.id, row.id
-    got = redo_it(client, pid, ids["answer"])
-    assert (got.status_code, got.json()["detail"]) == (409, redo.PARKED_FIRST)
-    with client.app.state.session_factory() as session:
-        assert session.get_one(BacklogTask, task_id).away_state == "waits"  # (as it was)
-        assert session.get_one(Parked, row_id).decision is None
-        session.get_one(Parked, row_id).decision = "reject"
-        session.commit()
-    # (decided: Change and redo goes on)
-    assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert len(started["start"]) == 1
 
 
 def test_an_archived_chat_is_back(client, tmp_path, started):

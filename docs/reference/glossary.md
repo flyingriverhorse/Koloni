@@ -322,7 +322,7 @@ KOLONİ's own words, as they appear on screen.
 : A box of the Away panel (☾ Away), since 0.1.11: what you want of tonight's work in your own words
   ("push it when the tests pass", "don't touch the CI files"), 2000 characters at most, for that night
   alone. Each job's Orchestrator reads it, and KOLONİ's judge reads it when a job asks for a push or a
-  pull request. See [Work while you're away](../automation/overnight.md#your-word-for-tonight).
+  pull request. See [Work while you're away](../automation/overnight.md).
 
 ## How a CLI runs
 

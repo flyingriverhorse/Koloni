@@ -19,7 +19,6 @@ import { Cell } from '../shell/Cell'
 import { CELL } from './cells'
 import { greeting } from './nightText'
 import { Report } from './Report'
-import { ParkedRow } from './ParkedRow'
 import { READY_PANEL, type ReadyItem, type ReadySource, SOURCES, type TaskWait, chatOf, ofChat, readyId } from './ready'
 
 /** Open a chat; `key`: at that card of it (the panel's This chat). Resolves once it is open. */
@@ -72,7 +71,6 @@ function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | 
   if (item.what === 'task') return 'To-do'
   if (item.what === 'memory') return item.suggestion ? 'Memory · for your preferences' : 'Memory'
   if (item.what === 'night') return "While you're away"
-  if (item.what === 'parked') return item.row.task
   const agent = item.state.agents.find(a => a.id === item.row.agentId)
   const name = agent && titleOf(agent.name || agent.role_name, teams)
   const where = item.source === 'other' ? folder(item.state.conversation.project_id) : undefined
@@ -96,13 +94,11 @@ const CARD_WORD: Record<WaitingRow['what'], string> = {
   night: 'Night job',
 }
 const TASK_WORD: Record<TaskWait, string> = { 'new task': 'Proposed task', 'done?': 'Done?', change: 'Proposed change' }
-const PARKED_WORD: Record<string, string> = { push: 'Push', command: 'Parked command', question: 'Question' }
 
 /** What a row is, first on it: a push, a parked command, a question, a proposed task, a card's kind. */
 export function kindWord(item: ReadyItem): string {
   if (item.what === 'card') return item.row.kind === 'ready' ? 'Ready to take in' : CARD_WORD[item.row.what]
   if (item.what === 'task') return TASK_WORD[item.kind]
-  if (item.what === 'parked') return PARKED_WORD[item.row.kind] ?? item.row.kind
   if (item.what === 'memory') return item.suggestion ? 'Suggestion' : 'Memory proposal'
   return 'Night job'
 }
@@ -153,7 +149,6 @@ function RowBody({
     item.what === 'night' ? item.job : item.what === 'card' && item.row.what === 'night' ? item.row.item.job : null
   if (night) return <NightRow job={night} onOpen={id => void openChat(id)} />
   if (item.what === 'card') return <ChatCard state={item.state} row={item.row} openChat={openChat} />
-  if (item.what === 'parked') return <ParkedRow row={item.row} awayId={item.away.id} />
   if (item.what === 'memory') return <MemoryRow item={item} />
   if (item.what !== 'task') return null
   return (
@@ -488,13 +483,7 @@ export function ReadyPage({
           <span className="ready-eyebrow">Ready for you</span> {greeting()}
         </h2>
         <p className="ready-said">{readySentence(items.length, decisions?.leftAt ? left : null)}</p>
-        <Report
-          away={away}
-          parked={items.flatMap(item => (item.what === 'parked' ? [item.row] : []))}
-          onReport={onReport}
-          onOpen={id => void openChat(id)}
-          hidden={tab !== 'ready'}
-        />
+        <Report away={away} onReport={onReport} onOpen={id => void openChat(id)} hidden={tab !== 'ready'} />
         <WaitingPart items={items} openChat={openChat} />
         {decisions && <Decisions {...decisions} onLeft={setLeft} />}
       </div>

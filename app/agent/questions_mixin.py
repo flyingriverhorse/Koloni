@@ -81,9 +81,10 @@ LEAD_ASKED = (
     "do is answer. {how} Reply with one line of JSON and nothing else: "
     '{{"answer": "...", "why": "one sentence"}}'
 )
-# Why the Orchestrator answers: the user is away (`when_away`), or at Full auto in a turn
-# they watch - said to the Orchestrator and to the agent that asked, never the one for the other.
-LETS_AWAY = "The user is away and lets you, their Orchestrator,"
+# Why the Orchestrator answers: the card waited the user's minutes (`when_away`), or at Full auto
+# in a turn they watch - said to the Orchestrator and to the agent that asked, never one for
+# the other.
+LETS_AWAY = "The user has not answered it in time and lets you, their Orchestrator,"
 LETS_FULL_AUTO = "The user is at Full auto and, by their rule, lets you, their Orchestrator,"
 
 # Seen live: its reasons were English to a user who writes Turkish. The question and

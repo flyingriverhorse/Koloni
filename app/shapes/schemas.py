@@ -1673,8 +1673,9 @@ class Compaction(BaseModel):
 
 
 class Unattended(BaseModel):
-    """A turn nobody watches ends where nothing real moved for `stuck_minutes`, and a night's job or
-    a To-do task's turn after `turn_hours` (`away.unattended`): settings of the whole app. Their
+    """An agent that works on after its answer (0.1.14: nobody may watch it) stops where nothing of
+    its work moved for `stuck_minutes`, and after `turn_hours` (`away.unattended`, the
+    `LimitsMixin` clocks): settings of the whole app. Their
     ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
     one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling."""
 

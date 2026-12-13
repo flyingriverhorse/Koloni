@@ -7,7 +7,6 @@ import type {
   Availability,
   Away,
   AwayAsk,
-  AwayGo,
   BacklogDrafter,
   BacklogTask,
   BacklogTaskChange,
@@ -222,15 +221,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   seenTask(taskId: string): Promise<void>
   /** What the user typed, written as tasks by a model asked once ("Write it with the Hive keeper"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
-  /** The open project's ☾ Away (slice 106): the one that runs, else its last; null: none, or not read yet. */
+  /** The open project's last ☾ Away (slice 106; since 0.1.14 none starts - an earlier night's record): null: none, or not read yet. */
   away: Away | null
   loadAway(): Promise<void>
-  /** Go away from a chat: its turn finishes, then the To-do tasks ticked are worked through. Throws ApiError. */
-  goAway(cid: string, body: AwayGo): Promise<void>
-  /** I'm back: Away ends, its summary in the chat; the job at work finishes. Throws ApiError. */
-  comeBack(awayId: string): Promise<void>
-  /** Stop all, or Try again for a job once Away is over. Away is read again. Throws ApiError. */
-  awayDo(awayId: string, action: 'stop' | `${'jobs' | 'waiting'}/${string}`, body?: unknown): Promise<void>
   /** You type an answer to a question: the Orchestrator does not decide it for you meanwhile (at most once in 30 s). */
   typing(questionId: string): void
   /** Yes or no to what a waiting job asks, at its own endpoint (Allow and go on, Refuse). Throws ApiError. */
@@ -940,21 +933,6 @@ export const useApp = create<AppStore>()((set, get) => {
       if (!projectId) return
       const away = await api.get<Away | null>('/projects/' + projectId + '/away')
       if (get().projectId === projectId) set({ away })
-    },
-
-    async goAway(cid, body) {
-      await api.post('/conversations/' + cid + '/away', body)
-      await Promise.all([get().loadAway(), readCards(), get().loadBacklog(), refreshConversations()])
-    },
-
-    async comeBack(awayId) {
-      await api.post('/away/' + awayId + '/back')
-      await Promise.all([get().loadAway(), readCards(), get().loadBacklog(), refreshConversations()])
-    },
-
-    async awayDo(awayId, action, body) {
-      await api.post('/away/' + awayId + '/' + action, body)
-      await Promise.all([get().loadAway(), readCards(), get().loadBacklog(), refreshConversations()])
     },
 
     typing(questionId) {

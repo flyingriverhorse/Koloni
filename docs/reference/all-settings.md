@@ -62,8 +62,7 @@ asks for something else, **Use them** / **Not now**.
 ## Next to the message box
 
 On the line over the box: the model button (**Provider**, **Model name**, **Thinking**, on GitHub
-Copilot's `fusion` **Routing**) and **☾ Away** (a chat with
-a folder). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**,
+Copilot's `fusion` **Routing**). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**,
 **Plan first** and **Test and review changes**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
 topic** and **More** (**Candidates**, **Evolve**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
 **Runs without asking in this chat**). Over a web

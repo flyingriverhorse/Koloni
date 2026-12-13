@@ -133,14 +133,10 @@ run** covers only a plain command. A rule never covers:
 KOLONİ's own test line is a command too. The one you wrote on the project map is yours, and runs with
 no card. One the Orchestrator named (since 0.1.11) is not - and KOLONİ guesses none: it is read as
 data (one plain line, a folder inside the project), it waits on its card below **Full auto**, and it
-goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. While
-you're away (a job while the night runs, the chat you went away from) the project's tests run with no
-card of your level, as at Full auto - but not a line the Orchestrator named that is no ordinary work
-(anything but `python -m pytest -q`, `npm test` and the like): that one is asked as the agent's own
-command is, its card parked in a job and held for you in the chat. What still waits for any line is in
+goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. What still waits for any line is in
 [Checked › Asking](../use/checked.md#asking) - one that asks at every level (a delete, a send, a
 shell), one that reaches the internet while web is off, and below Full auto one whose program an agent
-wrote; a card asked in a job is parked. Be clear about what that is worth: a test run executes the
+wrote. Be clear about what that is worth: a test run executes the
 project's test code, and an agent may have written that code this turn - a `conftest.py`, a test
 file, a script the line calls. The judge reads the line and what the agent did, not every file the
 run loads; it is a model, not a wall ([Checked › Asking](../use/checked.md#asking)).
@@ -169,84 +165,14 @@ no junction; older Windows 10 builds of PowerShell 5.1 do.
 
 ### While you're away
 
-In a job while you're away a card does not wait: it is parked under **Waiting for you**
-([Work while you're away](../automation/overnight.md#waiting-for-you)). What is parked - a line, a
-question, what a command printed in the morning, your answer - is data: the agent is told it did not
-run, in KOLONİ's own words with the line quoted; the going-on turn's message is KOLONİ's, never yours (it
-starts "KOLONİ:", is not counted as your words by the judge or **Check what I said first**, and what a
-command printed, why one could not run and your answer are each in quotes - a line of their own cannot
-pass for KOLONİ's - and behind KOLONİ's note where they read like orders). Nothing parked runs without
-your **Run**, from the app's own page; the card endpoint does not decide a parked row, and no agent tool
-can. In a job the project's own style and type tools (ruff, eslint, tsc, mypy) run with no card (since
-0.1.11): they load the project's own configuration - one an agent changed in that turn too -, as your
-own test command runs test code an agent wrote.
-
-**Run** runs the line as it was recorded - its words, its folder, where commands run, its time limit (held to
-today's **Longest command** where you set one; with No limit it keeps the one it was parked with) -
-with no card, and only while that still holds: it is looked at again just before it runs. It does not
-run where its job's copy was taken in or discarded after your **Run**; in KOLONİ's shell when a CLI
-asked for it in its own (another shell reads the same words otherwise); nor for a server. If anything
-in the job's copy changed after a line was parked - a file an agent wrote, one a command wrote, one an
-earlier line of the same morning wrote - **Run** does not run it: "the job changed files after this was
-parked: run it yourself" (KOLONİ keeps what the copy's work was as the line was parked - its changed
-files, and every file in its `__pycache__`, `build` and `dist` folders and the agents' scratch - and
-looks again just before it runs; the list says so as soon as the job's turn is over). Where it would run
-in the project, some of the copy taken in, the same holds of the project's files: "its work was taken in
-after this was parked: run it yourself". A Python of the morning keeps its compiled files in a folder
-of its own, never the copy's `__pycache__`. A command that runs none of the project's code is the
-exception: a file command (`rm`, `rmdir`, `del`, `mkdir`, `md`, `cp`, `copy`, `mv`, `move`, `ren`,
-`chmod`, `touch`), and `curl` or `wget` only where every word after it is an `http://` or `https://`
-address, one of a few flags that take no value (curl's `-s`, `-S`, `-f`, `-L`, `-I`, `-v`, `-sS`, `-fsS`,
-`-fsSL`, `-sSL`, `-fL`, `--silent`, `--show-error`, `--fail`, `--location`, `--head`, `--verbose`,
-`--compressed`; wget's `-q`, `-nv`, `--quiet`, `--no-verbose`, `-S`, `--server-response`, `--spider`),
-or its output file (`curl -o NAME`, `wget -O NAME`, a plain file name). Any other word - a config, a file
-to send, a value glued on, a quote, `file://` - and it is held to the copy as any line. A program an agent
-wrote and a place you kept out are still refused. The list says where a line would run and which file
-an agent wrote that it runs. Nothing goes into your project without your Take in: the going-on turn's
-work, at Full auto too, is kept in its copy.
-
-In a git repository a job works on a branch of its own in a worktree of your repository, not in a copy:
-its `.git` is yours. Its own `git push` is refused; what reaches the rest of your repository is
-parked. A script's push is set to fail there (git's `pushInsteadOf`), your branches, stash, tags,
-remotes and git's config are compared before and after the job, and its push in the morning goes up
-only on your **Run**, only the commit KOLONİ checked at the job's end, as one commit of KOLONİ's.
-Since 0.1.11 that push is done as the job ends where three things hold together: the job's
-Orchestrator asked for it with its git tool, KOLONİ's judge finds your own words ask for it, and
-KOLONİ's checks are green. Your words are what holds it: the task you wrote yourself (one whose
-text an agent changed and you approved, and a tree the Hive keeper drafted and you added, count as
-yours) and what you said in the half hour before you went away - that turn alone, each message
-newest first. The judge is [Full auto's judge](../use/permissions.md#full-autos-judge)'s model,
-asked a question of the night's own (did you ask for this work to be pushed, or a pull request
-opened, once it is done?) only where that model passed this question's measurement - Claude Code's
-haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol, on its own service and as a session
-(Codex run Native is asked another way, never measured), as your Judge model or the Fast tier's
-first, never a stand-in for one that is down - in any project whose judge
-is on (or, as before, one on the choice from before 0.1.9): it reads those words alone -
-never an agent's, the branch's name or your rules - and a push goes only on its yes resting on
-words of yours that KOLONİ finds, letter for letter, in what you wrote. A model can be wrong or talked round by
-what you wrote yourself (a task that quotes someone else's words). The question was worded with its
-thirty cases in hand, and five models then read all thirty rightly (28 Nov 2026) - which says little
-of a sentence none of them has seen: an unseen sentence may be read wrongly, and then a `koloni/…`
-branch is pushed to your origin ([Known limits](../reference/known-limits.md#away-on-a-branch)).
-What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,
-never main - and, where the job asked for one, the pull request a wrong yes to that question opens
-for it. With the judge off or not to be asked, the push waits - no pattern
-reads your words in its place -, and a rule or a preference that names a push or a pull request
-holds it back whichever way it reads. Your words are gathered again once the judge answers: a task
-you edit or a rule you save while it reads holds the push back ("your words changed while KOLONİ's
-judge was reading them"), and a message you send then ends your night first, so the push waits for
-you; by day such a change makes the check of your words and Full auto's judge ask once more. A
-turn you stopped or that failed is still read - its "don't" holds back - but is no leave: no push,
-and no command on Check what I said first, rests on its words alone; Full auto's judge, whose
-answer quotes none of yours, reads them like any other. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
-on the job's own files, and an agent that rewrites what your test command runs can make them
-green. While you're away KOLONİ runs the project's tests itself with no card of your level - your command, or one
-the Orchestrator named that is ordinary work -, and a test run executes the project's test code, which an agent may have
-written this turn: at night as in the day at Full auto. Web switched off on the Tools page holds the push back; what your Run would show you first
-is never pushed past; and the look for secrets in what goes up knows only the secrets KOLONİ
-knows - not a value of the project's own `.env` an agent copied onto its branch. None
-of these is a wall: a script in the job reaches your repository as you could. See
-[Known limits](../reference/known-limits.md#away-on-a-branch).
+There is no away mode (since 0.1.14): work you leave running - an agent that works on after its
+answer, an answer its report wakes - is held by the same level, command gate and Full auto's judge as
+when you are there ([Leaving work running](../automation/overnight.md)). A card waits for you and holds
+only its own agent; nothing is parked and nothing runs later on a click of a night's list. What the
+night's own rules held and the day's now hold alone - a line that runs another program, an install in
+the project, a CLI agent's own shell, an MCP tool - is listed in
+[Known limits](../reference/known-limits.md#work-while-youre-away). A push of a woken answer goes only on
+your own message's words, through the same measured check as when you are there.
 
 ## Places agents never open
 

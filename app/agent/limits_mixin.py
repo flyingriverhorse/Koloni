@@ -93,6 +93,11 @@ CIRCLING_LANDED = "The Orchestrator ended after this turn's work was in the proj
 TODO_TOO_LONG = (
     "stopped after {hours} hour{s}, the longest a To-do task's turn works: what it did is kept"
 )
+# An agent that works on after its answer, at Settings' ceiling of hours (`_living_ceiling`).
+LIVED_TOO_LONG = (
+    "stopped after {hours} hour{s}, the longest an agent works on after its answer: what it did "
+    "is kept"
+)
 # A turn nobody watches - a To-do task's, a night's job - ends where nothing real moved for
 # Settings' minutes (`_progress`).
 NO_PROGRESS = (
@@ -715,6 +720,50 @@ class LimitsMixin:
             return
         self._over_budget(run_id, TODO_TOO_LONG.format(hours=hours, s="" if hours == 1 else "s"))
 
+    def _arm_living_ceiling(self: "AgentRunner", agent_id: str) -> None:
+        """An agent that works on after its answer (`_lives`) - nobody may watch it, and a native
+        CLI's has no idle clock (`_agent_moved`) -: at Settings' ceiling of hours (`turn_hours`;
+        none where it is empty) KOLONİ stops it (`_living_ceiling`). Its clock, by its own id
+        among the turns' (`_away_timers`), goes as it ends (`_ended_living`)."""
+        with self._factory() as session:
+            hours = away.unattended(session)[1]
+        if hours:
+            later = self.call_later or asyncio.get_running_loop().call_later
+            self._away_timers[agent_id] = later(
+                hours * 3600.0, self._living_ceiling, agent_id, hours
+            )
+
+    def _living_ceiling(self: "AgentRunner", agent_id: str, hours: int) -> None:
+        """`_arm_living_ceiling`'s hours are up: the agent stops as the turn's limit stops one that
+        outlived its answer (`_over_living`) - failed with why (LIVED_TOO_LONG), its copy kept -
+        but not while a card of it waits for the user, as a To-do task's turn that waits is spared
+        (`_todo_ceiling`): looked at again a minute later. Nothing for one that ended."""
+        self._away_timers.pop(agent_id, None)
+        work, known = self._own_work.get(agent_id), self._ctxs.get(agent_id)
+        if work is None or work.done() or known is None:
+            return
+        with self._factory() as session:
+            waits = any(
+                session.scalar(query.limit(1)) is not None
+                for query in (
+                    select(Command.id).where(
+                        Command.agent_id == agent_id, Command.status == "proposed"
+                    ),
+                    select(Question.id).where(
+                        Question.agent_id == agent_id, Question.status == "pending"
+                    ),
+                )
+            )
+        if waits:
+            later = self.call_later or asyncio.get_running_loop().call_later
+            self._away_timers[agent_id] = later(MINUTE, self._living_ceiling, agent_id, hours)
+            return
+        self._stopped_one[agent_id] = LIVED_TOO_LONG.format(
+            hours=hours, s="" if hours == 1 else "s"
+        )
+        self._set_agent(known.cid, agent_id, stopped_by_koloni=True)
+        work.cancel()
+
     def _waits_for_user(self: "AgentRunner", session, run_id: str) -> bool:
         """Whether a turn waits for the user's word: a card, a command, a change or an agent
         asked about, or a night's job that waits."""
@@ -838,8 +887,9 @@ class LimitsMixin:
         self._agent_stamps.setdefault(ctx.agent_id, now())  # (its clock's first start)
 
     def _agent_minutes(self: "AgentRunner", ctx: Ctx) -> int:
-        """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for a night's job."""
-        if self._attended(ctx):
+        """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for one nobody may watch - an
+        agent that works on after its answer (`_lives_on`), a night's job."""
+        if self._attended(ctx) and not self._lives_on(ctx.agent_id):
             return WATCHED_MINUTES
         with self._factory() as session:
             return away.unattended(session)[0]
