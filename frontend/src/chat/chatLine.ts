@@ -70,7 +70,7 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
 // KOLONİ's line on a whole suite that failed after the answer (`proof_later_mixin.LATE_FAILED`): news after it, under it.
 export const LATE_FAILED = 'The full tests finished after the answer and failed: '
 
-/** R178: KOLONİ's lines that came right after a Lead's answer ("Tester was not opened this turn.") stand just above it, so
+/** R178: KOLONİ's lines that came right after a Lead's answer ("Tester was not opened.") stand just above it, so
  * the answer stays the turn's last word - read with it, not under it (or on the closed chat's line) in its place. */
 export function answerLast(messages: Message[]): Message[] {
   const out = [...messages]

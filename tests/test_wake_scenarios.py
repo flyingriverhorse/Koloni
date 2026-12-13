@@ -621,3 +621,38 @@ def test_message_agent_and_spawn_agent_say_when_a_message_is_for():
     assert "Never to ask whether it is done: its report comes to you by itself" in told
     opened = spawn_schema([])["function"]["description"]
     assert "do not open another for the same work" in opened
+
+
+def koloni_lines(client, cid):
+    snap = client.get(f"/api/conversations/{cid}").json()
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def test_a_woken_answer_naming_its_chains_coder_gets_no_not_opened_line(
+    make_client, wait_run, project_dir
+):
+    # (live, 0.1.14: every woken answer got "Coder was not opened this turn." - the Coder was
+    # opened in the chain's first answer, and the woken one rightly says what it did)
+    lead = [
+        step(bg("Coder", "do A", "s1")),
+        text("Coder is at work on it"),
+        text("Coder wrote it."),
+    ]
+    client, _model, cid, _run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    woken_one(client, cid)
+    assert koloni_lines(client, cid) == []
+
+
+def test_a_woken_answer_naming_a_role_opened_nowhere_in_its_chain_gets_the_line(
+    make_client, wait_run, project_dir
+):
+    lead = [
+        step(bg("Coder", "do A", "s1")),
+        text("Coder is at work on it"),
+        text("Coder wrote it. Reviewer checked it."),
+    ]
+    client, _model, cid, _run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    woken_one(client, cid)
+    assert koloni_lines(client, cid) == ["Reviewer was not opened."]
