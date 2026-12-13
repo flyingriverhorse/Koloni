@@ -331,15 +331,39 @@ def _name(word: str) -> str:
 _REDIRECT = re.compile(r"[<>]+&?|&>+")  # (`>`, `>>`, `2>&1`'s `>&`, `&>`)
 
 
+# A quoted stretch as each shell KOLONİ runs lines in reads it: sh's `"..."` with `\` escapes and
+# `'...'`; PowerShell's `"..."` with backtick escapes or `""`, and `'...'` with `''` in it.
+_QUOTED = (
+    re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'""", re.S),
+    re.compile(r""""(?:`.|""|[^"`])*"|'(?:[^']|'')*'""", re.S),
+)
+
+
 def _lexed(line: str) -> list[str]:
     """A line's words as its shell reads them, its operators and redirections words of their own
-    (quotes kept: a quoted `">"` is no redirection)."""
-    lexer = shlex.shlex(line.replace("\n", " ; "), posix=False, punctuation_chars=True)
+    (quotes kept: a quoted `">"` is no redirection; glued to a word too, `--name="a|b"`). Read by
+    each shell's quotes: of the readings whose quotes all pair, the one of more words - the one
+    that finds more operators, should both pair (`"C:\\x\\"` ends there to PowerShell alone). No
+    reading pairs: the quotes that do not pair are read as none - each `|` an operator."""
+    readings = [_held(line, quoted) for quoted in _QUOTED]
+    return max([words for words, paired in readings if paired] or [readings[0][0]], key=len)
+
+
+def _held(line: str, quoted: re.Pattern[str]) -> tuple[list[str], bool]:
+    """`_lexed`'s words by one shell's quotes (its stretches out of shlex's sight while it
+    splits), and whether every quote of the line paired."""
+    stretches: list[str] = []
+
+    def held(found: re.Match[str]) -> str:
+        stretches.append(found[0])
+        return f"\0{len(stretches) - 1}\0"
+
+    rest = quoted.sub(held, line)
+    lexer = shlex.shlex(rest.replace("\n", " ; "), posix=False, punctuation_chars=True)
     lexer.whitespace_split = True
-    try:
-        return list(lexer)
-    except ValueError:  # (quotes that do not pair)
-        return line.split()
+    lexer.quotes = ""  # (none left but those that do not pair)
+    words = [re.sub(r"\0(\d+)\0", lambda at: stretches[int(at[1])], word) for word in lexer]
+    return words, not re.search("[\"']", rest)
 
 
 # Where a redirection writes nothing of the project's: nowhere, or another stream.

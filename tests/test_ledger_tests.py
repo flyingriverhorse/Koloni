@@ -114,6 +114,40 @@ def test_a_test_run_is_read_as_its_tool_and_whether_its_exit_is_masked(command, 
     assert ledger.read_test(command) == read
 
 
+@pytest.mark.parametrize(
+    ("command", "masked"),
+    [
+        # (live: the `|` in the pattern's quotes was read as a pipe - "no verdict" for a pass)
+        (
+            'node --test --test-name-pattern="note|tags: canonical|regression: food" '
+            "tests/integration-check.cjs",
+            False,
+        ),
+        ('node --test --test-name-pattern="note tags" x.cjs', False),
+        ('node --test --test-name-pattern="a|b" x.cjs', False),
+        ('pytest -k "a|b" tests', False),
+        ("pytest -k 'a|b' | tail -1", True),
+        ('npm test -- -t "x || y"', False),
+        ("go test ./... -run 'A|B' ; true", True),
+        ('pytest -k "a|b" | Select-Object -Last 1', True),  # (PowerShell)
+        ('pytest -k "a\\"|b" tests', False),  # (a POSIX shell's escaped quote)
+        ('pytest -k "a`"|b" tests', False),  # (PowerShell's)
+        ("pytest -k 'it''s|b' tests", False),  # (PowerShell's `''`; to sh, two quotes glued)
+        ('pytest -k "a|b tests', True),  # (a quote that does not pair: read as if none)
+        # (each shell's own: a `\"` ends PowerShell's quote, a backtick is sh's substitution)
+        ('Set-Location "C:\\proj\\"; pytest -q -k "x"', False),
+        ('cd "`dirname $0`" && pytest -q -k "a" ; true', True),
+    ],
+)
+def test_an_operator_in_quotes_masks_nothing(command, masked):
+    found = ledger.read_test(command)
+    assert found is not None and found[1] is masked, found
+
+
+def test_a_redirection_after_a_powershell_path_in_quotes_is_still_read():
+    assert ledger.written_to('cmd "C:\\out\\" > log.txt; echo "x|y"') == ["log.txt"]
+
+
 @pytest.fixture
 def factory(tmp_path):
     db = tmp_path / "l.db"
