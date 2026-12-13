@@ -112,6 +112,15 @@ export const ROLE_TOOLS: RoleTool[] = [
     hint: 'make HTTP requests to the internet',
     asks: true,
   },
+  // k-web-cli (0.2.0): a GET under the same rules, read through a CLI where one can.
+  {
+    name: 'read_page',
+    group: 'Web',
+    label: 'Read pages',
+    line: 'a page, for a question',
+    hint: 'read a web page for a question, through Claude Code or Codex where one can',
+    asks: true,
+  },
   // Slice 51: a headless browser of its own, on this machine's previews unasked; K-tarayici-disari: and the sites you allow.
   {
     name: 'browser_open',
@@ -269,5 +278,5 @@ export const PACKS: [string, string, string[]][] = [
   ['Read and search', 'files, folders, images', ['list_dir', 'read_file', 'search', 'view_image']],
   ['Write code', 'write and edit files', ['write_file', 'edit_file']],
   ['Run commands', 'tests, builds, git', ['run_command']],
-  ['Use the web', 'search, requests', ['web_search', 'http_request']],
+  ['Use the web', 'search, requests, pages', ['web_search', 'http_request', 'read_page']],
 ]
