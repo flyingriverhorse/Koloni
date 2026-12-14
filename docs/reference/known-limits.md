@@ -160,7 +160,7 @@ messages.
   Copilot's own file tools (create, edit, apply_patch) were not seen - it wrote with PowerShell - and
   are asked as the Orchestrator's are. Copilot does not run its commands where KOLONİ puts the
   Orchestrator's, in the project folder: where they run is taken as not known, so its git reads ask
-  at **Ask** and its git lines go to the judge at **Full auto** (and more of its commands may ask). The role runs on the
+  below **Full auto** and its git lines go to the judge at **Full auto** (and more of its commands may ask). The role runs on the
   Orchestrator's model (a model of the role's own is not given), a turn that goes on in its kept
   session is given the roles anew (not measured that Copilot takes them so), and a Copilot on its
   older protocol is offered no role, with nothing said of it. A role that may list folders but not

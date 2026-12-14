@@ -166,7 +166,7 @@ KOLONİ's own words, as they appear on screen.
   steps.
 
 **Permission level**
-: What agents may do without asking: **Ask before changes**, **Auto-edit files** or **Full auto**.
+: What agents may do without asking: **Auto-edit files** or **Full auto**.
   See [Permission levels](../use/permissions.md).
 
 **Plain chat**

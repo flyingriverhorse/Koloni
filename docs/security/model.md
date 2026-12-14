@@ -9,7 +9,7 @@ way, and where that ends.
 
 ## The short version
 
-- **Ask before changes** and **Auto-edit files** are the wall. Below Full auto, every command that is
+- **Auto-edit files** is the wall. Below Full auto, every command that is
   not plain read-only work waits for your card, unless a rule you made covers it, and rules cover only
   simple commands.
 - **Full auto** runs commands without asking. Its check for harmful commands (deleting, force-pushing,
@@ -78,8 +78,7 @@ may still do only this - nothing that lets an agent do more:
 
 | It may | Where |
 | --- | --- |
-| Start a new chat (it starts at **Ask before changes**; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
-| Send a message into a chat at **Ask before changes** - never as yours | `POST /api/conversations/{id}/messages` |
+| Start a new chat (it starts at **Auto-edit files**; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
 | Rename a chat, lower its level, turn **Plan first** on, turn page scripts off, take a folder to write in off it | `PATCH /api/conversations/{id}` (its other fields need the page) |
 | Rename a topic | `PATCH /api/topics/{id}` |
 | Stop a turn, end a discussion, take a file off the next message | `POST /api/runs/{id}/cancel`, `POST /api/discussions/{id}/end`, `DELETE /api/attachments/{id}` |
@@ -91,16 +90,11 @@ Everything else that changes something needs the app's own page (403 otherwise):
 level raised, its model or provider, a file for the next message, a provider added or changed (the
 program KOLONİ starts, the server its agents' words and its key go to), a role (its instructions, tools,
 model), a project opened or its settings (where its commands run, Docker or this machine), the app's
-settings, teams and categories.
+settings, teams and categories - and a message.
 
-A chat at Auto-edit files or Full auto refuses a message from elsewhere ("This chat is above Ask before changes, so it
-takes a message only from KOLONİ's own page: send it from there, or set the chat to Ask before changes first."), so
-such a turn runs only as Ask before changes allows. While such a message waits in the queue or its turn is at work - or while a plan
-it wrote waits for you, or that plan's work runs once you approve it - the chat's level cannot be raised
-(409): "The permission level cannot be raised yet: a message in this chat did not come from KOLONİ's own page, and
-what it started is not over - its turn, the plan it wrote, or that plan's work. Stop it, turn the plan down, or let it
-end; then raise the level." (Not a wall either: a program on your machine
-can say it comes from the page.)
+A chat refuses a message from elsewhere at every level ("KOLONİ takes a message only from its own page: send it
+from there."): only your page starts a turn. (Not a wall either: a program on your machine can say it comes from
+the page.)
 
 From the page, a message carries the level shown under the message box as you pressed Send, and a chat
 above it refuses the message (409, nothing written): a level raised meanwhile - in another tab, or by a
@@ -385,7 +379,7 @@ What is not framed:
   card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
   for a sub-agent in its working copy (the copy's disk looked at; a sub-agent's first command, which
   makes its copy, and a recursive delete where dependency folders are linked in keep the card). With the
-  judge off, no model to answer, at Ask or Auto-edit those are the list's
+  judge off, no model to answer, at Auto-edit those are the list's
   cards as before. Its own "risky" is a refusal (Refuse and go on, a new KOLONİ's default since 0.1.13) or
   a card (Ask me) - an error, a slow answer, an unreadable one, no model to ask or the turn past its token
   limit is a card, never a run nor a refusal (it fails closed). Since 0.1.13 the judge is always asked: no

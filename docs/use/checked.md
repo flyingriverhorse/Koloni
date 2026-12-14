@@ -360,7 +360,7 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 
 - Your own command (a part's test command you set on the project map) runs without a card.
 - A command the Orchestrator named (see [Named by the Orchestrator](#named-by-the-orchestrator))
-  at **Ask before changes** or **Auto-edit files** waits on one command card a turn. Your yes holds
+  at **Auto-edit files** waits on one command card a turn. Your yes holds
   for the rest of the turn, for that command in that folder only: the same command in another part
   of the project is asked again. Wherever KOLONİ itself runs that line in a turn you watch - its
   checks at the turn's end (`run_checks`' too) and `try_changes_together`'s run - its card asks
@@ -461,8 +461,8 @@ asks. Those tests are the sub-agent's own code, and since 0.1.11 they run as eve
 ([Which tests](#which-tests), [Asking](#asking)): your own command and your CI's test lines at every
 level (where your CI's lines stand your own command is beside them; a CI lint line is never taken for
 a test); a line not yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - at **Full
-auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Ask before changes** and
-**Auto-edit files** on its own card first ("a test command that is not yours: below Full auto it
+auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Auto-edit files** on its own
+card first ("a test command that is not yours: below Full auto it
 runs on its card" - **Run once** or **Reject**; no rule is offered there). Declined on
 its card, or refused by the judge, it is not run: the work's card says so ("not run: declined on its
 card - …"), and nothing of it is taken unasked. There is no **Run the test** button (since 0.1.11):
@@ -757,7 +757,7 @@ else one on PATH) and mypy (`[tool.mypy]`, `mypy.ini`; the `.venv`'s) on the cha
 eslint (its config and `node_modules/.bin/eslint`) on the changed scripts, and tsc
 (`tsconfig.json` and `node_modules/.bin/tsc`) on its project - eslint and tsc from the nearest
 folder up from a file that has them. Running one runs the project's code (an `eslint.config.js`
-is JavaScript), so it goes as the project's test command goes: at Full auto it runs; at Ask and
+is JavaScript), so it goes as the project's test command goes: at Full auto it runs; at
 Auto-edit it waits on a card - your yes covers that very line in that folder for the rest of
 the turn, and **Always** keeps that line (the program and its options, never the bare program:
 a line that adds another config, a plugin, parser or formatter, a plugin folder, `--fix`, a

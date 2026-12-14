@@ -34,11 +34,20 @@ top to bottom before you upgrade from 0.1.13.
 - **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
 - **A chat you write to runs no end check by itself** and takes no agent's work in by itself, at any level.
 - **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
+- **Two permission levels**: Ask before changes is gone. A chat at it, and Settings › How agents work › A new
+  chat starts with set to it, are at **Auto-edit files** after the upgrade: a write goes at once and can be
+  reverted on its row; a file that steers agents and every command still ask
+  ([Choosing a level](../use/permissions.md#choosing-a-level)). A tab left open from before that still sends
+  the old level is refused once and keeps your words: reload it.
+- **A message from outside KOLONİ's page is refused**, at every level: "KOLONİ takes a message only from its
+  own page: send it from there." A script or an agent's command that posted into a chat at Ask before changes
+  gets a 403 now.
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
-- **Back up `koloni.db` first** (the update script does): migrations 0217-0225 add columns, rewrite the Hive
-  keeper's and the Scout's instructions where still KOLONİ's own, move the search order and add **Read pages**.
+- **Back up `koloni.db` first** (the update script does): migrations 0217-0226 add columns, rewrite the Hive
+  keeper's and the Scout's instructions where still KOLONİ's own, move the search order, add **Read pages** and
+  move every chat at Ask before changes to Auto-edit files (going back does not move them back).
 
 #### How you work now
 

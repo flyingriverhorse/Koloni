@@ -252,7 +252,7 @@ Orchestrator although its tests failed · it said:** and the reason. Such work s
 moves no test count.
 
 **Taking it back out.** Say "take that back": the Orchestrator calls the git tool's `revert` with the
-commit a `MERGED` answer named - one new commit that takes the work out again, a card at **Ask** and
+commit a `MERGED` answer named - one new commit that takes the work out again, a card at
 **Auto-edit**, Full auto's judge's at **Full auto**. Work that went in without a commit has its own
 **Revert** on each of its changes under **Changes**. See
 [Taking work back](../use/chat-and-canvas.md#taking-work-back).

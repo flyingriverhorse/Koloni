@@ -81,7 +81,7 @@ unread and how many things wait for you.
   "waits for your answer" while it asks.
   What is not known is left out: a CLI that does not tell its tokens shows none. Where the line is narrow, the
   tier goes first, then the tokens, then the time, then the model's name (down to its icon); what it does is cut last.
-- Under the message, one row: **Attach**, the permission level as three comb cells and its name (a click
+- Under the message, one row: **Attach**, the permission level as two comb cells and its name (a click
   lists the levels, each with a line on what it does, and the **Plan first** switch - see
   [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan first is on, the level
   reads, say, "Auto-edit · plan"), **Auto-read**, **Dictate** and **Send**.
@@ -174,7 +174,7 @@ in a terminal:
 - **Work an agent did** reaches the project as one commit, when it is merged (its card's **Merge**, or the
   Orchestrator's take-in; the card names it: "Committed 2 files of Coder's as abc1234…"). Say "take that back" in the chat: the Orchestrator
   reverts that commit with the git tool's `revert`, which makes one new commit that takes its changes out
-  (`git revert abc1234`). At **Ask** and **Auto-edit** it is a card first; at **Full auto**, with Full
+  (`git revert abc1234`). At **Auto-edit** it is a card first; at **Full auto**, with Full
   auto's judge on, it goes to the judge, which may let it run, give it a card or refuse it
   ([the Orchestrator's git tool](source-control.md#the-orchestrators-git-tool)). The Orchestrator's
   take-in is told which commit that is and that the git tool's `revert` of it takes the work out; where

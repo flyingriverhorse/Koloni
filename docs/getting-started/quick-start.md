@@ -57,8 +57,8 @@ is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 
-Next to the message box, check the permission level. Keep **Ask before changes** for now:
-commands that do more than read wait for you, and no change reaches your folder before you say so.
+Next to the message box, check the permission level. Keep **Auto-edit files** for now:
+commands that do more than read wait for you, and each file change can be reverted on its row.
 See [Permission levels](../use/permissions.md).
 
 Write what you want done, for example "Add a README that explains how to run this project", and

@@ -199,8 +199,8 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 : You rejected a command that writes a file or applies a patch. The agent is told "If the change is
   still needed, make it with edit_file / write_file", so it makes the same change as a file change:
 
-    - at **Ask before changes**, it waits on a file-change card with its diff;
-    - at **Auto-edit files**, it is written at once, and **Revert** takes it back;
+    - in the chat's own folder, it is written at once, and **Revert** takes it back (a file that steers
+      agents waits on a file-change card with its diff);
     - from a sub-agent, it comes back with its working copy's card (**Take in** or **Discard**).
 
   If you do not want the change at all, tell the agent so. See
