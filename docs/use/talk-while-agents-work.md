@@ -87,7 +87,7 @@ another agent's message to it - comes to one of three ends, by what the CLI itse
 
 | End | What the CLI shows | What you see |
 |---|---|---|
-| **taken** | Claude Code echoes it before its result; Codex takes it at once; Copilot names it as taken into its work before it goes idle | nothing more: it reads it as it works |
+| **taken** | Claude Code echoes it before its result; Codex's reply to it names the answer it went into; Copilot names it as taken into its work before it goes idle | nothing more: it reads it as it works |
 | **not sent** | it had finished (Codex: "no active turn to steer"), or it could not be written | Send now: the Orchestrator reads it at its next step, or in one more run of the answer; Tell: the box says *Coder is finishing; try again once it has finished*. Where Codex's no came only after 5 seconds, Tell's word waits for the agent's next step and a line in the chat says so: *Coder had finished before your word reached it: "use blue" - it is handed to Coder at its next step, if it takes one; say it once more if it still matters* |
 | **unknown** | it was written, but by the time it finished the CLI showed no sign it took it - or the CLI said no in a way not measured | a line in the chat: *Lead may not have read your word before it finished: "use blue" - it is not sent again; say it once more if it still matters* |
 
@@ -364,7 +364,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   it under **Plan (its own words)** (a Codex Orchestrator's own plan shows there too), and the line over
   the chat says its step. The plan goes with the answer. A CLI's own plan is its own, so a CLI is not given
   it.
-- **ask_advisor** - a second model's advice on a hard choice, at most 3 times an answer. The advisor is
+- **ask_advisor** - a second model's advice on a hard choice, at most 3 times in one answer. The advisor is
   your **Advisor model** (Settings › How agents work, under More: "A model the Orchestrator may ask for advice. It
   sees the Orchestrator's summary and its recent steps, masked."); with none chosen, a model
   on another provider than the Orchestrator's, the strongest first. Only models that can answer with
@@ -376,7 +376,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   request counts in the answer's spend and on [Usage](../money/usage.md) under its model.
 - **note_decision** - a decision the Orchestrator took for you without asking (a library, an
   approach) goes under **Decided for you** on Ready for you: "Orchestrator · Decided: "Use SQLite for
-  the cart"" with its reason, marked **new** until your **OK**. At most 10 an answer, each one line of 200
+  the cart"" with its reason, marked **new** until your **OK**. At most 10 in one answer, each one line of 200
   characters. It changes nothing by itself. **Change** takes your own words: while that answer is still
   at work they go into it as your message ("I change your decision …: …"), else a new answer of
   KOLONİ's in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).

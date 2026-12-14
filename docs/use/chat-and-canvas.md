@@ -21,7 +21,7 @@ The chat panel has three tabs:
 - **Chat**: "Your conversation with the Orchestrator".
 - **Talk**: "What the agents say to each other, to hand work on or ask one another".
 - **Notes**: "A shared notebook: you and the agents leave notes here, kept from message to message and
-  given to new agents". While the chat works on a To-do story or task, a note for the whole answer
+  given to new agents". In an answer of a To-do story or task, a note for the whole answer
   also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
 Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
@@ -104,7 +104,7 @@ unread and how many things wait for you.
 
 - The chat reads at VS Code's sizes: answers and your messages at 13 px, headings at 16, 14 and 13 px, code at
   11.5 px. Each answer of the Orchestrator's has no card around it: a small head (who answered, with which
-  model, when), its steps, its answer. Where GitHub Copilot's `auto` or `fusion` picked the model, the head
+  model, when), its steps, its words. Where GitHub Copilot's `auto` or `fusion` picked the model, the head
   says so ("fusion → gpt-6-luna"), and a quiet line under it gives Copilot's own reason (two lines at most,
   the whole of it in its tooltip). The Orchestrator's name in the head opens its window.
 - A step is a quiet row with an icon for its kind (a book reads, a pencil edits, a terminal runs), its file

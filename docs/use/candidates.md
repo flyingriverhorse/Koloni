@@ -277,8 +277,8 @@ only "Coder 3 was not opened".
 #### A candidate no pick took in
 
 Nothing on disk is deleted by itself: each candidate no pick took in - the losers, one whose round did
-not beat the work kept, each one when none passed, and each one whose work was cut off before its step's
-pick - keeps its copy where it is, and the line says where: "Coder's copy stays at
+not beat the work kept, each one when none passed, and each one that had finished when the work
+running its step ended before the pick - keeps its copy where it is, and the line says where: "Coder's copy stays at
 C:\…\copies\…\tree: nothing takes it in." Nothing takes it in for you and no card waits for it at
 [Ready for you](ready.md); look at it there or delete the folder yourself. After a server restart
 KOLONİ finds such a folder among the copies left behind and keeps it as any of them. A candidate that
@@ -388,7 +388,7 @@ Only your `/candidates`, `/evolve` or More's **Candidates** and **Evolve** start
 branch of its own in that answer - and, for `/evolve`, in the answers their reports wake while rounds
 are left - are the candidates; once KOLONİ has told its last order, an agent it opens is an ordinary
 one again. If the answer ends with none opened, the chat says so: "Candidates were not opened in this
-turn: the Orchestrator answered without them."
+answer: the Orchestrator answered without them."
 
 ## Where it is refused, and why
 
@@ -402,7 +402,7 @@ The message is not sent, and the box says why:
 | where the chat's Orchestrator opens no agents | its role has no `spawn_agent` |
 | `/candidates` with no task after it (and no file added) | "Write the task after /candidates" |
 
-Candidates get an answer of their own: sent while an answer is at work, the message waits for it -
+Candidates start an answer of their own: sent while an answer is at work, the message waits for it -
 though the button still reads **Send now**, it goes after this answer. The wish is held in memory, not
 on disk: after a KOLONİ restart, KOLONİ's order of a round at work is not said - its candidates'
 cards and KOLONİ's lines on those that ended stay. Write `/candidates` (or `/evolve`) again: **Send
