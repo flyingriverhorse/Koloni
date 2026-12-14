@@ -507,3 +507,24 @@ def test_a_stop_while_the_judge_is_asked_leaves_no_lock(make, wait_run, project_
     until(client, cid, lambda _s: not runner.__dict__.get("_judge_locks"), 30)
     assert not brought(project_dir)
     assert not asked(client.get(f"/api/conversations/{cid}").json())
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "whole"),
+    [
+        ("a = 1\n", "a = 1\u2028b = 2\n", False),
+        ("a = 1\n", "a = 1\u2029b = 2\n", False),
+        ("a = 1\n", "a = 1\x0cb = 2\n", False),
+        ("a = 1\n", "a = 1\rb = 2\n", False),  # (a lone carriage return)
+        (None, "", False),  # (a new empty file: no diff to show it)
+        ("a = 1\r\n", "a = 1\r\nb = 2\r\n", True),  # (an ordinary CRLF file)
+        ("a = 1\n", "a = 1\nb = 2\n", True),
+    ],
+)
+def test_a_change_a_diff_cannot_show_is_named_alone(before, after, whole):
+    from app.teams.candidates import Change
+
+    shown = candidates_judged._shown(Change("a.py", before is not None, False, before, after))
+    assert (shown is not None) is whole, repr(shown)
+    if whole:
+        assert "+b = 2" in shown

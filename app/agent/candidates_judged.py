@@ -64,7 +64,7 @@ PARTIAL = "The Judge was not shown all of {names}'s work"
 NOTED = "KOLONİ noted instructions in what the Judge read"
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
-ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85  ]|\r(?!\n)")
+ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
 
 
 def round_key(state: dict) -> str:
