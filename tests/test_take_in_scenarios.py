@@ -63,6 +63,16 @@ def own_test(*words, id="own", path=OWN, body=None):
     return step(write(path, f"import os, subprocess, sys\n\n\ndef test_lines():\n{inside}", id))
 
 
+# The lines in `.github/`, a folder that steers agents: a copy's change of them waits on its card
+# at Auto-edit (0.2.0), where one of `lines.txt` goes in by itself.
+STEERS = ".github/lines.txt"
+
+
+def steers(project_dir):
+    (project_dir / ".github").mkdir(exist_ok=True)
+    (project_dir / STEERS).write_bytes(LINES.encode())
+
+
 def edit(old, new, id="e", path="lines.txt"):
     return call("edit_file", {"path": path, "old_string": old, "new_string": new}, id)
 
@@ -190,22 +200,23 @@ def test_where_the_user_is_asked_a_file_that_went_together_says_so(
     make_client, wait_run, project_dir
 ):
     held = Gate()
+    steers(project_dir)  # (its lines in `.github/`, which steers agents: the card at Auto-edit)
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        # (AGENTS.md steers agents: with it the copy waits on its card at Auto-edit)
-        [step(edit("two", "TWO-agent")), step(write("AGENTS.md", "A")), held.step(text("A done"))],
+        [step(edit("two", "TWO-agent", path=STEERS)), held.step(text("A done"))],
         permission_mode="auto_edit",
     )
     held.wait_partial()
-    meanwhile(project_dir, "six", "SIX-user")
+    meanwhile(project_dir, "six", "SIX-user", STEERS)
     held.release()
     merge = card(client, cid)
-    assert of(merge)["state"] == "merged" and merge["check"] is None  # no check command is set
-    assert "SIX-user" in (project_dir / "lines.txt").read_text(encoding="utf-8")
+    assert of(merge, STEERS)["state"] == "merged" and merge["check"] is None  # no check command
+    assert "SIX-user" in (project_dir / STEERS).read_text(encoding="utf-8")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
-    assert lines(project_dir)[1] == "TWO-agent" and lines(project_dir)[5] == "SIX-user"
+    done = lines(project_dir, STEERS)
+    assert done[1] == "TWO-agent" and done[5] == "SIX-user"
 
 
 # --- the same lines are asked about ---------------------------------------------------------

@@ -374,10 +374,16 @@ def _decide(client, runner, dice, first: dict[str, list]):
     sent += [told("file-changes", one, yes) for one in some(runner._decisions)]
     sent += [told("commands", one, command) for one in some(runner.commands._decisions)]
     sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
-    sent += [
-        client.post(f"/api/questions/{one}/answer", json={"answer": "yes"})
-        for one in some(runner._answers)
-    ]
+
+    def answered(one: str):
+        # (An agent's own question takes any answer; KOLONİ's on a file that steers agents found
+        # written - AGENTS.md, under a command's card - takes one of its options.)
+        said = client.post(f"/api/questions/{one}/answer", json={"answer": "yes"})
+        if said.status_code == 422 and "Keep" in said.text:
+            said = client.post(f"/api/questions/{one}/answer", json={"answer": "Keep"})
+        return said
+
+    sent += [answered(one) for one in some(runner._answers)]
     assert all(one.status_code in (200, 409) for one in sent), [one.text for one in sent]
 
 
@@ -472,7 +478,9 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
             spawn_max_depth=2,
         ),
         talk(client, pid, spawn_approval="never", spawn_max_parallel=2, spawn_max_depth=2),
-        talk(client, pid, permission_mode="auto_edit", spawn_approval="auto", spawn_max_parallel=1),
+        talk(
+            client, pid, permission_mode="auto_edit", spawn_approval="always", spawn_max_parallel=1
+        ),
     ]
     if narrow:
         other = client.post(

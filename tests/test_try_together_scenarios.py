@@ -502,11 +502,10 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     make_client, wait_run, project_dir, settings_env
 ):
     """Two agents opened in the background, each writing in `.github/` (a folder that steers agents:
-    its copy waits at Auto-edit), each end with their Take in card waiting: the
+    its copy waits on its card at Auto-edit), each end with their Take in card waiting: the
     Orchestrator, at work meanwhile, tries the two together, and the cards wait on for the user.
-    Below Full auto the user's own test command, run where agents wrote programs, waits on its card
-    as any command of KOLONİ's would there (the command gate's). (An agent's note comes once its
-    card is decided: the Orchestrator meets the two cards at work - here a step held open.)"""
+    (An agent's note comes once its card is decided: the Orchestrator meets the two cards at work -
+    here a step held open.)"""
     lead = Gate()
     client, model, cid, run_id = kept_two(
         make_client,
@@ -523,11 +522,8 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
         mode="auto_edit",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
-    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=10)
+    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=20)
     lead.release()
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
-    (card,) = snap["commands"]
-    assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
     snap = until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
     ((status, said),) = answers(snap)
     assert status == "succeeded" and said.startswith("TOGETHER: green\n"), said

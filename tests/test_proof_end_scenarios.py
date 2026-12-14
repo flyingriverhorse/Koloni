@@ -800,7 +800,6 @@ def test_a_branch_turn_keeps_its_checked_after_the_merge(make_client, wait_run, 
     from tests.test_backlog import setup
     from tests.test_backlog_auto import tasks, worked
     from tests.test_claim_scenarios import write as written
-    from tests.test_dal_takim import card
     from tests.test_spawn import call, step
 
     executor = ScriptedExecutor([Script(["4 passed\n"]) for _ in range(6)])
@@ -825,8 +824,7 @@ def test_a_branch_turn_keeps_its_checked_after_the_merge(make_client, wait_run, 
     second = client.post(f"/api/projects/{pid}/backlog", json={"title": "Second task"}).json()
     assert run_todo(client, pid)["task_id"] == second["id"]
     cid = tasks(client, pid)["Second task"]["conversation_id"]
-    merge = card(client, cid)  # (its Coder opened unasked: Auto-edit)
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    # (Auto-edit: its Coder opens unasked, and its finished copy goes in by itself)
     worked(client, wait_run, pid, "Second task")
     snap = client.get(f"/api/conversations/{cid}").json()
     gate.release()

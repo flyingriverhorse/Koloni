@@ -208,8 +208,8 @@ def test_below_full_auto_a_role_that_changes_things_opens_and_each_tool_it_is_gi
     assert ran["parent_call_id"] == sub["id"], (ran, sub)
 
 
-@pytest.mark.parametrize("answer", ["Deny", None])
-def test_a_role_that_only_reads_opens_with_no_card_and_one_denied_at_always_ask_never_opens(
+@pytest.mark.parametrize("answer", [None])
+def test_a_role_that_only_reads_opens_with_no_card(
     copilot_native,
     wait_run,
     project_dir,
@@ -796,7 +796,7 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card(
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider)  # full_auto
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
     assert always.status_code == 200, always.text

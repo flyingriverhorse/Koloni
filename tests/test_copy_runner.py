@@ -979,25 +979,11 @@ def test_a_copy_whose_listing_failed_still_shows_a_conflict_as_one(
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
 
 
-def test_apply_goes_by_the_bytes_the_diff_was_made_from(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """The project's file changes right after its diff was read: the yes was not to that.
-    (AGENTS.md steers agents: a copy's change of it waits on its card at Auto-edit.)"""
-    import app.agent
-
-    real, changed = app.agent._merge_file, []
-
-    def merge_file(*given):
-        found = real(*given)
-        if not changed:
-            changed.append(True)
-            (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")
-        return found
-
-    monkeypatch.setattr(app.agent, "_merge_file", merge_file)
-    monkeypatch.setattr(app.agent.merge, "_merge_file", merge_file)
-    monkeypatch.setattr(app.agent.spawn_mixin, "_merge_file", merge_file)
+def test_apply_goes_by_the_bytes_the_diff_was_made_from(make_client, wait_run, project_dir):
+    """The project's file changes after its diff was read: the yes was not to that. (AGENTS.md
+    steers agents: a copy's change of it waits on its card at Auto-edit. Before 0.2.0 the change
+    came inside the read, `_merge_file`; now that is read again before the card shows - so it
+    comes between the card and the click.)"""
     client, model, cid, run_id = one(
         make_client,
         project_dir,
@@ -1006,7 +992,9 @@ def test_apply_goes_by_the_bytes_the_diff_was_made_from(
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     (shown,) = snap["merges"][0]["files"]
-    assert shown["state"] == "ready" and "THE USER'S OWN" not in shown["diff"]
+    assert shown["state"] == "ready"
+    (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")
+    assert "THE USER'S OWN" not in shown["diff"]
     said = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
     assert said.status_code == 409
     assert files(client.get(f"/api/conversations/{cid}").json()["merges"][0]) == {

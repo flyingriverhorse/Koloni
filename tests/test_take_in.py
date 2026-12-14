@@ -31,7 +31,7 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, write
 from tests.test_copy_later_scenarios import again
 from tests.test_copy_runner import at_work, card_of, kept_folders
-from tests.test_copy_scenarios import seen
+from tests.test_copy_scenarios import files, seen
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import call, step
@@ -42,6 +42,7 @@ from tests.test_take_in_scenarios import (
     LONG,
     ORIGIN,
     OWN,
+    STEERS,
     card,
     edit,
     lines,
@@ -53,6 +54,7 @@ from tests.test_take_in_scenarios import (
     root_runs,
     same,
     start,
+    steers,
 )
 from tests.test_take_in_scenarios import git as in_repo
 
@@ -685,36 +687,36 @@ def test_the_projects_lines_are_named_by_number_and_a_long_file_by_its_name_alon
 def test_the_lines_the_project_changed_meanwhile_are_told_as_not_the_agents(
     make_client, wait_run, project_dir, check
 ):
-    """B-59: the Lead took the user's line 6 for the Coder's, after the check too."""
+    """B-59: the Lead took the user's line 6 for the Coder's, after the check too. (Its lines
+    in `.github/`, which steers agents: at Auto-edit the copy waits on its card.)"""
     held = Gate()
+    steers(project_dir)
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
         [
-            step(edit("two", "TWO-agent")),
+            step(edit("two", "TWO-agent", path=STEERS)),
             *([own_test()] if check else []),
-            # (AGENTS.md steers agents: with it the copy waits on its card at Auto-edit)
-            step(write("AGENTS.md", "A", "w9")),
             held.step(text("I changed line 2")),
         ],
         project=root_runs() if check else None,
         permission_mode="auto_edit",
     )
     held.wait_partial()
-    meanwhile(project_dir, "six", "SIX-user")
+    meanwhile(project_dir, "six", "SIX-user", STEERS)
     held.release()
     merge = card(client, cid)
-    assert of(merge)["state"] == "merged"
+    assert of(merge, STEERS)["state"] == "merged"
     if check:  # (it ran by itself before the card - slice 3b: there is no click to run it)
         until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     ((_status, told),) = calls(snap, "Lead", "spawn_agent")
     assert (
-        "In lines.txt (line 6) the project's own changes made meanwhile were kept beside "
+        f"In {STEERS} (line 6) the project's own changes made meanwhile were kept beside "
         "Coder's: they are not Coder's doing."
     ) in told, told
-    assert lines(project_dir) == with_(two="TWO-agent", six="SIX-user")
+    assert lines(project_dir, STEERS) == with_(two="TWO-agent", six="SIX-user")
 
 
 @needs_git
@@ -926,8 +928,10 @@ def test_a_kept_file_that_would_now_be_put_together_another_way_is_said_not_take
 def test_two_sides_written_together_before_a_restart_are_still_one_change_to_undo(
     settings_env, project_dir
 ):
-    """The check had the two written into the copy; the app was closed before Apply."""
+    """The check had the two written into the copy; the app was closed before Apply. (Its lines
+    in `.github/`, which steers agents: at Auto-edit the copy waits on its card.)"""
     (project_dir / "lines.txt").write_bytes(LINES.encode())
+    steers(project_dir)
     held = Gate()
     app_ = create_app(
         load_settings(settings_env),
@@ -938,10 +942,8 @@ def test_two_sides_written_together_before_a_restart_are_still_one_change_to_und
                     text("done"),
                 ],
                 "Coder": [
-                    step(edit("two", "TWO-agent")),
+                    step(edit("two", "TWO-agent", path=STEERS)),
                     own_test(body="pass"),
-                    # (AGENTS.md steers agents: with it the copy waits on its card at Auto-edit)
-                    step(write("AGENTS.md", "A", "w9")),
                     held.step(text("A done")),
                 ],
             }
@@ -961,31 +963,30 @@ def test_two_sides_written_together_before_a_restart_are_still_one_change_to_und
         )
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
         held.wait_partial()
-        meanwhile(project_dir, "six", "SIX-user")
+        meanwhile(project_dir, "six", "SIX-user", STEERS)
         held.release()
         merge = card(client, cid)  # (its check ran by itself before it: no click - slice 3b)
         until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    before = (project_dir / "lines.txt").read_bytes()
+    before = (project_dir / STEERS).read_bytes()
     with again(settings_env) as client:
         merge = card_of(client, cid)
         # still said to be the two together, not a file of the agent's alone
-        assert merge["status"] == "kept" and of(merge)["state"] == "merged"
+        assert merge["status"] == "kept" and of(merge, STEERS)["state"] == "merged"
         done = client.post(f"/api/merges/{merge['id']}/approve")
         assert done.status_code == 200 and done.json()["status"] == "applied"
-        assert lines(project_dir) == with_(two="TWO-agent", six="SIX-user")
+        assert lines(project_dir, STEERS) == with_(two="TWO-agent", six="SIX-user")
         snap = client.get(f"/api/conversations/{cid}").json()
         # (and the Coder's own test, taken with it: 0.1.7)
         assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-            ("AGENTS.md", "applied"),
-            ("lines.txt", "applied"),
-            ("lines.txt", "merged"),
+            (STEERS, "applied"),
+            (STEERS, "merged"),
             (OWN, "applied"),
         ]
         (one,) = [
-            f for f in snap["file_changes"] if f["status"] == "applied" and f["path"] == "lines.txt"
+            f for f in snap["file_changes"] if f["status"] == "applied" and f["path"] == STEERS
         ]
         assert client.post(f"/api/file-changes/{one['id']}/revert").status_code == 200
-        assert (project_dir / "lines.txt").read_bytes() == before
+        assert (project_dir / STEERS).read_bytes() == before
 
 
 # --- the check -------------------------------------------------------------------------------
@@ -1173,10 +1174,11 @@ def test_in_a_project_whose_commands_run_in_a_container_the_check_runs_there_in_
 
 
 def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir):
+    # (Its work is its own test - 0.1.7 - and AGENTS.md, which steers agents: at Auto-edit that
+    # waits on the card, its test taken by itself once the check passed.)
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        # (its work is its own test - 0.1.7 - and AGENTS.md, which steers agents: its card waits)
         [own_test("one"), step(write("AGENTS.md", "A", "w9")), text("A done")],
         project=root_runs(),
         permission_mode="auto_edit",
@@ -1185,13 +1187,13 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
     assert snap["merges"][0]["check"]["stale"] is False
     # the project gets a file of that name by another hand: the card's file is not as checked
-    (project_dir / OWN).write_bytes(b"THE USER'S OWN")
+    (project_dir / "AGENTS.md").write_bytes(b"THE USER'S OWN")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
     said = card(client, cid)
-    assert of(said, OWN)["state"] == "conflict"
+    assert of(said, "AGENTS.md")["state"] == "conflict"
     assert said["check"]["state"] == "passed" and said["check"]["stale"] is True
     # (slice 3b, no button: Take in runs it again first, on what the user now chooses)
-    chose = {"choices": {OWN: "project"}, "shown": seen(said)}
+    chose = {"choices": {"AGENTS.md": "project"}, "shown": seen(said)}
     client.post(f"/api/merges/{merge['id']}/approve", json=chose)
     snap = until(
         client,
@@ -1206,12 +1208,9 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
     if snap["merges"][0]["status"] == "pending":
         chose["shown"] = seen(snap["merges"][0])
         assert client.post(f"/api/merges/{merge['id']}/approve", json=chose).status_code == 200
-    snap = wait_run(
-        client, cid, run_id, timeout=LONG
-    )  # its test is the project's: AGENTS.md went in
-    assert (project_dir / OWN).read_bytes() == b"THE USER'S OWN"
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
-    assert snap["merges"][0]["status"] == "applied"
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert (project_dir / "AGENTS.md").read_bytes() == b"THE USER'S OWN"
+    assert files(snap["merges"][0]) == {"AGENTS.md": "refused", OWN: "applied"}
     assert len([c for c in snap["commands"] if c["command"] == CHECKED]) == 2  # (run again)
 
 

@@ -380,11 +380,15 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
         ],
         default_steps=LEAD,
     )
-    # (At Auto-edit its Agent tool is asked about nowhere, and the copy goes in by itself: its
-    # card was Ask before changes', gone in 0.2.0.)
     cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
+    # (Since slice 89b its Agent tool reaches KOLONİ through its hook: below Full auto, a card. Its
+    # copy then goes in by itself at Auto-edit - its card was Ask before changes', gone in 0.2.0.)
+    (asked,) = until(client, cid, lambda s: s["questions"], timeout=20)["questions"]
+    assert "Agent" in asked["question"]
+    client.post(
+        f"/api/questions/{asked['id']}/answer", json={"answer": "Allow"}, headers={"Origin": ORIGIN}
+    )
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["questions"] == []
     assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]
     coder = agent(snap, "Coder")["id"]
     assert [(c["path"], c["status"], c["agent_id"]) for c in snap["file_changes"]] == [
