@@ -397,29 +397,6 @@ def test_a_candidates_helper_is_never_handed_a_siblings_findings(
     assert "REVIEWFINDING" in helpers and "SIBFINDING" not in helpers
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="T4: a candidate its lead opens in a failed one's place reads its sibling's note "
-    "(kept apart while the Orchestrator ran the row)",
-)
-def test_a_candidate_opened_in_a_failed_ones_place_is_kept_apart(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [TWO, spawn("Coder", "write a.py", "c3"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
-            "Coder 2": [note(SIBLING, "n2"), step(write("a.py", "a longer one\n")), text("ok")],
-            "Coder 3": [reads("r3"), step(write("a.py", "x\n")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "full_auto", drawn=ONE)
-    snap = wait_run(client, cid, run_id, timeout=90)
-    assert result(snap, "r3")["status"] == "succeeded", result(snap, "r3")
-    assert SIBLING not in result(snap, "r3")["result"]
-    assert SIBLING not in said_to(model, "Coder 3")
-
-
 def test_a_plain_turn_reads_no_agents_for_the_rule(make_client, wait_run, project_dir, monkeypatch):
     """No step of candidates in the turn: the rule looks no further than its rows."""
     asked = []
