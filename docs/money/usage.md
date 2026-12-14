@@ -19,7 +19,7 @@ The page reads from the top:
   **Cost**, with **set prices**. **Answers** counts the Orchestrator's answers, woken ones too, and says how
   many agents worked in them and, apart, KOLONİ's own requests outside a message: "12 agents", "1 request by
   KOLONİ itself". The Orchestrator's `ask_advisor` is such a request of KOLONİ's in its answer: under the
-  advisor's model, and in that answer's spend that the line over the chat says.
+  advisor's model, and in the spend the line over the chat says.
 - **This month's budget (all of KOLONİ)**, with **All projects**, as ten cells, each a tenth of the budget:
   honey as it fills, a red-orange rim on what is left from 80%, all red-orange once it is over, with the amount,
   the share used and the days left in words beside them. Once all are full, new work waits for your word (see

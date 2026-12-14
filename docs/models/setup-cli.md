@@ -140,7 +140,7 @@ folder for this provider alone, so that several accounts can run side by side. F
 provider, then the window gives the command to log in to it in your own terminal. "KOLONİ never sees the
 token." Run **Native**, a provider on its own sign-in goes on in its session (Claude Code's) or thread (Codex's)
 from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
-answer an agent's report wakes does the same ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
+answer an agent's report wakes follows the same rule ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
 on its own sign-in Native it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
 it keeps no session (Claude Code's `--no-session-persistence`, Codex's `ephemeral` thread). Each wake is a
 full run of the CLI on your plan.

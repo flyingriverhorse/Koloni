@@ -321,7 +321,7 @@ earlier messages is its **topic**: the messages that go on with one piece of wor
 - **New topic**, under the message box, makes your next message start a new one; press it again to go
   on instead. Its tooltip says which topic the next message goes on with. In the chat a line marks
   where the topic changes: "New topic: …", or "Continuing: …" back in one seen before.
-- A trigger's work (triggers were removed in 0.1.10) is a topic of its own. A message you send while one of them is on screen still
+- A trigger's answers (triggers were removed in 0.1.10) are a topic of their own. A message you send while one of them is on screen still
   goes on with your own topic; **Write into … instead** sends it into the trigger's.
 
 What each agent is given:
