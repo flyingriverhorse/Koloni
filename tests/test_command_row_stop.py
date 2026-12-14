@@ -3,7 +3,6 @@ stopped alone from its row - the user's Stop, from the app's own page: its proce
 turn's Stop, its record says the user stopped it, and its agent is told so as its result and goes
 on; the turn is not ended. A CLI's own command keeps its own Stop (it ends that CLI's turn)."""
 
-
 from app.agent.words import COMMAND_ENDED
 from app.shell.foreground import STOPPED, STOPPED_NOTE
 from tests.conftest import Gate

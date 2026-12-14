@@ -4,10 +4,8 @@ anything the turn may have done is its own, as before R: a command that may writ
 copy too, `git rm && git commit`, `git mv`), a test file edited with a skip or an xfail, a removal
 of another turn's whose suite ended after its answer. A fake model and a scripted executor.
 
-The drop is read in the turns that still run the end check (take_in off here:
-`tests/conftest.TAKE_IN_ON`). The work it held back in a copy of the turn's own ("Not taken in", its
-Take in anyway moving the count) came only from a recipe's copy: T7 deletes this with the end gate:
-no turn reaches it since the recipe's end check went (T2 deleted its tests)."""
+The drop is read by run_checks, when the Orchestrator calls it (0.2.0: no answer's end runs a
+check); "sent back" in the comments below is now run_checks' red answer."""
 
 import subprocess
 import sys
@@ -23,7 +21,7 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_proof_before_scenarios import CALC_TESTS, PYTEST, passing, second_turn
-from tests.test_proof_end_scenarios import begin, run
+from tests.test_proof_end_scenarios import asked, begin, run
 
 pytestmark = pytest.mark.no_po
 
@@ -80,7 +78,7 @@ def committed(root):
 
 
 def held_drop(make_client, wait_run, project_dir, in_git=False):
-    """An agent's copy whose work drops a test (48 to 47), in a turn that runs the end check, its
+    """An agent's copy whose work drops a test (48 to 47), the Orchestrator's run_checks after it, its
     turn over: (client, model, chat, turn, its Checked rows)."""
     # (Probe A: the Coder, in its copy, runs a script that rewrites tests/test_calc.py with one
     # test of two, and fixes calc.py by a tool. Before: "not this turn's change", the green state
@@ -96,8 +94,10 @@ def held_drop(make_client, wait_run, project_dir, in_git=False):
         {
             "Lead": [
                 write("a.py", "x = 1\n"),
+                asked("k201"),
                 text("done"),
                 spawn("Coder", "fix it", "c1"),
+                asked("k9"),  # (once the Coder's work is in)
                 *[text(f"done {i}") for i in range(4)],
             ],
             "Coder": [
@@ -114,7 +114,7 @@ def held_drop(make_client, wait_run, project_dir, in_git=False):
             ]
         ),
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     patched = client.patch(
         f"/api/conversations/{cid}", json={"spawn_approval": "never"}, headers=OWN
@@ -173,10 +173,12 @@ def test_a_command_in_the_project_that_takes_a_test_away_is_the_turns(
     client, _model = make_client(
         [
             write("a.py", "x = 1\n"),
+            asked("k203"),
             text("done"),
             *([edit] if line.startswith("python") else []),
             run(line, "k2"),
             write("a.py", "x = 2\n", "w3"),
+            asked("k204"),
             text("done"),
             *[text(f"done again {i}") for i in range(3)],
         ],
@@ -188,7 +190,7 @@ def test_a_command_in_the_project_that_takes_a_test_away_is_the_turns(
             ]
         ),
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     git(project_dir, "add", "-A")
     git(project_dir, "commit", "-qm", "turn 1")
@@ -202,28 +204,30 @@ def test_a_command_in_the_project_that_takes_a_test_away_is_the_turns(
     assert [one["reason"] for one in full if one["text"] == DROP] == ["removed"], full
 
 
-def test_a_turns_own_removal_whose_suite_ends_after_its_answer_is_held_to_green(
+def test_a_turns_own_removal_is_held_to_green_and_not_the_next_turns_note(
     make_client, wait_run, project_dir
 ):
-    # (Probe D: turn N takes test_two out of tests/test_calc.py by a tool - its related run passes
-    # and the whole suite ends after the answer. Before: never held to green, and turn N+1, which
-    # changes a.py only, got "48 -> 47 - not this turn's change". Now N's own Checked says the drop,
-    # the green state stays 48, and N+1 is not told the drop is another's: it is sent back.)
+    # (Probe D: turn N takes test_two out of tests/test_calc.py by a tool. N's own Checked says the
+    # drop, the green state stays 48, and N+1, which changes a.py only, is not told the drop is
+    # another's.)
     (project_dir / "tests").mkdir(exist_ok=True)
     (project_dir / "tests" / "test_calc.py").write_text(CALC_TESTS, encoding="utf-8")
     client, _model = make_client(
         [
             write("a.py", "x = 1\n"),
+            asked("k205"),
             text("done"),
             write("tests/test_calc.py", ONE_LEFT, "w2"),
+            asked("k206"),
             text("tidied the tests"),
             write("a.py", "x = 2\n", "w3"),
+            asked("k207"),
             text("done"),
             text("done again"),
         ],
-        executor=ScriptedExecutor([passing(48), passing(1), passing(47), *[passing(47)] * 4]),
+        executor=ScriptedExecutor([passing(48), *[passing(47)] * 6]),
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "tidy"}).json()
     wait_run(client, cid, second["run"]["id"])
@@ -604,8 +608,10 @@ def removal_then(make_client, wait_run, project_dir, between=None):
     client, _model = make_client(
         [
             write("tests/test_k.py", four.replace("def test_d():\n    pass\n", ""), "w2"),
+            asked("k208"),
             text("removed test_d as you asked"),
             write("e.py", "y = 1\n", "w3"),
+            asked("k209"),
             text("added e"),
             text("not mine"),
         ],
@@ -620,7 +626,7 @@ def removal_then(make_client, wait_run, project_dir, between=None):
             f". {PYTEST}": {"ran": 4, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
         }
         session.commit()
-    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
+    cid, first = begin(client, project_dir, content="x")
     one = said(settled(client, cid, first))
     if between:
         between(client, pid, first)
@@ -698,7 +704,8 @@ def test_keep_n_as_the_count_needs_a_drop_on_the_turns_checked(make_client, wait
     from tests.test_chat_teams_scenarios import OWN
 
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([passing(4)])
+        [write("a.py", "x = 1\n"), asked("k210"), text("done")],
+        executor=ScriptedExecutor([passing(4)]),
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     settled(client, cid, run_id)
@@ -718,7 +725,12 @@ def dropped(make_client, project_dir, scripts, more=None):
     (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")
     executor = ScriptedExecutor(scripts)
     client, model = make_client(
-        [write("tests/test_k.py", THREE, "w2"), text("removed test_d"), text("it stays removed")],
+        [
+            write("tests/test_k.py", THREE, "w2"),
+            asked("k211"),
+            text("removed test_d"),
+            text("it stays removed"),
+        ],
         executor=executor,
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -728,7 +740,7 @@ def dropped(make_client, project_dir, scripts, more=None):
         green_at = {"skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
         project.tests_green = {f". {PYTEST}": {"ran": 4, **green_at}, **(more or {})}
         session.commit()
-    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
+    cid, first = begin(client, project_dir, content="x")
     settled(client, cid, first)
     return client, model, executor, cid, first
 
@@ -814,7 +826,7 @@ def test_after_a_kept_drop_the_next_green_run_with_the_tests_back_writes_the_cou
     assert kept_green(client)["ran"] == 3 and "taken_in" in kept_green(client)
     (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")  # (back again)
     executor.scripts[:] = [passing(4)] * 12
-    model.steps[:] = [write("e.py", "y = 1\n", "w3"), text("added e"), text("x")]
+    model.steps[:] = [write("e.py", "y = 1\n", "w3"), asked("k212"), text("added e"), text("x")]
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "add e"}).json()
     wait_run(client, cid, second["run"]["id"])
     settled(client, cid, second["run"]["id"])
@@ -832,7 +844,7 @@ def test_a_green_rerun_with_the_same_numbers_leaves_the_row_keepable(
     client, model, executor, cid, first = dropped(make_client, project_dir, [passing(3)] * 12)
     (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")  # (put back by hand)
     executor.scripts[:] = [passing(4)] * 12
-    model.steps[:] = [write("e.py", "y = 1\n", "w3"), text("added e"), text("x")]
+    model.steps[:] = [write("e.py", "y = 1\n", "w3"), asked("k213"), text("added e"), text("x")]
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "add e"}).json()
     wait_run(client, cid, second["run"]["id"])
     settled(client, cid, second["run"]["id"])
