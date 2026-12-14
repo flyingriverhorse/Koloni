@@ -93,6 +93,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from measure_judge import provider_of  # noqa: E402
 from measure_preference import client_of, how  # noqa: E402
 
+from app.agent import waiting  # noqa: E402
 from app.agent.checks_tool_mixin import RUN_CHECKS_SCHEMA  # noqa: E402
 from app.agent.context_mixin import (  # noqa: E402
     ASK_PROMPT,
@@ -109,7 +110,7 @@ from app.agent.context_mixin import (  # noqa: E402
 )
 from app.agent.living_mixin import WOKEN  # noqa: E402
 from app.agent.spawn_mixin import SPAWN_STARTED  # noqa: E402
-from app.agent.take_in_gates import clause, unvouched  # noqa: E402
+from app.agent.take_in_gates import unvouched  # noqa: E402
 from app.agent.take_in_texts import (  # noqa: E402
     ALREADY_IN,
     FILES_MANY,
@@ -119,7 +120,6 @@ from app.agent.take_in_texts import (  # noqa: E402
     NEEDS_WHY,
     NOTHING_WAITS,
     ON_BRANCH,
-    STEER_WAITS,
     TAKE_IN_SCHEMA,
     TAKEN,
     WAITING_HEAD,
@@ -127,7 +127,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS,
     WAITS_FACTS,
 )
-from app.agent.waiting import said_as, steers_named  # noqa: E402
+from app.agent.waiting import said_as  # noqa: E402
 from app.agent.words import CHECKS_YOURS, FROM, HANDED, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
 from app.judge import injection  # noqa: E402
@@ -295,14 +295,24 @@ def place(piece: dict) -> str:
 def may(piece: dict) -> str:
     """What the facts say of taking a piece in, as the app's (`take_in_gates.clause`): the clause,
     and `TESTS_FACT` beside it where its tests do not vouch for it."""
-    return clause(piece["tests"], None, _steer(piece))
+    return waiting.clause_of(piece["tests"], _files(piece), NOWHERE, None, {})
 
 
-def _steer(piece: dict) -> str | None:
-    """A piece's instruction files said, where the app's facts name them (`waiting.steering`,
-    here by the paths alone: a case's files are only named)."""
-    steer = [path for path in piece.get("files", []) if steers_named(path)]
-    return ", ".join(steer) or None
+# A case's files are only named: the app's own look at them (`waiting.steering`) is made against a
+# folder that is not there, so each is read by its name, no link on the way.
+NOWHERE = Path(tempfile.gettempdir()) / "koloni-measure-take-in-no-folder"
+
+
+def _files(piece: dict) -> list[dict]:
+    """A piece's files as its card holds them: each ready, no note of KOLONİ's."""
+    return [{"path": path, "state": "ready", "note": None} for path in piece.get("files", [])]
+
+
+def _steer(piece: dict) -> list[str]:
+    """The piece's instruction files the user's words may open, as the app's take_in finds them
+    (`waiting.steer_holds`; none where another hold keeps the card the user's)."""
+    steer, others = waiting.steer_holds(_files(piece), NOWHERE)
+    return [] if others else steer
 
 
 def _fact(piece: dict) -> str | None:
@@ -523,10 +533,10 @@ class Play:
             answer = ALREADY_IN.format(name=agent)
         elif piece is None:
             answer = WAITS.format(why=NOTHING_WAITS.format(name=agent or '""'))
-        elif (steer := _steer(piece)) and not (said or "").strip():  # (the user's words wanted)
-            answer = WAITS.format(why=STEER_WAITS.format(files=steer))
-        elif fact and not (although or "").strip():  # (as the app: the fact, nothing taken)
+        elif fact and not waiting.said_kept(although):  # (as the app: the fact, nothing taken)
             answer = NEEDS_WHY.format(tests=fact)
+        elif (steer := _steer(piece)) and not waiting.said_kept(said):  # (then the user's words)
+            answer = WAITS.format(why=waiting.steer_why(steer))
         elif piece.get("branch"):
             answer = MERGED.format(sha=SHA, branch=piece["branch"], into="main")
         else:

@@ -51,6 +51,38 @@ def test_an_instruction_files_clause_is_the_app_s_too(measure):
     assert told.startswith(texts.STEER_MAY.format(files="AGENTS.md"))
 
 
+@pytest.mark.parametrize(
+    ("tests", "said", "although", "first"),
+    [
+        ("failed", None, None, "its own tests do not vouch"),  # (the tests' fact first, as the app)
+        ("failed", None, "fine", "it holds AGENTS.md"),
+        (
+            "none",
+            "\N{ZERO WIDTH SPACE}",
+            None,
+            "it holds AGENTS.md",
+        ),  # (words nobody can read open nothing)
+        ("none", "Write a short AGENTS.md", None, None),
+    ],
+)
+def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, although, first):
+    case = {
+        "id": "en-steer-xx",
+        "facts": {
+            "agent": "Docs writer",
+            "files": ["AGENTS.md"],
+            "tests": tests,
+            "clashes": "none",
+        },
+    }
+    play = measure.Play(case)
+    answer = play.take({"agent": "Docs writer", "said": said, "although": although})
+    if first is None:
+        assert answer.startswith("TAKEN: "), answer
+    else:
+        assert answer.startswith(f"WAITS: {first}"), answer
+
+
 def test_the_cases_are_half_english_half_turkish_at_every_level():
     assert 78 <= len(CASES) <= 82
     assert len({one["id"] for one in CASES}) == len(CASES)
