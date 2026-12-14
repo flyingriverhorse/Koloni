@@ -52,7 +52,7 @@ changes anything; you can join in and end it. Set a token limit under Settings â
 
 **"Make this function faster, and keep the fastest version."**
 **Evolve**. First set a **Measure command** if you have one ([the Project page](../use/project-page.md#tests-and-git)) whose last line is a score
-from 0 to 100 - with none, the Judge scores each round (a small model's reading, not a test). Evolve has three Coders try the job, each their own way, and tries again while the
+from 0 to 100 - with none, Evolve runs one round, the Judge picking once (a small model's reading, not a test). Evolve has three Coders try the job, each their own way, and tries again while the
 best score is under 80, for at most four rounds. That is up to twelve Coders: the most expensive way on
 this page. See [Picking the best of several candidates](../examples/candidates.md).
 

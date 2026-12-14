@@ -5,9 +5,9 @@ import { judgedTurn } from './judge-turn'
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
-// The Judge on the canvas (0.1.12): two candidates no number separates, the Judge asked twice at Full auto, its pick going
-// on with no card - a Judge node under the two in the recipe's frame, a line from each into it. (0.2.0: no Checks box at the
-// recipe's end.)
+// The Judge on the canvas (0.1.12): two candidates no number separates, the Judge asked once (T4, 0.2.0: at every level),
+// its pick going on with no card - a Judge node under the two in the recipe's frame, a line from each into it. (0.2.0: no
+// Checks box at the recipe's end, and none for the pick: it is no check.)
 test('the Judge on the canvas: under the candidates it read, their lines into it, the picked one said', async ({
   page,
   request,
@@ -19,11 +19,11 @@ test('the Judge on the canvas: under the candidates it read, their lines into it
     const judge = page.locator('.react-flow__node-judge')
     await expect(judge).toHaveCount(1)
     await expect(judge).toContainText('Local · fake-qwen')
-    await expect(judge).toContainText('Coder 2: 90 · 90')
-    await expect(judge).toContainText('Coder: 60 · 60')
-    await expect(judge).toContainText('two readings')
-    // (The turn's last thing drawn: KOLONİ's Checks node of the pick, after the Orchestrator.)
-    await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
+    await expect(judge).toContainText('Coder 2: 90')
+    await expect(judge).toContainText('Coder: 60')
+    await expect(judge).toContainText('one reading')
+    // (No check ran: no Checks node - the pick's line is told the lead, never a check.)
+    await expect(page.locator('.react-flow__node-checks')).toHaveCount(0)
     await settled(page)
     const card = (name: string) =>
       page

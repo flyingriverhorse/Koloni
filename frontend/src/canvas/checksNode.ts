@@ -1,4 +1,3 @@
-import { turnTeams } from '../agents/teamRun'
 import type { Message, Run } from '../api/types'
 import { CHECK_KINDS } from '../shell/sections/CheckKinds'
 import type { ConvState } from '../state/applyEvent'
@@ -18,14 +17,6 @@ export const ASIDE_CALL = `${PROOF_CALL}aside_`
  * chat). One of a project whose After a change is Nothing has neither: its standing choice, which the Checked section already says.
  */
 export const OFF_FOR_CHAT = 'not checked · off for this chat'
-
-/**
- * 0.1.12: the candidates the turn's rows record a look before a pick at (`look_rounds`) - KOLONİ's own call opens that look's
- * agents on the candidate's answer: they are drawn in the look's node (`lookNode`), never in this one's.
- */
-export function lookedAt(state: Pick<ConvState, 'conversation' | 'runs'>, runId: string): Set<string> {
-  return new Set(turnTeams(state, runId).flatMap(row => (row.state.look_rounds ?? []).map(look => look.agent)))
-}
 
 type Row = NonNullable<Message['checked']>[number]
 
@@ -195,13 +186,7 @@ export function stripOf(data: ChecksData): string | null {
  * and whether a check of the work ran at all (`ran`; its spawns are S3's Reviewers).
  */
 function ownCalls(state: ConvState, run: Run) {
-  const looked = lookedAt(state, run.id) // (a look before a pick opens its Reviewer on its candidate: its own node's)
-  const own = state.toolCalls.filter(
-    c =>
-      c.run_id === run.id &&
-      c.provider_call_id.startsWith(PROOF_CALL) &&
-      !(c.name === 'spawn_agent' && looked.has(c.agent_id)),
-  )
+  const own = state.toolCalls.filter(c => c.run_id === run.id && c.provider_call_id.startsWith(PROOF_CALL))
   const tests = own.filter(c => c.name === 'run_command')
   const isAside = (c: { provider_call_id: string }) => c.provider_call_id.startsWith(ASIDE_CALL)
   const aside = tests.find(c => isAside(c) && c.status === 'running')

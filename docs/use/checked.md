@@ -1035,22 +1035,6 @@ also what does not fit in the diff the Reviewer is shown.
   that were failing before this turn: said, not sent back, they hold no look back), a turn
   over its token limit, or a recipe whose own Review step looked already - rounds never stack.
   A recipe without a Review step gets this review at its end.
-- **Before a pick** (since 0.1.12): in a recipe's Candidates or Evolve step the Reviewer looks at the
-  candidate the card would pick, in that candidate's own copy, before the pick
-  ([Recipes and candidates](../agents/recipes.md#candidates)). Checked says which candidate it looked
-  at and that it was before the pick, in this section's form: "Review before the pick, of Coder's
-  work: Reviewer (Local · gpt-luna) - HOLD, 1 findings, 1 blocking", then its findings as its quoted
-  words ("Coder - the Reviewer held it: "a.py:3 divides by zero"."), all held back where any reads
-  like orders; one that did not count says why ("… - not counted, its verdict could not be read").
-  Where it was shown the whole change, the work picked is byte for byte what it looked at, and the
-  recipe's copy held nothing else - neither when the candidate began nor after the pick -, this look
-  counts as the recipe's review, and Checked says so in its own words: "No review: the Reviewer
-  looked at this work before the pick" (a recipe's own Review step keeps "No review: the recipe's
-  own Review step looked it over"). Anything else - another candidate picked, a file changed after
-  the look, a step before that changed something, an Evolve round started from the work kept, a
-  change it was shown only part of ("… MERGE, no findings in the part it saw (0 of 21464
-  characters; not shown: a.py)"), the Orchestrator going on after the recipe (by then the recipe's
-  work is taken in, after the look) - and this review looks as always.
 
 ### Documents read against your request
 
@@ -1326,8 +1310,6 @@ the Orchestrator's window, whose record holds the runs.
 | – Tests not finished: `why` | Stopped, a newer run took its place, or KOLONİ restarted while it ran. |
 | – `…` - the project changed while they ran | The project changed under the run. Its result stands for no state of the work, and a pass is not shown as passed. |
 | – Tests not run on the last change: `why` | A file changed after the last run, and the turn ended before KOLONİ could run the tests again. The lines above it are of the earlier run. Kept work Fix it went on in, taken in at the turn's end, is no change after the run. |
-| – Build it: KOLONİ's pick: Coder 2, because it has the highest score - with no card, at Full auto | At **Full auto** KOLONİ picked a step's candidate itself, with no card - only where its score was strictly the highest of those that passed [its gate](candidates.md#what-happens) and nothing flags it (in a recipe's step, also the Reviewer's MERGE before the pick, or no look due), or where the built-in Judge put it first in both orders, having been shown all of the tied candidates' work, with the work unchanged since ("KOLONİ's pick: Coder 2, because the Judge scored its work higher in both orders (88 against 61, then 85 against 60) - with no card, at Full auto"; also a row of [Decided for you](decisions.md)): who, and why. In an Evolve's later round whose best did not beat the work kept: "KOLONİ's pick did not beat the work kept - No one beat 40: …". Where none passed: "None passed KOLONİ's gate (…): nothing of theirs went into the project - Coder's work, with the fewest new failures, is kept for the user at Ready for you". Kept in sight. Names as on the card ("candidate 2" for one KOLONİ does not say as given). A pick made on a card has no such line: the card said it. |
-| – Review before the pick, of `candidate`'s work: Reviewer (`provider · model`) - MERGE, no findings · … - HOLD, 1 findings, 1 blocking · … - not counted, `why` | In a recipe's step of candidates, the Reviewer's look at the candidate the card would pick, in its own copy, before the pick ([Recipes](../agents/recipes.md#candidates)); a HOLD's findings follow as its quoted words. |
 | – Still failing as last checked - this turn changed nothing | The turn changed no file, right after a turn whose checks still failed: the failing lines below are that turn's, said again, and **Fix it** is offered under them. |
 | – No test command | There was nothing to run; the line says where to set one: the project map's whole project's row or a part's, on the [Project page](project-page.md#tests-and-git). |
 | – Were failing before this turn: `files` (from CI: `command`) | A lint, format or type check failed only on files the turn did not change, and each of its findings is there on the old code too. Not sent back. |
@@ -1353,7 +1335,7 @@ the Orchestrator's window, whose record holds the runs.
 | – No review: a small change (12 lines, 1 files) | Not big, and no security touch. |
 | – No review: run_checks runs none | A chat's answer called `run_checks`, which measures and reviews nothing, and no reviewer the Orchestrator opened after the last recorded change has finished. |
 | – Review: by Security reviewer, opened by the Orchestrator - run_checks itself runs none | A Reviewer or Security reviewer the Orchestrator opened in this answer, after the last recorded change, has finished: who looked, never what it found - its report went to the Orchestrator. |
-| – No review: After a change is Tests only / the tests still fail / fewer tests, or more skipped, than at the last green run / the recipe's own Review step looked it over / the Reviewer looked at this work before the pick | Why no Reviewer looked. |
+| – No review: After a change is Tests only / the tests still fail / fewer tests, or more skipped, than at the last green run / the recipe's own Review step looked it over | Why no Reviewer looked. |
 | ✗ Still on hold after 2 fix rounds: you decide (Fix it) | The Fix rounds were spent with blocking findings left. |
 | ✗ Still on hold: `role` could not look again (`why`) - you decide (Fix it) | A look after a fix round could not be had: the hold stands. |
 | ✓ `file`: 3 links, all found | A document KOLONİ checked and found right. |

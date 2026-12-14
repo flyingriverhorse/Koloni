@@ -441,7 +441,7 @@ test('the step’s panel says what is attached; the attached panel: How many and
   expect(attached()).not.toHaveTextContent('as in Settings')
   expect(within(attached()).getByLabelText('Target score')).toHaveValue(80)
   expect(within(attached()).getByLabelText('Target score')).toHaveAccessibleDescription(
-    "A measure command's number - with none, the Judge's score",
+    "A measure command's number - with none, one round only",
   )
   expect(within(attached()).getByText('Rounds').tagName).toBe('LABEL')
   fireEvent.change(within(attached()).getByLabelText('Target score'), { target: { value: '' } })

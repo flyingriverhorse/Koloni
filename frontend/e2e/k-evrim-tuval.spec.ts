@@ -81,12 +81,12 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await expect(line).toContainText('Round 1 · Coder, Coder 2')
   await expect(newest).toContainText('Round 2 · Coder 3, Coder 4')
   await expect(card('Coder')).toHaveCount(0)
-  // (The turn's last thing drawn: KOLONİ's Checks node of the picks, after the Orchestrator.)
-  await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick: Coder 4", { timeout: 30_000 })
+  // (No check ran: no Checks node - each pick's line is told the lead, never a check: T4.)
+  await expect(card('Coder 4')).toContainText('picked by KOLONİ', { timeout: 30_000 })
+  await expect(page.locator('.react-flow__node-checks')).toHaveCount(0)
   await settled(page)
   await shot(page, 'k-evrim-tuval-two-rounds')
-  // Round 2's pick, the work that went on - KOLONİ's Checked section says each pick, its node after the Orchestrator
-  // (0.2.0: no Checks box in the frame, no Ready for you at the recipe's end).
+  // Round 2's pick, the work that went on (0.2.0: no Checks box in the frame, no Ready for you at the recipe's end).
   await expect(card('Coder 4')).toContainText('picked by KOLONİ')
   await expect(page.locator('.react-flow__node-ready')).toHaveCount(0)
   // No line runs behind a card: the round's into the two under it bends half way between.
