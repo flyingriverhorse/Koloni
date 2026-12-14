@@ -86,8 +86,8 @@ how they hang together.
 **Ready for you (cards)**
 : A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything
   that waits is listed on the **Work** page's **Ready for you** tab (the left rail's **Work**, with
-  its count) and in the **Ready for you** panel the chat opens. The card where a recipe's work ends is **Teams' work is ready**, with **Take in**,
-  **Fix the findings** and **Ask for changes**. See [Ready and approval cards](../use/ready.md).
+  its count) and in the **Ready for you** panel the chat opens. A recipe's work ends on its team lead's branch card, as any agent's work
+  does (since 0.2.0). See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
 : What agents may do without asking: **Ask before changes**, **Auto-edit files** or **Full auto**.
