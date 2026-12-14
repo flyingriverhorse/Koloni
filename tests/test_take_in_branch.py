@@ -277,7 +277,7 @@ def test_go_on_then_take_in_nothing_waits_while_it_works_and_the_next_card_merge
         held.step(step(edit("four", "FOUR-agent", id="e3"))),
         text("done again"),
     ]
-    from app.agent.take_in_mixin import NONE_WAITS, NOTHING_NAMED, STILL_AT_WORK, WENT_ON
+    from app.agent.waiting import NONE_WAITS, NOTHING_NAMED, STILL_AT_WORK, WENT_ON
     from app.db.models import Merge
 
     made = []
