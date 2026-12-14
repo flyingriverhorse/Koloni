@@ -71,7 +71,7 @@ for (const theme of ['light', 'dark'] as const)
     // Boxes on top, each a number: the usage's four, then what the day alone knows (Today, this project).
     const boxes = page.locator('.usage-stats > div')
     await expect(boxes.locator('dt')).toHaveText([
-      'Messages',
+      'Answers',
       'Tokens sent',
       'Tokens written',
       'Cost',

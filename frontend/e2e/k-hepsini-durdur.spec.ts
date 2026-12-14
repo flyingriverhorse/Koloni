@@ -24,7 +24,7 @@ for (const theme of ['light', 'dark'] as const) {
     const bar = page.locator('.topbar')
     await bar.getByRole('button', { name: 'Stop everything' }).click()
     const ask = page.getByRole('dialog', { name: 'Stop everything' })
-    await expect(ask).toContainText(/turns? running in your chats will stop/)
+    await expect(ask).toContainText(/answers? running in your chats will stop/)
     await expect(ask).toContainText('Your own messages still run')
     await shot(page, `hold-confirm-${theme}`)
     await ask.getByRole('button', { name: 'Stop everything' }).click()

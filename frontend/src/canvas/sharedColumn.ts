@@ -221,7 +221,7 @@ function rowsOf(
     ...kept(
       (notes.get(anchor) ?? []).map(post => {
         const who = writerOf(state, post)
-        const head = [team, who, turn && `turn ${turn}`, time(post.created_at), 'to the notebook']
+        const head = [team, who, turn && `answer ${turn}`, time(post.created_at), 'to the notebook']
           .filter(Boolean)
           .join(' · ')
         return {

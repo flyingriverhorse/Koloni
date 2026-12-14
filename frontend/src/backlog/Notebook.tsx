@@ -21,11 +21,11 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
   return (
     <>
       <p className="muted">
-        Given to every turn of the {of}, as data.{' '}
+        Given to all work on the {of}, as data.{' '}
         <Hint doc={GUIDE.todoNotebook}>
-          KOLONİ notes how each turn ended and the files it changed; the Orchestrator may add up to three lines a turn,
-          its agents up to three notes for the whole turn, you any you write on the chat’s Notes tab, and the Hive
-          keeper its notes as it drafts.
+          KOLONİ notes how each answer ended and the files it changed; the Orchestrator may add up to three lines an
+          answer, its agents up to three notes for the whole answer, you any you write on the chat’s Notes tab, and the
+          Hive keeper its notes as it drafts.
         </Hint>
       </p>
       <ul className="notebook-notes">

@@ -441,7 +441,7 @@ test('a turn with teams has a notebook per team, each in its colour; a note for 
   const koloni = within(groups[0]).getByText('This turn is done. Done: Coder.').closest('.channel-message')!
   expect(koloni).toHaveClass('note-koloni')
   expect(koloni).toHaveTextContent('KOLONİ')
-  expect(koloni).toHaveTextContent('written as this work ended, for the next turn')
+  expect(koloni).toHaveTextContent('written as this work ended, for the next answer')
   expect(within(groups[0]).getByText('Docs: wait for the API').closest('.channel-message')).not.toHaveClass(
     'note-koloni',
   )

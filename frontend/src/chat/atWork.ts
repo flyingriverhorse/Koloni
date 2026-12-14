@@ -122,7 +122,7 @@ function waitsOther(conv: ConvState, agent: Agent): string | null {
   if (agent.status === 'queued')
     return agent.queued_on
       ? `a place at ${agent.queued_on.provider} (${agent.queued_on.at_work} of ${agent.queued_on.most} at work there)`
-      : 'a place among the turn’s agents at work'
+      : 'a place among the agents at work'
   if (agent.status === 'proposed') return 'your yes to open it'
   if (agent.status === 'waiting') {
     const own = conv.agents.filter(one => one.parent_agent_id === agent.id && WORKING.has(one.status))

@@ -114,7 +114,7 @@ function placeholderOf(
 ): string {
   if (!compact && tab === 'Chat' && conv && leadQuestion(conv))
     return 'Answer the question above, or write to the Orchestrator…'
-  if (running) return 'Write to the Orchestrator - it reads it in this turn…'
+  if (running) return 'Write to the Orchestrator - it reads it while it answers…'
   return projectId
     ? 'Ask about this project or request a change…'
     : 'Ask anything - pick a folder with the folder button to work on files'
@@ -799,17 +799,17 @@ function ComposerBar(p: {
           <button
             type="button"
             className="btn composer-later"
-            title="After this turn: it waits in the queue and starts its own turn"
+            title="After this answer: it waits in the queue and gets an answer of its own"
             disabled={!p.canSend}
             onClick={p.onLater}
           >
-            After this turn
+            After this answer
           </button>
         )}
         <button
           type="button"
           className="btn btn-primary composer-send"
-          title={p.running ? 'Send now: the Orchestrator reads it in this turn' : say}
+          title={p.running ? 'Send now: the Orchestrator reads it while it answers' : say}
           disabled={!p.canSend}
           onClick={p.onSend}
         >

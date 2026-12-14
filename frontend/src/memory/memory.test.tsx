@@ -712,7 +712,7 @@ test('this project’s rules are one text with a counter, saved as written; what
   render(<MemoryPage memory={projectMemory({ rules: 'Sign off commits.' })} {...h} />)
   const told = await tab('Told')
   const about = within(told).getByText(
-    /This project’s rules are like an AGENTS\.md or CLAUDE\.md file: every agent working in this project is given them each turn\. Only you write either\./,
+    /This project’s rules are like an AGENTS\.md or CLAUDE\.md file: every agent working in this project is given them each time it starts\. Only you write either\./,
   )
   expect(about).not.toBeVisible()
   await userEvent.click(within(told).getByRole('button', { name: 'About this' }))
@@ -733,7 +733,7 @@ test('0.1.10: the Project notes are your words’ third paper, under the rules -
   const kept = '- Coder’s report (its words): the tax - fixed: added it'
   render(<MemoryPage memory={projectMemory({ project_notes: kept })} {...h} />)
   const rules = within(await tab('Told')).getByRole('region', { name: 'Project notes' })
-  expect(within(rules).getByText(/The Orchestrator is given them every turn/)).toBeInTheDocument()
+  expect(within(rules).getByText(/The Orchestrator is given them each time it answers/)).toBeInTheDocument()
   const box = within(rules).getByLabelText('Project notes')
   expect(box).toHaveValue(kept)
   expect(box).toHaveAttribute('maxlength', '4000')

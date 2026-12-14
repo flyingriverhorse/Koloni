@@ -63,7 +63,7 @@ answer does only what can be undone and is never your word: a push goes in it on
 message that started it. **Stop** on the answer stops the answer, not its agents; the agent's own **Stop**
 and **Stop everything** stop them. A chain of reports is bounded by the token limit for one message, your
 monthly budget and your provider's limit - with no token limit set, only your provider's limit stops it - and
-each agent left at work by **Stuck after this many minutes with no progress** and **An unattended turn runs
+each agent left at work by **Stuck after this many minutes with no progress** and **A background agent runs
 at most (hours)** under Settings › Limits and money
 ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
 

@@ -18,7 +18,7 @@ interface Props {
 const decided = (plan: NonNullable<Run['plan']>) => (
   <div role="note" className="muted cmd-approval-note">
     {plan.status === 'approved'
-      ? 'Plan approved: its work starts as a new turn.'
+      ? 'Plan approved: its work starts as a new answer.'
       : `Plan rejected${plan.why ? `: ${plan.why}` : '.'}`}
     <div className="mono">{plannedBy(plan)}</div>
   </div>

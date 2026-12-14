@@ -77,7 +77,7 @@ function AtWorkPanel({ id, conv }: { id: string; conv: ConvState }) {
   const run = runningTurn(conv)
   const agents = agentsAtWork(conv, run)
   const plan = run && leadPlan(conv, run)
-  const where = run ? 'At work in this turn' : 'At work in this chat'
+  const where = run ? 'At work on this message' : 'At work in this chat'
   // (explain_wait: said only where the records say it)
   const waits = (one: Agent) => {
     const why = waitsFor(conv, one)

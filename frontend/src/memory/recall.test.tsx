@@ -154,7 +154,9 @@ test('a closed backlog task and a trigger’s turn are said as what they are, wi
   )
   expect(said[0]).toHaveTextContent('a To-do task closed by you · a day not on record')
   expect(said[0]).not.toHaveTextContent('· ·')
-  expect(said[1]).toHaveTextContent(`Orchestrator · spin · ${moment('2026-10-13T10:01:00Z')} · in a trigger’s turn`)
+  expect(said[1]).toHaveTextContent(
+    `Orchestrator · spin · ${moment('2026-10-13T10:01:00Z')} · in an answer a trigger started`,
+  )
   // the box emptied, what was found deeper goes with it
   await userEvent.clear(screen.getByLabelText(BOX))
   expect(within(search()).queryByRole('list', { name: 'In earlier messages' })).toBeNull()

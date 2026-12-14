@@ -27,7 +27,7 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 | Settings › Limits and money › **Stop the work on a message over this many tokens** | The whole turn: past it every agent of the turn stops, its work kept. |
 | Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new turn waits. See [Usage](../money/usage.md). |
 | The role's form (Agents page) → **Safety stops for one agent** → **At most this many tokens** | One agent of the role: checked before each model step; past it the agent stops, failed with why, and its opener goes on. Near it (90%), the agent is told to finish and write its report. |
-| Settings › Limits and money › **Stuck after this many minutes with no progress** and **An unattended turn runs at most (hours)** | Each agent that works on after the Orchestrator's answer (below). See [Leaving work running](../automation/overnight.md#what-stops-it). |
+| Settings › Limits and money › **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** | Each agent that works on after the Orchestrator's answer (below). See [Leaving work running](../automation/overnight.md#what-stops-it). |
 | The loop guard and the clocks | Below. |
 
 Settings › Limits and money (and the role's form) had a step limit before 0.1.14 - **Steps an agent
@@ -41,7 +41,7 @@ Like every agent, it counts no steps. What stops it:
 
 - its work is done;
 - it goes round in circles (below);
-- no clock: neither **Stuck after this many minutes with no progress** nor **An unattended turn runs
+- no clock: neither **Stuck after this many minutes with no progress** nor **A background agent runs
   at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
   such an answer waits for. They hold only an agent that works on after the answer
   ([below](#when-an-agent-moves-nothing));

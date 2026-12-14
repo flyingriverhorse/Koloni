@@ -259,7 +259,7 @@ test('History: totals, a box each for roles, teams and recipes with how they end
     '8 · 86%: 6 done, 1 failed or stopped, 1 in progress',
   )
   expect(within(roles).getByText('Tester').closest('.history-row')).toHaveTextContent('2 · 0%')
-  expect(roles).toHaveTextContent('9 turns led by the Orchestrator')
+  expect(roles).toHaveTextContent('9 answers by the Orchestrator')
   expect(screen.getByRole('region', { name: 'Teams' })).toHaveTextContent('Web app4 · 75%')
   expect(screen.getByRole('region', { name: 'Recipes' })).toHaveTextContent('Feature3 · 100%')
   const jobs = screen.getByRole('region', { name: 'Jobs' })

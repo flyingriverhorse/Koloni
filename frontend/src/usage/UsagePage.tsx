@@ -93,7 +93,7 @@ function Totals({ usage, prices, onPrices }: { usage: Usage; prices: Price[]; on
   const agents = usage.by_start.reduce((n, row) => n + (row.started_by === 'koloni' ? 0 : row.agents), 0)
   const itself = usage.by_start.find(row => row.started_by === 'koloni')
   const boxes: [string, string, ...ReactNode[]][] = [
-    ['Messages', count(turns), agents === 1 ? '1 agent' : `${count(agents)} agents`, itself && started(itself)],
+    ['Answers', count(turns), agents === 1 ? '1 agent' : `${count(agents)} agents`, itself && started(itself)],
     [
       'Tokens sent',
       sent.value,

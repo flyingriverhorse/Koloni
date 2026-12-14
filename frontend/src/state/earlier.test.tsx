@@ -100,8 +100,8 @@ test('Show earlier turns reads the page before the oldest shown, and is not ther
   vi.stubGlobal('fetch', read)
   useApp.setState({ conv: shown })
   const { rerender } = render(<Earlier conv={shown} />)
-  expect(screen.getByText('3 older turns are not shown')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Show 3 earlier turns' }))
+  expect(screen.getByText('3 older answers are not shown')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Show 3 earlier answers' }))
   await vi.waitFor(() => expect(useApp.getState().conv?.runs.map(r => r.id)).toEqual(['r5', 'r6', 'r7']))
   expect(String((read.mock.calls[0] as unknown[])[0])).toBe(
     `/api/conversations/${shown.conversation.id}?turns=${TURNS_PAGE}&before=r7`,

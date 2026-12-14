@@ -143,7 +143,10 @@ test('a command the judge finds risky is refused and the agent goes on where Ref
   const row = decided.getByRole('listitem').filter({ hasText: COMMAND }).first()
   await expect(row).toContainText('Not done: 1')
   await expect(row.locator('.decision-who')).toHaveText("KOLONİ's judge")
-  const line = row.getByRole('list', { name: 'Not done this turn' }).getByRole('listitem').filter({ hasText: COMMAND })
+  const line = row
+    .getByRole('list', { name: 'Not done', exact: true })
+    .getByRole('listitem')
+    .filter({ hasText: COMMAND })
   await expect(line.locator('.decision-why')).toHaveText('The stand-in judge was told it is risky.')
   await expect(line.getByRole('button', { name: 'Allow and go on' })).toBeVisible()
   await expect(row).toContainText('or tell the Orchestrator what you want done')

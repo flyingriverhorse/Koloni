@@ -51,7 +51,7 @@ interface Props {
  * word, 27 Oct); Claude Code only: Codex's cost of a switch is not measured, say it once it is.
  */
 export const SWITCH_COSTS =
-  'Another model has no cache of this chat yet: its next turn writes everything it is sent to the cache again, so it costs more.'
+  'Another model has no cache of this chat yet: its next answer writes everything it is sent to the cache again, so it costs more.'
 
 /**
  * B-193: the model a provider runs on where nothing names one: its default, else for a CLI the one KOLONİ names
@@ -121,7 +121,7 @@ function usePicked(provider: string | undefined, routing: string | null): Picked
 function buttonWords(label: string, picked: Picked | null) {
   const use = `${label}: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models`
   if (!picked) return { name: `Model: ${label}`, title: use }
-  const ran = `Its last turn ran on ${picked.model}${picked.why ? `: ${picked.why}` : '.'}`
+  const ran = `Its last answer ran on ${picked.model}${picked.why ? `: ${picked.why}` : '.'}`
   return { name: `Model: ${label}, last picked ${picked.model}`, title: `${use}. ${ran}` }
 }
 

@@ -79,7 +79,7 @@ test('the agents are grouped by model, the chat’s first, and those on it follo
   expect(asked).toHaveBeenCalledTimes(1)
   // Text in the panel, not a tooltip: the Orchestrator is not listed among the agents.
   expect(line).toHaveTextContent(
-    `Applies from the next turn. ${LINE} gpt-6-luna: Writer, Tester · gpt-6.1-sol: Coder, Debugger · haiku: Reviewer`,
+    `Applies from the next answer. ${LINE} gpt-6-luna: Writer, Tester · gpt-6.1-sol: Coder, Debugger · haiku: Reviewer`,
   )
   const name = screen.getByLabelText('Model name')
   await userEvent.clear(name)
@@ -91,7 +91,7 @@ test('the agents are grouped by model, the chat’s first, and those on it follo
 test('where every agent is on the chat’s model, one sentence says so', async () => {
   await opened([lead, row('Coder', 'conversation', 'gpt-6-luna'), row('Tester', 'role', null, { follows_chat: true })])
   expect(await screen.findByText(/Agents run/)).toHaveTextContent(
-    'Applies from the next turn. This model runs the Orchestrator. Agents run on this model too.',
+    'Applies from the next answer. This model runs the Orchestrator. Agents run on this model too.',
   )
 })
 
@@ -153,6 +153,6 @@ test('an Orchestrator on the chat’s provider with no model of its own follows 
 
 test('who uses what that could not be read leaves the first sentence alone', async () => {
   await opened(new Error('no'))
-  expect(await screen.findByText('Applies from the next turn. This model runs the Orchestrator.')).toBeInTheDocument()
+  expect(await screen.findByText('Applies from the next answer. This model runs the Orchestrator.')).toBeInTheDocument()
   expect(screen.queryByText(/Agents run/)).not.toBeInTheDocument()
 })

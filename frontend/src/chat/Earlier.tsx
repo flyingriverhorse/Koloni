@@ -24,10 +24,10 @@ export function Earlier({ conv }: { conv: ConvState }) {
   return (
     <div className="msg-earlier">
       <button type="button" className="btn btn-small" disabled={busy} onClick={read}>
-        Show {next} earlier {next === 1 ? 'turn' : 'turns'}
+        Show {next} earlier {next === 1 ? 'answer' : 'answers'}
       </button>{' '}
       <span className="muted">
-        {conv.older} older {conv.older === 1 ? 'turn is' : 'turns are'} not shown
+        {conv.older} older {conv.older === 1 ? 'answer is' : 'answers are'} not shown
       </span>
       {error && (
         <div role="alert" className="alert">

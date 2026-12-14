@@ -43,7 +43,7 @@ test('while running, Stop appears and a new message can still be queued, After t
   await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(onStop).toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText('Message'), 'also do this')
-  await userEvent.click(screen.getByRole('button', { name: 'After this turn' }))
+  await userEvent.click(screen.getByRole('button', { name: 'After this answer' }))
   expect(onSend).toHaveBeenCalledWith('also do this', false)
 })
 
@@ -82,7 +82,7 @@ test('while running, Stop is a square with no words on the status line over the 
   expect(stop).toHaveTextContent(/^$/)
   expect(stop).toHaveAttribute('title')
   expect(stop.closest('.composer-status')).toBe(container.querySelector('.composer-box')!.firstElementChild)
-  expect(queue).toHaveAttribute('title', 'Send now: the Orchestrator reads it in this turn')
+  expect(queue).toHaveAttribute('title', 'Send now: the Orchestrator reads it while it answers')
   // Where their words are not shown, the names stay (and a tooltip says them).
   expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('title', 'More')
 })
@@ -888,7 +888,7 @@ test('the placeholder says what a message does now: ask, write into this turn, a
   rerender(<Composer {...props} scope="c" running />)
   expect(screen.getByLabelText('Message')).toHaveAttribute(
     'placeholder',
-    'Write to the Orchestrator - it reads it in this turn…',
+    'Write to the Orchestrator - it reads it while it answers…',
   )
   useApp.setState({
     conv: convState({

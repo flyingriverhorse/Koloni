@@ -25,7 +25,7 @@ export const ROUTINGS: Record<'auto' | 'fusion', [Routing, string][]> = {
 export const ROUTING_WHY: Record<'auto' | 'fusion', string> = {
   auto: 'How Copilot’s auto picks the model for each request. Default: Copilot’s own.',
   fusion:
-    'How Copilot picks the model for each turn. High and Max run each turn on several models and keep one: they cost more. Fast is Copilot’s hidden fast tier. Default: Standard where your plan has it on, else Fast where that is on, else Copilot’s own. A tier your plan has off is never sent.',
+    'How Copilot picks the model for each request. High and Max run each request on several models and keep one: they cost more. Fast is Copilot’s hidden fast tier. Default: Standard where your plan has it on, else Fast where that is on, else Copilot’s own. A tier your plan has off is never sent.',
 }
 
 /** What fusion's routing says where the row names none and its account has neither Standard nor Fast on

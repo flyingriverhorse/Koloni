@@ -112,7 +112,7 @@ for (const theme of ['light', 'dark'] as const) {
     const koloni = whole.locator('.channel-message', { hasText: 'This turn is done. Done:' })
     await expect(koloni).toHaveClass(/note-koloni/)
     await expect(koloni.locator('.channel-head')).toContainText('KOLONİ')
-    await expect(koloni).toContainText('written as this work ended, for the next turn')
+    await expect(koloni).toContainText('written as this work ended, for the next answer')
     await expect(whole.locator('.channel-message', { hasText: 'Keep the words short.' })).not.toHaveClass(/note-koloni/)
     // Every word of it reads in this theme.
     expect((await chat.locator('.msg-list').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

@@ -322,10 +322,10 @@ test('one Save sends the section’s settings, then its rows kept by their own e
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
   await userEvent.clear(screen.getByLabelText('Stuck after this many minutes with no progress'))
   await userEvent.type(screen.getByLabelText('Stuck after this many minutes with no progress'), '45')
-  await userEvent.clear(screen.getByLabelText('An unattended turn runs at most (hours)'))
-  await userEvent.type(screen.getByLabelText('An unattended turn runs at most (hours)'), '9')
+  await userEvent.clear(screen.getByLabelText('A background agent runs at most (hours)'))
+  await userEvent.type(screen.getByLabelText('A background agent runs at most (hours)'), '9')
   expect(screen.getByRole('status')).toHaveTextContent(
-    '3 changes not saved: Tokens a message’s work may take, Stuck after this many minutes with no progress, An unattended turn runs at most (hours)',
+    '3 changes not saved: Tokens a message’s work may take, Stuck after this many minutes with no progress, A background agent runs at most (hours)',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // The PATCH went, then the first row's own save - refused: said, and what was not reached is still there.
@@ -333,7 +333,7 @@ test('one Save sends the section’s settings, then its rows kept by their own e
   expect(await screen.findByRole('alert')).toHaveTextContent('the server is busy')
   expect(put).not.toHaveBeenCalledWith('/unattended', { turn_hours: 9 })
   expect(screen.getByRole('status')).toHaveTextContent(
-    '2 changes not saved: Stuck after this many minutes with no progress, An unattended turn runs at most (hours)',
+    '2 changes not saved: Stuck after this many minutes with no progress, A background agent runs at most (hours)',
   )
   refuse = false
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

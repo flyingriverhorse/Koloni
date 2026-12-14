@@ -202,7 +202,7 @@ function FolderAsked({ call, who, onDecide }: Props) {
         {access === 'write'
           ? (call.why_asked ?? 'Read and write: as in the project, at this chat’s permission level.')
           : 'Read only: a change there is asked about every time.'}{' '}
-        “Add to this chat”: no agent in this chat asks again. “This time”: only this agent, for this turn.
+        “Add to this chat”: no agent in this chat asks again. “This time”: only this agent, this once.
       </div>
       {error && (
         <div role="alert" className="alert">

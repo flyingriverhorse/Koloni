@@ -141,7 +141,7 @@ export function HistoryTab({ onHistory, onOpenConversation, recordOf }: Props) {
               title="Roles"
               unit="jobs"
               rows={history.roles}
-              foot={`${history.lead_turns} ${history.lead_turns === 1 ? 'turn' : 'turns'} led by the Orchestrator`}
+              foot={`${history.lead_turns} ${history.lead_turns === 1 ? 'answer' : 'answers'} by the Orchestrator`}
             />
             <Bars title="Teams" unit="runs" rows={history.teams} />
             <Bars title="Recipes" unit="runs" rows={history.recipes} />

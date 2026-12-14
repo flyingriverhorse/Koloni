@@ -283,7 +283,7 @@ export function ModelRow({
             role="switch"
             className="switch"
             aria-label={`${name} on`}
-            title="Off: nothing new starts on it - no chat, no agent, no learning. A turn already running goes on until it ends; Stop ends it now."
+            title="Off: nothing new starts on it - no chat, no agent, no learning. An answer already running goes on until it ends; Stop ends it now."
             checked={on}
             onChange={e => onEnabled(e.target.checked)}
           />

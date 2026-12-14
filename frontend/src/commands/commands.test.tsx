@@ -82,7 +82,7 @@ test('a server’s row has Stop while it runs (slice 42b), and a CLI’s own com
   render(<CommandRow command={command('k4', 'r', { origin: 'cli', status: 'approved', exit_code: null })} />)
   expect(screen.getByRole('button', { name: 'Stop pytest -q' })).toHaveAttribute(
     'title',
-    'Ends the turn of the CLI that runs it',
+    'Ends the CLI’s current answer',
   )
 })
 

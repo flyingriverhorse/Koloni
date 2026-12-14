@@ -128,7 +128,7 @@ test('each row says how it stands - waits for you, working, done - and those tha
   expect(rows[1]).toHaveTextContent('Done')
   expect(rows[2]).toHaveTextContent('Orchestrator working')
   // never run: nothing made up
-  expect(rows[3]).toHaveTextContent('No turn yet')
+  expect(rows[3]).toHaveTextContent('No answer yet')
   expect(rows[3]).not.toHaveTextContent(/done|working|waits/i)
   // Each row's cell, beside its button: its label says how it stands - its colour never alone.
   const cells = rows.map(row => within(row.closest('li')!).getByRole('img'))
@@ -1031,7 +1031,7 @@ test('a To-do task’s chat with no turn yet keeps its "to do": the idle line sa
     />,
   )
   const row = screen.getByRole('button', { name: /^(From the to-do list )?Pin notes/ })
-  expect(row).toHaveTextContent('No turn yet')
+  expect(row).toHaveTextContent('No answer yet')
   expect(within(row).getByText('to do')).toHaveClass('tag')
 })
 
