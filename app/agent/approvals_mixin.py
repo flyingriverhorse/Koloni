@@ -6,7 +6,7 @@ import asyncio
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -60,6 +60,7 @@ from app.workspace import (
     HARD_LINK,
     Workspace,
     WorkspaceError,
+    browser_profile,
     copies,
     far_or_device,
     has_other_names,
@@ -67,11 +68,13 @@ from app.workspace import (
     judged_in,
     not_written_as_named,
     opened,
+    secret_files,
     secret_in_project,
     secret_named,
     sha256_text,
     stands_over_later_turns,
 )
+from app.workspace.browser_profile import browser_own
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -149,6 +152,31 @@ def _searched(tool: str, given: dict) -> str:
         if start is None or Path(base).is_absolute() or base.startswith("~")
         else str(Path(start) / base)
     )
+
+
+def _profiles_reached(
+    tool: str, given: dict, root: Path, inside: Callable[[str], tuple[Path, str | None]]
+) -> list[str]:
+    """KOLONİ's browser profiles in the folder a CLI works in (`secret_files`) that its own search
+    or listing reads (`browser_profile.reached`): a Grep's or Glob's folder (`_searched`) or glob,
+    an LS's, a Read of a folder (Copilot's view lists one). A path in a profile is never opened
+    (`inside`: `Workspace.koloni_s`); this is the folder above it. Blocking.
+    shortcut: Codex's search is a shell's, held as one (`commands.search_reason`)."""
+    if tool in ("Grep", "Glob"):
+        named: object = _searched(tool, given)
+    else:
+        named = next((given[k] for k in ("path", "file_path") if given.get(k)), None)
+    if tool not in ("Grep", "Glob", "LS", "Read") or not isinstance(named, str):
+        return []
+    target, rel = inside(named)
+    if rel is None or tool == "Read" and not target.is_dir():
+        return []
+    glob = given.get("glob") if tool == "Grep" else given.get("pattern") if tool == "Glob" else None
+    return [
+        one
+        for one in secret_files(root)
+        if browser_own(one.casefold().split("/")) and browser_profile.reached(rel, one, glob)
+    ]
 
 
 class ApprovalsMixin:
@@ -1156,8 +1184,17 @@ class ApprovalsMixin:
                 why = KOLONI_IN_SEARCH.format(place=held)
                 self._note(ctx, transcript, "search", given, "denied", why, parent=under)
                 return deny(why)
+        profiles = await asyncio.to_thread(_profiles_reached, tool, given, root, inside)
         return await self._secret_reads(
-            ctx, transcript, watch, tool=tool, given=given, under=under, deny=deny, inside=inside
+            ctx,
+            transcript,
+            watch,
+            tool=tool,
+            given=given,
+            under=under,
+            deny=deny,
+            inside=inside,
+            held=profiles,
         )
 
     async def _secret_reads(
@@ -1171,13 +1208,17 @@ class ApprovalsMixin:
         under: str | None,
         deny: Callable[..., dict],
         inside: Callable[[str], tuple[Path, str | None]],
+        held: Sequence[str] = (),
     ) -> dict | None:
         """`_approve_read`'s secret files, each on the user's word: a read of a secret file in the
         folder the CLI works in is allowed only once the user says so, each time, for each one it
         would open (`_ask_outside`). That covers its Read by path and its Grep by path, or over a
         folder by each secret file there its `glob` could take, as the project's last look listed
-        them; Glob and LS, which only list names, are not asked. Returns the refusal for the first
-        one not allowed; None: all were."""
+        them; Glob and LS, which only list names, are not asked - but for KOLONİ's browser profile
+        a search or a listing reaches (`held`: `_profiles_reached`), asked for any of them, as a
+        shell's search of it is. Returns the refusal for the first one not allowed; None: all
+        were."""
+        secrets = list(held)
         if tool in CLAUDE_READS and tool not in ("Glob", "LS"):  # (those two only list names)
             # A secret in the folder it works in, as for KOLONİ's own read_file: read only
             # on the user's word, each time - each one it would open. Every read reaches here
@@ -1187,7 +1228,7 @@ class ApprovalsMixin:
             # shortcut: a secret in a folder that look leaves out (dist, build) is not seen.
             # (A search over KOLONİ's own checkout or record in the project was refused:
             # `_approve_read`.)
-            secrets = [
+            secrets += [
                 one
                 for one in (given.get(key) for key in ("file_path", "path", "notebook_path"))
                 if isinstance(one, str)
@@ -1208,24 +1249,22 @@ class ApprovalsMixin:
                     and (start == "." or rel.startswith(f"{start}/"))
                     and _glob_could_take(given.get("glob"), rel)
                 ]
-            for one in secrets:
-                call_id = self._note(
-                    ctx, transcript, "read_file", {"path": one}, None, None, parent=under
-                )
-                try:
-                    await self._ask_outside(ctx, call_id, one, None)
-                except _NobodyToAsk as exc:
-                    self._set_call(
-                        ctx.cid, call_id, status="denied", result=str(exc), ended_at=now()
-                    )
-                    return deny(str(exc))
-                self._set_call(
-                    ctx.cid,
-                    call_id,
-                    status="succeeded",
-                    ended_at=now(),
-                    result=f"allowed: {one}, a secret file, this once",
-                )
+        for one in dict.fromkeys(secrets):
+            call_id = self._note(
+                ctx, transcript, "read_file", {"path": one}, None, None, parent=under
+            )
+            try:
+                await self._ask_outside(ctx, call_id, one, None)
+            except _NobodyToAsk as exc:
+                self._set_call(ctx.cid, call_id, status="denied", result=str(exc), ended_at=now())
+                return deny(str(exc))
+            self._set_call(
+                ctx.cid,
+                call_id,
+                status="succeeded",
+                ended_at=now(),
+                result=f"allowed: {one}, a secret file, this once",
+            )
         return None
 
     async def _ask_leave(
