@@ -146,8 +146,10 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - A delete is a card at Ask and Auto-edit as any delete is; at Full auto a plain delete inside `tmp/`
   runs with no card - inside `worktrees/` or `copies/` it is a card.
 - A search told to pass `.koloni` by - `rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `find -not
-  -path './.koloni/*'` - does not name it; any other mention of `.koloni`, a lister's or a filter's
-  exclusion included (`Get-ChildItem -Exclude .koloni`, `Where-Object { … -notmatch '\.koloni' }`), is
+  -path './.koloni/*'` - does not name it. Nor does a filter after a pipe that only leaves it out:
+  `| Where-Object { $_.FullName -notmatch '\.koloni' }` (or `-notlike`, `where`, `?`; the pattern one
+  quoted run, no space in it) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no glob). Any other
+  mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude .koloni`), is
   the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
   see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too. So is a quoted Windows path

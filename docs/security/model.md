@@ -204,7 +204,9 @@ turning it off.
   cookies and saved logins - in the project's `.koloni/tmp/browser/` (a branch's worktree has its
   own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it is asked as a
   secret file is, at every level, and a search of the whole folder counts it as one secret folder.
-  Its screenshots beside it, in `shots/`, stay free.
+  Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
+  path in one piece - a wildcard (`.koloni/tmp/b*/p*/Cookies`), a folder entered first, a short name -
+  is not seen at Full auto, as `.env` named by a wildcard is not.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.
