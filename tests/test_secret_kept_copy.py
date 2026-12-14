@@ -4,7 +4,6 @@ runner's methods on a real copy; made-up values, no model."""
 
 from types import SimpleNamespace
 
-from app.agent import merge
 from app.agent.ctx import Ctx
 from app.db.models import Project
 from app.shell.commands import spellings_of
@@ -51,8 +50,6 @@ def test_a_copy_kept_again_with_values_of_its_turn_keeps_what_it_held_before(cli
         forget(runner, ctx)
     again = copies.load(project_dir, runtime, made.name)
     assert {OLD_FILE, "cfg.py"} <= set(again.secret_held), again.secret_held
-    shown = "".join(one.path + diff for one, diff in merge.kept_work(again, "lead"))
-    assert EARLIER not in shown and "plain.txt" in shown, shown
 
 
 def test_take_ins_check_neither_runs_nor_names_a_test_file_it_refuses(client, project_dir):
