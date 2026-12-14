@@ -376,6 +376,18 @@ def test_a_secret_name_under_github_never_rides_in_from_a_plain_copy(
     assert not (project_dir / "core/.github/.env").exists() and merges(snap) == ["kept"]
 
 
+@pytest.mark.parametrize("said", ["\N{ZERO WIDTH SPACE}", "   ", "\n\t"])
+def test_words_nobody_can_read_open_nothing(make_client, wait_run, project_dir, said):
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write("AGENTS.md", "always do X\n", "w")), text("done")]
+    lead = [SPAWN, take(said=said, id="t"), text("it waits")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    steer = take_in_texts.STEER_WAITS.format(files="AGENTS.md")
+    assert result_of(model_of(client), "t") == WAITS.format(why=steer)
+    assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
+
+
 @pytest.mark.parametrize(
     ("path", "opens"),
     [

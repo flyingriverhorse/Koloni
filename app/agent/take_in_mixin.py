@@ -1079,7 +1079,7 @@ class TakeInMixin:
         fact = take_in_gates.unvouched(tests, kept_why)
         if fact and not although:
             return NEEDS_WHY.format(tests=fact)
-        if steer and not (said or "").strip():
+        if steer and not waiting.said_kept(said):  # (as it is kept: words one can read)
             return WAITS.format(why=waiting.steer_why(steer))
         red = _red(tests, kept_why, although, state) if fact else None
         return await to_its_end(self._taken_kept(ctx, merge_id, name, said, red, steer))

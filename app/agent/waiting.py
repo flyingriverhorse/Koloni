@@ -374,8 +374,9 @@ def _steers(project: Path, path: str) -> bool:
 
 
 def said_kept(said: str | None) -> str | None:
-    """The user's words take_in relied on, as kept: masked, on one line, cut - model text."""
-    if not said or not said.strip():
+    """The user's words take_in relied on, as kept: masked, on one line, cut - model text. None
+    where nothing of it can be read (blank, or only marks no font draws: a zero-width space)."""
+    if not said or not any(unicodedata.category(ch)[0] in "LNPS" for ch in said):
         return None
     line = masking.masked(" ".join(said.split()))
     return line if len(line) <= SAID_MOST else line[: SAID_MOST - 1] + "…"
