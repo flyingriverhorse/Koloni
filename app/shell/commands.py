@@ -45,7 +45,7 @@ from app.workspace import (
     secret_files,
     secret_in_project,
 )
-from app.workspace.browser_profile import browser_own
+from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.copies import LINKED, folders
 
 MAX_STORED_OUTPUT = 1024 * 1024
@@ -5497,15 +5497,17 @@ def _reaches(scope: tuple[list[str], list[str]], secret: str, root: Path) -> boo
     paths, globs = [p.casefold() for p in scope[0]], [g.casefold() for g in scope[1]]
     secret = secret.casefold()
     parts = secret.split("/")
-    # (KOLONİ's browser profile is held as a folder, but a glob keeps a search off its files, which
-    # have no extension: `rg x -g '*.py'` - k-canli-2a review)
-    is_dir = (root / secret).is_dir() and not browser_own(parts)
+    # (KOLONİ's browser profile is held as a folder, but a glob keeps a search off it unless it
+    # names one of its files - `rg x -g '*.py'` does not, `--include='Login*'` does; k-canli-2a)
+    profile = browser_own(parts)
+    is_dir = (root / secret).is_dir() and not profile
+    ends = PROFILE_FILES if profile else (parts[-1],)
     tails = ["/".join(parts[at:]) for at in range(len(parts))]
     kept = (
         not globs
         or is_dir
         or any(
-            fnmatch.fnmatch(tail, glob) or fnmatch.fnmatch(parts[-1], glob)
+            fnmatch.fnmatch(tail, glob) or any(fnmatch.fnmatch(end, glob) for end in ends)
             for glob in globs
             for tail in tails
         )

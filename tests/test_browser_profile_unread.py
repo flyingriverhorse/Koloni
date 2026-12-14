@@ -85,6 +85,14 @@ def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
         ("rg KEYWORD", True),
         ("grep -r KEYWORD .", True),
         ("rg KEYWORD -g '*'", True),
+        # (second review 5: a glob that names the profile's own files reaches them)
+        ("grep -r KEYWORD . --include='Local*'", True),
+        ("grep -r KEYWORD . --include=Cookies", True),
+        ("grep -r KEYWORD . --include=Preferences", True),
+        ("grep -r KEYWORD . --include='Login*'", True),
+        ("rg KEYWORD -g 'Web*'", True),
+        ("grep -r KEYWORD . --include='His*'", True),
+        ("rg KEYWORD -g '*.log'", False),  # (known limit: its binary site storage, by extension)
     ],
 )
 def test_a_search_narrowed_by_a_glob_does_not_reach_the_profile(tmp_path, line, asked):
