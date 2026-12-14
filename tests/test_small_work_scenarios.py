@@ -2,9 +2,8 @@
 a few lines in one or two files - needs no team: the Orchestrator makes it with one agent (or
 itself, where the project lets it write), says in one line why no team, and KOLONİ's end checks
 run all the same. `pick_teams` lists each recipe with how many agents its run opens, so a pick
-weighs the cost - one whose stored drawing no longer reads is left out, failing no turn. A recipe
-left at a step is no small change: an answer that leaves it stands with no check of half its work
-(its own end checks it). A fake model and a scripted executor; KOLONİ's review and its ask for a
+weighs the cost - one whose stored drawing no longer reads is left out, failing no turn. (T2: a
+recipe's turn runs no end check of KOLONİ's - its test of half a recipe's work went.) A fake model and a scripted executor; KOLONİ's review and its ask for a
 test are on in this module (conftest), so a turn ends as in the app."""
 
 import pytest
@@ -13,13 +12,9 @@ from app.toolbox.tools import pick_schema
 from tests.conftest import naming
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_proof_end_scenarios import texts
 from tests.test_recipe_proof_scenarios import FAILED, PASSED, PYTEST
-from tests.test_recipe_run_scenarios import made, own_test, row
-from tests.test_recipes_scenarios import graph
-from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, spawn, step
 
 SMALL = "A small change - a few lines in one or two files - needs no team"
@@ -120,62 +115,6 @@ def test_after_the_why_no_team_the_check_runs_once(make_client, wait_run, projec
     assert len(calls) == 4, said(calls)
     assert "1 failed" in str(calls[3][-1]["content"]), said(calls)
     assert f"Tests failed: {PYTEST} - 1 failed, 3 passed" in texts(snap), texts(snap)
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize("then", [[], [spawn("Coder", "fix the failing test", "c2")]])
-def test_a_recipe_left_at_a_step_is_not_checked_half_done(make_client, wait_run, project_dir, then):
-    # Review of T2: an answer that leaves a recipe at its next step ("or say why it cannot run")
-    # stands with no extra check - KOLONİ's fix round on half its work went to an Orchestrator its
-    # step kept from fixing it (no Coder there), told the step again, then to a stronger model.
-    # The row stops as it did, its work kept in its copy. (`then`: what the Lead would do next -
-    # never asked.)
-    executor = ScriptedExecutor([FAILED] * 4)
-    client, model = naming(make_client, project_dir, PYTEST)(
-        {
-            "Lead": [
-                spawn("Coder", "build"),
-                text("I stop here"),
-                text("no tester"),
-                *then,
-                text("leave it"),
-            ],
-            "Coder": [step(write("a.py", "def f():\n    return 1\n")), text("built")],
-        },
-        executor=executor,
-    )
-    recipe = made(
-        client,
-        "Build then test",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("test", "Test it", {"role": "Tester"}),
-            ],
-            [("start", "build"), ("build", "test"), ("test", "end")],
-        ),
-    )
-    own_test(client, project_dir)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    calls = model.calls_of["Lead"]
-    assert len(calls) == 3 and "next step is Test it" in calls[2][-1]["content"], said(calls)
-    assert executor.started == [] and texts(snap) == [
-        "Tests not run: the turn ended before KOLONİ's check"
-    ], texts(snap)
-    assert (row(snap)["status"], row(snap)["why"]) == (
-        "stopped",
-        "rule broken: Test it was not done",
-    ), row(snap)
-    assert [one["status"] for one in snap["merges"]] == ["kept"], snap["merges"]
 
 
 @pytest.mark.no_po

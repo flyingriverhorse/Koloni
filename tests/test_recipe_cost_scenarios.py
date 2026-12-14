@@ -2,17 +2,15 @@
 review finds a problem (`recipe_run.least`), and the most, every loop's rounds spent
 (`recipe_run.cap`) - is on every recipe the list gives (`RecipeOut.agents`). The ready recipes'
 numbers and a 2-line fix through the ready Bugfix are pinned: a budget a recipe change meets on
-CI. T1 thinned Bugfix to Reproduce it -> Fix it -> Checks: KOLONİ's fix round and the user's Ask
-for changes go back to Fix it, past the failing test Reproduce it showed (`recipe_run.back_to`).
-T3 (0195) thinned Feature to Write the spec -> Build it -> UI review, Model change and Pipeline
-change to their own checks, and KOLONİ's fix round gives a recipe's loops no rounds again (the
-user's Ask for changes does). A fake model and a scripted executor."""
+CI. T1 thinned Bugfix to Reproduce it -> Fix it -> Checks; T3 (0195) thinned Feature to Write the
+spec -> Build it -> UI review, Model change and Pipeline change to their own checks. (T2: KOLONİ's
+fix round and the user's Ask for changes at a recipe's end are gone, with `recipe_run.back_to`.)
+A fake model and a scripted executor."""
 
 import json
 
 import pytest
 
-from app.agent import review_mixin
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import KEPT
@@ -21,7 +19,6 @@ from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_claim_scenarios import write
-from tests.test_proof_end_scenarios import texts
 from tests.test_recipe_proof_scenarios import (
     PASSED,
     PYTEST,
@@ -35,7 +32,6 @@ from tests.test_recipes_scenarios import SMALL, graph, listed
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 BACKEND, WEB = "Backend / API lead", "Web app lead"  # (they run their teams' recipes: T1)
 
 # Each ready recipe's (least, most), from the migrated drawings - a team's experts step one.
@@ -131,9 +127,8 @@ def test_a_folder_recipe_that_leads_nowhere_has_no_count(make_client, project_di
 def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_times(
     make_client, wait_run, project_dir
 ):
-    # The budget (T1: before, 4 agents and 5 calls). KOLONİ's review and its ask for a test are on
-    # in this module (conftest): with no Tester, KOLONİ runs the tests; a small change gets no
-    # review, the recipe's or KOLONİ's.
+    # The budget (T1: before, 4 agents and 5 calls). (T2: no end check of KOLONİ's at a recipe's
+    # end - its tests ran by the Debugger and the Coder.)
     make_client = naming(make_client, project_dir, PYTEST)
     # (and Take in's check of the Debugger's own test, tests/test_repro.py - 0.1.7; a fourth run
     # would find no script)
@@ -149,74 +144,7 @@ def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_
     assert len(snap["agents"]) == 4, by_call(snap)  # (the Lead, its team's lead and its two)
     assert len(model.calls_of[BACKEND]) == 3  # (two spawn_agent calls, then the answer)
     assert len(model.calls_of["Lead"]) == 2  # (it opens the lead, then answers)
-    rows = texts(snap)
-    assert rows[0] == f"Tests passed: {PYTEST} - 4 passed", rows
-    assert review_mixin.SMALL.format(lines=3, files=2) in rows, rows
-    assert row(snap)["status"] == "in"
-
-
-def _at_its_end(drawn: dict) -> dict:
-    """A run of `drawn` with every step done, at its end - where Ask for changes is answered."""
-    graph_ = RecipeGraph.model_validate(drawn)
-    state = recipe_run.begin(graph_, "r", "x", recipe_run.drawn)
-    state.update(done=[s.id for s in graph_.steps], at="end", status=recipe_run.READY)
-    return state
-
-
-def test_ask_for_changes_skips_a_done_reproduce_step_only(make_client):
-    client, _model = make_client([])
-    ready = {name: r["graph"] for name, r in every_ready(client).items()}
-    # The thin Bugfix: back to Fix it, its failing test kept; again, the same.
-    state = _at_its_end(ready["Bugfix"])
-    assert recipe_run.back_to(state) == "Fix it" and state["done"] == ["reproduce"]
-    state.update(done=["reproduce", "fix"], at="end", status=recipe_run.READY)
-    assert recipe_run.back_to(state) == "Fix it"
-    # Another recipe with no loop goes back to its first step, as before.
-    assert recipe_run.back_to(_at_its_end(ready["Spec"])) == "Break it into tasks"
-    # A reproduce step held before it was done (R4: no failing test shown) is where it goes back.
-    held = _at_its_end(ready["Bugfix"])
-    held.update(done=[], at="reproduce")
-    assert recipe_run.back_to(held) == "Reproduce it with a failing test"
-    # One with nothing but its end after it goes back to it.
-    alone = graph([part("reproduce", "Show it", {"role": "Debugger"})], [("start", "reproduce")])
-    alone["arrows"].append({"from": "reproduce", "to": "end"})
-    assert recipe_run.back_to(_at_its_end(alone)) == "Show it"
-
-
-@pytest.mark.parametrize(
-    ("name", "back", "kept", "review"),
-    [
-        ("Feature", "Build it", ["spec"], "ui"),
-        ("Model change", "Build it", ["plan", "experts"], "metrics"),
-        ("Pipeline change", "Change the pipeline", [], "quality"),
-    ],
-)
-def test_a_thin_recipe_goes_back_to_its_build_and_koloni_s_round_keeps_its_rounds(
-    make_client, name, back, kept, review
-):
-    # T3: the user's Ask for changes gives the loops their rounds again; KOLONİ's fix round, the
-    # same way back, does not - its review runs again, and findings once its loop ran out are the
-    # user's (before 0195 each fix round gave the review group 2 rounds more).
-    client, _model = make_client([])
-    ready = {name: r["graph"] for name, r in every_ready(client).items()}
-    # (Its review is none of KOLONİ's: a big or security-touching change still gets KOLONİ's look.)
-    assert {s["who"].get("role") for s in ready[name]["steps"]}.isdisjoint(review_mixin.REVIEWERS)
-    for anew in (True, False):
-        state = _at_its_end(ready[name])
-        state.update(rounds={review: 2}, sent_back=review)
-        assert recipe_run.back_to(state, anew) == back and state["done"] == kept
-        assert state["rounds"] == ({} if anew else {review: 2})
-        assert recipe_run.ahead(state)["at"] == review  # (its review in the way again)
-        assert recipe_run.found_left(state) is None  # (sent back by a word, not by its loop)
-
-
-def test_integration_s_fix_round_goes_back_to_its_plan(make_client):
-    # (Pinned, not changed - tarifler §3: its one loop goes to Plan, so a fix round of KOLONİ's
-    # opens the Planner, the experts' check, the Coder and the Tester again.)
-    client, _model = make_client([])
-    ready = {name: r["graph"] for name, r in every_ready(client).items()}
-    state = _at_its_end(ready["Integration"])
-    assert recipe_run.back_to(state, anew=False) == "Plan" and state["done"] == ["learn"]
+    assert row(snap)["status"] == "done"
 
 
 # --- KOLONİ's own look at the thin Bugfix's end (review of T1: once, as PR #24 has it) ---------
@@ -380,8 +308,7 @@ def feature_run(client, project_dir):
 def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     make_client, wait_run, project_dir
 ):
-    # (Before T3 the same work opened six: its four reviews at once.) KOLONİ runs the tests; a small
-    # change gets no review of KOLONİ's.
+    # (Before T3 the same work opened six: its four reviews at once.)
     make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
@@ -402,10 +329,7 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     assert len(snap["agents"]) == 5, by_call(snap)  # (the Lead, its team's lead, its three)
     assert len(model.calls_of[WEB]) == 4  # (three spawn_agent calls, then the answer)
     assert len(model.calls_of["Lead"]) == 3  # (it opens the lead, answers Ask me, then its own)
-    rows = texts(snap)
-    assert rows[0] == f"Tests passed: {PYTEST} - 4 passed", rows
-    assert review_mixin.SMALL.format(lines=7, files=2) in rows, rows
-    assert row(snap)["status"] == "in"
+    assert row(snap)["status"] == "done"
 
 
 LABEL = "Looked.\n\n## Findings\n- the button has no label | kind: code | role: Coder\n"

@@ -762,13 +762,11 @@ def second_turn(
     total=None,
 ):
     """Green at a first turn's run (48); `by_hand` done to the project between the turns; then a
-    turn by a recipe at Full auto - its one step, Fix it (Coder), writes tests/test_calc.py as
-    `edited` (it was CALC_TESTS) and fixes calc.py; KOLONİ's checks run in its copy, `counts`
-    passing. Its Checked rows, whether the work went in, and the scripted model."""
-    from tests.test_chat_teams_scenarios import OWN, teams_of
-    from tests.test_recipe_run_scenarios import made
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
+    turn at Full auto whose Coder writes tests/test_calc.py as `edited` (it was CALC_TESTS) and
+    fixes calc.py; KOLONİ's end check runs on its work, `counts` passing - as in a turn that still
+    runs it (take_in is off in this module: `tests/conftest.TAKE_IN_ON`; T2: a recipe's end runs
+    none). Its Checked rows, whether the work went in, and the scripted model."""
+    from tests.test_chat_teams_scenarios import OWN
     from tests.test_spawn import spawn
 
     (project_dir / "tests").mkdir(exist_ok=True)
@@ -799,23 +797,8 @@ def second_turn(
     wait_run(client, cid, run_id)
     if by_hand:
         by_hand()
-    recipe = made(
-        client,
-        "Just fix it",
-        {
-            **graph([part("fix", "Fix it", {"role": "Coder"})], [("start", "fix"), ("fix", "end")]),
-            "checks": {"tests": True, "review": False},
-        },
-    )
-    web = teams_of(client)["Web app"]
     patched = client.patch(
-        f"/api/conversations/{cid}",
-        json={
-            "spawn_approval": "never",
-            "teams_mode": "manual",
-            "teams": [{"team_id": web["id"], "recipe_id": recipe["id"]}],
-        },
-        headers=OWN,
+        f"/api/conversations/{cid}", json={"spawn_approval": "never"}, headers=OWN
     )
     assert patched.status_code == 200, patched.text
     second = client.post(
@@ -839,7 +822,7 @@ def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1
     # test_calc.py and fixes the code - 46 run. Every test missing lives in a file it did not
     # touch - but it touched a test file: conservative in 0.1.7, the drop is its own (the ids
     # collected at the turn's start tell the two apart in 0.1.8))
-    rows, taken, _model = second_turn(
+    rows, _taken, _model = second_turn(
         make_client,
         wait_run,
         project_dir,
@@ -848,7 +831,7 @@ def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1
         by_hand=lambda: (project_dir / "tests" / "test_old.py").unlink(),
         ids=[one for one in GREEN if "test_old" not in one] + ["tests/test_calc.py::test_three"],
     )
-    assert ("Tests went from 48 to 46 (2 removed)", "failed") in rows and not taken, rows
+    assert ("Tests went from 48 to 46 (2 removed)", "failed") in rows, rows
     assert before_mixin.NOT_OURS.format(said="Tests went from 48 to 46 (2 removed)") not in [
         text for text, _state in rows
     ], rows
@@ -869,10 +852,9 @@ def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1
 def test_a_turn_that_takes_a_test_away_or_skips_one_is_still_sent_back(
     make_client, wait_run, project_dir, edited, counts, said
 ):
-    rows, taken, _model = second_turn(make_client, wait_run, project_dir, edited, counts)
+    rows, _taken, _model = second_turn(make_client, wait_run, project_dir, edited, counts)
     assert (said, "failed") in rows, rows
     assert any(text.startswith("Sent back to fix") for text, _st in rows), rows
-    assert not taken, rows
 
 
 # --- "did the user ask that the tests be left alone?" asked of a measured judge model (B4) -------
