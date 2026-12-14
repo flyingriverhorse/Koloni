@@ -30,7 +30,7 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
   itself, where a delete or an install goes to the judge like any other line. A judge that gives no
   verdict - no model, an error, a timeout - gives the card: the work waits for you. Where every judge's
   provider has **no room** (a quota or a rate limit), the line goes as with the
-  judge switched off (below), and the chat says so once a turn.
+  judge switched off (below), and the chat says so once an answer.
 - **With the judge switched off** (Settings › When you're asked) Full auto runs everything the list
   does not hold, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
   the project, an edit of `AGENTS.md`. Leave it on when you leave work running

@@ -95,13 +95,13 @@ here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
 for you as long as you take: where the agent's CLI gives up on the call meanwhile (Codex did, 300 s in -
 its own limit, not KOLONİ's), the card stays, the agent is told to wait for it, and your answer reaches
 the agent once you give it. A web request's card goes with the call then - a late yes must not send
-anything for a turn that is over - and is marked interrupted, not rejected: nobody said no.
+anything for an answer that is over - and is marked interrupted, not rejected: nobody said no.
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.
 
 The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list -
-at most 10 in a turn -, **Change tasks** (`change_task`) changes its title, detail, what makes it done,
+at most 10 in an answer -, **Change tasks** (`change_task`) changes its title, detail, what makes it done,
 priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
 done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
 status or one story. It cannot change the status of a task you marked done, and a task that waits for
@@ -116,7 +116,7 @@ for a role that uses knowledge, that knowledge's pages too
 ([How agents look things up](../knowledge.md#how-agents-look-things-up)).
 
 A role with **Run commands** also gets two tools for a command that keeps running in the chat (a dev
-server), in a turn you watch: one reads what it printed since, the other stops it - only one the agent
+server), in an answer to your own message: one reads what it printed since, the other stops it - only one the agent
 started itself. See
 [Preview](../use/chat-and-canvas.md#preview). Reading, it can first wait for a piece of text to be
 printed - "listening on", "passed" - up to 2 minutes (30 seconds unless it says), instead of spending a
@@ -151,7 +151,7 @@ commands run the project's tests, as the Orchestrator read them in the project -
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
 you (cards, To-do proposals, tasks at "done?"), work kept and
 not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them, this
-month's spend against the budget - turns with no price said apart, never a made-up zero -, and the
+month's spend against the budget - answers with no price said apart, never a made-up zero -, and the
 newest 10 decisions taken for you. It never reads another project's, nor git or the network. Every
 command, path, question, title and reason in it is an agent's or your words: masked, cut and quoted
 as data, with KOLONİ's note where it reads like orders. Its answer is at most 3 KB; past that, whole
@@ -172,10 +172,10 @@ command that keeps running): it goes on at once and is told when each ends. With
 0.1.11) it is also told, once for each silence, when such a command printed nothing for that many minutes and still
 runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
 work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
-**agents_at_work** (who of the turn is at work, since when, what each waits for and last said), **update_plan** (its
-plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times a turn: your
+**agents_at_work** (who of the chat is at work, since when, what each waits for and last said), **update_plan** (its
+plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times an answer: your
 **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
-**Decided for you**), **suggest_preference** (your own sentence of the turn, with its call: only for
+**Decided for you**), **suggest_preference** (your own sentence of the message it answers, with its call: only for
 this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
 project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's
 waiting work into the project, [below](#take-in)) and, where the project is a git repository,
@@ -192,7 +192,7 @@ a test command of its own - the one you set on the project map, or one the Orche
 take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
 temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
 the order given - file by file as Take in brings it, a file two of them changed merged line by line;
-what Take in leaves out or refuses (a file holding a secret given in the turn - as UTF-8 or UTF-16,
+what Take in leaves out or refuses (a file holding a secret given in the work on this message - as UTF-8 or UTF-16,
 whatever its size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
 test commands there, as `run_checks` runs them (one the Orchestrator named, or one that would run a
 program an agent wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
@@ -260,7 +260,7 @@ commit a `MERGED` answer named - one new commit that takes the work out again, a
 ### Waiting for GitHub's checks
 
 The Orchestrator of an API model also has **wait_for_ci**, where `gh` (GitHub's CLI) is installed and
-the project's origin is on github.com - not in a turn that
+the project's origin is on github.com - not in an answer that
 works in a copy, not to a sub-agent, and not to a CLI Orchestrator (how long a CLI lets one tool call
 run is not measured yet). KOLONİ's own checks run your tests here; GitHub's checks run what it cannot:
 end-to-end tests, other systems and Python versions, steps with secrets. After a push it waits for the
