@@ -106,24 +106,24 @@ def test_where_the_user_is_asked_there_is_one_card_for_an_agent(make_client, wai
         make_client,
         project_dir,
         [
-            step(write("a.txt", "A")),
-            step(write("b.txt", "B", "w2")),
+            step(write("AGENTS.md", "A")),
+            step(write("CLAUDE.md", "B", "w2")),
             text("A done"),
         ],
         permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     (card,) = snap["merges"]
-    assert files(card) == {"a.txt": "ready", "b.txt": "ready"}
+    assert files(card) == {"AGENTS.md": "ready", "CLAUDE.md": "ready"}
     assert snap["runs"][0]["status"] == "waiting_approval"
     # nothing was asked change by change, and nothing is in the project yet
     assert not [f for f in snap["file_changes"] if f["status"] == "proposed"]
-    assert not (project_dir / "a.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
+    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "B"
     assert snap["merges"][0]["status"] == "applied" and snap["claims"] == []
 
 
@@ -134,10 +134,8 @@ def test_a_card_that_is_turned_down_leaves_the_project_as_it_was(
         make_client,
         project_dir,
         [
-            step(
-                call("edit_file", {"path": "hello.py", "old_string": "hi", "new_string": "yo"}, "e")
-            ),
-            step(write("a.txt", "A")),
+            step(write("GEMINI.md", "Y", "e")),
+            step(write("AGENTS.md", "A")),
             text("A done"),
         ],
         permission_mode="auto_edit",
@@ -146,8 +144,8 @@ def test_a_card_that_is_turned_down_leaves_the_project_as_it_was(
     assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
-    assert not (project_dir / "a.txt").exists()
+    assert not (project_dir / "GEMINI.md").exists()
+    assert not (project_dir / "AGENTS.md").exists()
     assert snap["merges"][0]["status"] == "rejected" and snap["claims"] == []
     # the lead is told: it does not go on as if the change were there
     assert "not applied" in calls(snap, "Lead", "spawn_agent")[0][1]
@@ -160,20 +158,20 @@ def test_a_card_waiting_for_the_user_holds_its_files(make_client, wait_run, proj
         project_dir,
         {
             "Lead": [two(), text("done")],
-            "Coder": [step(write("shared.txt", "one")), text("A done")],
-            "Coder 2": [second.step(step(write("shared.txt", "two"))), text("B done")],
+            "Coder": [step(write("GEMINI.md", "one")), text("A done")],
+            "Coder 2": [second.step(step(write("GEMINI.md", "two"))), text("B done")],
         },
         permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     second.release()
     snap = until(client, cid, lambda s: waits(s, "Coder 2") is not None)
-    assert waits(snap, "Coder 2") == ("Coder", "shared.txt")
+    assert waits(snap, "Coder 2") == ("Coder", "GEMINI.md")
     assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
     snap = until(client, cid, lambda s: calls(s, "Coder 2", "write_file")[0][0] == "failed")
     assert "read it again" in calls(snap, "Coder 2", "write_file")[0][1]
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
+    assert (project_dir / "GEMINI.md").read_text(encoding="utf-8") == "one"
 
 
 def test_what_changed_in_the_project_meanwhile_is_not_written_over(
@@ -277,7 +275,7 @@ def test_stop_while_a_finished_agents_card_waits_keeps_its_work_for_the_user(
         make_client,
         project_dir,
         [
-            step(write("a.txt", "A")),
+            step(write("AGENTS.md", "A")),
             text("A done"),
         ],
         permission_mode="auto_edit",
@@ -293,10 +291,10 @@ def test_stop_while_a_finished_agents_card_waits_keeps_its_work_for_the_user(
     assert snap["runs"][0]["status"] in ("cancelled", "interrupted")
     (kept,) = snap["merges"]
     assert kept["id"] == card["id"] and kept["status"] == "kept"
-    assert files(kept) == {"a.txt": "ready"} and snap["claims"] == []
-    assert not (project_dir / "a.txt").exists() and len(copies_left(settings_env)) == 1
+    assert files(kept) == {"AGENTS.md": "ready"} and snap["claims"] == []
+    assert not (project_dir / "AGENTS.md").exists() and len(copies_left(settings_env)) == 1
     assert client.post(f"/api/merges/{kept['id']}/approve").status_code == 200
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
     assert copies_left(settings_env) == []
 
 
@@ -511,7 +509,7 @@ GO_ON = [
 
 
 def a_txt(snap):
-    return [f["status"] for f in snap["file_changes"] if f["path"] == "a.txt"]
+    return [f["status"] for f in snap["file_changes"] if f["path"] == "AGENTS.md"]
 
 
 def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
@@ -523,10 +521,12 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
         make_client,
         project_dir,
         [
-            step(write("a.txt", "A")),
+            step(write("AGENTS.md", "A")),
             *looping("a"),
-            step(call("read_file", {"path": "a.txt"}, "r")),
-            step(call("edit_file", {"path": "a.txt", "old_string": "A", "new_string": "A2"}, "e")),
+            step(call("read_file", {"path": "AGENTS.md"}, "r")),
+            step(
+                call("edit_file", {"path": "AGENTS.md", "old_string": "A", "new_string": "A2"}, "e")
+            ),
             text("A2 done"),
         ],
         lead=GO_ON,
@@ -538,16 +538,16 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
     # the kept card is withdrawn: one card holds all of it, and nothing is in the project yet
     assert sorted(m["status"] for m in snap["merges"]) == ["discarded", "pending"]
     assert not any(m["files"] for m in snap["merges"] if m["status"] == "discarded")
-    assert not (project_dir / "a.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
     card = next(m for m in snap["merges"] if m["status"] == "pending")
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A2"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A2"
     assert a_txt(snap) == ["applied", "applied"]
     assert "kept" not in [m["status"] for m in snap["merges"]]  # nothing kept after
-    for change in reversed([f for f in snap["file_changes"] if f["path"] == "a.txt"]):
+    for change in reversed([f for f in snap["file_changes"] if f["path"] == "AGENTS.md"]):
         assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
-    assert not (project_dir / "a.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
 
 
 def test_stop_while_a_stopped_agent_goes_on_keeps_its_work_for_the_user(
@@ -577,13 +577,13 @@ def test_stop_while_a_stopped_agent_goes_on_keeps_its_work_for_the_user(
 
 
 def gated_go_on(make_client, project_dir, coder):
-    """A Coder that writes a.txt and b.txt and stops; the Lead waits to tell it to go on."""
+    """A Coder that writes AGENTS.md and CLAUDE.md and stops; the Lead waits to tell it to go on."""
     gate = Gate()
     client, model, cid, run_id = one(
         make_client,
         project_dir,
         [
-            step(write("a.txt", "A"), write("b.txt", "B", "w1")),
+            step(write("AGENTS.md", "A"), write("CLAUDE.md", "B", "w1")),
             *looping("a"),
             *coder,
         ],
@@ -601,7 +601,7 @@ def test_after_the_user_discarded_its_kept_card_a_stopped_agent_can_go_on(
     """B-322: its card turned down, the Coder goes on in a new copy - and may write the file
     again, which is not "as it last read it" any more."""
     client, cid, run_id, gate, kept = gated_go_on(
-        make_client, project_dir, [step(write("a.txt", "A2", "w2")), text("A2 done")]
+        make_client, project_dir, [step(write("AGENTS.md", "A2", "w2")), text("A2 done")]
     )
     assert client.post(f"/api/merges/{kept['id']}/reject").status_code == 200
     gate.release()
@@ -611,26 +611,27 @@ def test_after_the_user_discarded_its_kept_card_a_stopped_agent_can_go_on(
     card = next(m for m in snap["merges"] if m["status"] == "pending")
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     wait_run(client, cid, run_id)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A2"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A2"
 
 
 def test_a_partly_applied_kept_card_is_not_given_back(make_client, wait_run, project_dir):
     """B-322: what of the card is in the project already is the user's word on it: the Coder
     goes on in a new copy, and the card stays for the rest."""
     client, cid, run_id, gate, kept = gated_go_on(
-        make_client, project_dir, [step(write("c.txt", "C", "w2")), text("C done")]
+        make_client, project_dir, [step(write("GEMINI.md", "C", "w2")), text("C done")]
     )
-    with client.app.state.runner._factory() as session:  # (as after an Apply that took a.txt)
+    with client.app.state.runner._factory() as session:  # (as after an Apply that took AGENTS.md)
         merge = session.get_one(Merge, kept["id"])
         merge.files = [
-            {**one, "state": "applied"} if one["path"] == "a.txt" else one for one in merge.files
+            {**one, "state": "applied"} if one["path"] == "AGENTS.md" else one
+            for one in merge.files
         ]
         session.commit()
     gate.release()
     snap = until(client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20)
     assert next(m for m in snap["merges"] if m["id"] == kept["id"])["status"] == "kept"
     status, said = calls(snap, "Coder", "write_file")[-1]
-    assert status == "succeeded" and "not in this copy: b.txt went" in said
+    assert status == "succeeded" and "not in this copy: CLAUDE.md went" in said
 
 
 def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(
@@ -644,9 +645,9 @@ def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(
         make_client,
         project_dir,
         [
-            step(write("a.txt", "A")),
+            step(write("AGENTS.md", "A")),
             *looping("a"),
-            step(write("a.txt", "A2", "w2")),
+            step(write("AGENTS.md", "A2", "w2")),
             text("A2 done"),
         ],
         lead=[GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]],
@@ -657,13 +658,13 @@ def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(
     gate.release()
     snap = until(client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20)
     status, said = calls(snap, "Coder", "write_file")[-1]
-    assert status == "succeeded" and "Your earlier changes are not in this copy: a.txt" in said
+    assert status == "succeeded" and "Your earlier changes are not in this copy: AGENTS.md" in said
     new = next(m for m in snap["merges"] if m["status"] == "pending")
     assert client.post(f"/api/merges/{new['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     kept = next(m for m in snap["merges"] if m["status"] == "kept")
     assert client.post(f"/api/merges/{kept['id']}/approve").status_code == 200
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
     snap = client.get(f"/api/conversations/{cid}").json()
     assert sorted(a_txt(snap)) == ["applied", "rejected"]
 

@@ -87,8 +87,9 @@ def test_status_reads_the_repository_and_asks_nobody(make_client, wait_run, repo
     assert commands(client) == []
 
 
-def test_at_ask_each_action_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, repo):  # noqa: F811
+def test_a_commit_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, repo):  # noqa: F811
     (repo / "new file.txt").write_text("new\n")
+    head = run(repo, "rev-parse", "HEAD")
     client, model, cid, run_id = setup(
         make_client,
         repo,
@@ -98,17 +99,11 @@ def test_at_ask_each_action_is_a_card_with_the_line_koloni_wrote(make_client, wa
         ),
         permission_mode="auto_edit",
     )
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = snap["commands"]
-    assert (card["command"], card["status"], card["cwd"]) == (
-        "git add -- 'new file.txt'",
-        "proposed",
-        ".",
-    )
-    assert git.state(repo)["staged"] == []  # (nothing is done before the yes)
-    client.post(f"/api/commands/{card['id']}/approve", json={})
+    # (At Auto-edit `stage` goes without a card, as a file's edit; the commit runs hooks: a card.)
     snap = wait_status(client, cid, "waiting_approval")
     card = snap["commands"][-1]
+    assert (card["status"], card["cwd"]) == ("proposed", ".")
+    assert run(repo, "rev-parse", "HEAD") == head  # (no commit before the yes)
     # (the message's first line, what could read as anything but text taken out: shown, not run)
     assert card["command"] == "git commit -m 'Add a file; rm -rf / ?whoami? ?(id)'"
     client.post(f"/api/commands/{card['id']}/approve", json={})
@@ -126,17 +121,17 @@ def test_at_ask_each_action_is_a_card_with_the_line_koloni_wrote(make_client, wa
 
 
 def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client, wait_run, repo):  # noqa: F811
-    (repo / "new.txt").write_text("new\n")
+    head = run(repo, "rev-parse", "HEAD")
     client, model, cid, run_id = setup(
         make_client,
         repo,
-        acts({"action": "stage", "paths": ["new.txt"]}),
+        acts({"action": "branch", "name": "feat/no", "new": True}),
         permission_mode="auto_edit",
     )
     card = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{card['id']}/reject", json={})
     snap = wait_run(client, cid, run_id)
-    assert git.state(repo)["staged"] == []
+    assert run(repo, "rev-parse", "HEAD") == head and "feat/no" not in run(repo, "branch")
     assert "rejected" in told(model, 1)
     (done,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
     assert done["status"] == "denied"
@@ -1306,7 +1301,8 @@ def test_under_an_agent_s_work_a_stash_is_refused_before_its_card_and_a_drop_is_
         make_client,
         repo,
         acts(
-            {"action": "stage", "paths": ["new.txt"]},
+            # (a card to hold the turn while its Coder starts: turned down - `stage` asks nothing)
+            {"action": "commit", "message": "hold"},
             {"action": "stash", "what": "save"},
             {"action": "stash", "what": "drop", "stash": only["sha"][:12]},
         ),
@@ -1314,7 +1310,7 @@ def test_under_an_agent_s_work_a_stash_is_refused_before_its_card_and_a_drop_is_
     )
     card = wait_status(client, cid, "waiting_approval")["commands"][0]
     coder_id = at_work(client, run_id)
-    client.post(f"/api/commands/{card['id']}/approve", json={})
+    client.post(f"/api/commands/{card['id']}/reject", json={})
     until(lambda: any(line.startswith("git stash drop ") for line, *_ in commands(client)))
     assert told(model, 2) == f"error: {STASH_WAITS.format(who='Coder')}"
     assert not any(line.startswith("git stash push") for line, *_ in commands(client))

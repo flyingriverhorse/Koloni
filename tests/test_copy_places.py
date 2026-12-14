@@ -147,10 +147,10 @@ def test_a_copy_kept_in_the_runtime_root_is_still_found_and_decided_once_copies_
     mark(tmp_path / "runtime", "AGENTS.md")  # from here on copies are made elsewhere
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"a.txt": "ready"}
+        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "ready"}
         assert card["kept_in"] == str(folder / "tree") and folder.is_dir()
         assert client.post(f"/api/merges/{card['id']}/{decision}").status_code == 200
-        assert (project_dir / "a.txt").exists() == (decision == "approve")
+        assert (project_dir / "AGENTS.md").exists() == (decision == "approve")
         assert not folder.exists() and (tmp_path / "runtime" / "AGENTS.md").is_file()
 
 

@@ -169,9 +169,9 @@ def test_a_copy_with_a_tree_whose_base_is_gone_is_not_the_older_layout_for_a_fil
     (folder / "notes.txt").write_text("left by a command", encoding="utf-8")
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert card["kept_in"] == str(folder / "tree") and files(card) == {"a.txt": "conflict"}
+        assert card["kept_in"] == str(folder / "tree") and files(card) == {"AGENTS.md": "conflict"}
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
         assert not (project_dir / "tree").exists() and not (project_dir / "notes.txt").exists()
 
 

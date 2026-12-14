@@ -934,8 +934,8 @@ def test_a_copy_kept_in_the_users_data_folder_is_still_found_once_copies_live_in
     (tmp_path / "runtime" / "AGENTS.md").unlink()  # from here on, in the runtime root
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"a.txt": "ready"}
+        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "ready"}
         assert card["kept_in"] == str(folder / "tree")
         assert client.post(f"/api/merges/{card['id']}/{decision}").status_code == 200
-        assert (project_dir / "a.txt").exists() == (decision == "approve")
+        assert (project_dir / "AGENTS.md").exists() == (decision == "approve")
         assert not folder.exists()
