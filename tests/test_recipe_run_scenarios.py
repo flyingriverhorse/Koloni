@@ -340,7 +340,7 @@ def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     assert (row(snap, 0)["status"], row(snap, 0)["why"]) == ("stopped", "Stopped by you")
     assert row(snap, 1)["status"] == "done"
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
-    assert coder["status"] == "failed" and "stopped" in coder["error"].lower()
+    assert coder["status"] == "cancelled" and "stopped" in coder["error"].lower()  # (G33: Stopped)
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "done"
 
