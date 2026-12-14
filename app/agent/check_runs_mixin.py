@@ -30,9 +30,6 @@ SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
 YOU_STOPPED = "you stopped the check"
 BY_YOU = "{what} stopped by you at {clock} - not checked"
 BY_YOU_EARLY = "{what} stopped by you before they started - not checked"
-BUSY_HERE = (
-    "its tests run, or wait for the machine: stop them first (Stop this check, under the answer)"
-)
 # What KOLONİ's own test runs are given besides the environment an agent's command gets.
 # shortcut: only pytest-xdist's `-n auto` reads it; vitest's / jest's workers are not set - set
 # theirs once measured.
@@ -161,18 +158,6 @@ class CheckRunsMixin:
         """Whether a test run of the turn's checks still runs (or waits for the machine)."""
         return any(
             one.run_id == run_id and not task.done() for task, one in list(self._checks.items())
-        )
-
-    def checks_in(self: "AgentRunner", project_id: str) -> str | None:
-        """Why a project is not deleted now: a test run of KOLONİ's in it runs, or waits for the
-        machine - it would start later in a folder no longer KOLONİ's. None: none does."""
-        return (
-            BUSY_HERE
-            if any(
-                one.project_id == project_id and not task.done()
-                for task, one in self._checks.items()
-            )
-            else None
         )
 
     async def _as_check(

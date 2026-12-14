@@ -643,8 +643,8 @@ def test_a_candidate_that_rewrote_the_test_commands_own_script_is_asked_again(
 def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (The end check's own wait for a watched turn, shortened for the test.)
-    monkeypatch.setattr("app.agent.proof_mixin.END_WAIT_SECONDS", 3)
+    # (The candidates' own wait for a watched turn, shortened for the test.)
+    monkeypatch.setattr("app.agent.candidates_mixin.END_WAIT_SECONDS", 3)
     line = check_py(project_dir, "import time\ntime.sleep(120)\n")
     client, _model = make_client(scripts(GOOD, BAD))
     cid, run_id = started(client, project_dir, "full_auto", test=line)
