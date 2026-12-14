@@ -177,8 +177,9 @@ def told_its_branch_waits(snap):
     """Whether the lead was told, at its recipe's end, that its branch waits on its card."""
     from app.teams.recipe_run import ON_BRANCH
 
-    (ended,) = [t["result"] for t in snap["tool_calls"] if "recipe is at its end" in t["result"]]
-    return ON_BRANCH in ended
+    # (A Candidates step's end may be said with more than one candidate's result.)
+    ended = [t["result"] for t in snap["tool_calls"] if "recipe is at its end" in t["result"]]
+    return bool(ended) and all(ON_BRANCH in one for one in ended)
 
 
 def test_two_teams_are_two_branches_two_cards(make_client, wait_run, project_dir):
