@@ -7,7 +7,7 @@ const RECIPE = 'Two tries, one goes on'
  * The Judge on the canvas (0.1.12), played by the fake model: a recipe of one step of two Coder candidates, no measure
  * command, at Full auto; the fake model the Fast tier's first, so the Judge has a model to ask. (0.2.0: the team's lead runs
  * the step on its git branch - the project a git repository of its own, so the candidates have copies of it.)
- * The Coders write jt.py - Coder 2's the longer, which the stand-in Judge puts first in both orders: it goes on with no
+ * The Coders write jt.py - Coder 2's the longer, which the stand-in Judge puts first: it goes on with no
  * card. Returns once the turn said "Judged.", with what puts the models, the recipe and the project back.
  */
 export async function judgedTurn(page: Page, request: APIRequestContext): Promise<() => Promise<void>> {
