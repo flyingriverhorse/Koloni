@@ -595,23 +595,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     async def _tests_judged(
         self: "AgentRunner", ctx: Ctx, run: proof.TestRun, line: str, root: Path
-    ) -> tuple[str, dict | None, None]:
+    ) -> tuple[str, dict | None]:
         """KOLONİ's own run of a test line that is not the user's - one the Orchestrator named -
         judged as an agent's own `run_command` is (`_command_call`): Full auto's judge on it in
         `run.cwd` of `root` (`_risk_judged`: its switch, places, prompt and cache; whatever
         fails, its card), its reason - a card, at every level (`_run_in_copy`'s `why`) -, its
-        record, and None.
-        shortcut: that None held what a woken answer's card once did in place of waiting - its card
-        waits as in any answer now; drop it with `candidates_mixin`'s caller (another slice's file).
-        The line judged:
+        record. The line judged:
         `run.command` where that is ordinary work (the coverage flags KOLONİ adds to `line` are
         its own, no other work); else `line`, as it will run - so its verdict, cache and a Run on
         its card are of one line.
         The user's own line and an approved CI line are not judged when KOLONİ runs them
-        (("", None, None)); an agent's `run_command` of the user's own line is, where it runs a
+        (("", None)); an agent's `run_command` of the user's own line is, where it runs a
         program an agent wrote (`_risk_judging`)."""
         if run.yours or run.ci:
-            return "", None, None
+            return "", None
         # (where it runs and the project's own root, as `_risk_line` reads it: its venv's Python)
         here = (root / run.cwd, Path(ctx.root)) if ctx.root else None
         plain = await asyncio.to_thread(risk_judge.ordinary, run.command, True, here)
@@ -619,7 +616,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         reason, record = await self._risk_judged(
             ctx, judged, run.cwd, root, ("", None), exempt=False, shell=self._own_shell(ctx)
         )
-        return reason, record, None
+        return reason, record
 
     async def _risk_judged(
         self: "AgentRunner",

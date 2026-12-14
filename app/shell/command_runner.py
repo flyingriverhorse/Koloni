@@ -676,7 +676,6 @@ class CommandRunner:
         judgement: dict | None = None,
         disposable: dict | None = None,
         env: Mapping[str, str] | None = None,
-        park: Callable[[str], Awaitable[str]] | None = None,
         seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
@@ -694,8 +693,7 @@ class CommandRunner:
         disposable, {"what", "allowed"}: `allowed` lifts the level's own ask only (`_free`), and its
         card offers "Allow such deletes in every project" where it is asked. `env`: what its
         environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
-        command. `park` (`_waits_you`): one asked is not waited on - what it returns, the model is
-        told. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
+        command. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
         (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
@@ -791,11 +789,7 @@ class CommandRunner:
                 location=project.exec_location,
                 image=project.docker_image if project.exec_location == "docker" else None,
                 timeout_seconds=planned.timeout or 0,  # (0: none, as a server's)
-                status="refused"
-                if forbidden or refused
-                else ("parked" if park else "proposed")
-                if asks
-                else "approved",
+                status="refused" if forbidden or refused else "proposed" if asks else "approved",
                 ended_at=now() if forbidden or refused else None,
                 keep_running=planned.keep_running,
                 web_off=web_off,
@@ -826,9 +820,8 @@ class CommandRunner:
         self.bus.emit(cid, run_id, "command.created", payload)
         if forbidden and judgement:  # Full auto's judge refused it - not run
             return "denied", refused_by_rule(judgement)
-        if refused or asks and park is not None:  # (a card not waited on: `_waits_you`)
-            by = None if refused else park
-            return "denied", await by(command_id) if by else PLANTED_REFUSED.format(why=planted)
+        if refused:
+            return "denied", PLANTED_REFUSED.format(why=planted)
 
         if asks:
             # (`rule` is empty when this command cannot be remembered.)
@@ -1179,7 +1172,6 @@ class CommandRunner:
         judgement: dict | None = None,
         disposable: dict | None = None,
         why: str = "",
-        park: Callable[[str], Awaitable[str]] | None = None,
     ) -> tuple[bool, str]:
         """A command a CLI is about to run with a tool of its own: put it on record,
         get it decided the way KOLONİ's own commands are, and say whether it may run.
@@ -1190,8 +1182,8 @@ class CommandRunner:
         CLI says it runs, on the record as KOLONİ's own commands' is ("." for the root), so that the
         card is judged the same when it is read again. What it prints comes from the CLI, hidden
         there (`AgentRunner._observe_command`) for the screen and the record - the CLI's own model
-        has read it already. `judgement`, `disposable`, `park`: as `run`'s - one refused or parked
-        is (False, its id); a push's "fine" lapses where it moved (`push_judge.moved`). `why`:
+        has read it already. `judgement`, `disposable`: as `run`'s - one refused is (False, its
+        id); a push's "fine" lapses where it moved (`push_judge.moved`). `why`:
         KOLONİ's reason for its card (`card_reason`), never the CLI's words, shown on it as well."""
         moved = await asyncio.to_thread(push_judge.moved, judgement, command)
         with self._factory() as session:
@@ -1232,7 +1224,7 @@ class CommandRunner:
                 timeout_seconds=0,
                 origin="cli",
                 web_off=web_off,
-                status="refused" if forbidden else "parked" if asks and park else "proposed",
+                status="refused" if forbidden else "proposed",
                 ended_at=now() if forbidden else None,
                 # (as `run`'s: what the check said holds only while its gate is open)
                 judged=_kept(judgement, asks, gate),
@@ -1249,9 +1241,6 @@ class CommandRunner:
             command_id, payload = row.id, command_out(row, held=held)
         self.bus.emit(cid, run_id, "command.created", payload)
         if forbidden:
-            return False, command_id
-        if asks and park is not None:
-            await park(command_id)
             return False, command_id
         if asks:
             decision = await self._wait_for_decision(

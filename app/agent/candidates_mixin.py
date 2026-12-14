@@ -814,7 +814,7 @@ class CandidatesMixin:
                 seconds=seconds,
                 where=in_slot,
                 env={WORKERS_ENV: str(workers)},
-                judged=(judged[0] or asked, judged[1], judged[2]),
+                judged=(judged[0] or asked, judged[1]),
             )
         except _GateRefused as exc:
             code, output, said, ended = None, "", str(exc), "refused"

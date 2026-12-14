@@ -4138,7 +4138,7 @@ class AgentRunner(
                 call_id,
                 gated="ask",
                 cwd=run.cwd,
-                judged=(judged[0] or held, judged[1], judged[2]),
+                judged=(judged[0] or held, judged[1]),
             )
             if ended in NOT_RAN:  # (the judge's "refuse": not run - never a failure)
                 raise _GateRefused(said.partition("\n")[0].removeprefix("error: ") or ended)
@@ -4291,7 +4291,7 @@ class AgentRunner(
         env: Mapping[str, str] | None = None,
         over: Callable[[], bool] | None = None,
         keep_running: bool = False,
-        judged: tuple[str, dict | None, None] = ("", None, None),
+        judged: tuple[str, dict | None] = ("", None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, without the level's card -

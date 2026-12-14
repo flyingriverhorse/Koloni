@@ -757,7 +757,7 @@ def test_at_full_auto_the_judges_word_on_a_named_line_is_its_card(
     from app.agent import AgentRunner
 
     async def ask(self, ctx, run, line, root):
-        return "the judge asks about it", None, None
+        return "the judge asks about it", None
 
     monkeypatch.setattr(AgentRunner, "_tests_judged", ask)
     client, _model = make_client(scripts(GOOD, BAD))
