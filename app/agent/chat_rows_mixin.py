@@ -60,10 +60,12 @@ LEAD_RUNS_RECIPE = (
     "brief; it runs the recipe's steps in its own branch and reports at its end - do not open the "
     "steps' roles yourself; a message the team is not for, answer yourself"
 )
-# What the Orchestrator hears with a lead's report whose recipe ended at the user's drawn "Ask me,
-# then in" end (`_row_end_told`): their words, no lock - take_in is the Orchestrator's (T2).
+# What the Orchestrator hears with a lead's report whose recipe ended at a drawn "Ask me, then in"
+# end, its branch waiting on its card below Full auto (`_row_end_told`): words, no lock - take_in is
+# the Orchestrator's (T2).
 ASK_FIRST_END = (
-    "The user's recipe {recipe} ends with 'Ask me, then in': ask them before you take its work in."
+    "This recipe's end is drawn \"Ask me, then in\": unless the user's message already asked for "
+    "this work to go in, ask them before you take it in."
 )
 # ... and, its row ended with findings left or nothing checked, KOLONİ's record of it - quoted: it
 # can carry a step's name or a declined command.
@@ -91,8 +93,10 @@ class ChatRowsMixin:
     def _row_end_told(self: "AgentRunner", lead: Ctx) -> str:
         """What the Orchestrator hears beside the report of a team lead whose row is at its end:
         what it left (`ROW_LEFT`: findings, nothing checked - else only the lead would say it), and
-        `ASK_FIRST_END` where that end is drawn "Ask me, then in" (`then` "in"). "" for any
-        other."""
+        `ASK_FIRST_END` where that end is drawn "Ask me, then in" (`then` "in"), the lead's branch
+        waits on its card and the chat is below Full auto. "" for any other."""
+        from app.agent.take_in_mixin import _waiting
+
         with self._factory() as session:
             for row, _team, _lead in self._rows(session, lead.cid):
                 state = self._live_state(row, lead.run_id)
@@ -106,8 +110,15 @@ class ChatRowsMixin:
                     "\n\n" + ROW_LEFT.format(why=quoted(state["why"])) if state.get("why") else ""
                 )
                 ends = {end.id: end.then for end in recipe_run.graph_of(state).ends}
-                if ends.get(state["at"]) == "in":
-                    said += "\n\n" + ASK_FIRST_END.format(recipe=state["recipe"])
+                if (
+                    ends.get(state["at"]) == "in"
+                    and self._take_in_level(lead) != "full_auto"
+                    and any(
+                        merge.agent_id == lead.agent_id and (merge.branch or {}).get("name")
+                        for merge, _agent in _waiting(session, lead.cid)
+                    )
+                ):
+                    said += "\n\n" + ASK_FIRST_END
                 return said
         return ""
 

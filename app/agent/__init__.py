@@ -6793,8 +6793,8 @@ class AgentRunner(
                 state["why"] = f"{step.name} failed ({child.name}), and nothing was checked"
         return ask
 
-    def _part_over(self, state: dict, left: list, next_part: dict) -> str:
-        """A row's part is done and nobody is asked: it moves on (`_row_on`)."""
+    def _part_over(self, child: Ctx, state: dict, left: list, next_part: dict) -> str:
+        """A row's part is done and nobody is asked: it moves on (`_row_on`), after `child`."""
         # (No other role to check it: its writer does, said on its node.)
         for slot, _at, _roles in left:
             recipe_run.checks(state, next_part["at"], slot, None)
@@ -6802,7 +6802,7 @@ class AgentRunner(
         state.pop("words", None)  # (the user's for the part done: `_spawn_one`)
         if (state.get("carried") or [None])[0] == state["at"]:
             del state["carried"]
-        return recipe_run.advance(state)
+        return recipe_run.advance(state, bool(getattr(self._copy_of(child), "branch", None)))
 
     def _row_on(
         self,
@@ -6901,7 +6901,7 @@ class AgentRunner(
                 [*checkers[:4], writers + (ITSELF if len(roles) == 1 else THEMSELVES), "Stop"],
             )
         else:
-            said = self._part_over(state, left, next_part)
+            said = self._part_over(child, state, left, next_part)
         return said, ask
 
     def _on_row(

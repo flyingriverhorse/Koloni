@@ -48,10 +48,11 @@ WAITING = "waiting"
 # Its turn's agents still work on it.
 OPEN = (RUNNING,)
 RESTARTED = "Interrupted by a server restart"
-# What its lead is told at its end (`advance`): the Orchestrator reads its report, then its branch.
-AT_END = (
-    "Report what each step found and which tests ran: your branch waits on one card, and the "
-    "Orchestrator reads your report and takes it in or sends it back"
+# What its lead is told at its end (`advance`) - and, its work on its branch, that it waits.
+AT_END = "Report what each step found and which tests ran."
+ON_BRANCH = (
+    " Your branch waits on one card: the Orchestrator reads your report and takes it in or "
+    "sends it back."
 )
 BY_YOU = "Stopped by you"  # (the user reads it so; a model is told `told(why)`)
 FINISHED_BY_YOU = "finished by you at its {at} step: what was found so far is left to you"
@@ -1033,11 +1034,12 @@ def _reached(state: dict) -> None:
         state.get("won", {}).pop(race, None)
 
 
-def advance(state: dict) -> str:
+def advance(state: dict, on_branch: bool = False) -> str:
     """Its part is done: move the run on, and return what its runner is told.
     It goes back along its loop where a review in it left findings and rounds are left, else on to
     the next part - or to its end. Findings left with no round to go back (or no loop) stop the run
-    before a next step, at its end: its lead reports them, the Orchestrator decides.
+    before a next step, at its end: its lead reports them, the Orchestrator decides. `on_branch`:
+    its lead's work is on a branch of its own, which waits on its card at the end (`ON_BRANCH`).
     shortcut: rounds are counted for the run - a loop round an outer one does not give a
     loop its rounds again."""
     graph, at = graph_of(state), state["at"]
@@ -1150,7 +1152,7 @@ def advance(state: dict) -> str:
         # No round left (or no loop) with findings left - the work does not go on.
         state["status"] = DONE
         state["why"] = kept_why
-        return f"The recipe stops here: {left_why}. {AT_END}"
+        return f"The recipe stops here: {left_why}. {AT_END}{ON_BRANCH if on_branch else ''}"
     state["done"] += [at, *passed]
     why = NOT_CHECKED if unchecked else NO_PROBLEM
     # One that ran in a round of this pass (its loop came back from it) is done, not
@@ -1205,7 +1207,7 @@ def advance(state: dict) -> str:
     state["status"] = DONE
     if found:  # (a last review's findings with no round left: said in its why)
         state["why"] = kept_why
-    return f"The recipe is at its end. {AT_END}" + left
+    return f"The recipe is at its end. {AT_END}{ON_BRANCH if on_branch else ''}" + left
 
 
 def _anew(state: dict, other: bool) -> None:

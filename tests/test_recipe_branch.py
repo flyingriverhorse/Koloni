@@ -31,10 +31,11 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
-def on_its_branch(client, project_dir, *rows, tests=RUNS, mode="auto_edit"):
-    """A chat in a git project whose root part runs `tests`, its teams in Manual with `rows`
-    (team, recipe): the user's message starts the turn."""
-    ready(project_dir)
+def on_its_branch(client, project_dir, *rows, tests=RUNS, mode="auto_edit", repo=True):
+    """A chat in a git project (`repo`; else a folder with no git) whose root part runs `tests`,
+    its teams in Manual with `rows` (team, recipe): the user's message starts the turn."""
+    if repo:
+        ready(project_dir)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()[
         "id"
     ]
@@ -516,12 +517,23 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     assert git(project_dir, "ls-tree", "--name-only", docs, "a.py") == ""
 
 
+@pytest.mark.parametrize(
+    "mode, repo, asks_first",
+    [
+        ("auto_edit", True, True),
+        # (Full auto: "you may take it in yourself" - no contrary sentence beside it.)
+        ("full_auto", True, False),
+        # (No git: the lead wrote in the project - nothing waits to be asked of, nor a branch.)
+        ("auto_edit", False, False),
+    ],
+)
 def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_first(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, mode, repo, asks_first
 ):
     # (`ASK_FIRST_END`, in words with the lead's report: no lock - its card waits for take_in.
     # The merge of 0.1.14 brought a CLI's `_asks_first` of the same name: this held them apart.)
     from app.agent.chat_rows_mixin import ASK_FIRST_END
+    from app.teams.recipe_run import AT_END, ON_BRANCH
 
     client, _model = make_client(
         {
@@ -539,11 +551,16 @@ def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_firs
         ),
     )
     web = teams_of(client)["Web app"]
-    cid, run_id = on_its_branch(client, project_dir, (web, asks))
+    cid, run_id = on_its_branch(client, project_dir, (web, asks), mode=mode, repo=repo)
     snap = wait_run(client, cid, run_id, LONG)
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    assert ASK_FIRST_END.format(recipe="Ask first") in opened["result"], opened["result"]
-    assert set(cards(client, run_id)) == {LEAD}
+    assert (ASK_FIRST_END in opened["result"]) == asks_first, opened["result"]
+    # The lead was told its branch waits only where there is one; a full stop either way.
+    (built,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "c1"]
+    assert f"The recipe is at its end. {AT_END}" in built["result"], built["result"]
+    assert (ON_BRANCH in built["result"]) == repo, built["result"]
+    assert set(cards(client, run_id)) == ({LEAD} if repo else set())
+    assert (project_dir / "a.py").exists() != repo
 
 
 def test_a_row_ended_with_findings_left_is_told_the_orchestrator_by_koloni(
