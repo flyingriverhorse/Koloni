@@ -25,3 +25,16 @@ def test_a_pass_cut_short_leaves_no_earlier_green_answer():
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(AgentRunner._checks_asked(runner(cut), SimpleNamespace(), held))
     assert held.answered is None  # (`_tests_fact` then reads no run_checks answer: not green)
+
+
+def test_an_earlier_stop_does_not_stop_the_next_pass():
+    held = Proof()
+    held.stopped = True  # (Stop this check, on the pass before)
+    seen = []
+
+    async def look(_ctx):
+        seen.append(held.stopped)
+        return None, None  # (nothing due: no pass)
+
+    asyncio.run(AgentRunner._checks_asked(runner(look), SimpleNamespace(), held))
+    assert seen == [False]

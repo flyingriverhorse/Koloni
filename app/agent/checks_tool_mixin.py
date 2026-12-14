@@ -191,7 +191,7 @@ class ChecksToolMixin(StatusToolMixin):
         not complete (`checks_now.NOTHING_TO_CHECK`). A new pass forgets the last one's answer
         and its Stop: a pass cut short is never read as the earlier green (`_tests_fact`), and an
         earlier Stop leaves this one running."""
-        held.answered = None
+        held.answered, held.stopped = None, False
         ran, said = await self._proof_pass(ctx)
         if ran is None:  # (nothing was due: no pass)
             return checks_now.answer(
