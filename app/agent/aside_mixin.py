@@ -5,7 +5,9 @@ a recipe's work its turn ended before taking in, a candidate not picked, a turn 
 import asyncio
 from typing import TYPE_CHECKING
 
-from app.agent.ctx import to_its_end
+from app.agent.ctx import Ctx, to_its_end
+from app.agent.words import AGENT_TERMINAL
+from app.db.models import Agent
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -34,6 +36,24 @@ class AsideMixin:
         changed = found[1] if found is not None and found[0] is copy else copy.changes()
         if any(not copy.ignored(one[0]) for one in changed):
             self._keep_copy(owner, why)  # (not for a new file git ignores alone)
+
+    def _line_at_work(self: "AgentRunner", owner: Ctx, ctx: Ctx) -> bool:
+        """`_take_in`'s look: whether an agent of `owner`'s line other than `ctx` still works in
+        its copy - it is taken in at the last one's end (a lead KOLONİ stopped while its Coder
+        works: the Coder's end takes the lead's worktree in). The owner over first, the turn's end
+        keeps the copy for the user till then (`_keep_given_back`: a Stop lost it all before)."""
+        with self._factory() as session:
+            busy = any(
+                session.get_one(Agent, a).status not in AGENT_TERMINAL
+                for a in self._line_of(owner.agent_id)
+                if a != ctx.agent_id
+            )
+        if busy and owner.agent_id == ctx.agent_id:
+            self._given_back.add(owner.agent_id)
+        elif not busy and owner.agent_id != ctx.agent_id:
+            # (its way in now: a Stop on it is `_into_project`'s, a secret's branch dropped)
+            self._given_back.discard(owner.agent_id)
+        return busy
 
     async def _look_aside(self: "AgentRunner", owner: str) -> tuple[copies.Copy, list] | None:
         """`_set_aside`'s look at an agent's copy, from a coroutine: a walk of every file of
