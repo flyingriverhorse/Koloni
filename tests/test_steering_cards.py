@@ -324,3 +324,35 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
     assert (project_dir / "AGENTS.md").read_bytes() == b"THE USER'S OWN"
     assert files(snap["merges"][0]) == {"AGENTS.md": "refused", OWN: "applied"}
     assert len([c for c in snap["commands"] if c["command"] == CHECKED]) == 2  # (run again)
+
+
+@pytest.mark.parametrize("command", ["reject", "approve"])
+def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the_commands(
+    make_client, wait_run, project_dir, command
+):
+    """A Tester's command waits on its card; meanwhile the user takes the Coder's AGENTS.md in.
+    Whatever the command's card then says, AGENTS.md is the Coder's: not taken back, not asked
+    about as the Tester's (it was: "Tester wrote `AGENTS.md` without naming it - Keep it?")."""
+    from tests.fakes import Script, ScriptedExecutor
+    from tests.test_parallel import SPAWN_BOTH, statuses
+    from tests.test_spawn import begin, call
+
+    client, _model = make_client(
+        {
+            "Lead": [SPAWN_BOTH, text("done")],
+            "Coder": [step(call("write_file", {"path": AGENTS, "content": "x\n"}, "w")), text("A")],
+            "Tester": [step(call("run_command", {"command": "pytest"}, "c")), text("B done")],
+        },
+        executor=ScriptedExecutor([Script(["1 passed\n"])]),
+    )
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    snap = until(client, cid, lambda s: s["merges"] and s["commands"])
+    card, asked = snap["merges"][0], snap["commands"][0]
+    client.headers["Origin"] = ORIGIN
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    said = client.post(f"/api/commands/{asked['id']}/{command}", json={})
+    assert said.status_code == 200, said.text
+    snap = wait_run(client, cid, run_id)
+    assert snap["questions"] == [], snap["questions"]
+    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "x\n"

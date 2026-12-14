@@ -3016,14 +3016,13 @@ class AgentRunner(
         copy: copies.Copy,
         status: str,
         ended: Callable[[], None],
-        asked: bool = False,
     ) -> str:
         """A working copy's way into the project, from its owner's work being over to the copy
-        being gone (`_take_in` says when it is): an agent's, and a recipe's at the user's Take in
-        (`asked`: their yes, given on that card); what the opener is told. A Stop on the way (its
-        card, its check, a resolve) keeps a plain copy as `_stopped_in_copy` does and deletes a
-        branch holding a secret given this turn (`_said_gone`); an error keeps it, and is raised."""
-        if (waits := await self._waits_aside(owner, copy, status, asked, ended)) is not None:
+        being gone (`_take_in` says when it is): an agent's; what the opener is told. A Stop on
+        the way (its card, its check, a resolve) keeps a plain copy as `_stopped_in_copy` does and
+        deletes a branch holding a secret given this turn (`_said_gone`); an error keeps it, and is
+        raised."""
+        if (waits := await self._waits_aside(owner, copy, status, ended)) is not None:
             return waits  # (finished work that waits for the Orchestrator's take_in)
         told: list[bool] = []
 
@@ -5335,14 +5334,15 @@ class AgentRunner(
         # The project's standing files as they are before it - in a
         # copy too: it may write the project by its full path -, once no card to keep
         # one is open there; after it what it wrote of them unnamed is put back.
-        # shortcut: taken before its card, so what the user changes there while it
-        # waits is a card to keep too; and one that keeps running (a server) is looked
-        # at once it is up. Take it at its start, and look at its end, if either is seen.
+        # What others wrote meanwhile on record - another agent's approved write while its card
+        # waits - stands (`_written_since`). shortcut: taken before its card, so what the user
+        # changes there by hand while it waits is a card to keep too; and one that keeps running (a
+        # server) is looked at once it is up. Take it at its start, and look at its end, if seen.
         held: dict[str, bytes] | None = None
-        since = time.monotonic()
+        since, at = time.monotonic(), now()
         if ctx.root:
             await self._keeps_answered(ctx)
-            since = time.monotonic()
+            since, at = time.monotonic(), now()
             held = await asyncio.to_thread(standing_files, ctx.root)
             self._git_at_start.setdefault(run_id, _git_parts(held, Path(ctx.root)))
         found, in_a_copy = await self._looked_again(
@@ -5383,8 +5383,9 @@ class AgentRunner(
             ran = True
         finally:
             if held is not None:
+                stand = self._written_since(ctx, at, since)
                 await self._own_command_looked(
-                    ctx, call_id, planned.command, held, since, ran, not unasked
+                    ctx, call_id, planned.command, held, since, ran, not unasked, stand
                 )
         output += "".join(left)
         # What it made (where it ran: its line's copy, made by this very command

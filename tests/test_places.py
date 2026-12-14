@@ -375,15 +375,10 @@ def _decide(client, runner, dice, first: dict[str, list]):
     sent += [told("commands", one, command) for one in some(runner.commands._decisions)]
     sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
 
-    def answered(one: str):
-        # (An agent's own question takes any answer; KOLONİ's on a file that steers agents found
-        # written - AGENTS.md, under a command's card - takes one of its options.)
-        said = client.post(f"/api/questions/{one}/answer", json={"answer": "yes"})
-        if said.status_code == 422 and "Keep" in said.text:
-            said = client.post(f"/api/questions/{one}/answer", json={"answer": "Keep"})
-        return said
-
-    sent += [answered(one) for one in some(runner._answers)]
+    sent += [
+        client.post(f"/api/questions/{one}/answer", json={"answer": "yes"})
+        for one in some(runner._answers)
+    ]
     assert all(one.status_code in (200, 409) for one in sent), [one.text for one in sent]
 
 

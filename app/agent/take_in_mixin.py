@@ -296,7 +296,6 @@ class TakeInMixin:
         owner: Ctx,
         copy: copies.Copy,
         status: str,
-        asked: bool,
         ended,
     ) -> str | None:
         """`_into_project`'s step where a plain copy's finished work waits for the Orchestrator:
@@ -306,7 +305,7 @@ class TakeInMixin:
         (`_keep_copy`, as `_into_project` does) - the work ends on a card. A branch's: as
         `_branch_waits` keeps it. None: on its way in, as before - where it changed nothing a card
         would offer or could not be read."""
-        if asked or not self._held_for_lead(owner, copy):
+        if not self._held_for_lead(owner, copy):
             return None
         # (A branch's agent that went on from its card ends on a card again, finished or not: its
         # held files and its worktree stay - `_waiting_back`.)

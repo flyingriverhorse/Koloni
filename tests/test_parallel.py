@@ -234,14 +234,17 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     card, asked = snap["merges"][0], snap["commands"][0]
     assert (card["status"], asked["status"]) == ("pending", "proposed")
     client.headers["Origin"] = "http://127.0.0.1:8790"  # the app's own page decides it
-    # (The command first: a card's command still waiting reads AGENTS.md, written meanwhile by
-    # the Coder's take-in, as its own and takes it back - `_own_command_looked`, its shortcut.)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    until(client, cid, lambda s: statuses(s)["Tester"] == "completed")
-    assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    until(
+        client,
+        cid,
+        lambda s: s["merges"][0]["status"] == "applied" and statuses(s)["Coder"] == "completed",
+    )
+    assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
+    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert snap["merges"][0]["status"] == "applied"
+    # (the Coder's AGENTS.md, taken in while the Tester's command waited, is not the command's)
+    assert snap["questions"] == [], snap["questions"]
     assert snap["runs"][0]["status"] == "completed"
     assert (project_dir / "AGENTS.md").read_text() == "x\n"
 
