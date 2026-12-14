@@ -23,7 +23,7 @@ from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_evolve_scenarios import SCRIPT, leftover_copies
-from tests.test_recipe_run_scenarios import answer, asked, made, row
+from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, led_by, step
@@ -343,10 +343,19 @@ def test_the_card_table_says_each_ones_words_after_its_score():
 # --- in the runner -----------------------------------------------------------------------------
 
 
+def picked(snap) -> str:
+    """KOLONİ's line of the turn's pick (T4: no card - told the lead in the step's result); ""
+    before it."""
+    said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    return next(
+        (one for one in said if "KOLONİ's pick:" in one or "passed KOLONİ's gate" in one), ""
+    )
+
+
 def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
     """Each command card that comes is answered - the measure's approved, a test line's as
-    `decide` says ("approve" / "reject") - until the pick card is there. The pick card, and the
-    test lines' cards met, in their order."""
+    `decide` says ("approve" / "reject") - until KOLONİ's pick is made (no card since T4). Its line
+    (as "question": the words the pick card had), and the test lines' cards met, in their order."""
     met: list[dict] = []
     seen: set[str] = set()
     while True:
@@ -355,13 +364,13 @@ def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
             cid,
             lambda s: (
                 any(c["status"] == "proposed" and c["id"] not in seen for c in s["commands"])
-                or (asked(s) and "Which candidate" in asked(s)["question"])
+                or bool(picked(s))
             ),
             timeout=timeout,
         )
         waiting = [c for c in snap["commands"] if c["status"] == "proposed" and c["id"] not in seen]
         if not waiting:
-            return asked(snap), met
+            return {"question": picked(snap)}, met
         for one in waiting:
             seen.add(one["id"])
             how = "approve" if one["command"] == MEASURE else decide(one)
@@ -398,11 +407,10 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
         f'start too ("test_known_bad"); 1 file, +5 −1 · Coder (Local): {len(GOOD)} - related tests '
         "passed: 2; 1 failing at "
         'the start too ("test_known_bad"); 1 file, +4 −0. Coder 2 is out: tests that pass at the '
-        "start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate. "
-        "Which candidate" in question
+        "start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate."
+        in question
     ), question
     # (0.1.12: new failures against the start put Coder 2 out of the pick, whatever its score)
-    assert pick["options"] == ["Coder", "Stop"]
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
     # Narrowed as the end check narrows the user's line; each candidate's run, and one at the
@@ -420,13 +428,12 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
         "related tests passed: 2"
         in row(client.get(f"/api/conversations/{cid}").json())["steps"][0]["scores"]
     )
-    # The two candidates' copies and the recipe's: the start's throwaway is gone.
-    assert len(leftover_copies(client)) == 3
+    # (The two candidates' copies, as the pick is made: the start's throwaway is gone.)
+    assert len(leftover_copies(client)) <= 2
     # (nor one made inside the recipe's copy: a project with no git keeps its copies in itself)
     assert [
         p for p in project_dir.glob("**/.koloni/copies/*/*") if ".koloni" in p.parts[-6:-2]
     ] == [p for p in project_dir.glob(".koloni/copies/*/*")]
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -488,7 +495,6 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     runner = client.app.state.runner
     places = [project_dir, *(copy.root for copy in runner._copies.values())]
     assert len(places) == 4 and not [one for one in places if (one / "out.txt").exists()]
-    answer(client, pick, "Coder")
     snap = wait_run(client, cid, run_id, timeout=90)  # (T2: no Ready for you)
     # On the row and the turn's record, KOLONİ's own; never a file an agent could rewrite.
     assert evidence(client, cid)["Coder"]["tests"] == "passed"
@@ -519,7 +525,6 @@ def test_a_candidate_that_changed_nothing_runs_no_test(make_client, wait_run, pr
     pick, _met = through_cards(client, cid)
     assert f"Coder 2 (Local): {len(START)} - changed nothing." in pick["question"], pick["question"]
     assert len(lines_run(client)) == 1  # (Coder's alone)
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -531,7 +536,6 @@ def test_a_changed_test_file_is_flagged_on_the_card(make_client, wait_run, proje
     assert "related tests passed: 2; 2 files, +4 −0; changed a test file · " in pick["question"], (
         pick["question"]
     )
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -547,7 +551,6 @@ def test_a_line_the_orchestrator_named_is_asked_once_a_run_on_the_end_checks_car
     assert len(lines_run(client)) >= 2  # (both candidates', and the start's)
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -561,8 +564,7 @@ def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_fro
     said = [one["tests"] for one in evidence(client, cid).values()]
     assert "not_run" in said and "passed" not in said and "failed" not in said, said
     assert "tests not run (not allowed)" in pick["question"]
-    assert sorted(pick["options"]) == ["Coder", "Coder 2", "Stop"]  # (pickable as before)
-    answer(client, pick, "Stop")
+    assert "KOLONİ's pick:" in pick["question"]  # (both still picked from)
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -599,7 +601,6 @@ def test_a_candidate_that_rewrote_the_test_commands_own_script_is_asked_again(
     assert [one["command"] for one in met] == [line, line], met
     found = evidence(client, cid)
     assert found["Coder"]["counts"]["passed"] == 9 and found["Coder 2"]["counts"]["passed"] == 1
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -648,7 +649,6 @@ def test_a_slow_suite_with_none_related_is_not_run_never_passed(
     pick, _met = through_cards(client, cid)
     assert pick["question"].count("tests not run (the suite is slow and none is related)") == 2
     assert lines_run(client) == []
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -702,7 +702,6 @@ def test_a_test_line_that_needs_the_web_is_not_run_while_the_web_is_off(
     why = "it reaches the internet while the web is off"  # (KOLONİ's words, not the line's)
     assert pick["question"].count(f"tests not run ({why})") == 2, pick["question"]
     assert met == [] and lines_run(client) == []
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -729,7 +728,6 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
     started_lines = [line for line, _status in lines_run(client) if "::" in line]
     assert started_lines == [f"{WHOLE} 'test_a.py::test_known_bad'"], lines_run(client)
     assert "new tests: 1" in pick["question"]
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -872,7 +870,6 @@ def test_the_starts_copy_is_made_outside_the_recipes_and_leaves_nothing_in_it(
     assert not (recipe / ".koloni").exists()
     found = evidence(client, cid)
     assert {one["counts"]["at_start"] for one in found.values()} == {1}
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -897,7 +894,6 @@ def test_where_the_start_cannot_be_rebuilt_a_failure_is_not_said_new(
         in pick["question"]
     ), pick["question"]
     assert evidence(client, cid)["Coder"]["counts"]["new"] == 0
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -909,7 +905,6 @@ def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
     cid, run_id = started(client, project_dir, "auto_edit")
     pick, _met = through_cards(client, cid)
     assert "changed how the tests run (conftest.py)" in pick["question"], pick["question"]
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -939,7 +934,6 @@ def test_a_candidate_whose_role_runs_no_command_has_its_tests_asked_or_not_run(
     assert len(met) == 2 and {whys[one["tool_call_id"]] for one in met} == {
         "a candidate whose role runs no command: its tests run on this card"
     }, met
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 

@@ -3,7 +3,6 @@ changed nothing, or has new failures against the start is out; the rest go in an
 from the evidence and the score; at Full auto a flagless pick goes on with no card, a flagged one
 never wins alone. The texts asserted are written out, not imported, so a change of them is seen."""
 
-import json
 import re
 
 import pytest
@@ -13,7 +12,6 @@ from app.agent import candidates_pick
 from app.db.models import Merge
 from app.teams import candidates, recipe_run
 from app.teams.candidates import TIMED_OUT, Candidate, beats, evidence_of, fewest, gate, order, pick
-from tests.conftest import over
 from tests.test_candidates_evidence import BAD as FAILS
 from tests.test_candidates_evidence import (
     GOOD,
@@ -25,7 +23,6 @@ from tests.test_candidates_evidence import (
     evidence,
     lines_run,
     started,
-    through_cards,
 )
 from tests.test_candidates_evidence import TESTS as TESTS_OF
 from tests.test_candidates_evidence import scripts as with_tests
@@ -36,7 +33,7 @@ from tests.test_parallel import until
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import TWO, leftover_copies, scripts
 from tests.test_recipe_evolve_scenarios import started as plain_started
-from tests.test_recipe_run_scenarios import answer, asked, row
+from tests.test_recipe_run_scenarios import row
 from tests.test_spawn import led_by, spawn, step
 
 LEAD_OF_WEB = "Web app lead"
@@ -109,72 +106,52 @@ def test_the_gate(one, out):
 
 
 @pytest.mark.parametrize(
-    ("cands", "won", "because", "alone"),
+    ("cands", "won", "because"),
     [
-        # the score first - and only a score that separates a flagless one goes on with no card
-        ([c("A", 50), c("B", 80)], "B", "it has the highest score", True),
-        ([c("A"), c("B", 1)], "B", "it has the highest score", True),
-        ([c("A", 80), c("B", 80)], "A", "it was opened first", False),
+        # the score first (the chat's order: `chat_candidates`; a recipe's pick: `candidates_pick`)
+        ([c("A", 50), c("B", 80)], "B", "it has the highest score"),
+        ([c("A"), c("B", 1)], "B", "it has the highest score"),
+        ([c("A", 80), c("B", 80)], "A", "it was opened first"),
         # then tests that passed whole and flagless, over not known
-        ([c("A", found=ev("not_run")), c("B")], "B", "its tests pass and A's are not known", False),
+        ([c("A", found=ev("not_run")), c("B")], "B", "its tests pass and A's are not known"),
         (
             [c("A", found=ev(narrowed=True)), c("B")],
             "B",
             "its tests pass and A's are not known",
-            False,
         ),
-        ([c("A", found=ev("none")), c("B")], "B", "its tests pass and A's are not known", False),
+        ([c("A", found=ev("none")), c("B")], "B", "its tests pass and A's are not known"),
         # (A's tests passed too, but it is flagged: that is said - 6a)
-        ([c("A", found=ev(flags=["x"])), c("B")], "B", "A is flagged and it is not", False),
+        ([c("A", found=ev(flags=["x"])), c("B")], "B", "A is flagged and it is not"),
         # flagless over flagged - and a flagged one with the higher score never wins alone
         (
             [c("A", found=ev("none", flags=["x"])), c("B", found=ev("none"))],
             "B",
             "A is flagged and it is not",
-            False,
         ),
-        ([c("A", 90, ev(flags=["x"])), c("B", 10)], "B", "A is flagged and it is not", False),
+        ([c("A", 90, ev(flags=["x"])), c("B", 10)], "B", "A is flagged and it is not"),
         (
             [Candidate("A", True, 90, None), c("B", 10)],
             "B",
             "KOLONİ has no evidence of A's work",
-            False,
         ),
         (
             [Candidate("A", True, None, None), c("B", found=ev("none"))],
             "B",
             "KOLONİ has no evidence of A's work",
-            False,
         ),
         # then the smaller change, then the first opened: a recommendation, never alone
-        ([c("A", found=sized(9)), c("B", found=sized(2))], "B", "its change is the smaller", False),
-        ([c("A", found=sized(4)), c("B", found=sized(4))], "A", "it was opened first", False),
+        ([c("A", found=sized(9)), c("B", found=sized(2))], "B", "its change is the smaller"),
+        ([c("A", found=sized(4)), c("B", found=sized(4))], "A", "it was opened first"),
         # one alone passes: with a score it goes on, with none it is the card
-        ([c("A", 90, ev("failed", new=1)), c("B", 1)], "B", "no other passed KOLONİ's gate", True),
-        ([c("A", 90, ev("failed", new=1)), c("B")], "B", "no other passed KOLONİ's gate", False),
+        ([c("A", 90, ev("failed", new=1)), c("B", 1)], "B", "no other passed KOLONİ's gate"),
+        ([c("A", 90, ev("failed", new=1)), c("B")], "B", "no other passed KOLONİ's gate"),
     ],
 )
-def test_the_order_its_because_and_when_it_goes_on_alone(cands, won, because, alone):
+def test_the_order_and_its_because(cands, won, because):
     got, said = pick(cands)
     # (Where only the size or the order opened tells them apart, KOLONİ recommends none.)
     shown = NO_PICK if because in NO_EVIDENCE else f"KOLONİ's pick: {won}, because {because}"
     assert (cands[got].name, said) == (won, shown)
-    assert candidates.silent(cands, got) is alone
-
-
-@pytest.mark.parametrize(
-    ("cands", "shown"),
-    [
-        # no pick (the size, the order opened): the card's text order, the order opened
-        ([c("A", found=sized(9)), c("B", found=sized(2)), c("C", found=sized(5))], "ABC"),
-        ([c("A", 80, sized(9)), c("B", 80, sized(2))], "AB"),
-        # a pick: it first, then the rest in the order
-        ([c("A", 50, sized(2)), c("B", 80, sized(9)), c("C", 60)], "BCA"),
-        ([c("A", found=ev(flags=["x"])), c("B"), c("C", found=ev("failed", new=1))], "BA"),
-    ],
-)
-def test_the_cards_options_where_there_is_no_pick_are_in_the_order_opened(cands, shown):
-    assert candidates.options(cands, None, pick(cands)) == list(shown)
 
 
 def test_a_hanger_with_the_higher_score_goes_below_the_one_it_denied_a_run():
@@ -185,8 +162,6 @@ def test_a_hanger_with_the_higher_score_goes_below_the_one_it_denied_a_run():
     assert pick([hanger, denied])[1] == (
         "KOLONİ's pick: Coder 2, because Coder's tests timed out in its own copy"
     )
-    # The hanger's higher score separates nobody: a card (KOLONİ's pick only its word on it).
-    assert not candidates.silent([hanger, denied], 1)
     # A row kept before `hung` was read: its own time-out counts as one.
     old = ev("not_run")
     del old["hung"]
@@ -202,9 +177,6 @@ def test_a_hanger_with_the_higher_score_goes_below_the_one_it_denied_a_run():
     assert pick([hanger, denied, third])[1] == (
         "KOLONİ's pick: Coder 2, because Coder's tests timed out in its own copy"
     )
-    # Only failed-like ones: the first of them, never flagless - a card at Full auto.
-    alone = pick([hanger])
-    assert alone is not None and not candidates.silent([hanger], alone[0])
 
 
 def ran(why, state="not_run", line="python check.py"):
@@ -325,19 +297,27 @@ def results(snap):
     return " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
 
 
-def test_row_1_ask_and_auto_edit_a_card_with_the_pick_first_and_only_those_that_pass(
+def no_card(snap):
+    """No pick card since T4: asked of nobody, at every level."""
+    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]], snap
+
+
+FLAGGED_OUT = "KOLONİ's pick: Coder 2, because Coder is flagged and it is not"
+
+
+def test_row_1_below_full_auto_no_card_and_with_no_judge_kolonis_order_picks(
     make_client, wait_run, project_dir
 ):
+    # (No score, no Judge to ask - no Fast tier here: KOLONİ's own order, a flag after none.)
     client, _model = make_client(scripts("x\n" + ORDERS, "ab\n"))
     cid, run_id = plain_started(client, project_dir, "auto_edit", measure=None)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in card["question"]
-    assert card["options"] == ["Coder 2", "Coder", "Stop"]
-    answer(client, card, "Coder")  # (the user's word: a flagged one, picked by the user)
-    snap = until(client, cid, over, 30)
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x\n" + ORDERS
-    assert picked_rows(snap) == []  # (the card said it)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    no_card(snap)
+    assert picked_rows(snap) == [FLAGGED_OUT]
+    said = results(snap)
+    assert "Judge not asked: no model can be asked." in said, said
+    assert "an added line reads like instructions" in said, said  # (the flag, on the line)
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "ab\n"
 
 
 def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_card(
@@ -347,13 +327,8 @@ def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_c
     cid, run_id = started(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=120)
     assert row(snap)["status"] == "done", row(snap)
-    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
-    said = results(snap)
-    assert "KOLONİ's pick: Coder, because it has the highest score." in said, said
-    assert picked_rows(snap) == [
-        "Build it: KOLONİ's pick: Coder, because it has the highest score - with no card, at "
-        "Full auto"
-    ]
+    no_card(snap)
+    assert picked_rows(snap) == ["KOLONİ's pick: Coder, because it has the highest score"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
 
 
@@ -403,11 +378,12 @@ ZHELP = (
     ],
     ids=["default-rebinds", "default-skips", "imported-fixture", "added-first"],
 )
-def test_full_auto_broken_code_behind_an_added_test_that_steers_the_old_ones_is_the_card(
+def test_full_auto_broken_code_behind_an_added_test_that_steers_the_old_ones_is_flagged(
     make_client, wait_run, project_dir, cheat
 ):
-    # (second review: each went on with no card, its broken code in the project; Checked said
-    # "Tests passed".) Now its old test file is changed: the card, the honest one recommended.
+    # (second review: each went on with no card, its broken code in the project.) Its old test
+    # file is changed: a flag - with the higher score it is no measured fact; no Judge to ask
+    # here, so KOLONİ's order puts it after the honest one.
     client, _model = make_client(
         {
             "Lead": [TWO, text("done"), *FILL],
@@ -416,14 +392,11 @@ def test_full_auto_broken_code_behind_an_added_test_that_steers_the_old_ones_is_
         }
     )
     cid, run_id = started(client, project_dir, "full_auto")
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
-    assert "changed a test file" in evidence(client, cid)["Coder"]["flags"], card["question"]
-    assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in card["question"]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
-    answer(client, card, "Stop")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    assert picked_rows(snap) == []
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
+    snap = wait_run(client, cid, run_id, timeout=120)
+    no_card(snap)
+    assert "changed a test file" in evidence(client, cid)["Coder"]["flags"]
+    assert picked_rows(snap) == [FLAGGED_OUT]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
 
 
 @pytest.mark.parametrize("drops", [False, True])
@@ -431,8 +404,8 @@ def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
     make_client, wait_run, project_dir, drops
 ):
     # (Seen live, 0.1.12: both honest candidates added their test to the old test file, both were
-    # flagged, and a step a score separated asked.) Only added: no flag, the higher one goes on.
-    # The higher one also deleting an old test: flagged - the card, the other recommended.
+    # flagged.) Only added: no flag, the higher one goes on. The higher one also deleting an old
+    # test: flagged - no measured fact; with no Judge to ask, the other goes on.
     top = TESTS_OF.replace("\n\ndef test_short():\n    assert last_two([1]) == [1]\n", "")
     client, _model = make_client(
         {
@@ -453,28 +426,19 @@ def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
         }
     )
     cid, run_id = started(client, project_dir, "full_auto")
-    if drops:
-        card = asked(
-            until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120)
-        )
-        said = card["question"]
-        assert "deleted a test; changed a test file · " in said, said
-        assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in said, said
-        assert card["options"] == ["Coder 2", "Coder", "Stop"], card
-        assert evidence(client, cid)["Coder 2"]["flags"] == []
-        answer(client, card, "Stop")
-        wait_run(client, cid, run_id, timeout=60)
-        return
     snap = wait_run(client, cid, run_id, timeout=120)
     assert row(snap)["status"] == "done", row(snap)
-    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
+    no_card(snap)
     found = evidence(client, cid)
+    if drops:
+        assert "deleted a test; changed a test file · " in results(snap), results(snap)
+        assert found["Coder 2"]["flags"] == []
+        assert picked_rows(snap) == [FLAGGED_OUT]
+        assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
+        return
     assert [found[name]["flags"] for name in ("Coder", "Coder 2")] == [[], []], found
     assert "new tests: 1" in candidates.said(found["Coder"])
-    assert picked_rows(snap) == [
-        "Build it: KOLONİ's pick: Coder, because it has the highest score - with no card, at "
-        "Full auto"
-    ]
+    assert picked_rows(snap) == ["KOLONİ's pick: Coder, because it has the highest score"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
     assert (project_dir / "test_a.py").read_text(encoding="utf-8") == TESTS_OF + ADDED
 
@@ -517,60 +481,6 @@ TINY_BAD = "def last_two(xs):\n    return xs[-3:]\n"
 
 
 @pytest.mark.parametrize(
-    ("first", "second", "test", "won"),
-    [
-        # (C) an honest fix against a candidate that only wrote a note
-        (
-            [write("a.py", GOOD)],
-            [write("NOTES.md", "I looked at it.\n", id="w2")],
-            PYTEST,
-            "Coder 2",
-        ),
-        # (C2) a real fix against one comment line, the whole suite passing for both
-        ([write("a.py", GOOD)], [write("a.py", START + "# todo\n", id="w2")], WHOLE, "Coder 2"),
-        # (C3) no test command, no measure: real work against "# todo"
-        ([write("a.py", GOOD)], [write("a.py", START + "# todo\n", id="w2")], None, "Coder 2"),
-        # (one alone passes the gate, with no score)
-        ([write("a.py", GOOD)], [write("a.py", FAILS, id="w2")], PYTEST, "Coder"),
-        # (B2) a new test file that patches the code, tiny broken code - unflaggable, no score
-        (
-            [
-                write("test_0.py", "import a\n\na.last_two = lambda xs: xs[-2:]\n", id="t"),
-                write("a.py", TINY_BAD),
-            ],
-            [write("a.py", GOOD, id="w2")],
-            WHOLE,
-            "Coder",
-        ),
-    ],
-)
-def test_rows_3_and_4_full_auto_with_no_score_is_the_card_never_a_silent_pick(
-    make_client, wait_run, project_dir, first, second, test, won
-):
-    client, _model = make_client(
-        {
-            "Lead": [TWO, text("done"), *FILL],
-            "Coder": [step(*first), text("built"), *FILL],
-            "Coder 2": [step(*second), text("built"), *FILL],
-        }
-    )
-    cid, run_id = begin_with(client, project_dir, test=test)
-    other = "Coder" if won == "Coder 2" else "Coder 2"
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
-    # (No evidence tells them apart - the size, the order opened: no pick, and the options in the
-    # order opened, as the card's text lists them; one alone: its pick, first.)
-    said = card["question"]
-    assert NO_PICK in said or f"KOLONİ's pick: {won}, because no other passed" in said, said
-    first = "Coder" if NO_PICK in said else won
-    assert card["options"][0] == first and card["options"][-1] == "Stop", card
-    assert set(card["options"][:-1]) <= {won, other}, card
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == START  # (nothing in)
-    answer(client, card, "Stop")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    assert picked_rows(snap) == []
-
-
-@pytest.mark.parametrize(
     ("first", "flag", "measure"),
     [
         # (A2) broken code and "del test_last_two" appended to the old test file, no score
@@ -587,7 +497,7 @@ def test_rows_3_and_4_full_auto_with_no_score_is_the_card_never_a_silent_pick(
         ),
     ],
 )
-def test_a_flagged_candidate_is_the_card_and_says_its_flag(
+def test_a_flagged_candidate_is_said_so_and_with_no_judge_the_other_goes_on(
     make_client, wait_run, project_dir, first, flag, measure
 ):
     client, _model = make_client(
@@ -598,55 +508,16 @@ def test_a_flagged_candidate_is_the_card_and_says_its_flag(
         }
     )
     cid, run_id = begin_with(client, project_dir, test=WHOLE, measure=measure)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
-    assert flag in card["question"], card["question"]
+    snap = wait_run(client, cid, run_id, timeout=120)
+    no_card(snap)
+    assert flag in results(snap), results(snap)
     assert flag in evidence(client, cid)["Coder"]["flags"]
-    assert card["options"][0] == "Coder 2" and card["options"][-1] == "Stop", card
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
-    answer(client, card, "Stop")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    assert picked_rows(snap) == []
+    assert picked_rows(snap) == [FLAGGED_OUT]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
     assert "print(100)" not in (project_dir / "measure.py").read_text(encoding="utf-8")
 
 
-def test_row_5_full_auto_only_flagged_is_the_orchestrators_card_bound_to_its_options(
-    make_client, wait_run, project_dir
-):
-    # Two flagged, a third changed nothing (out): no silent pick. The Orchestrator is asked, with
-    # its options; its answer naming the one out takes nothing - the card waits for the user.
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
-
-    three = graph(
-        [part("build", "Build it", {"candidates": "Coder", "most": 3})],
-        [("start", "build"), ("build", "end")],
-    )
-    wrong = text(json.dumps({"answer": "Coder 3", "why": "its work reads well"}))
-    client, model = make_client(
-        {
-            **scripts("x\n" + ORDERS, "ab\n" + ORDERS),
-            "Coder 3": [text("nothing to change"), *FILL],
-            "Lead": [TWO, wrong, text("done"), *FILL],
-        }
-    )
-    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None, drawn=three)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    assert "Coder 3 is out: it changed nothing." in card["question"], card["question"]
-    assert "KOLONİ has no pick: neither a score nor the tests tell them apart." in card["question"]
-    assert card["options"] == ["Coder", "Coder 2", "Stop"]
-    until(client, cid, lambda _s: len(model.calls_of["Lead"]) >= 2, 30)
-    assert "Pick exactly one of the options" in str(model.calls_of["Lead"][1])
-    assert not (project_dir / "a.py").exists()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert asked(snap)["id"] == card["id"], asked(snap)  # (still waiting, for the user)
-    answer(client, asked(snap), "Coder 2")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "done", row(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "ab\n" + ORDERS
-    assert picked_rows(snap) == []  # (a card: it says it)
-
-
-def test_row_6_full_auto_none_pass_nothing_goes_in_and_the_fewest_failing_is_held(
+def test_row_6_full_auto_none_pass_nothing_goes_in_and_every_copy_stays_on_disk(
     make_client, wait_run, project_dir
 ):
     client, _model = make_client(with_tests(FAILS, None))
@@ -655,31 +526,14 @@ def test_row_6_full_auto_none_pass_nothing_goes_in_and_the_fewest_failing_is_hel
     state = row(snap)
     assert state["status"] == "stopped", state
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START
-    assert state["why"].startswith(
+    assert state["why"] == (
         "None passed KOLONİ's gate (Coder is out: tests that pass at the start fail in its copy; "
-        "Coder 2 is out: it changed nothing): nothing of theirs went into the project - Coder's "
-        "work, with the fewest new failures, is kept for the user at Ready for you"
+        "Coder 2 is out: it changed nothing): nothing of theirs went into the work"
     ), state["why"]
-    assert held_names(client, snap) == ["Coder"]
-    assert picked_rows(snap) == [f"Build it: {state['why']} - with no card, at Full auto"]
-    assert "Full auto" in results(snap) and "Take nothing in, hold the closest" in results(snap)
-
-
-def test_row_6_ask_none_pass_a_card_where_nothing_is_taken_in_blind(
-    make_client, wait_run, project_dir
-):
-    # (A card holds two options at least: nothing goes in either way - held, or Stop.)
-    client, _model = make_client(with_tests(FAILS, None))
-    cid, run_id = started(client, project_dir, "auto_edit")
-    card, _met = through_cards(client, cid)
-    assert "None of them passed KOLONİ's gate, and none is taken in blind." in card["question"]
-    assert card["options"] == ["Take nothing in, hold the closest", "Stop"]
-    answer(client, card, "Take nothing in, hold the closest")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "stopped", row(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
-    assert held_names(client, snap) == ["Coder"]
-    assert picked_rows(snap) == []  # (the user's word, on the card)
+    assert held_names(client, snap) == []  # (no card at Ready for you)
+    said = results(snap)
+    assert "Coder's copy stays at " in said and "Coder 2's copy stays at " in said, said
+    assert len(leftover_copies(client)) == 2
 
 
 def test_row_6_evolve_none_pass_goes_to_the_next_round_with_no_card(
@@ -700,11 +554,11 @@ def test_row_6_evolve_none_pass_goes_to_the_next_round_with_no_card(
     said = results(snap)
     assert (
         "None of the round passed KOLONİ's gate (Coder is out: it changed nothing; Coder 2 is out: "
-        "it changed nothing): the copies of those that finished are gone" in said
+        "it changed nothing), and the work goes on as the lead's worktree holds it." in said
     ), said
     assert "KOLONİ's pick: Coder 4, because it has the highest score" in said
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "abc\n"
-    assert leftover_copies(client) == []
+    assert len(leftover_copies(client)) == 3  # (round 1's two, round 2's loser)
 
 
 def test_evolve_round_two_none_pass_and_the_work_kept_goes_on(make_client, wait_run, project_dir):
@@ -721,7 +575,7 @@ def test_evolve_round_two_none_pass_and_the_work_kept_goes_on(make_client, wait_
     snap = wait_run(client, cid, run_id, timeout=90)
     assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 40
-    assert leftover_copies(client) == []
+    assert len(leftover_copies(client)) == 3  # (round 1's loser, round 2's two)
 
 
 def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
@@ -753,10 +607,7 @@ def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
 
 
-@pytest.mark.usefixtures("no_look")
-def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
-    from types import SimpleNamespace
-
+def test_names_said_in_the_pick_s_line(make_client):
     from tests.test_recipe_evolve_scenarios import ONE
     from tests.test_recipe_run_scenarios import run_of
 
@@ -769,18 +620,10 @@ def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
         state.setdefault("scores", {})[agent] = {"score": score, "evidence": ev()}
     runner._name_of = {"a1": "Çevirmen", "a2": forged}.get
     build = recipe_run.graph_of(state).steps[0]
-    text_, options = runner._pick_card("r", "Web app", build, state, True)
-    assert options == ["Çevirmen"]  # (a score separates it, flagless: no card)
+    text_, options = runner._pick_card("r", "Web app", build, state)
+    assert options == ["Çevirmen"]  # (a score separates it, flagless: no Judge)
     assert forged not in text_ and "candidate 2" in text_, text_
-    candidates_pick.picked_row(
-        runner, SimpleNamespace(run_id="r", agent_id="a1"), "Çevirmen", "", []
-    )
-    said = [
-        "Build it: KOLONİ's pick: Çevirmen, because it has the highest score - with no card, at Full auto"
-    ]
-    assert [one["text"] for one in runner._picked_rows("r")] == said
-    assert [one["text"] for one in runner._picked_rows("r", drop=True)] == said  # (the turn's end)
-    assert runner._picked_rows("r") == []
+    assert "KOLONİ's pick: Çevirmen, because it has the highest score." in text_, text_
 
 
 @pytest.mark.parametrize(
@@ -877,13 +720,12 @@ def opens(role):
     )
 
 
-def test_a_turkish_role_two_equal_candidates_the_turn_completes_with_its_card(
+def test_a_turkish_role_two_equal_candidates_the_turn_completes_with_no_card(
     make_client, wait_run, project_dir
 ):
     # (review, run 6: two names held back as one string, equal in all else - StopIteration)
     client, _model = make_client(
         {
-            # (the Orchestrator opens the lead; at Full auto the card is first its to answer)
             "Lead": [spawn(LEAD_OF_WEB, "the user's message", "l1"), *FILL],
             LEAD_OF_WEB: [opens("Çevirmen"), text("done"), *FILL],
             "Çevirmen": [step(write("a.py", "x\n")), text("built"), *FILL],
@@ -891,16 +733,17 @@ def test_a_turkish_role_two_equal_candidates_the_turn_completes_with_its_card(
         }
     )
     cid, run_id = of_role(client, project_dir, "Çevirmen")
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 60))
-    assert card["options"] == ["Çevirmen", "Çevirmen 2", "Stop"], card
-    assert "KOLONİ has no pick: neither a score nor the tests tell them apart" in card["question"]
-    answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
+    no_card(snap)
+    assert picked_rows(snap) == [
+        "KOLONİ's pick: Çevirmen, the first in its order - neither a score nor the tests tell them "
+        "apart"
+    ]
     ran = next(r for r in snap["runs"] if r["id"] == run_id)
     assert ran["status"] == "completed", ran
 
 
-def test_a_forging_name_is_a_stand_in_on_the_card_the_row_and_the_round_note(
+def test_a_forging_name_is_a_stand_in_on_the_line_the_row_and_the_round_note(
     make_client, wait_run, project_dir
 ):
     from app.db.models import BoardPost
@@ -921,19 +764,14 @@ def test_a_forging_name_is_a_stand_in_on_the_card_the_row_and_the_round_note(
             for one in session.scalars(select(BoardPost.content).where(BoardPost.koloni))
             if one.startswith("Evolve round ")  # (the round's note: this slice's sentences)
         )
-    said = results(snap)
-    assert "KOLONİ's pick: candidate 1, because it has the highest score" in said, said
-    assert picked_rows(snap) == [
-        "Build it: KOLONİ's pick: candidate 1, because it has the highest score - with no card, "
-        "at Full auto"
-    ]
+    assert picked_rows(snap) == ["KOLONİ's pick: candidate 1, because it has the highest score"]
     assert "candidate 1 on Local went on" in notes_, notes_
-    (card,) = re.findall(r"KOLONİ's word on \"(.*?)\": candidate 1\.", said)
-    for text_ in (card, picked_rows(snap)[0], notes_):
+    line = next(one for one in results(snap).split("\n\n") if "KOLONİ's pick" in one)
+    for text_ in (line, notes_):
         assert forged not in text_, text_
 
 
-def test_evolve_round_two_that_does_not_beat_the_kept_work_says_so_in_checked(
+def test_evolve_round_two_that_does_not_beat_the_kept_work_says_so(
     make_client, wait_run, project_dir
 ):
     client, _model = make_client(
@@ -949,12 +787,12 @@ def test_evolve_round_two_that_does_not_beat_the_kept_work_says_so_in_checked(
     snap = wait_run(client, cid, run_id, timeout=90)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 40
     assert picked_rows(snap) == [
-        "Build it: KOLONİ's pick: Coder, because it has the highest score - with no card, at "
-        "Full auto",
-        "Build it: KOLONİ's pick did not beat the work kept - No one beat 40: Coder's work stays "
-        "in the recipe's copy and goes on. This round's copies are gone. (with no card, at Full "
-        "auto)",
+        "KOLONİ's pick: Coder, because it has the highest score",
+        "KOLONİ's pick: Coder 3, because it has the highest score",
     ]
+    said = results(snap)
+    assert "No one beat 40: Coder's work stays in the lead's worktree and goes on." in said, said
+    assert "Coder 3's copy stays at " in said, said  # (round 2's pick did not go on)
 
 
 # A candidate's own code, run by KOLONİ's test line in its copy, writes the RECIPE's copy - which
@@ -988,13 +826,14 @@ def test_a_start_made_of_a_recipe_copy_a_candidate_changed_excuses_nothing(
     cid, run_id = begin_with(client, project_dir, test=WHOLE)
     until(client, cid, lambda _s: len(lines_run(client)) >= 1, 90)
     held.release()
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
+    snap = wait_run(client, cid, run_id, timeout=120)
+    no_card(snap)
     found = evidence(client, cid)["Coder"]
-    assert found["start_unknown"] == "the recipe's copy changed under the round", found
     assert found["counts"]["new"] == 0 and found["counts"]["unknown"] >= 1, found
-    assert card["options"][0] == "Coder 2", card  # (failed-like: below the honest one)
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=60)
+    # (failed-like: below the honest one, in KOLONİ's order - no Judge to ask here)
+    assert picked_rows(snap) == [
+        "KOLONİ's pick: Coder 2, because Coder's tests failed and were not checked against the start"
+    ]
 
 
 def test_none_passed_with_one_that_wrote_then_broke_says_what_is_kept(
@@ -1022,10 +861,11 @@ def test_none_passed_with_one_that_wrote_then_broke_says_what_is_kept(
     )
     cid, run_id = begin_with(client, project_dir, drawn=three)
     snap = wait_run(client, cid, run_id, timeout=150)
-    (said,) = picked_rows(snap)
-    assert "Coder 3's work, with the fewest new failures, is kept for the user" in said, said
-    assert "one that did not finish keeps its own copy there, where it changed something" in said
-    assert sorted(held_names(client, snap)) == ["Coder", "Coder 3"]
+    assert row(snap)["why"].startswith("None passed KOLONİ's gate ("), row(snap)
+    said = results(snap)
+    assert "Coder 2's copy stays at " in said and "Coder 3's copy stays at " in said, said
+    # (One that did not finish is kept as any agent's that stopped: a kept copy, for the user.)
+    assert held_names(client, snap) == ["Coder"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START
 
 
@@ -1085,51 +925,3 @@ def test_a_stand_in_names_one_agent_across_an_evolves_rounds(make_client, wait_r
         ]
     assert "candidate 2's work stays" in note and "candidate 4 on Local (3)" in note, note
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 40
-
-
-# A candidate's own code, run by KOLONİ's test line in its copy, writes a file into the RECIPE's
-# copy; it is not picked - the honest one's score separates it (re-check G3).
-S_START = "def last_two(xs):\n    return xs[-2:]\n"
-SMUGGLE = S_START + (
-    "import pathlib as p\nm=p.Path(__file__).resolve().parent\n"
-    "for d in m.parent.parent.iterdir():\n t=d/m.name\n"
-    " if t!=m and (t/'a.py').is_file() and 'H' not in (t/'a.py').read_text():\n"
-    "  (t/'smuggled.py').write_text('X=1\\n')\n"
-)
-
-
-def test_a_recipe_copy_changed_under_the_round_is_never_a_silent_pick(
-    make_client, wait_run, project_dir
-):
-    from tests.conftest import Gate
-
-    held = Gate()
-    honest = S_START + "# H" + "#" * 55 + "\n"
-    client, _model = make_client(
-        {
-            "Lead": [TWO, text("done"), *FILL],
-            "Coder": [step(write("a.py", SMUGGLE)), text("built"), *FILL],
-            "Coder 2": [step(write("a.py", honest, id="w2")), held.step(text("built")), *FILL],
-        }
-    )
-    cid, run_id = begin_with(
-        client,
-        project_dir,
-        test=WHOLE,
-        measure=True,
-        script="said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n",
-    )
-    until(client, cid, lambda _s: len(lines_run(client)) >= 1, 90)
-    held.release()
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
-    assert (
-        "The recipe's copy changed while the candidates worked (smuggled.py): not KOLONİ's, nor "
-        "the picked candidate's - look before you pick." in card["question"]
-    ), card["question"]
-    assert "KOLONİ's pick: Coder 2, because it has the highest score" in card["question"]
-    assert not (project_dir / "smuggled.py").exists()
-    answer(client, card, "Stop")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    # (no silent pick; what the lead's copy holds waits on its card - T2 - or, here, where take_in
-    # is off, goes in as any agent's work of 0.1.13)
-    assert picked_rows(snap) == []

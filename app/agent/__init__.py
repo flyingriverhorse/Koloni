@@ -1355,9 +1355,8 @@ class AgentRunner(
         self._looks: dict[str, set[asyncio.Future]] = {}
         # The agents opened as a step's candidates - each in a copy of its own until one
         # is picked (`_pick`); what its measure gave, till its step hears of its end; and, by run,
-        # a pick's candidates (name -> agent id) while it waits for its word.
-        # (By run: a pick is built and taken in one go, `_step_over` - two teams' of a turn
-        # do not cross; what is read after `_pick`'s waits is taken before them.)
+        # a pick's candidates (name -> agent id) while it waits for its word - built and taken in
+        # one go (`_step_over`): two teams' picks of a turn do not cross.
         self._candidates: set[str] = set()
         self._scored: dict[str, dict] = {}
         self._pick_names: dict[str, dict[str, str]] = {}
@@ -2406,8 +2405,7 @@ class AgentRunner(
         of it is still open is closed as not taken, its folder deleted (never what its links lead
         to: `copies.remove`; kept while the app closes, unless turned down), its files free.
         `became`: its changes not in the project go on record as "discarded" (Stop, or nobody
-        there to decide), "rejected" (the user turned them down) or "merged" (its branch).
-        `leave`: its folder stays, leading nowhere (a candidate no pick took in: `_leave_copy`)."""
+        there to decide), "rejected" (the user turned them down) or "merged" (its branch)."""
         if owner not in self._copies:
             return
         if self._closing and became != "rejected":
@@ -2452,11 +2450,10 @@ class AgentRunner(
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
         for payload in changes:
             self.bus.emit(known.cid, known.run_id, "file_change.updated", payload)
-        if leave:
+        if leave:  # (a candidate no pick took in: its folder stays, leading nowhere)
             with contextlib.suppress(OSError, ValueError):
                 copies.unlink(self.settings.runtime_root, copy.name)
-            self._release(owner)
-            return
+            return self._release(owner)
         # Thrown away from here on, also where its folder cannot be deleted yet.
         copies.forget(self.settings.runtime_root, copy.name)
         ending = self.commands.ending(copy.workspace().root)  # as its commands knew it
@@ -7172,13 +7169,8 @@ class AgentRunner(
             if candidates_pick.no_card(self, child.run_id, full, ask[1]):
                 # (KOLONİ's one word on a pick, its line told; on a failed step at Full auto.)
                 word = ask[1][0]
-                went += (
-                    f"\n\n{ask[0]}"
-                    if child.run_id in self._pick_names
-                    else FULL_AUTO_STEP.format(card=ask[0], word=word)
-                    if full
-                    else ""
-                )
+                said = f"\n\n{ask[0]}" if child.run_id in self._pick_names else ""
+                went += said or (FULL_AUTO_STEP.format(card=ask[0], word=word) if full else "")
             else:
                 # (Of a row's cards the Orchestrator may answer Ask me for the user while they
                 # are away; at Full auto "Who checks?" too.)

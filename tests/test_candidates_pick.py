@@ -75,22 +75,24 @@ def test_whom_the_judge_reads_and_the_pick_a_fact_makes(cands, judge, pick):
     passed = [at for at, one in enumerate(cands) if candidates.gate(one) is None]
     assert candidates_pick._for_judge(cands, passed) == judge
     if pick is not None:
-        assert candidates_pick._chosen(cands, passed, judge, None)[1] == pick
+        assert candidates_pick._chosen(cands, passed, None)[1] == pick
 
 
-def test_with_the_judge_not_had_the_highest_score_else_the_first_opened():
+def test_with_no_judges_word_kolonis_own_order_picks():
+    # (The Judge not asked, or not counted: the order the chat's candidates are told.)
     flagged = [c("A", 90, ev(flags=["x"])), c("B", 10)]
-    assert candidates_pick._chosen(flagged, [0, 1], [0, 1], None)[1] == (
-        "KOLONİ's pick: A, because it has the highest score"
+    assert candidates_pick._chosen(flagged, [0, 1], None)[1] == (
+        "KOLONİ's pick: B, because A is flagged and it is not"
     )
     level = [c("A"), c("B")]
-    assert candidates_pick._chosen(level, [0, 1], [0, 1], None)[1] == (
-        "KOLONİ's pick: A, because it was opened first"
+    assert candidates_pick._chosen(level, [0, 1], None)[1] == (
+        "KOLONİ's pick: A, the first in its order - neither a score nor the tests tell them apart"
     )
     counted = {"first": "b", "at": 1, "scores": [{"a": 40, "b": 90}]}
-    assert candidates_pick._chosen(level, [0, 1], [0, 1], counted)[1] == (
+    assert candidates_pick._chosen(level, [0, 1], counted)[1] == (
         "KOLONİ's pick: B, because the Judge scored its work higher (90 against 40)"
     )
+    assert candidates_pick._chosen(level, [], None) is None  # (none passed)
 
 
 def test_a_pick_is_kolonis_word_at_every_level_and_asked_of_nobody():

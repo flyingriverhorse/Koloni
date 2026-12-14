@@ -1,7 +1,6 @@
-"""A candidate nobody picked is never taken in by a later turn's kept-work card: where a pick never
-came (Stop at the pick card, the turn cancelled there), each candidate's copy stays a kept card of
-its own - the user's Take in or Discard - and the next turn that opens the team's lead is not asked
-to "take it in and go on" with one of them. Work a pick did keep is still offered as before."""
+"""A candidate nobody picked is never taken in by a later turn's kept-work card: since T4 its copy
+stays on disk with no card at all, and the next turn that opens the team's lead is not asked to
+"take it in and go on" with one of them."""
 
 import json
 
@@ -10,11 +9,11 @@ from sqlalchemy import select
 from app.db.models import Merge
 from tests.test_candidates_chat import OWN, sent, turn
 from tests.test_candidates_lead_scenarios import led_candidates_chat
-from tests.test_candidates_led_scenarios import card, plain
+from tests.test_candidates_led_scenarios import plain
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
+from tests.test_recipe_run_scenarios import asked
 from tests.test_spawn import step
 
 FILL = [text("ok")] * 8
@@ -100,8 +99,8 @@ def test_a_recipes_candidates_not_picked_under_a_lead_are_not_the_next_turns_kep
     client, lead, web = setup(make_client, plain("Web app lead", "l1"))
     cid = led_candidates_chat(client, project_dir)
     first = sent(client, cid, "build the page")
-    answer(client, card(client, cid, "Which candidate"), "Stop")
+    # (T4: no pick card - KOLONİ picks, the other's copy stays on disk with no kept card.)
     until(client, cid, lambda s: turn(s, first)["status"] == "completed", 60)
+    assert kept_cards(client, first) == []
     _second, snap = next_turn(client, cid, first, lead, web)
     assert kept_asked(snap) == [], kept_asked(snap)
-    assert not (project_dir / "a.py").exists()

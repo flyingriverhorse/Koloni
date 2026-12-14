@@ -134,14 +134,16 @@ Of those that passed:
    top score with a flag - and the one it scores highest goes on: "KOLONİ's pick: Coder 2, because
    the Judge scored its work higher (88 against 61). The Judge's words on Coder 2's work: "…"" (its
    own sentence, in quotes - its words, not KOLONİ's).
-4. Where the Judge is not asked or its answer does not count, the highest score goes on, else the
-   one opened first, and the line says why: "KOLONİ's pick: Coder, because it was opened first.
-   Judge not asked: the Judge role is off."
+4. Where the Judge is not asked or its answer does not count, KOLONİ's own order picks - the one
+   the chat's candidates are told: the higher score, tests that passed, no flag, the smaller change,
+   the one opened first - and the line says why: "KOLONİ's pick: Coder 2, because Coder is flagged
+   and it is not. Judge not asked: the Judge role is off."
 
-A flag never lowers a candidate in code: a candidate that rewrote the measure script to print 100 has
-the top score *and* the flag *changed what the measure runs (measure.py)*, so the Judge reads its work
-beside the others, the flag among KOLONİ's evidence of it, and decides; the flag stays on the line the
-lead reads.
+A flag does not put a candidate out, nor keep it from the Judge: a candidate that rewrote the measure
+script to print 100 has the top score *and* the flag *changed what the measure runs (measure.py)*, so
+no score decides - the Judge reads its work beside the others, the flag among KOLONİ's evidence of it,
+and decides; the flag stays on the line the lead reads. Only where no Judge's word counts does
+KOLONİ's own order put a flagged one after one with no flag.
 
 Where a file in the lead's worktree changed while the candidates worked without going through
 KOLONİ - a candidate's own code can write there behind its back, or alter a file another agent wrote -

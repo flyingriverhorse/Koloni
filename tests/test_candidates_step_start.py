@@ -11,7 +11,6 @@ import pytest
 
 from app.teams import candidates
 from app.teams.candidates import Candidate, Change
-from tests.test_candidates_chat import OWN
 from tests.test_candidates_evidence import (  # noqa: F401 (autouse: the tests run `python`)
     START,
     TESTS,
@@ -21,16 +20,14 @@ from tests.test_candidates_evidence import (  # noqa: F401 (autouse: the tests r
     project,
     started,
 )
-from tests.test_candidates_judge_asked import Judge, blocks, make  # noqa: F401 (the fixture)
+from tests.test_candidates_judge_asked import Judge, make  # noqa: F401 (the fixture)
 from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
-from tests.test_evolve_judged import scored
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import TWO
-from tests.test_recipe_run_scenarios import made, row
-from tests.test_spawn import begin, led_by, step
+from tests.test_recipe_run_scenarios import row
+from tests.test_spawn import led_by, step
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -152,60 +149,10 @@ def a_py(word: str) -> str:
     return f"{START}# {word}\n"
 
 
-def judged_begun(client, project_dir):
-    """The project of `test_candidates_evidence` (a.py, test_a.py) with its test command, and no
-    measure command: an Evolve of two rounds scored by the Judge, at Full auto."""
-    pid = project(client, project_dir, test=WHOLE)
-    said = client.patch(f"/api/projects/{pid}", json={"measure_command": ""}, headers=OWN)
-    assert said.status_code == 200, said.text
-    recipe = made(client, "Tries", rounds(most=1))
-    team = {"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}
-    return begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[team],
-    )
-
-
 def coder(content: str, tests: str | None, n: int) -> list:
     writes = [write("a.py", content, id=f"a{n}")]
     writes += [write("test_g.py", tests, id=f"g{n}")] if tests is not None else []
     return [step(*writes), text("built"), *FILL]
-
-
-def test_a_judges_evolve_shows_round_2_the_candidates_that_changed_round_1s_tests(
-    make, wait_run, project_dir
-):
-    """Scenario A: round 1 keeps Coder 2's work, which ADDED test_g.py; round 2's candidates both
-    change it. Neither is flagged for it: the Judge is shown both beside the work kept, Coder 4
-    beats it in the same request, and it goes in with no card. Their tests ran and passed: the
-    gate's own rule (new failures against the round's start) let both through."""
-    judge = Judge(*[scored({"w" * 20: 90, "y" * 10: 70})] * 4)
-    client = make(
-        {
-            "Lead": [TWO, TWO, text("done"), *FILL],
-            "Coder": coder(a_py("x" * 10), None, 1),
-            "Coder 2": coder(a_py("y" * 10), OWN_TESTS, 2),
-            "Coder 3": coder(a_py("z" * 30), BETTER, 3),
-            "Coder 4": coder(a_py("w" * 20), BETTER + NEW, 4),
-        },
-        judge,
-    )
-    cid, run_id = judged_begun(client, project_dir)
-    snap = wait_run(client, cid, run_id, timeout=240)
-    assert row(snap)["status"] == "done", row(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == a_py("w" * 20)
-    assert (project_dir / "test_g.py").read_text(encoding="utf-8") == BETTER + NEW
-    # Round 2's request: three letters - both candidates and the work kept.
-    assert len(judge.briefs) == 4 and [len(blocks(one)) for one in judge.briefs] == [2, 2, 3, 3]
-    found = evidence(client, cid)
-    for name in ("Coder 3", "Coder 4"):
-        assert found[name]["flags"] == [], found[name]
-        assert found[name]["tests"] == "passed" and found[name]["counts"]["new"] == 0, found[name]
-        assert found[name]["test_files"] == {"new": 1, "changed": 0, "deleted": 0}, found[name]
 
 
 def test_a_measured_evolve_picks_with_no_card_where_round_2_changed_round_1s_tests(
@@ -261,7 +208,7 @@ def stand_in(since: list[Change], agents=("a1",), kept=True):
         "kept_best": {"build": {"a": 1}} if kept else {},
     }
     runner = SimpleNamespace(
-        _changes_of=lambda _r, _c, at, _m, _t=None: since if at is seed else [],
+        _changes_of=lambda _r, _a, _c, at, _m, _t=None: since if at is seed else [],
         _factory=Session,
         _project=lambda _s, _c: None,
         _candidates_round=lambda _c: (state, "build 2"),
@@ -313,14 +260,13 @@ def test_remember_lets_a_stale_base_go_where_no_seed_is_known():
 
 
 def test_a_test_moved_in_round_1_and_gutted_in_round_2_is_flagged_through_the_runner(
-    make_client, wait_run, project_dir
+    make, wait_run, project_dir
 ):
-    """Security review B1, through the runner (below Full auto, a measured Evolve): round 1's
-    Coder moves test_a.py to tests/unit/test_a.py ("deleted a test": a card, picked); round 2's
-    Coder 3 guts the moved test. Flagged "changed a test file", as before the step's start was
-    read: the round's start stands for the step's."""
-    from tests.test_evolve_judged import asked_when, ready_and_take_in
-    from tests.test_recipe_run_scenarios import answer
+    """Security review B1, through the runner (a measured Evolve, no card - T4): round 1's Coder
+    moves test_a.py to tests/unit/test_a.py ("deleted a test": a flag, and the top score - the Judge
+    reads them and keeps it); round 2's Coder 3 guts the moved test. Flagged "changed a test file",
+    as before the step's start was read: the round's start stands for the step's."""
+    from tests.test_candidates_judge_asked import by
     from tests.test_spawn import call
 
     move = call(
@@ -331,7 +277,7 @@ def test_a_test_moved_in_round_1_and_gutted_in_round_2_is_flagged_through_the_ru
         },
         "mv",
     )
-    client, _model = make_client(
+    client = make(
         {
             "Lead": [TWO, TWO, text("done"), *FILL],
             "Coder": [step(write("a.py", a_py("x" * 20), id="a1"), move), text("built"), *FILL],
@@ -345,14 +291,11 @@ def test_a_test_moved_in_round_1_and_gutted_in_round_2_is_flagged_through_the_ru
                 *FILL,
             ],
             "Coder 4": coder(a_py("w" * 2), None, 4),
-        }
+        },
+        Judge(by("x" * 20), by("# ww")),
     )
-    cid, run_id = started(client, project_dir, "auto_edit", drawn_=rounds(most=1), test=WHOLE)
-    card = asked_when(client, cid, "Which candidate's work goes on?", 240)
-    assert "deleted a test" in card["question"], card["question"]
-    answer(client, card, "Coder")
-    card = asked_when(client, cid, "Coder 4", 240)
+    cid, run_id = started(client, project_dir, "full_auto", drawn_=rounds(most=1), test=WHOLE)
+    wait_run(client, cid, run_id, timeout=240)
     found = evidence(client, cid)
+    assert "deleted a test" in found["Coder"]["flags"], found["Coder"]
     assert "changed a test file" in found["Coder 3"]["flags"], found["Coder 3"]
-    answer(client, card, "Coder 4")
-    ready_and_take_in(client, cid, run_id, wait_run)

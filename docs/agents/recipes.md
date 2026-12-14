@@ -221,8 +221,8 @@ finish, changed nothing, or has new failures against the start. Of the rest, one
 the one whose score is the highest - its own, and with no flag - goes on; else (no score, a tie at the
 top, or the top one flagged) the built-in **Judge** role's model reads them once, each one's flags shown
 to it as facts, and the one it scores highest goes on; where the Judge is not asked or does not count,
-the highest score, else the first opened. A flag - *changed a test file*, *changed what the measure
-runs (measure.py)* … - never lowers a candidate in code: the Judge reads it. The step's result tells
+KOLONİ's own order picks (the score, tests that passed, no flag, the smaller change, the first opened). A flag - *changed a test file*, *changed what the measure
+runs (measure.py)* … - keeps no candidate from the Judge: it reads the flag as a fact. The step's result tells
 the lead each candidate's score, KOLONİ's words on it and the pick: "Coder 2 (Local): 85 - related tests
 passed: 2; 1 file, +5 −1 · Coder (Local): 70 - … KOLONİ's pick: Coder 2, because it has the highest
 score." "tests not run (…)" is not known, never passed (see [Candidates from the

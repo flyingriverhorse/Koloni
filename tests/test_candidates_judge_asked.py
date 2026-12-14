@@ -49,7 +49,9 @@ pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast mo
 OTHER = START + "\n\ndef first(xs):\n    return xs[0:1]\n\n\n# a longer way\n"
 QUESTION = "Which candidate's work goes on?"  # (no such card since T4: never asked)
 BY_JUDGE = "KOLONİ's pick: Coder 2, because the Judge scored its work higher (90 against 40)"
-FIRST = "KOLONİ's pick: Coder, because it was opened first"
+FIRST = (
+    "KOLONİ's pick: Coder, the first in its order - neither a score nor the tests tell them apart"
+)
 
 
 def blocks(brief: str) -> dict[str, str]:

@@ -4,7 +4,7 @@ pass KOLONİ's gate (`candidates.gate`: finished, changed something, no new fail
 start), the one alone goes on; else the measured fact - the one whose score is the highest, its
 own and with no flag; else (no score, a tie, the top one flagged) the Judge reads them once
 (`candidates_judged`), shown each one's flags as facts, and the one it scores highest goes on; the
-Judge not had or level, the highest score, else the first opened. KOLONİ's line of it - "KOLONİ's
+Judge not had or level, KOLONİ's order picks (`candidates.pick`). KOLONİ's line of it - "KOLONİ's
 pick: … because …" - is told its opener (the lead) in the step's tool result, with the round's
 scores; a pick on the Judge's word is kept for Decided for you too. Where none passes, the step
 goes on unpicked to a next round or the work kept (`settle`), else nothing goes in (`hold`). A
@@ -34,6 +34,10 @@ JUDGE_DUE = "(the Judge first)"  # (the pick's one word while the Judge is due: 
 # The best is kept - a later round's pick goes on only where it beats it.
 BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
+# Where only the size or the order opened tells them apart, and no Judge's word counted.
+FIRST_IN_ORDER = (
+    "KOLONİ's pick: {name}, the first in its order - neither a score nor the tests tell them apart"
+)
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"
 # KOLONİ's word where none passed and nothing is left to go on with: nothing goes in (`hold`).
@@ -112,29 +116,19 @@ def _for_judge(cands: list[candidates.Candidate], passed: list[int]) -> list[int
 
 
 def _chosen(
-    cands: list[candidates.Candidate], passed: list[int], asked: list[int], verdict: dict | None
+    cands: list[candidates.Candidate], passed: list[int], verdict: dict | None
 ) -> tuple[int, str] | None:
     """The pick - its position - and KOLONİ's line of it (`candidates.PICKED`): the Judge's first
-    where it was counted (`verdict`), else of those it read (or that passed) the highest score,
-    else the first opened. None: none passed."""
-    if not passed:
-        return None
+    where it was counted (`verdict`), else KOLONİ's order's first (`candidates.pick`, the order
+    the chat's candidates are told: one alone, the score, tests that passed, no flag, the smaller
+    change, the first opened). None: none passed."""
     if verdict and verdict["first"] is not None:
         at = verdict["at"]
         return at, candidates.PICKED.format(name=cands[at].name, because=judged.because(verdict))
-    pool = asked or passed
-    won = min(pool, key=lambda at: (cands[at].score is None, -(cands[at].score or 0), at))
-    score = cands[won].score
-    others = [cands[at].score for at in pool if at != won]
-    separates = score is not None and all(one is None or one < score for one in others)
-    because = (
-        candidates.BECAUSE_ALONE
-        if len(passed) == 1
-        else candidates.BECAUSE_SCORE
-        if separates
-        else candidates.BECAUSE_FIRST
-    )
-    return won, candidates.PICKED.format(name=cands[won].name, because=because)
+    chosen = candidates.pick(cands) if passed else None
+    if chosen is not None and chosen[1] == candidates.NO_PICK_SAID:
+        return chosen[0], FIRST_IN_ORDER.format(name=cands[chosen[0]].name)
+    return chosen
 
 
 def card(
@@ -200,7 +194,7 @@ def card(
         held,
         unopened,
     )
-    chosen = _chosen(cands, passed, asked, verdict)
+    chosen = _chosen(cands, passed, verdict)
     words = judged.said(verdict, names)
     evidence = {name: one.get("evidence") for name, one in held.items()}
     text = PICK_LINE.format(

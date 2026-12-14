@@ -282,7 +282,7 @@ def test_a_candidate_declined_at_its_card_is_said_on_the_rounds_pick_card(
     # card comes on a later call than c2.)
     assert any(
         "Coder 2 (Local): 13 - 1 file, +1 −0. Coder was not opened: it was declined. KOLONİ's pick: "
-        "Coder 2, because no other passed KOLONİ's gate. Which candidate's work goes on?"
+        "Coder 2, because no other passed KOLONİ's gate."
         in (t["result"] or "")
         for t in snap["tool_calls"]
     ), [t["result"] for t in snap["tool_calls"]]
@@ -410,7 +410,7 @@ def test_a_model_the_user_unticks_mid_run_is_not_opened_and_that_is_said(
     # (The card, at Full auto KOLONİ's word on it.)
     assert (
         f"Coder (Local): 13 - 1 file, +1 −0. {unopened}. KOLONİ's pick: Coder, because no other "
-        "passed KOLONİ's gate. Which candidate's work goes on?" in second["result"]
+        "passed KOLONİ's gate." in second["result"]
     )
     with client.app.state.runner._factory() as session:
         (note,) = session.scalars(

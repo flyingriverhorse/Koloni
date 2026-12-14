@@ -1,7 +1,7 @@
 """A team's lead opens a recipe's step of candidates, as KOLONİ runs it today: in a chat whose teams
 are run by their leads, the Orchestrator opens the team's lead, the lead opens the step's role once
-and KOLONİ opens the others beside it - under the lead. The pick card is the lead's; the picked
-work is the lead's, on its card (T2: no Ready for you, Take in nor Ask for changes of a recipe's)."""
+and KOLONİ opens the others beside it - under the lead. The pick is told the lead (no card); the
+picked work is the lead's, on its card (T2: no Ready for you, Take in nor Ask for changes of a recipe's)."""
 
 import pytest
 
@@ -9,7 +9,7 @@ from tests.test_candidates_chat import chat, coders, sent, spawns
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked, made
+from tests.test_recipe_run_scenarios import asked, made
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, led_by, step
@@ -78,8 +78,7 @@ def test_the_leads_step_of_candidates_opens_under_it_and_the_pick_is_the_leads(
     )
     cid = led_candidates_chat(client, project_dir)
     run_id = sent(client, cid, "build the page")
-    pick = card(client, cid, "Which candidate")
-    snap = client.get(f"/api/conversations/{cid}").json()
+    snap = wait_run(client, cid, run_id, timeout=60)
     mine = agents(snap, run_id)
     (lead,) = [a for a in mine.values() if a["role_name"] == "Web app lead"]
     coders_ = [a for a in mine.values() if a["role_name"] == "Coder"]
@@ -90,9 +89,10 @@ def test_the_leads_step_of_candidates_opens_under_it_and_the_pick_is_the_leads(
         by_call[a["tool_call_id"]]["provider_call_id"].startswith("koloni_") for a in coders_
     )
     assert callers == [False, True]  # (the lead's own call, and KOLONİ's beside it)
-    assert pick["agent_id"] == lead["id"] and pick["question"].startswith("Web app: Try it:")
-    answer(client, pick, pick["options"][0])
-    snap = wait_run(client, cid, run_id, timeout=60)
+    # (T4: no pick card - KOLONİ's pick told the lead, in its own call's result.)
+    (told,) = [t for t in spawns(snap) if "KOLONİ's pick:" in (t["result"] or "")]
+    assert told["agent_id"] == lead["id"] and "Web app: Try it:" in told["result"], told
+    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     assert not [q for q in snap["questions"] if "Ready for you" in q["question"]]
     (row,) = [
         t for t in snap["conversation"]["teams"] if t["state"] and t["state"]["team"] == "Web app"
