@@ -221,7 +221,9 @@ def since_of(since, **more):
     from types import SimpleNamespace
 
     runner, _state, judged = stand_in(since, **more)
-    return judged.changes_of(runner, SimpleNamespace(run_id="r", cid="c"), _Copy(), {}, [])[2]
+    return judged.changes_of(
+        runner, SimpleNamespace(run_id="r", cid="c", agent_id="a1"), _Copy(), {}, []
+    )[2]
 
 
 def test_a_test_file_the_step_began_with_gone_since_puts_the_whole_round_on_its_own_start():

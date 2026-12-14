@@ -381,6 +381,22 @@ def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
             assert done.status_code == 200, done.text
 
 
+def finish(client, cid, run_id, wait_run):
+    """The turn to its end, each command card it still asks approved: the pick asks nothing (T4),
+    but the work picked may run a test line on its way in, asked about as any."""
+
+    def over_(snap) -> bool:
+        for one in snap["commands"]:
+            if one["status"] == "proposed":
+                body = {"json": {"remember": False}}
+                client.post(f"/api/commands/{one['id']}/approve", headers=OWN, **body)
+        run = next(r for r in snap["runs"] if r["id"] == run_id)
+        return run["status"] not in ("queued", "running", "waiting_approval")
+
+    until(client, cid, over_, 90)
+    return wait_run(client, cid, run_id, timeout=60)
+
+
 def lines_run(client):
     """KOLONİ's evidence runs on record: each (command, status), in order."""
     with client.app.state.runner._factory() as session:
@@ -494,7 +510,8 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     assert "Coder (Local)" in pick["question"] and "tests passed: 1;" in pick["question"]
     runner = client.app.state.runner
     places = [project_dir, *(copy.root for copy in runner._copies.values())]
-    assert len(places) == 4 and not [one for one in places if (one / "out.txt").exists()]
+    # (the project, and the loser's copy left on disk: the winner's went with its pick)
+    assert len(places) == 2 and not [one for one in places if (one / "out.txt").exists()]
     snap = wait_run(client, cid, run_id, timeout=90)  # (T2: no Ready for you)
     # On the row and the turn's record, KOLONİ's own; never a file an agent could rewrite.
     assert evidence(client, cid)["Coder"]["tests"] == "passed"
@@ -551,7 +568,7 @@ def test_a_line_the_orchestrator_named_is_asked_once_a_run_on_the_end_checks_car
     assert len(lines_run(client)) >= 2  # (both candidates', and the start's)
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
-    wait_run(client, cid, run_id, timeout=60)
+    finish(client, cid, run_id, wait_run)
 
 
 def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_from(
@@ -601,7 +618,7 @@ def test_a_candidate_that_rewrote_the_test_commands_own_script_is_asked_again(
     assert [one["command"] for one in met] == [line, line], met
     found = evidence(client, cid)
     assert found["Coder"]["counts"]["passed"] == 9 and found["Coder 2"]["counts"]["passed"] == 1
-    wait_run(client, cid, run_id, timeout=60)
+    finish(client, cid, run_id, wait_run)
 
 
 def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(

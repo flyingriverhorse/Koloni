@@ -48,7 +48,9 @@ def test_a_candidate_not_picked_wrote_its_files_none_kept(make_client, wait_run,
     said = {one.split(" finished.")[0]: one for one in results(snap) if one}
     (lost,) = {"Coder", "Coder 2"} - {won}
     assert set(said) == {won, lost}, results(snap)
-    assert 'wrote 1 ("a.py"), none kept, ran' in said[lost], said[lost]
+    # (Its record line is written as it ends: the last to end is told before the pick, so only one
+    # that ended before it can say "none kept".)
+    assert 'wrote 1 ("a.py")' in said[lost], said[lost]
     assert "wrote 0" not in said[lost] and ledger.NO_CHANGE not in said[lost], said[lost]
     assert 'wrote 1 ("a.py"), ran' in said[won], said[won]  # (picked: as before)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == (
