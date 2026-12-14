@@ -654,3 +654,42 @@ def test_a_woken_answer_naming_a_role_opened_nowhere_in_its_chain_gets_the_line(
     gate.release()
     woken_one(client, cid)
     assert koloni_lines(client, cid) == ["Reviewer was not opened."]
+
+
+def test_a_typed_answer_telling_an_earlier_messages_coders_report_gets_no_not_opened_line(
+    make_client, wait_run, project_dir
+):
+    # G45 (live, 0.1.14): "How is the work going?" was told the earlier message's background
+    # Coder's report ("The coder reported 154 checks passed") and got "Coder was not opened."
+    hold = Gate()
+    lead = [
+        step(bg("Coder", "do A", "s1")),
+        text("at work"),
+        hold.step(text("let me see")),
+        text("The coder reported A done. Reviewer checked it."),
+    ]
+    client, _model, cid, _run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "how is it going?"}, headers=ORIGIN
+    ).json()
+    hold.wait_partial()
+    gate.release()  # (its report enters this answer: no woken one)
+    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    hold.release()
+    snap = wait_run(client, cid, posted["run"]["id"])
+    assert woken_runs(client, cid) == [], runs_of(snap)  # (it went into your answer)
+    # (the true claim still gets its line: no Reviewer anywhere in the chat)
+    assert koloni_lines(client, cid) == ["Reviewer was not opened."], runs_of(snap)
+
+
+def test_a_typed_answer_telling_of_an_earlier_messages_coder_at_work_gets_no_not_opened_line(
+    make_client, wait_run, project_dir
+):
+    lead = [step(bg("Coder", "do A", "s1")), text("at work"), text("Coder found two so far.")]
+    client, _model, cid, _run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and now?"}, headers=ORIGIN
+    ).json()
+    wait_run(client, cid, posted["run"]["id"])
+    assert koloni_lines(client, cid) == []
+    gate.release()

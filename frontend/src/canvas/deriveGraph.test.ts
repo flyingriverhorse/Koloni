@@ -310,7 +310,7 @@ test('a waiting agent names who it waits for and a proposed one waits for you', 
   expect((asked.nodes.find(n => n.id === 'agent:kid')!.data as AgentData).status).toBe('proposed')
 })
 
-test('a waiting agent calls the Lead the Orchestrator, and a team’s lead its coordinator, as their nodes do', () => {
+test('a waiting agent calls the Lead the Orchestrator, and a team’s lead “<Team> lead”, as their nodes do', () => {
   const docs = { id: 'docs', name: 'Docs', roles: [], lead: { name: 'Docs lead' }, lead_on: true } as unknown as Team
   const asked = (to: string) =>
     toolCall(`m-${to}`, 'r', 'message_agent', 'running', JSON.stringify({ to, message: 'Which file?' }), {
@@ -329,7 +329,7 @@ test('a waiting agent calls the Lead the Orchestrator, and a team’s lead its c
     }),
     [docs],
   )
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Docs coordinator')
+  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Docs lead')
 })
 
 test('the agent that asked is the one that shows the approval', () => {

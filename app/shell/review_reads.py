@@ -8,6 +8,7 @@ admitted bad one runs with no card. The secret shield is every agent's: a secret
 line, or a search whose reach holds a secret file, is refused after this
 (`ReviewMixin._asked_anyway`: `names_secret`, `search_reason`)."""
 
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -17,12 +18,34 @@ from app.shell.read_edges import SINKS
 
 # rg's options that only shape its match: flags (a cluster of them), a count given with them, and
 # those that take the next word (a count, a type). Any other is refused - `-e`/`-f` give the
-# pattern (the first other word is a path then), `-z`/`--pre` run a program.
+# pattern (the first other word is a path then), `-z`/`--pre` run a program. `--hidden`,
+# `--no-ignore` and `-u` change only what a folder's walk reaches: the paths are named files here.
 _RG_FLAG = re.compile(
-    r"-[niSsFwlcvxoHNIu]+|-[ABCm]\d+|--(?:context|after-context|before-context|max-count)=\d+"
+    r"-[niSsFwlcvxoHNIua]+|-[ABCm]\d+|--(?:context|after-context|before-context|max-count)=\d+"
     r"|--(?:no-heading|heading|line-number|ignore-case|smart-case|fixed-strings|word-regexp)"
     r"|--(?:invert-match|only-matching|count|files-with-matches|no-filename|with-filename)"
+    r"|--(?:text|hidden|no-ignore)"
 )
+# Why a Reviewer's rg search is refused, by the word it does not take (`rg_refused`; G47, live:
+# the refusal named no part, and the Reviewer gave up its search).
+# ({word}: the model's own, quoted and cut - `_said` -, so it never reads as KOLONİ's words.)
+RG_REFUSED = "{command} is not available: a Reviewer's rg does not take {why}"
+RG_OPTION = (
+    "{word}: only options that shape its match or what it prints are taken (-n, -i, -l, -C 3, "
+    "--fixed-strings, --hidden, --text …)"
+)
+RG_FOLDER = (
+    "{word}, a folder: a search of a folder can reach .git, whose config may hold a remote's "
+    "token - name the files to search, or use the search tool"
+)
+RG_NOT_FILE = (
+    "{word}: it is no file of the folder (spelt plain, with no `..` nor `\\`, not in .git)"
+)
+# ...one out of the project, by how it is written: never looked at, so nothing of it is told.
+RG_OUTSIDE = "{word}: it is not a file of this project"
+RG_NO_FILE = "a search with no file named: name the files to search, or use the search tool"
+# What of the model's word a reason quotes.
+SAID_MOST = 120
 _RG_VALUED = re.compile(r"-[ABCmt]|--(?:context|after-context|before-context|max-count|type)")
 # A content filter: handed a lister's file objects, Select-String opens each (`ls | sls url`
 # printed `.git\config`'s token) - so only after a first stage that hands text lines (`_TEXT`).
@@ -49,7 +72,7 @@ def reviewer_reads(command: str, root: Path, cwd: str = ".") -> bool:
     stage's program a plain name, no word of a piped one naming `.git` (`_odd`). Blocking: it
     follows the paths named, as `reads_here` does."""
     stages = _stages(command)
-    if not stages or any(_odd(stage, len(stages) > 1) for stage in stages):
+    if not stages or any(_odd(stage, len(stages) > 1) or _network(stage) for stage in stages):
         return False
     first, *rest = stages
     if not (commands.reads_here(first, root, cwd == ".", cwd) or _search(first, root, cwd)):
@@ -106,28 +129,98 @@ def _odd(stage: str, piped: bool) -> bool:
     )
 
 
+def _network(stage: str) -> bool:
+    """Whether a word of a stage - in a shell's spelling, an option's value, a piece of it as
+    `_named_here` splits one - names a place at another host (`//host`, `\\\\host`, `/\\host`): on
+    Windows a look at it signs in there with the user's credentials, so it is refused before any
+    look (review of G47)."""
+    return any(
+        re.match(r"[\\/]{2}", piece)
+        for word in commands._joined_words(stage)
+        for name in commands._names_in(word)
+        for piece in (name, *re.split(r"[=:,]", name))
+    )
+
+
 def _search(part: str, root: Path, cwd: str) -> bool:
     """A lone rg search (`only_searches`) of named files alone (`_rg_files`) - never a folder:
     an ignore file can bring `.git` into its reach - in the folder, no secret path among them
-    (`_named_here`), doing no harm (`_harm`), no wildcard sh expands (`'.g'*` is `.git`). Not a
-    grep's: `grep -r` reads `.git` too (a grep of named files is `only_reads`')."""
+    (`_named_here`), doing no harm (`_harm`), no wildcard sh expands (`'.g'*` is `.git`). A word
+    but its pattern that leads out of the folder by how it is written (`_far`) is refused before
+    any of it is looked up. Not a grep's: `grep -r` reads `.git` too (a grep of named files is
+    `only_reads`')."""
     words = commands._joined_words(part)
+    told = [commands._dequoted(word) for word in words[1:]]
+    pattern = _rg_parsed(told)[0]
     return (
         words[0].casefold() in ("rg", "ripgrep")
         and not re.search(r"[*?\[]|(?<!\S)~", _QUOTED.sub("", part))
+        and not any(_far(word) for at, word in enumerate(words[1:]) if at != pattern)
         and commands.only_searches(part)
         and not commands._harm(part)
         and commands._named_here(part, root, cwd)
-        and _rg_files([commands._dequoted(word) for word in words[1:]], root, root / cwd)
+        and _rg_files(told, root, root / cwd)
     )
+
+
+def _far(word: str) -> bool:
+    """Whether a word - in a shell's spelling, an option's value, a piece of it - leads out of the
+    folder by how it is written (`commands._outside`: a root, a drive, home, `..` past it)."""
+    return any(
+        commands._outside(piece)
+        for name in commands._names_in(word)
+        for piece in (name, *re.split(r"[=:,]", name))
+    )
+
+
+def _said(word: str) -> str:
+    """The model's word as a reason quotes it: in quotes, cut at SAID_MOST characters."""
+    return json.dumps(word[:SAID_MOST], ensure_ascii=False)
+
+
+def rg_refused(command: str, root: Path, cwd: str = ".") -> str:
+    """For a lone rg line, the first word of it `_rg_files` does not take and why (`RG_OPTION`,
+    `RG_FOLDER`, …) - "" where it takes them all, or for any other line: then `reviewer_reads`
+    refused it for something else, said as before. Blocking."""
+    stages = _stages(command)
+    words = commands._joined_words(stages[0]) if stages and len(stages) == 1 else [""]
+    if words[0].casefold() not in ("rg", "ripgrep"):
+        return ""
+    return _rg_said([commands._dequoted(word) for word in words[1:]], root, root / cwd)
 
 
 def _rg_files(words: list[str], root: Path, here: Path) -> bool:
     """Whether rg's words (as the shell hands them on) are its options that only shape its match
     (`_RG_FLAG`, `_RG_VALUED` with its value), its pattern - the first other word, never looked
     up: `rg tests a.py` searches a.py - and one path at least, each a file (`_a_file`)."""
-    paths, pattern, value, ended = [], None, False, False
-    for word in words:
+    return not _rg_said(words, root, here)
+
+
+def _rg_said(words: list[str], root: Path, here: Path) -> str:
+    """`_rg_files`' verdict: why its words are not such a search, by the first word it does not
+    take; "" where they are. A path out of the folder by how it is written, or spelt otherwise
+    than plain, is never looked at: whether it is a folder is said only of one in the project."""
+    _pattern, paths, why = _rg_parsed(words)
+    if why or not paths:
+        return why or RG_NO_FILE
+    for path in (words[at] for at in paths):
+        if _far(path):
+            return RG_OUTSIDE.format(word=_said(path))
+        if not _a_file(path, root, here):
+            plain = not _odd_path(path)
+            return (RG_FOLDER if plain and (here / path).is_dir() else RG_NOT_FILE).format(
+                word=_said(path)
+            )
+    return ""
+
+
+def _rg_parsed(words: list[str]) -> tuple[int | None, list[int], str]:
+    """rg's words (as the shell hands them on) as rg reads them: where its pattern is, where its
+    paths are, and why an option is not taken (`_RG_FLAG`, `_RG_VALUED` with its value) - ""
+    where none, `RG_NO_FILE` for a value missing. Reads no disk."""
+    paths: list[int] = []
+    pattern, value, ended = None, False, False
+    for at, word in enumerate(words):
         if value:
             value = False
         elif word == "--" and not ended:
@@ -135,18 +228,24 @@ def _rg_files(words: list[str], root: Path, here: Path) -> bool:
         elif word.startswith("-") and not ended:
             value = bool(_RG_VALUED.fullmatch(word))
             if not value and not _RG_FLAG.fullmatch(word):
-                return False
+                return pattern, paths, RG_OPTION.format(word=_said(word))
         elif pattern is None:
-            pattern = word
+            pattern = at
         else:
-            paths.append(word)
-    return bool(paths) and not value and all(_a_file(path, root, here) for path in paths)
+            paths.append(at)
+    return pattern, paths, RG_NO_FILE if value else ""
+
+
+def _odd_path(word: str) -> bool:
+    """Whether a path is spelt otherwise than plain: a backslash (sh and PowerShell read one
+    otherwise), a `..`, or out of the folder (`_far`)."""
+    return "\\" in word or ".." in word.split("/") or _far(word)
 
 
 def _a_file(word: str, root: Path, here: Path) -> bool:
     """Whether a path an rg search is handed is a file there, outside `.git` (`GIT~1` too, as it
-    resolves), spelt plain: no `..`, no backslash (sh and PowerShell read one otherwise)."""
-    if "\\" in word or ".." in word.split("/"):
+    resolves), spelt plain (`_odd_path`) - one that is not is never looked up."""
+    if _odd_path(word):
         return False
     try:
         inside = (here / word).resolve().relative_to(root.resolve())

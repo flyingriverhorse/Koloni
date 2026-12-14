@@ -31,7 +31,7 @@ export function speakerOf(state: ConvState, discussion: Discussion): Agent | und
   return state.agents.find(a => members.has(a.id) && a.status === 'running')
 }
 
-/** What a discussion calls one in it, as the canvas calls its agent: the Lead is the Orchestrator, a team's lead (given `teams`) its coordinator; "You" for nobody. */
+/** What a discussion calls one in it, as the canvas calls its agent: the Lead is the Orchestrator, a team's lead (given `teams`) "<Team> lead"; "You" for nobody. */
 export function nameIn(state: Pick<ConvState, 'agents'>, agentId: string | null, teams: Team[] = []): string {
   if (agentId === null) return 'You'
   return titleOf(state.agents.find(a => a.id === agentId)?.name || 'Agent', teams)

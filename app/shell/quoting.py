@@ -86,14 +86,17 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
     return None if sh is None or ps is None else (sh, ps)
 
 
-# G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike): the command of a
-# stage after a pipe, not sh's `>|` (k-canli-2a review: `cat -- where { … }` reads it), its
-# pattern one quoted run of no space nor `;&<>$"^%` and backtick - no path, no command. shortcut:
-# `-and`, a `#` comment, `-Exclude`, `tree -I`, `ls --ignore` stay cards; cmd.exe is not read (as
-# `hidden`); widen if one is met live.
+# G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike; G46: -notin,
+# -notcontains, a comma list of such names): the command of a stage after a pipe, not sh's `>|`
+# (k-canli-2a review: `cat -- where { … }` reads it), each pattern one quoted run of no space nor
+# `;&<>$"^%` and backtick - no path, no command - on one line: past a line break (PowerShell's
+# list or operator goes on, sh's command ends) sh runs the next word. shortcut: `-and`, a `#`
+# comment, `-Exclude`, `tree -I`, `ls --ignore`, an `if (… -notin …)` in a loop's body stay cards;
+# cmd.exe is not read (as `hidden`); widen if one is met live.
+_LITERAL = r"'[^'\s;&<>`$\"^%]*'"
 _FILTER = re.compile(
-    r"(?i)((?<!>)\|\s*(?:where(?:-object)?|\?)\s*\{\s*\$(?:_|psitem)(?:\.\w+)*\s+-[ic]?not(?:match|like)\s+)"
-    r"'[^'\s;&<>`$\"^%]*'"
+    r"(?i)((?<!>)\|[ \t]*(?:where(?:-object)?|\?)[ \t]*\{[ \t]*\$(?:_|psitem)(?:\.\w+)*[ \t]+"
+    rf"-[ic]?not(?:match|like|in|contains)[ \t]+)({_LITERAL}(?:[ \t]*,[ \t]*{_LITERAL})*)"
 )
 
 
@@ -109,9 +112,16 @@ def filtered_out(line: str) -> str:
     sh, ps = readings
 
     def plain(found: re.Match) -> bool:
-        start, opening, end = found.start(), found.end(1), found.end() - 1  # (`|`, the quotes)
-        return not (sh[start] or ps[start] or sh[opening] or ps[opening]) and all(
-            sh[at] and ps[at] for at in range(opening + 1, end + 1)
+        # (`|` and what stands between the names unquoted in both readings; each name's opening
+        # quote unquoted, all after it to its closing one quoted)
+        inner = {
+            at
+            for one in re.finditer(_LITERAL, found[2])
+            for at in range(found.start(2) + one.start() + 1, found.start(2) + one.end())
+        }
+        return not (sh[found.start()] or ps[found.start()]) and all(
+            (sh[at] and ps[at]) if at in inner else not (sh[at] or ps[at])
+            for at in range(found.start(2), found.end())
         )
 
     return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)

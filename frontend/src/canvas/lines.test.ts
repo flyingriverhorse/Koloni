@@ -436,7 +436,7 @@ function memberLines(g: ReturnType<typeof deriveGraph>) {
   }
 }
 
-test('a discussion between teams names a team’s lead its coordinator, as the lead’s own box does', () => {
+test('a discussion between teams names a team’s lead “<Team> lead”, as the lead’s own box does', () => {
   const teams = [
     ['web', 'Web app'],
     ['api', 'Backend'],
@@ -468,8 +468,8 @@ test('a discussion between teams names a team’s lead its coordinator, as the l
   const g = deriveGraph(twoTeams({ discussions: [talk], discussionPosts: [post] }), teams)
   const data = (id: string) => g.nodes.find(n => n.id === id)?.data
   expect(data('discussion:d')).toMatchObject({
-    members: ['Orchestrator', 'Web app coordinator', 'Backend coordinator'],
-    last: [{ who: 'Backend coordinator', text: 'Yes.' }],
+    members: ['Orchestrator', 'Web app lead', 'Backend lead'],
+    last: [{ who: 'Backend lead', text: 'Yes.' }],
   })
 })
 
@@ -1024,7 +1024,7 @@ const atOnce = () =>
     runs: [run('r')],
     agents: [
       agent('r'),
-      sub('wl', 'Web app coordinator'),
+      sub('wl', 'Web app lead'),
       sub('sp', 'Spec writer', 'wl'),
       sub('cd', 'Coder', 'wl'),
       ...['rv', 'sc', 'ts', 'ux'].map(id => sub(id, id, 'wl', 'running')),
@@ -1083,7 +1083,7 @@ test('5 Nov: steps at once stand side by side, three to a row', () => {
 })
 
 // The user's screenshots (5 Nov): three teams one under the other - Web app, Data, Docs -, their agents talking across:
-// the two coordinators, Data's coordinator with Docs' writer (lead and worker), and Web app's Coder with Docs' writer (past
+// the two leads, Data's lead with Docs' writer (lead and worker), and Web app's Coder with Docs' writer (past
 // Data's frame). Each team's second agent is under its first in its column, so a line straight down from the first ran through
 // it; `one`: none under it - each frame one row right under its header, the only way out under its row (live, 5 Nov).
 const threeTeams = (one = false) => {

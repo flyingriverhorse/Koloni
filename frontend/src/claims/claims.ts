@@ -11,7 +11,7 @@ import type { ConvState } from '../state/applyEvent'
 /** The agent that holds a file may be one of another conversation of the project. */
 const ELSEWHERE = 'an agent of another conversation'
 
-/** What an agent that waits for a file says on its box: "waits for Coder · cart.py" (`teams`: a team's lead is its coordinator). */
+/** What an agent that waits for a file says on its box: "waits for Coder · cart.py" (`teams`: a team's lead is "<Team> lead"). */
 export function waitLine(
   agent: Pick<Agent, 'status' | 'waiting_for'>,
   cid?: string,

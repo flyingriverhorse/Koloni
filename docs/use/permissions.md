@@ -147,10 +147,11 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - A search told to pass `.koloni` by - `rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `find -not
   -path './.koloni/*'` - does not name it. Nor does a filter after a pipe that only leaves it out:
   `| Where-Object { $_.FullName -notmatch '\.koloni' }` (or `-notlike`, `where`, `?`; the pattern one
-  quoted run, no space in it) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no glob). Not
-  seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe. Any other
-  mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude .koloni`), is
-  the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
+  quoted run, no space in it), `| Where-Object { $_.Name -notin '.git', '.koloni' }` (or
+  `-notcontains`; each name in single quotes) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no
+  glob). Not seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe.
+  Any other mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude
+  .koloni`) or an `if ($item.Name -notin '.git', '.koloni')` in a loop, is the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
   see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too. So is a quoted Windows path
   that ends in a backslash right before its closing quote (`grep -rn foo --exclude-dir=.koloni "C:\my

@@ -19,7 +19,7 @@ from app import git
 from app.agent import asks_open
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
-from app.agent.words import UNFINISHED
+from app.agent.words import AGENT_TERMINAL, UNFINISHED
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -316,7 +316,8 @@ class RecordMixin:
     def _roles_not_opened(self: "AgentRunner", run_id: str, cid: str, ctx: Ctx) -> None:
         """An Orchestrator's answer that claims a role's work ("Reviewer confirmed the change",
         "I asked Tester to run it") while no agent of that role was opened in its chain (the
-        user's turn and the answers its agents' reports woke, `chain_of`) gets one line of
+        user's turn and the answers its agents' reports woke, `chain_of`) - nor is one of the chat
+        still at work, nor did one's report or message come to this answer - gets one line of
         KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
         is not told of a check that was not made. Role names as whole words, whatever their case;
         not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
@@ -338,11 +339,21 @@ class RecordMixin:
             message = self.last_answer(session, run_id, ctx.agent_id)
             if message is None:
                 return
+            # Its chain's agents; and an earlier message's that it may be telling of (G45, live:
+            # "The coder reported ..." got "Coder was not opened."): one of the chat still at
+            # work, or one whose report or message was handed to this answer.
+            of_chat = select(Run.id).where(Run.conversation_id == cid)
+            handed = select(Message.from_agent_id).where(Message.run_id == run_id)
             opened = {
                 name.casefold()
                 for name in session.scalars(
                     select(Agent.role_name).where(
-                        Agent.run_id.in_(chain_of(session, run_id)), Agent.id != ctx.agent_id
+                        or_(
+                            Agent.run_id.in_(chain_of(session, run_id)),
+                            and_(Agent.run_id.in_(of_chat), Agent.status.not_in(AGENT_TERMINAL)),
+                            Agent.id.in_(handed),
+                        ),
+                        Agent.id != ctx.agent_id,
                     )
                 )
             }
