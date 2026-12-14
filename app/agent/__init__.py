@@ -6802,7 +6802,8 @@ class AgentRunner(
         state.pop("words", None)  # (the user's for the part done: `_spawn_one`)
         if (state.get("carried") or [None])[0] == state["at"]:
             del state["carried"]
-        return recipe_run.advance(state, bool(getattr(self._copy_of(child), "branch", None)))
+        lead = self._copies.get(self._lead_copy_of(child.agent_id, child.run_id))  # (its opener's)
+        return recipe_run.advance(state, bool(lead and lead.branch))
 
     def _row_on(
         self,

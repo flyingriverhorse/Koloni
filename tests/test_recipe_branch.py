@@ -170,6 +170,15 @@ def test_the_reviewer_reads_the_coders_work_in_the_leads_worktree(
     assert "Helo" in read, read  # (not merged yet: it is in the lead's worktree)
     assert not (project_dir / "a.py").exists()
     assert set(cards(client, run_id)) == {LEAD}
+    assert told_its_branch_waits(snap)  # (at a Reviewer's end too)
+
+
+def told_its_branch_waits(snap):
+    """Whether the lead was told, at its recipe's end, that its branch waits on its card."""
+    from app.teams.recipe_run import ON_BRANCH
+
+    (ended,) = [t["result"] for t in snap["tool_calls"] if "recipe is at its end" in t["result"]]
+    return ON_BRANCH in ended
 
 
 def test_two_teams_are_two_branches_two_cards(make_client, wait_run, project_dir):
@@ -421,6 +430,7 @@ def test_candidates_seed_from_and_bring_into_the_leads_worktree(make_client, wai
     assert git(project_dir, "show", f"{branch}:a.py") == "y" * 30
     assert git(project_dir, "show", f"{branch}:base.py") == "base"
     assert set(cards(client, run_id)) == {LEAD}  # (the candidates' own copies: no card)
+    assert told_its_branch_waits(snap)  # (by its lead's worktree, not a candidate's copy)
 
 
 def test_candidates_under_a_lead_in_a_folder_with_no_git_work_and_their_winner_goes_in(
