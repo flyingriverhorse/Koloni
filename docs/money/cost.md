@@ -27,9 +27,9 @@ Some settings make one more model request each time. Each says so where you swit
   description is sent at every model step.
 - Use a model server on your own machine for work that does not need a large model: it spends no money.
 - On GitHub Copilot CLI, give the provider a model. Copilot's `fusion` at **Standard** (Auto's balance)
-  picks one for each turn; with no model and Medium thinking, Copilot's default spent 7.12 AI credits for
+  picks one for each request; with no model and Medium thinking, Copilot's default spent 7.12 AI credits for
   the same short answer that `auto` answered for 0.18 (measured once, 7 Nov 2026, Copilot CLI 1.0.105).
-  At **High** and **Max** Fusion runs each turn on several models: it costs more. See
+  At **High** and **Max** Fusion runs each request on several models: it costs more. See
   [GitHub Copilot CLI](../models/setup-cli.md#github-copilot-cli).
 
 See [Usage and budgets](usage.md).

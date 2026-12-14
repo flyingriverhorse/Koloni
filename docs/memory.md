@@ -90,13 +90,13 @@ worded (one at **Ask me first**, or KOLONİ's summariser's from before 0.1.14) m
 
 The **Project notes** box under **This project's rules**, in **Your words**, holds what is worth
 knowing about the project, a line each (`- <line>`). Write, correct or take out a line, then press **Save
-Project notes**. The Orchestrator is given them every turn, each line in quotes, as notes: they are not
+Project notes**. The Orchestrator is given them in every answer, each line in quotes, as notes: they are not
 your instructions. They are not written to `.koloni/rules.md`, and Full auto's judge does
 not read them. They hold at most 4 000 characters.
 
-Until 0.1.14 a card at the end of a turn, **Add to Project notes?**, offered the findings the turn fixed
-and its changes to `docs/`. It is gone; the lines you added from it stay in the box. To keep something a
-turn found, write it in the box, or ask the Orchestrator to remember it (its **remember** tool keeps a
+Until 0.1.14 a card at the end of the work on a message, **Add to Project notes?**, offered the findings it fixed
+and its changes to `docs/`. It is gone; the lines you added from it stay in the box. To keep something the
+work found, write it in the box, or ask the Orchestrator to remember it (its **remember** tool keeps a
 note in the journal).
 
 Before 0.1.10 the Project notes were a topic of [Knowledge](knowledge.md). At the upgrade their lines
@@ -109,8 +109,8 @@ The strip at the top of the page says them, one line each:
 1. **Given at the start**: your preferences and rules, to every agent; the Project notes, to the
    Orchestrator; a fact, when the work names its subject.
    - **Your words** are "Said to every agent, always": your preferences and the project's rules are put
-     in every agent's briefing. The Orchestrator is also given the [Project notes](#project-notes), every
-     turn.
+     in every agent's briefing. The Orchestrator is also given the [Project notes](#project-notes), in every
+     answer.
    - **Facts** are "Given to an agent when its work names the subject." When every word of a fact's
      subject appears in the agent's task, the fact is given to it. The agent is also told how many other
      facts exist, so it can look them up. A fact whose subject is too general to match is only found by
@@ -153,7 +153,7 @@ it with **Look again**. You see the lines as they read now, and you can choose:
 
 **Look at the sources again**, beside **Facts**, checks every source again.
 
-A record written in a turn nobody watched (a trigger's turn, before 0.1.10) is tagged "written with nobody
+A record written in work nobody watched (a trigger's, before 0.1.10) is tagged "written with nobody
 watching".
 
 ## Who writes what
@@ -161,7 +161,7 @@ watching".
 **Agents write notes.** An agent with the **Remember** tool ("note what it found") adds a note to
 the journal. A few rules apply:
 
-- A note about a file must name the lines, and the agent must have read those lines in this turn.
+- A note about a file must name the lines, and the agent must have read those lines while it worked.
 - Text that reads like an instruction is refused.
 - A newer note on the same subject replaces the older one.
 
@@ -178,7 +178,7 @@ replace a fact on the same subject, you see both side by side: **Would replace**
 Once you decided the last one, the box says "Nothing waits for you." until you leave the page.
 
 A proposal can be approved only while its source is unchanged, and not if the file was changed
-in the same turn the note was written. A note on a subject the core already has a fact on waits
+in the same answer the note was written in. A note on a subject the core already has a fact on waits
 for you too; until you decide, no agent is given it and **Recall** does not find it.
 
 **You write facts yourself.** Under the facts, **＋ Add a fact** asks for the fact, its
@@ -195,11 +195,11 @@ or click **This project** on a card. (A line of the rules can let Full auto run 
 card; a preference never can - so a model may add to your preferences, never to the rules.)
 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
-now on - a wish for later turns, not a request for this one task ("from now on don't ask me for X",
+now on - a wish for later work, not a request for this one task ("from now on don't ask me for X",
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
 It is added by itself only from one sentence of your own, word for word. Anything else the
 Orchestrator understood waits on a card that shows its wording; nothing is kept without your yes.
-The Orchestrator quotes your words of that turn, and KOLONİ looks for the quote in one sentence of
+The Orchestrator quotes your words of that message, and KOLONİ looks for the quote in one sentence of
 your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
 report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
 (**Fix it**: only what you typed counts), nor a message holding a line break the chat's box never
@@ -214,7 +214,7 @@ KOLONİ cannot tell a paragraph you pasted without marking it from one you typed
 only from your short messages.
 
 The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
-(for later turns) or only for this task, and its **scope** - **this project** (it names something of
+(for later work) or only for this task, and its **scope** - **this project** (it names something of
 this project: a file, a folder, a tool or a convention of it) or **every project** (it names nothing of
 this project); only when truly unsure it says this project, the narrower side. KOLONİ does not second-guess that with word lists; it keeps
 the call on record, shows it, and lets you change it:
@@ -269,12 +269,12 @@ with Codex gpt-6-luna as the Orchestrator a wish said in plain words was kept in
 Claude Code haiku in 107 of 117. Where it was not kept, the model had only answered in words
 ("Understood, I'll keep my answers short") and nothing was added anywhere - so nothing wrong is kept,
 but the wish is gone with the chat. Other models are not measured. If a wish you said is not on the
-Memory page after the turn, add it there yourself, or say it again in one plain sentence.
+Memory page after the answer, add it there yourself, or say it again in one plain sentence.
 
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
 way a line is masked, one that reads like orders to an agent is refused, a
-line you have or that waits already is not kept twice, and at most 3 are kept in a turn; one that would
+line you have or that waits already is not kept twice, and at most 3 are kept in an answer; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
 project or every project), what KOLONİ did and your answer.
@@ -313,7 +313,7 @@ to an agent at its start.
 ## Topics
 
 Memory is what a project keeps from one chat to the next. Inside a chat, what an agent remembers of
-the turns before is its **topic**: the turns that go on with one piece of work.
+earlier messages is its **topic**: the messages that go on with one piece of work.
 
 - A chat's first message starts its first topic, named after the message's first line. Each message
   after it goes on with the topic you were last in. Rename a topic from **Recent** (top bar): the list
@@ -321,41 +321,41 @@ the turns before is its **topic**: the turns that go on with one piece of work.
 - **New topic**, under the message box, makes your next message start a new one; press it again to go
   on instead. Its tooltip says which topic the next message goes on with. In the chat a line marks
   where the topic changes: "New topic: …", or "Continuing: …" back in one seen before.
-- A trigger's turns (triggers were removed in 0.1.10) are a topic of their own. A message you send while one of them is on screen still
+- A trigger's answers (triggers were removed in 0.1.10) are a topic of their own. A message you send while one of them is on screen still
   goes on with your own topic; **Write into … instead** sends it into the trigger's.
 
 What each agent is given:
 
-- **The Orchestrator** is sent its own topic's turns - your messages and the Orchestrators' answers -
+- **The Orchestrator** is sent its own topic's messages - yours and the Orchestrators' answers -
   and of the chat's other topics only their names (the last 20), with the words "what was said and
   done in them is not shown to you".
 - **A sub-agent** sees only its own work. Within a topic the Orchestrator can go on with an agent of
-  an earlier turn - one it opened that finished by itself, or one stopped with its work kept on a
+  an earlier answer - one it opened that finished by itself, or one stopped with its work kept on a
   branch of its own: an agent of the same name is opened again, and what the earlier ones did and said
   is its history. Never one of another topic.
 - **Claude Code** run **Native** with **Sign-in: Its own for KOLONİ** goes on in its own CLI session
-  from the topic's previous turn: it is sent only what is new, and compacts the session itself. A new
-  topic starts a new session, and so does a turn run with another model, folder, permission level or
+  from the topic's previous answer: it is sent only what is new, and compacts the session itself. A new
+  topic starts a new session, and so does an answer run with another model, folder, permission level or
   setup.
 - **GitHub Copilot CLI** run **Native** does the same: it goes on in its own session from the topic's
-  previous turn, sent only what is new, and compacts the session itself, with a line on the agent's
+  previous answer, sent only what is new, and compacts the session itself, with a line on the agent's
   record when it does. Past a size, about 75,000 tokens by default, it is not gone on in, so that it
-  stays below Copilot's dearer price step: the next turn starts anew from the history KOLONİ keeps.
+  stays below Copilot's dearer price step: the next answer starts anew from the history KOLONİ keeps.
   Its session is kept in a folder of its own under KOLONİ's runtime, removed when you start a new
-  topic or go back to another one, when a turn starts a new session, and when its chat is deleted ([Data and privacy](security/privacy.md#where-your-data-is)). Where Copilot cannot go on in
+  topic or go back to another one, when an answer starts a new session, and when its chat is deleted ([Data and privacy](security/privacy.md#where-your-data-is)). Where Copilot cannot go on in
   it, it starts a new session sent the whole topic, and its record says so once.
 - **Codex** run **Native** with **Sign-in: Its own for KOLONİ** does the same with its own thread, kept
   in its provider's sign-in folder (never your `~/.codex`). Past about 124,500 tokens by default (75%
   of 166,000) it is not gone on in, so that KOLONİ's own summary comes before Codex's, which KOLONİ
   cannot read; when Codex compacted its thread itself, a line on the agent's record says so and the
-  next turn starts anew too. On your own
-  sign-in, the default, each Codex turn starts anew, as before. Going on in its thread is not yet tried
+  next answer starts anew too. On your own
+  sign-in, the default, each Codex answer starts anew, as before. Going on in its thread is not yet tried
   with a real Codex ([Codex](models/setup-cli.md#codex)).
-- On any other model the Orchestrator is sent the topic's history each turn, and KOLONİ summarises its older part
+- On any other model the Orchestrator is sent the topic's history in each answer, and KOLONİ summarises its older part
   past **Summarise a long context at (%)** of the window (75 by default; see
-  [Going on from the last turn](models/setup-cli.md#going-on-from-the-last-turn)).
+  [Going on from the last answer](models/setup-cli.md#going-on-from-the-last-turn)).
 
-[![Who remembers what: one chat's two topics with the line New topic draws between them, and where the turns before are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last turn; Codex, Native on its own sign-in, does too](diagrams/topics.svg)](diagrams/topics.svg)
+[![Who remembers what: one chat's two topics with the line New topic draws between them, and where earlier messages are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last answer; Codex, Native on its own sign-in, does too](diagrams/topics.svg)](diagrams/topics.svg)
 
 *Who remembers what, by topic and by kind of model.*
 

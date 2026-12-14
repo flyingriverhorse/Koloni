@@ -34,8 +34,8 @@ Only:
 ## What always waits for you
 
 Commands, file changes, the web, installing, secrets, folders, new roles or skills, deleting, Take in,
-Discard, Commit, a different model that may cost money, and Stop. It also does not answer when the turn
-is over its token limit, KOLONİ is over its monthly budget, or the provider is over its limit.
+Discard, Commit, a different model that may cost money, and Stop. It also does not answer when the work on
+the message is over its token limit, KOLONİ is over its monthly budget, or the provider is over its limit.
 
 The same rule holds while you're away. Your Orchestrator's own questions to you wait for you; an answer
 a report wakes, with nobody there, is told to decide itself what can be taken back, note it, and ask you
@@ -75,6 +75,6 @@ revert it"; work taken in but not committed: "each change's own Revert under Cha
 
 ## The same question again
 
-If the same agent asks the same question again in the turn, with the same words and choices, it gets
+If the same agent asks the same question again while it works, with the same words and choices, it gets
 the Orchestrator's earlier answer at once, with no new request. Its line under **Decided for you** says
 it is "its answer when this was asked before". If you changed that answer, your answer is the one given.

@@ -70,7 +70,7 @@ The buttons at the bottom:
 ## Switching a provider off
 
 Each provider has an **on / off** switch, on its card and at the top of its window. "Off: nothing new
-starts on it - no chat, no agent, no learning; its key and settings stay. A turn already running goes
+starts on it - no chat, no agent, no learning; its key and settings stay. An answer already running goes
 on until it ends; Stop ends it now." Its card then says "switched off".
 
 ## The models of a provider
@@ -94,7 +94,7 @@ on **Check**; no model is run.
 
 ### Codex and Claude Code's own lists
 
-Codex and Claude Code list their own models with no model turn: Codex's app server answers `model/list`,
+Codex and Claude Code list their own models with no model request: Codex's app server answers `model/list`,
 and Claude Code's first answer as it starts (to KOLONİ's `initialize`) names its models; KOLONİ sends it
 nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
 
@@ -105,7 +105,7 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
 - A row with no note of yours takes the CLI's own description as **Its note for agents**, with where it
   came from beside it ("Codex's own list, read 10 Dec"). The team guide the Orchestrator reads says it as
   that CLI's list's words, after your own note and before the catalogue's; and that a listed model is not
-  proven to run on your account: only a turn shows that.
+  proven to run on your account: only a request to it shows that.
 - **Thinking** shows the levels the CLI's list gives for the model, before the catalogue's; a run sends
   the nearest level the model takes.
 - Models the CLI keeps out of its own picker (Codex's hidden ones, Claude Code's older ones) are under
@@ -127,7 +127,7 @@ KOLONİ do that by itself.
 ## Which model a chat uses
 
 The model button under the message box opens **Model for this conversation**: a **Provider** (the
-first option is the default) and a **Model name**. **Use this model** applies it from the next turn.
+first option is the default) and a **Model name**. **Use this model** applies it from the next answer.
 It runs the Orchestrator. The agents it opens run on their roles' models - a role with no model of its
 own takes its tier's first, not the chat's - and the window lists them for this chat: "This model runs the
 Orchestrator. Agents run on their roles' models: gpt-6.1-sol: Coder, Debugger · haiku: Reviewer", grouped

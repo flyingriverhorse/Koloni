@@ -68,15 +68,15 @@ change them, then press **Add to To-do**.
 
 ## Follow-up tasks
 
-When work is left over at the end of a turn, the Orchestrator adds it with `add_task` (its tool's
+When work is left over at the end of an answer, the Orchestrator adds it with `add_task` (its tool's
 description tells it to): it is on To-do at once, to do; nothing runs it by itself
 ([Working through To-do](#working-through-to-do)). Delete what you do not want. No separate request is
-made after a turn. Each task added, and each change, is a row of **Decided for you** on Work's
+made after an answer. Each task added, and each change, is a row of **Decided for you** on Work's
 [Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
 **The task** to find it here.
 
 A task you deleted is not remembered: the Orchestrator can add the same work again. At most 10 tasks are
-added (or proposed, below) in one turn; the next is refused, and the Orchestrator is told to name the
+added (or proposed, below) in one answer; the next is refused, and the Orchestrator is told to name the
 rest in its answer. One that looks like a task still open is added all the same, and the Orchestrator is
 told which task it looks like - it is never refused for that. One whose words - title, detail, "done
 when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
@@ -102,7 +102,7 @@ changed them. An agent's assessment that reads like orders
 is not kept, and the chat warns you. Reading the list, it
 can ask for the open tasks only, one status, or one story.
 
-Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
+Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each answer that did something,
 for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more
 request. That is gone, with its setting and its box on the canvas. Proposals it made before still show
 ("Proposed by the Scout, from: ..."), and are still yours to add or turn down. One the Orchestrator added
@@ -126,7 +126,7 @@ in it closes the form first. While it is open, what it lies over cannot be reach
 a dialog over the whole page, Tab going round within it.
 
 - A **story** is tasks and bugs that go on together. Its state comes from its tasks: **○ todo** (none
-  started), **● running** (one whose own turn is at work - not
+  started), **● running** (one whose own work is running - not
   one marked doing), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
   its panel, once each of its tasks is done - it only closes it; **Open it again** undoes it. Its notebook says what was
@@ -165,11 +165,11 @@ Each story keeps a short notebook: in its panel on To-do, and **📓 notes** on 
 [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) the story works in. A task of no story
 keeps its own (since 0.1.10): a task done in a chat (and a ☾ Away job's, before 0.1.14),
 with **📓 N notes** beside the task. It is the job's notebook, for as long as the job runs: what its next
-turns go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
+answers go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
 **note** - with who wrote it:
 
-- **KOLONİ** notes how each turn of the story's tasks ended - *“Add the reset mail” — done?* or *— done* -
-  and the files that turn changed in the project, five at most.
+- **KOLONİ** notes how each answer on the story's tasks ended - *“Add the reset mail” — done?* or *— done* -
+  and the files that answer changed in the project, five at most.
 - The task's **Orchestrator** is asked to end its answer with up to three lines
   `Story note: <decision|file|result|question>: <one line>` (`Task note: …` for a task of no story);
   KOLONİ reads them off its answer. A note
@@ -180,27 +180,27 @@ turns go on from. Each note is one line - a **decision**, a **file**, a **result
   blank line) is not, nor is a line right after a quote's with no blank line between: Markdown reads
   it as the quote's too.
 - The **Hive keeper** adds its notes as it drafts a story.
-- A **note** left for the whole turn on the chat's shared notebook - the
+- A **note** left for the whole answer on the chat's shared notebook - the
   [Notes](../use/chat-and-canvas.md) tab - goes in too: yours, and an agent's `post_note`, at most three
-  of the agents' a turn (a team's note to its own team stays the turn's). The agent is told whether it
+  of the agents' an answer (a team's note to its own team stays the answer's). The agent is told whether it
   went in.
 
 ![A chat working through a story: the strip over it reads "Story · Two-step sign-in · 2 / 3 · next: Turn it on in Settings · notes", and its notebook is open - the Hive keeper's decision and KOLONİ's result line for the first task](../images/story-notebook.png)
 
 *The strip over a chat a story works in, and its notebook opened from it.*
 
-Every turn of the job is given the notebook, quoted as data, not instructions - each line saying whose it
-is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word. The Orchestrator's instructions carry it in a turn of yours in the story's
-(or the task's) topic, as the notebook stood when that turn began. Any agent of the turn reads it with
-`read_notes`; in place of the notebook of the turn before, which a turn of a plain chat is given. Once
-the job is over - its task done, its story closed - a turn in its topic is a plain chat's again. What a
+Every answer of the job is given the notebook, quoted as data, not instructions - each line saying whose it
+is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word. The Orchestrator's instructions carry it in an answer to your message in the story's
+(or the task's) topic, as the notebook stood when that answer began. Any agent of the answer reads it with
+`read_notes`; in place of the notebook of the answer before, which an answer in a plain chat is given. Once
+the job is over - its task done, its story closed - an answer in its topic is a plain chat's again. What a
 search of earlier messages finds (**Search deeper**, an agent's **Recall**) never includes a notebook a
 task's message carried. A session that summarises itself keeps short notes
 it was given and loses details read in passing (in one measured run, 5 of 5 notes against 0 of 5 details
 buried in a long log): the notebook is what is not lost. Long content - a file, an output - is read
 again when it is needed.
 
-What agents write there goes to models at every turn, so KOLONİ holds it to a few rules: the secrets
+What agents write there goes to models in every answer, so KOLONİ holds it to a few rules: the secrets
 KOLONİ knows, and the variables the project passes to its commands, are masked, and a word next to a
 character nobody sees - a zero-width space, a joiner, a braille blank - is hidden whole (`***`), so a
 secret split by one is not kept in parts (an emoji family, an emoji with a hidden variant mark such as

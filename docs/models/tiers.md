@@ -40,7 +40,7 @@ goes the next way.
 An agent KOLONİ starts runs on a model you allowed for agents; where a provider has no list, on its
 Default. Where a provider has a list, an allowed model is a row of that list with **Agents may use**
 on; the provider's **Default model** counts only where it is such a row itself. That holds for every
-agent KOLONİ starts: one the Orchestrator opens, one it goes on with in a later turn, a candidate, a
+agent KOLONİ starts: one the Orchestrator opens, one it goes on with in a later answer, a candidate, a
 recipe's helper, KOLONİ's own reviewers and testers, a discussion's new member, and a move to the
 next model after a failure. An agent gone on with runs on the model it ran on before, if that model
 is still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.

@@ -46,8 +46,8 @@ recipe**, or **Cancel**. A recipe in use is deleted all the same:
   give it another;
 - a chat that picked it runs that team by the team's default recipe from then on;
 - a project's new chats that named it run that team by its default recipe too;
-- a turn already running by it finishes by the recipe as it started;
-- a chat that ran by it still shows what ran, its steps and agents, on its turns.
+- an answer already running by it finishes by the recipe as it started;
+- a chat that ran by it still shows what ran, its steps and agents, in its answers.
 
 A ready recipe still cannot be changed (copy it), but it can be deleted. A deleted one joins the
 others in **More ready recipes** under the list - one you deleted and one you never had are the same
@@ -61,7 +61,7 @@ counted from its drawing: "Feature · 3–7 agents" - the fewest where no review
 step that runs only on a problem left out), the most where every loop goes back all its rounds. A
 team's experts or stages count as one agent there, and the helpers a step's agents open are not
 counted. The number is the recipe's alone: the Orchestrator and each team's lead come on top of it - a
-one-step recipe says "1 agent", and a turn of it opens at least two more.
+one-step recipe says "1 agent", and a run of it opens at least two more.
 
 ## The parts of a recipe
 
@@ -183,7 +183,7 @@ lines, the second `take_in` says the branch does not merge cleanly, and the Orch
 lead to bring its branch up to date first.
 
 There is no **Teams' work is ready** card, no **Fix the findings** or **Ask for changes**, and no fix
-round of KOLONİ's at a recipe's end (all gone in 0.2.0). Once every lead's recipe has ended in a turn,
+round of KOLONİ's at a recipe's end (all gone in 0.2.0). Once every lead's recipe has ended in an answer,
 the Orchestrator may open any of the chat's roles again - a Reviewer of the lead's card, a Coder for a
 finding left.
 

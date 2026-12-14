@@ -87,7 +87,7 @@ In every mode:
 - A role you name in your message opens, even one switched off.
 - A team's recipe is run by its coordinator, one team in the chat too: while it runs, the Orchestrator
   opens only the coordinator (and a role you name), and the coordinator only the roles of the current
-  step. In a chat of one team, once the recipe has ended in the turn, the Orchestrator opens the team's
+  step. In a chat of one team, once the recipe has ended in the answer, the Orchestrator opens the team's
   roles and built-in roles again as with no recipe. The three ready teams each have a default recipe; a
   team with no **Default recipe**, or set to **No recipe**, has no coordinator in a chat of its own.
 - With two or more teams, those with a recipe or with their coordinator on are run by their
@@ -96,10 +96,10 @@ In every mode:
 
 ### A team that was not opened
 
-In **Manual**, a turn that did work may open some of the teams you gave the chat and not others. The
+In **Manual**, an answer that did work may open some of the teams you gave the chat and not others. The
 Orchestrator is first told once to open the missing team or say why not. If it still does not, a line
-at the turn's end says so, just above the Orchestrator's answer: "Quality was not opened in this
-turn." (or "… were not opened in this turn." for several). A turn that opened none of them, because the
+at the answer's end says so, just above the Orchestrator's words: "Quality was not opened in this
+answer." (or "… were not opened in this answer." for several). An answer that opened none of them, because the
 Orchestrator answered itself, gets no such line.
 
 ## Asking another team for work
@@ -119,15 +119,15 @@ An agent of one team, its coordinator for example, can wait for the work of anot
 that has a coordinator: a file or an endpoint it needs. Waiting spends none of its steps, and it holds
 no place among the agents at work: its box says it is waiting.
 
-- When the other team's work in this turn has ended, the waiting agent is told how it ended, its
+- When the other team's work in this answer has ended, the waiting agent is told how it ended, its
   coordinator's report and the files it changed.
 - When a message reaches the waiting agent, the wait ends there: it is told a message came, reads it,
   and may wait again.
 - One wait lasts at most 10 minutes. After that the agent is told the other team is still at work,
   and may wait again, go on without it, or end with what is left undone.
-- An agent waits at most three times in a turn.
+- An agent waits at most three times in its work.
 - Two teams cannot wait for each other: the second is told to do its part first.
-- A team not opened in this turn has nothing to wait for.
+- A team not opened in this answer has nothing to wait for.
 - **Stop** on the waiting team ends the wait, and its work.
 
 A coordinator counts no steps, as no agent does since 0.1.14: see [What stops an agent](step-limits.md).
