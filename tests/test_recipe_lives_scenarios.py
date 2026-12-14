@@ -636,3 +636,54 @@ def test_a_helper_left_at_work_by_a_failed_lead_still_stops_with_the_chain(
         gone(client, run_id)
         card = card_of(client, run_id)
         assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
+
+
+def test_opening_a_lead_again_while_it_runs_is_refused_and_its_recipe_goes_on(
+    make_client, wait_run, project_dir
+):
+    # A row holds one run: the second answer is told the lead still works, its spawn of it is
+    # refused saying how to reach it, and the first lead's drawn Ask me card is still asked.
+    from app.agent.chat_rows_mixin import LEAD_AT_WORK
+
+    client, model, cid, run_id, gate = at_work(
+        make_client, wait_run, project_dir, lead=[], recipe=asks_me
+    )
+    model.by_agent["Lead"][:] = [opens_lead("l2"), *(text(said) for said in ("no", "a", "b"))]
+    seen = len(model.calls)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and b.py too"}, headers=ORIGIN
+    ).json()
+    snap = wait_run(client, cid, posted["run"]["id"], LONG)
+    said = LEAD_AT_WORK.format(lead=LEAD, recipe="Just build")
+    (again,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l2"]
+    assert said in again["result"], again["result"]
+    offered = json.dumps(model.tool_args[seen], ensure_ascii=False)  # (spawn_agent says so)
+    assert said in offered and f"open {LEAD} with" not in offered, offered[:2000]
+    assert [a["name"] for a in snap["agents"]].count(LEAD) == 1
+    gate.release()
+    snap = until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    assert row(snap)["run_id"] == run_id and row(snap)["status"] == "running", row(snap)
+    (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]
+    answered = client.post(
+        f"/api/questions/{asked['id']}/answer", json={"answer": asked["options"][0]}, headers=ORIGIN
+    )
+    assert answered.status_code == 200, answered.text
+    until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
+    gone(client, run_id)
+
+
+def test_once_the_first_run_is_over_the_lead_opens_again(make_client, wait_run, project_dir):
+    client, model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    gate.release()
+    until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
+    gone(client, run_id)
+    woken_one(client, cid, seconds=LONG)
+    model.by_agent["Lead"][:] = [opens_lead("l2"), text("again"), text("read")]
+    model.by_agent[LEAD][:] = [text("nothing more to build")]
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "once more"}, headers=ORIGIN
+    ).json()
+    snap = wait_run(client, cid, posted["run"]["id"], LONG)
+    (again,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l2"]
+    assert again["status"] == "succeeded" and "still runs" not in again["result"], again["result"]
+    assert row(snap)["run_id"] == posted["run"]["id"], row(snap)

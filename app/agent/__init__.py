@@ -6240,6 +6240,8 @@ class AgentRunner(
             found = self._recipe_of(session, row, team)
             if found is None or self._live_state(row, ctx.run_id):
                 continue
+            if self._held_elsewhere(session, row, team, ctx.run_id, role):  # (raises for its lead)
+                continue
             if not ctx.depth and session.get(Role, team.lead_role_id or "") is None:
                 raise ToolError(chat_rows_mixin.NO_LEAD.format(team=team.name))  # (none to run it)
             name, graph = found

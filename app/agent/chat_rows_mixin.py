@@ -42,6 +42,7 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import quoted
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -77,6 +78,13 @@ ROW_LEFT = (
 STEP_TO_LEAD = (
     "{role} is not yours to open: the {team} team's {recipe} recipe is run by its lead - open "
     "{lead} with spawn_agent, with the user's message and your brief, and it opens the steps' roles"
+)
+# A row holds one run of its recipe: while a lead that outlived an earlier answer still runs it,
+# a later answer is told so in place of `LEAD_RUNS_RECIPE`, and its opening of that lead is refused
+# (`_held_elsewhere`) - once that run's agents have ended, the row is free again.
+LEAD_AT_WORK = (
+    "{lead} still runs the {recipe} recipe for an earlier message: send it the new work with "
+    "message_agent, or stop it first (stop_agent)"
 )
 # A row whose team has no lead (none is made but with the team) is run by nobody (`_start_runs`).
 NO_LEAD = (
@@ -131,6 +139,23 @@ class ChatRowsMixin:
             return
         if (orchestrator := self._lead_for(gone)) is not None:
             self._send(gone, orchestrator, said.strip(), delivered=False, koloni=True)
+
+    def _held_elsewhere(
+        self: "AgentRunner", session, row: ConversationTeam, team: Team, run_id: str, role=None
+    ) -> str:
+        """Why a row is not this turn's to take (`LEAD_AT_WORK`): its run is an earlier turn's
+        whose agents still work (its lead outlives that answer). "" where it is free. Opening
+        that row's lead (`role`) is refused with it, as `_start_runs` asks."""
+        held = row.state or {}
+        if held.get("run_id") in (None, run_id) or self._ends_with({"agents": (), **held}, None):
+            return ""
+        lead = session.get(Role, team.lead_role_id or "")
+        why = LEAD_AT_WORK.format(
+            lead=lead.name if lead else f"{team.name}'s lead", recipe=held.get("recipe") or "its"
+        )
+        if role is not None and role.id == team.lead_role_id:
+            raise ToolError(why)
+        return why
 
     def _recipe_of(
         self: "AgentRunner", session, row: ConversationTeam, team: Team
@@ -310,7 +335,13 @@ class ChatRowsMixin:
             narrowed = True
             allowed |= recipe_run.allowed(state)
             said.append(self._where(team.name, state, _cli(ctx)))
-        if len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
+        busy = [  # (a lead at work for an earlier answer: not one to open again, `_start_runs`)
+            why
+            for row, team, lead in rows
+            if lead and leads and (why := self._held_elsewhere(session, row, team, ctx.run_id))
+        ]
+        said += busy
+        if len(rows) == 1 and leads and not busy:  # (one team: a lead runs only a recipe's row)
             found = self._recipe_of(session, rows[0][0], rows[0][1])
             said.append(
                 LEAD_RUNS_RECIPE.format(
