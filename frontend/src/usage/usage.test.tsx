@@ -191,7 +191,7 @@ test('what KOLONİ asked a model with no message is a row of its own, KOLONİ it
   expect(screen.getByText('6 agents')).toBeInTheDocument()
   // In no message: counted by its requests where the others are by their messages.
   expect(
-    screen.getByText('3 messages by you · 1 message by a trigger · 2 requests by KOLONİ itself'),
+    screen.getByText('3 answers to your messages · 1 answer a trigger started · 2 requests by KOLONİ itself'),
   ).toBeInTheDocument()
 })
 
@@ -665,7 +665,7 @@ test('"set prices" opens the folded Prices and moves there; the folded sections 
   expect(fold('Chats that spent most').querySelector('summary')).toHaveTextContent('All 2 chats, in numbers')
   expect(fold('Who started it')).not.toHaveAttribute('open')
   expect(screen.getByRole('region', { name: 'Who started it' })).toHaveTextContent(
-    '3 messages by you · 1 message by a trigger',
+    '3 answers to your messages · 1 answer a trigger started',
   )
   expect(fold('Prices').querySelector('summary')).toHaveTextContent('Prices1 model · 1 priced')
   expect(fold('Prices')).not.toHaveAttribute('open')

@@ -7,7 +7,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 *An answer on the canvas, with the chat beside it.*
 
-[![The work on a message: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded, and the Scout's follow-up tasks after the answer](../diagrams/turn.svg)](../diagrams/turn.svg)
+[![The work on a message: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded](../diagrams/turn.svg)](../diagrams/turn.svg)
 
 *The work on a message, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram is older than the way work goes now: it draws sub-agents in working copies and the Scout's follow-up tasks. Today each agent the Orchestrator opens works on a git branch of its own and its work waits on its card ([below](#what-the-chat-shows)), and the Orchestrator adds what is left to To-do with [add_task](../automation/todo.md#follow-up-tasks).)*
 

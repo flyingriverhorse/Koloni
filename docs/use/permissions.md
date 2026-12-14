@@ -1294,7 +1294,7 @@ answered KOLONİ looks again at the level, the judge's switch, the place and whe
 change in any keeps the read from going through. Each read it lets through and that was done is listed under
 [Decided for you](decisions.md) with the path, the agent and the judge's reason; it gives no leave.
 At most 20 reads an answer are let through so; after that none is read in that answer ("Full auto's judge let
-20 reads outside the project through in this turn: no more is read in it.").
+20 reads outside the project through in this answer: no more is read in it.").
 
 Still a card at every level, the judge not asked - but in a chat you watch at Full auto, since 0.1.13,
 what is marked **not read at Full auto** is not read instead (above) - for a read by KOLONİ's own tools (a
