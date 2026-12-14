@@ -87,12 +87,12 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
 
 
 # G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike): the command of a
-# stage after a pipe (k-canli-2a review: `cat -- where { $_ -notmatch '.koloni/x' }` reads it), its
+# stage after a pipe, not sh's `>|` (k-canli-2a review: `cat -- where { … }` reads it), its
 # pattern one quoted run of no space nor `;&<>$"^%` and backtick - no path, no command. shortcut:
 # `-and`, a `#` comment, `-Exclude`, `tree -I`, `ls --ignore` stay cards; cmd.exe is not read (as
 # `hidden`); widen if one is met live.
 _FILTER = re.compile(
-    r"(?i)(\|\s*(?:where(?:-object)?|\?)\s*\{\s*\$(?:_|psitem)(?:\.\w+)*\s+-[ic]?not(?:match|like)\s+)"
+    r"(?i)((?<!>)\|\s*(?:where(?:-object)?|\?)\s*\{\s*\$(?:_|psitem)(?:\.\w+)*\s+-[ic]?not(?:match|like)\s+)"
     r"'[^'\s;&<>`$\"^%]*'"
 )
 

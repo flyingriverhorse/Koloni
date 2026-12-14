@@ -3477,15 +3477,15 @@ def _passed_by(part: str) -> str:
     pattern too (G35: it reads its input, no file); another as it is."""
     words = _words(part.strip()) or [""]
     *flags, pattern = words[1:] or [""]  # (a grep by its bare name: one by a path may be another)
-    if words[0].casefold().removesuffix(".exe") in _GREPS and _V.fullmatch((flags or [""])[0]):
-        lone = flags[1:] in ([], ["-e"]) and _A_PATTERN.fullmatch(pattern)
-        return words[0] if lone else part
+    door = words[0].casefold().removesuffix(".exe") in _GREPS and _V.fullmatch((flags or [""])[0])
+    if door and flags[1:] in ([], ["-e"]) and _A_PATTERN.fullmatch(pattern):
+        return words[0]  # (else read as any search: `grep -v -r x . --exclude-dir=.koloni`)
     searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
     return _PASSED_BY.sub(" ", part) if searches else part
 
 
-# (no option - `-f.koloni/x` reads it -, no redirect, no variable, no glob: sh makes it files)
-_A_PATTERN = re.compile(r"""(?!['"]?-)(?:'[^']*'|"[^"$`]*"|[^\s'"<>$`*?\[\]{}~]+)""")
+# (no option - `-f.koloni/x`, sh's `\-f…` read it -, no redirect, variable, glob: sh makes it files)
+_A_PATTERN = re.compile(r"""(?!['"\\]*-)(?:'[^']*'|"[^"$`]*"|[^\s'"<>$`*?\[\]{}~]+)""")
 _V = re.compile(r"-[iwxFEnc]*v[iwxFEnc]*")  # (`-v`, `-iv`, `-Ev`: options that take no value)
 
 

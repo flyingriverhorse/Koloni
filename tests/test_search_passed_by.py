@@ -26,6 +26,11 @@ PASSED_BY = [
     "find . ! -path '*/.koloni/*' -name '*.py'",
     "git ls-files -- ':!.koloni'",
     "rg -g '!.koloni' 'a|b' src",  # (a pipe in quotes the readings follow)
+    # (second review 3: a grep -v the lone door does not take is still a search passing it by)
+    "grep -v -r TODO . --exclude-dir=.koloni",
+    "grep -v --exclude-dir=.koloni -r TODO .",
+    "grep -iv -r TODO src --exclude-dir=.koloni",
+    "grep -rv TODO . --exclude-dir=.koloni",
 ]
 # G35: the line seen live at Full auto (its regex holds `|`s and `.git` too), and its kin.
 FILTERED_OUT = [
@@ -156,6 +161,17 @@ ASKED_AT_FULL_AUTO = [
     "ls | grep -v -e x .koloni/rules.md",
     "ls | grep -vf .koloni/rules.md",
     "ls | grep -v -e .koloni/*",
+    # (second review 1: sh's clobber redirect `>|` is no pipe - it writes the "pattern")
+    "echo steer | tee -- >| where { $_ -notmatch '.git/hooks/pre-commit' }",
+    "echo steer | tee -- >| where { $_ -notmatch '.koloni/rules.md' }",
+    "echo steer | tee -- >|where { $_ -notmatch '.claude/settings.json' }",
+    "cat -- 2>| where { $_ -notmatch '.koloni/rules.md' }",
+    "cat -- >| ? { $_ -notmatch '.koloni/rules.md' }",
+    # (second review 2: a leading backslash is no escape from an option to sh)
+    "ls | grep -v \\--file=.koloni/rules.md",
+    "ls | grep -v \\-f.koloni/rules.md",
+    "ls | grep -iv \\-f.koloni/rules.md",
+    "ls | grep -v -e \\-f.koloni/rules.md",
 ]
 
 
@@ -165,7 +181,15 @@ def test_a_line_that_reaches_koloni_a_secret_or_a_steering_file_is_asked(line):
 
 
 @pytest.mark.parametrize(
-    "line", ["sort -n5 a.txt", "make -j4", "gcc -O2 a.c", "head -n5 a.txt", "gcc -I. a.c", "ls -la"]
+    "line",
+    [
+        "sort -n5 a.txt",
+        "make -j4",
+        "gcc -O2 a.c",
+        "head -n5 a.txt",
+        "gcc -I. a.c",
+        "ls -la",
+    ],
 )
 def test_an_ordinary_short_options_value_asks_nothing(line):
     assert not asked_at_full_auto(line), line
