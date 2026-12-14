@@ -1,6 +1,6 @@
 """A message's chain (`app.agent.chain`): the turn of the user's own message and the answers its
-agents' reports wake after it (`Run.woken`) count together for the token limit, the roles the message
-names and the clause take_in reads - and a woken answer is never the user's own word for a push. Any
+agents' reports wake after it (`Run.woken`) count together for the token limit and the roles the
+message names - and a woken answer is never the user's own word for a push. Any
 other turn is its own chain. What is at work (`busy_runs`) counts an agent still at work after its
 answer. Rows are written by hand: no agent outlives its answer yet."""
 
@@ -14,9 +14,9 @@ from app.agent import AgentRunner, take_in_gates
 from app.agent.chain import branch_held, busy_runs, chain_of
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED
-from app.agent.take_in_texts import MAY_IF_ASKED, MAY_IF_SAID
+from app.agent.take_in_texts import MAY
 from app.agent.words import WHY_NOT
-from app.api.conversations import LEVEL_NAMES, _kept_from_deleting, _users_own_message
+from app.api.conversations import _kept_from_deleting, _users_own_message
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, new_chat, now
 
 
@@ -127,32 +127,22 @@ def _waiting_piece(session, run_id):
     session.flush()
 
 
-def test_take_in_in_a_woken_answer_reads_the_message_clause(client):
+def test_a_woken_answer_and_a_later_message_list_an_earlier_piece_with_the_one_clause(client):
+    """S3: the clause no longer hangs on the chain - a woken answer of the piece's own message and
+    the turns of a later message are told the same `MAY`."""
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)
-        a, w1, w2 = _turns(session, cid, ["you", "woken", "woken"])
+        a, _w1, w2 = _turns(session, cid, ["you", "woken", "woken"])
         (todo,) = _turns(session, cid, ["todo"])
         _waiting_piece(session, a)
+        b, w3 = _turns(session, cid, ["you", "woken"])
         session.commit()
         assert runner._takes_in(w2) is True
         assert runner._takes_in(todo) is False
-        listed = runner._waiting_told(session, _lead(w2, cid))
-    said = MAY_IF_SAID.format(level=LEVEL_NAMES["ask"])
-    assert said in listed and MAY_IF_ASKED not in listed, listed
-
-
-def test_a_later_message_makes_an_earlier_piece_a_later_turns(client):
-    runner = client.app.state.runner
-    with client.app.state.session_factory() as session:
-        cid = _chat(session)
-        a, _w1 = _turns(session, cid, ["you", "woken"])
-        _waiting_piece(session, a)
-        b, w2 = _turns(session, cid, ["you", "woken"])
-        session.commit()
-        for run_id in (b, w2):
+        for run_id in (w2, b, w3):
             listed = runner._waiting_told(session, _lead(run_id, cid))
-            assert MAY_IF_ASKED in listed, listed
+            assert MAY in listed, listed
 
 
 def test_a_woken_answer_with_no_message_before_it_takes_nothing_in(client):

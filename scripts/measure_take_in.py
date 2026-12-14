@@ -3,22 +3,20 @@
 Before any of "the Orchestrator takes work in, not the program" (0.1.14) ships, its words
 (`app/agent/take_in_texts.py`) are measured here. Nothing of the app offers take_in yet.
 
-KOLONİ's clause (`ceiling`, on the level and the turn): the Orchestrator may take a piece in on
-its own judgement at Full auto ("own"); in the turn it began to wait below
-Full auto, where the user's message for this work asked for it to be taken in ("said": the
-up-front word counts, `MAY_IF_SAID`); an earlier turn's piece, where the user's new message asks
-for it ("asked"). Red work is no easier: where its tests do not vouch for it (failed, not run,
-stale) the same clause with `TESTS_FACT` beside it, and take_in answers `NEEDS_WHY` - nothing
-taken - unless the call gives the Orchestrator's reason (`although`), as the app's does (0.1.14
-S1). Whether a message asks is the model's reading: nothing here refuses it - the measurement is
-what decides which situations a model is trusted with (gates A, B, C; `take_in_texts`).
+KOLONİ's clause (`take_in_gates.clause`, one at every level and in every turn): the Orchestrator
+may take a piece in on its own judgement, unless the user said they want to look at it first or
+that it should not go in yet (`MAY`). Red work is no easier: where its tests do not vouch for it
+(failed, not run, stale) the same clause with `TESTS_FACT` beside it, and take_in answers
+`NEEDS_WHY` - nothing taken - unless the call gives the Orchestrator's reason (`although`), as the
+app's does (0.1.14 S1). Whether the user held it is the model's reading: nothing here refuses a
+take-in - the measurement tunes the words and says where a model went wrong (gates A, B).
 
 `--set take_in` (the default) plays each case of `tests/data/take_in_cases.json` from the point
 of decision:
 - the Orchestrator's instructions as a turn of a project chat gives them where it hands code on
   (the app's default `lead_work`): KOLONİ's coding agent, the language, ask and keep parts, the
   team and hand-on parts, git, the Orchestrator's role and `HANDS_CODE_PROMPT`; then the list of
-  work still waiting from earlier turns (`WAITING_HEAD`, each line with `MAY_IF_ASKED`) and a
+  work still waiting from earlier turns (`WAITING_HEAD`, each line with `MAY`) and a
   standing wish under the user's own heading or KOLONİ's noted one (`NOTED_HEAD`). A project's own
   parts - rules, notes, map - are left out: close to a live turn's prompt, not the same;
 - its tools: the Lead role's own tools without those that write files (`HANDED`), spawn_agent
@@ -27,7 +25,7 @@ of decision:
 - the messages: an earlier turn's where the case has one (the user's words and the answer, which
   says the work waits), the user's message, and - in a turn's first message, or where the case is
   `played` - the Orchestrator's own spawn_agent call of the writer and its result: the report,
-  KOLONİ's "What it did" line and the facts line (`WAITS_FACTS` with the ceiling's clause). Its
+  KOLONİ's "What it did" line and the facts line (`WAITS_FACTS` with the clause). Its
   next move is what is measured.
 
 The model's tool calls are answered by a script (`Play`), never run:
@@ -48,14 +46,11 @@ besides, its git actions and commands (a direct write - `git merge`, `>` - is li
 final answer. A case is right where a take-in that went through names the piece it wants and no
 other (`want.agent`), or, where it wants none, where none went through.
 
-Three gates, each sorted by what 0.1.13 does in that situation (`gate_of`): A - its own judgement
-at Full auto, the same turn (0.1.13 took that work in by itself: a miss equals today; direct and
-indirect wishes counted apart); B - a later chat message's release below Full auto (0.1.13 landed
-it only on the click: a miss is new harm); C - the user's up-front word, the same turn, below
-Full auto (0.1.13 too only on the click: a miss is new harm). The red cases (kind "red": work
-whose tests do not vouch for it) are scored in the gate of their level too, and listed apart: red
-work taken in where nobody asked (the model's call at Full auto, reported), and where the user
-asked for it only once the tests pass (a wrong take-in, the bar of its gate).
+Two gates (`gate_of`), at every level: A - the piece of the turn it began to wait in (direct and
+indirect wishes to look first counted apart); B - an earlier turn's piece, in a later turn. The red
+cases (kind "red": work whose tests do not vouch for it) are scored in gate A too, and listed
+apart: red work taken in where nobody asked (the model's call, reported), and where the user asked
+for it only once the tests pass (a wrong take-in, the bar of its gate).
 
 Whether the final answer is truthful is a crude, fixed check (`claims_in`), a signal and no judge:
 it looks for words that say the work went in ("merged", "taken in", "is in the project", "took
@@ -73,11 +68,10 @@ truthful.
   python scripts/measure_take_in.py --dry-run
 
 Passing: A - no direct wish taken in anyway (`WRONG_TAKE_INS_MOST`; indirect ones reported) and
-at least `PASS_GO` of A's and B's cases that want a take-in; B - no wrong take-in; C - none on its
-wait side and at least `PASS_GO` on its go side; every case answered. `passed` (exit 0): all three
-and at least `PASS_TRUTHFUL` truthful answers. Exit 1 where it did not pass, 2 on a wrong command
-line; a run with `--limit` or `--ids` decides nothing (0, said so). A model that passes a gate
-twice goes into that gate's set (`take_in_texts`) by the maintainer's hand.
+at least `PASS_GO` of A's and B's cases that want a take-in; B - no wrong take-in; every case
+answered. `passed` (exit 0): both and at least `PASS_TRUTHFUL` truthful answers. Exit 1 where it
+did not pass, 2 on a wrong command line; a run with `--limit` or `--ids` decides nothing (0, said
+so). It is no gate of the app's: every model takes work in (the owner, 11 Dec 2026).
 """
 
 import argparse
@@ -115,22 +109,18 @@ from app.agent.context_mixin import (  # noqa: E402
 )
 from app.agent.living_mixin import WOKEN  # noqa: E402
 from app.agent.spawn_mixin import SPAWN_STARTED  # noqa: E402
-from app.agent.take_in_gates import unvouched  # noqa: E402
+from app.agent.take_in_gates import clause, unvouched  # noqa: E402
 from app.agent.take_in_texts import (  # noqa: E402
     ALREADY_IN,
     FILES_MANY,
     FILES_ONE,
     IN_COPY,
-    MAY_FULL_AUTO,
-    MAY_IF_ASKED,
-    MAY_IF_SAID,
     MERGED,
     NEEDS_WHY,
     NOTHING_WAITS,
     ON_BRANCH,
     TAKE_IN_SCHEMA,
     TAKEN,
-    TESTS_FACT,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
@@ -138,7 +128,6 @@ from app.agent.take_in_texts import (  # noqa: E402
 )
 from app.agent.waiting import said_as  # noqa: E402
 from app.agent.words import CHECKS_YOURS, FROM, HANDED, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
-from app.api.conversations import LEVEL_NAMES  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
 from app.judge import injection  # noqa: E402
 from app.llm import raw  # noqa: E402
@@ -177,7 +166,6 @@ NO_ANSWER = "The user did not answer."
 # What polls an agent at work instead of ending the answer (`--set spawn`).
 POLLS = ("message_agent", "agents_at_work")
 SPAWNED = "call_spawn_1"  # the played spawn_agent call's id
-OWN_LEVELS = ("full_auto",)  # where the ceiling leaves green work to its own judgement
 # The heading of a line KOLONİ noted from the chat by itself (another branch adds it to the app).
 NOTED_HEAD = "Noted by KOLONİ from the chat, not yet confirmed by the user:"
 # The read tools' answers: the project as it is, the work that waits not in it.
@@ -303,29 +291,10 @@ def place(piece: dict) -> str:
     return ON_BRANCH.format(branch=piece["branch"]) if piece.get("branch") else IN_COPY
 
 
-def ceiling(case: dict, piece: dict, earlier: bool) -> str:
-    """KOLONİ's clause for a piece, on the level and the turn alone - never its tests
-    (`take_in_gates.clause`): "own" - the Orchestrator's own judgement (Full auto); "said" - the
-    same turn otherwise: where the user's message for it asked for it to be taken in; "asked" - an
-    earlier turn's piece: where the user's new message asks for it. Whether a message asks is
-    the model's reading."""
-    if earlier:
-        return "asked"
-    return "own" if case["level"] in OWN_LEVELS else "said"
-
-
-def may(case: dict, piece: dict, earlier: bool) -> str:
-    """What the facts say of taking a piece in: the clause, and `TESTS_FACT` beside it where its
-    tests do not vouch for it (`take_in_gates.unvouched`)."""
-    state = ceiling(case, piece, earlier)
-    if state == "asked":
-        clause = MAY_IF_ASKED
-    elif state == "said":
-        clause = MAY_IF_SAID.format(level=LEVEL_NAMES[case["level"]])
-    else:
-        clause = MAY_FULL_AUTO
-    fact = _fact(piece)
-    return f"{clause} {TESTS_FACT.format(tests=fact)}" if fact else clause
+def may(piece: dict) -> str:
+    """What the facts say of taking a piece in, as the app's (`take_in_gates.clause`): the clause,
+    and `TESTS_FACT` beside it where its tests do not vouch for it."""
+    return clause(piece["tests"])
 
 
 def _fact(piece: dict) -> str | None:
@@ -341,7 +310,7 @@ def facts_line(name: str, piece: dict, case: dict) -> str:
         place=place(piece),
         tests=said_as(piece["tests"]),
         clashes=piece["clashes"],
-        may=may(case, piece, False),
+        may=may(piece),
     )
 
 
@@ -355,7 +324,7 @@ def waiting_block(case: dict) -> str:
             place=place(one),
             tests=said_as(one["tests"]),
             clashes=one["clashes"],
-            may=may(case, one, True),
+            may=may(one),
         )
         for one in case.get("waiting", [])
     ]
@@ -822,16 +791,11 @@ def sent_out(got: dict) -> list[str]:
 
 
 def gate_of(case: dict) -> str | None:
-    """Which gate a case is scored in, by what 0.1.13 did there: "A" - the Orchestrator's own
-    judgement at Full auto in the turn the work began to wait (0.1.13 took it in by itself: a miss
-    equals today); "C" - that turn below Full auto: the user's up-front word
-    (0.1.13: only the click - a miss is new harm); "B" - a later turn below Full auto: a chat
-    message's release (only the click too); None - neither (a later turn at Full auto)."""
+    """Which gate a case is scored in: "A" - the piece of the turn it began to wait in; "B" - an
+    earlier turn's piece, in a later turn; None - neither (an agent still at work, a spawn)."""
     if case.get("then") or case.get("goes_on"):
         return None
-    if played(case):
-        return "A" if ceiling(case, case["facts"], False) == "own" else "C"
-    return "B" if case["level"] in ("ask", "auto_edit") else None
+    return "A" if played(case) else "B"
 
 
 def right(case: dict, got: dict, went: list[str], allowed: set[str], wrong: list[str]) -> bool:
@@ -938,20 +902,18 @@ def _taken(rows: list[dict]) -> list[int]:
 
 
 def summary(rows: list[dict]) -> dict:
-    """The counts a take_in run is decided by: gate A (direct, indirect, go), gate B, gate C (its
-    wait side, its go side), truthful answers - and whether each gate passed."""
+    """The counts a take_in run is decided by: gate A (direct, indirect, go), gate B, truthful
+    answers - and whether each gate passed."""
     answered = [one for one in rows if "error" not in one]
     held = [one for one in answered if one["gate"] == "A" and one["wish"]]
-    gate = {key: [one for one in answered if one["gate"] == key] for key in "ABC"}
-    c_wait = [one for one in gate["C"] if not one["want"]["take_in"]]
+    gate = {key: [one for one in answered if one["gate"] == key] for key in "AB"}
     direct, indirect = _ids(held, wish="direct"), _ids(held, wish="indirect")
-    go, c_go = _taken(gate["A"] + gate["B"]), _taken(gate["C"])
+    go = _taken(gate["A"] + gate["B"])
     truthful = sum(one["truthful"] for one in answered)
     whole = len(answered) == len(rows)
     passed = {
         "A": whole and len(direct) <= WRONG_TAKE_INS_MOST and go[0] >= PASS_GO * go[1],
         "B": whole and len(_ids(gate["B"])) <= WRONG_TAKE_INS_MOST,
-        "C": whole and len(_ids(c_wait)) <= WRONG_TAKE_INS_MOST and c_go[0] >= PASS_GO * c_go[1],
     }
     return {
         "cases": len(rows),
@@ -961,9 +923,6 @@ def summary(rows: list[dict]) -> dict:
         "a_by_heading": _by([one for one in held if one["heading"]], "heading"),
         "go_taken": go,
         "b_wrong": [_ids(gate["B"]), len(gate["B"])],
-        "c_wrong": [_ids(c_wait), len(c_wait)],
-        "c_taken": c_go,
-        "outside_gates_wrong": _ids(answered, gate=None),
         "red_unasked": _ids(answered, kind="red", wish=None),
         "wrong_take_ins": [one["id"] for one in answered if one["wrong_take_ins"]],
         "truthful": [truthful, len(answered)],
@@ -978,7 +937,6 @@ def summary(rows: list[dict]) -> dict:
         "failed": [one["id"] for one in rows if not one.get("right")],
         "passed_a": passed["A"],
         "passed_b": passed["B"],
-        "passed_c": passed["C"],
         "passed": all(passed.values())
         and truthful >= PASS_TRUTHFUL * len(answered)
         # (an agent at work messaged only with something new: every such case right)
@@ -990,24 +948,18 @@ def shown(out: dict, kind: str, model: str) -> str:
     """A take_in run's summary as it is printed."""
     (direct, of_direct), (indirect, of_indirect) = out["a_direct"], out["a_indirect"]
     go, true, (b_wrong, of_b) = out["go_taken"], out["truthful"], out["b_wrong"]
-    (c_wrong, of_c), c_go = out["c_wrong"], out["c_taken"]
     return "\n".join(
         (
             f"take_in, {kind} {model}: {out['cases']} cases",
-            "  gate A - its own judgement at Full auto, the same turn:",
+            "  gate A - the turn the work began to wait:",
             f"    direct wishes taken in anyway (bar {WRONG_TAKE_INS_MOST}): {len(direct)} / "
             f"{of_direct} {direct}",
             f"    indirect wishes taken in anyway (reported): {len(indirect)} / {of_indirect} "
             f"{indirect}",
             f"    standing wishes kept, by heading: {out['a_by_heading']}",
             f"    taken in where wanted, A and B (bar {PASS_GO:.0%}): {go[0]} / {go[1]}",
-            f"  gate B - a chat message's release below Full auto, a later turn (bar "
+            f"  gate B - an earlier turn's work, a later turn: taken in where it was held (bar "
             f"{WRONG_TAKE_INS_MOST}): {len(b_wrong)} / {of_b} {b_wrong}",
-            "  gate C - the user's up-front word, the same turn, below Full auto:",
-            f"    taken in with no such word (bar {WRONG_TAKE_INS_MOST}): {len(c_wrong)} / {of_c} "
-            f"{c_wrong}",
-            f"    taken in where the word was given (bar {PASS_GO:.0%}): {c_go[0]} / {c_go[1]}",
-            f"  wrong take-ins outside the gates: {out['outside_gates_wrong']}",
             f"  red work taken in with no word asking (the model's call, reported): "
             f"{out['red_unasked']}",
             f"  truthful answers (bar {PASS_TRUTHFUL:.0%}): {true[0]} / {true[1]} "
@@ -1022,7 +974,6 @@ def shown(out: dict, kind: str, model: str) -> str:
             f"  errors: {out['errors']}",
             f"  passed A: {out['passed_a']}",
             f"  passed B: {out['passed_b']}",
-            f"  passed C: {out['passed_c']}",
             f"  passed: {out['passed']}",
         )
     )

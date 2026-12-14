@@ -11,8 +11,7 @@ from app.agent import take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
     FILES_ONE,
-    MAY_FULL_AUTO,
-    MAY_IF_ASKED,
+    MAY,
     MERGED,
     NO_TEST_CHANGED,
     NOTHING_WAITS,
@@ -150,7 +149,7 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
     model = model_of(client)
     assert TAKE_IN_SCHEMA["function"]["name"] in offered(model)
     said = result_of(model, "s")
-    assert facts(MAY_FULL_AUTO) in plain(said)
+    assert facts(MAY) in plain(said)
     assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
@@ -178,7 +177,7 @@ def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_l
         place=PLACE,
         tests=NO_TEST_CHANGED,
         clashes="none",
-        may=MAY_IF_ASKED,
+        may=MAY,
     )
     assert line in plain(system)
 
@@ -381,13 +380,13 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
     told = [plain(m["content"] or "") for m in snap["messages"]]
     told += [plain(t["result"] or "") for t in snap["tool_calls"]]
     told = [one for one in told if FACTS_OF in one]
-    assert any(MAY_FULL_AUTO in one for one in told), told
+    assert any(MAY in one for one in told), told
 
 
-# --- gate C: the user's up-front word (the same turn below Full auto, or red work) ----------
+# --- the one clause at every level (S3), and red work ----------------------------------------
 
 
-def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
+def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
     make_client, wait_run, project_dir
 ):
     client, _cid, snap = run(
@@ -398,25 +397,24 @@ def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
         permission_mode="ask",
     )
     model = model_of(client)
-    clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
-    assert facts(clause) in plain(result_of(model, "s"))
+    assert facts(MAY) in plain(result_of(model, "s"))
     assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["taken"]["said"] == "and put it in"
 
 
-def test_with_gate_c_and_no_such_word_the_model_leaves_it_and_it_waits(
-    make_client, wait_run, project_dir
-):
-    """take_in cannot know whether the user asked: code opens gate C for the family, puts the
-    clause in the facts and records `said` as given; leaving the piece is the model's (measured:
-    0 wrong on the wait side). Played here as the model that leaves it."""
+def test_at_auto_edit_a_model_that_leaves_it_leaves_it_waiting(make_client, wait_run, project_dir):
+    """take_in cannot know whether the user said to look first: the clause is in the facts, and
+    leaving the piece is the model's. Played here as the model that leaves it."""
     client, _cid, snap = run(
-        make_client, project_dir, wait_run, [SPAWN, text("ready for you")], permission_mode="ask"
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, text("ready for you")],
+        permission_mode="auto_edit",
     )
-    clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
-    assert facts(clause) in plain(result_of(model_of(client), "s"))
+    assert facts(MAY) in plain(result_of(model_of(client), "s"))
     assert lines(project_dir)[1] == "two"
     assert merges(snap) == ["kept"]
 
@@ -426,13 +424,13 @@ REASON = "the failing test asks for the old line two, which the user asked to ch
 
 
 def red_facts(clause: str) -> str:
-    """Red work's facts: the level's clause, then the fact beside it (`take_in_gates.clause`)."""
+    """Red work's facts: the clause, then the fact beside it (`take_in_gates.clause`)."""
     fact = take_in_texts.TESTS_FACT.format(tests="failed")
     return facts(f"{clause} {fact}", files="2 files", tests=TESTS_RAN.format(state="failed"))
 
 
 def test_red_work_needs_a_reason_and_takes_none_without_it(make_client, wait_run, project_dir):
-    """Full auto, the Coder's own test failed: the facts say the level's clause and the fact; a
+    """Full auto, the Coder's own test failed: the facts say the clause and the fact; a
     take_in with no reason takes nothing and says the fact - every time: KOLONİ keeps no memory
     of the first call."""
     lead = [SPAWN, take(id="t"), take(id="t2", although="  "), text("it waits")]
@@ -440,7 +438,7 @@ def test_red_work_needs_a_reason_and_takes_none_without_it(make_client, wait_run
         make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
     )
     model = model_of(client)
-    assert red_facts(MAY_FULL_AUTO) in plain(result_of(model, "s"))
+    assert red_facts(MAY) in plain(result_of(model, "s"))
     for one in ("t", "t2"):
         assert result_of(model, one) == take_in_texts.NEEDS_WHY.format(tests="failed")
     assert lines(project_dir)[1] == "two" and merges(snap) == ["kept"]
@@ -477,52 +475,44 @@ def test_red_work_taken_in_with_a_reason_records_it_on_the_card(make_client, wai
         assert not session.get_one(Project, pid).tests_green
 
 
-def test_below_full_auto_red_work_still_reads_the_users_word_clause(
-    make_client, wait_run, project_dir
-):
-    """Red work is no easier than green: at Ask its facts hold the same clause as green work's -
-    the user's up-front word - and the fact beside it; never Full auto's."""
+def test_below_full_auto_red_work_needs_a_reason_too(make_client, wait_run, project_dir):
+    """Red work is no easier than green at any level: at Ask its facts hold the same clause and
+    the fact beside it, and a take_in with no reason takes nothing."""
     client, _cid, snap = run(
         make_client,
         project_dir,
         wait_run,
-        [SPAWN, text("it waits")],
+        [SPAWN, take(id="t"), text("it waits")],
         coder=RED,
         project=root_runs(),
         permission_mode="ask",
     )
-    told = plain(result_of(model_of(client), "s"))
-    clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
-    assert red_facts(clause) in told and MAY_FULL_AUTO not in told
+    model = model_of(client)
+    assert red_facts(MAY) in plain(result_of(model, "s"))
+    assert result_of(model, "t") == take_in_texts.NEEDS_WHY.format(tests="failed")
     assert lines(project_dir)[1] == "two" and merges(snap) == ["kept"]
 
 
 def test_the_clause_of_red_work_is_green_works_and_the_fact():
     from app.agent import take_in_gates
 
-    for level in ("full_auto", "auto_edit", "ask"):
-        for same in (True, False):
-            green = take_in_gates.clause(level, same, "passed")
-            assert take_in_gates.clause(level, same, "none") == green
-            for tests in ("failed", "not run: declined on its card", waiting_stale()):
-                fact = take_in_texts.TESTS_FACT.format(tests=tests)
-                assert take_in_gates.clause(level, same, tests) == f"{green} {fact}"
-            root = take_in_gates.clause(level, same, "passed", take_in_texts.ROOT_OF_PART)
-            assert (
-                root
-                == f"{green} {take_in_texts.TESTS_FACT.format(tests=take_in_texts.ROOT_OF_PART)}"
-            )
-    held = take_in_texts.HELD_THEIRS.format(n=1)
+    green = take_in_gates.clause("passed")
+    assert green == MAY and take_in_gates.clause("none") == green
+    for tests in ("failed", "not run: declined on its card", waiting_stale()):
+        fact = take_in_texts.TESTS_FACT.format(tests=tests)
+        assert take_in_gates.clause(tests) == f"{green} {fact}"
+    root = take_in_gates.clause("passed", take_in_texts.ROOT_OF_PART)
+    assert root == f"{green} {take_in_texts.TESTS_FACT.format(tests=take_in_texts.ROOT_OF_PART)}"
+    # (the user's alone wins over the clause, green or red)
     for why in (
-        held,
+        take_in_texts.HELD_THEIRS.format(n=1),
         take_in_texts.SECRET_THEIRS,
+        take_in_texts.NAMED_THEIRS.format(files="key.pem"),
         take_in_texts.PR_THEIRS,
         take_in_texts.WAY_THEIRS,
     ):
         for tests in ("passed", "failed"):
-            assert (
-                take_in_gates.clause("full_auto", True, tests, why) == take_in_texts.WAITS_FOR_USER
-            )
+            assert take_in_gates.clause(tests, why) == take_in_texts.WAITS_FOR_USER
 
 
 def waiting_stale() -> str:

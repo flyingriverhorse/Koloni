@@ -15,7 +15,7 @@ import pytest
 from app.agent import take_in_gates, waiting
 from app.agent.take_in_texts import (
     ALREADY_IN,
-    MAY_IF_ASKED,
+    MAY,
     NEEDS_WHY,
     NOTHING_WAITS,
     ROOT_OF_PART,
@@ -354,10 +354,7 @@ def test_tests_that_did_not_vouch_for_the_work_are_said_so_and_want_a_reason():
     assert said[2] == "not run: it was cut short before it ended"
     for tests in said:
         assert take_in_gates.unvouched(tests, None) == tests
-        for level in ("full_auto", "auto_edit", "ask"):
-            for same in (True, False):
-                clause = take_in_gates.clause(level, same, tests)
-                assert clause.endswith(TESTS_FACT.format(tests=tests))
+        assert take_in_gates.clause(tests).endswith(TESTS_FACT.format(tests=tests))
     assert (
         waiting.tests_of({"command": "", "state": "not_run", "note": "none of its own"}) == "none"
     )
@@ -370,9 +367,9 @@ def test_red_work_of_an_earlier_turn_says_its_tests_failed_and_its_row_so(
     client, cid, _snap = run(
         make_client, project_dir, wait_run, [SPAWN, text("red")], coder=coder, project=root_runs()
     )
-    red = f"{MAY_IF_ASKED} {TESTS_FACT.format(tests='failed')}"
-    assert take_in_gates.clause("full_auto", False, "failed") == red
-    assert take_in_gates.clause("ask", False, "passed") == MAY_IF_ASKED
+    red = f"{MAY} {TESTS_FACT.format(tests='failed')}"
+    assert take_in_gates.clause("failed") == red
+    assert take_in_gates.clause("passed") == MAY
     model = model_of(client)
     words = "the user said to put it in even so"
     model.by_agent["Lead"] += [take(id="t2"), take(id="t3", although=words), text("in")]

@@ -486,9 +486,8 @@ get a card, at any level. You decide once, when their work comes back:
   its changed tests: they passed" or "failed"; "it changed no file named like a test"; "KOLONİ did not run its
   changed tests (…: no test command of its part - not run)"; "KOLONİ ran its changed test files
   and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
-  card's own Take in: at Full auto on its own judgement; below it where your message asked for
-  it ("…and put it in"); in a later turn where you say so ("ok, take it"). Say "I'll look first"
-  and it waits. Not taken in, it waits on its card, and each later turn's Orchestrator is told it
+  card's own Take in when it judges the work ready - at every level, in that turn or a later one.
+  Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and each later turn's Orchestrator is told it
   still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
   done.
 - **A test that failed is a fact, not a lock** (0.1.14). Where the work's own tests failed, did not
