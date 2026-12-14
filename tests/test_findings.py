@@ -385,28 +385,19 @@ def test_a_closing_findings_line_leaves_the_section_counted():
     assert _findings("## Findings\nNone.\n\nFindings: see above, nothing.", []) == []
 
 
-def look(
-    report,
-):  # (as `ReviewMixin._look` reads a look's report: no verdict, a blocking row holds)
-    from app.agent.review_mixin import FIXER, _held_in_words, verdict_of
-    from app.agent.summary import _blocking
-
-    verdict, found = verdict_of(report), _findings(report, [FIXER])
-    verdict = verdict or ("HOLD" if _blocking(found) else None)
-    return verdict, _held_in_words(report, found) if verdict == "HOLD" else found
+def look(report):
+    """A report's findings, as a recipe's look reads them for the Orchestrator (0.2.0: the end check's
+    own verdict reading went with it)."""
+    return None, _findings(report, ["Orchestrator"])
 
 
 def test_a_closing_findings_line_never_loses_a_blocking_finding():
     # (a MERGE whose section marks one blocking: counted, and that finding holds the work)
-    verdict, found = look(SECTION.format(verdict="MERGE", mark="blocking", closing="1 blocking"))
-    assert verdict == "MERGE" and [f["blocking"] for f in found] == [True, False]
+    _said, found = look(SECTION.format(verdict="MERGE", mark="blocking", closing="1 blocking"))
+    assert [f["blocking"] for f in found] == [True, False]
     # (a HOLD: its own blocking row - never the whole report's text as one finding)
-    verdict, found = look(SECTION.format(verdict="HOLD", mark="blocking", closing="1 blocking"))
-    assert (
-        verdict == "HOLD"
-        and len(found) == 2
-        and found[0]["what"].startswith("tests/test_shellrun.py:32-37")
-    )
+    _said, found = look(SECTION.format(verdict="HOLD", mark="blocking", closing="1 blocking"))
+    assert len(found) == 2 and found[0]["what"].startswith("tests/test_shellrun.py:32-37")
 
 
 ROW_B = "- a.py:3: divides by zero on empty input | kind: bug | role: Orchestrator | blocking"
@@ -459,8 +450,8 @@ ROW_S = "- a.py:9: naming | kind: code | role: Orchestrator | suggestion"
 def test_every_findings_section_is_read_and_a_summary_line_takes_no_row(report, verdict, blocking):
     # (T, second round: the review found the first round's reader lost these - a "## Findings"
     # heading outweighed the "Findings:" line under it that held the rows, or said "none")
-    said, found = look(report)
-    assert (said, [f["blocking"] for f in found]) == (verdict, blocking)
+    _said, found = look(report)
+    assert [f["blocking"] for f in found] == blocking, verdict  # (the verdict: the report's own)
 
 
 @pytest.mark.parametrize(
@@ -540,7 +531,7 @@ def test_what_still_ends_a_section_or_is_not_read():
 def test_the_live_report_with_a_closing_line_keeps_its_rows():
     # (Claude Code · haiku: its section, then "Findings: see the suggestions above; …")
     said, found = look(SECTION.format(verdict="MERGE", mark="suggestion", closing="none blocking"))
-    assert said == "MERGE" and [f["blocking"] for f in found] == [False, False]
+    assert [f["blocking"] for f in found] == [False, False], said
 
 
 R1 = "- a.py:3: divides by zero | kind: bug | role: Coder | blocking"
