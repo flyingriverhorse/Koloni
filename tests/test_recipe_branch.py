@@ -8,6 +8,9 @@ import pytest
 
 from app.agent import take_in_gates
 from app.db.models import Agent, ConversationTeam, Merge, Project
+from tests.test_candidates_evidence import (
+    _this_python_first,  # noqa: F401  (autouse: KOLONİ runs `python -m pytest` through the shell)
+)
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
