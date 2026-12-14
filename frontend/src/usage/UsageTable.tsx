@@ -74,7 +74,7 @@ export function UsageTable({
         <thead>
           <tr>
             {head('name', first)}
-            {head('runs', 'Messages')}
+            {head('runs', 'Answers')}
             {head('agents', 'Agents')}
             {head('input_tokens', 'Tokens sent')}
             {head('output_tokens', 'Tokens written')}

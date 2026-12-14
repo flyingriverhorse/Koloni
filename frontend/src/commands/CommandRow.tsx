@@ -132,7 +132,7 @@ function CommandOutput({ command }: { command: Command }) {
 
 /** What a command's Stop does, by what it is (`StopCommand`). */
 const STOP_TITLE = {
-  cli: 'Ends the turn of the CLI that runs it',
+  cli: 'Ends the CLI’s current answer',
   server: 'Stops the server, with everything it started',
   command: 'Stops this command, with everything it started; its agent goes on',
 }

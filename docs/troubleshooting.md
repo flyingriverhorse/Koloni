@@ -259,7 +259,7 @@ requests and tools you allow. See [Data and privacy](security/privacy.md).
 No. A command gets no input: what it reads from its input ends at once, so most that ask for some stop there.
 One that waits all the same - for a window it opened, or the network - has no time limit since 0.1.11 unless you
 set one: it runs until you press **Stop** on its row (or on the turn); an agent that works on after its
-answer is stopped at **An unattended turn runs at most (hours)** where you set it, and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
+answer is stopped at **A background agent runs at most (hours)** where you set it, and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
 ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Why can an agent still read `.env` at Full auto?**

@@ -51,7 +51,9 @@ export function moment(iso: string): string {
 export function saidWhere(said: SaidInTurn): string {
   const who = said.kind === 'task' ? 'a To-do task closed by you' : titleOf(said.who)
   const when = said.at ? moment(said.at) : 'a day not on record'
-  return [who, said.conversation_title, when, said.trigger ? 'in a trigger’s turn' : ''].filter(Boolean).join(' · ')
+  return [who, said.conversation_title, when, said.trigger ? 'in an answer a trigger started' : '']
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function day(iso: string): string {

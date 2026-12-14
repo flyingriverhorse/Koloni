@@ -92,7 +92,7 @@ test('the line reads what the turn cost, and opens At work in this turn with Sto
   })
   expect(asked).toHaveBeenCalledWith('/api/runs/r/spent', expect.anything())
   await userEvent.click(line)
-  const panel = screen.getByRole('region', { name: 'At work in this turn' })
+  const panel = screen.getByRole('region', { name: 'At work on this message' })
   expect(panel).toHaveTextContent(/Coder · working · since \d\d:\d\d/)
   expect(panel).toHaveTextContent(/Scout · waiting for a slot · since/)
   expect(within(panel).getByText('Plan (its own words)')).toBeVisible()
@@ -137,7 +137,7 @@ test('explain_wait: what each agent waits for, from the records alone - null whe
   expect(waitsFor(one(), blocked)).toBe('Tester, which holds “b.py”')
   const queued = { ...child('q', 'queued'), queued_on: { provider: 'Local', at_work: 1, most: 1 } }
   expect(waitsFor(one(), queued)).toBe('a place at Local (1 of 1 at work there)')
-  expect(waitsFor(one(), child('q2', 'queued'))).toBe('a place among the turn’s agents at work')
+  expect(waitsFor(one(), child('q2', 'queued'))).toBe('a place among the agents at work')
   const helper = { ...child('helper'), parent_agent_id: 'coder' }
   expect(waitsFor(one({ agents: [agent('r', 'running'), coder, helper] }), coder)).toBe(
     'its own agents at work: Helper',
@@ -154,7 +154,7 @@ test('At work in this turn says what an agent waits for, where its records say i
   useApp.setState({ conv })
   render(<AtWorkLine conv={conv} />)
   await userEvent.click(screen.getByRole('button', { name: /^3 agents at work/ }))
-  const panel = screen.getByRole('region', { name: 'At work in this turn' })
+  const panel = screen.getByRole('region', { name: 'At work on this message' })
   expect(panel).toHaveTextContent(/Coder · working · since \d\d:\d\d · waits for its command “pytest -q”, running/)
   expect(panel).toHaveTextContent(/Scout · waiting for a slot · since \d\d:\d\d · waits for a place among/)
 })

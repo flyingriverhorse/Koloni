@@ -87,7 +87,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
         <div className="kicker">Everything is held{since && ` since ${since}`}</div>
         <section aria-label="Stopped">
           <div className="kicker">Stopped</div>
-          {hold.stopping > 0 && <p className="muted">{many(hold.stopping, 'turn')} still stopping…</p>}
+          {hold.stopping > 0 && <p className="muted">{many(hold.stopping, 'answer')} still stopping…</p>}
           {chats.size === 0 ? (
             hold.stopping === 0 && <p className="muted">Nothing was running.</p>
           ) : (
@@ -105,7 +105,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
                     {chat.title}
                   </button>
                   {told.get(cid) && <span className="muted"> · {told.get(cid)}</span>}
-                  {chat.turns > 1 && <span className="muted"> · {chat.turns} turns</span>}
+                  {chat.turns > 1 && <span className="muted"> · {chat.turns} answers</span>}
                 </li>
               ))}
             </ul>
@@ -141,8 +141,8 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
       <div className="kicker">Stop everything?</div>
       <p>
         {hold.running === 0
-          ? 'No turn is running now.'
-          : `${many(hold.running, 'turn')} running in your chats will stop.`}{' '}
+          ? 'Nothing is running now.'
+          : `${many(hold.running, 'answer')} running in your chats will stop.`}{' '}
         {HELD_NOW}
       </p>
       <p className="muted">{OWN} Previews left serving keep running.</p>
@@ -170,7 +170,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
         title={
           hold.held
             ? 'Held: what was stopped and what is held, and Resume'
-            : 'Stop every turn in every chat, and hold what starts by itself'
+            : 'Stop every answer and agent in every chat, and hold what starts by itself'
         }
         onClick={() => (open ? close() : setOpen(true))}
       >

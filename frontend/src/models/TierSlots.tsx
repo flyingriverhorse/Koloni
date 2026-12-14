@@ -71,8 +71,8 @@ export function TierSlots({ tiers, down, onSave, onRefused }: Props) {
                 be picked; a model agents may not use is passed over. A sub-agent runs on the first provider that offers
                 its role’s tier, in this order - the chat’s own provider is not preferred, and is used only where no
                 model has the tier; one whose provider fails before its first word (queued too long, down) is moved once
-                to the tier’s next - a card you approve unless the chat’s spawn approval is “never”, and only while you
-                watch the turn.
+                to the tier’s next - a card you approve unless the chat’s spawn approval is “never”, and only in an
+                answer to your own message.
               </Hint>
             )}
           </h3>

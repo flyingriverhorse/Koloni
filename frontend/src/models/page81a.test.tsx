@@ -598,7 +598,7 @@ test('a model’s row unfolds to every fact known of it, each with where it came
   expect(known).toHaveTextContent('Thinking levelsLow, Medium, Highfrom the server')
   expect(known).toHaveTextContent('Price in / out (1M)3 / 15 USD, cache read 0.3set by you')
   expect(known).toHaveTextContent('Known tier–')
-  expect(known).toHaveTextContent('Used in 30 days2 messages, 1,500 tokens')
+  expect(known).toHaveTextContent('Used in 30 days2 answers, 1,500 tokens')
   expect(within(table).getByLabelText('Note of big')).toHaveValue('mine')
 })
 

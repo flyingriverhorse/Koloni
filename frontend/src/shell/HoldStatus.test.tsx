@@ -55,7 +55,7 @@ test('Stop everything asks first, saying what runs and what will be held - and C
   await userEvent.click(await screen.findByRole('button', { name: 'Stop everything' }))
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
   expect(ask).toHaveTextContent(
-    '3 turns running in your chats will stop. What starts by itself is held until you resume.',
+    '3 answers running in your chats will stop. What starts by itself is held until you resume.',
   )
   expect(ask).toHaveTextContent('Your own messages still run')
   await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }))
@@ -76,7 +76,7 @@ test('once confirmed it lists what stopped and what is held; the bar says Held, 
     within(stopped)
       .getAllByRole('listitem')
       .map(li => li.textContent),
-  ).toEqual(['Fix the tests · 2 turns', 'Nightly look'])
+  ).toEqual(['Fix the tests · 2 answers', 'Nightly look'])
   expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent('A report that would wake an answer')
   expect(list).toHaveTextContent('Your own messages still run')
   // R147: Resume does not start again what it stopped
@@ -189,7 +189,7 @@ test('a turn slow to stop is said to be stopping, not left out; the button says 
   const stopped = within(await screen.findByRole('dialog', { name: 'Everything is held' })).getByRole('region', {
     name: 'Stopped',
   })
-  expect(stopped).toHaveTextContent('2 turns still stopping…')
+  expect(stopped).toHaveTextContent('2 answers still stopping…')
   expect(stopped).not.toHaveTextContent('Nothing was running.')
 })
 
@@ -220,10 +220,10 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   render(<HoldStatus every={60_000} onOpen={() => {}} />)
   const stop = await screen.findByRole('button', { name: 'Stop everything' })
   expect(stop).toHaveAttribute('class', 'btn')
-  expect(stop).toHaveAttribute('title', 'Stop every turn in every chat, and hold what starts by itself')
+  expect(stop).toHaveAttribute('title', 'Stop every answer and agent in every chat, and hold what starts by itself')
   await userEvent.click(stop)
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
-  expect(ask).toHaveTextContent('No turn is running now. What starts by itself is held until you resume.')
+  expect(ask).toHaveTextContent('Nothing is running now. What starts by itself is held until you resume.')
   await userEvent.click(within(ask).getByRole('button', { name: 'Stop everything' }))
   expect(await within(ask).findByRole('alert')).toHaveTextContent(/^the server is busy$/)
 })

@@ -458,7 +458,7 @@ opened, or the network), or never ends, for being slow or silent - a command at 
   its agent goes on - or **Stop** on the turn, which ends the whole turn. No card asks whether the model is
   slow while a command of the Orchestrator's runs, and a sub-agent whose command runs is not taken for idle.
 - **An agent that works on after its answer**: **Stuck after this many minutes with no progress** does not
-  stop it while a command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits
+  stop it while a command runs; **A background agent runs at most (hours)** (8 by default, in Settings › Limits
   and money › More limits) does. With that emptied, nothing but your Stop ends it.
 - **A sub-agent** whose command hangs is not stopped as idle; the limits above apply to one that works on
   after its answer.

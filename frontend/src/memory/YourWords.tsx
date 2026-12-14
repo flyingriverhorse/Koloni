@@ -9,7 +9,7 @@ import type { Scope } from './memoryText'
 import { Suggestion } from './records'
 
 const TOLD_MORE =
-  'Your preferences are yours in every project: every agent is told them as your instructions, before the project’s rules - language, tone, commit rules, whatever holds wherever you work. This project’s rules are like an AGENTS.md or CLAUDE.md file: every agent working in this project is given them each turn. Only you write either. At Full auto, Full auto’s judge reads them too when it looks at a command.'
+  'Your preferences are yours in every project: every agent is told them as your instructions, before the project’s rules - language, tone, commit rules, whatever holds wherever you work. This project’s rules are like an AGENTS.md or CLAUDE.md file: every agent working in this project is given them each time it starts. Only you write either. At Full auto, Full auto’s judge reads them too when it looks at a command.'
 
 /** One of your texts, on paper: apart from what agents wrote. */
 function Paper({ title, why, children }: { title: string; why?: string; children: ReactNode }) {

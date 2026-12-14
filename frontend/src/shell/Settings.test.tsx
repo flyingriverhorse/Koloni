@@ -318,7 +318,7 @@ test('Limits and money › More limits: when work nobody watches is stuck, and i
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
   render(<Settings {...base} project={null} picked={LIMITS} />)
   const stuck = await screen.findByLabelText('Stuck after this many minutes with no progress')
-  const ceiling = screen.getByLabelText('An unattended turn runs at most (hours)')
+  const ceiling = screen.getByLabelText('A background agent runs at most (hours)')
   await vi.waitFor(() => expect(stuck).toHaveValue('30'))
   expect(ceiling).toHaveValue('8')
   await openMore()
@@ -448,7 +448,7 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
     'Candidates at most',
     'Evolve rounds',
     'Stuck after this many minutes with no progress',
-    'An unattended turn runs at most (hours)',
+    'A background agent runs at most (hours)',
   ])
     expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBe(more)
   expect(screen.getByLabelText('Monthly budget')).toBeVisible()
@@ -558,7 +558,7 @@ test('what The app’s Agents had (0.1.11) is in the section it belongs to, the 
     [
       'Limits and money',
       [],
-      ['Stuck after this many minutes with no progress', 'An unattended turn runs at most (hours)'],
+      ['Stuck after this many minutes with no progress', 'A background agent runs at most (hours)'],
     ],
     ['Memory and web', [], ['Knowledge reads at most (files)', 'Knowledge reads at most (MB)']],
   ]

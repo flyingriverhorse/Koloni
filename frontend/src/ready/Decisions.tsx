@@ -272,11 +272,11 @@ function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
   const allowable = row.allow_ids ?? []
   const say = (allow: string[], leave: string[]) =>
     void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow, leave })).then(fine =>
-      onDone(fine && allow.length ? 'A new turn of its chat started' : undefined),
+      onDone(fine && allow.length ? 'Its chat started a new answer' : undefined),
     )
   return (
     <div className="decision-lines">
-      <ul aria-label="Not done this turn">
+      <ul aria-label="Not done">
         {(row.lines ?? []).map(line => (
           <NotDoneLine key={line.id} line={line} busy={busy} say={say} />
         ))}
@@ -401,10 +401,10 @@ function Changes({ row, busy, act }: { row: Decision; busy: boolean; act: Act })
   const again = row.undo === 'change_and_redo'
   const sent = row.kind === 'task' ? undefined : 'Sent to the agent that asked, while it works'
   const [word, what, said] = again
-    ? (['Change and redo', redo, 'A new turn of its chat started'] as const)
+    ? (['Change and redo', redo, 'Its chat started a new answer'] as const)
     : (['Change', change, sent] as const)
   // (what it costs: on the row, and on its buttons)
-  const costs = 'starts a new turn'
+  const costs = 'starts a new answer'
   return (
     <>
       {choicesOf(row).map(choice => (

@@ -82,7 +82,7 @@ test('a message sent while the agent waits is queued, and rejecting lets it run'
   await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
 
   await page.getByLabel('Message', { exact: true }).fill('hello there')
-  await page.getByRole('button', { name: 'After this turn' }).click()
+  await page.getByRole('button', { name: 'After this answer' }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(chat.getByText('Queued', { exact: true })).toBeVisible()
 

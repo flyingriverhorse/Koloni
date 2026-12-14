@@ -200,7 +200,7 @@ test('"Check now" never reads Claude Code afresh: that runs a turn, which only i
     ['k', false],
   ])
   // ...and its row says why, in sight: no Read now on Usage is deliberate
-  const why = 'Check now does not read it: that takes a Claude Code turn. Read now on its Models card does.'
+  const why = 'Check now does not read it: that takes a Claude Code request. Read now on its Models card does.'
   expect(await screen.findByRole('row', { name: /^Claude Code/ })).toHaveTextContent(why)
   expect(screen.getByRole('row', { name: /^Codex/ })).not.toHaveTextContent(why)
 })

@@ -98,8 +98,9 @@ export function ProjectNotes({ text, onSave }: { text?: string | null; onSave: (
   return (
     <>
       <p className="muted memory-hint">
-        Project notes: what is worth knowing about this project, a line each. The Orchestrator is given them every turn,
-        as notes: not as your instructions, and never in the folder’s rules.md. They hold 4 000 characters at most.
+        Project notes: what is worth knowing about this project, a line each. The Orchestrator is given them each time
+        it answers, as notes: not as your instructions, and never in the folder’s rules.md. They hold 4 000 characters
+        at most.
       </p>
       {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
       <RulesBox key={text ?? ''} rules={text ?? null} what="notes" onSave={onSave} />

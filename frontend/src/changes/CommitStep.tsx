@@ -162,7 +162,7 @@ export function CommitStep({ merge, name, onCommit }: Props) {
       </div>
       {offer.asks && (
         <div className="alert" role="alert">
-          An agent changed this repository's commit hooks or git settings in this turn: commit with them, or without
+          An agent changed this repository's commit hooks or git settings while it worked: commit with them, or without
           them?
           {offer.asks.includes('config') && (
             <>

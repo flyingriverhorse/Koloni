@@ -75,7 +75,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(plan).toHaveValue('PLAN: 1. Read hello.py. 2. Say what it prints.')
     await plan.fill('PLAN: 1. Read hello.py. 2. Say it in one line.')
     await card.getByRole('button', { name: 'Approve edited plan' }).click()
-    await expect(chat.getByText('Plan approved: its work starts as a new turn.')).toBeVisible()
+    await expect(chat.getByText('Plan approved: its work starts as a new answer.')).toBeVisible()
     await expect(
       chat.getByText(/The approved plan:\s*PLAN: 1\. Read hello\.py\. 2\. Say it in one line\./),
     ).toBeVisible()

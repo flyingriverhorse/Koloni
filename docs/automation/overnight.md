@@ -58,7 +58,7 @@ was refused. What it notes is under [Decided for you](../use/decisions.md).
 - For each agent that works on after the answer, two settings under
   [Limits and money](../settings.md#limits-and-money): **Stuck after this many minutes with no
   progress** - it is told, then stopped, its work kept, once nothing of its work has moved for that
-  long - and **An unattended turn runs at most (hours)** - it is stopped after those hours however it
+  long - and **A background agent runs at most (hours)** - it is stopped after those hours however it
   goes, its work kept. An agent on a CLI has no idle clock of its own: the hours are its only clock.
   Neither stops an agent while a card of it waits for you. Empty hours: no ceiling.
   Neither reaches an answer a report wakes nor an agent that answer waits for: those end as any

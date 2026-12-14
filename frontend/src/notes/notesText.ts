@@ -87,7 +87,7 @@ export function readersOf(state: ConvState, post: BoardPost): { read: Agent[]; u
 export function readLine(state: ConvState, post: BoardPost): string {
   const run = state.runs.find(r => r.id === post.run_id)
   if (post.koloni && run?.ended_at && Date.parse(post.created_at) >= Date.parse(run.ended_at))
-    return 'written as this work ended, for the next turn'
+    return 'written as this work ended, for the next answer'
   const { read, unread } = readersOf(state, post)
   if (read.length + unread.length === 0)
     return post.team && !post.everyone ? `for ${post.team} only · handed to nobody yet` : 'no other agent at this work'

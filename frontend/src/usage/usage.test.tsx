@@ -139,7 +139,7 @@ test('three tables say what was reported: what is not known is "–", never a ze
   const talks = within(screen.getByRole('table', { name: 'Usage by conversation' }))
   expect(talks.getAllByRole('columnheader').map(h => h.textContent)).toEqual([
     'Conversation',
-    'Messages',
+    'Answers',
     'Agents',
     'Tokens sent',
     'Tokens written',
@@ -223,7 +223,7 @@ test('a model’s row counts KOLONİ’s own requests among its agents: the box 
   )
   const models = within(await screen.findByRole('table', { name: 'Usage by provider and model' }))
   expect(cells(models.getByRole('row', { name: /Local · fake-qwen/ }))[1]).toBe('13')
-  expect(box('Messages')).toEqual(['10', '12 agents', '1 request by KOLONİ itself'])
+  expect(box('Answers')).toEqual(['10', '12 agents', '1 request by KOLONİ itself'])
   // Its own line: the cost's words under the table begin as they did.
   expect(screen.getByText('Agents here include 1 request by KOLONİ itself, in no message.')).toBeInTheDocument()
   expect(screen.getByText(/^Cost shows for a model with a price/)).toBeInTheDocument()
@@ -555,7 +555,7 @@ test('Today, of this project, has the day beside the boxes; another period or ev
   await screen.findByRole('table', { name: 'Usage by provider and model' })
   expect(screen.getByText('the day')).toBeInTheDocument()
   // The boxes the usage adds up stay: the day adds only what it alone knows.
-  expect(box('Messages')).toEqual(['4', '6 agents'])
+  expect(box('Answers')).toEqual(['4', '6 agents'])
   await choose('7 days')
   expect(screen.queryByText('the day')).toBeNull()
   await choose('Today')
@@ -581,7 +581,7 @@ test('the boxes on top add up the rows by model: "≥" with how many rows are no
   )
   await screen.findByRole('table', { name: 'Usage by provider and model' })
   // Turns and agents of the rows by who started them: each turn once.
-  expect(box('Messages')).toEqual(['4', '6 agents'])
+  expect(box('Answers')).toEqual(['4', '6 agents'])
   // Local's 800 is of agents of which one reported nothing; Copilot's is unknown. Nothing said of a cache: no line.
   expect(box('Tokens sent')).toEqual(['≥ 1,200,800', '2 of 3 rows not fully known'])
   expect(box('Tokens written')).toEqual(['≥ 4,500', '2 of 3 rows not fully known'])

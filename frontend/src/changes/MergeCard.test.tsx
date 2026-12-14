@@ -495,7 +495,7 @@ test("where an agent changed git's hooks in the turn the commit asks: with them,
   render(<MergeCard merge={asks} name="Coder" onDecide={vi.fn()} onCommit={onCommit} />)
   const step = screen.getByRole('group', { name: "Commit of Coder's changes" })
   expect(step).toHaveTextContent(
-    "An agent changed this repository's commit hooks or git settings in this turn: commit with them, or without them?",
+    "An agent changed this repository's commit hooks or git settings while it worked: commit with them, or without them?",
   )
   expect(step).not.toHaveTextContent('.git/config was changed')
   expect(within(step).queryByRole('button', { name: 'Commit' })).not.toBeInTheDocument()
@@ -932,7 +932,7 @@ test('a commit that asks: both ways wait for a message, .git/config is said when
   render(<MergeCard merge={asks} name="Coder" onDecide={vi.fn()} onCommit={onCommit} />)
   const step = screen.getByRole('group', { name: "Commit of Coder's changes" })
   expect(within(step).getByRole('alert')).toHaveTextContent(
-    "An agent changed this repository's commit hooks or git settings in this turn: commit with them, or without them? .git/config was changed: look at it first. Without them is refused, as git runs what it names when files are added.",
+    "An agent changed this repository's commit hooks or git settings while it worked: commit with them, or without them? .git/config was changed: look at it first. Without them is refused, as git runs what it names when files are added.",
   )
   expect(
     Array.from(

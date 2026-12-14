@@ -94,7 +94,7 @@ export function RoleModelsLine({
   const fold = foldWords(groups, all)
   return (
     <div className="muted cmd-approval-note role-models-line">
-      Applies from the next turn. {head(lead)}
+      Applies from the next answer. {head(lead)}
       {together && (lead?.follows_chat ? ' Agents run on this model too.' : ' Agents run on the model picked here.')}
       {groups.length > 0 && (
         <>

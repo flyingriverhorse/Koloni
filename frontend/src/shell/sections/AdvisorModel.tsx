@@ -5,7 +5,7 @@ import { Row } from './part'
 
 /** The Advisor model's words (the plan's, 0.1.11). */
 export const ADVISOR_WHY =
-  "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and the turn's recent steps, masked."
+  "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and its recent steps, masked."
 
 /** A choice's value in the list: its provider and its model. */
 const keyOf = (provider: string, model: string) => `${provider}\n${model}`

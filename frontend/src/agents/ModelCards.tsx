@@ -260,7 +260,7 @@ function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: Ca
         <p>
           If a provider fails before it says a word (down, or queued too long), the sub-agent moves once: to its next
           preferred model, then the tier’s next model. You approve that on a card, unless the chat’s spawn approval is
-          “never”, and only while you watch the turn.
+          “never”, and only in an answer to your own message.
         </p>
       </LearnMore>
     </Card>
@@ -966,7 +966,7 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           <b>Good</b>
           <ul>
             <li>cheaper</li>
-            <li>counts toward no turn or role limit</li>
+            <li>counts toward no per-answer or role limit</li>
           </ul>
         </div>
         <div>
