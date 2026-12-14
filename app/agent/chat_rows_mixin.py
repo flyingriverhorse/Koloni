@@ -112,7 +112,7 @@ class ChatRowsMixin:
                 ends = {end.id: end.then for end in recipe_run.graph_of(state).ends}
                 if (
                     ends.get(state["at"]) == "in"
-                    and self._take_in_level(lead) != "full_auto"
+                    and not self._full_auto(lead)
                     and any(
                         merge.agent_id == lead.agent_id and (merge.branch or {}).get("name")
                         for merge, _agent in _waiting(session, lead.cid)
