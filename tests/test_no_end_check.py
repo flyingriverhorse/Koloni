@@ -72,6 +72,7 @@ def test_no_turn_runs_an_end_check(make_client, wait_run, project_dir, kind):
         wait_run(client, cid, run_id)
         run_id = started_as(client, cid, fields)
     snap = wait_run(client, cid, run_id)
+    assert (project_dir / ".git").exists() is git  # (the folder is what the case says)
     turn = next(one for one in snap["runs"] if one["id"] == run_id)
     assert turn["status"] == "completed", turn["error"]
     assert executor.started == []  # (no test ran: run_checks was not called)
@@ -112,6 +113,20 @@ OLD_ROWS = [  # (as 0.1.x wrote them: `proof.row` with an end check's kinds and 
     },
     proof.row("review", "passed", "Reviewed: nothing to fix"),
     proof.row("kinds", "failed", "Lint: 2 problems (held)", reason="kinds"),
+    proof.row(
+        "tests",
+        "failed",
+        "You asked that the tests be left alone: they still fail",
+        PYTEST,
+        "left_alone",
+    ),
+    proof.row(
+        "rounds", "failed", "Not a pass: a fix round put a.py back as it was", reason="undone"
+    ),
+    {
+        **proof.row("tests", "running", f"Full tests running: {PYTEST}", PYTEST),
+        "started_at": "2026-12-01T10:00:00+00:00",
+    },
 ]
 OLD_PASSES = [
     {

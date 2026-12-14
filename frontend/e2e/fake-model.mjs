@@ -61,7 +61,7 @@ const toolCalls = calls => [
 // 0.1.14: an agent's finished work waits ("WAITS: Coder's work is not in the project"); where a flow wants
 // it in the project, the Orchestrator takes it in - one take_in a step, the first of this turn still waiting
 // (said under a report: a spawn's answer, or the note of an agent opened in the background). Null: none waits.
-const NOT_THE_USERS = /^(Message from |KOLONİ)/
+const NOT_THE_USERS = /^(Message from |Not the end yet|KOLONİ)/
 const takeInWaiting = everything => {
   const messages = everything.slice(
     everything.findLastIndex(m => m.role === 'user' && !NOT_THE_USERS.test(String(m.content))),

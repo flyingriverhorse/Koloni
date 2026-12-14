@@ -78,7 +78,7 @@ def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_se
     ):
         raise HTTPException(
             409,
-            "the CI commands changed since this turn offered them: they are "
+            "the CI commands changed since this answer offered them: they are "
             "offered again after the next change",
         )
     project.ci_commands = {**known, "approved": offered}
@@ -113,7 +113,7 @@ async def stop_check(run_id: str, request: Request, session: Session = Depends(g
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
     if not request.app.state.runner.stop_check(run_id):
-        raise HTTPException(409, "no check of this turn is running")
+        raise HTTPException(409, "no check of this answer is running")
     return {}
 
 
@@ -125,10 +125,10 @@ async def put_back_check(run_id: str, request: Request, session: Session = Depen
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
     if request.app.state.runner.checking(run_id):  # (it may change them again)
-        raise HTTPException(409, "a test run of this turn still goes on: put back once it ends")
+        raise HTTPException(409, "a test run of this answer still goes on: put back once it ends")
     said = await asyncio.to_thread(request.app.state.runner.put_back_changed, run_id)
     if said is None:
-        raise HTTPException(409, "nothing of this turn waits to be put back")
+        raise HTTPException(409, "nothing of this answer waits to be put back")
     return said
 
 
