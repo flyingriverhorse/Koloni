@@ -8,7 +8,6 @@ import json
 
 import pytest
 
-from app.agent.kinds_mixin import kinds_held
 from app.checked import proof
 from app.db.models import Command, Conversation, Message, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
@@ -116,13 +115,10 @@ def test_an_old_checked_section_still_shows(client, tmp_path):
         )
         session.add(held)
         session.commit()
-        told = kinds_held(held)
     shown = client.get(f"/api/conversations/{cid}")
     assert shown.status_code == 200
     (checked,) = [one for one in shown.json()["messages"] if one["role"] == "checked"]
     assert [one["text"] for one in checked["checked"]] == [one["text"] for one in OLD_ROWS]
-    # (the Orchestrator's later turns are told a kind's problem still held: the page's, as data)
-    assert told is not None and "index.html" in told
 
 
 # --- 0.1.14, step 5 (S3): the fix ladder is gone -------------------------------------------------
@@ -174,7 +170,7 @@ def test_old_settings_with_stronger_model_load(was, client):
         session.commit()
     shown = client.get("/api/settings")
     assert shown.status_code == 200 and "stronger_model" not in shown.json(), shown.text
-    done = client.patch("/api/settings", json={"fix_rounds": 2}, headers=OWN)
+    done = client.patch("/api/settings", json={"git_commit": True}, headers=OWN)
     assert done.status_code == 200, done.text
 
 
@@ -193,7 +189,7 @@ def test_old_settings_of_the_words_check_load(check, words, judge, client):
     assert shown.status_code == 200, shown.text
     assert not {"full_auto_check", "judge_words"} & set(shown.json()), shown.text
     assert shown.json()["full_auto_judge"] is judge
-    done = client.patch("/api/settings", json={"fix_rounds": 2}, headers=OWN)
+    done = client.patch("/api/settings", json={"git_commit": True}, headers=OWN)
     assert done.status_code == 200, done.text
 
 

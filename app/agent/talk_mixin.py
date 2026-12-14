@@ -313,12 +313,7 @@ class TalkMixin:
             files = self._files_of(session, ctx)
             # (what run_command's schema says is its most - the app's longest command)
             cap = longest_seconds(session)
-            # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
-            between = (
-                []
-                if ctx.agent_id in (self._read_only_agents)
-                else team_requests.schemas(self, session, ctx)
-            )
+            between = team_requests.schemas(self, session, ctx)
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
         also = [] if ctx.depth else self._living_in(ctx.cid)
         facts = self._who(ctx.run_id, also) if {"message_agent", "discuss"} & set(tools) else {}
@@ -376,11 +371,10 @@ class TalkMixin:
             team,
             others,
             earlier,
-            show and ctx.agent_id not in self._read_only_agents,
+            show,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
-        if ctx.agent_id not in self._read_only_agents:  # (KOLONİ's Reviewer: lookup, no memory)
-            schemas = knows.one_look_up(schemas)  # (one look-up tool)
+        schemas = knows.one_look_up(schemas)  # (one look-up tool)
         # (with the To-do list's tools: the jobs go onto it)
         at = next(
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),

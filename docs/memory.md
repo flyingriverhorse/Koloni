@@ -202,7 +202,7 @@ Orchestrator understood waits on a card that shows its wording; nothing is kept 
 The Orchestrator quotes your words of that message, and KOLONİ looks for the quote in one sentence of
 your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
 report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
-(**Fix it**: only what you typed counts), nor a message holding a line break the chat's box never
+(only what you typed counts), nor a message holding a line break the chat's box never
 sends. Where it is not one sentence of yours - several sentences, a wish you said in other words or
 another language, or words that are not yours - the card shows the Orchestrator's line in full, and
 says "The Orchestrator heard a wish for this project. Worded by the Orchestrator, not a sentence you

@@ -20,11 +20,18 @@ from tests.test_team import SECRET
 
 @pytest.fixture
 def started(client, monkeypatch):
-    """The runner's starts and kept copies given back, recorded: no turn runs here."""
-    runner, said = client.app.state.runner, {"start": [], "resume": []}
+    """The runner's starts, recorded: no turn runs here."""
+    runner, said = client.app.state.runner, {"start": []}
     monkeypatch.setattr(runner, "start", lambda run_id: said["start"].append(run_id))
-    monkeypatch.setattr(runner, "resume_on", lambda *one: said["resume"].append(one))
     return said
+
+
+def work_of(client, question_id):
+    """The card's work as Change and redo reads it (`decisions.work`): its kept copy's Merge id, or
+    None. (0.2.0: the redo goes on in no copy - it stays on its card.)"""
+    with client.app.state.session_factory() as session:
+        merge, _gone = decisions.work(session, session.get_one(Question, question_id))
+        return merge
 
 
 def finished(client, tmp_path):
@@ -50,7 +57,7 @@ def test_it_puts_the_answer_on_record_and_starts_a_turn_on_kolonis_message(
     got = redo_it(client, pid, ids["answer"])
     assert got.status_code == 204, got.text
     (run_id,) = started["start"]
-    assert started["resume"] == []  # (no work of its turn on record: a fresh one)
+    assert work_of(client, ids["answer"]) is None  # (no work of its turn on record)
     with client.app.state.session_factory() as session:
         question = session.get_one(Question, ids["answer"])
         # The user's answer, on record as Change leaves it: looked at, the Orchestrator's why gone.
@@ -158,15 +165,15 @@ def test_not_where_its_work_was_taken_in_or_discarded(
     assert started["start"] == []
 
 
-def test_a_kept_copy_is_gone_on_in(client, tmp_path, started):
+def test_a_kept_copy_is_its_work_and_stays_on_its_card(client, tmp_path, started):
     pid, _cid, ids = finished(client, tmp_path)
     kept = merge_of(client, ids["answer"], "interrupted", "C:/kept/one", ["refused"])
     (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
     assert row["undo"] == "change_and_redo"
     assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert started["resume"] == [(started["start"][0], kept)]
-    with client.app.state.session_factory() as session:  # (held Fix it's way: no take_in there)
-        assert session.get_one(Run, started["start"][0]).users_click is False
+    assert work_of(client, ids["answer"]) == kept
+    with client.app.state.session_factory() as session:  # (a plain answer, the user's click)
+        assert session.get_one(Run, started["start"][0]).users_click is True
 
 
 def in_topic(client, question_id, topic, task=None):
@@ -228,7 +235,7 @@ def test_it_goes_on_in_its_own_works_copy_not_a_later_one_of_the_chat(
     (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
     assert (row["undo"], row["undo_reason"]) == ("change_and_redo", None)
     assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert started["resume"] == [(started["start"][0], mine)]
+    assert work_of(client, ids["answer"]) == mine
 
 
 @pytest.mark.parametrize(
@@ -247,7 +254,7 @@ def test_a_later_turn_with_no_record_of_going_on_is_not_its_work(client, tmp_pat
     mine = merge_of(client, ids["answer"], "interrupted", "C:/kept/t1", ["refused"])
     later(client, cid, "story", "interrupted", "C:/kept/t2", ["refused"], **turn)
     assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert started["resume"] == [(started["start"][0], mine)]
+    assert work_of(client, ids["answer"]) == mine
 
 
 def kept_by(client, run_id, agent_id, status="interrupted", files=("refused",)):
@@ -294,7 +301,7 @@ def test_another_sub_agents_copy_of_its_turn_is_not_its_work(
     (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
     assert (row["undo"], row["undo_reason"]) == ("change_and_redo", None)
     assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert started["resume"] == [(started["start"][0], mine)]
+    assert work_of(client, ids["answer"]) == mine
 
 
 @pytest.mark.parametrize(
@@ -321,7 +328,7 @@ def test_its_work_is_the_copy_its_agent_worked_in(client, tmp_path, started, sta
         run_id, lead_id = asker.run_id, asker.parent_agent_id
     leads = kept_by(client, run_id, lead_id, status, files)
     assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert started["resume"] == [(started["start"][0], mine or leads)]
+    assert work_of(client, ids["answer"]) == (mine or leads)
 
 
 @pytest.mark.parametrize(
@@ -341,7 +348,7 @@ def test_an_asker_that_never_had_a_copy_goes_on_in_the_leads(
         run_id, lead_id = asker.run_id, asker.parent_agent_id
     kept = kept_by(client, run_id, lead_id)
     assert redo_it(client, pid, ids["answer"]).status_code == 204
-    assert started["resume"] == ([(started["start"][0], kept)] if leads else [])
+    assert work_of(client, ids["answer"]) == (kept if leads else None)
 
 
 def test_hostile_words_arrive_quoted_and_masked(client, tmp_path, started, monkeypatch):
@@ -411,7 +418,7 @@ def test_in_an_old_jobs_chat_it_is_refused_and_its_kept_work_stays(client, tmp_p
     assert (row["undo"], row["undo_reason"]) == ("none", decisions.OLD_JOB)
     got = redo_it(client, pid, ids["answer"])
     assert (got.status_code, got.json()["detail"]) == (409, decisions.OLD_JOB)
-    assert started == {"start": [], "resume": []}
+    assert started == {"start": []}
     with client.app.state.session_factory() as session:
         assert session.get_one(Question, ids["answer"]).answer == "SQLite"
 

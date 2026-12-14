@@ -22,7 +22,7 @@ then shows the chat's level as it is, and the next message goes at it. Nor does 
 chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
 not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
 the message is not sent, and the box shows the chat's level; send again if that is the level you want. A
-plan you approve in the chat, Fix it on held work, and Send on a message not sent carry the level too, and are
+plan you approve in the chat and Send on a message not sent carry the level too, and are
 refused the same way - the chat is read again, and the next click carries its level. Each time its
 words stay in the box of the chat they were for, and the box says why.
 
@@ -176,7 +176,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   the agent is told to make the change with its file tools instead, so it comes to you as a file change.
 - **"The Orchestrator says this project's tests run with `pytest -q`. Use it?"** - the card of a
   test command the Orchestrator named, wherever KOLONİ itself runs it in a turn you watch below
-  **Full auto** (its checks at the turn's end, `try_changes_together`'s run) - offers
+  **Full auto** (`run_checks`, `try_changes_together`'s run) - offers
   **Use it** and **Not this**. **Use it** makes it the project's own test command (on the project
   map): KOLONİ runs it after every change from now on, in every chat of the project, without
   asking - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
@@ -533,11 +533,9 @@ get a card, at any level. You decide once, when their work comes back:
   says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
   for it: an agent KOLONİ opens by itself (a reviewer's fixer) or one a sub-agent opened reports to whoever opened
-  it, who has no `take_in` - its work goes in as above. A **Fix it** you press is your own turn:
-  `take_in` is there too, and so is it in the work of a plan you approved and in the turn
-  **Change and redo** starts (but one that goes on in a kept copy) - your click started them; the plan's words are the model's, never
-  yours for a push, a role or a preference. A recipe's turns and a held Fix it's work turn keep
-  the way above.
+  it, who has no `take_in` - its work goes in as above. `take_in` is there too in the work of a plan
+  you approved and in the answer **Change and redo** starts - your click started them; the plan's words
+  are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
 
 Files that steer agents are held for your card at every level. So, below Full auto, is a role an agent
 proposes (`create_role`): it waits on its **Create this role?** card, since a role is instructions later
@@ -1126,7 +1124,7 @@ KOLONİ's own look.
 What counts as your word for a push:
 
 - **What you typed**, as the app's own page sent it (since 0.1.14 each message keeps it): never a
-  model's question the page put around your answer (**Fix it**), an agent's report, a log, a file or
+  model's words the page put around yours (an approved plan's), an agent's report, a log, a file or
   a commit message, nor a message still waiting in the queue. A message sent before 0.1.14,
   or by anything but the page, is no word for a push.
 - **Never what you pasted.** The message box knows which characters you pasted, dropped or had the

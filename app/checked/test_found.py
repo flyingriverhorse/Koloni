@@ -2,7 +2,6 @@
 the folder a kept command is kept under, and the test commands the Orchestrator names, read as data.
 The runner's part: `FoundMixin`."""
 
-import json
 import re
 import sys
 from collections.abc import Callable
@@ -343,21 +342,6 @@ def what_of(value: object) -> str:
     shown = value[: 4 * MOST_WHAT]
     shown = shown if shown.isprintable() else repr(shown)[1:-1]
     return f'"{shown[:MOST_WHAT]}"' + ("…" if len(shown) > MOST_WHAT else "")
-
-
-def named_in(said: str) -> object | None:
-    """The `tests` of the Orchestrator's answer to KOLONİ's question: its JSON from the first `{` to
-    the last `}` (in a code fence or not), at most MOST_READ characters. None where none can be
-    read: no JSON, broken, nested past what json reads, or no "tests" in it; never the "no tests" of
-    an empty list."""
-    start, end = said.find("{"), said.rfind("}")
-    if start < 0 or end <= start or end - start >= MOST_READ:
-        return None
-    try:
-        given = json.loads(said[start : end + 1])
-    except (ValueError, RecursionError):
-        return None
-    return given.get("tests") if isinstance(given, dict) else None
 
 
 def green_forgotten(green: dict, found: dict, yours: dict) -> dict:

@@ -3,7 +3,7 @@ import type { AppSettings } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Row } from './part'
 
-/** S5a: the kinds of work KOLONİ checks after a turn wrote them, as Settings names them; S5b's Pages ("ui"); 0.1.7's Config, Scripts and Code style and types (0.1.14: Slides, Diagrams and Data gone - such files are said not checked, with the documents). */
+/** S5a: the kinds of work run_checks checks where they changed, as Settings names them; S5b's Pages ("ui"); 0.1.7's Config, Scripts and Code style and types (0.1.14: Slides, Diagrams and Data gone - such files are said not checked, with the documents). */
 export const CHECK_KINDS: [kind: string, label: string][] = [
   ['docs', 'Documents'],
   ['ui', 'Pages'],
@@ -17,7 +17,7 @@ const OFF_UNLESS_TICKED = ['ui']
 const NONE: Record<string, boolean> = {}
 /** What they check, in sight under the boxes. */
 export const CHECK_KINDS_NOTE =
-  'Under Test and review, after a turn that wrote such files, KOLONİ checks them without a model: links and headings (a Word file, a deck, a diagram or a data file is said not checked), JSON, YAML and TOML files that parse (a package.json, pyproject.toml, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project’s own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); ticked, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px for console errors and sideways scrolling. A sure problem goes back as a fix round. Pages is off unless ticked.'
+  'Under Test and review, when the Orchestrator calls run_checks, KOLONİ checks such files that changed without a model: links and headings (a Word file, a deck, a diagram or a data file is said not checked), JSON, YAML and TOML files that parse (a package.json, pyproject.toml, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project’s own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); ticked, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px for console errors and sideways scrolling. A sure problem is said in run_checks’ answer, for the Orchestrator to fix. Pages is off unless ticked.'
 
 /** Each box as a set of kinds has it: on unless switched off (a kind left out is on), but Pages, off unless ticked. */
 const on = (kind: string, from: Record<string, boolean>) => from[kind] ?? !OFF_UNLESS_TICKED.includes(kind)

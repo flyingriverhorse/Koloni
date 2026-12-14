@@ -1,40 +1,13 @@
-"""k-bakis-yeri P: KOLONİ's look at the work in a copy of the turn's own (the end gate's look)
-reads and runs where that work is, never the project, which does not have it yet.
-
-T7 deletes this with the end gate: no turn reaches it since the recipe's end check went - a recipe's
-copy was where a turn's end gate looked; Fix it's kept copy (`_resumed`) is the one left, and only
-an older KOLONİ's held rows open it. T2 deleted the scenarios that drove it through a recipe (the
-look in the recipe's copy, its run's writes there, a hold of it and Fix it on it); the windows and
-locks of a look's commands in such a copy are kept below."""
+"""A Reviewer's commands in a working copy (a team lead's worktree): they run only where what they
+write can be put back, one window at a time in a copy (`_copy_lock`) shared with KOLONİ's own test
+runs, which take it only once they have the machine. (0.2.0: KOLONİ's own look at a turn's end went
+with the end check; these windows and locks are a Reviewer's and run_checks' now.)"""
 
 import pytest
 
-from app.agent.stronger_mixin import ON_HOLD
 from tests.conftest import scaled
 
 pytestmark = pytest.mark.no_po
-
-
-def test_at_the_turns_end_a_hold_keeps_the_copy_out(make_client):
-    # (`_hold_at_end`: the Orchestrator's answer changed nothing - the gate is not run again; a
-    # hold then keeps the work out, as at the gate's end)
-    import asyncio
-
-    from app.agent.ctx import Ctx
-    from app.agent.proof_mixin import Proof
-
-    client, _model = make_client([])
-    runner = client.app.state.runner
-    held = Proof(gated=True)  # (the turn's end gate ran: run_checks alone keeps the copy in)
-    held.verdict = "HOLD"
-    runner._proofs["r"], runner._resumed["r"], runner._copies["lead"] = held, "lead", object()
-    try:
-        asyncio.run(runner._hold_at_end(Ctx("r", "c", "x", "lead", "Lead", (), 0), "completed"))
-        assert runner._held_back.get("r") == ON_HOLD
-    finally:
-        for one in (runner._proofs, runner._resumed, runner._held_back):
-            one.pop("r", None)
-        runner._copies.pop("lead", None)
 
 
 class _Unread:
@@ -94,8 +67,8 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     import asyncio
     import contextlib
 
+    from app.agent.check_runs_mixin import CheckRunsMixin
     from app.agent.ctx import Ctx
-    from app.agent.proof_later_mixin import ProofLaterMixin
     from app.agent.review_mixin import ReviewMixin
     from app.workspace import copies
 
@@ -108,7 +81,7 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     class Runner:
         _ctxs, _copies, _copy_locks = {"lead": object()}, {"lead": copy}, {}
         _works_in = staticmethod(lambda _ctx: "lead")
-        _copy_lock = ProofLaterMixin._copy_lock
+        _copy_lock = CheckRunsMixin._copy_lock
         _look_kept, _look_untrace = ReviewMixin._look_kept, ReviewMixin._look_untrace
         _look_trace = staticmethod(ReviewMixin._look_trace)
 
@@ -159,8 +132,8 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     # The window is taken once the run has the machine.)
     import asyncio
 
+    from app.agent.check_runs_mixin import Check, Slots
     from app.agent.ctx import Ctx
-    from app.agent.proof_later_mixin import Check, Slots
     from app.agent.proof_mixin import Proof
     from app.checked.proof import TestRun
     from app.workspace import copies
@@ -172,7 +145,7 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     runtime.mkdir()
     (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
     copy = copies.make(project, runtime, "waits")
-    lead = Ctx("r", "c", str(project), "lead", "Lead", (), 0)
+    lead = Ctx("r", "c", str(project), "lead", "Lead", (), 1)  # (a team lead in its worktree)
     look = Ctx("r", "c", str(project), "look", "Reviewer", (), 1, parent_id="lead")
     ran = []
 
@@ -194,8 +167,8 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
         "_run_in_copy": run_in_copy,
     }.items():
         monkeypatch.setattr(runner, name, value)
-    # (the turn's own copy: Fix it's, `_resumed`)
-    runner._copies["lead"], runner._ctxs["lead"], runner._resumed["r"] = copy, lead, "lead"
+    # (the lead's worktree, its Reviewer reading there)
+    runner._copies["lead"], runner._ctxs["lead"] = copy, lead
 
     async def both():
         slot = Slots(1)
@@ -219,7 +192,6 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     finally:
         for one in (runner._copies, runner._ctxs):
             one.pop("lead", None)
-        runner._resumed.pop("r", None)
         copies.remove(runtime, "waits")
 
 
@@ -232,7 +204,7 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
     # let go by the lock its key found then, which a junction's path could make another one)
     import asyncio
 
-    from app.agent.proof_later_mixin import SLOT_BUSY, ProofLaterMixin
+    from app.agent.check_runs_mixin import SLOT_BUSY, CheckRunsMixin
     from app.toolbox.tools import ToolError
     from app.workspace import copies
 
@@ -244,8 +216,8 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
 
     class Runner:
         _copy_locks: dict = {}
-        _copy_lock = ProofLaterMixin._copy_lock
-        _window_open, _window_close = ProofLaterMixin._window_open, ProofLaterMixin._window_close
+        _copy_lock = CheckRunsMixin._copy_lock
+        _window_open, _window_close = CheckRunsMixin._window_open, CheckRunsMixin._window_close
 
         async def _tests_put_back(self, *_args):
             return None
@@ -293,8 +265,8 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
     # said busy, never an error out of the gate; held, it is let go after the block)
     import asyncio
 
+    from app.agent.check_runs_mixin import CheckRunsMixin
     from app.agent.kinds_mixin import KindsMixin
-    from app.agent.proof_later_mixin import ProofLaterMixin
     from app.agent.review_mixin import COPY_BUSY
     from app.workspace import copies
 
@@ -305,7 +277,7 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
 
     class Runner:
         _copy_locks: dict = {}
-        _copy_lock = ProofLaterMixin._copy_lock
+        _copy_lock = CheckRunsMixin._copy_lock
         _copy_window = KindsMixin._copy_window
 
     runner = Runner()

@@ -227,7 +227,7 @@ A step cannot take one, and the tool says why, where:
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
 a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the
-test lines its end check would run for that change, asked about as the end check asks (your own test
+project's test lines for that change, asked about as `run_checks` asks (your own test
 command with no card; one the Orchestrator named, on its card once a turn), one run at a time; where
 that needs no card, a failure is run again on the work the round started from, and one that fails
 there too is not held against it.
@@ -244,7 +244,7 @@ the lead each candidate's score, KOLONİ's words on it and the pick: "Coder 2 (L
 passed: 2; 1 file, +5 −1 · Coder (Local): 70 - … KOLONİ's pick: Coder 2, because it has the highest
 score." "tests not run (…)" is not known, never passed (see [Candidates from the
 chat](../use/candidates.md#in-a-recipes-step)). The picked work goes into the lead's worktree and the
-recipe goes on from it. A pick's line is no check: it is not in the turn's Checked section. Where none
+recipe goes on from it. A pick's line is no check: it is not in the answer's Checked section. Where none
 passes, Evolve's next round starts (or the work kept goes on); else nothing goes in and the recipe stops
 at the step. A candidate whose work was picked takes no more messages. Nothing on disk is deleted by
 itself: a candidate's copy no pick took in stays where it is, the line says where ("Coder's copy stays

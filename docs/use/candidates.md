@@ -108,7 +108,7 @@ flags:
 runner…), *changed what the measure runs (measure.py)*, *a secret file changed*, *an added line
 reads like instructions*. A pass is what the candidate's own code printed: the flags are there to
 say where it may have steered it. **tests not run (…)** means KOLONİ does not know - the suite is
-slow and none of its tests is related to the change, the run went past the end check's wait
+slow and none of its tests is related to the change, the run went past its wait
 (*timed out*), or you turned its card down (*not allowed*) - never that they passed. A test's name
 is what the candidate's code printed: it is shown only where it is plain (letters, digits and
 `_ . - [ ] / :`), quoted and cut - else "(a name held back)".

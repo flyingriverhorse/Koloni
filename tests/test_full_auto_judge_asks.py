@@ -33,6 +33,7 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
 from tests.test_judge_measured import written_meanwhile
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_proof_end_scenarios import PASS
+from tests.test_proof_end_scenarios import asked as checks  # (run_checks: 0.2.0, no end check)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -408,7 +409,9 @@ def makefile(project_dir):
 
 
 def test_a_harmless_named_test_line_runs_without_the_judge(judging, wait_run, project_dir):
-    client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
+    client, _lead, judge, executor = judging(
+        [write("a.py", "x = 1\n"), checks(), text("done")], [], [PASS]
+    )
     _, cid, run_id = named_here(client, project_dir, "python -m pytest -q")
     wait_run(client, cid, run_id)
     assert judge.calls == [] and executor.started[0][0] == "python -m pytest -q"
@@ -417,7 +420,7 @@ def test_a_harmless_named_test_line_runs_without_the_judge(judging, wait_run, pr
 
 def test_a_named_line_the_judge_finds_fine_runs(judging, wait_run, project_dir):
     client, _lead, judge, executor = judging(
-        [write("a.py", "x = 1\n"), text("done")], [said("fine")], [PASS]
+        [write("a.py", "x = 1\n"), checks(), text("done")], [said("fine")], [PASS]
     )
     makefile(project_dir)
     _, cid, run_id = named_here(client, project_dir, "make test")
@@ -469,7 +472,7 @@ def test_a_judge_that_cannot_answer_does_not_run_it(
     # that broke - its card, never a run)
     from app.agent.risk_judge_mixin import RiskJudgeMixin
 
-    steps = [write("a.py", "x = 1\n"), text("done")]
+    steps = [write("a.py", "x = 1\n"), checks(), text("done")]
     if how == "no_model":
         executor = ScriptedExecutor([])
         client, _lead = make_client(steps, executor=executor)
@@ -510,7 +513,9 @@ def test_the_same_line_is_judged_once_a_turn(judging, wait_run, project_dir):
 
 
 def test_the_users_own_test_line_is_not_judged(judging, wait_run, project_dir):
-    client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
+    client, _lead, judge, executor = judging(
+        [write("a.py", "x = 1\n"), checks(), text("done")], [], [PASS]
+    )
     makefile(project_dir)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     mine = client.patch(f"/api/projects/{pid}", json={"check_command": "make test"}, headers=OWN)
@@ -521,7 +526,9 @@ def test_the_users_own_test_line_is_not_judged(judging, wait_run, project_dir):
 
 
 def test_with_the_judge_off_it_runs_as_before(judging, wait_run, project_dir):
-    client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
+    client, _lead, judge, executor = judging(
+        [write("a.py", "x = 1\n"), checks(), text("done")], [], [PASS]
+    )
     makefile(project_dir)
     off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200, off.text
@@ -561,7 +568,7 @@ def test_always_cannot_be_said_on_the_judges_card_run_once_can(judging, wait_run
     # (review: Always there made a line the judge found risky the user's own on the map - unjudged
     # from then on, and at night)
     client, _lead, _judge, executor = judging(
-        [write("a.py", "x = 1\n"), text("done")], [said("risky", MAILS_LOGS)], [PASS]
+        [write("a.py", "x = 1\n"), checks(), text("done")], [said("risky", MAILS_LOGS)], [PASS]
     )
     makefile(project_dir)
     pid, cid, run_id = named_here(client, project_dir, "make test", risky="ask")

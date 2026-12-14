@@ -4,7 +4,6 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { expect, test, vi } from 'vitest'
 import type { Agent, Message } from '../api/types'
 import { Inspector } from '../inspector/Inspector'
-import { FIX_REVIEW } from '../chat/checked'
 import { useApp } from '../state/store'
 import { agent, assistantMessage, convState, fileChange, run, toolCall } from '../test-fixtures'
 import { checksSize, LOOP, type Loop } from './checksLoop'
@@ -386,11 +385,9 @@ test('the node: Checks · KOLONİ, its rounds in its head, each role once with �
   expect(picked.container.querySelector('.node-checks-loop')).toHaveClass('node-checks-selected')
 })
 
-test('the panel: its tests, round by round with each agent’s window a click away, Fix it on the latest turn, and the way to the Checked section', async () => {
+test('the panel: an old chat’s tests, round by round with each agent’s window a click away, no Fix it, and the way to the Checked section', async () => {
   const opened = vi.fn()
   const showChatTab = vi.spyOn(useApp.getState(), 'showChatTab')
-  const send = vi.fn().mockResolvedValue(undefined)
-  useApp.setState({ send })
   render(<Inspector state={sketched()} selectedId="checks:r" onClose={() => {}} onOpenAgent={opened} />)
   const panel = screen.getByRole('complementary', { name: 'Inspector' })
   // (Its head says it as the Orchestrator's strip does - its rounds counted as the panel lists them: Round 1, 2 and 3.)
@@ -411,6 +408,5 @@ test('the panel: its tests, round by round with each agent’s window a click aw
   render(<Inspector state={sketched()} selectedId="checks:r" onClose={() => {}} onOpenAgent={opened} />)
   await userEvent.click(screen.getAllByRole('button', { name: 'Open the Checked section' }).at(-1)!)
   expect(showChatTab).toHaveBeenCalledWith('Chat', true, 'checked-r')
-  await userEvent.click(screen.getAllByRole('button', { name: 'Fix it' }).at(-1)!)
-  expect(send).toHaveBeenCalledWith(FIX_REVIEW, { typed: '' })
+  expect(screen.queryByRole('button', { name: 'Fix it' })).toBeNull()
 })

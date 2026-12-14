@@ -276,7 +276,6 @@ class ObserveMixin:
                 )
             cards = self._taken_back(ctx, taken, message_id, command, ask=ended, kept=kept, by=by)
         if cards:
-            self._on_file_card(call_id)
             try:
                 await self._keeps_answered(ctx, own=True)
             except asyncio.CancelledError:

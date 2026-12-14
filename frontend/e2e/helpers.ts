@@ -96,7 +96,6 @@ const APP = new Set([
   'hide_secrets',
   'canary',
   'after_change',
-  'fix_rounds',
   'git_commit',
   'check_kinds',
   'monthly_budget',
@@ -162,7 +161,6 @@ const APP_DEFAULTS = {
   monthly_budget: null,
   max_agents: null,
   turn_token_limit: null,
-  fix_rounds: null,
   git_commit: false,
   check_kinds: {
     docs: true,

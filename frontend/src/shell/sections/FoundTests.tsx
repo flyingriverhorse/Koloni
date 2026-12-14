@@ -7,7 +7,7 @@ export const whose = (from: unknown) =>
 
 /**
  * Slice 3b: the test command(s) the Orchestrator named, by folder, or its word that a part (or the project) has no tests
- * (an empty command), and those KOLONİ kept itself before 0.1.11 - the end check runs them as the project's; a command
+ * (an empty command), and those KOLONİ kept itself before 0.1.11 - run_checks runs them as the project's; a command
  * of yours (a part's on the project map, the whole project's too) always wins. Forget: the Orchestrator is asked again.
  */
 export function FoundTests({

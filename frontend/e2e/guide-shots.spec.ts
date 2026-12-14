@@ -874,7 +874,7 @@ test.describe('proven finish (0.1.6)', () => {
     await setProject(page, { check_command: '', after_change: 'nothing' })
   })
 
-  test('Settings: After a change, Fix rounds and Check by kind of work; the app’s test runs; the level menu’s switch', async ({
+  test('Settings: After a change and Check by kind of work; the app’s test runs; the level menu’s switch', async ({
     page,
   }) => {
     await openFreshConversation(page)
@@ -894,12 +894,10 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
-    // Settings › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
-    // rounds (Check by kind of work is under its More, below; Named by the Orchestrator is the
-    // Project page's since 0.1.11).
+    // Settings › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line
+    // (Check by kind of work is under its More, below; Named by the Orchestrator is the Project page's since 0.1.11).
     const settings = await appSettings(page, 'When the work is done')
     await expect(settings.getByLabel('After a change')).toBeVisible()
-    await expect(settings.getByLabel('Fix rounds')).toBeVisible()
     await picture(page, 'settings-checks')
     await page.getByRole('button', { name: 'Close settings' }).click()
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
@@ -955,36 +953,26 @@ test.describe('proven finish (0.1.6)', () => {
   })
 
   // 0.1.14: a whole suite that passes with fewer tests than the last green run fails, whatever the answer says;
-  // Keep N as the count beside Fix it is the user's word. (Not clicked: the green count stays 3 for the next run.)
+  // Keep N as the count is the user's word. (Not clicked: the green count stays 3 for the next run.)
   test('Checked: fewer tests than the last green run, with Keep N as the count', async ({ page }) => {
     test.setTimeout(120_000)
-    const had = (await (await page.request.get('/api/settings')).json()) as {
-      fix_rounds: number | null
-    }
-    try {
-      // (3 tests until kanit.py is written, then 2: the k-kanit turn's drop.)
-      writeFileSync(
-        path.join(PROJECT_DIR, 'count_tests.py'),
-        "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
-      )
-      await openFreshConversation(page)
-      // (after the fresh chat, which puts the app's settings back: one fix round)
-      await setProject(page, { fix_rounds: 1 })
-      await checksOn(page, 'python count_tests.py')
-      await level(page, 'auto_edit')
-      await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
-      const chat = page.getByRole('region', { name: 'Chat' })
-      await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('3 passed', { timeout: 20_000 })
-      await settled(page)
-      await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-      const checked = chat.getByRole('region', { name: 'Checked' }).last()
-      await expect(checked.getByRole('button', { name: 'Keep 2 as the count' })).toBeVisible({ timeout: 60_000 })
-      await expect(checked).toContainText('Tests went from 3 to 2 (1 removed)')
-      await expect(checked).toContainText('Still fewer tests, or more skipped, after 1 fix round')
-      await picture(checked, 'checked-keep-count')
-    } finally {
-      await setProject(page, { fix_rounds: had.fix_rounds })
-    }
+    // (3 tests until kanit.py is written, then 2: the k-kanit answer's drop.)
+    writeFileSync(
+      path.join(PROJECT_DIR, 'count_tests.py'),
+      "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
+    )
+    await openFreshConversation(page)
+    await checksOn(page, 'python count_tests.py')
+    await level(page, 'auto_edit')
+    await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('3 passed', { timeout: 20_000 })
+    await settled(page)
+    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
+    const checked = chat.getByRole('region', { name: 'Checked' }).last()
+    await expect(checked.getByRole('button', { name: 'Keep 2 as the count' })).toBeVisible({ timeout: 60_000 })
+    await expect(checked).toContainText('Tests went from 3 to 2 (1 removed)')
+    await picture(checked, 'checked-keep-count')
   })
 
   test('a check at work: the node runs, its ⋯ menu stops it', async ({ page }) => {
@@ -1003,111 +991,6 @@ test.describe('proven finish (0.1.6)', () => {
     const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
     await expect(checked).toContainText('stopped by you at', { timeout: 20_000 })
     await picture(checked, 'checked-stopped')
-  })
-
-  test('a big change looked over: the Reviewer’s rows, and the Reviewer in the Checks box', async ({ page }) => {
-    test.setTimeout(90_000) // (KOLONİ's Reviewer looks after the tests: on a busy machine over the default 30 s)
-    await openFreshConversation(page)
-    await checksOn(page, PASSING)
-    await level(page, 'auto_edit')
-    await say(page, 'write the reviewed change, k-rehber', 'Wrote the change.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText('Review: Reviewer', { timeout: 30_000 })
-    await picture(checked, 'checked-review')
-    await settled(page)
-    await picture(page, 'checks-reviewer')
-  })
-
-  // tuval-kontrol-dongusu (0.1.7): KOLONİ's looks and the fixes it sent back, one loop on the canvas and its rounds in the panel.
-  test('a turn sent back twice: the loop of its looks and fixes, and its rounds in the inspector', async ({ page }) => {
-    test.setTimeout(180_000)
-    await openFreshConversation(page)
-    // (the app's since 0.1.11)
-    const had = (await (await page.request.get('/api/settings')).json()).fix_rounds
-    await setProject(page, { fix_rounds: 2 })
-    try {
-      await checksOn(page, PASSING)
-      await level(page, 'full_auto') // (the Orchestrator's Coders open, and their work is taken in, unasked)
-      await page.getByLabel('Message', { exact: true }).fill('write the looped change, k-dongu')
-      await page.getByRole('button', { name: 'Send', exact: true }).click()
-      const box = page.locator('.react-flow__node-checks')
-      await expect(box).toContainText('⟲ 3 looks · 2 fix rounds · on hold', { timeout: 150_000 })
-      // (The chat closed: the canvas has the room for the whole turn beside the panel.)
-      await page.getByRole('button', { name: 'Hide chat' }).click()
-      await settled(page)
-      await box.getByText('Checks · KOLONİ').click()
-      await expect(
-        page.getByRole('complementary', { name: 'Inspector' }).getByRole('region', { name: 'Round 3' }),
-      ).toBeVisible()
-      await settled(page)
-      // (Drawn larger - fitted beside the panel, its cards' words are too small to read -, the turn moved to the middle of the canvas.)
-      await page.locator('.react-flow__controls-zoomin').click()
-      await settled(page)
-      const [first, last, stage] = await Promise.all(
-        [page.locator('.react-flow__node-request').first(), box, page.locator('.react-flow')].map(
-          async one => (await one.boundingBox())!,
-        ),
-      )
-      const shift = stage.x + (stage.width - (last.x + last.width - first.x)) / 2 - first.x
-      await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height - 180)
-      await page.mouse.down()
-      await page.mouse.move(stage.x + stage.width / 2 + shift, stage.y + stage.height - 180, { steps: 6 })
-      await page.mouse.up()
-      await settled(page)
-      await picture(page, 'checks-loop')
-    } finally {
-      await setProject(page, { fix_rounds: had })
-    }
-  })
-
-  // tuval-kontrol-dongusu, the recipe case: a one-step recipe's turn - its Coder in the frame, KOLONİ's look in the Checks box,
-  // the frame's last part, right of the step.
-  // shortcut: one look that lets it stand (the plain box) - a recipe's turn KOLONİ sends back needs the fake model's recipe
-  // flow scripted for it (k-dongu's three Coders and its Security reviewer are the Orchestrator's, not a recipe's).
-  test('a recipe’s turn: the Checks box is its frame’s last part', async ({ page, request }) => {
-    test.setTimeout(180_000)
-    const conversation = await openFreshConversation(page)
-    const id = await e2eProject(page)
-    const { spawn_approval: spawns } = await (await page.request.get('/api/settings')).json()
-    const RECIPE = 'Write it (guide)'
-    const graph = {
-      version: 1,
-      steps: [{ id: 'write', name: 'Write it', who: { role: 'Coder' } }],
-      ends: [{ id: 'end', then: 'in' }],
-      arrows: [
-        { from: 'start', to: 'write' },
-        { from: 'write', to: 'end' },
-      ],
-    }
-    await request.post('/api/recipes', { headers: OWN, data: { name: RECIPE, graph } })
-    const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
-      r => r.name === RECIPE,
-    )
-    const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
-      t => t.name === 'Web app',
-    )
-    await setProject(page, { spawn_approval: 'never' })
-    try {
-      await checksOn(page, PASSING)
-      await level(page, 'full_auto')
-      const set = await request.patch(`/api/conversations/${conversation}`, {
-        headers: OWN,
-        data: { teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
-      })
-      expect(set.ok()).toBe(true)
-      await page.getByLabel('Message', { exact: true }).fill('write the looped change, k-dongu')
-      await page.getByRole('button', { name: 'Send', exact: true }).click()
-      const box = page.locator('.react-flow__node-checks')
-      await expect(box).toContainText('MERGE', { timeout: 150_000 })
-      await expect(box).toContainText('✓ check.py', { timeout: 30_000 })
-      await page.getByRole('button', { name: 'Hide chat' }).click()
-      await settled(page)
-      for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
-      await settled(page)
-      await picture(page, 'checks-recipe')
-    } finally {
-      await setProject(page, { spawn_approval: spawns })
-    }
   })
 
   test('your CI’s lines offered under the answer: Run these', async ({ page }) => {

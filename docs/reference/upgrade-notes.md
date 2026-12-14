@@ -32,7 +32,8 @@ top to bottom before you upgrade from 0.1.13.
 - **☾ Away is gone**, with its nights, parking, the morning report and a night's branch and push.
 - **To-do starts nothing by itself**: Do in chat, its queue and a story's own branch are gone; the list stays.
 - **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
-- **A chat you write to runs no end check by itself** and takes no agent's work in by itself, at any level.
+- **KOLONİ's end check is gone**: no answer runs the tests, a fix round or a Reviewer of KOLONİ's by itself,
+  and a chat takes no agent's work in by itself, at any level. **Fix rounds** and **Fix it** are gone with it.
 - **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
 - **Two permission levels**: Ask before changes is gone. A chat at it, and Settings › How agents work › A new
   chat starts with set to it, are at **Auto-edit files** after the upgrade: a write goes at once and can be
@@ -94,15 +95,15 @@ words it quoted as yours. Work whose own tests failed or did not run goes in onl
 reason, shown on the card. A secret, a clash with your own change, a steering file and a lockfile always
 wait for your click ([Sub-agents](../use/permissions.md#sub-agents)).
 
-**No end check by itself in a chat.** At the end of the Orchestrator's answer KOLONİ runs nothing by itself:
+**No end check.** At the end of the Orchestrator's answer KOLONİ runs nothing by itself:
 no tests, no fix round, no stronger model, no Reviewer. Each agent runs the tests of its own change; the
 Orchestrator runs your project's main check with `run_checks` once the work is together, and says what ran,
 what failed and what was not run. `run_checks` only measures - its green means the tests and the type and
 style checks passed - and opens no Reviewer: the Orchestrator opens one for a big or security-touching
 change, and you can ask for a review in words. Where no check ran after a change, **Checked** says "Not
 checked: no check ran after this answer's change (run_checks was not called)": say "run the tests".
-**Fix rounds** in Settings is for a turn that still runs KOLONİ's end check - a message not sent from
-the app's page; a recipe's turn runs none since 0.2.0 ([What KOLONİ checked](../use/checked.md)).
+This holds for every answer - a To-do task you ask about, a decision's Change applied later, Not done's
+**Allow**, a recipe's work too ([What KOLONİ checked](../use/checked.md)).
 
 **Plan first's work goes the same way.** The work of a plan you approve, and the answer **Change and redo**
 starts, run as a message you write does: agents on branches of their own, in the background where they
@@ -238,9 +239,8 @@ token limit or the judge gives no verdict, and a refusal without asking past the
 **A drop in tests is no longer forgiven on the agent's word.** A whole suite that passes with fewer tests, or
 more skipped, than the last green run now fails whatever the agent's answer says ("I removed the obsolete
 test" was enough before). Where your agents used to remove tests with such a sentence, you will see a failed
-row, "Tests went from 214 to 210 (4 removed)", sent back to be fixed: where the tests were meant to go, press
-**Keep 210 as the count** beside Fix it - or, for work held in a copy, **Take in anyway**
-([The last green state](../use/checked.md#the-last-green-state)).
+row, "Tests went from 214 to 210 (4 removed)", in `run_checks`' red answer: where the tests were meant to go,
+press **Keep 210 as the count** on that row ([The last green state](../use/checked.md#the-last-green-state)).
 
 **A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
 questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed
@@ -271,11 +271,27 @@ record from before still shows its rows.
 gone, and with it the fix ladder: where a recipe's Fix rounds (an approved plan's work's too, before
 0.2.0) were spent with a test still failing, KOLONİ handed the fix to the next stronger tier on the
 Models page by itself. If you had it
-on, nothing runs it any more: the work it would have handed on waits as the switch's "off" did - held in
-its copy ("Not taken in", **Take in anyway** or **Fix it**), or failing in the project with **Fix it**.
+on, nothing runs it any more, and since 0.2.0 no fix round runs at all (below).
 The Orchestrator may open a stronger agent itself (`spawn_agent` with `tier: strongest`), and you can ask
 it to. Your saved choice stays in the database and is not read; a turn on record from before still shows
-its rows, a ladder row as its text ([After the rounds](../use/checked.md#after-the-rounds)).
+its rows, a ladder row as its text ([Checked](../use/checked.md)).
+
+**KOLONİ's end check, its Fix rounds and Fix it are gone.** Before 0.2.0 some answers - a To-do or story
+task's, a decision's Change applied later, Not done's **Allow**, **Fix it** itself, a **Change and redo**
+that went on in a kept copy - ended in KOLONİ's own check: it ran the tests, had KOLONİ's Reviewer look at a
+big change, sent failing work back to the Orchestrator for **Fix rounds**, held failing work in its copy
+("Not taken in" with **Take in anyway** and **Fix it**) and read whether you asked that the tests be left
+alone. None of it runs now: each agent runs its own tests, the Orchestrator's `run_checks` measures and
+sends nothing back, a Reviewer is one the Orchestrator opens, and you ask for more in your message.
+Settings › When the work is done › **Fix rounds** is gone; the value you saved stays in the database and is
+not read, and a script that sends `fix_rounds` to `PATCH /api/settings` is refused (422) - so is a
+KOLONİ page left open from before the upgrade, which still sends it: reload the page before you change
+Settings. `POST
+/api/runs/{id}/held/fix` is gone (404). **Change and redo** no longer goes on in a kept copy: it starts a
+plain answer, and that work stays on its own card. An older chat opens as before: its Checked rows of the
+end check ("Sent back to fix: …", "Still failing after 2 fix rounds …", "Not taken in: …") read as
+history with no button, and work held in a copy waits on its own card under **Ready to take in**, with
+**Take in** and **Discard** ([Checked](../use/checked.md)).
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose

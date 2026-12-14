@@ -437,7 +437,7 @@ messages.
 - KOLONİ does not guess a project's test command from its files (since 0.1.11). A project with no
   command of yours on the map, no approved CI line and none the Orchestrator named yet runs no
   tests: its Checked section says "No test command" and its checks are "not complete" until the
-  Orchestrator names one (it is asked once at a turn's end) or you write one on the project map. A
+  Orchestrator names one (through `run_checks`) or you write one on the project map. A
   command the Orchestrator named is what it read in the project, and may be wrong.
 - A test line you approved once on a card for `run_checks` can be run again by a Reviewer in that
   chat, unasked: it is the same line, to the letter.
@@ -463,21 +463,9 @@ opened, or the network), or never ends, for being slow or silent - a command at 
   and money › More limits) does. With that emptied, nothing but your Stop ends it.
 - **A sub-agent** whose command hangs is not stopped as idle; the limits above apply to one that works on
   after its answer.
-- **KOLONİ's own whole suite that goes on after the answer** runs until it ends, you press **Stop this
-  check**, a newer run of the same suite takes its place, or **Stop everything**. Meanwhile it holds one of
-  **KOLONİ's test runs at once** (Settings › When the work is done › More, 1 by default): another whole suite
-  waits for the machine until it is free, and the tests a turn you watch waits for before its answer (its
-  related tests, a team branch's) wait at most 2 minutes, then say "another of KOLONİ's test runs held the
-  machine past the wait". A run that waits for another in the same working copy waits as long, holding its
-  own place.
-- **A short whole suite is known only from a run of it on record** in that folder of the project - KOLONİ's own
-  last one, else an agent's: with none (a project's first turn where no agent ran it), or where that run was
-  stopped, timed out or replaced, the whole suite goes on after the answer even where it takes a few seconds.
-  Its failure is then said under the answer, not sent back.
-- **A short whole suite the answer waits for that writes a file which steers later work** (`AGENTS.md`, a git
-  hook) asks **Keep it?** while the answer waits. Left unanswered past the 40 seconds, the suite goes on after
-  the answer with its card still up ("Full tests waiting for your answer on a file the tests wrote"), as one
-  without related tests does after its minute.
+- **KOLONİ's own test run for `run_checks`** runs until it ends, you press **Stop this check**, or **Stop
+  everything**. Meanwhile it holds one of **KOLONİ's test runs at once** (Settings › When the work is done ›
+  More, 1 by default): another waits for the machine until it is free.
 - **Codex run Native**: one of its own commands that hangs holds its answer (above).
 - With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
   long command.

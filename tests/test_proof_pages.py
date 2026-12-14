@@ -18,7 +18,9 @@ from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_browser import served  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import OWN, PASS, begin, texts
+from tests.test_proof_end_scenarios import OWN, PASS, begin
+from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks)
+from tests.test_proof_end_scenarios import ran_rows as texts
 
 pytestmark = pytest.mark.no_po
 
@@ -275,12 +277,15 @@ def fake(monkeypatch):
     monkeypatch.setenv("KOLONI_BROWSER_FAKE", FAKE)
 
 
-def test_a_page_with_an_error_is_one_fix_round_then_said(fake, make_client, wait_run, project_dir):
+def test_a_page_with_an_error_is_said_in_run_checks_then_passes(
+    fake, make_client, wait_run, project_dir
+):
     client, model = make_client(
         [
             write("index.html", ERROR_PAGE),
-            text("done"),
+            checks("k701"),
             write("index.html", CLEAN_PAGE, "w2"),
+            checks("k702"),
             text("fixed"),
         ],
         executor=ScriptedExecutor([PASS, PASS]),
@@ -290,8 +295,7 @@ def test_a_page_with_an_error_is_one_fix_round_then_said(fake, make_client, wait
     nudged = [
         str(m["content"])
         for m in model.calls[-1]
-        if m["role"] == "user"
-        and str(m["content"]).startswith("Not the end yet: KOLONİ's checks of what")
+        if m["role"] == "tool" and "KOLONİ's checks of what" in str(m["content"])
     ]
     assert len(nudged) == 1 and "index.html: 1 console errors at" in nudged[0]
     # (what the page said reaches the model only as data)
@@ -304,7 +308,8 @@ def test_a_page_with_an_error_is_one_fix_round_then_said(fake, make_client, wait
 
 def test_pages_switched_off_are_said_not_checked(fake, make_client, wait_run, project_dir):
     client, model = make_client(
-        [write("index.html", ERROR_PAGE), text("done")], executor=ScriptedExecutor([PASS])
+        [write("index.html", ERROR_PAGE), checks("k703"), text("done")],
+        executor=ScriptedExecutor([PASS]),
     )
     cid, run_id = begin(
         client, project_dir, check_command="python check.py", check_kinds={"ui": False}
@@ -326,7 +331,7 @@ def test_a_component_change_with_no_preview_running_is_said(
     fake, make_client, wait_run, project_dir
 ):
     client, _model = make_client(
-        [write("src/App.tsx", "export const A = 1\n"), text("done")],
+        [write("src/App.tsx", "export const A = 1\n"), checks("k704"), text("done")],
         executor=ScriptedExecutor([PASS]),
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")

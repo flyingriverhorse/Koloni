@@ -2,7 +2,6 @@
 the folder a kept command is kept under, and the test commands the Orchestrator names, read as
 data (slice 3a)."""
 
-import json
 import os
 import sys
 
@@ -243,56 +242,6 @@ def test_named_takes_plain_lines_and_says_what_it_leaves_out(tmp_path, tests, ta
         assert left and {one[1] for one in left} == {why}, left
         assert all(what.isprintable() and len(what) < 100 for what, _why in left), left
     assert test_found.named([], tmp_path) == ([], [])  # (no tests: nothing taken, nothing left)
-
-
-def test_an_answer_is_read_from_its_first_brace_to_its_last():
-    said = f"Here they are:\n```json\n{json.dumps({'tests': [ONE]})}\n```\nThat is all."
-    assert test_found.named_in(said) == [ONE]
-    assert test_found.named_in(json.dumps({"tests": []})) == []
-    # (nothing readable: no JSON, broken JSON, no "tests" - never the "no tests" of an empty list)
-    for nothing in ("I could not find any.", '{"tests": [', '{"commands": []}', "[1, 2]", "}{"):
-        assert test_found.named_in(nothing) is None, nothing
-
-
-READER = (
-    "import json, sys, time\n"
-    "from app.checked import test_found\n"
-    "said = sys.stdin.read()\n"
-    "at = time.monotonic()\n"
-    "got = test_found.named_in(said)\n"
-    "taken, left = test_found.named(got, __import__('pathlib').Path('.'))\n"
-    "print(json.dumps([len(taken), len(left), time.monotonic() - at]))\n"
-)
-
-
-@pytest.mark.parametrize(
-    "said",
-    [
-        '{"tests": ' + "[" * 8000 + "]" * 8000 + "}",  # (16 KB: nested deeper than json reads)
-        "{" * 16000,  # (16 KB of braces that never close)
-        '{"tests": [' + '{"command": "x"},' * 900 + "1]}",  # (~16 KB: many entries)
-    ],
-    ids=["nested", "unclosed", "many"],
-)
-def test_a_nested_answer_does_not_hang_the_reader(said):
-    # (bomb rule: at most 16 KB, in a process of its own with a time limit)
-    import subprocess
-    from pathlib import Path
-
-    done = subprocess.run(
-        [sys.executable, "-c", READER],
-        input=said,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        cwd=Path(__file__).resolve().parents[1],
-    )
-    assert done.returncode == 0, done.stderr[-2000:]
-    taken, left, seconds = json.loads(done.stdout)
-    # (and a long list is said in a few rows, not one a line)
-    assert taken <= test_found.MOST_SAID and left <= 2 * test_found.MOST_SAID + 1, done.stdout
-    # (each read in well under a second here)
-    assert seconds < (20 if os.environ.get("CI") else 5), done.stdout
 
 
 def test_a_folder_the_disk_will_not_say_is_left_out_not_raised(tmp_path, monkeypatch):

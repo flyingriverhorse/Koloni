@@ -336,7 +336,6 @@ def test_checked_does_not_call_the_git_tools_revert_unrecorded(make_client, wait
     # G22 (seen live): run_checks after the git tool's revert said "A command of this turn may have
     # changed files KOLONİ did not record: c.txt - git revert --no-edit <sha>". KOLONİ made that
     # change with its own tool, on record as the revert's commit: no such row; it is still checked.
-    from app.agent.review_mixin import UNRECORDED
     from app.checked import proof
     from tests.test_chat_flow import text
     from tests.test_run_checks_scenarios import asked, checked_message
@@ -351,4 +350,4 @@ def test_checked_does_not_call_the_git_tools_revert_unrecorded(make_client, wait
     assert said is not None, [m["role"] for m in snap["messages"]]
     rows = [one["text"] for one in said["checked"]]
     unrecorded = proof.UNRECORDED.split(":")[0]
-    assert not any(one.startswith(unrecorded) or one == UNRECORDED for one in rows), rows
+    assert not any(one.startswith(unrecorded) for one in rows), rows

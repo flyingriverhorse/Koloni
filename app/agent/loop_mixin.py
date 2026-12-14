@@ -289,16 +289,11 @@ class LoopMixin:
             effort = effort or (limits.effort if limits else None)
             # The MCP servers it may use: its role's, and like its tools never one the
             # agent that opens it has not (the Orchestrator, which nobody opens, has its role's).
-            # (None at all for KOLONİ's Reviewer: an MCP server's tools may change things.)
-            mcp = (
-                [
-                    name
-                    for name in (limits.mcp if limits else [])
-                    if parent_id is None or (above is not None and name in above.mcp)
-                ]
-                if call_id not in self._read_only_calls
-                else []
-            )
+            mcp = [
+                name
+                for name in (limits.mcp if limits else [])
+                if parent_id is None or (above is not None and name in above.mcp)
+            ]
             # A role from before names were checked: its agents are named, and told what
             # they are, without what does not print.
             role = shown_name(role)
@@ -731,30 +726,21 @@ class LoopMixin:
             if not (ctx.depth or ctx.answering or ctx.discussion) and self._living.get(ctx.run_id):
                 self._answer_closing.add(ctx.run_id)  # (it waits for none of them any more)
                 return status, error
-            # (S2) A plain chat answer's end runs nothing by itself - no end check, no repair: the
-            # Orchestrator's run_checks is its check (`_answer_end_free`); a recipe's step or a
-            # picked team left is told, at most as often as `_left_to_do` says.
-            if self._answer_end_free(ctx):
+            # An answer's end runs nothing by itself - no end check, no fix round: the
+            # Orchestrator's run_checks is its check; a recipe's step or a picked team left is
+            # told, at most as often as `_left_to_do` says.
+            if not (ctx.depth or ctx.answering or ctx.discussion):
                 left = self._left_to_do(ctx) if status == "completed" else None
                 if left is None:
                     return status, error
                 self._nudge(ctx, left)
                 continue
-            # Its answer is no end while a recipe's step or a picked
-            # team is left: it is told which, and goes on (a CLI's session anew),
-            # within the steps it had. Told, an answer with no call is its why: it stands -
-            # but where it was told before KOLONİ's end check ran (its why for no team:
-            # a small change made with no team), the check runs all the same, once.
-            # Not on a recipe still at work: its own end checks its work - a fix
-            # round on half of it would go to an Orchestrator its step keeps from fixing it.
-            answered = calls == self._calls_of(ctx)
-            if status != "completed" or (
-                answered and (self._gate_ran(ctx.run_id) or self._recipe_at_work(ctx))
-            ):
-                await self._hold_at_end(ctx, status)  # (as at the gate's end)
+            # An agent below it (a team's lead): its answer is no end while a recipe's step is
+            # left - it is told which, and goes on (a CLI's session anew). Told, an answer with
+            # no call is its why: it stands.
+            if status != "completed" or calls == self._calls_of(ctx):
                 return status, error
-            # (and KOLONİ's end check, `_proof_left`)
-            left = await (self._proof_left(ctx) if answered else self._end_left(ctx))
+            left = self._left_to_do(ctx)
             if left is None:
                 return status, error
             self._nudge(ctx, left)
