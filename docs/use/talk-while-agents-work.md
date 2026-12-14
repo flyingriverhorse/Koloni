@@ -206,7 +206,13 @@ Claude Code session does:
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
-- What still waits for its agents: a recipe's steps, a plan turn (its candidates, with `/candidates`,
+- A team's recipe runs on behind the answer the same way: the Orchestrator opens the team's lead, its
+  answer ends, the lead runs the steps on its own branch, and its report wakes an answer that reads its
+  card's facts and may take the branch in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+  **Stop** on the answer leaves the recipe running; the team's **Stop** ends it as your Stop on one agent
+  does - its lead's branch on its card, no answer woken. A recipe's drawn **Ask me** card holds its lead
+  alone, and while the lead runs, a later answer sends it new work rather than opening it again.
+- What still waits for its agents: a plan turn (its candidates, with `/candidates`,
   are waited for in its answer; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
   Orchestrator there reads its agents' reports once all of them are back.
@@ -275,7 +281,8 @@ its node on the canvas and in its window's head:
 - **Message** opens the agent's window at its Tell box.
 
 KOLONİ's own checks (Stop this check) and the agents of a team's recipe (the team's Stop) are stopped
-their own way, so they have no Stop of their own here.
+their own way, so they have no Stop of their own here - but a recipe's lead or step agent that works on
+past its answer has its own **Stop**: no answer, lead or team at work may be left to stop it through.
 
 An agy agent cannot hear messages while it works: its box says so - "Coder can't hear messages while
 it works (agy). Tell the Orchestrator instead - it can stop it and start it again." - and sends your

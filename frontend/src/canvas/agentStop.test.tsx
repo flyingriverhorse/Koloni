@@ -90,6 +90,10 @@ test('an agent may be stopped alone only while at work, below the Orchestrator, 
     },
   }
   expect(canStop(recipe, coder())).toBe(false) // its team's Stop
+  // Past its answer (the turn over), a recipe's lead or step has its own Stop: none above may be left.
+  const over = { ...recipe, runs: [run('r', 'completed')] }
+  expect(canStop(over, coder())).toBe(true)
+  expect(canStop(over, coder({ status: 'completed' }))).toBe(false)
 })
 
 test('Stop and Message on a node at work: Stop asks the server, Message opens its window at Tell', async () => {
