@@ -27,7 +27,7 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.git_looks import git_held_back
-from app.shell.review_reads import reviewer_reads
+from app.shell.review_reads import RG_REFUSED, reviewer_reads, rg_refused
 from app.teams.roles import DIAGRAM, WRITE, builtin_name, effective_tools
 from app.toolbox.tools import PlannedCommand, ToolError
 
@@ -181,6 +181,8 @@ class ReviewMixin:
                 for line, folder in approved
             ):
                 await self._tracked_refused(root, command, cwd)
+                if why := await asyncio.to_thread(rg_refused, command, root, cwd):
+                    raise ToolError(RG_REFUSED.format(command=command, why=why))
                 tests = (
                     "; ".join(
                         f"{json.dumps(line, ensure_ascii=False)} in {folder}"

@@ -882,3 +882,34 @@ def test_the_refusal_names_what_the_commit_holds_not_the_folder(repo):
     assert tracked_secret(repo) == (
         "a commit git still keeps in its reflog holds a file named as a secret (.env)"
     )
+
+
+def test_a_reviewers_rg_of_a_folder_is_refused_naming_the_part_and_of_a_file_runs(
+    make_client, wait_run, repo
+):
+    """k-canli-3's rg reason, wired where a Reviewer's command is refused: `rg x .` says the part
+    rg does not take (the folder), never the generic refusal; `rg -n x lines.txt` runs."""
+    from app.shell.review_reads import RG_REFUSED, rg_refused
+
+    task = f"Review the Coder's work on branch {BRANCH}."
+    runs = [
+        call("run_command", {"command": "rg x ."}, "g1"),
+        call("run_command", {"command": "rg -n x lines.txt"}, "g2"),
+    ]
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Reviewer", "task": task}, "s")),
+                text("done"),
+            ],
+            "Reviewer": [step(*runs), text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="auto_edit", check_command=TESTS, after_change="nothing")
+    snap = wait_run(client, cid, run_id, 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    refused = RG_REFUSED.format(command="rg x .", why=rg_refused("rg x .", repo))
+    assert said["g1"][1] == "failed" and refused in said["g1"][2], said["g1"]
+    assert 'does not take ".", a folder' in said["g1"][2], said["g1"]
+    assert said["g2"][1] == "succeeded", said["g2"]
