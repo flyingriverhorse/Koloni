@@ -55,7 +55,7 @@ def opens_lead(id="l1"):
     return step(call("spawn_agent", {"role": LEAD, "task": "the page", "background": None}, id))
 
 
-def at_work(make_client, wait_run, project_dir, lead=(), ends=None, recipe=None, **more):
+def at_work(make_client, wait_run, project_dir, lead=None, ends=None, recipe=None, **more):
     """A chat of one recipe (Web app; one Build step, or `recipe`) whose Coder has written a.py in
     its lead's worktree and waits at its gate: the Orchestrator's answer is over, the lead and its
     Coder at work. `lead`: the Orchestrator's steps after its answer; `ends`: its lead's last.
@@ -63,7 +63,11 @@ def at_work(make_client, wait_run, project_dir, lead=(), ends=None, recipe=None,
     gate = Gate()
     client, model = make_client(
         {
-            "Lead": [opens_lead(), text("the team is at work"), *lead],
+            "Lead": [
+                opens_lead(),
+                text("the team is at work"),
+                *(lead or [text("read the report")]),
+            ],
             LEAD: [spawn("Coder", "build a.py", "c1"), ends or text("built: at its end")],
             "Coder": [step(write("a.py", "a\n")), gate.step(text("built"))],
             **more,
@@ -185,7 +189,9 @@ def test_the_teams_stop_stops_a_recipe_whose_lead_outlived_the_answer(
     make_client, wait_run, project_dir
 ):
     # (The page's Stop on a recipe: its team's. Its lead stops at its next step, its branch kept.)
-    client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    client, model, cid, run_id, gate = at_work(
+        make_client, wait_run, project_dir, lead=[text("read the report")]
+    )
     team = teams_of(client)["Web app"]["id"]
     stopped = client.post(f"/api/conversations/{cid}/teams/{team}/stop", headers=ORIGIN)
     assert stopped.status_code == 200, stopped.text
@@ -194,6 +200,12 @@ def test_the_teams_stop_stops_a_recipe_whose_lead_outlived_the_answer(
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
     gone(client, run_id)
     stopped_on_its_card(client, project_dir, run_id)
+    # Its report still wakes an answer (the team's Stop is no Stop of the lead's own), which is
+    # told the user stopped the team and its card's facts - and opens nothing.
+    woken = woken_one(client, cid, seconds=LONG)
+    assert woken.status == "completed" and len(model.calls_of["Lead"]) == 3, woken.error
+    said = told(model)
+    assert "the user stopped this team" in said and handle_of(client, run_id) in said, said[-1500:]
 
 
 def stopped_on_its_card(client, project_dir, run_id):
@@ -583,3 +595,44 @@ def test_a_candidate_left_at_a_leads_end_is_its_own_lead_s(client):
         runner._living.pop("r", None)
         for name in made:
             runner._ctxs.pop(name, None)
+
+
+@pytest.mark.parametrize("how", ["stop everything", "its limit"])
+def test_a_helper_left_at_work_by_a_failed_lead_still_stops_with_the_chain(
+    settings_env, project_dir, how
+):
+    # The lead's CLI failed with its Coder at work: Stop everything and the turn's own limit (its
+    # canary too: `_over_living`) reach that Coder, and its work goes on the lead's card.
+    with session_lead(settings_env, project_dir) as (client, model, cid, run_id, gate):
+        gate.wait_partial()
+        lead_failed(client, cid)
+        if how == "stop everything":
+            assert client.post("/api/hold", headers=ORIGIN).status_code == 200
+        else:
+            client.portal.call(client.app.state.runner._over_living, run_id, "over its limit")
+        snap = until(
+            client,
+            cid,
+            lambda s: statuses(s)["Coder"] not in ("running", "waiting", "queued"),
+            timeout=LONG,
+        )
+        assert statuses(snap)["Coder"] in ("cancelled", "failed"), statuses(snap)
+        if how == "stop everything":
+            assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+        else:
+            # (KOLONİ's stop fails the step: its card asks the user, the lead being gone - it
+            # holds the Coder's call alone, and the lead's report wakes nothing till it is
+            # answered.)
+            snap = until(
+                client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"])
+            )
+            assert not woken_runs(client, cid)
+            (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]
+            assert "Stop" in asked["options"], asked
+            answered = client.post(
+                f"/api/questions/{asked['id']}/answer", json={"answer": "Stop"}, headers=ORIGIN
+            )
+            assert answered.status_code == 200, answered.text
+        gone(client, run_id)
+        card = card_of(client, run_id)
+        assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
