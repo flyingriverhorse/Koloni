@@ -241,7 +241,7 @@ def test_finish_now_ends_a_loop_with_what_was_found(make_client, wait_run, proje
     assert "Tester" not in [a["role_name"] for a in snap["agents"]]
     # Only while its recipe runs.
     refused = client.post(finish, headers=OWN)
-    assert refused.status_code == 409 and "no turn" in refused.json()["detail"]
+    assert refused.status_code == 409 and "not at work now" in refused.json()["detail"]
 
 
 def built_then_checked(client):
