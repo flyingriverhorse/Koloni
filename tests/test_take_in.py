@@ -1020,13 +1020,15 @@ def test_the_check_sees_what_the_project_changed_meanwhile_in_files_the_agent_le
     assert (ran["status"], ran["exit_code"]) == ("exited", 0)
 
 
-@pytest.mark.parametrize("mode, ends", [("auto_edit", "failed")])
+@pytest.mark.parametrize("ends", ["failed", "passed"])
 def test_what_the_check_itself_writes_in_the_copy_is_neither_shown_nor_taken(
-    make_client, wait_run, project_dir, mode, ends
+    make_client, wait_run, project_dir, ends
 ):
     """A report it leaves, a file of the agent's it rewrites, a file of the project's it
     changes or deletes: none of it is the agent's work, whether the check passes or not.
-    (Below Full auto: there a failing check goes to the Lead first, K-fullauto-sorma 2.)"""
+    (Below Full auto: there a failing check goes to the Lead first, K-fullauto-sorma 2. A
+    passing one's card is AGENTS.md's, which steers agents: its own test went in by itself.)"""
+    name, own = ("a.txt", "ready") if ends == "failed" else ("AGENTS.md", "applied")
     does = (
         "open('report.xml','w').write('x')\nopen('a.txt','w').write('REWRITTEN')\n"
         "open('lines.txt','a').write('more')\nos.remove('hello.py')"
@@ -1036,24 +1038,24 @@ def test_what_the_check_itself_writes_in_the_copy_is_neither_shown_nor_taken(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), own_test(body=does), text("A done")],
+        [step(write(name, "A")), own_test(body=does), text("A done")],
         project=root_runs(),
-        permission_mode=mode,
+        permission_mode="auto_edit",
     )
     card(client, cid)  # (its check ran by itself before it - slice 3b: no click)
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == ends, timeout=LONG)
     (merge,) = snap["merges"]
     # the card asks about what it asked about before, as it was: the result is of that
-    assert {f["path"]: f["state"] for f in merge["files"]} == {"a.txt": "ready", OWN: "ready"}
-    assert "+A" in of(merge, "a.txt")["diff"] and merge["check"]["stale"] is False
+    assert {f["path"]: f["state"] for f in merge["files"]} == {name: "ready", OWN: own}
+    assert "+A" in of(merge, name)["diff"] and merge["check"]["stale"] is False
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]  # and no second card for the rest
-    assert merge["status"] == "applied" and [f["path"] for f in merge["files"]] == ["a.txt", OWN]
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    assert merge["status"] == "applied" and sorted(f["path"] for f in merge["files"]) == [name, OWN]
+    assert (project_dir / name).read_text(encoding="utf-8") == "A"
     assert not (project_dir / "report.xml").exists() and (project_dir / "hello.py").exists()
     assert lines(project_dir) == NUMBERS
-    assert sorted(f["path"] for f in snap["file_changes"]) == ["a.txt", OWN]
+    assert sorted(f["path"] for f in snap["file_changes"]) == [name, OWN]
 
 
 def test_a_check_that_does_not_end_in_time_did_not_pass(

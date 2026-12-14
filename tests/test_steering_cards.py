@@ -174,8 +174,8 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
 def test_apply_goes_by_the_bytes_the_diff_was_made_from(make_client, wait_run, project_dir):
     """The project's file changes after its diff was read: the yes was not to that. (AGENTS.md
     steers agents: a copy's change of it waits on its card at Auto-edit. Before 0.2.0 the change
-    came inside the read, `_merge_file`; now that is read again before the card shows - so it
-    comes between the card and the click.)"""
+    came inside the read, `_merge_file`; at Auto-edit one made there already showed on the card as
+    a conflict (seen, not traced) - so it comes between the card and the click.)"""
     client, model, cid, run_id = one(
         make_client,
         project_dir,

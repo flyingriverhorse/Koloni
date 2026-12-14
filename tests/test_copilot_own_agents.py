@@ -779,10 +779,12 @@ def test_whether_its_role_is_asked_about_is_read_as_its_task_comes():
     assert gate(own, {}, TASK_HOOK, "t2")[0] == APPROVE_ONCE and asked == ["t2"]
 
 
-def test_always_ask_set_mid_turn_makes_its_role_a_card(
+@pytest.mark.parametrize("answer", ["Allow", "Deny"])
+def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_opens(
     copilot_native,
     wait_run,
-    project_dir,  # noqa: F811
+    project_dir,
+    answer,  # noqa: F811
 ):
     # (A read of .env is a card at every level: while it waits the user sets Opening a
     # sub-agent to Always ask - read as the role's task comes, not as the turn began.)
@@ -803,9 +805,11 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card(
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     question = until_question(client, cid)
     assert "koloni-runner" in question["question"]
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"}, headers=ORIGIN)
+    client.post(f"/api/questions/{question['id']}/answer", json={"answer": answer}, headers=ORIGIN)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (task,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
+    assert task["status"] == ("succeeded" if answer == "Allow" else "denied"), task
 
 
 def test_below_full_auto_a_sub_agents_git_read_asks_where_its_leads_runs(
