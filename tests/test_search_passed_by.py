@@ -8,7 +8,14 @@ shell does not see."""
 
 import pytest
 
-from app.shell.commands import harm_class, names_koloni, names_standing
+from app.shell.commands import (
+    harm_class,
+    names_koloni,
+    names_secret,
+    names_standing,
+    standing_asked,
+    with_cwd,
+)
 
 PASSED_BY = [
     "rg -g '!.koloni' foo",
@@ -29,6 +36,12 @@ FILTERED_OUT = [
     r"gci -r | where { $_.FullName -inotlike '*\.koloni\*' }",
     "ls -R | grep -v .koloni",
     "git ls-files | grep -v '^.koloni/'",
+    # (review 7: as models type them - a path's backslash before the filter, `?`, `-iv`, `-v -e`)
+    r"Get-ChildItem .\src -Recurse | Where-Object { $_.FullName -notmatch '\.koloni' }",
+    r"gci -r | ? { $_.FullName -notmatch '\.koloni' }",
+    "ls -R | grep -iv .koloni",
+    "ls -R | grep -v -e .koloni",
+    "ls -R | grep.exe -v .koloni",
 ]
 STILL_THE_CARD = [
     # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
@@ -94,6 +107,49 @@ def test_a_filter_that_only_leaves_koloni_out_is_no_card(line):
 )
 def test_what_only_looks_like_that_filter_is_still_read(line):
     assert harm_class(line) == "always", line
+
+
+def asked_at_full_auto(line: str) -> bool:
+    """A card at Full auto in a watched turn (as the review probed it): a harm asked at every level,
+    a secret's name, a file that steers later turns."""
+    judged = with_cwd(line, ".")
+    return bool(
+        harm_class(judged, False) == "always"
+        or names_secret(judged)
+        or standing_asked(judged, False)
+    )
+
+
+ASKED_AT_FULL_AUTO = [
+    # (k-canli-2a review 1: `where` not the command of its stage - sh reads the "pattern" as a file)
+    "cat -- where { $_ -notmatch '.koloni/rules.md' }",
+    "echo steer | tee -- where { $_ -notmatch '.git/hooks/pre-commit' }",
+    "echo steer | tee -- where { $_ -notmatch '.koloni/rules.md' }",
+    "echo steer | tee -- where { $_ -notmatch '.claude/settings.json' }",
+    "echo steer | tee -- where { $_ -notmatch '.github/workflows/ci.yml' }",
+    "git add -f -- where { $_ -notmatch '.koloni/rules.md' }",
+    "sed -i s/a/b/ -- where { $_ -notmatch '.koloni/rules.md' }",
+    # (review 2: a glob is no pattern - sh expands it, its first match the pattern, the rest files)
+    "grep -v .koloni/*",
+    "grep -v .koloni/*.md",
+    "ls | grep -v .koloni/*",
+    "ls | grep -v .gi*",
+    # (...nor a grep by its path: it may be another program)
+    "ls | ./grep -v .koloni/rules.md",
+    "ls | C:\\tools\\grep.exe -v .koloni\\rules.md",
+    # (review 7's freed shapes, one step off)
+    r"gc .\.koloni\rules.md | Where-Object { $_ -notmatch 'x' }",
+    "cat -- ? { $_ -notmatch '.koloni/rules.md' }",
+    "ls | grep -iv x .koloni/rules.md",
+    "ls | grep -v -e x .koloni/rules.md",
+    "ls | grep -vf .koloni/rules.md",
+    "ls | grep -v -e .koloni/*",
+]
+
+
+@pytest.mark.parametrize("line", ASKED_AT_FULL_AUTO)
+def test_a_line_that_reaches_koloni_a_secret_or_a_steering_file_is_asked(line):
+    assert asked_at_full_auto(line), line
 
 
 @pytest.mark.parametrize("line", STILL_THE_CARD)
