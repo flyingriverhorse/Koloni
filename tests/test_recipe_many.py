@@ -24,7 +24,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -193,14 +192,14 @@ def test_stop_while_a_spawn_waits_for_its_siblings_to_open_ends_the_turn(
         }
     )
     runner = client.app.state.runner
-    kept_first = runner._kept_first
+    spawn_on = runner._spawn_on  # (T2: `_kept_first`, the seam before, went with the kept card)
 
-    async def held(ctx, call_id, args):  # (the Tester's opening never gets past its checks)
+    async def held(ctx, call_id, args, *more):  # (the Tester's opening never gets past its checks)
         if args.get("role") == "Tester":
             await asyncio.sleep(3600)
-        await kept_first(ctx, call_id, args)
+        return await spawn_on(ctx, call_id, args, *more)
 
-    monkeypatch.setattr(runner, "_kept_first", held)
+    monkeypatch.setattr(runner, "_spawn_on", held)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=4)
     snap = until(client, cid, lambda s: {"Coder", "Reviewer"} <= set(statuses(s)))
     assert "Tester" not in statuses(snap)
@@ -227,9 +226,9 @@ def test_an_answer_of_the_same_agent_with_spawns_of_its_own_does_not_strand_a_he
         }
     )
     runner = client.app.state.runner
-    kept_first = runner._kept_first
+    spawn_on = runner._spawn_on
 
-    async def answer_first(ctx, call_id, args):
+    async def answer_first(ctx, call_id, args, *more):
         if args.get("role") == "Tester":  # (while the Coder and the Reviewer wait for it)
             with runner._factory() as session:
                 message_id = session.get_one(ToolCall, call_id).message_id
@@ -243,9 +242,9 @@ def test_an_answer_of_the_same_agent_with_spawns_of_its_own_does_not_strand_a_he
             await runner._run_tools(
                 replace(ctx, answering=True, own_calls=set()), None, message_id, asked
             )
-        await kept_first(ctx, call_id, args)
+        return await spawn_on(ctx, call_id, args, *more)
 
-    monkeypatch.setattr(runner, "_kept_first", answer_first)
+    monkeypatch.setattr(runner, "_spawn_on", answer_first)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=4)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", (snap["runs"][0]["error"], statuses(snap))

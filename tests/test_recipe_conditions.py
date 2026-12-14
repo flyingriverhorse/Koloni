@@ -8,13 +8,11 @@ import pytest
 
 from app.shapes.schemas import RecipeStep
 from app.teams import recipe_run
-from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
-from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
@@ -30,7 +28,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Quality lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 TEST = part("test", "Run the tests", {"role": "Tester"}, done_when="no_findings")
@@ -90,9 +87,10 @@ def test_a_failing_test_runs_the_fix_then_the_tests_again_then_the_review():
     assert state["status"] == "running"
 
 
-@pytest.mark.parametrize(("failing", "status"), [(False, "done"), (True, "ready")])
-def test_a_report_end_asks_to_take_in_a_fix_and_only_a_fix(failing, status):
-    """B-178: at a "report" end (Quality check's) the Debugger's fix is the user's Take in."""
+@pytest.mark.parametrize("failing", [False, True])
+def test_a_report_end_is_done_with_a_fix_and_with_none(failing):
+    """B-178: at a "report" end (Quality check's) the Debugger's fix waits on the lead's branch
+    card, as any step's work (T2: no Take in of the user's at Ready for you)."""
     state = run_of(
         graph(
             [TEST, FIX],
@@ -102,15 +100,14 @@ def test_a_report_end_asks_to_take_in_a_fix_and_only_a_fix(failing, status):
         )
     )
     done(state, "Tester", found=failing)
-    recipe_run.advance(state)
+    said = recipe_run.advance(state)
     if failing:
         done(state, "Debugger")
         recipe_run.advance(state)
         done(state, "Tester")
-        assert recipe_run.advance(state) == (
-            "The recipe is at its end: the user is asked to take the work in."
-        )
-    assert state["status"] == status
+        said = recipe_run.advance(state)
+    assert said.startswith(f"The recipe is at its end. {recipe_run.AT_END}"), said
+    assert state["status"] == "done"
 
 
 def test_a_problem_with_no_findings_to_hand_on_is_given_in_the_task():
@@ -156,7 +153,7 @@ def test_tests_that_keep_failing_stop_at_the_loops_round_limit():
     done(state, "Tester", found=True)
     said = recipe_run.advance(state)
     # G1.2's end: the user's - the last fix was tested, no third Debugger opened.
-    assert (state["status"], state["at"]) == ("ready", "test")
+    assert (state["status"], state["at"]) == ("done", "test")
     assert state["why"] == "findings are left after 2 rounds of Fix it"
     assert said.startswith("The recipe stops here: findings are left after 2 rounds of Fix it.")
     assert len(state["agents"]) == 5  # (Tester, Debugger, Tester, Debugger, Tester)
@@ -346,9 +343,7 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
         }
     )
     cid, run_id = quality_run(client, project_dir)
-    # B-178: the fix is the user's Take in, at Ready for you - not a kept copy's card.
-    snap = until(client, cid, over)
-    assert not (project_dir / "calc.py").exists()
+    # B-178: the fix is the work: it waits on the lead's card as any step's (T2), not a kept copy's.
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "calc.py").read_text() == "x = 1\n"
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)
@@ -366,7 +361,7 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
         in told[0]
     )
     assert "Fixed: back to Run the tests, round 1 of 2" in told[1]
-    assert row(snap)["status"] == "in"
+    assert row(snap)["status"] == "done"
     # Before a fix, the Tester is told a failing test is a finding, failing before or not.
     assert (
         "Here every test or command that fails is a finding"

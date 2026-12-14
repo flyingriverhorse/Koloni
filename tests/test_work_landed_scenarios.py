@@ -10,8 +10,6 @@ Contract:
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
-import pytest
-
 from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -29,7 +27,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
@@ -77,9 +74,6 @@ def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_ru
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").read_bytes() == b"a = 1\n"
     assert landed(snap) == ["In the project: a.py (+1 −0)."]
-    # The Lead is told what Take in put in the project, for its answer (Ready for you asked in its
-    # call that opened the team's lead, at the lead's end).
-    assert "In the project: a.py (+1 −0)." in by_call(snap)[0][1]
 
 
 def test_a_rejected_card_says_nothing_reached_the_project(make_client, wait_run, project_dir):

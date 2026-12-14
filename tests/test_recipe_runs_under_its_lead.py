@@ -163,10 +163,12 @@ def test_stop_on_the_team_stops_its_lead_and_its_step(make_client, wait_run, pro
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you")
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert coder["status"] == "failed" and "stopped" in coder["error"].lower()
-    assert not (project_dir / "a.py").exists()
-    # After the Stop the Orchestrator hears where the recipe is, not "open its lead".
+    # (No git here: its lead works in the project itself, T2 - the held write may land before the
+    # Stop reaches it, released as it is; before, a recipe's copy hid that.)
+    # After the Stop it is not told to open its lead: the recipe has ended in this turn, the chat's
+    # door is its own again (T2).
     after = offered(model)[-1][1]
-    assert "is stopped" in after and "works by its Just build recipe" not in after, after
+    assert "works by its Just build recipe" not in after, after
 
 
 def test_a_recipe_of_a_team_with_no_lead_is_refused_with_open_it_on_the_agents_page(

@@ -46,8 +46,6 @@ from tests.test_recipes_scenarios import step as part
 from tests.test_recovery import seed
 from tests.test_spawn import begin, call, opens, role_id, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
-
 READY = "Ready for you"  # (an older chat's card: T2 asks none at a recipe's end)
 
 
@@ -271,9 +269,7 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     ]
 
 
-def test_two_teams_run_by_their_leads_and_meet_in_one_ready_for_you(
-    make_client, wait_run, project_dir
-):
+def test_two_teams_run_by_their_leads_each_on_its_own_row(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
             "Lead": [
@@ -296,11 +292,8 @@ def test_two_teams_run_by_their_leads_and_meet_in_one_ready_for_you(
         one_step(client, "Just write", "Docs writer"),
     )
     cid, run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
-
-    snap = until(client, cid, over)
-    assert not (project_dir / "a.py").exists() and not (project_dir / "b.md").exists()
-    assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["done", "done"]
-
+    # (No git here: each lead works in the project itself, T2 - in a repository, two branches and
+    # two cards: `test_recipe_branch`.)
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
     assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["done", "done"]
@@ -631,9 +624,9 @@ def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_wo
         f"{LEAD} ended before its end: rule broken: Test it was not done",
     )
     assert [s["state"] for s in row(snap)["steps"]] == ["done", "skipped", "next"]
-    assert not (project_dir / "a.py").exists()
-    # What it made is a kept copy's card: the user's to take in or throw away.
-    assert [m["status"] for m in snap["merges"]] == ["kept"]
+    # What it made: no git here - its lead worked in the project itself (T2), no card. (In a
+    # repository it waits on the lead's branch card: `test_recipe_branch`.)
+    assert (project_dir / "a.py").exists() and snap["merges"] == []
 
 
 def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(

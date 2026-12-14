@@ -28,7 +28,6 @@ from tests.test_recipe_run_scenarios import (
 )
 from tests.test_spawn import begin, call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
@@ -201,9 +200,7 @@ def test_stop_ends_the_wait_for_a_reset_and_the_agent_does_not_go_on(
     assert row(snap)["status"] == "stopped" and len(model.calls_of["Coder"]) == 1
 
 
-def test_finish_now_ends_a_loop_at_ready_for_you_with_what_was_found(
-    make_client, wait_run, project_dir, gate
-):
+def test_finish_now_ends_a_loop_with_what_was_found(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
@@ -232,13 +229,15 @@ def test_finish_now_ends_a_loop_at_ready_for_you_with_what_was_found(
     assert client.post(finish, headers=OWN).status_code == 200
     gate.release()
     snap = until(client, cid, over)
-    assert row(snap)["status"] == "ready"
+    assert row(snap)["status"] == "done"
     assert (
         row(snap)["why"]
         == "finished by you at its Build it step: what was found so far is left to you"
     )
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "greet.py").exists() and row(snap)["status"] == "in"
+    # (Its work waits on its lead's card - T2: no Take in of Ready for you.)
+    lead = next(a for a in snap["agents"] if a["name"] == LEAD)
+    assert [m["agent_id"] for m in snap["merges"]] == [lead["id"]], snap["merges"]
     assert "Tester" not in [a["role_name"] for a in snap["agents"]]
     # Only while its recipe runs.
     refused = client.post(finish, headers=OWN)
@@ -337,7 +336,7 @@ def test_at_full_auto_the_lead_picks_who_checks(make_client, wait_run, project_d
     assert "Who checks?" in card["question"]
     assert (card["answer"], card["lead_why"]) == ("Reviewer", "A second pair of eyes.")
     assert [a["role_name"] for a in snap["agents"] if a["depth"] == 2] == ["Coder", "Reviewer"]
-    assert row(snap)["status"] == "in" and (project_dir / "greet.py").exists()
+    assert row(snap)["status"] == "done" and (project_dir / "greet.py").exists()
 
 
 def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_so(
@@ -366,7 +365,8 @@ def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_
 
 def test_a_writer_only_review_fits_nobody_till_the_user_says_who_checks():
     from app.teams import recipe_run
-    from tests.test_recipe_run_scenarios import done, run_of
+    from tests.test_recipe_conditions import done
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
@@ -437,7 +437,7 @@ def test_with_no_other_role_on_to_check_it_the_writer_checks_and_its_node_says_s
         client, project_dir, (teams_of(client)["Web app"], built_then_checked(client))
     )
     snap = until(client, cid, over)
-    assert [q["question"] for q in snap["questions"]] == [asked(snap)["question"]]
+    assert snap["questions"] == []  # (no "Who checks?": the writer checks)
     assert [s["own_check"] for s in row(snap)["steps"]] == [False, True, False]
     wait_run(client, cid, run_id)
 

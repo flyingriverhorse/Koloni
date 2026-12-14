@@ -4,11 +4,8 @@ superseded (no longer answered) and asked again, naming the files."""
 
 import hashlib
 
-import pytest
-
 from app.agent import CHANGED_SINCE, Ctx
 from app.db.models import Agent, Conversation, FileChange, Run
-from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -20,8 +17,13 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+
+
+def lead_copy(runner):
+    """The lead's working copy - the recipe's work, its steps' agents write in it (T2)."""
+    (lead,) = [c.agent_id for c in runner._ctxs.values() if c.name == LEAD]
+    return runner._copies[lead]
 
 
 def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
@@ -56,9 +58,8 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], recipe))
     card = asked(until(client, cid, asked))
     assert "Write the spec" in card["question"]
-    # The spec changes in the recipe's copy while the card waits.
-    runner = client.app.state.runner
-    copy = runner._copies[runner._recipe_copy[run_id]]
+    # The spec changes in the lead's copy while the card waits.
+    copy = lead_copy(client.app.state.runner)
     (copy.root / "spec.md").write_text("v2\n")
     say(client, card, "Go on")
 
@@ -71,9 +72,7 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
     assert answer(client, card["id"], "Go on").status_code == 409
     say(client, again, "Go on")  # (unchanged since this card: the recipe goes on)
 
-    ready = asked(until(client, cid, over))
-    say(client, ready, "Take in")
-    wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)  # (its lead's work goes in as any agent's: no Ready for you)
     assert (project_dir / "spec.md").read_text() == "v2\n"
 
 
@@ -165,9 +164,12 @@ def test_a_spec_approval_is_asked_again_when_a_command_wrote_a_file_in_the_copy(
                 text("done"),
                 text("done"),
             ],
-            "Spec writer": [text("the spec")],
+            # (a file of its own first: the lead's copy is made with the step's first write)
+            "Spec writer": [step(write("notes.md", "n\n")), text("the spec")],
         }
     )
+    writer = next(r for r in client.get("/api/roles").json() if r["name"] == "Spec writer")
+    client.patch(f"/api/roles/{writer['id']}", json={"tools": [*writer["tools"], "write_file"]})
     recipe = made(
         client,
         "Spec first",
@@ -181,8 +183,7 @@ def test_a_spec_approval_is_asked_again_when_a_command_wrote_a_file_in_the_copy(
     )
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], recipe))
     card = asked(until(client, cid, asked))
-    runner = client.app.state.runner
-    copy = runner._copies[runner._recipe_copy[run_id]]
+    copy = lead_copy(client.app.state.runner)
     (copy.root / "spec.md").write_text("as a command wrote it\n")  # (no FileChange row)
     say(client, card, "Go on")
     again = asked(until(client, cid, lambda s: (a := asked(s)) and a["id"] != card["id"]))
@@ -191,10 +192,10 @@ def test_a_spec_approval_is_asked_again_when_a_command_wrote_a_file_in_the_copy(
     wait_run(client, cid, run_id)
 
 
-def test_in_the_shared_copy_the_digest_leaves_out_what_another_rows_agents_wrote(
+def test_in_the_leads_copy_the_digest_leaves_out_what_another_agents_wrote(
     make_client, project_dir
 ):
-    # (The review of B-143, S4: the copy is every team's - another team's writes kept superseding a Go on.)
+    # (The review of B-143, S4: another agent's writes in the copy kept superseding a Go on.)
     from types import SimpleNamespace
 
     from app.workspace import Workspace
@@ -246,13 +247,13 @@ def test_in_the_shared_copy_the_digest_leaves_out_what_another_rows_agents_wrote
         changes=lambda: [("README.md", "new", "ready"), ("spec.md", "new", "ready")],
         workspace=lambda: Workspace(str(project_dir)),
     )
-    runner._copies["lead"], runner._recipe_copy["r"] = copy, "lead"
+    runner._copies["lead"] = copy  # (the lead's copy: its steps' agents write in it)
     ctx = Ctx(
-        run_id="r", cid="c", root=str(project_dir), agent_id="lead", role="Lead", tools=(), depth=0
+        run_id="r", cid="c", root=str(project_dir), agent_id="lead", role="Lead", tools=(), depth=1
     )
     try:
         assert list(runner._work_digest(ctx, ["spec"])) == [
             "spec.md"
         ]  # (a command's file, on no record: the step's)
     finally:
-        runner._copies.pop("lead"), runner._recipe_copy.pop("r")
+        runner._copies.pop("lead")

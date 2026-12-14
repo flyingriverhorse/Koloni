@@ -32,7 +32,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
@@ -146,12 +145,8 @@ def test_the_teams_leads_work_at_the_same_time_opened_by_koloni_beside_the_first
             for team, recipe in rows_of(client, True)
         ],
     )
-    snap = until(client, cid, over)
-    assert [row(snap, at)["status"] for at in range(3)] == ["ready"] * 3
-    # Three leads at once in the recipe's copy: nothing of it in the project before Take in.
-    assert not (project_dir / "a.py").exists() and not (project_dir / "b.md").exists()
     snap = wait_run(client, cid, run_id)
-    assert [row(snap, at)["status"] for at in range(3)] == ["in"] * 3
+    assert [row(snap, at)["status"] for at in range(3)] == ["done"] * 3
     assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
     leads = [a for a in snap["agents"] if a["role_name"].endswith(" lead")]
     assert sorted(a["role_name"] for a in leads) == ["Docs lead", "Quality lead", "Web app lead"]
@@ -196,7 +191,7 @@ def test_in_manual_the_lead_is_told_to_open_its_leads_in_one_message_and_they_wo
     )
     cid, run_id = manual(client, project_dir, *rows_of(client, False))
     snap = until(client, cid, over)
-    assert [row(snap, at)["status"] for at in range(2)] == ["ready", "ready"]
+    assert [row(snap, at)["status"] for at in range(2)] == ["done", "done"]
     spawn_of = next(
         t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
     )

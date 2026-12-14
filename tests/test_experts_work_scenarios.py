@@ -8,8 +8,6 @@ Contract: see `tests/test_experts_scenarios.py`. An expert is offered `learn` at
 passed; an expert that learned is still one who checks (it wrote nothing).
 """
 
-import pytest
-
 from app.db.models import OwnRequest
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
@@ -24,8 +22,6 @@ from tests.test_recipe_run_scenarios import by_call, manual, recipe_named, row, 
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, names, opens, spawn, step
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 NONE = "Fine.\n\nChecked: read the plan\n\nFindings: none"
 LEAD = "Payments lead"  # (runs its team's recipe since T1, `k-tarif-lider`)
@@ -277,9 +273,8 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
     # Learn is for the expert whose guide is old: the other is no role of the step.
     assert calls[0][0] == "failed" and "at its Learn step, for Pay expert" in calls[0][1]
     assert "the Users expert role is not one of its roles" in calls[0][1]
-    # (The card is asked in the Orchestrator's call that opened the lead, at the lead's end.)
     assert [status for status, _said in calls[1:]] == ["succeeded"] * 6
-    assert by_call(snap)[0][0] == "running"
+    assert by_call(snap)[0][0] == "succeeded"  # (T2: no card held its call at the lead's end)
     # The expert that learned checks the plan too: it wrote nothing, nobody is asked who checks.
     assert not any("Who checks" in q["question"] for q in snap["questions"])
     assert strip(row(snap)) == [
@@ -288,7 +283,7 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
         ("check", "done", 0),
         ("build", "done", 0),
         ("test", "done", 0),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]
 
 
@@ -360,21 +355,3 @@ def test_an_expert_that_learned_still_checks():
     done(state, "a2", "Planner")
     assert state["at"] == "check"
     assert recipe_run.unchecked(state) == [] and recipe_run.allowed(state) == {"pay expert"}
-
-
-def test_asked_for_changes_with_no_loop_it_goes_back_past_a_step_with_no_expert():
-    drawn = RecipeGraph.model_validate(
-        graph(
-            [
-                part("learn", "Learn", {"experts": "stale"}),
-                part("build", "Build", {"role": "Coder"}),
-            ],
-            [("start", "learn"), ("learn", "build"), ("build", "end")],
-        )
-    )
-    state = recipe_run.begin(
-        drawn, "r", "Experts", lambda one: [] if hasattr(one.who, "experts") else [(one.who.role,)]
-    )
-    done(state, "a1", "Coder")
-    assert state["status"] == recipe_run.READY
-    assert recipe_run.back_to(state) == "Build" and state["at"] == "build"

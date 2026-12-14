@@ -28,8 +28,6 @@ from tests.test_recipe_run_scenarios import (
 )
 from tests.test_spawn import begin, call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
-
 # K-takim-duzen's: the team, its new default, and the roles any recipe may call.
 DEFAULTS = {
     "ML": "Model change",
@@ -287,7 +285,7 @@ def test_model_change_plans_has_the_learned_expert_review_builds_and_compares_tw
         ("experts", "done", 0),
         ("build", "done", 1),
         ("metrics", "done", 1),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]
 
 
@@ -312,7 +310,7 @@ def test_a_pipeline_change_is_checked_for_its_data_and_fixed_once(make_client, p
         },
     )
     assert opened(snap) == ["Data engineer", "Data analyst", "Data engineer", "Data analyst"]
-    assert strip(row(snap)) == [("build", "done", 1), ("quality", "done", 1), ("end", "now", 0)]
+    assert strip(row(snap)) == [("build", "done", 1), ("quality", "done", 1), ("end", "done", 0)]
 
 
 def test_an_infra_change_is_checked_by_two_at_once_fixed_once_and_reviewed(
@@ -349,7 +347,7 @@ def test_an_infra_change_is_checked_by_two_at_once_fixed_once_and_reviewed(
         ("build", "done", 1),
         ("reviews", "done", 1),
         ("review", "done", 0),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]
 
 
@@ -372,7 +370,7 @@ def test_docs_are_written_reviewed_and_written_again_once(make_client, project_d
         },
     )
     assert opened(snap) == ["Docs writer", "Reviewer", "Docs writer", "Reviewer"]
-    assert strip(row(snap)) == [("write", "done", 1), ("review", "done", 1), ("end", "now", 0)]
+    assert strip(row(snap)) == [("write", "done", 1), ("review", "done", 1), ("end", "done", 0)]
 
 
 @pytest.mark.parametrize(
@@ -422,5 +420,5 @@ def test_upkeep_updates_tests_debugs_only_when_they_fail_and_tests_again(make_cl
         ("update", "done", 0),
         ("test", "done", 1),
         ("fix", "done", 1),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]

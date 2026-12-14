@@ -19,7 +19,7 @@ from tests.test_spawn import begin, call, depths, led, spawn, step
 from tests.test_take_in_scenarios import LONG, RUNS, git, needs_git, ready
 from tests.test_take_in_tool import take
 
-pytestmark = [needs_git, pytest.mark.usefixtures("lead_runs_row")]
+pytestmark = needs_git
 LEAD = "Web app lead"
 
 
@@ -440,3 +440,79 @@ def test_a_team_request_lead_works_on_its_own_branch(make_client, wait_run, proj
     asked = cards(client, run_id)["Backend / API lead 2"]
     assert git(project_dir, "show", f"{asked.branch['name']}:items.py") == "ok"
     assert not (project_dir / "items.py").exists()
+
+
+SIZES = "import os\nprint(sum(os.path.getsize(f) for f in ('a.py', 'b.md') if os.path.exists(f)))\n"
+
+
+def tries(client, name, role):
+    return made(
+        client,
+        name,
+        graph(
+            [part("try", "Try it", {"candidates": role, "most": 2})],
+            [("start", "try"), ("try", "end")],
+        ),
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="T4: `_recipe_copy`, T2's holdout for a recipe's Candidates step, is one key a turn "
+    "(last wins); keyed by the lead it needs `candidates_pick._moved` too - T4's file",
+)
+def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
+    make_client, wait_run, project_dir, gate
+):
+    # The first writer's suspect, shown: the turn's one `_recipe_copy` is last-wins - Web app's
+    # pick, held till Docs' candidates had started, goes into the Docs lead's worktree and Web
+    # app's lead has no card.
+    from tests.test_parallel import until
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(
+                    call("spawn_agent", {"role": LEAD, "task": "the page"}, "l1"),
+                    call("spawn_agent", {"role": "Docs lead", "task": "the words"}, "l2"),
+                ),
+                text("both ended"),
+            ],
+            LEAD: [spawn("Coder", "write a.py", "c"), text("web done")],
+            "Docs lead": [spawn("Docs writer", "write b.md", "d"), text("docs done")],
+            "Coder": [gate.step(step(write("a.py", "x" * 5))), text("short")],
+            "Coder 2": [step(write("a.py", "y" * 30, id="w2")), text("long")],
+            "Docs writer": [step(write("b.md", "d" * 5, id="w3")), text("short")],
+            "Docs writer 2": [step(write("b.md", "e" * 30, id="w4")), text("long")],
+        }
+    )
+    (project_dir / "measure.py").write_text(SIZES, encoding="utf-8")
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
+    patched = client.patch(
+        f"/api/projects/{pid['id']}", json={"measure_command": "python measure.py"}, headers=OWN
+    )
+    assert patched.status_code == 200, patched.text
+    teams = teams_of(client)
+    rows = [
+        (teams["Web app"], tries(client, "Web tries", "Coder")),
+        (teams["Docs"], tries(client, "Docs tries", "Docs writer")),
+    ]
+    cid, run_id = on_its_branch(client, project_dir, *rows, mode="full_auto")
+    gate.wait_partial()  # (Web app's candidates have started)
+    until(
+        client,
+        cid,
+        lambda s: any(
+            a["name"] == "Docs lead" and a["status"] in ("completed", "failed") for a in s["agents"]
+        ),
+        timeout=120,
+    )
+    gate.release()
+    snap = wait_run(client, cid, run_id, LONG)
+    held = cards(client, run_id)
+    assert set(held) == {LEAD, "Docs lead"}, (set(held), [a["name"] for a in snap["agents"]])
+    web, docs = held[LEAD].branch["name"], held["Docs lead"].branch["name"]
+    assert git(project_dir, "show", f"{web}:a.py") == "y" * 30
+    assert git(project_dir, "show", f"{docs}:b.md") == "e" * 30
+    assert git(project_dir, "ls-tree", "--name-only", web, "b.md") == ""
+    assert git(project_dir, "ls-tree", "--name-only", docs, "a.py") == ""

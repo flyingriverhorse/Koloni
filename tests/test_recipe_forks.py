@@ -2,8 +2,6 @@
 they meet again waits for all of them. A way is one group (which keeps its own wait) or steps one
 after another; what cannot run so is refused as it is saved."""
 
-import pytest
-
 from app.agent import AgentRunner
 from app.shapes.schemas import RecipeGraph, WhoLead
 from app.teams import recipe_run
@@ -18,7 +16,6 @@ from tests.test_recipes_scenarios import SMALL, graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 # R172: "Your message" to two groups - Checks (first done) and All at once - both to the end.
@@ -237,7 +234,7 @@ def test_two_groups_from_the_start_both_run_and_the_end_waits_for_both():
     recipe_run.entry_of(state, "D")["ok"] = True
     assert recipe_run.complete(state)
     recipe_run.advance(state)
-    assert (state["at"], state["status"], state["done"]) == ("end", "ready", ["start+"])
+    assert (state["at"], state["status"], state["done"]) == ("end", "done", ["start+"])
     assert state["outrun"] == {"start+": ["build", "test"]}
 
 
@@ -332,7 +329,7 @@ def test_r172_the_second_group_runs_beside_the_first_and_both_go_to_the_end(
     steps = row(snap)["steps"]
     assert [(one["name"], one["state"], one["group"]) for one in steps] == [
         ("Checks + All at once", "done", True),
-        ("You", "now", False),
+        ("You", "done", False),
     ]
     assert strip_of(snap) == [
         [("Build it", "stopped"), ("Test it", "stopped")],

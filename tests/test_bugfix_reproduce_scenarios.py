@@ -41,10 +41,8 @@ from tests.test_recipe_proof_scenarios import (
     ran_tests,
     scripts,
 )
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
+from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -110,9 +108,9 @@ def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_di
     )
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == [LEAD], by_call(snap)
+    assert opened(snap, 1) == [LEAD], by_call(snap)
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
 def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
@@ -136,12 +134,11 @@ def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
     # Fix it is told the fix may be in: it checks it, as its own.
     assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
     assert FIX_IN.split("{")[0] not in agent(snap, "Debugger")["task"]
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
 def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait_run, project_dir):
-    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come, not
-    # "Ready for you" with Take in.
+    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come.
     client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="auto_edit")
     snap = card_at_reproduce(client, cid)
     card = asked(snap)
@@ -311,7 +308,7 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     snap = approving(
         client,
         cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
     )
     if want != "in":
         said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED["what"]
@@ -363,7 +360,7 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
     done(state, "Reviewer", found=True)
     recipe_run.advance(state)
     assert (state["status"], state["why"]) == (
-        "ready",
+        "done",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
 
@@ -534,9 +531,9 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
     snap = approving(
         client,
         cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
     )
-    question = asked(snap)["question"]
+    question = (asked(snap) or {}).get("question")
     if want == "in":
         assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), question)
         (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
@@ -579,7 +576,7 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
         assert row(snap)["why"] == f"Not checked: {TESTS_CHANGED.format(files=TEST)}", row(snap)
     else:  # (at Full auto, shown: taken in unasked)
         snap = wait_run(client, cid, run_id)
-        assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+        assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
     assert list(kept_reds(client)) == [red], kept_reds(client)

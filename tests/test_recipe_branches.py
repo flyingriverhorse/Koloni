@@ -5,7 +5,6 @@ candidates may be in a branch, one a group."""
 
 from types import SimpleNamespace
 
-import pytest
 from sqlalchemy import select
 
 from app.db.models import ConversationTeam
@@ -24,7 +23,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 # Build → Test it ∥ Write docs → Review, in one group.
@@ -448,9 +446,11 @@ def test_a_next_step_koloni_decided_is_not_opened_once_its_group_went_on(
         }
     )
     runner = client.app.state.runner
-    ready, raced = runner._recipe_copy_ready, []
+    # (The last await before the opening: `_recipe_task` - T2's `_recipe_copy_ready`, the seam
+    # before, went with the recipe's copy.)
+    ready, raced = runner._recipe_task, []
 
-    async def racing(ctx):
+    async def racing(ctx, *more):
         # Between KOLONİ's decision to open Test it and its opening: Write docs is done first, and
         # the recipe goes on to Check - a place of the Tester's too, not this one's.
         if runner._chained and not raced:
@@ -462,9 +462,9 @@ def test_a_next_step_koloni_decided_is_not_opened_once_its_group_went_on(
 
             raced.append(True)
             runner._change_rows(ctx.cid, ctx.run_id, how)
-        await ready(ctx)
+        return await ready(ctx, *more)
 
-    runner._recipe_copy_ready = racing
+    runner._recipe_task = racing
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], made(client, "R", drawn))
     )
@@ -564,7 +564,7 @@ def test_first_one_branch_done_stops_the_other_and_the_recipe_goes_on(
 
     snap = until(client, cid, over)
     state = row(snap)
-    assert state["status"] == "ready" and state["steps"][0]["state"] == "done"
+    assert state["status"] == "done" and state["steps"][0]["state"] == "done"
     assert strip_of(snap) == [[("Quick", "done")], [("Slow", "stopped"), ("Review", "stopped")]]
     docs = next(a for a in snap["agents"] if a["role_name"] == "Docs writer")
     assert (
@@ -679,7 +679,7 @@ def test_a_candidates_step_in_a_branch_picks_and_the_other_branchs_file_survives
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
     assert "Coder 2 did Try it before you" in tester["task"]
     assert "REPORT OF THE WINNER" in tester["task"] and "LOSER" not in tester["task"]

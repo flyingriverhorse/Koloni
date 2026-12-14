@@ -46,8 +46,6 @@ from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.turn_helpers import HeldClock
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
-
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SORT = ["by date", "by name"]
 POST = {"method": "POST", "url": "https://example.com/x", "body": "a"}  # (a card never parked)
@@ -454,7 +452,9 @@ def test_at_full_auto_the_leads_own_question_still_waits_for_the_user(
     assert wait_run(client, cid, run_id)["questions"][0]["lead_why"] is None
 
 
-def test_a_recipes_ask_me_is_answered_and_its_take_in_waits(make_client, wait_run, project_dir):
+def test_a_recipes_ask_me_is_answered_and_nothing_is_armed_for_its_work(
+    make_client, wait_run, project_dir
+):
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_recipe_run_scenarios import made
     from tests.test_recipes_scenarios import graph
@@ -504,23 +504,13 @@ def test_a_recipes_ask_me_is_answered_and_its_take_in_waits(make_client, wait_ru
     def snap():
         return client.get(f"/api/conversations/{cid}").json()
 
-    ready = until(
-        lambda: next(
-            (
-                q
-                for q in snap()["questions"]
-                if q["status"] == "pending" and "Take the work into the project" in q["question"]
-            ),
-            None,
-        )
-    )
+    wait_run(client, cid, run_id)
     (card,) = [q for q in snap()["questions"] if q["lead_why"]]
     assert "Write the spec" in card["question"] and card["leave"]
     assert (card["answer"], card["lead_why"]) == ("Go on", "The spec covers paging and sorting.")
-    # Take in is the user's: nothing is armed for it, whatever the minutes
+    # (T2: no Take in card at the recipe's end - its work waits on its lead's card, and nothing is
+    # armed for it, whatever the minutes)
     assert lead_timers(clock, 600.0) == []
-    client.post(f"/api/questions/{ready['id']}/answer", json={"answer": "Take in"}, headers=OWN)
-    wait_run(client, cid, run_id)
 
 
 def after_a_turn(client, wait_run, project_dir):
