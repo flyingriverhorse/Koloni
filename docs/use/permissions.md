@@ -41,9 +41,9 @@ says it in a line of its own.
 "Card" means the agent stops and waits until you answer on a card in the chat.
 "Runs" means it goes ahead without asking.
 
-[![Permission and approval flow: what asks at each level, what a risky command does at Full auto, the card, Always run rules, the harm check, who may answer a card and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![Permission and approval: what asks at Auto-edit files and at Full auto, row by row - from reads, file changes and commands to a push, a steering file, a new role and an agent's finished work on its card; what a risky command does at Full auto; the card and its Always run rule; who may answer a card; where the wall is; and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
-*The levels at a glance; the table below has every case.*
+*The two levels at a glance; the table below has every case.*
 
 | Action | Auto-edit files | Full auto |
 |---|---|---|
