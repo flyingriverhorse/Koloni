@@ -468,45 +468,47 @@ def typed(client, cid, words):
     )
 
 
-# Claude Code names an MCP server's tool `mcp__<server>__<tool>`: a server of the user's cannot
-# give a bare built-in's name (a tool it calls WebFetch is `mcp__<server>__WebFetch`), nor one of
-# KOLONİ's own - a server named `koloni_` gives `mcp__koloni___<tool>`. A name with "mcp__" only
-# in its middle is no MCP tool's Claude Code makes: read as one all the same, it is a card.
-HELD = (
-    "mcp__github__create_pull_request",
-    "mcp__slack__WebFetch",
-    "mcp__koloni___create_pull_request",
-    "Fake_mcp__github__create_pull_request",
-)
-
-
-@pytest.mark.parametrize("name", HELD)
-def test_a_woken_answers_own_mcp_servers_tool_is_a_card_it_waits_on_your_own_answer_runs_it(
+@pytest.mark.parametrize("level", ["full_auto", "auto_edit"])
+def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
-    name,
+    level,
 ):
-    # With the user's own Claude Code setup its own MCP servers load: a tool of one (a pull
-    # request on GitHub) may act off this machine in an answer nobody typed for. It was refused at
-    # once ("Not run: ... nobody is here"); since 14 Dec 2026 its card waits for the user, at every
-    # level, as a push's does - and the Orchestrator never answers it for them.
-    pr = {"tool": name, "input": {"title": "CSV"}, "result": "#7"}
+    """With the user's own Claude Code setup its own MCP servers load. A woken answer's tool of one
+    was refused at once ("Not run: ... nobody is here"); since 14 Dec 2026 (the owner: "as in my own
+    Claude Code session") it is asked exactly as in the answer the user typed - at Auto edit a card
+    that answer waits on, at Full auto what the typed answer gets (here, the Orchestrator doing the
+    work itself: run)."""
+    pr = {"tool": "mcp__github__create_pull_request", "input": {"title": "CSV"}, "result": "#7"}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
     )
-    rescript([pr, {"say": "Done."}])
-    gate.release()
-    card = answer_leave(client, cid, "Deny")
-    assert name in card["question"], card
-    woken_one(client, cid, 30)
-    # (its hook says "ask"; KOLONİ's answer to `can_use_tool` is the word)
-    (said,) = claude_app.record()["asked"]
-    assert said["behavior"] == "deny", said
-    # The same call in an answer the user typed for, at Full auto: run, as before.
-    typed(client, cid, "open the PR")
-    (said,) = claude_app.record()["asked"]
-    assert said["behavior"] == "allow", said
+    if level != "full_auto":
+        lowered = client.patch(
+            f"/api/conversations/{cid}", json={"permission_mode": level}, headers=OWN_PAGE
+        )
+        assert lowered.status_code == 200, lowered.text
+    seen = []
+    for answer in ("woken", "typed"):
+        rescript([pr, {"say": "Done."}])
+        if answer == "woken":
+            gate.release()
+        else:
+            client.post(
+                f"/api/conversations/{cid}/messages",
+                json={"content": "open the PR"},
+                headers=OWN_PAGE,
+            )
+        card = answer_leave(client, cid) if level != "full_auto" else None
+        if answer == "woken":
+            woken_one(client, cid, 30)
+        else:
+            settled(client, cid, 30)
+        # (its hook says "ask"; KOLONİ's answer to `can_use_tool` is the word)
+        (said,) = claude_app.record()["asked"]
+        seen.append((said["behavior"], card is not None and pr["tool"] in card["question"]))
+    assert seen[0] == seen[1] == ("allow", level != "full_auto"), seen
 
 
 def answer_leave(client, cid, word="Allow"):

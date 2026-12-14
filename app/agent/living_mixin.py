@@ -903,13 +903,6 @@ class LivingMixin:
             self._wake_due.discard(one)
             self._wake(*one)
 
-    def _woken_answer(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether this is a woken answer's own step - its Orchestrator's, nobody typed for it."""
-        if ctx.depth or ctx.answering or ctx.discussion:
-            return False
-        with self._factory() as session:
-            return self._woken_told(session, ctx) == WOKEN
-
     def _woken_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What a woken answer's Orchestrator is told (`_history_lead`): nobody wrote to it now."""
         if ctx.depth or ctx.answering or ctx.discussion:
