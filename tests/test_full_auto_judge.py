@@ -35,6 +35,7 @@ from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     judging,
 )
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks)
 from tests.test_spawn import call, step
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -748,12 +749,12 @@ def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
     # W7: what `npm test` and `npm run x` run is package.json's
     steps = [write("package.json", '{"scripts": {"test": "node x.js"}}')] if wrote else []
     client, _lead, judge, _executor = judging(
-        [*steps, cmd(line), text("done")], [said("fine")] * 2, [Script([])] * 2
+        [*steps, cmd(line), checks(), text("done")], [said("fine")] * 2, [Script([])] * 2
     )
     named(client, project_dir, "npm test")
     _, cid, run_id = go(client, project_dir)
-    # (KOLONİ's own check after the change runs too - slice 3a: the named `npm test`, over a
-    # package.json an agent wrote, is judged after the agent's line; once a turn for one line)
+    # (run_checks runs it too - slice 3a: the named `npm test`, over a package.json an agent
+    # wrote, is judged after the agent's line; once a turn for one line)
     snap = wait_run(client, cid, run_id)
     (ran,) = [one for one in snap["commands"] if one["command"] == line]
     asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
