@@ -37,7 +37,6 @@ import type { LoadModels } from '../models/ModelNameInput'
 import { useSettings } from '../state/settings'
 import {
   agentsLine,
-  CHECKS,
   type End,
   END_NAMES,
   GROUP_HEAD,
@@ -53,11 +52,8 @@ import {
   before,
   branches,
   changeEnd,
-  checksLine,
   boardBounds,
-  boardPlaces,
   drawnLoops,
-  checkedEnds,
   combId,
   combStep,
   detach,
@@ -69,11 +65,11 @@ import {
   goesOn,
   groupWhy,
   kindOf,
-  lastParts,
   loopBack,
   loopCurve,
   loopOf,
   joined,
+  layout,
   loopTargets,
   nameOf,
   place,
@@ -91,7 +87,6 @@ import { AttachedPanel, AttachTools } from './AttachedPanel'
 import { cannotOf } from './chart'
 import { attachedWords } from './combGeometry'
 import { type CombData, RecipeComb } from './RecipeComb'
-import { ChecksPanel } from './RecipeChecksPanel'
 import { MoreReadyRecipes } from './MoreReadyRecipes'
 import { RecipeHead } from './RecipeHead'
 import { Cannot } from './roleParts'
@@ -166,8 +161,7 @@ const whoLine = (who: Who, teams: Team[]): [string, string] =>
           : ['team stages', `${who.team} → ${stagesOf(teams.find(team => team.name === who.team))}`]
 
 interface NodeData extends Record<string, unknown> {
-  /** "checks": the recipe's locked Checks step (S5c), after its last step(s). */
-  kind: 'start' | 'step' | 'group' | 'end' | 'checks'
+  kind: 'start' | 'step' | 'group' | 'end'
   title: string
   chip?: string
   sub?: string
@@ -195,9 +189,9 @@ const nodeClass = (data: NodeData) =>
     .filter(Boolean)
     .join(' ')
 
-/** What no arrow leaves: an end. (The Checks step's way out to the end(s) is the board's own, never dragged from.) */
+/** What no arrow leaves: an end. */
 const LAST = new Set<NodeData['kind']>(['end'])
-/** A group that goes on once its first branch is done says so on its way out - into the Checks step too, where it ends the recipe. */
+/** A group that goes on once its first branch is done says so on its way out. */
 const firstDone = (graph: RecipeGraph, from: string) =>
   graph.groups.some(group => group.id === from && group.wait === 'first')
 const FIRST_DONE = { label: 'first done', labelStyle: { fill: 'var(--text)', fontSize: 'var(--text-meta)' } }
@@ -239,9 +233,7 @@ function RecipeNode({ id, data, width, height }: NodeProps<Node<NodeData>>) {
       {/* An arrow is drawn from where it leaves only (B-85: one drawn from the right side's target went the wrong way); the
           loop's source over its target there, to be taken. */}
       {kind !== 'start' && <Handle type="target" position={Position.Top} id="in" isConnectableStart={false} />}
-      {!LAST.has(kind) && (
-        <Handle type="source" position={Position.Bottom} id="out" isConnectable={kind !== 'checks'} />
-      )}
+      {!LAST.has(kind) && <Handle type="source" position={Position.Bottom} id="out" />}
       {/* B-374: where its branches fork, under its name, and join, at its way out; the board's own, never dragged from. */}
       {kind === 'group' && (
         <>
@@ -380,15 +372,13 @@ function Board(props: BoardProps) {
   const { draft, roles, teams, models, chosen, problems, readOnly, onChoose, onChange } = props
   const { graph } = draft
   const flow = useReactFlow()
-  // S5c, k-sira-016: the Checks step between the last step(s) and the end(s) - drawn by the board, never dragged.
-  const places = boardPlaces(graph)
+  const places = layout(graph)
   // (A group comes before its steps: React Flow draws a child inside a parent it already has.)
   const order = [
     START,
     ...graph.steps.filter(step => !step.group).map(step => step.id),
     ...graph.groups.map(group => group.id),
     ...graph.ends.map(end => end.id),
-    CHECKS,
   ]
   // (The combs left of their steps are in view too.)
   const { key, left, right, top, bottom } = boardBounds(graph, places)
@@ -426,15 +416,6 @@ function Board(props: BoardProps) {
     if (handle === 'attach-out') onChoose(combId(to))
   }
   const data = (id: string): NodeData => {
-    if (id === CHECKS)
-      return {
-        kind: 'checks',
-        title: 'Checks 🔒',
-        sub: `always before the end · ${checksLine(graph.checks)}`,
-        inGroup: false,
-        chosen: chosen === CHECKS,
-        onPick: () => onChoose(CHECKS),
-      }
     const kind = kindOf(graph, id) ?? 'step'
     const step = graph.steps.find(one => one.id === id)
     const [chip, sub] = step ? whoLine(step.who, teams) : [undefined, undefined]
@@ -472,32 +453,24 @@ function Board(props: BoardProps) {
     ...node,
     type: 'recipe',
     data: data(node.id),
-    draggable: !readOnly && node.id !== START && node.id !== CHECKS,
+    draggable: !readOnly && node.id !== START,
     selectable: false,
   }))
   // Each comb right before its step: Tab reaches it, then its step (a group's still after the group, its parent).
   const combs = combNodes(graph, places, roles, props)
   const drawn = nodes.flatMap(node => [...combs.filter(one => one.id === combId(node.id)), node])
-  const ends = new Set(graph.ends.map(end => end.id))
   const edges: Edge[] = [
     // (By place in the list: two arrows alike, which the server refuses, are still two edges.)
-    // (An arrow into an end is drawn through the Checks step: last step → Checks → end.)
-    ...graph.arrows.flatMap((arrow, at) =>
-      ends.has(arrow.to)
-        ? []
-        : [
-            {
-              id: `a${at}`,
-              source: arrow.from,
-              target: arrow.to,
-              sourceHandle: 'out',
-              targetHandle: 'in',
-              markerEnd: { type: MarkerType.ArrowClosed },
-              // (A group that goes on once its first branch is done says so on its way out.)
-              ...(firstDone(graph, arrow.from) && FIRST_DONE),
-            },
-          ],
-    ),
+    ...graph.arrows.map((arrow, at) => ({
+      id: `a${at}`,
+      source: arrow.from,
+      target: arrow.to,
+      sourceHandle: 'out',
+      targetHandle: 'in',
+      markerEnd: { type: MarkerType.ArrowClosed },
+      // (A group that goes on once its first branch is done says so on its way out.)
+      ...(firstDone(graph, arrow.from) && FIRST_DONE),
+    })),
     // B-374: a group's branches fork from under its name and join at its way out, so they read as running side by side.
     ...graph.groups.flatMap(group =>
       branches(graph, group.id).flatMap(line => [
@@ -519,26 +492,6 @@ function Board(props: BoardProps) {
         },
       ]),
     ),
-    // S5c: the Checks step joined to the recipe's last step(s) - it follows as a step is added after them.
-    ...lastParts(graph).map(from => ({
-      id: `checks-${from}`,
-      source: from,
-      target: CHECKS,
-      sourceHandle: 'out',
-      targetHandle: 'in',
-      className: 'recipe-checks-edge',
-      markerEnd: { type: MarkerType.ArrowClosed },
-      ...(firstDone(graph, from) && FIRST_DONE),
-    })),
-    ...checkedEnds(graph).map(end => ({
-      id: `checks>${end}`,
-      source: CHECKS,
-      target: end,
-      sourceHandle: 'out',
-      targetHandle: 'in',
-      className: 'recipe-checks-edge',
-      markerEnd: { type: MarkerType.ArrowClosed },
-    })),
     ...loopsOut.map((loop, at) => ({
       id: `l${at}`,
       source: loop.from,
@@ -1316,7 +1269,7 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
               roles={roles}
               teams={teams}
               models={models}
-              chosen={part === CHECKS ? CHECKS : chosenPart}
+              chosen={chosenPart}
               comb={combed}
               problems={problems}
               readOnly={readOnly}
@@ -1343,8 +1296,6 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
         models={models}
         onModels={onModels}
       />
-    ) : draft && part === CHECKS ? (
-      <ChecksPanel graph={draft.graph} readOnly={readOnly} onChange={change} />
     ) : draft && chosenPart ? (
       <PartPanel
         graph={draft.graph}

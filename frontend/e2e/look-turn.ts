@@ -1,27 +1,29 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import path from 'node:path'
 import { type APIRequestContext, expect, type Page } from './fixtures'
-import { OWN, openFreshConversation, setProject } from './helpers'
-import { PROJECT_DIR } from './paths.mjs'
+import { OWN, openFreshConversation, repoProject, setProject } from './helpers'
 
 const RECIPE = 'Two tries, looked at first'
 const MEASURE = 'measure_lk.py'
 
 /**
  * The look before a pick (0.1.12), played by the fake model: a recipe of one step of two Coder candidates at Full auto,
- * scored by a measure command (lk.py's lines), KOLONİ's checks at its end. The Coders write lk.py of 90 and 95 lines -
+ * scored by a measure command (lk.py's lines), After a change at Check it. The Coders write lk.py of 90 and 95 lines -
  * past the end check's 80 - so KOLONİ's Reviewer looks at Coder 2's, the provisional first, in its own copy; it says MERGE
- * and the pick goes on with no card. Returns once the turn said "Looked.", with what puts the recipe and the project back.
+ * and the pick goes on with no card. Returns once the turn said "Looked.", with what puts the recipe back. (0.2.0: the
+ * team's lead runs the step on its git branch - the project a git repository of its own, so the candidates have copies.)
  */
 export async function lookedTurn(page: Page, request: APIRequestContext): Promise<() => Promise<void>> {
-  const id = await openFreshConversation(page, { leadWrites: false })
-  writeFileSync(path.join(PROJECT_DIR, MEASURE), "print(len(open('lk.py').read().splitlines()))\n")
-  await setProject(page, {
-    spawn_approval: 'never',
-    measure_command: `python ${MEASURE}`,
-    check_command: 'python check.py',
-    after_change: 'check',
-  })
+  const root = repoProject('look', { [MEASURE]: "print(len(open('lk.py').read().splitlines()))\n" })
+  const id = await openFreshConversation(page, { leadWrites: false, root })
+  await setProject(
+    page,
+    {
+      spawn_approval: 'never',
+      measure_command: `python ${MEASURE}`,
+      check_command: 'python check.py',
+      after_change: 'check',
+    },
+    root,
+  )
   const graph = {
     version: 1,
     steps: [{ id: 'try', name: 'Try it', who: { candidates: 'Coder', most: 2 } }],
@@ -44,8 +46,6 @@ export async function lookedTurn(page: Page, request: APIRequestContext): Promis
   expect(set.ok()).toBe(true)
   const putBack = async () => {
     expect((await request.delete(`/api/recipes/${recipe.id}`, { headers: OWN })).ok()).toBe(true)
-    await setProject(page, { measure_command: '', check_command: '', after_change: 'nothing' })
-    for (const file of [MEASURE, 'lk.py']) rmSync(path.join(PROJECT_DIR, file), { force: true })
   }
   try {
     await page.getByLabel('Message', { exact: true }).fill('look it, lk1')

@@ -112,11 +112,12 @@ work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
 ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 - A recipe left waiting at **Ready for you** in 0.1.14 still shows, answered or not, but its card only
-  tells: its row reads "ready" and offers nothing. Its work stays where that turn kept it - a kept copy
+  tells: its row reads "at its end" and offers nothing. Its work stays where that turn kept it - a kept copy
   on its own card, under **Ready to take in**, with **Take in** and **Discard** - and nothing of it is
   deleted by itself.
 - A recipe's **Checks** step (its graph's `checks`, in KOLONİ and in a folder's `.koloni/recipes/*.json`)
-  is kept as saved and read by nothing: a recipe set to check less or more than Settings runs no end
+  is no longer drawn in the editor; its `checks` is kept as saved - saving the recipe again leaves it as
+  it was - and read by nothing: a recipe set to check less or more than Settings runs no end
   check of its own now. Each step's agents run their tests; the Orchestrator runs `run_checks` once it
   takes the work in.
 - `on_branch` is no longer refused in a recipe's turn: on the lead, it names the lead's branch.

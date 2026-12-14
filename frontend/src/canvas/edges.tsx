@@ -31,8 +31,6 @@ export type LineData = {
   open?: boolean
   /** K-shared-bagli: a contract's arm from its request's line - its door only at its card. */
   arm?: boolean
-  /** A line to Ready for you: the bus it bends on, left of the discussions' lane where there is one. */
-  bus?: number
   /** A line through corners: a member's to a discussion in the lane (`memberLine`), one round the cards (`route`). */
   points?: { x: number; y: number }[]
   /** Where its talk is said on it; none: half way along its longest leg. */
@@ -179,7 +177,7 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
     targetY,
     targetPosition,
     borderRadius: 8,
-    ...(across && bendOf(sourceX, targetX, data?.bus)),
+    ...(across && bendOf(sourceX, targetX)),
     // (React Flow's 20 px stubs, longer than half the gap between two one over the other - a round's line and the cards 14 px
     // under it -, stepped back behind both: the bend half way, as `laneLegs` has it.)
     ...(upDown && { offset: Math.min(20, Math.abs(targetY - sourceY) / 2) }),

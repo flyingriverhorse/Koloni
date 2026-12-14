@@ -2,7 +2,6 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BacklogTask, Provider } from '../api/types'
-import { deriveGraph } from '../canvas/deriveGraph'
 import { useApp } from '../state/store'
 import { agent, command, conversation, convState, question, run } from '../test-fixtures'
 import { WaitingList } from './MessageList'
@@ -264,31 +263,6 @@ test('with nothing decided and nothing waiting, nothing waits', () => {
   render(<WaitingList state={boxState({ runs: [run('r', 'running')] })} on={on} onDecidePlan={vi.fn()} known={known} />)
   expect(screen.getByText('Nothing waits for you.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
-})
-
-test('the canvas’s Ready for you says what was decided for you apart from what waits', () => {
-  const row = {
-    team_id: 'web',
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team: 'Web app',
-      recipe: 'Feature',
-      status: 'running' as const,
-      why: null,
-      steps: [],
-      agents: ['spec'],
-      ended_ready: false,
-      passes: [],
-    },
-  }
-  const teamed = boxState({ ...state, conversation: { ...plainChat, teams_mode: 'manual', teams: [row] } })
-  const ready = deriveGraph(teamed).nodes.find(node => node.id === 'ready:r')
-  // (to look at, beside what waits - not counted as waiting)
-  expect(ready?.data).toMatchObject({ waiting: { count: 0, summary: '', mine: 0, decided: 3 } })
 })
 
 test('a night past midnight reads from its first time to its last', () => {

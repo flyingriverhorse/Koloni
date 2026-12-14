@@ -116,8 +116,8 @@ function toTakeIn(recipe: string, count: number): string {
  * kept apart (this Take in does not take it), a row that is not at its end and why, and what a team that ended early
  * left that Take in takes in with the rest (M1). Counted as the card was `asked` (N5); a row's state only while it
  * is still asked - once answered, the answer says what came of it. The card in full is on the Ready for you list.
- * K-r152: with a team that ended badly the line is no "Teams' work is ready" - each team says its own state, "Docs is
- * ready (1 file) · Web app failed (0 files)".
+ * K-r152: with a team that ended badly the line is no "Teams' work is ready" - each team says its own state, "Docs is at
+ * its end (1 file) · Web app failed (0 files)".
  */
 export function readyLine(
   state: Pick<ConvState, 'conversation' | 'runs' | 'fileChanges' | 'agents'>,
@@ -142,7 +142,7 @@ export function readyLine(
     const what = toTakeIn(recipe, filesOf({ fileChanges: changes }, row))
     const short = shortWhy(why)
     if (anyEnded) {
-      const word = ended(row) ?? (['ready', 'done', 'in'].includes(status) ? 'is ready' : status)
+      const word = ended(row) ?? (['ready', 'done', 'in'].includes(status) ? 'is at its end' : status)
       return `${team} ${word}${asked?.open !== false && short ? `: ${short}` : ''} (${what})`
     }
     const stands =

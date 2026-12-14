@@ -80,8 +80,9 @@ passes - while each round makes progress - or as many times as **Fix rounds** sa
 ([When the tests fail](#when-the-tests-fail)); then nothing more is tried by itself, and failing
 work is never taken in ([After the rounds](#after-the-rounds)). **Checked** under the answer says it all,
 line by line ([What each line means](#what-each-line-means)), and the canvas's **Checks** node
-shows it ([On the canvas](#on-the-canvas)). A recipe's turn follows the recipe's own **Checks**
-step ([The Checks step](../agents/recipes.md#the-checks-step)).
+shows it ([On the canvas](#on-the-canvas)). A recipe's turn runs no check of KOLONİ's at its end
+(since 0.2.0): its work waits on its lead's card, and the Orchestrator runs the main check once it takes
+it in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 ## When it runs
 
@@ -163,10 +164,9 @@ off for this chat" and the Orchestrator's box "not checked · off for this chat"
 on with Settings.
 
 It is free at every level. At **Full auto** with it off, the menu says so under it: "Full auto
-with no checks: nothing checks this chat's changes". A turn that runs a team's recipe follows
-the recipe's **Checks** step, not this switch: Settings' **After a change**, unless the recipe sets its own
-- a recipe you picked may check less, one the Orchestrator picked only adds checks
-([The Checks step](../agents/recipes.md#the-checks-step)).
+with no checks: nothing checks this chat's changes". A turn that runs a team's recipe runs no check of
+KOLONİ's at its end, whatever this switch says (since 0.2.0; a recipe's old **Checks** step is read by
+nothing - [How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 A project that had turned off the old **Finish only when the tests pass** switch is on
 **Nothing**, and Settings says so under the setting.
@@ -1285,30 +1285,14 @@ once it is written - brings that section into view in the chat, the focus on it.
 
 The Orchestrator's own box gets one line: "● checking…" while a run goes on, "✓ checked · 1 round",
 "✓ checked · related only" (the whole suite stopped or not run), "✗ still failing", "✗ on hold" (the
-tests passed, a Reviewer holds) or "not checked". In a recipe's turn the box is the
-frame's last part - inside it, right of the recipe's steps; the Orchestrator's line reaches the
-frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
-worked - each agent of a step at once; of a step of candidates, the work that went on once a pick is
-made (the picked candidate's - in an Evolve round that did not beat the work kept, that work's, of
-the round before), every candidate that worked while the pick's card waits or where none passed and
-nothing was picked; not one that failed or
-was stopped -, the arrows joined on one line before the box, one with another beside it leaving
-from below the row, none along the frame's foot where its done line is written (the round's own line
-comes into a candidate under another at its side, from the gap down the row); dragged out of the
-frame, the box keeps its arrows; and the line on to **Ready for you** leaves from the box once its Checked section
-is written or the turn is over (none while it is still checking); another team's frame in the turn
-goes into the box and on with it. Folded, a frame's own line stands for it. The frame keeps the recipe's own steps and its own loop (a Tester's
-findings back to the Coder, a grey dashed line - KOLONİ's loop is red); KOLONİ's looks and the
-Coders of its send-back rounds are in the box ("Coder · fix ×2"). Where KOLONİ sent the work back
-for the tests alone, nothing looking, the loop's left end is the tests - "48 → 45 (3 removed)" ⇄
-Coder · fix -, and "⟲ 2 fix rounds · not taken in" where the work stayed in its copy for it. With
-nothing opened the box is plain and says "end of the recipe". A turn KOLONİ did not check has no
-Checks box: off for this
-chat, the Orchestrator's box says "not checked · off for this chat"; off in the recipe's Checks
-step, "not checked · off in the recipe’s Checks step"; in a project whose After a change is
+tests passed, a Reviewer holds) or "not checked". In a recipe's turn too (since 0.2.0) the box
+stands after the Orchestrator, outside the team's frame: KOLONİ runs no check at a recipe's end, and
+the main check the Orchestrator runs once it has taken the lead's branch in gets its arrow from the
+Orchestrator - none from the team's agents, whose work came in by that `take_in`. The frame keeps the
+recipe's own steps and its own loop (a Tester's findings back to the Coder, a grey dashed line -
+KOLONİ's loop is red). A turn KOLONİ did not check has no Checks box: off for this chat, the
+Orchestrator's box says "not checked · off for this chat"; in a project whose After a change is
 **Nothing**, it says nothing of it - the Checked section does.
-
-![A recipe's turn: the Orchestrator's line reaches the Web app frame at its door; in the frame the recipe's Coder, then, right of it with an arrow from it, the Checks · KOLONİ box - its Reviewer, MERGE, and check.py 2 passed at its foot - the frame's last part; the box's line on to Ready for you, out of its right side](../images/checks-recipe.png)
 
 ![A check at work: the Orchestrator's box says checking…, a dashed arrow runs down from it into the Checks node, and the Checks node's ⋯ menu offers Stop this check, Off for this chat and Open its log](../images/checks-running.png)
 

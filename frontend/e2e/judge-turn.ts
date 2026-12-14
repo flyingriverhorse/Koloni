@@ -1,25 +1,19 @@
-import { rmSync } from 'node:fs'
-import path from 'node:path'
 import { type APIRequestContext, expect, type Page } from './fixtures'
-import { OWN, openFreshConversation, setProject } from './helpers'
-import { PROJECT_DIR } from './paths.mjs'
+import { OWN, openFreshConversation, repoProject, setProject } from './helpers'
 
 const RECIPE = 'Two tries, one goes on'
 
 /**
  * The Judge on the canvas (0.1.12), played by the fake model: a recipe of one step of two Coder candidates, no measure
- * command, at Full auto, KOLONİ's checks at its end; the fake model the Fast tier's first, so the Judge has a model to ask.
+ * command, at Full auto; the fake model the Fast tier's first, so the Judge has a model to ask. (0.2.0: the team's lead runs
+ * the step on its git branch - the project a git repository of its own, so the candidates have copies of it.)
  * The Coders write jt.py - Coder 2's the longer, which the stand-in Judge puts first in both orders: it goes on with no
  * card. Returns once the turn said "Judged.", with what puts the models, the recipe and the project back.
  */
 export async function judgedTurn(page: Page, request: APIRequestContext): Promise<() => Promise<void>> {
-  const id = await openFreshConversation(page, { leadWrites: false })
-  await setProject(page, {
-    spawn_approval: 'never',
-    measure_command: '',
-    check_command: 'python check.py',
-    after_change: 'check',
-  })
+  const root = repoProject('judge')
+  const id = await openFreshConversation(page, { leadWrites: false, root })
+  await setProject(page, { spawn_approval: 'never', measure_command: '' }, root)
   type Local = { id: string; models: { name: string }[] }
   const local: Local = (await (await request.get('/api/providers')).json()).find(
     (one: { name: string }) => one.name === 'Local',
@@ -52,8 +46,6 @@ export async function judgedTurn(page: Page, request: APIRequestContext): Promis
   const putBack = async () => {
     await models(local.models)
     expect((await request.delete(`/api/recipes/${recipe.id}`, { headers: OWN })).ok()).toBe(true)
-    await setProject(page, { check_command: '', after_change: 'nothing' })
-    rmSync(path.join(PROJECT_DIR, 'jt.py'), { force: true })
   }
   try {
     await page.getByLabel('Message', { exact: true }).fill('judge it, jt1')

@@ -341,10 +341,8 @@ was due but not asked there is no node - the card says why. Once a pick is made,
 candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or,
 where KOLONİ picked on the Judge's two orders, "by KOLONİ, on the Judge's word" (the Judge never
 picks; where a narrow card cuts the line, point at it for all of it) - and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept,
-which went on". The line into KOLONİ's [Checks](checked.md#on-the-canvas) node, and the work line on
-to the next step or round, leave only the work that went on - the work kept of a round before from
-its own card -; the other candidates stay drawn. While the card waits, or where none passed and
-nothing was picked, every candidate that worked is joined to Checks, as before.
+which went on". The work line on to the next step or round leaves only the work that went on - the
+work kept of a round before from its own card -; the other candidates stay drawn.
 
 ![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model, "Coder: 60 · 60, Coder 2: 90 · 90", "two readings" - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you](../images/candidates-judge.png)
 
