@@ -56,8 +56,8 @@ BY_USER_FACT = "the user stopped it before it finished"
 # withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
 NOTHING_NAMED = "WAITS: {why}, so nothing was taken in. {now}"
 WENT_ON = (
-    "{name}'s card was withdrawn when its agent went on with new work (message_agent): that "
-    "work waits under a new handle once it is done"
+    "{name}'s card was withdrawn when its agent went on with new work (message_agent): its work "
+    "waits under a new handle - listed below once it waits"
 )
 STILL_AT_WORK = "{name} is still at work: its work waits once it is done."
 WAITS_NOW = "What waits now, each by the name take_in wants: {handles}."

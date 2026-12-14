@@ -495,10 +495,9 @@ WHO_STOPS = ("the user", "the Orchestrator")
 # once refused; but a finished one's branch is there to read (G41, live: refused a Reviewer of a
 # finished candidate's branch while the other worked on). The fact, in the check's task: no refusal.
 CHECK_BESIDE = (
-    "KOLONİ: {names} still at work, each in a place of its own: its work is not in the project "
-    "files you read. A finished agent's work that waits on its card is read where it waits - its "
-    "branch (git diff, git show <branch>:<file>) or its worktree's files with read_file under "
-    ".koloni/worktrees/ - or in the project once it is taken in."
+    "KOLONİ: {names} - still at work, each in a place of its own: that work is not in the project "
+    "files you read. A finished agent's work that waits on its card is in its branch's worktree: "
+    "read its files with read_file under .koloni/worktrees/ - or in the project once taken in."
 )
 
 
@@ -532,15 +531,18 @@ class SpawnMixin:
             self._for_agents[ctx.agent_id] = exc.to_agent
             return "failed", str(exc)
         except ModelUnavailable as exc:
-            # (G33: one a Stop of yours or the Orchestrator's halted - its team's, or the agent it
-            # works for - ended Stopped, as that agent's own Stop leaves it; never Failed)
-            stops = (TEAM_STOPPED, *(STOPPED_BY.format(who=who) for who in WHO_STOPS))
-            halted = ctx.agent_id in self._halted and self._halt_why.get(ctx.agent_id) in stops
-            return ("cancelled" if halted else "failed"), self._why(ctx, exc)
+            return ("cancelled" if self._halted_by_stop(ctx) else "failed"), self._why(ctx, exc)
         except Exception as exc:
             # Its calls are closed, and so is any sub-agent it leaves behind at work.
             self._settle_session(ctx)
             return "failed", f"internal error: {exc!r}"
+
+    def _halted_by_stop(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether a Stop of the user's or the Orchestrator's halted it - its team's, or the agent
+        it works for: it ends Stopped ("cancelled"), as that agent's own Stop leaves it, never
+        Failed (G33) - on KOLONİ's loop (`_run_child`), a CLI session's (`_Transcript._begin`)."""
+        stops = (TEAM_STOPPED, *(STOPPED_BY.format(who=who) for who in WHO_STOPS))
+        return ctx.agent_id in self._halted and self._halt_why.get(ctx.agent_id) in stops
 
     def _cant_run(
         self: "AgentRunner", child: Ctx
