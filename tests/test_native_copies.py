@@ -127,40 +127,6 @@ def test_a_native_claude_sub_agent_works_in_its_copy_and_its_changes_are_taken_a
     assert reported(default.calls[1][-1]["content"]) == "Coder finished.\n\nFixed."
 
 
-def test_in_ask_mode_no_edit_of_a_native_sub_agent_is_asked_about_and_one_card_asks_for_all(
-    claude_app,
-    wait_run,
-    project_dir,
-    settings_env,  # noqa: F811
-):
-    second = {
-        **WRITE,
-        "input": {"file_path": "CWD/new.txt", "content": "n\n"},
-        "write": ["new.txt", "n\n"],
-    }
-    client, provider, _ = claude_app([WRITE, second, {"say": "Fixed."}], default_steps=LEAD)
-    cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
-    snap = until(
-        client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=20
-    )
-    # both were written, in the copy, without a word from the user
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["allow", "allow"]
-    assert changes(snap) == [("hello.py", "in_copy", "cli"), ("new.txt", "in_copy", "cli")]
-    assert hello(project_dir) == "print('hi')\n" and not (project_dir / "new.txt").exists()
-    (card,) = snap["merges"]
-    assert files(card) == {"hello.py": "ready", "new.txt": "ready"}
-    coder = agent(snap, "Coder")
-    assert (coder["status"], coder["copy"]) == ("completed", {"state": "own"})
-    assert sorted(c["path"] for c in snap["claims"]) == ["hello.py", "new.txt"]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert hello(project_dir) == "print('hello')\n"
-    assert (project_dir / "new.txt").read_text(encoding="utf-8") == "n\n"
-    assert changes(snap) == [("hello.py", "applied", "cli"), ("new.txt", "applied", "cli")]
-    assert copies_left(settings_env) == [] and snap["claims"] == []
-
-
 def test_what_a_native_sub_agent_asks_for_outside_its_copy_is_refused(
     claude_app,
     wait_run,

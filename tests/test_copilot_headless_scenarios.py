@@ -1402,3 +1402,78 @@ def test_an_unasked_patch_names_only_the_files_its_lines_say():
         text = f"*** Begin Patch\n*** Add File: a.txt\n+x{sep}*** Add File: b.txt\n*** End Patch"
         item = _written("apply_patch", "c", text, False, True)["item"]
         assert item["unasked"] == ["a.txt"] and item["parts"] == ["c:0"], sep
+
+
+# (0.2.0: at Auto-edit an ordinary file is written at once; a file that steers agents keeps its diff
+# card - so do the apply_patch cards below.)
+UPDATE_AGENTS = UPDATE_HELLO.replace("hello.py", "AGENTS.md")
+TWO_STANDING = TWO.replace("a.txt", "AGENTS.md").replace("b.txt", "CLAUDE.md")
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_a_one_file_apply_patch_is_its_file_card(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = copilot_native(
+        [{"patch": f"*** Begin Patch\n{UPDATE_AGENTS}\n*** End Patch"}, {"say": "Patched."}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    card = proposed(client, cid, "AGENTS.md")
+    assert "+print('hello')" in card["diff"]
+    written = project_dir / "AGENTS.md"
+    assert written.read_text(encoding="utf-8") == "print('hi')\n"  # nothing before the yes
+    client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("write", APPROVE)]
+    assert written.read_text(encoding="utf-8") == "print('hello')\n"
+    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("AGENTS.md", "applied")]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    for path, made in (("AGENTS.md", "a"), ("CLAUDE.md", "b")):
+        card = proposed(client, cid, path)
+        assert f"+made {made}" in card["diff"]
+        assert not (project_dir / "AGENTS.md").exists()  # nothing before every file's yes
+        client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("write", APPROVE)]
+    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
+        ("AGENTS.md", "applied"),
+        ("CLAUDE.md", "applied"),
+    ]
+    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "made b\n"
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_one_refused_file_of_an_apply_patch_refuses_it_all(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'AGENTS.md')['id']}/approve")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/reject")
+    snap = wait_run(client, cid, run_id)
+    assert answers(copilot_native) == [("write", REJECT)]
+    assert not (project_dir / "AGENTS.md").exists() and not (project_dir / "CLAUDE.md").exists()
+    # (the one approved is closed as never made: its patch was declined)
+    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
+        ("AGENTS.md", "failed"),
+        ("CLAUDE.md", "rejected"),
+    ]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]

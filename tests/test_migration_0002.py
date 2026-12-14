@@ -41,7 +41,7 @@ def test_slice_1_data_is_carried_into_permission_modes(tmp_path):
             "SELECT exec_location, docker_image, docker_network FROM projects"
         ).fetchone()
         columns = [row[1] for row in conn.execute("PRAGMA table_info(conversations)")]
-    assert modes == {"a": "ask", "b": "auto_edit"}
+    assert modes == {"a": "auto_edit", "b": "auto_edit"}  # (Ask before changes: gone in 0226)
     assert project == ("host", None, 0)
     assert "edit_mode" not in columns
 

@@ -320,18 +320,6 @@ def test_a_merge_under_way_its_coder_writes_in_the_project(make_client, wait_run
 # --- in the project itself, its rules are any in-project agent's -------------------------------
 
 
-def test_in_the_project_its_edit_waits_for_the_user_at_ask(make_client, wait_run, project_dir):
-    from tests.test_parallel import until
-
-    client, _pid, cid, _run_id = start(
-        make_client, project_dir, CODER, lead=LEAD, permission_mode="auto_edit"
-    )
-    snap = until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["file_changes"]))
-    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
-    (change,) = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    assert change["path"] == "lines.txt", change
-
-
 def test_in_the_project_its_edit_is_on_the_ledger(make_client, wait_run, project_dir):
     client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
     snap = wait_run(client, cid, run_id, 30)

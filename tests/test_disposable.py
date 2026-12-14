@@ -570,17 +570,6 @@ def test_where_the_user_allowed_it_a_merged_branch_and_a_build_folder_go_without
 
 
 @needs_git
-def test_at_ask_a_disposable_delete_still_asks(make_client, wait_run, at_git):
-    client, _ = make_client([cmd("git branch -D old"), text("done")], executor=ScriptedExecutor([]))
-    allowing(client, at_git, True)
-    cid, run_id = start_in_mode(client, at_git, "auto_edit")
-    card = proposed(client, cid, "git branch -D old")
-    assert card["disposable"] == {"what": "branch old", "unasked": False}
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-
-
-@needs_git
 def test_allow_such_deletes_on_its_card_turns_the_switch_on_and_runs_it_and_koloni_s_branch_asks(
     make_client, wait_run, at_git
 ):

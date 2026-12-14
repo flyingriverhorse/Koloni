@@ -104,16 +104,6 @@ def test_in_a_folder_of_the_projects_list_the_tools_work_as_in_the_project(
     assert Path(change["path"]) == other / "out.md" and change["status"] == "applied"
 
 
-def test_a_write_there_still_waits_at_ask(make_client, project_dir, other):
-    client, _model = make_client([write(str(other / "out.md"), "x\n"), text("ok")])
-    pid = project(client, project_dir, also_in=[str(other)])
-    cid, _run_id = converse(client, pid, mode="auto_edit")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["file_changes"][0]["status"] == "proposed"
-    assert not (other / "out.md").exists()
-    assert [t["status"] for t in snap["tool_calls"] if t["status"] == "pending"] == []
-
-
 def test_a_command_runs_in_a_folder_of_the_list(make_client, wait_run, project_dir, other):
     executor = ScriptedExecutor([Script(["ok\n"], exit_code=0)])
     client, _model = make_client([cmd("dir", cwd=str(other)), text("ran")], executor=executor)
