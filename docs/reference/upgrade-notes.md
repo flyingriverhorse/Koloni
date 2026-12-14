@@ -284,7 +284,9 @@ big change, sent failing work back to the Orchestrator for **Fix rounds**, held 
 alone. None of it runs now: each agent runs its own tests, the Orchestrator's `run_checks` measures and
 sends nothing back, a Reviewer is one the Orchestrator opens, and you ask for more in your message.
 Settings › When the work is done › **Fix rounds** is gone; the value you saved stays in the database and is
-not read, and a script that sends `fix_rounds` to `PATCH /api/settings` is refused (422). `POST
+not read, and a script that sends `fix_rounds` to `PATCH /api/settings` is refused (422) - so is a
+KOLONİ page left open from before the upgrade, which still sends it: reload the page before you change
+Settings. `POST
 /api/runs/{id}/held/fix` is gone (404). **Change and redo** no longer goes on in a kept copy: it starts a
 plain answer, and that work stays on its own card. An older chat opens as before: its Checked rows of the
 end check ("Sent back to fix: …", "Still failing after 2 fix rounds …", "Not taken in: …") read as

@@ -227,7 +227,9 @@ another remote's (`git remote add upstream …`) does not. A project's own `grad
 `./gradlew test` is ordinary work. One written
 without being named is put back after the command - but in `.idea/`, which a JetBrains IDE rewrites
 itself: there only a write or a command that names it asks. On Windows, device names (`CON`, `COM1`) and
-file streams (`a.txt:x`) are never written.
+file streams (`a.txt:x`) are never written. During one CLI session, a steering file put back to exactly
+what KOLONİ itself last wrote there raises no **Keep it?** card: that content already passed its card
+once.
 
 An approved `git submodule add`, `set-url` or `set-branch` may write `.gitmodules`, and the `git
 submodule` verbs that write git's config (`add`, `init`, `sync`, `set-url`, `set-branch`, `deinit`,
