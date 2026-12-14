@@ -71,7 +71,6 @@ from app.workspace import (
     for_change,
     in_scratch,
     koloni,
-    koloni_wrote,
     project_view,
     secret_in_project,
     sha256_text,
@@ -82,6 +81,7 @@ from app.workspace import (
 from app.workspace.project_view import LINK as STANDING_LINK
 from app.workspace.project_view import _is_link, hooks_folder
 from app.workspace.project_view import standing as standing_files
+from app.workspace.steering_wrote import koloni_wrote
 
 # Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
@@ -1056,8 +1056,7 @@ def _put_back(
     those left where that is known (else to before the run, as any other). What an agent - or the
     user, by hand - wrote there is kept in `keep_in` first, where it can be (`_keep_aside`). Returns
     what was put back - its path, what it held (None: it was deleted), why it could not be (then it
-    stands as it is), what is said of it - and the paths let stand; `before` is what is on disk
-    now."""
+    stands as it is), what is said of it - and the paths let stand; `before`: on disk now."""
     # Git ignores an agent's scratch now - KOLONİ's own write, which this look lets
     # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)

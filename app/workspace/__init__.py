@@ -8,7 +8,6 @@ import fnmatch
 import functools
 import hashlib
 import json
-import math
 import os
 import re
 import stat
@@ -19,6 +18,7 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
+from app.workspace import steering_wrote
 from app.workspace.browser_profile import BROWSER_OWN, browser_own
 
 MAX_READ_BYTES = 256 * 1024
@@ -1123,46 +1123,20 @@ def has_other_names(target: Path) -> bool:
     return stat.S_ISREG(status.st_mode) and status.st_nlink > 1
 
 
-# What KOLONİ itself last wrote of a file that steers agents (`standing_names`), by its resolved
-# path: the bytes, and when (monotonic) - `math.inf` while the write is under way, so that a look
-# in another thread (`merge._put_back`) never finds those bytes on disk and not here. Such a file
-# is no command's doing then, however late its record or its seen write comes (live: a command's
-# look took another agent's approved AGENTS.md back and asked about it as the command's).
-STEERING_WROTE: dict[str, tuple[bytes, float]] = {}
-
-
-def koloni_wrote(target: Path, held: bytes | None, since: float) -> bool:
-    """Whether a file holds what KOLONİ itself wrote there at `since` or after."""
-    wrote = STEERING_WROTE.get(str(target.resolve()))
-    return held is not None and wrote is not None and wrote[1] >= since and wrote[0] == held
-
-
 def write_bytes(target: Path, data: bytes) -> None:
     """Write a file - never one with another name (`HARD_LINK`): OSError says so. Every
     write KOLONİ makes into a project, or into a working copy, goes through here. The
     file is opened without being emptied and its names are counted on that very handle,
-    so that a link made between a look and the write is not written through either. A file
-    that steers agents is put in `STEERING_WROTE` before the write and again after it."""
-    key = str(target.resolve()) if standing_names(target.parts) else None
-    was = STEERING_WROTE.get(key) if key else None
-    if key:
-        STEERING_WROTE[key] = (data, math.inf)
+    so that a link made between a look and the write is not written through either. A file that
+    steers agents is on record around the write (`steering_wrote`)."""
     flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0)
+    key = str(target.resolve()) if standing_names(target.parts) else None
     # A new file is 0o666 less the umask (0644), not 0o777's runnable; one there keeps its mode.
-    try:
-        with os.fdopen(os.open(target, flags, 0o666), "wb") as file:
-            if os.fstat(file.fileno()).st_nlink > 1:
-                raise OSError(HARD_LINK)
-            file.truncate(0)
-            file.write(data)
-    except BaseException:
-        if key and was is not None:
-            STEERING_WROTE[key] = was
-        elif key:
-            STEERING_WROTE.pop(key, None)
-        raise
-    if key:
-        STEERING_WROTE[key] = (data, time.monotonic())
+    with steering_wrote.writing(key, data), os.fdopen(os.open(target, flags, 0o666), "wb") as file:
+        if os.fstat(file.fileno()).st_nlink > 1:
+            raise OSError(HARD_LINK)
+        file.truncate(0)
+        file.write(data)
 
 
 def _name(part: str) -> str:
