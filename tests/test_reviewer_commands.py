@@ -108,6 +108,7 @@ def test_an_opened_reviewer_reads_the_branch_runs_the_tests_and_nothing_else_nev
         assert status == "failed", (line, status, result)
         assert "is not available: a Reviewer runs only" in result, (line, result)
         assert f'"{TESTS}" in .' in result, (line, result)
+        assert result.endswith("use your search, read_file and list_dir tools"), (line, result)
     assert said["w"][1] == "failed" and "not available" in said["w"][2], said["w"]
     assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")], snap[
         "commands"

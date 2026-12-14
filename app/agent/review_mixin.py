@@ -51,7 +51,7 @@ REVIEW_RUNS = "run_command"
 NOT_RUN_FOR_REVIEW = (
     "{command} is not available: a Reviewer runs only a command that only reads, or a test "
     "command of the project's exactly as approved or as run_checks ran it in this chat, in its "
-    "folder - {tests}"
+    "folder - {tests}. To look for text or files, use your search, read_file and list_dir tools"
 )
 # ...and a git read beside a secret (`git_looks.git_secret`: tracked, in history, or in a folder
 # with no .git of its own): said why, by the file's name only.
