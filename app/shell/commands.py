@@ -3521,10 +3521,12 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
         for words in _parts(command)
     )
     parts: list[str] = []
-    for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"]", "", kept)):
+    # (PowerShell's typographic quotes too: `gc ‘.koloni/rules.md’` reads it)
+    for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"‘-„]", "", kept)):
         # (and as sh reads it: a backslash escapes - `.k\oloni`, `.gi\t` are `.koloni`, `.git`
-        # to Git Bash)
-        readings = [re.split(r"[\\/]", word)]
+        # to Git Bash) - and a short option's value stuck to it (`-o.git/x`, `-xf.koloni/x`)
+        tails = [word[at:] for at in range(2, min(len(word), 6)) if word[1:at].isalpha()]
+        readings = [re.split(r"[\\/]", one) for one in [word, *(tails if word[:1] == "-" else [])]]
         if sh and "\\" in word:
             readings.append(read_edges.unescaped(word).split("/"))
         for split in readings:
@@ -5406,7 +5408,7 @@ def _joined_words(command: str) -> list[str]:
 def _dequoted(word: str) -> str:
     """A word as the shell hands it on: pwsh and sh both join quoted pieces in one word
     (`.e'nv'`, `".e"nv`, `out/'secret.txt'` are `.env`, `.env`, `out/secret.txt`)."""
-    return word.replace("'", "").replace('"', "")
+    return re.sub("['\"‘-„]", "", word)  # (PowerShell's typographic quotes too: `‘.env’`)
 
 
 def _read_spellings(word: str) -> list[str]:
