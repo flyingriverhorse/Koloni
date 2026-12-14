@@ -3525,12 +3525,8 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # (PowerShell's typographic quotes too: `gc ‘.koloni/rules.md’` reads it)
     for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"‘-„]", "", kept)):
         # (and as sh reads it: a backslash escapes - `.k\oloni`, `.gi\t` are `.koloni`, `.git`
-        # to Git Bash) - and a short option's value stuck to it (`-o.git/x`, `-xf.koloni/x`)
-        tails = [word[at:] for at in range(2, min(len(word), 6)) if word[1:at].isalpha()]
-        readings = [re.split(r"[\\/]", one) for one in [word, *(tails if word[:1] == "-" else [])]]
-        if sh and "\\" in word:
-            readings.append(read_edges.unescaped(word).split("/"))
-        for split in readings:
+        # to Git Bash) - and a short option's value stuck to it (`-o.git/x`, sh's `\-o.git/x`)
+        for split in read_edges.path_splits(word, sh):
             pieces = [_name(piece) for piece in split]
             if scratch:
                 pieces = [

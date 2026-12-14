@@ -172,6 +172,12 @@ ASKED_AT_FULL_AUTO = [
     "ls | grep -v \\-f.koloni/rules.md",
     "ls | grep -iv \\-f.koloni/rules.md",
     "ls | grep -v -e \\-f.koloni/rules.md",
+    # (second review 4: a long bundle before a stuck value, and sh's escapes)
+    "sort -bfnruo.git/hooks/pre-commit a.txt",
+    "tar -xzvpf.koloni/x.tgz",
+    "sort \\-o.koloni/rules.md a.txt",
+    "sort \\-o.git/hooks/pre-commit a.txt",
+    "sort -o.g\\it/hooks/pre-commit a.txt",
 ]
 
 
@@ -189,6 +195,23 @@ def test_a_line_that_reaches_koloni_a_secret_or_a_steering_file_is_asked(line):
         "head -n5 a.txt",
         "gcc -I. a.c",
         "ls -la",
+        # (second review 4: pinned - each still free with every tail peeled)
+        "tar -xzf archive.tgz",
+        "tar -C. -xf a.tar",
+        "sort -o./out a.txt",
+        "gcc -Iinclude -o build/x a.c",
+        "gcc -I. -L. -lm a.c",
+        "git -C path status",
+        "python -Wd a.py",
+        "python -mpytest",
+        "pip install -r requirements.txt",
+        "curl -o file https://example.com",
+        "make -j4 -fMakefile",
+        "cmake -S. -Bbuild",
+        "node -r./setup.js a.js",
+        "java -cp.:lib/* Main",
+        "ssh -p22 host",
+        "ls -Agithub",
     ],
 )
 def test_an_ordinary_short_options_value_asks_nothing(line):
