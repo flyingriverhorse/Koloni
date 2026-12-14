@@ -2909,7 +2909,7 @@ class AgentRunner(
         the project where nobody is asked, and before the user is asked where they are, so that
         the agent is not shown at work while it waits for them.
 
-        No copy of its own, or the copy of an agent above it that is not done yet: nothing is
+        No copy, or one another agent of its line works in still (`_line_at_work`): nothing is
         taken here. A candidate's finished copy stays for its step's pick. An agent let in beside
         a recipe's step keeps its copy for the user's word. A plain copy whose agent did not
         finish (a candidate's too) is kept for the user's Take in unless it changed nothing
@@ -2922,12 +2922,8 @@ class AgentRunner(
         side the user kept (`_merge_over`)."""
         owner = self._ctxs.get(self._copy_owner(ctx) or "")
         copy = self._copies.get(owner.agent_id) if owner is not None else None
-        if owner is not None and copy is not None and owner.agent_id != ctx.agent_id:
-            # In the copy of the agent above it: taken in with that one's changes - now
-            # only if that one is done already (this was a later turn of the agent's).
-            with self._factory() as session:
-                if session.get_one(Agent, owner.agent_id).status not in AGENT_TERMINAL:
-                    copy = None
+        if owner is not None and copy is not None and self._line_at_work(owner, ctx):
+            copy = None
         if owner is None or copy is None:
             ended()  # it worked in the project - or nowhere: `_no_place_told`
             return self._no_place_told(ctx, owner)
@@ -6790,15 +6786,15 @@ class AgentRunner(
                 ask = (ask[0], ["Try again" if again else "Skip"])
             else:
                 # A check (review, tests...) is never skipped by KOLONİ's word: the
-                # row ends there, unchecked, as with findings left (`advance`) - its lead's
-                # report and its branch's card say so; the Orchestrator decides.
+                # row ends there, unchecked, as with findings left (`advance`) - its lead's report
+                # and KOLONİ's line beside it say so (`_row_end_told`); the Orchestrator decides.
                 ask = None
                 state["status"], state["unchecked"] = recipe_run.DONE, True
                 state["why"] = f"{step.name} failed ({child.name}), and nothing was checked"
         return ask
 
-    def _part_over(self, state: dict, left: list, next_part: dict) -> str:
-        """A row's part is done and nobody is asked: it moves on (`_row_on`)."""
+    def _part_over(self, child: Ctx, state: dict, left: list, next_part: dict) -> str:
+        """A row's part is done and nobody is asked: it moves on (`_row_on`), after `child`."""
         # (No other role to check it: its writer does, said on its node.)
         for slot, _at, _roles in left:
             recipe_run.checks(state, next_part["at"], slot, None)
@@ -6806,7 +6802,8 @@ class AgentRunner(
         state.pop("words", None)  # (the user's for the part done: `_spawn_one`)
         if (state.get("carried") or [None])[0] == state["at"]:
             del state["carried"]
-        return recipe_run.advance(state)
+        lead = self._copies.get(self._lead_copy_of(child.agent_id, child.run_id))  # (its opener's)
+        return recipe_run.advance(state, bool(lead and lead.branch))
 
     def _row_on(
         self,
@@ -6905,7 +6902,7 @@ class AgentRunner(
                 [*checkers[:4], writers + (ITSELF if len(roles) == 1 else THEMSELVES), "Stop"],
             )
         else:
-            said = self._part_over(state, left, next_part)
+            said = self._part_over(child, state, left, next_part)
         return said, ask
 
     def _on_row(
@@ -7553,7 +7550,7 @@ class AgentRunner(
         said = await self._step_over(ctx, child, ended)
         if child.agent_id in self._leads:
             self._lead_ended(child, ok)
-            said += self._ask_first_end(child)
+            said += self._row_end_told(child)
 
             def apart(
                 row: ConversationTeam, team: Team, lead: Role, state: dict | None

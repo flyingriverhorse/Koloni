@@ -10,11 +10,14 @@ and the Lead asks Ready for you before its answer ends the turn."""
 
 import asyncio
 import contextlib
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from app.agent import take_in_gates
 from app.config import load_settings
+from app.db.models import Merge
 from app.llm.model_client import OwnStop
 from app.main import create_app
 from tests.conftest import Gate, over
@@ -26,6 +29,7 @@ from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import one_step, row, two_steps
 from tests.test_spawn import begin, call, spawn, step
+from tests.test_take_in_scenarios import git, needs_git, ready
 
 # As `CodexSessionClient._unwanted` says it.
 STOPPED = "Codex began a tool of its own (collabAgentToolCall); the session was stopped"
@@ -155,6 +159,111 @@ def test_a_lead_stopped_while_its_coder_works_leaves_the_coders_work_to_take_in(
         snap = wait_run(client, cid, run_id, timeout=30)
     assert [row(snap, 0)["status"], row(snap, 1)["status"]] == [status, "done"]
     assert (project_dir / "a.py").read_bytes() == b"a\n" and (project_dir / "b.md").exists()
+
+
+class StoppedAtWork(StoppedLead):
+    """As StoppedLead, but stopped once the Coder's first file is in the lead's worktree."""
+
+    def __init__(self, project_dir):
+        super().__init__()
+        self.project_dir = project_dir
+
+    async def run_session(self, model_id, messages, tools, call_tool, on_text, *a, **k):
+        self.runs += 1
+        if self.runs > 1:
+            return await super().run_session(model_id, messages, tools, call_tool, on_text)
+        await on_text("Opening the Coder.")
+        await call_tool("spawn_agent", '{"role": "Coder", "task": "build a.py"}')
+        await asyncio.wait_for(self._first_file(), 60)
+        raise OwnStop(STOPPED)
+
+    async def _first_file(self):
+        while not list((self.project_dir / ".koloni").rglob("a.py")):
+            await asyncio.sleep(0.01)
+
+
+@contextlib.contextmanager
+def lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch):
+    """take_in on - the lead's place is its git branch: its session stopped with its Coder at
+    `built` after its first file. (client, cid, run_id, built)."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
+    ready(project_dir)
+    built = Gate()
+    default = ScriptedModel(
+        {
+            "Lead": [
+                spawn("Web app lead", "the page", "l1"),
+                *(text(said) for said in ("done", "read", "end")),
+            ],
+            "Coder": [
+                step(write("a.py", "a\n")),
+                built.step(step(call("read_file", {"path": "a.py"}, "rd"))),
+                step(write("c.py", "c\n", id="w3")),
+                text("built"),
+            ],
+        }
+    )
+    app = create_app(
+        load_settings(settings_env), model=default, clients={"Session": StoppedAtWork(project_dir)}
+    )
+    try:
+        with TestClient(app, base_url="http://127.0.0.1:8790") as client:
+            client.headers["Origin"] = OWN["Origin"]
+            session = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+            web = teams_of(client)["Web app"]
+            client.patch(
+                f"/api/roles/{web['lead']['id']}", json={"provider_id": session.json()["id"]}
+            )
+            build = one_step(client, "Just build", "Coder")
+            cid, run_id = begin(
+                client,
+                project_dir,
+                mode="auto_edit",
+                spawn_approval="never",
+                teams_mode="manual",
+                teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
+            )
+            built.wait_partial()
+            stopped_lead(client, cid)
+            yield client, cid, run_id, built
+    finally:
+        built.release()
+
+
+def cards_of(client, run_id):
+    with client.app.state.session_factory() as s:
+        return [m for m in s.query(Merge).filter(Merge.run_id == run_id)]
+
+
+@needs_git
+def test_a_lead_stopped_on_its_branch_leaves_its_worktree_to_its_coder(
+    settings_env, wait_run, project_dir, monkeypatch
+):
+    # Its end does not card the worktree under its Coder: the Coder reads and writes on, and its
+    # end puts the branch on ONE card.
+    with lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch) as (c, cid, run_id, b):
+        b.release()
+        snap = wait_run(c, cid, run_id, timeout=60)
+        (card,) = cards_of(c, run_id)
+    (read,) = [t for t in snap["tool_calls"] if t["name"] == "read_file"]
+    assert read["status"] == "succeeded", read["result"]
+    branch = (card.branch or {}).get("name")
+    assert branch, card.branch
+    assert {"a.py", "c.py"} <= set(git(project_dir, "ls-tree", "-r", "--name-only", branch).split())
+
+
+@needs_git
+def test_a_stop_while_the_coder_works_on_keeps_the_leads_worktree(
+    settings_env, project_dir, monkeypatch
+):
+    # The user's Stop then, the Coder never back: the work stays on a card (it was all lost).
+    with lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch) as (c, cid, run_id, b):
+        assert c.post(f"/api/runs/{run_id}/cancel").status_code == 202
+        until(c, cid, lambda s: s["runs"][-1]["status"] == "cancelled")
+        (card,) = cards_of(c, run_id)
+    assert card.status == "interrupted" and card.kept_in, card.status
+    assert [f["path"] for f in card.files] == ["a.py"]
+    assert (Path(card.kept_in) / "a.py").read_bytes() == b"a\n"
 
 
 @pytest.mark.parametrize("new_lead_ends_first", [False, True])
