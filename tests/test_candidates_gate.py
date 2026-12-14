@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.agent import candidates_pick
 from app.db.models import Merge
 from app.teams import candidates, recipe_run
-from app.teams.candidates import TIMED_OUT, Candidate, beats, evidence_of, fewest, gate, order, pick
+from app.teams.candidates import TIMED_OUT, Candidate, beats, evidence_of, gate, order, pick
 from tests.test_candidates_evidence import BAD as FAILS
 from tests.test_candidates_evidence import (
     GOOD,
@@ -242,18 +242,6 @@ def test_keep_records_the_work_brought_in_and_picked_work_takes_no_more():
 
 def test_the_judges_place_has_no_opinion_yet():
     assert candidates.judged([c("A"), c("B")]) == [0, 0]
-
-
-def test_the_fewest_new_failures_of_those_that_changed_something():
-    cands = [
-        c("A", found=ev("failed", new=3)),
-        c("B", found=ev(nothing=True)),
-        c("C", found=ev("failed", new=1)),
-        c("D", found=ev("failed", new=1)),
-        c("E", finished=False),
-    ]
-    assert fewest(cands) == 2
-    assert fewest([c("B", found=ev(nothing=True))]) is None
 
 
 def test_on_the_card_a_refusal_not_written_for_the_user_is_only_not_opened():
@@ -662,7 +650,6 @@ def test_two_held_back_names_are_two_stand_ins_and_nothing_raises():
         order(same)
         pick(same)
         candidates.outs(same)
-        fewest(same)
     assert pick([c("A"), c("A")]) == (0, NO_PICK)
 
 

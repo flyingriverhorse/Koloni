@@ -352,14 +352,16 @@ class CandidatesMixin:
     def _leave_copy(self: "AgentRunner", owner: str) -> str:
         """A candidate's copy no pick took in, left on disk: closed as a dropped copy is - its
         records "discarded", its files free - but its folder stays, its links taken out, and
-        nothing takes it in (no card). Where its files are; "" where it has no copy.
-        shortcut: a restart's `recover_copies` still finds such a folder and keeps it as any
-        copy left behind (a kept card); mark it as left if that card is not wanted."""
+        nothing takes it in (no card). Where its files are; "" where it has no copy, or where KOLONİ
+        closes (`_drop_copy` keeps it then, as any copy, for the user).
+        shortcut: a restart's `recover_copies` finds such a folder as any copy left behind and keeps
+        it - a kept copy at Ready for you, the user's to take in or discard; mark it as left if that
+        card is not wanted."""
         copy = self._copies.get(owner)
         if copy is None:
             return ""
         self._drop_copy(owner, leave=True)
-        return str(copy.root)
+        return "" if self._closing else str(copy.root)
 
     def _lead_copy_of(self: "AgentRunner", candidate: str, run_id: str) -> str:
         """The copy a candidate's step brings its winner into: its opener's line's - its team

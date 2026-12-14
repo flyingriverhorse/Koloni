@@ -33,6 +33,8 @@ class CandidatesPick(BaseModel):
     agent: str
     by: Literal["user", "orchestrator", "koloni", "judge"]
     goes_on: str
+    # Why, in KOLONİ's words ("because it has the highest score"); "": a pick from before 0.2.0.
+    said: str = ""
 
 
 class CandidatesCanvas(BaseModel):

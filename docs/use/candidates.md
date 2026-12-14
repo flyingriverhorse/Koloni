@@ -289,8 +289,8 @@ where it did not count ("Judge not counted: it scored them level": no scores are
 pick let its word go ("Judge not counted: the work changed after it was read") it shows that line and
 no scores. Names and words are shown as plain text and cut short. Where the Judge was due but not
 asked there is no node - the lead's line says why. Once a pick is made, the picked candidate's card
-says whose word it was - "picked by KOLONİ" or, where the Judge's reading made it, "by KOLONİ, on the
-Judge's word" (the Judge never picks; where a narrow card cuts the line, point at it for all of it) -
+says whose word it was and why - "picked by KOLONİ - because it has the highest score" or, where
+the Judge's reading made it, "by KOLONİ, on the Judge's word - because …" (the Judge never picks; where a narrow card cuts the line, point at it for all of it) -
 and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept, which went
 on". The work line on to the next step or round leaves only the work that went on; the other
 candidates stay drawn.

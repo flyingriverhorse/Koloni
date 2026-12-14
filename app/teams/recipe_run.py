@@ -1275,28 +1275,6 @@ def drawn(step: RecipeStep) -> list[tuple[str, ...]]:
     return [(role_of(step) or "",)]
 
 
-REVIEWER_ROLES = ("reviewer", "security reviewer")  # (`review_mixin.REVIEWERS`, casefolded)
-
-
-def reviewed_after(graph: RecipeGraph, part: str) -> bool:
-    """Whether every way on from `part` (its arrows, to an end) passes a step of a Reviewer's role
-    of the recipe's own. A way that reaches an end without one - or any doubt - is False."""
-    ends = {end.id for end in graph.ends}
-
-    def reviews(node: str) -> bool:
-        return any((role_of(s) or "").casefold() in REVIEWER_ROLES for s in steps_of(graph, node))
-
-    def on(node: str, seen: frozenset[str]) -> bool:
-        nexts = [arrow.to for arrow in graph.arrows if arrow.from_ == node]
-        return bool(nexts) and all(
-            to not in ends and to not in seen and (reviews(to) or on(to, seen | {to}))
-            for to in nexts
-        )
-
-    step = next((s for s in graph.steps if s.id == part or s.group == part), None)
-    return step is not None and on(step.group or step.id, frozenset({part}))
-
-
 def rounds_of(step: RecipeStep, graph: RecipeGraph) -> int:
     """How many rounds the step's part runs at most, from the drawing alone: its own loop's
     rounds and the first; 1 with none (`candidates_pick.cost`)."""

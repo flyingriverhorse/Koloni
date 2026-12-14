@@ -390,10 +390,11 @@ def mine(runner: "AgentRunner", run_id: str, word: str | None) -> tuple | None:
 
 def picked(runner: "AgentRunner", child: "Ctx", mine: tuple | None, kept: bool) -> None:
     """Once `_pick` said what came of the pick `mine` (`kept`: `KEPT_WORK` where it did not beat
-    the work kept): whose word it was, kept for `heard`; a pick on the Judge's word that went on is
-    kept for Decided for you too (`candidates_judged.note`)."""
+    the work kept): whose word it was and why, kept for `heard`; a pick on the Judge's word that
+    went on is kept for Decided for you too (`candidates_judged.note`)."""
     whose = recipe_run.JUDGE if mine and mine[2] else KOLONI
-    runner.__dict__.setdefault("_pick_by", {})[(child.run_id, child.agent_id)] = whose
+    why = mine[1].partition(", ")[2] if mine else ""  # (names hold no comma: `shown_name`)
+    runner.__dict__.setdefault("_pick_by", {})[(child.run_id, child.agent_id)] = (whose, why)
     if mine and mine[2] and not kept:
         judged.note(runner, child.run_id, mine[2], mine[1])
 
@@ -405,13 +406,15 @@ def heard(
     names (`_pick_taken` kept them): the work kept goes on (`candidates.keep`). Whether nothing
     more is heard of it - that, or the row is not running."""
     picks = runner.__dict__.get("_picks_heard", {}).pop(child.agent_id, {})
-    whose = runner.__dict__.get("_pick_by", {}).pop((child.run_id, child.agent_id), KOLONI)
+    whose, why = runner.__dict__.get("_pick_by", {}).pop(
+        (child.run_id, child.agent_id), (KOLONI, "")
+    )
     if state["status"] != recipe_run.RUNNING:
         return True
     if word is not None and word in picks and word in options:
         candidates.keep(state, picks[word], word)
-        # (On record for the canvas: `advance` lets `picked` go.)
-        made = {"agent": picks[word], "by": whose, "goes_on": state["picked"]}
+        # (The pick's own record, for the canvas: `advance` lets `picked` go.)
+        made = {"agent": picks[word], "by": whose, "goes_on": state["picked"], "said": why}
         state.setdefault("pick_rounds", []).append(made)
         return True
     return False

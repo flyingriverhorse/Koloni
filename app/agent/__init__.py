@@ -2414,7 +2414,7 @@ class AgentRunner(
             # what is turned down: a branch holding a secret given this turn among it.
             self._keep_copy(owner, "interrupted by a restart")
             return
-        if owner in self._given_back and became == "discarded":
+        if owner in self._given_back and became == "discarded" and not leave:
             # What it had when it stopped was a card of the user's before it went on - a
             # Stop keeps it as one again, with what it did since (`_keep_given_back`, before).
             # shortcut: here only where the turn broke off in an error - looked at on the

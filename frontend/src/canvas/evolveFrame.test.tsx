@@ -45,7 +45,7 @@ function rounds(passes: number, running = false): ConvState {
   for (let k = 0; k < passes - (running ? 1 : 0); k++) {
     web.state.judge_rounds.push(judged([...pair(k), ...(kept ? [kept] : [])], kept || null))
     kept = k === 2 ? kept : pair(k)[0]
-    web.state.pick_rounds.push({ agent: pair(k)[0], by: k % 2 ? 'judge' : 'user', goes_on: kept })
+    web.state.pick_rounds.push({ agent: pair(k)[0], by: k % 2 ? 'judge' : 'user', goes_on: kept, said: '' })
   }
   const like = state.agents.find(a => a.id === 'c4')!
   const at = (id: string) => (running && ids.indexOf(id) >= ids.length - 2 ? { status: 'running' as const } : {})

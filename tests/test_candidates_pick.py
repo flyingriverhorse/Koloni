@@ -5,6 +5,9 @@ the flags as facts. A candidate no pick took in keeps its copy on disk, where it
 stops at its target or its rounds; with no measure command it is one round. The texts asserted are
 written out, not imported, so a change of them is seen."""
 
+import re
+from pathlib import Path
+
 import pytest
 from sqlalchemy import select
 
@@ -188,7 +191,8 @@ def test_a_loser_copy_stays_on_disk_and_its_path_is_on_record(make_client, wait_
     (left,) = leftover_copies(client)  # (the loser's: nothing on disk deleted by itself)
     said = results(snap)
     (tree,) = [one for one in left.rglob("a.py") if one.read_text(encoding="utf-8") == "x\n"]
-    assert f"Coder's copy stays at {tree.parent}: nothing takes it in." in said, said
+    found = re.search(r"Coder's copy stays at (.+?): nothing takes it in\.", said)
+    assert found and Path(found[1]).samefile(tree.parent), said  # (realpath aside: macOS)
     with client.app.state.runner._factory() as session:
         names = dict(session.execute(select(Agent.id, Agent.name)).tuples().all())
         records = {
@@ -257,3 +261,54 @@ def test_evolve_with_no_measure_command_is_one_round(make, wait_run, project_dir
     assert picked_rows(snap) == [
         "KOLONİ's pick: Coder 2, because the Judge scored its work higher (90 against 40)"
     ]
+
+
+def test_a_copy_left_for_a_candidate_given_back_is_left_once_and_never_set_aside_again(
+    make_client,
+):
+    # (Review: `_drop_copy(leave=True)` of a candidate in `_given_back` went to `_set_aside`, whose
+    # candidate arm leaves its copy again - round and round. It is left once, as it is.)
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    client, _model = make_client({})
+    runner = client.app.state.runner
+    runner._candidates.add("a1")
+    runner._given_back.add("a1")
+    runner._copies["a1"] = SimpleNamespace(root=Path("held"))  # (no `changes`: never looked at)
+    assert runner._leave_copy("a1") == "held"
+    assert "a1" not in runner._copies and "a1" not in runner._given_back
+
+
+def test_a_turn_stopped_before_its_pick_leaves_each_candidates_copy_with_no_card(
+    make_client, wait_run, project_dir
+):
+    # (`_end_runs` sets each candidate a pick never came to aside: since T4 its copy stays on
+    # disk, said in the chat - no kept card at Ready for you.)
+    from tests.conftest import Gate
+    from tests.keyed import OWN
+
+    held = Gate()
+    plan = scripts("x\n", "a longer one\n")
+    plan["Coder 2"] = [held.step(plan["Coder 2"][0]), *plan["Coder 2"][1:]]
+    client, _model = make_client(plan)
+    cid, run_id = started(client, project_dir, "full_auto")
+    held.wait_partial()
+    from tests.test_parallel import until
+
+    until(
+        client,
+        cid,
+        lambda s: any(a["name"] == "Coder" and a["status"] == "completed" for a in s["agents"]),
+        60,
+    )
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=60)
+    with client.app.state.runner._factory() as session:
+        kept = session.scalars(select(Merge.agent_id).where(Merge.kept_in.is_not(None))).all()
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    lines = " ".join(m["content"] or "" for m in snap["messages"])
+    assert "Coder's copy stays at " in lines, lines[-2000:]
+    assert not [one for one in kept if names.get(one) == "Coder"], kept
+    assert not (project_dir / "a.py").exists()

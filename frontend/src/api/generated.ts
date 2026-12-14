@@ -6426,6 +6426,11 @@ export interface components {
             by: "user" | "orchestrator" | "koloni" | "judge";
             /** Goes On */
             goes_on: string;
+            /**
+             * Said
+             * @default
+             */
+            said: string;
         };
         /**
          * CandidatesWish

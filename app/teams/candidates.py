@@ -1190,17 +1190,6 @@ def outs(cands: list[Candidate]) -> list[str]:
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
 
 
-def fewest(cands: list[Candidate]) -> int | None:
-    """Of those that finished and changed something, the position of the one with the fewest new
-    failures - the first opened of equal ones; None: none."""
-    held = [
-        (found["counts"].get("new") or 0, at)
-        for at, one in enumerate(cands)
-        if one.finished and (found := one.evidence) is not None and not found["nothing"]
-    ]
-    return min(held)[1] if held else None
-
-
 def shown_name(name: str, at: int, words: tuple[str, ...] = ()) -> str:
     """An agent's name as KOLONİ's sentences about candidates say it - the card, its options, the
     tool result, a row's why, a round's note, the Checked row: NFC, letters and digits of any
