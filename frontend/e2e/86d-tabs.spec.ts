@@ -38,10 +38,13 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    const [one, two] = [`make the tab file of slice 86d ${theme} ${Date.now()}`, `tabs two ${theme} ${Date.now()}`]
+    const [one, two] = [
+      `flip the agents file, tab of slice 86d ${theme} ${Date.now()}`,
+      `tabs two ${theme} ${Date.now()}`,
+    ]
     await openFreshConversation(page)
-    // (The first message names the chat; the scripted Lead asks to write a file of its own - none another spec's chat
-    // holds: the chat waits for you.)
+    // (The first message names the chat; the scripted Lead writes AGENTS.md - a file that steers agents, so its change
+    // waits at Auto-edit files, 0.2.0: the chat waits for you.)
     await page.getByLabel('Message', { exact: true }).fill(one)
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
@@ -102,7 +105,7 @@ for (const theme of ['light', 'dark'] as const) {
     // (The file is not written; the scripted Lead says this of any change rejected.)
     await tab(page, 'project').click()
     await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-    await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible()
+    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })
 }
 
