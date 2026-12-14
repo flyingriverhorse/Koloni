@@ -40,7 +40,8 @@ from the chat: **Open Ready for you** under the line over a working chat ("1 wai
 on a card's line, "2 more wait elsewhere" under the message box, and **Open the list →** on the canvas.
 
 - **This chat** lists what waits in the open chat in two parts: **Needs your answer** (questions and
-  approvals) and **Ready to take in** (work in a copy), then one line on what was decided for you in
+  approvals) and **Ready to take in** (an agent's finished work on its card: a branch to merge, or a
+  copy to take in), then one line on what was decided for you in
   the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
 - **Elsewhere** lists what waits in other chats, the To-do list and memory.
@@ -67,13 +68,12 @@ Some ways in open a tab of their own:
 - **Ready for you**: **Open in
   Ready for you** (a chat's line, Usage's Today), **Open all as a page →** on the panel, **Go to Ready
   for you** on Chats, and **Open on Ready for you** on Tools.
-- **To-do**: Ctrl+K's **Work › To-do**, a chat's **Open it in To-do**, **The task** on a decision, and
-  the canvas's **To-do →** and its Scout's node.
+- **To-do**: Ctrl+K's **Work › To-do**, and **The task** on a decision.
 
 **Ready for you**, from the top:
 
 - **The greeting** and one line: how many things wait for your word.
-- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Push**, **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
+- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
   **Ready to take in** and so on - and whose: a chat's row names its agent, "Coder asks" for its own
   question or request, "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
@@ -111,10 +111,10 @@ What waits:
 
 - **Chat cards** from every chat, including chats in other folders.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
-  or a change (**Change** / **Reject**). New tasks include what the Orchestrator proposes is left after
-  a turn ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at Full auto
-  before 0.1.14 is under **Decided for you** (**OK** / **Change → Reject**): it does not start until you
-  press **OK**.
+  or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
+  once, a row of **Decided for you**; it waits here as a proposal only where its words read like orders
+  to an agent ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at
+  Full auto before 0.1.14 is under **Decided for you** (**OK** / **Change → Reject**).
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the
   Orchestrator's pick first). See [Memory](../memory.md#who-writes-what).
@@ -157,7 +157,8 @@ not: it only tells now. Work a turn kept for it waits as a kept copy, on its own
 | **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
-| **Take in …'s work?** | **Take in** (or **Merge**, **Open pull request**), **Discard** | A sub-agent's work waits in its working copy. |
+| **Merge koloni/… into main?** (or **Open a pull request for koloni/… into main?**) | **Merge** (or **Open pull request**), **Discard** | An agent's finished work waits on its git branch - a team's recipe on its lead's. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card-0114). |
+| **Take in …'s work?** | **Take in**, **Discard** | A sub-agent's work waits in its working copy. |
 | An agent's question itself, saying who asks (**Orchestrator asks**, **Coder asks**), or a title of KOLONİ's own such as **Allow this?** or **Go on with the recipe?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
 | **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later turns: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds the turn. |
 | **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on a turn's **Not done this turn: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the turn's [Not done this turn](permissions.md#not-done-this-turn)), or every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
@@ -175,8 +176,11 @@ These have a grey edge. Nothing waits on them.
 
 ## When a turn ends, stops, or KOLONİ restarts
 
-- When a turn ends or you stop it, its open questions are cancelled, and commands, changes and web
-  requests you did not decide are rejected. A recipe's work stays on its lead's branch, on its card.
+- When the Orchestrator's answer ends or you stop it, what it asked and you did not answer is
+  cancelled or rejected. An agent that works on after the answer is not part of that: its cards and
+  questions keep waiting for you, and its report wakes a new answer
+  ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
+  stays on its lead's branch, on its card.
   A candidate's own copy that no pick brought on (one that failed, or each one after
   **Stop** on the pick card): a later turn never takes one of them in for you, not even at Full auto
   ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
@@ -184,8 +188,9 @@ These have a grey edge. Nothing waits on them.
 - Under the Orchestrator's last answer of a turn that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in
   the project yet: server.py waits in Ready for you - Take in to apply it.", or "Nothing reached the
-  project." The line is written when the turn ends: a copy you take in later does not change it.
-- When KOLONİ starts again, work that was open is marked interrupted. Nothing is ever run again by
-  itself: a message that was still queued says "Not sent: KOLONİ restarted", and runs only when you
-  press its **Send**.
+  project." The line is written when the turn ends, and again when its work is taken in later.
+- When KOLONİ starts again, work that was open is marked interrupted - an agent that worked in the
+  background too, its work on its card. Nothing is ever run again by itself: a message that was still
+  queued says "Not sent: KOLONİ restarted", and runs only when you press its **Send**; a report that
+  waits wakes no answer, and the line over the message box says how many wait for your next message.
 - A question that ended without an answer shows in the chat as "not answered".
