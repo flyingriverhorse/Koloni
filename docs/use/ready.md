@@ -8,7 +8,7 @@ decided for you - and your [To-do](../automation/todo.md), your stories and task
 Every card has the same shape: a title that says what is asked or told, one sentence on what and why,
 the buttons, and a folded **Details** with the longer notes on what the buttons do. A warning about what
 something runs, sends or spends is never folded. A card that asks has a honey edge; a card that only
-tells you something (such as a turn that failed) has a grey one. The same act has the same word on every card: **Take in** brings work into the project, **Approve**
+tells you something (such as a turn that failed) has a grey one. The same act has the same word on every card: **Take in** brings a copy's work into the project and **Merge** a branch's, **Approve**
 says yes to a proposal, and **Reject** says no. **Discard** deletes kept work and **Not now** puts a
 question off.
 
@@ -176,8 +176,8 @@ These have a grey edge. Nothing waits on them.
 
 ## When a turn ends, stops, or KOLONİ restarts
 
-- When the Orchestrator's answer ends or you stop it, what it asked and you did not answer is
-  cancelled or rejected. An agent that works on after the answer is not part of that: its cards and
+- When a turn ends or you stop it, what it asked and you did not answer is cancelled or rejected. An
+  agent that works on after the Orchestrator's answer is not part of that: its cards and
   questions keep waiting for you, and its report wakes a new answer
   ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
   stays on its lead's branch, on its card.

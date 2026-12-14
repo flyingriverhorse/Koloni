@@ -759,8 +759,8 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   pipeline → Check the data quality. The three check their tests and a review themselves, even in a project
   at **Nothing**. Your copies keep their steps: copy one again and add a step to have a Tester or a Reviewer
   of the recipe's own (see the [Recipe cookbook](../agents/recipe-cookbook.md)). Going back to 0.1.9 draws
-  them as before. (Since 0.2.0 a recipe has no Checks step and KOLONİ runs no check at its end: a Tester
-  or a Reviewer step of the recipe's own is the way to have one - see [0.2.0](#020).)
+  them as before. (Since 0.2.0 a recipe has no Checks step and KOLONİ runs no check at its end - see
+  [0.2.0](#020).)
 - **Codex's One run per model step is gone.** A Codex provider saved so runs as **One session per agent**,
   and its window shows that. On a model server of your own a Codex session is not yet measured: try it
   there knowing that, or set **How it runs** to **Native**. See

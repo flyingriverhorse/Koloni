@@ -107,9 +107,10 @@ is a branch you can look at, merge or throw away whole.
 A recipe's team works on its lead's branch (since 0.2.0): the lead the Orchestrator opens gets a
 branch of its own whatever its tools, and every step's agent writes in that branch's worktree - one
 card for the whole recipe ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
-An agent another agent opens works in its opener's place. A candidate of a recipe's step, an agent
-opened on one part of the project, and the agents of a message not sent from the app's page (one the
-API sends) still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
+An agent that another agent opens works in the branch or copy of the agent the Orchestrator opened
+above it. A candidate of a recipe's step, an agent opened on one part of the project, the work of
+**Fix it** on kept work, and the agents of a message not sent from the app's page (one the API sends)
+still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
 agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
@@ -414,8 +415,8 @@ delete, rename or switch to.
 In its worktree, git works for the agent on its own branch, and it is told so: status, diff, history and
 its commits there, with a few plain options, run as its other commands do. Any other option, and git
 that reaches your own repository - switching branches, stashing, reset, merge, push, config - is asked
-at every level, Full auto too. That is the agent in its worktree: a git command run in your project
-itself, such as the Orchestrator's `git merge koloni/…`, goes at the chat's level like any command
+at every level, Full auto too. That rule is for the agent in its worktree: a git command run in your
+project itself, such as the Orchestrator's `git merge koloni/…`, is asked as any command there is
 ([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)).
 In a project that runs in Docker the agent is told that git does not work in its worktree: the worktree
 points to a folder on this machine, not in the container.
@@ -460,7 +461,7 @@ record of its worktree; so does a **Take in** that took all of it, unless the ag
 on that branch.
 
 Sometimes it cannot go on on its branch. Then an agent the Orchestrator opened goes on on a new branch of
-its own, from the project as it is, without its earlier work ([above](#working-copies)); where git can
+its own, from the project as it is ([above](#working-copies)); where git can
 make no branch, in the project itself. Any other agent works in a fresh copy of the project instead. When:
 
 - The branch was merged or sent as a pull request already: it and the Orchestrator are told why.
