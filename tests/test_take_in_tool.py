@@ -340,6 +340,64 @@ def test_an_instruction_file_beside_a_secret_stays_the_users_click(
     assert merges(snap) == ["kept"]
 
 
+# (the review of 7e4db297: what the user's quoted words never open)
+NEVER_OPENED = [
+    ".github/.env",  # (a secret's name under .github: a plain copy never held it by that name)
+    ".github/credentials.json",
+    ".github/id_rsa",
+    ".github/hooks/hooks.json",  # (Copilot's hooks run by themselves: not measured yet)
+    "AGENTS.md/evil.sh",  # (a folder named like an instruction file)
+    ".github/.gitattributes",  # (git's own reading of the tree: the merge's `special`)
+]
+
+
+@pytest.mark.parametrize("path", NEVER_OPENED)
+def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, project_dir, path):
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write(path, "X=1\n", "w")), text("done")]
+    lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    model = model_of(client)
+    assert take_in_texts.STEER_MAY.split("{files}")[0] not in result_of(model, "s")
+    assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
+    assert not (project_dir / path).exists() and merges(snap) == ["kept"]
+
+
+def test_a_secret_name_under_github_never_rides_in_from_a_plain_copy(
+    make_client, wait_run, project_dir
+):
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write("core/.github/.env", "X=1\n", "w")), text("done")]
+    lead = [PART_SPAWN, take(said=ASKED, id="t"), text("it waits")]
+    client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
+    assert result_of(model_of(client), "t").startswith(WAITS_HEAD), result_of(model_of(client), "t")
+    assert not (project_dir / "core/.github/.env").exists() and merges(snap) == ["kept"]
+
+
+@pytest.mark.parametrize(
+    ("path", "opens"),
+    [
+        ("AGENTS.md", True),
+        ("docs/CLAUDE.md", True),
+        (".github/workflows/ci.yml", True),
+        (".github/copilot-instructions.md", True),
+        (".github/agents/x.md", True),
+        (".github/skills/x/SKILL.md", True),
+        (".github/instructions/x.md", True),
+        *((one, False) for one in NEVER_OPENED),
+        ("core/.github/.env", False),
+        (".claude/AGENTS.md", False),
+        ("x/../AGENTS.md", False),
+    ],
+)
+def test_the_files_the_users_words_may_open_by_their_names(path, opens):
+    from app.agent import waiting
+
+    assert waiting.steers_named(path) is opens, path
+
+
 def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_note(project_dir):
     """An old card's note says the stored reason for every steering file alike: an instruction
     file or a file under .github opens on the user's words, any other stays their click; a path

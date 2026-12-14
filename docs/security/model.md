@@ -233,7 +233,8 @@ An agent's finished work holding such a file waits on its card for your click. S
 exception: an instruction file or a file under `.github/` that your own message asked for may be taken
 in by the Orchestrator with your words quoted (`take_in`'s `said`), as a plain Claude Code session writes
 the `AGENTS.md` you asked for - only where that is the work's one hold, and only where the file is
-what its path says (no `..`, no link leading elsewhere). Every other such file stays your click.
+what its path says (no `..`, no link leading elsewhere) - never one under `.github/hooks/`, one named
+as a secret or `.gitattributes`. Every other such file stays your click.
 
 An approved `git submodule add`, `set-url` or `set-branch` may write `.gitmodules`, and the `git
 submodule` verbs that write git's config (`add`, `init`, `sync`, `set-url`, `set-branch`, `deinit`,

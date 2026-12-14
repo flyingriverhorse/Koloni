@@ -5,6 +5,7 @@ Plain data in, text out: the records are read where they are kept (`take_in_mixi
 take_in of a name nothing waits under is told (`nothing_in`)."""
 
 import hashlib
+import itertools
 import os
 import re
 import unicodedata
@@ -45,8 +46,9 @@ from app.agent.words import (
 )
 from app.checked.proof_related import NO_OWN_TESTS
 from app.db.models import Agent, Merge, Run
+from app.git.merge import GIT_OWN
 from app.judge import masking
-from app.workspace import INSTRUCTION_FILES, copies, standing_names
+from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 # What steers later agents and may go in on the user's own words (`steering`): an instruction file,
@@ -338,11 +340,26 @@ def unheld(files: dict[str, dict], steer: list[str], project: str | Path | None)
 
 
 def steers_named(path: str) -> bool:
-    """`steering`'s look at a path's own words: each standing name in it one of `STEERS`, no
-    `..` (`scripts/measure_take_in.py` says its facts by this alone)."""
+    """`steering`'s look at a path's own words: the file itself an instruction file, or under
+    `.github` - each standing name in it one of `STEERS`, an instruction file's name only as its
+    last part -, no `..`, no secret's name (`secret_in_branch`: a plain copy never held a new
+    file by it), none git reads the tree by (`GIT_OWN`: the merge's `special`), not under
+    `.github/hooks` (`scripts/measure_take_in.py` says its facts by this alone)."""
     parts = re.split(r"[\\/]", path)
-    names = standing_names(parts)
-    return bool(names) and set(names) <= STEERS and ".." not in parts
+    names = [_name(part) for part in parts]
+    standing = standing_names(parts)
+    # shortcut: .github/hooks is click-only until measured whether a CLI KOLONİ starts runs hooks
+    # from it; open it then
+    hooks = (".github", "hooks") in itertools.pairwise(names)
+    return (
+        bool(standing)
+        and set(standing) <= STEERS
+        and not INSTRUCTION_FILES & set(names[:-1])
+        and ".." not in parts
+        and not hooks
+        and not secret_in_branch(path)
+        and names[-1] not in GIT_OWN
+    )
 
 
 def _steers(project: Path, path: str) -> bool:

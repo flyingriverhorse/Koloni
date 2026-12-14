@@ -516,7 +516,8 @@ get a card, at any level. You decide once, when their work comes back:
   plain Claude Code session writes the `AGENTS.md` you asked for. Whether you asked for that file is its
   reading; with no words of yours quoted, `take_in` takes nothing and the work waits for your click.
   Such a file an agent wrote unasked waits for your click the same way, since your message did not
-  name it.
+  name it; so does one under `.github/hooks/`, which may run by itself, one named as a secret, and one
+  git reads the tree by (`.gitattributes`).
 - Always your card, whatever the Orchestrator reads or gives as a reason: a clash with your own
   change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
   `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, a pull request's
