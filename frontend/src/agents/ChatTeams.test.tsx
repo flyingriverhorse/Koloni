@@ -168,7 +168,25 @@ test('a row its recipe runs for says where it is and what its agents reported, a
   expect(onStop).toHaveBeenCalledWith('web')
 })
 
-test('a running recipe can be finished now, its work to Ready for you; its buttons wait for the answer', async () => {
+test('an older chat’s row that ended "ready" says it is at its end - no Ready for you since 0.2.0', async () => {
+  const state = {
+    run_id: 'r',
+    team: 'Web app',
+    recipe: 'Feature',
+    status: 'ready' as const,
+    why: null,
+    steps: [],
+    agents: [],
+    ended_ready: true,
+    passes: [],
+  }
+  show({ teams_mode: 'manual', teams: [row('web', { state })] })
+  await userEvent.click(screen.getByRole('button', { name: 'Teams for this chat: 1 team, Manual' }))
+  expect(panel()).toHaveTextContent('Feature: at its end ·')
+  expect(panel()).not.toHaveTextContent('Feature: ready')
+})
+
+test('a running recipe can be finished now, its work to its end; its buttons wait for the answer', async () => {
   const state = {
     run_id: 'r',
     team: 'Web app',

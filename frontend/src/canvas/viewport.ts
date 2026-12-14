@@ -126,16 +126,9 @@ const drawnAt = (view: View, rect: Rect): Rect => ({
  * A fit on a stage - or a part of it - that a panel has made narrower than it was
  * (`fullWidth`): the turn is drawn no smaller than a fit at the full width would draw it.
  * Where that no longer takes in the whole turn, the turn is centred, and a selected node
- * is kept in view - but never so that Ready for you (`ready`), where the teams meet, is out of it: then the whole turn is
- * fitted in the part (84b2: a turn of small nodes, wide and short, left it off the right edge).
+ * is kept in view.
  */
-export function fitNarrowed(
-  bounds: Rect,
-  part: Size | Rect,
-  fullWidth: number,
-  selected: Rect | null,
-  ready: Rect | null = null,
-): View {
+export function fitNarrowed(bounds: Rect, part: Size | Rect, fullWidth: number, selected: Rect | null): View {
   // Worked out on the part alone; its corner on the stage (beside the chat) is added once, at the end.
   const stage = { width: part.width, height: part.height }
   const [dx, dy] = 'x' in part ? [part.x, part.y] : [0, 0]
@@ -144,12 +137,7 @@ export function fitNarrowed(
   const least = fitted(bounds, { width: Math.max(fullWidth, stage.width), height: stage.height }).zoom
   if (here.zoom >= least) return at(here)
   const view = centredOn(bounds, stage, least)
-  const kept = selected ? keepInView(view, stage, selected) : view
-  const shown = ready && drawnAt(kept, ready)
-  const cut =
-    shown &&
-    (shown.x < 0 || shown.y < 0 || shown.x + shown.width > stage.width || shown.y + shown.height > stage.height)
-  return at(cut ? here : kept)
+  return at(selected ? keepInView(view, stage, selected) : view)
 }
 
 /**

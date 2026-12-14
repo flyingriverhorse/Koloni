@@ -302,9 +302,8 @@
   background: var(--bg);
 }
 
-/* batch-26: where a frame's line to Ready for you leaves it - low on its right edge (layout.ts TEAM_OUT), under the
-   card at its top-right; the layout makes a frame tall enough for that. Its middle right at TEAM_OUT (21 Nov): where a
-   member's dotted line to a discussion between teams leaves too (memberLine), so the two leave from one point. */
+/* batch-26: where a member's dotted line to a discussion between teams leaves a frame (memberLine) - low on its right
+   edge (layout.ts TEAM_OUT), under the card at its top-right; the layout makes a frame tall enough for that. */
 .react-flow__handle.team-out {
   top: auto;
   bottom: 18px;
@@ -1868,8 +1867,7 @@ button.shared-row:hover,
   white-space: nowrap;
 }
 
-.team-tick,
-.ready-ok {
+.team-tick {
   color: var(--ok);
   font-weight: 600;
 }
@@ -1961,77 +1959,4 @@ button.shared-row:hover,
 .team-done .team-foot,
 .team-in .team-foot {
   color: var(--ok);
-}
-
-/* Where the teams meet: dashed while it waits, in the accent once it needs the user. */
-.ready-node {
-  width: 300px;
-  cursor: default;
-}
-
-/* Where the frames' lines come in: by its header, at a height the layout knows (layout.ts READY_DOOR), so that they pass
-   over the discussions' lane left of it. */
-.react-flow__handle.ready-door {
-  top: 24px;
-}
-
-.ready-waits {
-  box-shadow: none;
-  outline: 1.5px dashed var(--border-strong);
-}
-
-.ready-needs {
-  box-shadow:
-    0 0 0 2px var(--accent),
-    0 10px 28px rgba(0, 0, 0, 0.12);
-}
-
-.ready-in {
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ok) 60%, transparent);
-}
-
-.ready-node .node-body {
-  display: grid;
-  gap: 6px;
-  padding: 8px 10px 10px;
-}
-
-.ready-row {
-  padding: 5px 0 5px 8px;
-  border-left: 3px solid var(--team);
-  font-size: var(--text-meta);
-}
-
-.ready-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.ready-check {
-  padding: 0 8px;
-  border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
-  border-radius: 99px;
-  color: var(--ok);
-  font-size: var(--text-meta);
-}
-
-.ready-check-left {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  color: var(--warn);
-}
-
-.ready-check-none {
-  border-color: var(--border);
-  color: var(--muted);
-}
-
-/* What waits for you, in one line, and the way to the chat's list where it is answered (K-bekleyenler). */
-.ready-list {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
 }
