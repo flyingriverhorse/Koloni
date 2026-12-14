@@ -367,7 +367,7 @@ test('B-316: at Full auto a command that ran on no card waited for its start, no
   ])
   expect(dbg.status[0]).toBe('waits for you')
   // Below Full auto a command is asked unless a rule or a read lets it through: taken as asked.
-  const asks = timeline({ ...state, conversation: { ...state.conversation, permission_mode: 'ask' } }, 'r', ms(90))!
+  const asks = timeline({ ...state, conversation: { ...state.conversation, permission_mode: 'auto_edit' } }, 'r', ms(90))!
   expect(asks.lanes[0].waits[0].who).toBe('you')
 })
 
