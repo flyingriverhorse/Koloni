@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { MemoryRecord } from '../api/types'
-import { day, foundAt, moment, sourceOf, whereOf, whoWhen } from './memoryText'
+import { checkedHow, day, foundAt, moment, sourceOf, whereOf, whoWhen } from './memoryText'
 
 /** Lines of a file as they are, under where they are. */
 function Lines({ label, text }: { label: string; text: string }) {
@@ -66,7 +66,7 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
       {/* (Of a fact with no file behind it - put forward from a working state - it says so on its own.) */}
       {record.checked_how && (
         <div className="memory-meta mono muted">
-          {record.source ? `how the file was looked at: ${record.checked_how}` : record.checked_how}
+          {record.source ? `how the file was looked at: ${checkedHow(record.checked_how)}` : record.checked_how}
         </div>
       )}
       {change && record.source && (
