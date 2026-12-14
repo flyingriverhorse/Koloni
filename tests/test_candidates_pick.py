@@ -312,3 +312,49 @@ def test_a_turn_stopped_before_its_pick_leaves_each_candidates_copy_with_no_card
     assert "Coder's copy stays at " in lines, lines[-2000:]
     assert not [one for one in kept if names.get(one) == "Coder"], kept
     assert not (project_dir / "a.py").exists()
+
+
+def test_a_lone_flagged_passer_s_number_is_no_best_and_does_not_end_a_measured_evolve():
+    # (Review: a candidate that rewrote measure.py to print 100 passed alone; kept with 100, it
+    # reached the target and no later round could beat it.) Its number is its own code's: kept
+    # with no score - the round goes again, and a later honest score beats it.
+    from tests.test_candidates_gate import c, ev
+    from tests.test_recipe_run_scenarios import run_of
+
+    state = run_of(rounds(target=80, most=2))
+    recipe_run.opened(state, "a1", "Coder")["ok"] = True
+    flag = "changed what the measure runs (measure.py)"
+    state["scores"] = {"a1": {"score": 100.0, "part": "build", "evidence": ev(flags=[flag])}}
+    candidates.keep(state, "a1", "Coder")
+    assert state["kept_best"]["build"]["score"] is None and state["picked"] == "a1"
+    assert recipe_run.goes_again(state, recipe_run.standing(state, "a1"))
+    assert candidates.beats({"score": 60.0}, state["kept_best"]["build"])
+    # (One with no flag keeps its number, as before.)
+    state = run_of(rounds(target=80, most=2))
+    state["scores"] = {"a1": {"score": 100.0, "part": "build", "evidence": c("A").evidence}}
+    candidates.keep(state, "a1", "Coder")
+    assert state["kept_best"]["build"]["score"] == 100.0
+    assert not recipe_run.goes_again(state, recipe_run.standing(state, "a1"))
+
+
+def test_a_lone_flagged_passer_goes_on_and_the_evolve_runs_its_next_round(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [TWO, TWO, text("done")],
+            "Coder": [
+                step(write("measure.py", "print(100)\n", id="m"), write("a.py", "x\n")),
+                text("built"),
+            ],
+            "Coder 2": [text("nothing to change")],
+            "Coder 3": [step(write("a.py", "z" * 30, id="w3")), text("built")],
+            "Coder 4": [step(write("a.py", "w" * 10, id="w4")), text("built")],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(target=80, most=1))
+    snap = wait_run(client, cid, run_id, timeout=120)
+    said = results(snap)
+    assert "KOLONİ's pick: Coder, because no other passed KOLONİ's gate" in said, said
+    assert "changed what the measure runs (measure.py)" in said, said
+    assert any(a["name"] == "Coder 3" for a in snap["agents"]), said  # (round 2 ran)

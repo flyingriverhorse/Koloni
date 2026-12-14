@@ -386,7 +386,7 @@ class ChatRowsMixin:
                     if isinstance(s.who, WhoRole | WhoCandidates) and (s.who.most or 1) > 1
                 }
                 or None,
-                # (The work kept is what goes in; before a pick, the best measured.)
+                # (The work kept is what goes in; before a pick, the best measured with no flag.)
                 "best": (
                     best := state.get("kept_best", {})
                     .get(part, {})
@@ -396,7 +396,10 @@ class ChatRowsMixin:
                             (
                                 one["score"]
                                 for one in state.get("scores", {}).values()
-                                if one["part"] == part and one["score"] is not None
+                                if one["part"] == part
+                                and one["score"] is not None
+                                # (a flagged one's number is its own code's: no best)
+                                and not (one.get("evidence") or {}).get("flags")
                             ),
                             default=None,
                         ),

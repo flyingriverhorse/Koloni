@@ -1238,12 +1238,18 @@ def keep(state: dict, agent: str, name: str) -> None:
     """The pick's word taken: the work kept - this pick where it beats the one before (as `_pick`
     brought it), else that one - is what goes on, and is picked. The round's lines of candidates
     not opened (`candidates_pick.card`) are let go here, not at the pick, which may be built again
-    before its word."""
+    before its word. A flagged pick's number is its own code's (a measure it changed): it lowers
+    no rank and the pick goes on, but it is kept with no score - no target is reached by it, a
+    later round may beat it, and the strip shows no best of it (as the chat's `/evolve` says).
+    shortcut: a number a candidate's code prints with no flag is trusted, as a plain session
+    would trust it."""
     state.pop("unopened", None)
     top, at = state.setdefault("kept_best", {}), state["at"]
     row = state.get("scores", {}).get(agent) or {}
     if beats(row, top.get(at)):
-        top[at] = {"agent": agent, "name": name, "score": row.get("score")}
+        flagged = bool((row.get("evidence") or {}).get("flags"))
+        score = None if flagged else row.get("score")
+        top[at] = {"agent": agent, "name": name, "score": score}
         state.setdefault("brought", []).append(agent)  # (its work went in: `picked_work`)
     state["picked"] = top[at]["agent"]
 
