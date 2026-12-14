@@ -808,19 +808,14 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
       is read in that step. Where that step does not complete, they go to the Lead.
     - It did not: nobody waits for those still out - each goes to the Lead once it comes - and
       the Lead, at its own end, waits for them and reads them (the turn ends after them).
-    A request handed to it at work (`_to_lead_at_work`) it has not read: a step more reads it -
-    one that did not complete goes to the Lead (`NOT_READ`)."""
-    with runner._factory() as session:
-        handed = [
-            one
-            for one in runner._asked_at_work.pop(ctx.agent_id, [])
-            if session.get_one(Message, one[0]).delivered_at is None
-        ]
-    if handed and status == "completed":
+    A request handed to it at work (`_to_lead_at_work`) it has not read: a step more reads it,
+    kept marked till then - one still unread after that step, or where it did not complete, goes
+    to the Lead (`NOT_READ`)."""
+    handed = _unread_handed(runner, ctx, status == "completed")
+    if status == "completed" and any(len(one) == 5 for one in handed):  # (not tried yet)
+        runner._asked_at_work[ctx.agent_id] = [(*one[:5], True) for one in handed]
         return True
-    for _note, asker, mine, to, what in handed:
-        why = NOT_READ.format(lead=ctx.name, status=status)
-        _not_reached(runner, asker, runner._lead_of(asker.run_id), mine, to, what, why)
+    _handed_to_lead(runner, ctx, handed, status)
     read = runner._answers_read.pop(ctx.agent_id, [])
     if read and status != "completed":
         _to_lead(runner, ctx, read, status)
@@ -916,11 +911,33 @@ def _notes_for(runner: "AgentRunner", ctx: "Ctx") -> bool:
         )
 
 
+def _unread_handed(runner: "AgentRunner", ctx: "Ctx", done: bool = False) -> list[tuple]:
+    """The requests handed to this agent at work (`_to_lead_at_work`) whose note it has not read,
+    taken off its list - and, its work not `done`, one read in the step more that did not complete
+    (marked tried: `woken`)."""
+    with runner._factory() as session:
+        return [
+            one
+            for one in runner._asked_at_work.pop(ctx.agent_id, [])
+            if session.get_one(Message, one[0]).delivered_at is None or len(one) > 5 and not done
+        ]
+
+
+def _handed_to_lead(runner: "AgentRunner", ctx: "Ctx", handed: list[tuple], status: str) -> None:
+    """Requests handed to `ctx` at work that it ended without reading: each the Lead's note, as
+    one that reached no team (`_not_reached`) - never lost while the asker was told "sent to"."""
+    for one in handed:
+        asker, mine, to, what = one[1:5]
+        why = NOT_READ.format(lead=ctx.name, status=status)
+        _not_reached(runner, asker, runner._lead_of(asker.run_id), mine, to, what, why)
+
+
 def drop(runner: "AgentRunner", ctx: "Ctx") -> None:
     """An agent's work is over: what it asked for and did not wait for stops with it (Stop).
-    What it was handed and read is done with - and a request handed to it at work, stopped too."""
+    What it was handed and read is done with; a request handed to it at work it never read - one
+    that came after its last step, or with its Stop - goes to the Lead (`_handed_to_lead`)."""
     runner._answers_read.pop(ctx.agent_id, None)
-    runner._asked_at_work.pop(ctx.agent_id, None)
+    _handed_to_lead(runner, ctx, _unread_handed(runner, ctx), "its work over")
     for task in runner._answers_out.pop(ctx.agent_id, []):
         task.cancel()
 

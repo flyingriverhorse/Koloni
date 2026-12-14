@@ -230,6 +230,78 @@ def test_a_request_to_a_team_whose_lead_is_at_work_goes_to_that_lead(
     assert agent(snap, "Backend / API lead")["report"] == "Declined: read only"
 
 
+def handed_at_work(make_client, backend):
+    """Two teams; the Web app's Coder asks Backend / API while Backend's lead is in its first,
+    gated step (`backend`: its steps after it). (client, model, cid, run_id, the gate)."""
+    gate = Gate()
+
+    async def once_at_work(_on_delta):
+        while not gate._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        return ask()
+
+    client, model = make_client(
+        {
+            "Lead": [LEADS, text("done"), text("read"), text("read")],
+            "Web app lead": [spawn("Coder", "build the page", "c1"), text("web done")],
+            "Backend / API lead": [gate.step(text("first part done")), *backend],
+            "Coder": [once_at_work, text("page built")],
+        }
+    )
+    return client, model, gate
+
+
+def noted_for_the_lead(client, cid, run_id, wait_run):
+    """KOLONİ's notes to the Orchestrator of the turn, once it is over."""
+    snap = wait_run(client, cid, run_id, timeout=30)
+    lead = agent(snap, "Lead")
+    return [
+        m["content"] for m in snap["messages"] if m["agent_id"] == lead["id"] and m["by_koloni"]
+    ]
+
+
+def test_a_request_handed_to_a_lead_whose_step_more_breaks_goes_to_the_orchestrator(
+    make_client, wait_run, project_dir
+):
+    # (Review of G24: the step more that would read it failed - and the request was lost, the asker
+    # told "sent to".)
+    from app.teams.team_requests import NOT_READ
+
+    client, _model, gate = handed_at_work(make_client, [RuntimeError("the model broke")])
+    cid, run_id = two_teams(client, project_dir)
+    until(client, cid, lambda s: calls_of(s, "request_work", "Coder"), "the Coder did not ask")
+    until(client, cid, lambda s: calls_of(s, "request_work", "Coder")[0]["result"], "no result")
+    gate.release()
+    notes = noted_for_the_lead(client, cid, run_id, wait_run)
+    why = NOT_READ.format(lead="Backend / API lead", status="failed")
+    (note,) = [one for one in notes if why in one]
+    assert '"GET /api/items, 20 a page"' in note and "asked the Backend / API team" in note, note
+
+
+def test_a_request_handed_to_a_lead_stopped_before_it_read_it_goes_to_the_orchestrator(
+    make_client, wait_run, project_dir
+):
+    # (Review of G24: a lead that never takes another step - stopped here - was dropped with the
+    # request unread.)
+    from app.teams.team_requests import NOT_READ
+    from tests.keyed import OWN
+
+    client, _model, _gate = handed_at_work(make_client, [text("never")])
+    cid, run_id = two_teams(client, project_dir)
+    snap = until(
+        client,
+        cid,
+        lambda s: (calls_of(s, "request_work", "Coder") or [{}])[0].get("result"),
+        "no result",
+    )
+    backend = agent(snap, "Backend / API lead")
+    assert client.post(f"/api/agents/{backend['id']}/stop", headers=OWN).status_code == 204
+    notes = noted_for_the_lead(client, cid, run_id, wait_run)
+    why = NOT_READ.format(lead="Backend / API lead", status="its work over")
+    (note,) = [one for one in notes if why in one]
+    assert '"GET /api/items, 20 a page"' in note, note
+
+
 def test_a_request_to_a_recipes_lead_at_work_past_the_answer_goes_to_that_lead(
     make_client, wait_run, project_dir, monkeypatch
 ):
