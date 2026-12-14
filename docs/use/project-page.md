@@ -129,7 +129,7 @@ The folder on disk is not touched: its files, its git and its `.koloni/` stay. O
 empty project. What KOLONİ kept of its chats under `runtime/` goes, as a chat's delete takes it: their attachments and
 their CLI sessions.
 
-While anything of the project is at work (a turn, a sub-agent, the To-do's turn), while a
+While anything of the project is at work (an answer, an agent), while a
 command it started still runs (such as a dev server), while finished work waits for **Take in** or **Discard**, or
 while its knowledge is learning, the delete is refused and says why. After a delete, the next chat opens (a new chat with
 no folder where none is left), and Settings shows its list.

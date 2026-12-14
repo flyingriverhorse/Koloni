@@ -8,7 +8,7 @@ decided for you - and your [To-do](../automation/todo.md), your stories and task
 Every card has the same shape: a title that says what is asked or told, one sentence on what and why,
 the buttons, and a folded **Details** with the longer notes on what the buttons do. A warning about what
 something runs, sends or spends is never folded. A card that asks has a honey edge; a card that only
-tells you something (such as a turn that failed) has a grey one. The same act has the same word on every card: **Take in** brings a copy's work into the project and **Merge** a branch's, **Approve**
+tells you something (such as an answer that failed) has a grey one. The same act has the same word on every card: **Take in** brings a copy's work into the project and **Merge** a branch's, **Approve**
 says yes to a proposal, and **Reject** says no. **Discard** deletes kept work and **Not now** puts a
 question off.
 
@@ -20,8 +20,8 @@ question off.
   **To-do**. Each tab says its count: "Ready for you · 2", what waits for your word; "To-do · 5", the
   tasks not done yet.
 - **In the chat**, where the card was asked. A closed chat's line says how many wait for you, and a
-  chat says under its message box when more wait elsewhere ("2 more wait elsewhere"). While a turn
-  works, the line over the chat says how many wait in it ("1 waits for you").
+  chat says under its message box when more wait elsewhere ("2 more wait elsewhere"). While an answer
+  or its agents work, the line over the chat says how many wait in it ("1 waits for you").
 - **In the chat, what was decided for you**: when things were decided for you in the project and wait
   for your OK, the chat says how many beside its **Chat · Talk · Notes** tabs - "5 decided for you",
   the count **Not seen** lists. Click it to open Ready for you with **Decided for you** in view. A
@@ -135,7 +135,7 @@ sends it back to the lead, which goes on on the same branch. See
 [How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends).
 
 A chat from before 0.2.0 may still show a **Teams' work is ready** card it asked then, answered or
-not: it only tells now. Work a turn kept for it waits as a kept copy, on its own card (**Take in** /
+not: it only tells now. Work an answer kept for it waits as a kept copy, on its own card (**Take in** /
 **Discard**); KOLONİ deletes nothing of it by itself.
 
 ## The kinds of card
@@ -143,25 +143,25 @@ not: it only tells now. Work a turn kept for it waits as a kept copy, on its own
 | Card | Buttons | When |
 |---|---|---|
 | **Run this command?** | **Run once**, **Always run …**, **Reject** | Before an agent's command runs. |
-| **The Orchestrator says this project's tests run with `…`. Use it?** | **Use it**, **Not this** | KOLONİ's own test run would run a test command the Orchestrator named, in a turn you watch below Full auto. **Use it** makes it the project's own test command; **Not this** turns it down. See [Checked › Asking](checked.md#asking). |
+| **The Orchestrator says this project's tests run with `…`. Use it?** | **Use it**, **Not this** | KOLONİ's own test run would run a test command the Orchestrator named, in an answer to your own message below Full auto. **Use it** makes it the project's own test command; **Not this** turns it down. See [Checked › Asking](checked.md#asking). |
 | A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file. |
 | **Search the web?** | **Search once**, **Always allow searching in this conversation**, **Reject** | Before a web search. |
 | **Make this request?** | **Send once**, **Always allow GET to …**, **Reject** | Before a web request. |
 | **Open this site?** | **This time**, **Allow this site**, **Reject** | An agent's browser would open a site. |
 | **Send this form?**, **Click this?**, **Type into this field?**, **Type into a password field?** | **Yes, this once**, **Reject** | A form, sign-in or payment step in an agent's browser. Asked every time. |
-| **Read outside the project?** (or **Change …**, **Run a command outside the project?**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A path outside the project. At Full auto, its judge on, in a chat you watch a read comes on no such card (since 0.1.13): Full auto's judge lets it through, or it is not read and is a line of [Not done this turn](permissions.md#not-done-this-turn) - but for a place asked about at every level ([which](permissions.md#a-read-outside-the-project)). |
+| **Read outside the project?** (or **Change …**, **Run a command outside the project?**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A path outside the project. At Full auto, its judge on, in a chat you watch a read comes on no such card (since 0.1.13): Full auto's judge lets it through, or it is not read and is a line of [Not done](permissions.md#not-done-this-turn) - but for a place asked about at every level ([which](permissions.md#a-read-outside-the-project)). |
 | **Read a secret file?** (or **Read this computer's settings?**) | **Allow once**, **Reject** | Reading a `.env` file, a key or a similar file, or a CLI's own settings folder. |
 | **Add a folder to this chat?** | **Add to this chat**, **This time**, **Reject** | An agent asks for another folder. |
-| **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of that turn's commands; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
-| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. And, whatever your settings say, before a role KOLONİ stopped twice in the turn is opened again ([What stops an agent](../agents/step-limits.md#a-role-stopped-twice-in-a-turn)). |
+| **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
+| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. And, whatever your settings say, before a role KOLONİ stopped twice in the answer is opened again ([What stops an agent](../agents/step-limits.md#a-role-stopped-twice-in-a-turn)). |
 | **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
 | **Merge koloni/… into main?** (or **Open a pull request for koloni/… into main?**) | **Merge** (or **Open pull request**), **Discard** | An agent's finished work waits on its git branch - a team's recipe on its lead's. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card-0114). |
 | **Take in …'s work?** | **Take in**, **Discard** | A sub-agent's work waits in its working copy. |
 | An agent's question itself, saying who asks (**Orchestrator asks**, **Coder asks**), or a title of KOLONİ's own such as **Allow this?** or **Go on with the recipe?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
-| **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later turns: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds the turn. |
-| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on a turn's **Not done this turn: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the turn's [Not done this turn](permissions.md#not-done-this-turn)), or every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
+| **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later work: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds up the answer. |
+| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on an answer's **Not done: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the answer's [Not done](permissions.md#not-done-this-turn)), or every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
 
 See [Permission levels](permissions.md) for when each card is asked.
 
@@ -174,23 +174,23 @@ These have a grey edge. Nothing waits on them.
 | **Text tried to give orders** | **False alarm** | Text from outside (a web page, an MCP tool's result, a file, another agent's message) looks like it tries to give the agent orders. It names the rule that matched, never the text. The agent was already told to take it as data; nothing was held back. **False alarm** is counted for that rule. See [Outside content](../security/model.md#outside-content). |
 | **Not all of …'s work reached the project** | none | Some of an agent's changes did not come in. Each file says why. |
 
-## When a turn ends, stops, or KOLONİ restarts
+## When an answer ends, stops, or KOLONİ restarts { #when-a-turn-ends-stops-or-koloni-restarts }
 
-- When a turn ends or you stop it, what it asked and you did not answer is cancelled or rejected. An
+- When an answer ends or you stop it, what it asked and you did not answer is cancelled or rejected. An
   agent that works on after the Orchestrator's answer is not part of that: its cards and
   questions keep waiting for you, and its report wakes a new answer
   ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
   stays on its lead's branch, on its card.
   A recipe's candidate no pick took in keeps its copy on disk where it is, said in the chat, with
   no card; one that stopped before its end is a kept copy here, as any agent's that stopped. A later
-  turn never takes one of them in for you, not even at Full auto
+  answer never takes one of them in for you, not even at Full auto
   ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).
-- Under the Orchestrator's last answer of a turn that changed files, KOLONİ says where the work is,
+- Under an answer of the Orchestrator's that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in
   the project yet: server.py waits in Ready for you - Take in to apply it." (of a branch's card, "…
   waits on its card in Ready for you - Merge puts it in."), or "Nothing reached the project." The line
-  is written when the turn ends, and again when its work is taken in later.
+  is written when the answer ends, and again when its work is taken in later.
 - When KOLONİ starts again, work that was open is marked interrupted - an agent that worked in the
   background too, its work on its card. Nothing is ever run again by itself: a message that was still
   queued says "Not sent: KOLONİ restarted", and runs only when you press its **Send**; a report that

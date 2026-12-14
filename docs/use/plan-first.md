@@ -8,11 +8,11 @@ switch, but plans only once it is moved into a folder.
 
 ## While it plans
 
-"Writing a plan: this message's work only reads, and nothing changes before you approve it." A plan turn
+"Writing a plan: this message's work only reads, and nothing changes before you approve it." An answer that writes a plan
 can only list, read and search files, look at images, ask you questions, read notes and recall memory, at
 any permission level.
 
-When **Who changes the files** is **Orchestrator delegates the work** (Settings › How agents work), the plan is asked to say that the Orchestrator changes no files in the work turn, and to name
+When **Who changes the files** is **Orchestrator delegates the work** (Settings › How agents work), the plan is asked to say that the Orchestrator changes no files in the plan's work, and to name
 the sub-agent or role that makes each change.
 
 ## The plan card
@@ -55,17 +55,17 @@ Your click starts the work, and it runs as a message you write does (0.1.14):
 
 ## On the canvas
 
-A plan turn shows a small **Plan** node under your message, on a short dashed line down from it. It
-says how the plan stands: "being written", "proposed" or "approved" (or "rejected"). In the work turn
-of an approved plan, a small **Plan** node stands over the Orchestrator, on a dashed line down to it.
+An answer that writes a plan shows a small **Plan** node under your message, on a short dashed line
+down from it. It says how the plan stands: "being written", "proposed" or "approved" (or "rejected").
+In the answer that does an approved plan's work, a small **Plan** node stands over the Orchestrator, on a dashed line down to it.
 The legend calls both lines "From your message down to its plan, and from an approved plan down to the
 Orchestrator that carries it out". Click a Plan node to read the plan in the Inspector.
 
 ## With /candidates
 
-With Plan first on, a `/candidates` message is a plan turn too: the Orchestrator opens N agents that
+With Plan first on, a `/candidates` message's answer writes a plan too: the Orchestrator opens N agents that
 only read, each answering with a plan of its own, and waits for them. It tells you the plans and ends
-with the one it takes, saying whose and why - that is the turn's plan, on the same card as above, and
+with the one it takes, saying whose and why - that is the answer's plan, on the same card as above, and
 it waits for your **Approve**. Want another of them? Say so in the chat ("use the second one"), and the
 next plan is that one. `/evolve` and a recipe's Candidates step are not planned this way. See
 [Candidates: with Plan first on](candidates.md#with-plan-first-on-the-candidates-write-plans).

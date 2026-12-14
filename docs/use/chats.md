@@ -3,7 +3,7 @@
 **Chats** on the left rail opens the list of your chats: on top **Now**, what is at work and what waits
 for your word in every folder, and under it each chat with how it stands.
 
-![The Chats page: the heading Chats with one row of tools beside it - Search by name, All states, Last activity, New chat, From a GitHub issue…; under it the Now strip across the page with its cells, "Nothing at work; 1 thing waits for your word. Today 10 done. 1 chat ended where you have not looked since. What waits is on Ready for you.", Go to Ready for you, and what the cells mean; under it the project folder, with Project page beside its heading, and its chats, each with Project page and Archive at its right - "Run the tests" with a honey-rimmed cell and "Waits for your word · Command", "Say hello" with a green cell and "Done · not seen · 1 agent · Local · fake-qwen · 138 tokens", "Review the greeting" with a green cell and "Done · 2 agents · Local · fake-qwen · 312 tokens", "Ideas for the logo" with an empty cell and "No turn yet"](../images/chats.png)
+![The Chats page: the heading Chats with one row of tools beside it - Search by name, All states, Last activity, New chat, From a GitHub issue…; under it the Now strip across the page with its cells, "Nothing at work; 1 thing waits for your word. Today 10 done. 1 chat ended where you have not looked since. What waits is on Ready for you.", Go to Ready for you, and what the cells mean; under it the project folder, with Project page beside its heading, and its chats, each with Project page and Archive at its right - "Run the tests" with a honey-rimmed cell and "Waits for your word · Command", "Say hello" with a green cell and "Done · not seen · 1 agent · Local · fake-qwen · 138 tokens", "Review the greeting" with a green cell and "Done · 2 agents · Local · fake-qwen · 312 tokens", "Ideas for the logo" with an empty cell and "No answer yet"](../images/chats.png)
 
 ## The list
 
@@ -33,13 +33,13 @@ same meanings - and has one line under the chat's name:
 |---|---|
 | Honey rim, lightly filled | **Waits for your word**, and what: a command, a question, a file change, a plan… |
 | Honey, full | who is at work and how ("Orchestrator working, Coder waiting for a file"), and the branch they work on |
-| Red-orange, full | **Stuck**: its last turn failed or was interrupted, or its To-do task is blocked |
-| Green, full | **Done**, and what its last turn ran with: its agents, model and tokens |
-| Empty | **Stopped**, or **No turn yet** |
+| Red-orange, full | **Stuck**: its last answer failed or was interrupted, or its To-do task is blocked |
+| Green, full | **Done**, and what its last answer ran with: its agents, model and tokens |
+| Empty | **Stopped**, or **No answer yet** |
 
-A chat whose last turn ended - done, stuck or stopped - while you were not looking at it says so after
-how it ended: "Done · not seen", "Stuck: its last turn failed · not seen", "Stopped · not seen". It is seen
-once you open it, or once a turn of it ends while it is on screen in front of you (herdr's "done, not seen");
+A chat whose last answer ended - done, stuck or stopped - while you were not looking at it says so after
+how it ended: "Done · not seen", "Stuck: its last answer failed · not seen", "Stopped · not seen". It is seen
+once you open it, or once an answer of it ends while it is on screen in front of you (herdr's "done, not seen");
 a desktop notice about it does not count as seeing it. Every chat there was when you upgraded to 0.1.11
 counts as seen.
 
@@ -53,9 +53,9 @@ state is not read at all has no cell and no line: the page says nothing it does 
 **Now** is the strip across the top of the page, over every folder, and it stays in sight while you
 scroll the list:
 
-- a cell for each thing that waits for your word, each chat whose last turn ended where you have not
+- a cell for each thing that waits for your word, each chat whose last answer ended where you have not
   looked since ("done · not seen", whatever the day), each chat at work (one that waits for your word too,
-  while another of its agents works), and each chat whose last turn ended today stuck or done - in that
+  while another of its agents works), and each chat whose last answer ended today stuck or done - in that
   order, what needs you most first (herdr's order); hover a cell, or let a screen reader say it, for its
   chat and its state;
 - one sentence that counts them - "2 chats at work; 2 things wait for your word. Today 1 stuck. 1 chat

@@ -1,15 +1,15 @@
 # Chat and canvas
 
-The chat is where you talk to the Orchestrator. The canvas behind it draws each turn from what was
+The chat is where you talk to the Orchestrator. The canvas behind it draws each answer from what was
 recorded: the agents, their tools, commands and the files they changed. Nothing on it is simulated.
 
-![The main screen: the chat at the left, and on the canvas the turn drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
+![The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
 
-*A turn on the canvas, with the chat beside it.*
+*An answer on the canvas, with the chat beside it.*
 
-[![A turn's life: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded, and the Scout's follow-up tasks after the answer](../diagrams/turn.svg)](../diagrams/turn.svg)
+[![The work on a message: your message, an optional plan to approve first, the Orchestrator's steps, sub-agents in working copies, cards, the work taken in or discarded, and the Scout's follow-up tasks after the answer](../diagrams/turn.svg)](../diagrams/turn.svg)
 
-*A turn's life, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram is older than the way work goes now: it draws sub-agents in working copies and the Scout's follow-up tasks. Today each agent the Orchestrator opens works on a git branch of its own and its work waits on its card ([below](#what-the-chat-shows)), and the Orchestrator adds what is left to To-do with [add_task](../automation/todo.md#follow-up-tasks).)*
+*The work on a message, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder. (The diagram is older than the way work goes now: it draws sub-agents in working copies and the Scout's follow-up tasks. Today each agent the Orchestrator opens works on a git branch of its own and its work waits on its card ([below](#what-the-chat-shows)), and the Orchestrator adds what is left to To-do with [add_task](../automation/todo.md#follow-up-tasks).)*
 
 ## The chat
 
@@ -21,7 +21,7 @@ The chat panel has three tabs:
 - **Chat**: "Your conversation with the Orchestrator".
 - **Talk**: "What the agents say to each other, to hand work on or ask one another".
 - **Notes**: "A shared notebook: you and the agents leave notes here, kept from message to message and
-  given to new agents". In a To-do story's or task's turn, a note for the whole turn
+  given to new agents". While the chat works on a To-do story or task, a note for the whole answer
   also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
 Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
@@ -50,12 +50,12 @@ unread and how many things wait for you.
 
 ### Writing a message
 
-- While agents work, **Send** becomes **Send now** (Enter): your message goes into the turn at work and
-  the Orchestrator answers it in that turn. **After this turn**, beside it, queues it as before: it waits
-  and runs after the current work. A queued message can be removed. See
+- While an answer runs, **Send** becomes **Send now** (Enter): your message goes into that answer and
+  the Orchestrator answers it there. **After this answer**, beside it, queues it as before: it waits
+  and gets an answer of its own. A queued message can be removed. See
   [Talking while agents work](talk-while-agents-work.md). **Stop**, on the line over the message, stops the work. If KOLONİ restarts before a queued message
   runs, it stays in the chat as "Not sent: KOLONİ restarted", with **Send** to send it now.
-- **Stop everything**, in the top bar on every page, stops every turn in every chat and holds what
+- **Stop everything**, in the top bar on every page, stops every answer and agent in every chat and holds what
   starts by itself: no agent's report wakes an answer. It asks first, saying
   what runs and what will be held. Then the button reads **Held · Resume**; its panel lists the chats it
   stopped and what is held, with **Resume**. Your own messages still run while it holds.
@@ -64,8 +64,8 @@ unread and how many things wait for you.
   copy with changes is kept on a card for **Take in** or **Discard**. See
   [Branches and Take in](workspace.md#when-an-agent-stops).
 - Pasted code becomes a code block by itself, with **Paste as plain text** to undo that.
-- **New topic** starts a new topic with the next message: the Orchestrator is then sent that topic's turns
-  only, and the earlier ones by name. See [Topics](../memory.md#topics).
+- **New topic** starts a new topic with the next message: the Orchestrator is then sent that topic's messages
+  only, and the earlier topics by name. See [Topics](../memory.md#topics).
 - The message box is one box. Its top line says what the chat does now: "Orchestrator is ready" with the
   model (choose the model there - for this chat only; a new chat starts on the model of Settings › How agents work ›
   [A new chat starts with](../settings.md#a-new-chat-starts-with); on GitHub Copilot's `auto` or `fusion` it names the
@@ -76,7 +76,7 @@ unread and how many things wait for you.
   rest; where every agent is on the chat's model, "Agents run on this model too." Roles on the chat's model (**As the
   chat**, or on its provider with no model of their own) show the model you are choosing, a role that cannot run
   there says why, and an Orchestrator on its role's own model is
-  said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While a turn runs, the line says what it does now,
+  said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While an answer runs, the line says what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks.
   What is not known is left out: a CLI that does not tell its tokens shows none. Where the line is narrow, the
@@ -103,7 +103,7 @@ unread and how many things wait for you.
 ### What the chat shows
 
 - The chat reads at VS Code's sizes: answers and your messages at 13 px, headings at 16, 14 and 13 px, code at
-  11.5 px. Each turn of the Orchestrator's has no card around it: a small head (who answered, with which
+  11.5 px. Each answer of the Orchestrator's has no card around it: a small head (who answered, with which
   model, when), its steps, its answer. Where GitHub Copilot's `auto` or `fusion` picked the model, the head
   says so ("fusion → gpt-6-luna"), and a quiet line under it gives Copilot's own reason (two lines at most,
   the whole of it in its tooltip). The Orchestrator's name in the head opens its window.
@@ -113,19 +113,20 @@ unread and how many things wait for you.
   by itself while its output comes or when it failed, its output 6 lines tall, then scrolling.
   A command that is running has **Stop** on its row: it ends that command alone, with what it started - its
   agent is told you stopped it, with what it printed, and goes on (a server's Stop ends the server; a CLI's
-  own command's ends that CLI's turn; one of KOLONİ's own test runs is "Tests not finished: stopped" under
-  Checked). **Stop** on the turn still ends the whole turn.
+  own command's ends that CLI's current answer; one of KOLONİ's own test runs is "Tests not finished: stopped"
+  under Checked). **Stop** on the answer ends that answer; agents it opened in the background work on
+  ([Stop and Message on one agent](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 
-    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Away, Local and the turn's own stop](../images/command-stop.png)
+    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Away, Local and the answer's own stop](../images/command-stop.png)
 
-- Once the turn is over, everything before its answer folds into one line, "Completed 5 steps in 32s",
+- Once an answer is over, everything before its last words folds into one line, "Completed 5 steps in 32s",
   which counts what failed or was rejected ("1 failed"); a click opens it. With a step that failed, the first
   one's reason is a line under it ("↳ …"), so why something did not happen is in sight. Sub-agents, discussions,
   a server that still runs and every card that waits for you stay outside it, in sight.
 - The Orchestrator's question waits just above the message box: numbered options, your own answer and
-  **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its turn one line
+  **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its answer one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
-  options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the turn.
+  options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the answer.
 - **A finished agent's work** waits on its card in the chat, and as a **Ready to take in** row in
   [Ready for you](ready.md): **Merge koloni/coder-3f2a91 into main?** with the files it changed, each with
   its diff, and "Coder made these on branch koloni/coder-3f2a91, in a worktree of its own, where KOLONİ
@@ -138,7 +139,7 @@ unread and how many things wait for you.
   itself, and no card comes. See
   [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card-0114).
 - Nothing of To-do starts in a chat by itself: tell the Orchestrator which tasks to work on
-  ([To-do](../automation/todo.md#working-through-to-do)). A To-do task's turn an older version ran still
+  ([To-do](../automation/todo.md#working-through-to-do)). A To-do task's work an older version ran still
   shows as its task (**From To-do**, with **Done? - "…"** under it).
 - A link in an answer to a file of the project - Created `[sales-review.pptx](reports/sales-review.pptx)`, a
   path from the project's folder or one under it written in full - opens the
@@ -146,13 +147,13 @@ unread and how many things wait for you.
   **Open**) take it further; a click or Enter. One KOLONİ cannot find in the project turns into its plain text.
   A path elsewhere on your machine, or one whose `..` leads out of the project, is plain text and never a
   link; a web address opens in a tab of its own, as before.
-- While a turn runs with agents at work, a plan of the Orchestrator's or something that waits for you,
+- While an answer runs with agents at work, a plan of the Orchestrator's or something that waits for you,
   one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". It
-  stays while agents work on after the answer has ended ("1 agent at work"). A click opens **At work in
-  this turn** (with no answer running, **At work in this chat**), each agent with **Stop** and
+  stays while agents work on after the answer has ended ("1 agent at work"). A click opens **At work on
+  this message** (with no answer running, **At work in this chat**), each agent with **Stop** and
   **Message**. See
   [Talking while agents work](talk-while-agents-work.md#the-line-over-the-chat).
-- At the foot of a turn that did something, once it is over, one line sums it up at the right, such as "2
+- At the foot of an answer that did something, once it is over, one line sums it up at the right, such as "2
   agents · 3 files changed", with what is left open. **details ▸** shows the files, sub-agents, tokens and
   known cost.
 - **Copy** (the answer as written) and **Read aloud** stand at the foot's left: always under the latest
@@ -162,14 +163,14 @@ unread and how many things wait for you.
   on), one line over the messages says so: **Story · Login · 2 / 3 · 📓 notes** - the story and that task's
   place among its tasks. **📓 notes**, there once the notebook has a note, opens the
   story's [notebook](../automation/todo.md#the-storys-notebook). In a narrow chat only the story and its place stay.
-- A long chat opens on its newest 40 turns, and on every older one that still waits for you (a card to take in, a
-  question, a decision to OK). Over them, **Show 40 earlier turns** reads the 40 before, as often as you press it;
-  "560 older turns are not shown" says how many are left. The canvas's turns and the Workspace's **Changes**
-  reach the turns read so far; search and the decision log read the whole chat.
+- A long chat opens on its newest 40 answers, and on every older one that still waits for you (a card to take in, a
+  question, a decision to OK). Over them, **Show 40 earlier answers** reads the 40 before, as often as you press it;
+  "560 older answers are not shown" says how many are left. The canvas's answers and the Workspace's **Changes**
+  reach the answers read so far; search and the decision log read the whole chat.
 
 ### Taking work back
 
-KOLONİ has no Undo button of its own for a turn (since 0.1.14 there is no **Undo these changes** and no
+KOLONİ has no Undo button of its own for an answer (since 0.1.14 there is no **Undo these changes** and no
 **Restore to before this message**). Taking work back is git's, as it is when you work with a coding agent
 in a terminal:
 
@@ -189,7 +190,7 @@ in a terminal:
   Once it is committed (by the Orchestrator's git tool, or by you), ask for that commit to be reverted.
 - **Your own last commit**, not pushed yet: **Undo the last commit** in
   [Source Control](source-control.md) takes it back and keeps its changes staged.
-- Several turns back: ask for each commit to be reverted, newest first, or use git yourself
+- Several answers back: ask for each commit to be reverted, newest first, or use git yourself
   (`git reset`). KOLONİ has no button for it.
 
 Before a revert KOLONİ looks at your own work, just before git runs: the Orchestrator's revert is
@@ -202,10 +203,10 @@ memory, are not taken back.
 
 ### The context button
 
-The top bar has a **context** button for the turn, such as "context 62%". It opens what each agent of the
-turn holds, of its model's window, with **Compact now** for a lead that KOLONİ compacts: its older part is
+The top bar has a **context** button for the answer, such as "context 62%". It opens what each agent of the
+answer holds, of its model's window, with **Compact now** for a lead that KOLONİ compacts: its older part is
 summarised now, as it would be once past **Summarise a long context at (%)** in Settings.
-The button is there for every turn, as "context –" where nothing was measured. Which CLIs KOLONİ compacts
+The button is there for every answer, as "context –" where nothing was measured. Which CLIs KOLONİ compacts
 is in [Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn).
 
 ## Tabs above the canvas
@@ -249,18 +250,18 @@ box shows what they said to each other, titled "*A* ↔ *B*". Drag it by its tit
 arrow keys on its grip. This browser keeps one place for it, the same in every chat. A double click on
 its title, or Enter on its grip, puts it back.
 
-A plan turn (see [Plan first](plan-first.md#on-the-canvas)) shows a small **Plan** node under your
-message, on a short dashed line down from it. In the work turn of an approved plan, the plan stands over
-the Orchestrator, on a dashed line down to it.
+An answer that writes a plan (see [Plan first](plan-first.md#on-the-canvas)) shows a small **Plan** node
+under your message, on a short dashed line down from it. In the answer that does an approved plan's work,
+the plan stands over the Orchestrator, on a dashed line down to it.
 
-In a turn with no team, a discussion stands in the column after the agent that opened it, above
+In an answer with no team, a discussion stands in the column after the agent that opened it, above
 its members; several stand in the order they began. The dotted line of each member under it, in a colour
 of its own, goes round the right side of that column and comes into the discussion from the
 right, with an arrow; an opener that takes part comes in at its left, from the column before. An agent
 waiting for a file another agent in its column holds is joined to it the same way. Click a discussion to
 light the agents in it.
 
-In a turn with teams, each team has a frame. Under its cards a frame writes one line once it is no
+In an answer with teams, each team has a frame. Under its cards a frame writes one line once it is no
 longer at work - done ("done · 1 file · 312 tokens"), stopped, failed or waiting, with why - and
 keeps room for it: no card covers it (since 0.1.14 a stopped, failed or waiting frame too).
 Discussions between teams stand in a lane of their
@@ -287,7 +288,7 @@ no check: it draws no Checks node of its own - the team's lead is told it. See
 [Candidates](candidates.md#in-a-recipes-step).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
-the last five turns (and older ones that wait for you) to pick which turn is drawn.
+the last five answers (and older ones that wait for you) to pick which answer is drawn.
 
 Click an agent to open the **Inspector**, a short report card. From the top:
 
@@ -309,15 +310,15 @@ Click an agent to open the **Inspector**, a short report card. From the top:
 Its model, how full its context is, and **Compact now** are in its window's **Details**.
 
 **Open window** opens the agent's whole story; so do the window icon on its box, a double click on its box
-and, in the chat, the Orchestrator's name over its turn. No agent's window opens by itself. Read from the top:
+and, in the chat, the Orchestrator's name over its answer. No agent's window opens by itself. Read from the top:
 
 - its report;
 - **What it did**, told in a few plain steps. Reads in a row are one step ("Looked around — read 6 files,
   searched 1 time"), and so are edits ("Changed a.py +17 −1") and commands ("Ran the tests — passed").
   Each step shows what the agent said before it. Unfold a step to see its files or its
   commands, with **Stop** on one that runs: a server with all it started; since 0.1.11 any command that runs to
-  its end too - it ends alone, its agent is told you stopped it and goes on (**Stop** on the turn ends the whole
-  turn); a CLI's own command, which ends that CLI's turn. While something waits for you, it is the last step, with its
+  its end too - it ends alone, its agent is told you stopped it and goes on (**Stop** on the answer ends
+  that answer); a CLI's own command, which ends that CLI's current answer. While something waits for you, it is the last step, with its
   card;
 - its **Changes**, **Earlier work** and **Sub-agents**;
 - **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** and
@@ -340,9 +341,9 @@ three run in a chat. They are listed under **Previews** in the Workspace; a prev
 **Open in browser** and **Stop**.
 
 While one runs, an agent that may run commands can read what it printed since ("the server gives a
-500: read its log"), in a later turn of the same topic too, and the last output of one that has ended.
+500: read its log"), in a later answer of the same topic too, and the last output of one that has ended.
 It can stop only a server it started itself, and waits until it has ended (to start it again, say); one
-another agent or an earlier turn started is yours to stop here. Neither works for a CLI run
+another agent or an earlier answer started is yours to stop here. Neither works for a CLI run
 **Native**, which runs its commands with its own tools.
 What it reads is hidden as any command's output is (secrets), and text in it that tries to give orders
 shows the **Text tried to give orders** card: a server's log holds what any request to it carried.

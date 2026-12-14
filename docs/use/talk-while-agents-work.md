@@ -5,39 +5,40 @@ it says what it started and ends, the agents work on, and each one's report wake
 ([below](#agents-in-the-background)). While an answer runs, you can talk to the Orchestrator in it: ask
 how things stand, add a wish, have it open, message or stop an agent - without waiting for it to end.
 
-![The chat while its Coder works in the background: the line "1 agent at work" over the chat, opened to At work in this turn with the Coder, since when, and its Stop and Message; the Orchestrator's answer to "how is it going?" in the same turn; and the message box with After this turn and Send now](../images/talk-while-agents-work.png)
+![The chat while its Coder works in the background: the line "1 agent at work" over the chat, opened to At work on this message with the Coder, since when, and its Stop and Message; the Orchestrator's answer to "how is it going?" while the Coder works; and the message box with After this answer and Send now](../images/talk-while-agents-work.png)
 
-*A word sent now answered in the same turn, while the Coder works: the line over the chat, opened.*
+*A word sent now, answered while the Coder works: the line over the chat, opened.*
 
-## Send now and After this turn
+## Send now and After this answer { #send-now-and-after-this-turn }
 
-While a turn runs, the message box has two ways to send:
+While an answer runs, the message box has two ways to send:
 
-- **Send now** (Enter): *the Orchestrator reads it in this turn.* Your message goes into the turn at
-  work. If the Orchestrator is waiting for its agents, it wakes and answers you; if it is in the
-  middle of a step, it reads your message at its next step. The turn does not end before it has
-  read it.
-- **After this turn**: *it waits in the queue and starts its own turn*, as a message did before.
+- **Send now** (Enter): *the Orchestrator reads it while it answers.* Your message goes into the
+  answer at work. If the Orchestrator is waiting (for an agent whose result it needs, say), it wakes
+  and answers you; if it is in the middle of a step, it reads your message at its next step. The
+  answer does not end before it has read it.
+- **After this answer**: *it waits in the queue and gets an answer of its own*, as a message did before.
 
-The box says what it does: "Write to the Orchestrator - it reads it in this turn…". With no turn at
-work there is only **Send**.
+The box says what it does: "Write to the Orchestrator - it reads it while it answers…". With no answer
+at work there is only **Send** - also while agents work on after their answer ended: your message then
+starts a new answer.
 
-Some turns take no message while they run. Then Send now puts your message in the queue and the box
+Some answers take no message while they run. Then Send now puts your message in the queue and the box
 says why under it - **Queued:** and one of:
 
 | Why | When |
 |---|---|
-| the turn was ending | the Orchestrator had given its last answer |
-| this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
-| this turn takes no message now (a comparison) | the turn is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
-| this turn takes no message now (your click started it, not a message of yours) | the work of a plan you approved, or the turn **Change and redo** started: write after it, as a message of its own |
-| this turn takes no message now (not one you started) | the turn was not started from your own page |
+| the answer was ending | the Orchestrator had finished answering |
+| this answer takes no message now (it writes a plan) | the answer writes a plan ([Plan first](plan-first.md)) |
+| this answer takes no message now (a comparison) | the answer is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
+| this answer takes no message now (your click started it, not a message of yours) | the work of a plan you approved, or the answer **Change and redo** started: write after it, as a message of its own |
+| this answer takes no message now (not one you started) | the answer was not started from your own page |
 | it is for another topic | you wrote into another topic, or started a new one |
 
-A message is in exactly one place: in the turn at work, or in a turn of its own. If the turn ends
-before the Orchestrator read it - you pressed Stop, or the turn failed - your message goes on in a
-turn of its own, queued, so it is never lost. One already written into a CLI Orchestrator's turn
-is not sent again: what came of it is said instead ([below](#what-came-of-a-word-sent-into-a-clis-turn)).
+A message is in exactly one place: in the answer at work, or in an answer of its own. If the answer
+ends before the Orchestrator read it - you pressed Stop, or the answer failed - your message goes on
+in an answer of its own, queued, so it is never lost. One already written into a CLI Orchestrator's
+answer is not sent again: what came of it is said instead ([below](#what-came-of-a-word-sent-into-a-clis-turn)).
 
 When it answers your message, the Orchestrator changes nothing itself: its steps until that answer
 are refused Write files, Edit files, Diagram pictures, Run commands, a skill's script, Web requests,
@@ -54,8 +55,8 @@ word, as any message of yours is - Full auto's judge reads it as yours.
 
 | CLI | Send now |
 |---|---|
-| Claude Code, Codex, Copilot run **Native** | goes into its turn at once (measured 27 Nov 2026: Claude Code 2.1.332, Codex 0.172, Copilot 1.0.114) |
-| agy, and any CLI run **One session per agent** | read when its current run ends, in one more run of the same turn |
+| Claude Code, Codex, Copilot run **Native** | goes into its current answer at once (measured 27 Nov 2026: Claude Code 2.1.332, Codex 0.172, Copilot 1.0.114) |
+| agy, and any CLI run **One session per agent** | read when its current run ends, in one more run of the same answer |
 
 A word to the Orchestrator about an agy agent (its window's box) wakes the Orchestrator as your own
 word does, while it waits for its agents.
@@ -64,12 +65,12 @@ word does, while it waits for its agents.
 
 A question an agent asks you - its question card, a folder it asks for, a secret, or the card
 of a file or folder it reads outside the project - waits however
-long you take, also where its CLI ends its turn or gives up on the call first (Codex did, minutes
+long you take, also where its CLI finishes or gives up on the call first (Codex did, minutes
 after asking). The work waits with it: until you answer, the agent that asked only reads - files,
 notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
 runs no command or check, opens no other agent, asks no model, starts no next step of its recipe
 and asks nothing more - and is not started again; then it is started again with your answer and
-goes on. Only **Stop**, the agent's own work ending (its turn failed, say) or a restart of KOLONİ
+goes on. Only **Stop**, the agent's own work ending (it failed, say) or a restart of KOLONİ
 closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
 was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
 question as your yes.
@@ -79,30 +80,30 @@ gives up on the call meanwhile, the card stays, the agent is told to wait for yo
 give it the read is made and its result reaches the agent
 ([Reading a page](../tools/built-in.md#reading-a-page)).
 
-### What came of a word sent into a CLI's turn
+### What came of a word sent to a CLI at work { #what-came-of-a-word-sent-into-a-clis-turn }
 
-A word written into a CLI's running turn - Send now to a CLI Orchestrator, an agent's Tell box, or
+A word written into a CLI while it works - Send now to a CLI Orchestrator, an agent's Tell box, or
 another agent's message to it - comes to one of three ends, by what the CLI itself shows:
 
 | End | What the CLI shows | What you see |
 |---|---|---|
-| **taken** | Claude Code echoes it before its turn's result; Codex answers with its turn; Copilot names it as taken into its work before it goes idle | nothing more: it reads it in that turn |
-| **not sent** | its turn was over (Codex: "no active turn to steer"), or it could not be written | Send now: the Orchestrator reads it at its next step, or in one more run of the turn; Tell: the box says the turn is ending - try again once it has finished. Where Codex's no came only after 5 seconds, Tell's word waits for the agent's next step and a line in the chat says so: *Coder's turn was over before your word reached it: "use blue" - it is handed to Coder at its next step, if it takes one; say it once more if it still matters* |
-| **unknown** | it was written, but by the end of its turn the CLI showed no sign it took it - or the CLI said no in a way not measured | a line in the chat: *Lead may not have read your word before its turn ended: "use blue" - it is not sent again; say it once more if it still matters* |
+| **taken** | Claude Code echoes it before its result; Codex takes it at once; Copilot names it as taken into its work before it goes idle | nothing more: it reads it as it works |
+| **not sent** | it had finished (Codex: "no active turn to steer"), or it could not be written | Send now: the Orchestrator reads it at its next step, or in one more run of the answer; Tell: the box says *Coder is finishing; try again once it has finished*. Where Codex's no came only after 5 seconds, Tell's word waits for the agent's next step and a line in the chat says so: *Coder had finished before your word reached it: "use blue" - it is handed to Coder at its next step, if it takes one; say it once more if it still matters* |
+| **unknown** | it was written, but by the time it finished the CLI showed no sign it took it - or the CLI said no in a way not measured | a line in the chat: *Lead may not have read your word before it finished: "use blue" - it is not sent again; say it once more if it still matters* |
 
 A word of Send now, Tell or an agent's message that is unknown is never sent again: the CLI may have
-read it. A Claude Code that echoes your word only after its result takes one more turn on it;
-KOLONİ reads that turn to its end in the same run, and your word is still said unknown - it was not
-taken in the turn it was sent into. The agent's own record says the same: *Lead may not have read
-this before its turn ended; it is not sent again*. A **Change** of a decision or of an answer is
+read it. A Claude Code that echoes your word only after its result answers it once more;
+KOLONİ reads that answer to its end in the same run, and your word is still said unknown - it was not
+taken in the answer it was sent into. The agent's own record says the same: *Lead may not have read
+this before it finished; it is not sent again*. A **Change** of a decision or of an answer is
 different: it stands whatever came of it, and the agent is given it again from its next step or
 run on - as is KOLONİ's own word to an Orchestrator that changed files with a command.
 
 An agent that messages a CLI agent at work is told what came of it the same way - in the message's
 answer where it is known at once (Codex), else by KOLONİ once it is: *Coder took your message ("use
-blue") into its turn: it is read in its turn* (from its next step on - it takes no step of its own
-for it); *your message ("use blue") did not reach Coder's turn: it is handed to Coder at its next
-step, if it takes one* or *Coder's turn ended before it showed it took your message ("use blue"): it
+blue"): it reads it as it works* (from its next step on - it takes no step of its own for it);
+*your message ("use blue") did not reach Coder while it worked: it is handed to Coder at its next
+step, if it takes one* or *Coder finished before it showed it took your message ("use blue"): it
 may not have read it; it is not sent again* (a note, read at once).
 
 ## Agents in the background
@@ -161,8 +162,8 @@ Claude Code session does:
   Its message wakes an answer as its report does - handed over as the agent's data, never as your line -
   and each such wake is a run on your plan like any other; an answer at work is handed it at its next
   step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
-  Orchestrator's next answer, and the agent is told why. Every message counts to its turn's 30 messages
-  between agents.
+  Orchestrator's next answer, and the agent is told why. Every message counts toward the 30 messages
+  between agents of the answer that opened it.
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
   (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
   included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
@@ -202,7 +203,7 @@ Claude Code session does:
   this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
   say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
-  **Stop**, however many older turns it shows.
+  **Stop**, however many older answers it shows.
 - An agent that works in the project itself (git holds no branch for it: no repository, a detached HEAD,
   a path too long for a git worktree, …) is waited for - that is known before the Orchestrator hears it
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
@@ -218,20 +219,20 @@ Claude Code session does:
   before it had a branch of its own cannot be gone on with later - as with your Stop on one agent: the
   Orchestrator opens a new one. A recipe's drawn **Ask me** card holds its lead
   alone, and while the lead runs, a later answer sends it new work rather than opening it again.
-- What still waits for its agents: a plan turn (its candidates, with `/candidates`,
-  are waited for in its answer; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
+- What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
+  are waited for in it; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
   Orchestrator there reads its agents' reports once all of them are back.
 
-Background agents are held to the chat's limits as any agent: how many work at once, how many a turn
+Background agents are held to the chat's limits as any agent: how many work at once, how many an answer
 opens, how deep ([What stops an agent](../agents/step-limits.md)). Their cards come to you as usual, and
 Full auto's judge looks at their commands as at any. Each wake is a step of the Orchestrator's; its
 tokens count to its role's token limit.
 
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it
-ends. Once a command has ended, `command_output` still reads what it printed, until the turn ends.
-At most as many run at once as the chat lets agents work at once. The turn's end stops them.
+ends. Once a command has ended, `command_output` still reads what it printed, until the answer ends.
+At most as many run at once as the chat lets agents work at once. The answer's end stops them.
 
 It is told to start a command it expects to run long - a whole test suite, a build - this way, and to stop one
 that prints nothing or waits for input. Since 0.1.11 it can ask to hear of a silence (`quiet_minutes`, 1 to 1440):
@@ -239,7 +240,7 @@ where the command, still running, prints nothing for that many minutes, KOLONİ 
 background command … has printed nothing for 10 minutes and still runs. Read it with command_output(…), stop it
 with stop_command if it hangs or waits for input, or let it run: you are told again only after it prints more."
 One note for each silence: the next comes only after the command printed again. The note goes with the command -
-stopped with `stop_command`, Stop on the turn, or the command's end - and a command that asked for none is not
+stopped with `stop_command`, Stop on the answer, or the command's end - and a command that asked for none is not
 watched. Time a command waits on its card is no silence. A command has no time limit unless you set a
 **Longest command** ([Settings](../settings.md#commands-and-secrets)): this note is how the Orchestrator hears of
 one that hangs. See [Known limits](../reference/known-limits.md#a-command-that-hangs).
@@ -251,19 +252,19 @@ goes - only to an agent it could message anyway:
 
 | How | The agent is not at work | The agent is at work |
 |---|---|---|
-| **reply** (as ever) | it takes a turn on it while the Orchestrator waits for its reply | it is handed it at its next step - or, a Claude Code, Codex or Copilot agent, in its running turn |
-| **leave** | it takes it up now, in a turn of its own; the Orchestrator goes on, and the reply comes to it as a note, as a background agent's report does | it is handed it at its next step; where its work ends before that, it takes it up in a turn of its own, and its reply comes the same way |
-| **now** | as **leave** | into its running work: a CLI's running turn - with what came of it, as [below](#what-came-of-a-word-sent-into-a-clis-turn) - else at its next step, as **leave** |
+| **reply** (as ever) | it works on it while the Orchestrator waits for its reply | it is handed it at its next step - or, a Claude Code, Codex or Copilot agent, into its CLI as it works |
+| **leave** | it takes it up now, as work of its own; the Orchestrator goes on, and the reply comes to it as a note, as a background agent's report does | it is handed it at its next step; where its work ends before that, it takes it up as work of its own, and its reply comes the same way |
+| **now** | as **leave** | into its running work: into its CLI as it works - with what came of it, as [above](#what-came-of-a-word-sent-into-a-clis-turn) - else at its next step, as **leave** |
 
-A turn an agent takes on a message left waits for its other turns and for a place, as any agent's
-turn; a turn in which it only answers another agent's question is not handed it - its own work is.
-A message left counts twice toward the turn's messages between agents (its note and the turn it may
-start) from the moment it is left, so it is refused where there is room for one only. However it ends, the Orchestrator
+Work an agent takes up on a message left waits for its other work and for a place, as any agent's
+work does; while it only answers another agent's question it is not handed it - its own work is.
+A message left counts twice toward the answer's messages between agents (its note and the work it
+may start) from the moment it is left, so it is refused where there is room for one only. However it ends, the Orchestrator
 is told: the agent read it (from its next step on, without a step of its own for it), its reply, or
-why it was not taken up - the agent was stopped, or can no longer be messaged, or the turn ended
+why it was not taken up - the agent was stopped, or can no longer be messaged, or the answer ended
 first, or it was stopped as it took it up (then it may have read it); it is not sent again. Every
 other agent, and a CLI Orchestrator, sends a message as a reply, as does a message to an agent of an
-earlier turn: one that asks otherwise is told so.
+earlier answer: one that asks otherwise is told so.
 
 ## Stop and Message on one agent
 
@@ -279,7 +280,7 @@ its node on the canvas and in its window's head:
   own: *"… Its work so far is kept for your Take in; nothing of it is in the project."* The
   Orchestrator's own `stop_agent` is answered the same way. The Orchestrator is told, as KOLONİ's word, not to
   open it again unless you ask, and the facts of the work it left on its card say *the user stopped it
-  before it finished* - a fact beside its tests, no lock; the rest of the turn goes on. The Orchestrator has its own
+  before it finished* - a fact beside its tests, no lock; the rest of the answer goes on. The Orchestrator has its own
   `stop_agent` for one it opened.
 - **Stop** on an answer stops that answer, not the agents it opened in the background: they work on,
   and when one ends, its report starts a new answer. The stopped answer says so - *"Coder still works -
@@ -293,7 +294,7 @@ past its answer has its own **Stop**: no answer, lead or team at work may be lef
 
 An agy agent cannot hear messages while it works: its box says so - "Coder can't hear messages while
 it works (agy). Tell the Orchestrator instead - it can stop it and start it again." - and sends your
-words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them in its running turn.
+words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them as it works.
 
 ## When an agent ends and nobody is looking
 
@@ -311,7 +312,7 @@ is somebody - it does not.
 
 ## The line over the chat
 
-While a turn runs with agents at work below the Orchestrator, a plan of the Orchestrator's, or
+While an answer runs with agents at work below the Orchestrator, a plan of the Orchestrator's, or
 something that waits for you, one line sits over the chat, under its tabs:
 
 > 3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD
@@ -321,12 +322,12 @@ something that waits for you, one line sits over the chat, under its tabs:
 - **step 3 of 6**: the step of the Orchestrator's plan after those done (see `update_plan` below), there
   only while it shows one.
 - **waits for you**: the cards of this chat that wait for your word, as the canvas counts them.
-- **what the turn cost so far** at your prices - its agents and KOLONİ's own requests for it, the
+- **what this answer cost so far** at your prices - its agents and KOLONİ's own requests for it, the
   advisor's too. "≥" where a part of it has no price; left out where nothing of it is priced (a CLI on a
   plan, a model with no price), never a made-up zero. It is read again at most every 5 seconds as the
   agents report their tokens.
 
-Click the line for **At work in this turn**: each agent, "Coder · working · since 14:02", with its
+Click the line for **At work on this message**: each agent, "Coder · working · since 14:02", with its
 **Stop** and **Message**; the Orchestrator's plan, a step a line; and **Open Ready for you**.
 
 With no answer running, the line still shows the agents that work on after their answer ended ("1
@@ -335,7 +336,8 @@ agent at work", what waits for you) and opens **At work in this chat**, each wit
 
 ## What the Orchestrator has while its agents work
 
-The Orchestrator at its own work - not a sub-agent, an answer or a discussion, nor a plan turn - also
+The Orchestrator at its own work - not a sub-agent, not answering another agent's question, not in a
+discussion, nor writing a plan - also
 has these, besides `stop_agent`; anywhere else they are refused, also
 when named. Each answer of theirs is data for it:
 what agents, models and other people wrote stays in quotes, with secrets masked.
@@ -353,31 +355,31 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   **What it waits for** comes from KOLONİ's records alone, never guessed: a card for you (its command
   or its change, named), an answer to its question or on one of KOLONİ's cards, its command running and
   since when, another agent (the one that holds a file it wants, or its own agents at work), a place
-  (at its provider, "1 of 1 at work there", or among the turn's agents), your yes to open it - or
-  "unknown" where the records say nothing. **At work in this turn**, over the chat, says it too:
+  (at its provider, "1 of 1 at work there", or among the agents at work), your yes to open it - or
+  "unknown" where the records say nothing. **At work on this message**, over the chat, says it too:
   "Coder · working · since 14:02 · waits for its command "pytest -q", running since 14:03" (nothing
   where the records say nothing).
 - **update_plan** - the Orchestrator of an API model shows you its plan: its steps, each pending, in
   progress or done, at most 30 of 200 characters. It is its own words, and says so: its window shows
   it under **Plan (its own words)** (a Codex Orchestrator's own plan shows there too), and the line over
-  the chat says its step. The plan goes with the turn. A CLI's own plan is its own, so a CLI is not given
+  the chat says its step. The plan goes with the answer. A CLI's own plan is its own, so a CLI is not given
   it.
-- **ask_advisor** - a second model's advice on a hard choice, at most 3 times a turn. The advisor is
+- **ask_advisor** - a second model's advice on a hard choice, at most 3 times an answer. The advisor is
   your **Advisor model** (Settings › How agents work, under More: "A model the Orchestrator may ask for advice. It
-  sees the Orchestrator's summary and the turn's recent steps, masked."); with none chosen, a model
+  sees the Orchestrator's summary and its recent steps, masked."); with none chosen, a model
   on another provider than the Orchestrator's, the strongest first. Only models that can answer with
   every tool off are offered, as for the Judge model. It is sent the Orchestrator's question (1,000
-  characters) and summary (4,000), its last 12 steps of the turn and who is at work - every secret
+  characters) and summary (4,000), its last 12 steps of the answer and who is at work - every secret
   KOLONİ knows, and keys known by their shape, masked - and no tools. Its answer (2,000 characters) is
-  data. Where no advisor can be asked - none to ask, no room on its provider, the turn past its token
+  data. Where no advisor can be asked - none to ask, no room on its provider, the work on your message past its token
   limit, no answer within a minute (two for a CLI) - the Orchestrator is told why and goes on. Its
-  request counts in the turn's spend and on [Usage](../money/usage.md) under its model.
+  request counts in the answer's spend and on [Usage](../money/usage.md) under its model.
 - **note_decision** - a decision the Orchestrator took for you without asking (a library, an
   approach) goes under **Decided for you** on Ready for you: "Orchestrator · Decided: "Use SQLite for
-  the cart"" with its reason, marked **new** until your **OK**. At most 10 a turn, each one line of 200
-  characters. It changes nothing by itself. **Change** takes your own words: while that turn is still
-  at work they go into it as your message ("I change your decision …: …"), else a turn of KOLONİ's
-  in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).
+  the cart"" with its reason, marked **new** until your **OK**. At most 10 an answer, each one line of 200
+  characters. It changes nothing by itself. **Change** takes your own words: while that answer is still
+  at work they go into it as your message ("I change your decision …: …"), else a new answer of
+  KOLONİ's in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).
 - **git** - the project's own repository, one action a call, held as a command is: see
   [Source Control](source-control.md#the-orchestrators-git-tool). Its **pr_comments** action reads one
   pull request of the project's GitHub repository, by its number or address:
@@ -388,7 +390,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   20,000 characters. Where it reads like orders to an agent, the chat warns you, as it does for a web
   page or an MCP tool.
 - **suggest_preference** - when you say how you want work done from now on, your own sentence,
-  quoted from your prose of the turn, with the Orchestrator's call: only for this task (not kept, with
+  quoted from what you wrote for this answer, with the Orchestrator's call: only for this task (not kept, with
   **Keep it anyway**), for this project (a card with **This project**, **Every project** and **Not now**),
   or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
   preferences from your words** at **Ask me first** - on the same card). See

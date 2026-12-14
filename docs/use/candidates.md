@@ -65,7 +65,7 @@ the highest score. A "passed" and a score are said by the candidate's own code o
 flag weighs more than either.
 ```
 
-Every agent the Orchestrator opens on a branch in that turn is ranked as one of them: KOLONİ cannot
+Every agent the Orchestrator opens on a branch in that answer is ranked as one of them: KOLONİ cannot
 tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
 is no order, and KOLONİ says so ("Only one candidate has been opened so far, and it is done: KOLONİ has
 no order to give for one. Its work waits on its card."); one opened after it still joins the round.
@@ -182,7 +182,7 @@ weight_class`.
 
 In an Evolve, "there at the start" means at the start of the **step**: a test file that was not
 in the lead's worktree when the step began - one an earlier round wrote and the work kept brought,
-or one another agent of the turn wrote there between rounds - is the candidates' own: a later
+or one another agent wrote there between rounds - is the candidates' own: a later
 round may change it, and its line counts it among *new tests*; a test file the project had is
 read against what it held when the step began, in every round - so a later round cannot hide
 what the work kept did to it. Where KOLONİ does not know the step's start (after a server
@@ -224,7 +224,7 @@ Reviewer step after them, where that matters.
 #### The Judge
 
 The built-in **Judge** role's model is asked once, where no measured fact decides (above). It is shown
-your request (the words you typed for the turn; a turn with none typed - a trigger's, a To-do task's:
+your request (the words of your message; where nobody typed any - a trigger's work, a To-do task's:
 the step's task, said to be an agent's words, never called yours), and for each candidate that passed
 - or, in a tie at the top, each one tied - its change as a diff and KOLONİ's evidence line, flags and
 all, under a letter in a shuffled order: never an agent's, model's or provider's name, never a score.
@@ -239,7 +239,7 @@ what the files held when the Judge read them, and looks again before the pick) -
 counted: …" on the line, and the next rule picks - without the candidate whose work changed: no one
 has read it as it is now, so it is out of the pick ("Coder 2's work changed after the Judge read it:
 it is out of the pick"). Where it is not asked - the Judge role is off, no model can be asked, the
-turn is past its token limit, or its model has no room (the month's budget, the provider's limits) -
+work on your message is past its token limit, or its model has no room (the month's budget, the provider's limits) -
 the line says "Judge not asked: …". Where it was not shown all of the picked
 work, or KOLONİ noted instructions in what it read, the line says that too ("The Judge was not shown
 all of Coder 2's work", "KOLONİ noted instructions in what the Judge read"), and so does the pick's
@@ -248,7 +248,7 @@ own record - the picked card on the Canvas and its row of Decided for you.
 Whom: the model you gave the Judge role on the [Roles](../agents/roles.md) page (its models, its own
 model or a tier), where it can answer with every tool off; else your Judge model in Settings; else
 the Fast tier's first - never the strongest unless you set the role so. A model on a CLI is asked by
-a one-shot run with its tools off. Each request is KOLONİ's own, in the turn's usage and the month's
+a one-shot run with its tools off. Each request is KOLONİ's own, in the answer's usage and the month's
 budget: one a round at most, never twice for the same round. To stop it being asked, switch the
 **Judge** role off on the Roles page (Settings' switch for Full auto's judge is for commands, not
 this). What it gives is a small model's reading of the diffs - not a test, not a review: it cannot run
@@ -277,13 +277,13 @@ only "Coder 3 was not opened".
 #### A candidate no pick took in
 
 Nothing on disk is deleted by itself: each candidate no pick took in - the losers, one whose round did
-not beat the work kept, each one when none passed, and each one whose turn ended before its step's
+not beat the work kept, each one when none passed, and each one whose work was cut off before its step's
 pick - keeps its copy where it is, and the line says where: "Coder's copy stays at
 C:\…\copies\…\tree: nothing takes it in." Nothing takes it in for you and no card waits for it at
 [Ready for you](ready.md); look at it there or delete the folder yourself. After a server restart
 KOLONİ finds such a folder among the copies left behind and keeps it as any of them. A candidate that
 stopped before its end is kept as any agent's that stopped - a kept copy at Ready for you, yours to
-take in or discard; a later turn never takes it in for you.
+take in or discard; a later answer never takes it in for you.
 
 #### On the Canvas
 
@@ -300,7 +300,7 @@ and, in an Evolve round whose pick did not beat the work kept, "did not beat the
 on". The work line on to the next step or round leaves only the work that went on; the other
 candidates stay drawn.
 
-![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model and each one's scores - with a line from each candidate into it](../images/candidates-judge.png)
+![A recipe's work on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model and each one's scores - with a line from each candidate into it](../images/candidates-judge.png)
 
 ### When the step is done
 
@@ -313,7 +313,7 @@ sends it back ([Recipes](../agents/recipes.md)).
 **In the chat**, `/evolve` does the same round after round, each round opened by the Orchestrator: it
 takes in the one it judges best, then opens the next round from the project as it is then. KOLONİ
 tells it the rounds (**Evolve rounds**, Settings › Limits and money › **More limits**) and the target
-(80), and with each round's order adds its note - also on the turn's notebook:
+(80), and with each round's order adds its note - also on the answer's notebook:
 
 ```text
 Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge best, then open round 2 as you were told.
@@ -322,7 +322,7 @@ Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge be
 The best is the highest score of a candidate with no flag (KOLONİ's pick): a flagged one's score is
 its own code's, so where each candidate with a score is flagged the note says so, gives "best none"
 and does not call the target reached. It ends at the target, after its last round, where no
-candidate of a round has a score, or when a candidate is stopped with the turn - your Stop, **Stop
+candidate of a round has a score, or when a candidate is stopped - your Stop, **Stop
 everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
 measure command, `/evolve` in the chat is one round** - nothing would tell a later round better.
 Nothing stops the Orchestrator from opening more than it was told: each answer is on record, and
@@ -351,13 +351,13 @@ which goes on. Set a measure command for scores a test gives.
 ## With Plan first on: the candidates write plans
 
 In a chat with [Plan first](plan-first.md) on, `/candidates` (or More's **Candidates**) does not try the
-work N ways: its turn is a plan turn, as any message's there, and its candidates **write plans**
+work N ways: its answer writes a plan, as any message's there, and its candidates **write plans**
 (since 0.2.0 as below; the tabbed pick card of 0.1.12 is gone). `/evolve` is not planned this way,
 and neither is a recipe's own Candidates step: they run as above.
 
 - **The Orchestrator opens N agents of the role the task needs at once** and waits for them in the
   same answer. Each reads the project and answers with its own plan for the whole task. Like the
-  plan turn itself, they only read: list, read and search files, look at pictures, read notes and
+  answer that writes the plan, they only read: list, read and search files, look at pictures, read notes and
   memory, and ask you - and, where their role has them, **Search the web** and **Read pages**, each
   with its own cards and rules as for any agent. Writing, running commands, git, **Web requests**
   (it can send), MCP and skills are refused before they run and are not offered. They get no branch
@@ -375,10 +375,10 @@ and neither is a recipe's own Candidates step: they run as above.
   who ("2 of 2 plan candidates reported: Coder, Coder 2"). It does not rank the plans, and it does
   not pick one.
 - **The Orchestrator tells you the plans** in its answer and ends with the one plan it takes, saying
-  whose it is and why. That is the turn's plan, which waits for you on the ordinary plan card
-  (**Approve**, **Edit**, **Reject**), at every level - exactly as a Plan-first turn with no
+  whose it is and why. That is the answer's plan, which waits for you on the ordinary plan card
+  (**Approve**, **Edit**, **Reject**), at every level - exactly as a Plan-first message with no
   `/candidates` does ([After you approve](plan-first.md#after-you-approve)).
-- **You want another one?** Say so in the chat - "use the second one" - and the next plan turn writes
+- **You want another one?** Say so in the chat - "use the second one" - and the next answer writes
   that plan for you to approve: the candidates' reports are in the Orchestrator's history.
 
 ## It never starts by itself
@@ -402,8 +402,8 @@ The message is not sent, and the box says why:
 | where the chat's Orchestrator opens no agents | its role has no `spawn_agent` |
 | `/candidates` with no task after it (and no file added) | "Write the task after /candidates" |
 
-Candidates start a turn of their own: sent while a turn is at work, the message waits for it - though
-the button still reads **Send now**, it goes after this turn. The wish is held in memory, not
+Candidates get an answer of their own: sent while an answer is at work, the message waits for it -
+though the button still reads **Send now**, it goes after this answer. The wish is held in memory, not
 on disk: after a KOLONİ restart, KOLONİ's order of a round at work is not said - its candidates'
 cards and KOLONİ's lines on those that ended stay. Write `/candidates` (or `/evolve`) again: **Send
 again** on a message that never started sends it as a plain message, without the wish.
@@ -411,7 +411,7 @@ again** on a message that never started sends it as a plain message, without the
 ## And the rest of the chat
 
 - **With [Plan first](plan-first.md) on**, `/candidates` has its candidates write plans
-  ([above](#with-plan-first-on-the-candidates-write-plans)) in a plan turn; `/evolve` is not planned
+  ([above](#with-plan-first-on-the-candidates-write-plans)) in an answer that writes a plan; `/evolve` is not planned
   first.
 - **The chat's teams** sit out the answers of the wish, whether their leads are on or not: the
   Orchestrator opens the role itself. Candidates are of a role this chat's teams hold (in a chat with
