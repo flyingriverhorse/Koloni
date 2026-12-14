@@ -228,7 +228,9 @@ RAN_NOTHING = {
 # A recipe's reproduce step that left on record no test run that failed - really ran
 # tests - showed no bug: held, as `RAN_NOTHING` holds a check that ran nothing.
 NOT_REPRODUCED = {
-    "what": "Reproduce did not show a failing test: no test run of its own on record failed",
+    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
+    "what": "Reproduce did not show a failing test: no test run of its own on record failed - a "
+    "pipe or a second command after the test line hides its exit code",
     "kind": "test",
     "role": None,
     "blocking": True,
@@ -306,6 +308,10 @@ RUN_CHECKS_LEAD = (
     "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
     "the work or tell the user - never assume the condition holds."
 )
+# What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
+# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
+PLAN_GO = "Go ahead: carry out the approved plan below."
+APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 # What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
 # under its task (`AgentRunner._step_says`).
 # shortcut: told, not held - a step that wrote its test and ran none passes; `NOT_REPRODUCED`
@@ -313,7 +319,8 @@ RUN_CHECKS_LEAD = (
 REPRODUCE_FIRST = (
     "This step only shows the bug: write a test that fails because of it, run it, "
     "and report the failing output. Do not fix the bug in this step - the next step "
-    "does, and this test must pass after it. Do it yourself: open no other agent."
+    "does, and this test must pass after it. Do it yourself: open no other agent. Run the "
+    "test command plain - no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code."
 )
 # ...and the agent of the step after it, where that step's agents changed more than tests
 # (`reproduce_step.fixed_before`): it checks the fix there, as a fix of its own.

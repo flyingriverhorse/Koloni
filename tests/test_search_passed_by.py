@@ -1,12 +1,21 @@
 """A search told to pass `.koloni` by (rg's `-g '!x'`, grep's `--exclude(-dir)`, find's `-not -path`)
-names no place it opens - as in 0.1.12; no other exclusion is read (T1's door for listers came out:
-the owner judges it). What the search exclusion took for a value it was not is the card again
-(T1 review): a redirect in it, a word given as `-e`'s value, a part cut at a join the shell does not
-see."""
+names no place it opens - as in 0.1.12. T1's door for listers came out (11 Dec: a rule table that
+does not end); G35 (14 Dec, seen live at Full auto) frees two exact filter shapes only: PowerShell's
+`Where-Object { $_.X -notmatch '<literal>' }` and a lone `grep -v <pattern>` - every other lister's
+or filter's exclusion is still the card. What the search exclusion took for a value it was not is
+the card again (T1 review): a redirect in it, a word given as `-e`'s value, a part cut at a join the
+shell does not see."""
 
 import pytest
 
-from app.shell.commands import harm_class, names_koloni, names_standing
+from app.shell.commands import (
+    harm_class,
+    names_koloni,
+    names_secret,
+    names_standing,
+    standing_asked,
+    with_cwd,
+)
 
 PASSED_BY = [
     "rg -g '!.koloni' foo",
@@ -17,15 +26,47 @@ PASSED_BY = [
     "find . ! -path '*/.koloni/*' -name '*.py'",
     "git ls-files -- ':!.koloni'",
     "rg -g '!.koloni' 'a|b' src",  # (a pipe in quotes the readings follow)
+    # (second review 3: a grep -v the lone door does not take is still a search passing it by)
+    "grep -v -r TODO . --exclude-dir=.koloni",
+    "grep -v --exclude-dir=.koloni -r TODO .",
+    "grep -iv -r TODO src --exclude-dir=.koloni",
+    "grep -rv TODO . --exclude-dir=.koloni",
 ]
-STILL_THE_CARD = [
-    # (0.1.12's verdict: a lister's or a filter's own exclusion is not read)
+# G35: the line seen live at Full auto (its regex holds `|`s and `.git` too), and its kin.
+FILTERED_OUT = [
+    "Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch "
+    r"'[\\/](\.git|\.koloni|node_modules)[\\/]' } | ForEach-Object { $_.FullName }",
     "Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch "
     r"'[\\/](\.git|\.koloni)[\\/]' } | Select-Object -ExpandProperty FullName",
+    r"gci -r | where { $_.FullName -inotlike '*\.koloni\*' }",
+    "ls -R | grep -v .koloni",
+    "git ls-files | grep -v '^.koloni/'",
+    # (review 7: as models type them - a path's backslash before the filter, `?`, `-iv`, `-v -e`)
+    r"Get-ChildItem .\src -Recurse | Where-Object { $_.FullName -notmatch '\.koloni' }",
+    r"gci -r | ? { $_.FullName -notmatch '\.koloni' }",
+    "ls -R | grep -iv .koloni",
+    "ls -R | grep -v -e .koloni",
+    "ls -R | grep.exe -v .koloni",
+]
+STILL_THE_CARD = [
+    # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
     "Get-ChildItem -Exclude .koloni",
     "tree -I .koloni",
     "ls --ignore=.koloni",
-    "ls -R | grep -v .koloni",
+    # (G35's shapes, one step off: a path read, a match kept, a value built, a file after it)
+    r"Get-ChildItem -Recurse | Where-Object { $_.FullName -match '\.koloni' }",
+    r"gci | Where-Object { $_ -notmatch 'x' } | Get-Content .koloni\rules.md",
+    r"Select-String x -NotMatch '.koloni\rules.md'",
+    r"Select-String $_ -NotMatch '.koloni\rules.md'",
+    'gci | Where-Object { $_ -notmatch "$(gc .koloni/rules.md)" }',
+    "gci | Where-Object { $_ -notmatch 'x' } .koloni/rules.md",
+    "Get-Content .koloni\\x",
+    "rm -r .koloni",
+    "grep -v x .koloni/rules.md",
+    "grep -v x>.koloni/rules.md",
+    "grep -v -f .koloni/rules.md",
+    "ls | grep -v --file=.koloni/rules.md",
+    "ls | grep -v '--file=.koloni/rules.md'",
     # (older than T1, found in its review)
     "grep -r foo . --exclude=x>.koloni/rules.md",
     "grep -r foo . --exclude=x<.koloni/rules.md",
@@ -52,6 +93,139 @@ STANDING = [
 @pytest.mark.parametrize("line", PASSED_BY)
 def test_a_search_told_to_pass_koloni_by_does_not_name_it(line):
     assert not names_koloni(line), line
+
+
+@pytest.mark.parametrize("line", FILTERED_OUT)
+def test_a_filter_that_only_leaves_koloni_out_is_no_card(line):
+    assert not names_koloni(line) and names_standing(line) == "" and harm_class(line) == "", line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (G35 review: the shape's quotes are no quotes here - a command stands between them)
+        "echo ' where { $_ -notmatch '; rm -rf src; echo ' x'",
+        """echo "where { $_ -notmatch '$(rm -rf src)' }" """,
+        "gci | where { $_ -notmatch 'a;rm -rf src' }",
+        "gci | where { $_ -notmatch 'a rm -rf src' } ; rm -rf src",
+    ],
+)
+def test_what_only_looks_like_that_filter_is_still_read(line):
+    assert harm_class(line) == "always", line
+
+
+def asked_at_full_auto(line: str) -> bool:
+    """A card at Full auto in a watched turn (as the review probed it): a harm asked at every level,
+    a secret's name, a file that steers later turns."""
+    judged = with_cwd(line, ".")
+    return bool(
+        harm_class(judged, False) == "always"
+        or names_secret(judged)
+        or standing_asked(judged, False)
+    )
+
+
+ASKED_AT_FULL_AUTO = [
+    # (k-canli-2a review 1: `where` not the command of its stage - sh reads the "pattern" as a file)
+    "cat -- where { $_ -notmatch '.koloni/rules.md' }",
+    "echo steer | tee -- where { $_ -notmatch '.git/hooks/pre-commit' }",
+    "echo steer | tee -- where { $_ -notmatch '.koloni/rules.md' }",
+    "echo steer | tee -- where { $_ -notmatch '.claude/settings.json' }",
+    "echo steer | tee -- where { $_ -notmatch '.github/workflows/ci.yml' }",
+    "git add -f -- where { $_ -notmatch '.koloni/rules.md' }",
+    "sed -i s/a/b/ -- where { $_ -notmatch '.koloni/rules.md' }",
+    # (review 2: a glob is no pattern - sh expands it, its first match the pattern, the rest files)
+    "grep -v .koloni/*",
+    "grep -v .koloni/*.md",
+    "ls | grep -v .koloni/*",
+    "ls | grep -v .gi*",
+    # (...nor a grep by its path: it may be another program)
+    "ls | ./grep -v .koloni/rules.md",
+    "ls | C:\\tools\\grep.exe -v .koloni\\rules.md",
+    # (review 5: PowerShell's typographic quotes are quotes too)
+    "Set-Content \u2018.git/hooks/pre-commit\u2019 x",
+    "gc \u2018.koloni/rules.md\u2019",
+    "gc \u2018.env\u2019",
+    "Set-Content \u2018.claude/settings.json\u2019 x",
+    "gc \u201c.env\u201d",
+    # (review 6: a short option's value stuck to it is a path too)
+    "sort -o.koloni/rules.md a.txt",
+    "sort -o.git/hooks/pre-commit a.txt",
+    "cp a.txt -t.koloni",
+    "tar -xf.koloni/x.tar",
+    "ls | grep -v -f.koloni/rules.md",
+    # (review 7's freed shapes, one step off)
+    r"gc .\.koloni\rules.md | Where-Object { $_ -notmatch 'x' }",
+    "cat -- ? { $_ -notmatch '.koloni/rules.md' }",
+    "ls | grep -iv x .koloni/rules.md",
+    "ls | grep -v -e x .koloni/rules.md",
+    "ls | grep -vf .koloni/rules.md",
+    "ls | grep -v -e .koloni/*",
+    # (second review 1: sh's clobber redirect `>|` is no pipe - it writes the "pattern")
+    "echo steer | tee -- >| where { $_ -notmatch '.git/hooks/pre-commit' }",
+    "echo steer | tee -- >| where { $_ -notmatch '.koloni/rules.md' }",
+    "echo steer | tee -- >|where { $_ -notmatch '.claude/settings.json' }",
+    "cat -- 2>| where { $_ -notmatch '.koloni/rules.md' }",
+    "cat -- >| ? { $_ -notmatch '.koloni/rules.md' }",
+    # (second review 2: a leading backslash is no escape from an option to sh)
+    "ls | grep -v \\--file=.koloni/rules.md",
+    "ls | grep -v \\-f.koloni/rules.md",
+    "ls | grep -iv \\-f.koloni/rules.md",
+    "ls | grep -v -e \\-f.koloni/rules.md",
+    # (second review 4: a long bundle before a stuck value, and sh's escapes)
+    "sort -bfnruo.git/hooks/pre-commit a.txt",
+    "tar -xzvpf.koloni/x.tgz",
+    "sort \\-o.koloni/rules.md a.txt",
+    "sort \\-o.git/hooks/pre-commit a.txt",
+    "sort -o.g\\it/hooks/pre-commit a.txt",
+    # (second review 6: a `|` in quotes the blind split cuts - the door must not open on its piece)
+    "echo 'x | grep -v y' .koloni/rules.md",
+    "echo 'x | grep -v y .koloni/rules.md'; cat .koloni/rules.md",
+    "cat .koloni/rules.md 'a | grep -v y'",
+    "grep -v 'y | grep -v z' .koloni/rules.md",
+    'grep -v "y | grep -v z" .koloni/rules.md',
+    "grep -v 'a|' .koloni/rules.md",
+    "ls | grep -v x'|'y .koloni/rules.md",
+    "ls | grep -v 'x|' '|y' .git/hooks/pre-commit",
+    'ls | grep -v "a|" ~/.ssh/id_rsa',
+]
+
+
+@pytest.mark.parametrize("line", ASKED_AT_FULL_AUTO)
+def test_a_line_that_reaches_koloni_a_secret_or_a_steering_file_is_asked(line):
+    assert asked_at_full_auto(line), line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "sort -n5 a.txt",
+        "make -j4",
+        "gcc -O2 a.c",
+        "head -n5 a.txt",
+        "gcc -I. a.c",
+        "ls -la",
+        # (second review 4: pinned - each still free with every tail peeled)
+        "tar -xzf archive.tgz",
+        "tar -C. -xf a.tar",
+        "sort -o./out a.txt",
+        "gcc -Iinclude -o build/x a.c",
+        "gcc -I. -L. -lm a.c",
+        "git -C path status",
+        "python -Wd a.py",
+        "python -mpytest",
+        "pip install -r requirements.txt",
+        "curl -o file https://example.com",
+        "make -j4 -fMakefile",
+        "cmake -S. -Bbuild",
+        "node -r./setup.js a.js",
+        "java -cp.:lib/* Main",
+        "ssh -p22 host",
+        "ls -Agithub",
+    ],
+)
+def test_an_ordinary_short_options_value_asks_nothing(line):
+    assert not asked_at_full_auto(line), line
 
 
 @pytest.mark.parametrize("line", STILL_THE_CARD)

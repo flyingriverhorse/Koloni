@@ -45,6 +45,7 @@ from app.workspace import (
     secret_files,
     secret_in_project,
 )
+from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.copies import LINKED, folders
 
 MAX_STORED_OUTPUT = 1024 * 1024
@@ -3472,10 +3473,20 @@ _PASSED_BY = re.compile(
 
 
 def _passed_by(part: str) -> str:
-    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked; another as it is."""
-    words = _words(part.strip())
+    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked, a lone `grep -v`'s
+    pattern too (G35: it reads its input, no file); another as it is."""
+    words = _words(part.strip()) or [""]
+    *flags, pattern = words[1:] or [""]  # (a grep by its bare name: one by a path may be another)
+    door = words[0].casefold().removesuffix(".exe") in _GREPS and _V.fullmatch((flags or [""])[0])
+    if door and flags[1:] in ([], ["-e"]) and _A_PATTERN.fullmatch(pattern):
+        return words[0]  # (else read as any search: `grep -v -r x . --exclude-dir=.koloni`)
     searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
     return _PASSED_BY.sub(" ", part) if searches else part
+
+
+# (no option - `-f.koloni/x`, sh's `\-f…` read it -, no redirect, variable, glob: sh makes it files)
+_A_PATTERN = re.compile(r"""(?!['"\\]*-)(?:'[^']*'|"[^"$`]*"|[^\s'"<>$`*?\[\]{}~]+)""")
+_V = re.compile(r"-[iwxFEnc]*v[iwxFEnc]*")  # (`-v`, `-iv`, `-Ev`: options that take no value)
 
 
 def _path_names(command: str) -> set[str]:
@@ -3490,7 +3501,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # Quotes and escapes taken out first: `.ko`loni`, `.ko""loni` and `.k^oloni` are the name
     # to PowerShell and cmd. (Split at `:` too: `-Path:.koloni\x`, `.koloni::$DATA`.)
     # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
-    parts = _PARTS.split(command)
+    parts = _PARTS.split(quoting.filtered_out(command))
     kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
     # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
     # is left out, the rest of the path judged as any. Not where the line can climb back out
@@ -3511,13 +3522,11 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
         for words in _parts(command)
     )
     parts: list[str] = []
-    for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"]", "", kept)):
+    # (PowerShell's typographic quotes too: `gc ‘.koloni/rules.md’` reads it)
+    for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"‘-„]", "", kept)):
         # (and as sh reads it: a backslash escapes - `.k\oloni`, `.gi\t` are `.koloni`, `.git`
-        # to Git Bash)
-        readings = [re.split(r"[\\/]", word)]
-        if sh and "\\" in word:
-            readings.append(read_edges.unescaped(word).split("/"))
-        for split in readings:
+        # to Git Bash) - and a short option's value stuck to it (`-o.git/x`, sh's `\-o.git/x`)
+        for split in read_edges.path_splits(word, sh):
             pieces = [_name(piece) for piece in split]
             if scratch:
                 pieces = [
@@ -5396,7 +5405,7 @@ def _joined_words(command: str) -> list[str]:
 def _dequoted(word: str) -> str:
     """A word as the shell hands it on: pwsh and sh both join quoted pieces in one word
     (`.e'nv'`, `".e"nv`, `out/'secret.txt'` are `.env`, `.env`, `out/secret.txt`)."""
-    return word.replace("'", "").replace('"', "")
+    return re.sub("['\"‘-„]", "", word)  # (PowerShell's typographic quotes too: `‘.env’`)
 
 
 def _read_spellings(word: str) -> list[str]:
@@ -5486,15 +5495,19 @@ def _reaches(scope: tuple[list[str], list[str]], secret: str, root: Path) -> boo
     quotes taken off, is read as two; it may then not reach what it does."""
     # (In any case: Windows opens `Config\id_rsa` as `config\id_rsa`.)
     paths, globs = [p.casefold() for p in scope[0]], [g.casefold() for g in scope[1]]
-    is_dir = (root / secret).is_dir()
     secret = secret.casefold()
     parts = secret.split("/")
+    # (KOLONİ's browser profile is held as a folder, but a glob keeps a search off it unless it
+    # names one of its files - `rg x -g '*.py'` does not, `--include='Login*'` does; k-canli-2a)
+    profile = browser_own(parts)
+    is_dir = (root / secret).is_dir() and not profile
+    ends = PROFILE_FILES if profile else (parts[-1],)
     tails = ["/".join(parts[at:]) for at in range(len(parts))]
     kept = (
         not globs
         or is_dir
         or any(
-            fnmatch.fnmatch(tail, glob) or fnmatch.fnmatch(parts[-1], glob)
+            fnmatch.fnmatch(tail, glob) or any(fnmatch.fnmatch(end, glob) for end in ends)
             for glob in globs
             for tail in tails
         )
@@ -5970,7 +5983,8 @@ def harms(command: str, instructions: bool = True) -> str:
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
     """A line's harm sentences, "" among them: its `danger`, then each part's or its `_sends`."""
     # (Its parts apart, but for a leading `cd` into the scratch - `_ENTERS`, judged above with
-    # the whole line: alone it would name `.koloni`.)
+    # the whole line: alone it would name `.koloni`.) A filter's pattern is none (`filtered_out`).
+    command = quoting.filtered_out(command)
     entered = _ENTERS.match(command)
     yield danger(command, instructions)
     # (A part's stop is judged with its line: the line may have started what it stops.)

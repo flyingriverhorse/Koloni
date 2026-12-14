@@ -188,8 +188,9 @@ These have a grey edge. Nothing waits on them.
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under the Orchestrator's last answer of a turn that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in
-  the project yet: server.py waits in Ready for you - Take in to apply it.", or "Nothing reached the
-  project." The line is written when the turn ends, and again when its work is taken in later.
+  the project yet: server.py waits in Ready for you - Take in to apply it." (of a branch's card, "…
+  waits on its card in Ready for you - Merge puts it in."), or "Nothing reached the project." The line
+  is written when the turn ends, and again when its work is taken in later.
 - When KOLONİ starts again, work that was open is marked interrupted - an agent that worked in the
   background too, its work on its card. Nothing is ever run again by itself: a message that was still
   queued says "Not sent: KOLONİ restarted", and runs only when you press its **Send**; a report that

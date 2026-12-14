@@ -200,6 +200,15 @@ turning it off.
   a command run there, a store's name in your programs' data, ProgramData, another user's home, another
   project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and a CLI's settings stay
   cards at every level; the places above stay never opened.
+- **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
+  cookies and saved logins - in the project's `.koloni/tmp/browser/` (a branch's worktree has its
+  own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it is asked as a
+  secret file is, at every level, and a search of the whole folder counts it as one secret folder.
+  Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
+  path in one piece - a wildcard (`.koloni/tmp/b*/p*/Cookies`), a folder entered first, a short name -
+  is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
+  `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
+  one naming its `Cookies`, `Login Data`, `Local State` and the like is.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.
