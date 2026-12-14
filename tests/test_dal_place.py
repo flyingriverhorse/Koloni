@@ -95,6 +95,43 @@ def test_a_go_on_whose_branch_cannot_be_opened_again_gets_a_new_branch_and_both_
     )
 
 
+@pytest.mark.parametrize("same", [True, False])
+def test_a_branch_made_anew_under_the_gone_ones_name_is_said_so(tmp_path, monkeypatch, same):
+    # G31 (live, F636): the same agent going on (its name and id the same: an outliving lead) got a
+    # branch of the gone one's name - "there is no branch X any more ... a new branch of its own, X"
+    # read as a contradiction. Said as what it is: made anew. (Another name: as before.)
+    from types import SimpleNamespace
+
+    from app.agent import living_mixin
+    from app.agent.living_mixin import LivingMixin
+    from app.agent.take_in_mixin import own_branch
+
+    old = own_branch("Web app lead", "a1b2c3d4")
+    new = old if same else own_branch("Web app lead", "ffffff00")
+    monkeypatch.setattr(
+        living_mixin.copies, "make_branch", lambda *_a, **_k: SimpleNamespace(branch=new)
+    )
+    lead = SimpleNamespace(name="Web app lead", role="Web app lead", folder=str(tmp_path))
+    runner = SimpleNamespace(
+        _branch_only={"a1b2c3d4"},
+        _ctxs={"a1b2c3d4": lead},
+        _new_branch={},
+        _nudges={},
+        settings=SimpleNamespace(runtime_root=tmp_path),
+    )
+    why = f"there is no branch {old} any more: merged or deleted"
+    left = {"branch": old, "at": None}
+    LivingMixin._branch_refused(runner, lead, "a1b2c3d4", "c", (False, None), left, why)
+    said, (_at, nudge) = runner._new_branch["a1b2c3d4"], runner._nudges["a1b2c3d4"][0]
+    gone = f"could not go on on its branch {old} (there is no branch {old} any more)"
+    assert gone in said, said
+    if same:
+        assert f"it went on on {old}, made anew, from the project" in said, said
+        assert f"you are on {old}, made anew" in nudge, nudge
+    else:
+        assert f"a new branch of its own, {new}" in said and f"a new branch, {new}" in nudge
+
+
 def test_a_go_on_where_no_branch_can_be_made_works_in_the_project_and_both_are_told(
     make_client, wait_run, project_dir, monkeypatch
 ):

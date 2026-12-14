@@ -1462,11 +1462,12 @@ class AgentRunner(
         # ...and those of them KOLONİ opened, each with the call opening it (None: not yet
         # on record, or ended) and how that call ended (None: not yet).
         self._beside: dict[str, dict[str, tuple[str | None, str | None]]] = {}
-        # `app.teams.team_requests`: a turn -> its requests between teams being
-        # answered, (asking team, asked team); an agent -> those it asked and did not wait for,
-        # and the answers of those it was handed to read in a step more; a turn -> those whose
-        # asker ended first (the Lead's at its end).
+        # `app.teams.team_requests`: a turn -> its requests between teams being answered, (asking
+        # team, asked team); an agent -> those it asked and did not wait for, and the answers of
+        # those it was handed to read in a step more (a turn -> those whose asker ended first, the
+        # Lead's at its end); a lead -> the requests handed to it at work (`_to_lead_at_work`).
         self._asks_open: dict[str, list[tuple[str, str]]] = {}
+        self._asked_at_work: dict[str, list[tuple]] = {}
         self._answers_out: dict[str, list[asyncio.Future]] = {}
         # A CLI's spawn_agent over MCP -> what it is answered at once (`_run_from_cli`); a
         # turn -> its openers and the work of each such call, stopped with them (`_end_later`).
@@ -6202,8 +6203,8 @@ class AgentRunner(
         one; where the Orchestrator works in a copy (`_works_in`: a recipe's, a side's, a branch's,
         a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
         (Opened together in one reply, none has changed anything yet: they work at once.)
-        shortcut: a check opened beside a helper that still works waits too, though it may only
-        write tests; let a Tester in if that is felt."""
+        A check opened meanwhile is told them, and where a finished one's work is read
+        (`spawn_mixin.CHECK_BESIDE`, G41): no refusal."""
         if ctx.depth or self._works_in(ctx) is not None:
             return []
         return [

@@ -141,10 +141,15 @@ DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "sto
 # One told to go on whose branch git will not open again (gone, checked out elsewhere) goes on on a
 # new branch of its own (`_branch_refused`): its opener is told with its report, and it is told.
 NOT_REOPENED_TOLD = (
-    "{name} could not go on on its branch {branch} ({why}): it went on on a new branch of its "
-    "own, {new}, from the project as it is now - its earlier work is not on it."
+    "{name} could not go on on its branch {branch} ({why}): it went on on {new}, from the "
+    "project as it is now - its earlier work is not on it."
 )
-NOT_REOPENED_SAID = "{branch} could not be opened again ({why}); you are on a new branch, {new}"
+NOT_REOPENED_SAID = "{branch} could not be opened again ({why}); you are on {new}"
+# {new} there: the new branch - or, where it bears the gone one's name (the same agent: its name
+# and id), that it was made anew (G31, live: "there is no branch X any more ... a new branch, X").
+NEW_BRANCH = "a new branch of its own, {new}"
+SAID_NEW = "a new branch, {new}"
+MADE_ANEW = "{new}, made anew"
 NOT_REOPENED_HERE = (
     "{branch} could not be opened again ({why}), and git holds no branch for you here ({no}): "
     "you work in the project itself, your changes are in it as you write them"
@@ -243,10 +248,18 @@ class LivingMixin:
             except (git.Refused, copies.TooBig) as exc:
                 no = str(exc).partition(": ")[0] or NO_PLACE_WHY["too_big"]
             else:
-                said = {"branch": left["branch"], "why": gone, "new": made.branch}
-                self._new_branch[owner] = NOT_REOPENED_TOLD.format(name=known.name, **said)
+                anew = made.branch == left["branch"]
+                said = {"branch": left["branch"], "why": gone}
+                told = (MADE_ANEW if anew else NEW_BRANCH).format(new=made.branch)
+                self._new_branch[owner] = NOT_REOPENED_TOLD.format(
+                    name=known.name, new=told, **said
+                )
+                own = (MADE_ANEW if anew else SAID_NEW).format(new=made.branch)
                 self._nudges.setdefault(owner, []).append(
-                    (left["at"], NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(**said)))
+                    (
+                        left["at"],
+                        NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(new=own, **said)),
+                    )
                 )
                 left.clear()
                 return made
