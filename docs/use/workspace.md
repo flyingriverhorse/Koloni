@@ -109,8 +109,8 @@ branch of its own whatever its tools, and every step's agent writes in that bran
 card for the whole recipe ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 An agent that another agent opens works in the branch or copy of the agent the Orchestrator opened
 above it. A candidate of a recipe's step, an agent opened on one part of the project, the work of
-**Fix it** on kept work, and the agents of a message not sent from the app's page (one the API sends)
-still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
+**Fix it** on kept work, and the agents of a turn KOLONİ starts itself (a To-do or story task's, a noted
+decision's Change applied later, Not done's Allow) still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
 agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
@@ -190,8 +190,8 @@ An agent that worked in a copy finishes on a card **Take in …'s work?**, with 
 **Discard**. In a chat you write to from the page, both wait at every level - the copy's on a card kept
 at once, "…'s changes did not reach the project - take in what it had changed?" - until the
 Orchestrator's `take_in` or your click; while a copy's card waits, the files it changed stay its own
-(see [Two agents and one file](#two-agents-and-one-file)). Only for a message not sent from the app's
-page does a copy still come in without a card at **Auto-edit files** and **Full auto**, when the agent
+(see [Two agents and one file](#two-agents-and-one-file)). Only in a turn KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow, Fix it (a message not sent from
+the app's page is refused) does a copy still come in without a card at **Auto-edit files** and **Full auto**, when the agent
 finished, nothing clashes and the tests it wrote passed. See
 [Permission levels](permissions.md#sub-agents).
 
@@ -263,7 +263,7 @@ branch; it never merges one. **Keep this branch after merging** keeps the branch
 tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
 level, **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 In a chat you write to from the page a finished branch always waits on its card and holds nothing open
-([below](#a-finished-branch-waits-on-its-card-0114)). Only for a message not sent from the app's page, at
+([below](#a-finished-branch-waits-on-its-card-0114)). Only in a turn KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow, Fix it, at
 **Full auto** where the way is **Merge**, is a finished branch whose tests pass, or that has no test of its
 own, merged by KOLONİ with no card, the branch deleted and the Orchestrator told so.
 

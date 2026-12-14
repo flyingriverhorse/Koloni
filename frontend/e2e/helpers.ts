@@ -269,7 +269,7 @@ export async function say(page: Page, message: string, answer: string | RegExp) 
 }
 
 /** Each sub-agent asked about before it opens (Settings › When you're asked › Opening a sub-agent: Always ask), as
- *  the specs written before 0.2.0 had it at Ask before changes; the next `openFreshConversation` puts it back. */
+ *  the specs that wait on an agent's card rely on; the next `openFreshConversation` puts it back. */
 export const askBeforeOpening = (page: Page, root = PROJECT_DIR) => setProject(page, { spawn_approval: 'always' }, root)
 
 /** The chat's permission level, chosen in its menu by the comb's button under the message box (0.1.5). */

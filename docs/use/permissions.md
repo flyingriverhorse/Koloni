@@ -1462,6 +1462,9 @@ install folder, while the file still holds it - is never run.
   sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.
 
 In a folder that is no git repository an agent writes into the project itself: nothing asks before a
-write. Each change's own **Revert** on its row takes it back; Undo is gone, and git's revert needs a
+write - a new secret-named file (`.env`, `id_rsa`, `credentials.json`) too, as in a plain copy taken
+in, as a plain Claude Code session writes it; an existing secret file is never written over without
+its card, and a file holding a secret value KOLONİ knows is held
+([Secrets](../security/model.md#secrets)). Each change's own **Revert** on its row takes it back; Undo is gone, and git's revert needs a
 repository. (Until 0.2.0 a third level, Ask before changes, put a card before every write; chats that had
 it are at Auto-edit files now - see the [upgrade notes](../reference/upgrade-notes.md#020).)

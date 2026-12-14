@@ -222,8 +222,8 @@ to another remote needs your sentence to ask for that very push - whether it doe
 reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot
 read as one it knows (`git send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub
 push`, …) is a card at every level. The git tool's push of `main` is no longer a card at every level by
-itself: at Full auto it goes the same two keys, at Ask and Auto-edit it is a card as
-before ([two keys](../use/permissions.md#two-keys-for-a-push)).
+itself: at Full auto it goes the same two keys, below it (since 0.2.0: Auto-edit files, the one
+level left there) it is a card as before ([two keys](../use/permissions.md#two-keys-for-a-push)).
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
 Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.
@@ -628,8 +628,8 @@ adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps 
   `set-branches`). Where an agent did this unasked at Full auto, it now waits on a card (see [Files that
   steer later turns](../security/model.md#files-that-steer-later-turns)).
 - **For scripts that send messages through the API:** a message with no `Origin` header is refused (403) by a
-  chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask before changes** -,
-  and while its turn waits or works the chat's level cannot be raised (409); a file for a message
+  chat at Auto-edit files or Full auto - since 0.2.0 at every level, the level it was taken at, Ask before
+  changes, being gone ([0.2.0](#020)) -, and while its turn waits or works the chat's level cannot be raised (409); a file for a message
   (`POST /api/conversations/{id}/attachments`) is refused with no `Origin` at every level (see [HTTP API](openapi.md#where-a-request-comes-from)).
 - **For scripts that set KOLONİ up through the API:** these now need the app's own `Origin` header (403
   otherwise): `POST /api/providers` and `PATCH /api/providers/{id}` (every field), `PATCH /api/roles/{id}`,

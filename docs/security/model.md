@@ -231,6 +231,12 @@ bisect run`, `git difftool -x`, `git grep -O`, `git filter-branch` - has every s
 - Variables with secret names are not passed to commands or CLIs unless you name them (the
   [Project page](../use/project-page.md#commands) › **Secret variables commands may see**).
 - Keys in command output are shown and recorded as `***`.
+- **A new secret file an agent writes goes in.** At **Auto-edit files**, an agent that writes straight
+  into a folder that is no git repository writes a new `.env`, `id_rsa` or `credentials.json` there as
+  any file; one working in a plain copy (a folder that is no git repository, KOLONİ's own turns) brings
+  it into the project with the rest of its work when the copy is taken in - as a plain Claude Code
+  session would write it. An existing secret file is never written over without its card, and a file
+  holding a secret value KOLONİ knows is held ([below](#a-secret-you-give-on-a-card)).
 - **Planted test key (canary)**: a made-up key in each message's commands. A command, web request,
   browser or MCP call that would send it out is refused, and the work stops.
 
