@@ -270,8 +270,8 @@ CHECKS_NO_TOOL = (
 OWN_TESTS = (
     "While you work, run only the tests near your change: its part's test command on the test "
     "files of what you changed. Before you report, give their counts (passed / failed) and say "
-    "which you did not run; the Orchestrator runs the project's whole test command once the work "
-    "is together. If you changed code, add or update a test for it, or say why none fits."
+    "which you did not run; the Orchestrator may run the project's whole test command once the "
+    "work is together. If you changed code, add or update a test for it, or say why none fits."
 )
 # Where a Reviewer's approved tests run (`ReviewMixin._review_runs`) - said to it and its opener.
 REVIEW_TESTS_WHERE = (
