@@ -188,6 +188,8 @@ for (const theme of ['dark', 'light'] as const)
       const rounds = page.locator('.react-flow__node-round')
       const frame = page.locator('.react-flow__node-team')
       await evolved(page)
+      // (The turn's last thing drawn: KOLONİ's Checks node of the picks, after the Orchestrator.)
+      await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
       await expect(rounds).toHaveCount(4)
       // Its rounds folded (as a finished turn is drawn): one line down from each round's line to the next.
       const unfolded = rounds.locator('button[aria-expanded="true"]')

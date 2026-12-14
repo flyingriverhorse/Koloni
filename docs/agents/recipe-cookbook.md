@@ -47,7 +47,7 @@ they were when that run ended - a test changed, restored or added after it shows
 not show a failing test: … Go on to Fix it?" - **Go on**, **Ask for changes** (Reproduce it again,
 with those words) or **Stop**. It is yours; at Full auto, and while you are away (**When you're away**: the Orchestrator answers),
 the Orchestrator answers it for you (Go on or Ask for changes, its answer on record) - Stop stays
-yours. After Go on, the lead's report says no bug was shown. Bugfix has no review step of its own:
+yours. After Go on, the recipe's row says no bug was shown, at its end too. Bugfix has no review step of its own:
 once the Orchestrator takes the lead's branch in, it runs the project's main check, `run_checks`, and it
 may open a Reviewer of the lead's card first ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).
 Before 0.1.7 Bugfix had its own Test it and Review it steps; a copy of it you changed keeps its

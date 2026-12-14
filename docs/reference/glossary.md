@@ -25,7 +25,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Ask for changes**
 : A button on an **Ask me** step's card in a recipe (**Go on**, **Ask for changes**, **Stop**): it asks
-  what to change, then sends the work back with your words, the recipe's loops given their rounds again.
+  what to change, then has the same step again, with your words to its agents.
   Before 0.2.0 it was on **Teams' work is ready** too. See [The parts of a recipe](../agents/recipes.md#the-parts-of-a-recipe).
 
 **Background agent**

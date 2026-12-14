@@ -22,6 +22,8 @@ test('the Judge on the canvas: under the candidates it read, their lines into it
     await expect(judge).toContainText('Coder 2: 90 · 90')
     await expect(judge).toContainText('Coder: 60 · 60')
     await expect(judge).toContainText('two readings')
+    // (The turn's last thing drawn: KOLONİ's Checks node of the pick, after the Orchestrator.)
+    await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
     await settled(page)
     const card = (name: string) =>
       page

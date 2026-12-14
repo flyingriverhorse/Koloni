@@ -95,10 +95,7 @@ never started its tests (the tool not found), one that runs none (`-h`, `--help`
 `--collect-only`, a list of the tests, no tests found, or a summary that counts 0 passed and 0 failed)
 and one whose exit is hidden (`; true`, `|| true`, a pipe after it) gives no verdict either way. In a step
 with the id `reproduce` (Bugfix's first) the failing test is the work: the agent's report says it "fails
-as it should". It is told to write and run that test itself and to open no other agent. In a recipe with no loop,
-**Ask for changes** on an Ask me card goes back to the step after such a step once it is done: the
-failing test it showed stays, and the fix goes again. Any other recipe with no loop goes back to its
-first step.
+as it should". It is told to write and run that test itself and to open no other agent.
 
 A Tester at a review step, or any agent of a step with the id `test` or `tests`, passes only on a command
 it ran that checks something. Where the project has a test command of yours (on the project map) and
@@ -112,10 +109,9 @@ agent's CLI keeps its own commands off KOLONİ's record, its report is taken as 
 
 **All at once** runs steps side by side. It waits for **all branches** or for **the first one done**.
 
-**Loop back** goes back to an earlier step, **at most** 1 to 5 rounds. **Ask for changes** on an Ask
-me card gives a recipe's loops their rounds again: your word is a new start. Where a loop's rounds ran
-out and its review still finds something, the recipe ends all the same: what was found is in the
-lead's report, for the Orchestrator to send back to the lead, or for you to ask for.
+**Loop back** goes back to an earlier step, **at most** 1 to 5 rounds. Where a loop's rounds ran out
+and its review still finds something, the recipe goes to no next step and ends: its lead reports what
+was found, and the Orchestrator decides - it may send the work back to the lead, or ask you.
 
 A **Room** step of a recipe drawn before 0.1.10 (rooms are gone) opens as an **All at once** group in
 its place, with a step for each of its roles: they run side by side, as sub-agents, on the lead's

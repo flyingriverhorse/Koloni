@@ -20,6 +20,8 @@ test('the look before a pick: a node in the frame under the candidate looked at,
     await expect(look).toHaveCount(1)
     await expect(look).toContainText('Review before the pick')
     await expect(look.locator('.node-line')).toHaveText('Coder 2 - MERGE')
+    // (The turn's last thing drawn: KOLONİ's Checks node of the pick, after the Orchestrator.)
+    await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
     await settled(page)
     const card = (name: string) =>
       page
