@@ -137,6 +137,18 @@ ASKED_AT_FULL_AUTO = [
     # (...nor a grep by its path: it may be another program)
     "ls | ./grep -v .koloni/rules.md",
     "ls | C:\\tools\\grep.exe -v .koloni\\rules.md",
+    # (review 5: PowerShell's typographic quotes are quotes too)
+    "Set-Content \u2018.git/hooks/pre-commit\u2019 x",
+    "gc \u2018.koloni/rules.md\u2019",
+    "gc \u2018.env\u2019",
+    "Set-Content \u2018.claude/settings.json\u2019 x",
+    "gc \u201c.env\u201d",
+    # (review 6: a short option's value stuck to it is a path too)
+    "sort -o.koloni/rules.md a.txt",
+    "sort -o.git/hooks/pre-commit a.txt",
+    "cp a.txt -t.koloni",
+    "tar -xf.koloni/x.tar",
+    "ls | grep -v -f.koloni/rules.md",
     # (review 7's freed shapes, one step off)
     r"gc .\.koloni\rules.md | Where-Object { $_ -notmatch 'x' }",
     "cat -- ? { $_ -notmatch '.koloni/rules.md' }",
@@ -150,6 +162,13 @@ ASKED_AT_FULL_AUTO = [
 @pytest.mark.parametrize("line", ASKED_AT_FULL_AUTO)
 def test_a_line_that_reaches_koloni_a_secret_or_a_steering_file_is_asked(line):
     assert asked_at_full_auto(line), line
+
+
+@pytest.mark.parametrize(
+    "line", ["sort -n5 a.txt", "make -j4", "gcc -O2 a.c", "head -n5 a.txt", "gcc -I. a.c", "ls -la"]
+)
+def test_an_ordinary_short_options_value_asks_nothing(line):
+    assert not asked_at_full_auto(line), line
 
 
 @pytest.mark.parametrize("line", STILL_THE_CARD)
