@@ -206,7 +206,12 @@ Claude Code session does:
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
-- What still waits for its agents: a recipe's steps, a plan turn (its candidates, with `/candidates`,
+- A team's recipe runs on behind the answer the same way: the Orchestrator opens the team's lead, its
+  answer ends, the lead runs the steps on its own branch, and its report wakes an answer that reads its
+  card's facts and may take the branch in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+  **Stop** on the answer leaves the recipe running; the team's **Stop** ends it, its lead's branch on its
+  card. A recipe's drawn **Ask me** card holds its lead alone.
+- What still waits for its agents: a plan turn (its candidates, with `/candidates`,
   are waited for in its answer; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
   Orchestrator there reads its agents' reports once all of them are back.

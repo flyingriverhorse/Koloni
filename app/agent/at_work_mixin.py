@@ -480,7 +480,7 @@ class AtWorkMixin:
             call is not None
             and call.name == "spawn_agent"
             and not call.provider_call_id.startswith(PROOF_CALL)
-            and agent_id not in self._in_recipe
+            and (agent_id in self._leads or agent_id not in self._in_recipe)
         )
         if by is not None and not (mine and opened):
             # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
@@ -593,13 +593,9 @@ class AtWorkMixin:
     def _goes_on(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the Orchestrator's spawn_agent goes on by default (0.1.14): where an agent it
         opens may outlive its answer (`_outlives`, as far as it is known before the agent is):
-        a plain chat answer of the user's or a woken one, not a recipe's. Elsewhere it waits
+        a plain chat answer of the user's or a woken one, a recipe's too. Elsewhere it waits
         unless asked not to (`background: true`)."""
-        return (
-            self._background_offered(ctx)
-            and self._takes_in(ctx.run_id)
-            and not self._in_a_recipe(ctx)
-        )
+        return self._background_offered(ctx) and self._takes_in(ctx.run_id)
 
     def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
         """Whether this call is a spawn_agent that goes on, by one it is offered to

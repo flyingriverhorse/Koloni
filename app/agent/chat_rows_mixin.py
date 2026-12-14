@@ -122,6 +122,16 @@ class ChatRowsMixin:
                 return said
         return ""
 
+    def _row_end_note(self: "AgentRunner", gone: Ctx) -> None:
+        """A lead that ended with its step's agents at work (`_lead_ended`), its row now at its end
+        as the last of them came back: what `_row_end_told` says - its report said nothing of it -
+        goes to the Orchestrator as KOLONİ's note, read at its next step or by the answer it
+        wakes."""
+        if gone.agent_id in self._leads_gone or not (said := self._row_end_told(gone)):
+            return
+        if (orchestrator := self._lead_for(gone)) is not None:
+            self._send(gone, orchestrator, said.strip(), delivered=False, koloni=True)
+
     def _recipe_of(
         self: "AgentRunner", session, row: ConversationTeam, team: Team
     ) -> tuple[str, RecipeGraph] | None:

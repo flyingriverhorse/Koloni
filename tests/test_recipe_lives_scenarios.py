@@ -1,0 +1,493 @@
+"""T3 (`k-tarif-yasar`, plan `2026-12-13-tursuz-adim9-plan.md` §4): a recipe's lead outlives the
+Orchestrator's answer, as any agent the Orchestrator opens does. The answer ends while the recipe
+runs; the lead's report wakes a new answer, which gets its branch card's facts and may take it in;
+that answer is never the user's word. Stopping the answer leaves the recipe running; stopping the
+lead stops it, its branch kept on its card."""
+
+import asyncio
+import contextlib
+import json
+import time
+
+import pytest
+
+from app.agent import take_in_gates
+from app.config import load_settings
+from app.db.models import Merge, Run
+from app.llm.model_client import OwnStop
+from app.main import create_app
+from tests.conftest import Gate, scaled
+from tests.fakes import ScriptedModel
+from tests.keyed import TestClient
+from tests.test_b415 import STOPPED
+from tests.test_chat_flow import text
+from tests.test_chat_teams_scenarios import OWN, teams_of
+from tests.test_claim_scenarios import write
+from tests.test_outlive_scenarios import gone, until_true
+from tests.test_parallel import statuses, until
+from tests.test_recipe_branch import LEAD, agent, cards, on_its_branch
+from tests.test_recipe_run_scenarios import made, one_step, row
+from tests.test_recipes_scenarios import graph
+from tests.test_recipes_scenarios import step as part
+from tests.test_spawn import begin, call, spawn, step
+from tests.test_take_in_scenarios import LONG, git, needs_git, ready
+from tests.test_take_in_tool import take
+from tests.test_wake_scenarios import woken_one, woken_runs
+
+pytestmark = needs_git
+ORIGIN = {"Origin": "http://127.0.0.1:8790"}
+ASKED = ("proposed", "waiting_approval")  # (an agent whose card waits for the user's yes)
+
+
+def told(model):
+    """What the woken answer's first step was handed, its messages' words as they are."""
+    return "\n".join(str(one["content"]) for one in model.calls_of["Lead"][2])
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+def opens_lead(id="l1"):
+    """The Orchestrator opens the lead as its spawn_agent goes by default - on, not waited for
+    (`background` said None: the suite's scripted Orchestrator waits otherwise, `tests.fakes`)."""
+    return step(call("spawn_agent", {"role": LEAD, "task": "the page", "background": None}, id))
+
+
+def at_work(make_client, wait_run, project_dir, lead=(), ends=None, recipe=None, **more):
+    """A chat of one recipe (Web app; one Build step, or `recipe`) whose Coder has written a.py in
+    its lead's worktree and waits at its gate: the Orchestrator's answer is over, the lead and its
+    Coder at work. `lead`: the Orchestrator's steps after its answer; `ends`: its lead's last.
+    (client, model, cid, run_id, the Coder's gate)."""
+    gate = Gate()
+    client, model = make_client(
+        {
+            "Lead": [opens_lead(), text("the team is at work"), *lead],
+            LEAD: [spawn("Coder", "build a.py", "c1"), ends or text("built: at its end")],
+            "Coder": [step(write("a.py", "a\n")), gate.step(text("built"))],
+            **more,
+        }
+    )
+    web = teams_of(client)["Web app"]
+    drawn = (recipe or one_step)(client, "Just build", "Coder")
+    cid, run_id = on_its_branch(client, project_dir, (web, drawn))
+    gate.wait_partial()
+    snap = wait_run(client, cid, run_id, LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    until_true(lambda: run_id in client.app.state.runner._answer_over)
+    return client, model, cid, run_id, gate
+
+
+def test_the_orchestrators_answer_ends_while_its_recipe_runs(make_client, wait_run, project_dir):
+    client, model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert statuses(snap)["Lead"] == "completed", statuses(snap)
+    assert statuses(snap)[LEAD] in ("running", "waiting"), statuses(snap)  # (on its Coder)
+    assert row(snap)["status"] == "running", row(snap)  # (not stopped by the answer's end)
+    assert len(model.calls_of["Lead"]) == 2  # (it did not wait for its lead)
+    gate.release()
+    until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
+    gone(client, run_id)
+
+
+def card_of(client, run_id):
+    """The lead's one card of the turn, whatever became of it."""
+    with client.app.state.session_factory() as session:
+        found = session.query(Merge).filter(Merge.run_id == run_id).all()
+        assert [one.agent_id for one in found] == [agent(client, LEAD).id], [
+            (one.agent_id, one.status, one.branch) for one in found
+        ]
+        return found[0]
+
+
+def handle_of(client, run_id):
+    """The lead's card's handle, as the Orchestrator is told it ("Web app lead #3f2a91")."""
+    return f"{LEAD} #{card_of(client, run_id).id[:6]}"
+
+
+def test_the_leads_report_wakes_an_answer_that_takes_its_branch_in(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id, gate = at_work(
+        make_client, wait_run, project_dir, lead=[take(LEAD, id="t1"), text("taken in")]
+    )
+    gate.release()
+    woken = woken_one(client, cid, seconds=LONG)
+    assert woken.woken_by == run_id and woken.status == "completed", woken.error
+    # Its first step had the lead's report and its card's facts - by the card's handle.
+    first = told(model)
+    assert "built: at its end" in first and handle_of(client, run_id) in first, first[-1500:]
+    with client.app.state.session_factory() as session:
+        (merge,) = session.query(Merge).filter(Merge.run_id == run_id).all()
+        assert merge.status == "applied", merge.status
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "a\n"
+    gone(client, run_id)
+
+
+def test_the_users_message_meanwhile_is_its_own_answer(make_client, wait_run, project_dir):
+    client, model, cid, run_id, gate = at_work(
+        make_client, wait_run, project_dir, lead=[text("still at work"), text("read the report")]
+    )
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "how is it going?"}, headers=ORIGIN
+    ).json()
+    snap = wait_run(client, cid, posted["run"]["id"], LONG)
+    yours = next(r for r in snap["runs"] if r["id"] == posted["run"]["id"])
+    assert (yours["status"], yours["by_user"], yours["woken"]) == ("completed", True, False)
+    assert row(snap)["status"] == "running" and statuses(snap)[LEAD] in ("running", "waiting")
+    gate.release()
+    woken = woken_one(client, cid, seconds=LONG)
+    assert woken.woken_by == run_id  # (the report's own chain: not your message's answer)
+    gone(client, run_id)
+
+
+def test_stopping_the_answer_leaves_the_recipe_running(make_client, wait_run, project_dir):
+    hold, gate = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [opens_lead(), hold.step(text("never said")), text("read the report")],
+            LEAD: [spawn("Coder", "build a.py", "c1"), text("built: at its end")],
+            "Coder": [step(write("a.py", "a\n")), gate.step(text("built"))],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    gate.wait_partial()
+    hold.wait_partial()
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
+    snap = wait_run(client, cid, run_id, LONG)
+    assert snap["runs"][0]["status"] == "cancelled"
+    hold.release()
+    assert row(snap)["status"] == "running" and statuses(snap)[LEAD] in ("running", "waiting")
+    gate.release()
+    snap = until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
+    gone(client, run_id)
+    assert set(cards(client, run_id)) == {LEAD}
+
+
+def test_stopping_the_lead_stops_the_recipe_and_keeps_its_branch(
+    make_client, wait_run, project_dir
+):
+    # (The lead's own Stop - the API's, as the Orchestrator's stop_agent stops it.)
+    client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    lead = agent(client, LEAD)  # (its Coder has written a.py in its worktree, and thinks on)
+    assert client.post(f"/api/agents/{lead.id}/stop", headers=ORIGIN).status_code == 204
+    snap = until(client, cid, lambda s: row(s)["status"] != "running", timeout=LONG)
+    assert (row(snap)["status"], row(snap)["why"].split(";")[0]) == ("stopped", "Stopped")
+    gone(client, run_id)
+    gate.release()
+    stopped_on_its_card(client, project_dir, run_id)
+    assert not woken_runs(client, cid)  # (you stopped it: no answer woke for it)
+
+
+def test_the_teams_stop_stops_a_recipe_whose_lead_outlived_the_answer(
+    make_client, wait_run, project_dir
+):
+    # (The page's Stop on a recipe: its team's. Its lead stops at its next step, its branch kept.)
+    client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    team = teams_of(client)["Web app"]["id"]
+    stopped = client.post(f"/api/conversations/{cid}/teams/{team}/stop", headers=ORIGIN)
+    assert stopped.status_code == 200, stopped.text
+    gate.release()
+    snap = until(client, cid, lambda s: statuses(s)[LEAD] not in ("running", "waiting"), LONG)
+    assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
+    gone(client, run_id)
+    stopped_on_its_card(client, project_dir, run_id)
+
+
+def stopped_on_its_card(client, project_dir, run_id):
+    """The lead's branch on its card, nothing of it in the project."""
+    card = card_of(client, run_id)
+    assert (card.status, (card.branch or {}).get("name", "")[:20]) == (
+        "interrupted",
+        "koloni/web-app-lead-",
+    ), (card.status, card.branch, card.kept_in, card.taken, card.files)
+    assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
+    assert not (project_dir / "a.py").exists()
+
+
+def asks_me(client, name, role):
+    return made(
+        client,
+        name,
+        graph(
+            [part("do", "Build it", {"role": role}, ask_me=True)],
+            [("start", "do"), ("do", "end")],
+        ),
+    )
+
+
+def test_an_ask_me_step_holds_only_the_lead(make_client, wait_run, project_dir):
+    # The drawn Ask me card waits for the user with the Orchestrator's answer over: it holds the
+    # lead's call alone; the user's Looks good lets the lead go on to its end.
+    client, _model, cid, run_id, gate = at_work(
+        make_client, wait_run, project_dir, lead=[text("read the report")], recipe=asks_me
+    )
+    gate.release()
+    snap = until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]
+    assert snap["runs"][0]["status"] == "completed" and len(snap["runs"]) == 1, snap["runs"]
+    assert statuses(snap)[LEAD] in ("running", "waiting"), statuses(snap)
+    answered = client.post(
+        f"/api/questions/{asked['id']}/answer", json={"answer": asked["options"][0]}, headers=ORIGIN
+    )
+    assert answered.status_code == 200, answered.text
+    until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
+    woken_one(client, cid, seconds=LONG)
+    gone(client, run_id)
+
+
+def test_a_restart_mid_recipe_keeps_the_branch_card_from_its_ref(settings_env, project_dir):
+    from app.config import load_settings
+    from app.main import create_app
+    from tests.fakes import ScriptedModel
+    from tests.keyed import TestClient
+
+    gate = Gate()
+    model = ScriptedModel(
+        {
+            "Lead": [opens_lead(), text("the team is at work")],
+            LEAD: [spawn("Coder", "build a.py", "c1"), text("never")],
+            "Coder": [step(write("a.py", "a\n")), gate.step(text("never"))],
+        }
+    )
+    client = TestClient(
+        create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
+    )
+    client.__enter__()
+    try:
+        web = teams_of(client)["Web app"]
+        cid, run_id = on_its_branch(
+            client, project_dir, (web, one_step(client, "Just build", "Coder"))
+        )
+        gate.wait_partial()
+        until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=LONG)
+    finally:
+        client.__exit__(None, None, None)
+        gate.release()
+    again = ScriptedModel({"Lead": [text("never")]})
+    client = TestClient(
+        create_app(load_settings(settings_env), model=again), base_url="http://127.0.0.1:8790"
+    )
+    client.__enter__()
+    try:
+        snap = client.get(f"/api/conversations/{cid}").json()
+        assert row(snap)["status"] == "interrupted", row(snap)
+        card = cards(client, run_id)[LEAD]
+        assert card.branch["name"].startswith("koloni/web-app-lead-"), card.branch
+        assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
+        time.sleep(scaled(0.5))
+        assert [r["woken"] for r in client.get(f"/api/conversations/{cid}").json()["runs"]] == [
+            False
+        ]
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_a_woken_answer_after_a_recipe_is_no_users_word_for_a_push(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from app import judge
+    from app.agent.ctx import Ctx
+    from app.agent.judge_mixin import PUSH_NOT_ASKED
+
+    # (a judge model measured for the day's question: still no leave - the turn is not the user's)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
+    client, _model, cid, run_id, gate = at_work(
+        make_client, wait_run, project_dir, lead=[text("read the report")]
+    )
+    gate.release()
+    woken = woken_one(client, cid, seconds=LONG)
+    with client.app.state.session_factory() as session:
+        assert not session.get_one(Run, woken.id).by_user
+    lead = Ctx(
+        run_id=woken.id, cid=cid, root=".", agent_id="x", role="Orchestrator", tools=(), depth=0
+    )
+    left = asyncio.run(client.app.state.runner._push_leave(lead, {}))
+    assert left[0] is None and left[1].startswith(PUSH_NOT_ASKED.split("{")[0]), left
+    gone(client, run_id)
+
+
+# --- a lead KOLONİ stopped while a helper of its line is still at work (B-415's way, now living) ---
+
+
+class SessionLead(ScriptedModel):
+    """A recipe's lead as a CLI session, whose spawns are not waited for: it opens a Coder, waits
+    for its first file in its worktree, opens `then` (its card waiting for the user), and KOLONİ
+    stops its session - as `test_b415.StoppedAtWork`, opened by an Orchestrator that went on."""
+
+    session = True
+
+    def __init__(self, project_dir, then=None):
+        super().__init__([])
+        self.project_dir, self.then = project_dir, then
+
+    async def run_session(self, model_id, messages, tools, call_tool, on_text, *args, **more):
+        await on_text("Opening the Coder.")
+        await call_tool("spawn_agent", '{"role": "Coder", "task": "build a.py"}')
+        while not list((self.project_dir / ".koloni").rglob("a.py")):
+            await asyncio.sleep(0.01)
+        if self.then:
+            await call_tool("spawn_agent", json.dumps({"role": self.then, "task": "test a.py"}))
+        raise OwnStop(STOPPED)
+
+
+@contextlib.contextmanager
+def session_lead(settings_env, project_dir, recipe=one_step, then=None, approval="never"):
+    """A chat of Web app (`recipe`), its lead a SessionLead: (client, model, cid, run_id, the
+    Coder's gate, after its first file)."""
+    gate = Gate()
+    model = ScriptedModel(
+        {
+            "Lead": [opens_lead(), text("the team is at work"), text("read the reports")],
+            "Coder": [step(write("a.py", "a\n")), gate.step(text("built"))],
+        }
+    )
+    lead = SessionLead(project_dir, then)
+    app = create_app(load_settings(settings_env), model=model, clients={"Session": lead})
+    ready(project_dir)
+    try:
+        with TestClient(app, base_url="http://127.0.0.1:8790") as client:
+            client.headers["Origin"] = OWN["Origin"]
+            session = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+            web = teams_of(client)["Web app"]
+            client.patch(
+                f"/api/roles/{web['lead']['id']}", json={"provider_id": session.json()["id"]}
+            )
+            drawn = recipe(client, "Just build", "Coder")
+            cid, run_id = begin(
+                client,
+                project_dir,
+                mode="auto_edit",
+                spawn_approval=approval,
+                teams_mode="manual",
+                teams=[{"team_id": web["id"], "recipe_id": drawn["id"]}],
+            )
+            yield client, model, cid, run_id, gate
+    finally:
+        gate.release()
+
+
+def lead_failed(client, cid):
+    return until(client, cid, lambda s: statuses(s).get(LEAD) == "failed", timeout=LONG)
+
+
+def test_a_lead_stopped_while_its_coder_works_wakes_an_answer_with_its_cards_facts(
+    settings_env, project_dir
+):
+    # (i) The Coder's end puts the lead's branch on its card; only then does the lead's report
+    # wake an answer - which is told the card's facts, by its handle.
+    with session_lead(settings_env, project_dir) as (client, model, cid, run_id, gate):
+        gate.wait_partial()
+        snap = lead_failed(client, cid)
+        assert row(snap)["status"] == "running" and not woken_runs(client, cid), row(snap)
+        gate.release()
+        woken_one(client, cid, seconds=LONG)
+        first = told(model)
+        assert handle_of(client, run_id) in first, first[-1500:]
+        card = card_of(client, run_id)
+        assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
+        assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "done"
+        gone(client, run_id)
+
+
+def asks_first(client, name, role):
+    return made(
+        client,
+        name,
+        graph(
+            [part("do", name, {"role": role})],
+            [("start", "do"), ("do", "end")],
+            ends=({"id": "end", "then": "in"},),
+        ),
+    )
+
+
+def test_a_rows_end_after_its_lead_failed_is_told_the_woken_answer(settings_env, project_dir):
+    # (ii) The row ends at its drawn "Ask me, then in" end as the Coder comes back - after its
+    # lead's report: KOLONİ's note says it to the Orchestrator, which reads it woken.
+    from app.agent.chat_rows_mixin import ASK_FIRST_END
+
+    with session_lead(settings_env, project_dir, asks_first) as (client, model, cid, run_id, gate):
+        gate.wait_partial()
+        lead_failed(client, cid)
+        gate.release()
+        woken_one(client, cid, seconds=LONG)
+        first = told(model)
+        assert ASK_FIRST_END in first, first[-1500:]
+        gone(client, run_id)
+
+
+def test_a_helper_declined_after_its_lead_failed_leaves_the_branch_on_its_card(
+    settings_env, project_dir
+):
+    # (iii) The lead opened a Tester whose card waits, and failed; the user declines it: the
+    # Tester never reaches `_take_in`, so the lead's own end puts its worktree on its card.
+    with session_lead(settings_env, project_dir, then="Tester", approval="always") as (
+        client,
+        model,
+        cid,
+        run_id,
+        gate,
+    ):
+        gate.release()  # (the Coder writes a.py and ends; its lead then opens the Tester)
+        for name in (LEAD, "Coder"):
+            snap = until(
+                client,
+                cid,
+                lambda s, name=name: any(
+                    a["name"] == name and a["status"] in ASKED for a in s["agents"]
+                ),
+                timeout=LONG,
+            )
+            (one,) = [a for a in snap["agents"] if a["name"] == name]
+            assert client.post(f"/api/agents/{one['id']}/approve").status_code == 200
+        snap = until(
+            client,
+            cid,
+            lambda s: any(a["name"] == "Tester" and a["status"] in ASKED for a in s["agents"]),
+            timeout=LONG,
+        )
+        (tester,) = [a for a in snap["agents"] if a["name"] == "Tester"]
+        lead_failed(client, cid)
+        assert client.post(f"/api/agents/{tester['id']}/reject").status_code == 200
+        woken_one(client, cid, seconds=LONG)
+        card = card_of(client, run_id)
+        assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
+        first = told(model)
+        assert handle_of(client, run_id) in first, first[-1500:]
+        gone(client, run_id)
+
+
+def test_the_heads_secrets_stay_while_its_lead_works_and_reach_the_woken_answer(
+    make_client, wait_run, project_dir
+):
+    # The answer's end lets nothing of its secrets go while its lead lives: its card counts them
+    # (the user's then), and the answer its report wakes masks them as the head did.
+    from tests.test_wake_scenarios import SECRET
+
+    hold, last, gate = Gate(), Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [opens_lead(), hold.step(text("at work")), last.step(text("read"))],
+            LEAD: [spawn("Coder", "build a.py", "c1"), text("built: at its end")],
+            "Coder": [step(write("a.py", "a\n")), gate.step(text("built"))],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    hold.wait_partial()
+    runner = client.app.state.runner
+    runner._secrets_given.setdefault(run_id, {})["DEPLOY_KEY"] = SECRET  # (as a card gives it)
+    hold.release()
+    wait_run(client, cid, run_id, LONG)
+    until_true(lambda: run_id in runner._answer_over)
+    assert SECRET in runner.given_spellings(run_id)  # (kept: its lead still works)
+    gate.release()
+    last.wait_partial()
+    woken = woken_one(client, cid, seconds=LONG, over=False)
+    assert SECRET in runner.given_spellings(woken.id)
+    assert (card_of(client, run_id).branch or {}).get("secrets", 0) >= 1
+    last.release()
+    gone(client, run_id)

@@ -143,6 +143,15 @@ agents write in that branch's worktree, so the Reviewer reads the Coder's work t
 is merged. Where git holds no branch (no repository, HEAD on no branch, no commit yet) the team works
 in the project itself, as any agent does there.
 
+**The recipe runs on behind the answer.** The lead is an agent the Orchestrator opens in the
+background, as any other ([Talking while agents work](../use/talk-while-agents-work.md#agents-in-the-background)):
+the Orchestrator's answer ends while the lead runs the steps, and the lead's report wakes a new answer,
+which reads it with its card's facts. That answer is not your word: a push, a new role, a preference or
+a higher level still wait for yours. **Stop** on the answer leaves the recipe running; the team's
+**Stop** (or the Orchestrator's `stop_agent` on the lead) stops it - its row says Stopped, and what its
+steps wrote waits on the lead's card. A drawn **Ask me** card holds the lead alone; a message you send
+meanwhile is answered on its own. A restart leaves the row interrupted and the lead's branch on its card.
+
 **At its end the branch waits on one card.** When the recipe reaches its end the lead reports what
 each step found and which tests ran, and its work waits on **one** card - the lead's - with the
 branch's files and its own tests (the tests the steps' agents wrote or changed, run on the card:

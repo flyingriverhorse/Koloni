@@ -6190,8 +6190,8 @@ class AgentRunner(
         )
 
     def _in_a_recipe(self, ctx: Ctx) -> bool:
-        """Whether a recipe of the chat started in this turn: its answer is held till the recipe's
-        lead reports (T3 lets it go on), however the recipe stands."""
+        """Whether a recipe of the chat started in this turn, however it stands (its lead may
+        outlive the answer: `_outlives`)."""
         return ctx.run_id in self._recipe_turns
 
     def _not_in_yet(self, session, ctx: Ctx) -> list[str]:
@@ -7238,6 +7238,7 @@ class AgentRunner(
             if one.run_id == ctx.run_id and one.agent_id in self._leads_gone
         ]:
             self._lead_ended(gone, self._leads_gone[gone.agent_id])
+            self._row_end_note(gone)
         return went + said
 
     def _users_card(
@@ -7380,20 +7381,15 @@ class AgentRunner(
         except OSError:
             return False
 
-    def _end_runs(self, ctx: Ctx, status: str) -> None:
-        """The turn is over: a row of it still at work is stopped, saying where (a recipe's row is
-        interrupted as KOLONİ closes); what its agents did stays on its lead's branch card."""
+    def _end_runs(self, ctx: Ctx, status: str, lead_id: str | None = None) -> None:
+        """The turn is over - or `lead_id`, a lead that outlived it (`_lives`): a row of it still at
+        work is stopped, saying where (a recipe's row is interrupted as KOLONİ closes); what its
+        agents did stays on its lead's branch card. A row whose lead outlives the answer is not."""
 
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            return (
-                {
-                    **state,
-                    "status": recipe_run.STOPPED,
-                    "why": "Stopped" if status == ("cancelled") else "the turn ended",
-                }
-                if state and state["status"] == recipe_run.RUNNING
-                else None
-            )
+            why = "Stopped" if status == ("cancelled") else "the turn ended"
+            on = state and state["status"] == recipe_run.RUNNING and self._ends_with(state, lead_id)
+            return {**state, "status": recipe_run.STOPPED, "why": why} if state and on else None
 
         if ctx.depth:
             return
@@ -7421,6 +7417,8 @@ class AgentRunner(
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             lost = "" if self._closing else cut(state)
+            if not self._ends_with(state, lead_id):
+                return False
             if state["status"] != recipe_run.RUNNING:
                 # (Stopped already - its lead ended with its group open: who the end cut, too.)
                 if (
@@ -7457,7 +7455,7 @@ class AgentRunner(
             for one in [
                 a
                 for a in self._candidates
-                if a in self._copies and (known := self._ctxs.get(a)) and known.run_id == ctx.run_id
+                if a in self._copies and self._left_at_end(a, ctx.run_id, lead_id)
             ]:
                 self._set_aside(one, CANDIDATE_KEPT)
 
