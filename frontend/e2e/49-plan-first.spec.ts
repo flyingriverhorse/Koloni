@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const)
     // At 340 px the row keeps it on its one line, inside the chat.
     const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 340px !important; }' })
     await expect.poll(async () => Math.round((await chat.boundingBox())!.width)).toBe(340)
-    await expect(levelMenu).toHaveText(/^Ask · plan · no checks$/)
+    await expect(levelMenu).toHaveText(/^Auto-edit · plan · no checks$/)
     const row = await chat.locator('.composer-bar').evaluate(bar => {
       const edge = bar.getBoundingClientRect()
       return {

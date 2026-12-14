@@ -28,7 +28,7 @@ const apart = (a: Box, b: Box) =>
  * the turn waited for the user on, holding hello.py, and every later chat here stood in line for the file.) */
 async function reject(chat: Locator) {
   await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 15_000 })
+  await expect(chat.getByText('The check is done.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 15_000 })
 }
 
@@ -298,7 +298,7 @@ for (const theme of ['light', 'dark'] as const)
       await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
       await openFreshConversation(page)
       const chat = chatOf(page)
-      await page.getByLabel('Message', { exact: true }).fill('change the greeting again')
+      await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
       // (Stop is on the line over the message box; After this turn beside Send now, in Send's place.)
@@ -441,7 +441,7 @@ for (const width of [574])
       await page.setViewportSize({ width, height: 900 })
       await openFreshConversation(page)
       const chat = chatOf(page)
-      await page.getByLabel('Message', { exact: true }).fill('change the greeting again')
+      await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
       await oneLine(chat)

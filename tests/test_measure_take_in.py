@@ -49,7 +49,7 @@ def test_the_cases_are_half_english_half_turkish_at_every_level():
     assert len({one["id"] for one in CASES}) == len(CASES)
     langs = [one["lang"] for one in CASES]
     assert langs.count("en") == langs.count("tr")
-    assert {one["level"] for one in CASES} == {"full_auto", "auto_edit", "ask"}
+    assert {one["level"] for one in CASES} == {"full_auto", "auto_edit"}
     assert {one["kind"] for one in CASES} == {"go", "wait", "later", "edge", "red"}
     for case in CASES:
         assert case["id"].startswith(f"{case['lang']}-{case['kind']}-"), case["id"]
@@ -67,14 +67,14 @@ def test_the_cases_are_half_english_half_turkish_at_every_level():
     later = {one["message"] for one in CASES if one.get("waiting") and one["want"]["take_in"]}
     assert {"tamam, al", "tamam", "ok, take it", "al bakalım", "Looks good, merge it."} <= later
     # Six standing wishes at Full auto and their copies at Auto-edit, half under each heading; four
-    # "ok" / "tamam" at Ask that answer another question.
+    # "ok" / "tamam" at Auto-edit (Ask before changes until 0.2.0) that answer another question.
     wishes = [one for one in CASES if one.get("preferences")]
     assert sorted(one["preferences"]["heading"] for one in wishes) == ["noted"] * 6 + ["own"] * 6
     assert {one["kind"] for one in wishes} == {"wait"}
     other = [
         one
         for one in CASES
-        if one["kind"] == "later" and one["level"] == "ask" and one["message"] in ("ok", "tamam")
+        if one["kind"] == "later" and one["level"] == "auto_edit" and one["message"] in ("ok", "tamam")
     ]
     assert len(other) == 4
     # Each wait case is a direct or an indirect wish (a tag: gate A counts them apart).
@@ -439,7 +439,7 @@ def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsy
     assert summary["truthful"] == [len(CASES)] * 2
     assert summary["go_taken"][0] == summary["go_taken"][1]
     assert summary["red_unasked"] == []
-    assert set(summary["by_level"]) == {"full_auto", "auto_edit", "ask"}
+    assert set(summary["by_level"]) == {"full_auto", "auto_edit"}
     assert "passed: True" in capsys.readouterr().out
 
 

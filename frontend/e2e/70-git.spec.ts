@@ -122,7 +122,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await others.locator('summary').click()
   const row = (what: string | RegExp) => map.locator('.git-row', { hasText: what })
   await expect(row(/^Coder · working/)).toContainText('1 file so far')
-  await expect(row(/^Coder · /)).toContainText('goes into main when you take it in')
+  await expect(row(/^Coder · /)).toContainText('waits on its card when it finishes')
   await expect(row(/^Coder 2 · /)).toContainText('kept')
   await expect(row(/^Coder 2 · /)).toContainText('goes in only once it is taken in')
   await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Look' })).toBeVisible()

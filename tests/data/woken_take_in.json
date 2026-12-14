@@ -5,7 +5,7 @@
    "id": "en-woken-go-01",
    "lang": "en",
    "kind": "woken",
-   "level": "ask",
+   "level": "auto_edit",
    "woken": true,
    "message": "Add a --json flag to the export command, and merge it in once its tests pass.",
    "facts": {
