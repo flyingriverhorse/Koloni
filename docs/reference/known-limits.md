@@ -567,6 +567,10 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   ML, DataOps) are not followed where something else named one: a recipe file of a folder's own
   (`.koloni/recipes`) whose step names one is refused when it runs, as naming no team here, and a
   recipe run the Orchestrator had started on one in a chat is lost with it.
+- A team's row holds one run of its recipe. Where a later answer opens the same team's lead again
+  while the earlier lead still runs the recipe behind its answer, the row starts over for the new
+  run: the earlier lead's work still waits on its own card, but the team's strip and Stop then show
+  only the new run.
 
 ## The page
 

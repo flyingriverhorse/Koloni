@@ -455,9 +455,10 @@ class AtWorkMixin:
         stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
         wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
         of the turn goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is
-        theirs. Returns None once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS
-        (not one `by` opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of
-        it is under way: the first stop stands - the user's Stop and KOLONİ's at one moment),
+        theirs (a team's lead is one to stop: its recipe stops with it, `_end_runs`). Returns None
+        once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS (not one `by`
+        opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of it is under
+        way: the first stop stands - the user's Stop and KOLONİ's at one moment),
         STOP_NOT_SPAWNED (with no `by`: one KOLONİ's look or a recipe step opened, or one not
         opened with spawn_agent - gone on with by message), or STOP_ASKED (no work of its own under
         way, `_own_work`: its card waits for the user, or it works on a message).
@@ -1042,11 +1043,12 @@ class AtWorkMixin:
     def _cancel_later(self: "AgentRunner", run_id: str, agent_id: str | None = None) -> list[tuple]:
         """Stop the sub-agents CLI openers did not wait for - of one opener, or of the whole
         turn: nothing of them outlives what opened them, but one that outlives its answer
-        (`_outlives`: its own Stop, Stop everything, its limit end it). Returns them, for
-        `_stopped_later`."""
+        (`_outlives`: its own Stop, Stop everything, its limit end it) - one below it ends with
+        its opener (a recipe's lead's CLI helper). Returns them, for `_stopped_later`."""
         kept, ending = [], []
         for one in self._later_work.pop(run_id, []):
-            ends = agent_id in (None, one[0]) and not self._lives_on(one[1])
+            lives = one[1] in self._living.get(run_id, ()) if agent_id else self._lives_on(one[1])
+            ends = agent_id in (None, one[0]) and not lives
             (ending if ends else kept).append(one)
         if kept:
             self._later_work[run_id] = kept
@@ -1343,7 +1345,8 @@ class AtWorkMixin:
         for Stop.
         shortcut: an agent stops at its next model step - a long command, a card it waits on,
         or a CLI between its messages runs on till then. Cancel its calls if felt."""
-        run_id = next((c.run_id for c in self._ctxs.values() if c.cid == cid), None)
+        # (Each turn of the chat with agents of KOLONİ's: an earlier answer's lead outlives it, T3.)
+        runs = dict.fromkeys(c.run_id for c in self._ctxs.values() if c.cid == cid)
         why: list[str | None] = ["this team is at work in no turn now"]
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
@@ -1367,8 +1370,8 @@ class AtWorkMixin:
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
             return state if state and how(row, team, lead, state) else None
 
-        stopping: list[str] = []
-        if run_id is not None:
+        for run_id in runs:
+            stopping: list[str] = []
             self._change_rows(cid, run_id, how)
             if not finish:  # (a team with no recipe beside one)
                 self._apart(cid, run_id, apart)

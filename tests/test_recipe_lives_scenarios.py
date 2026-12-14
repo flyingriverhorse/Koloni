@@ -319,9 +319,9 @@ class SessionLead(ScriptedModel):
 
     session = True
 
-    def __init__(self, project_dir, then=None):
+    def __init__(self, project_dir, then=None, stops=True):
         super().__init__([])
-        self.project_dir, self.then = project_dir, then
+        self.project_dir, self.then, self.stops = project_dir, then, stops
 
     async def run_session(self, model_id, messages, tools, call_tool, on_text, *args, **more):
         await on_text("Opening the Coder.")
@@ -330,11 +330,15 @@ class SessionLead(ScriptedModel):
             await asyncio.sleep(0.01)
         if self.then:
             await call_tool("spawn_agent", json.dumps({"role": self.then, "task": "test a.py"}))
+        while not self.stops:  # (it thinks on, till it is stopped)
+            await asyncio.sleep(0.01)
         raise OwnStop(STOPPED)
 
 
 @contextlib.contextmanager
-def session_lead(settings_env, project_dir, recipe=one_step, then=None, approval="never"):
+def session_lead(
+    settings_env, project_dir, recipe=one_step, then=None, approval="never", stops=True
+):
     """A chat of Web app (`recipe`), its lead a SessionLead: (client, model, cid, run_id, the
     Coder's gate, after its first file)."""
     gate = Gate()
@@ -344,7 +348,7 @@ def session_lead(settings_env, project_dir, recipe=one_step, then=None, approval
             "Coder": [step(write("a.py", "a\n")), gate.step(text("built"))],
         }
     )
-    lead = SessionLead(project_dir, then)
+    lead = SessionLead(project_dir, then, stops)
     app = create_app(load_settings(settings_env), model=model, clients={"Session": lead})
     ready(project_dir)
     try:
@@ -491,3 +495,91 @@ def test_the_heads_secrets_stay_while_its_lead_works_and_reach_the_woken_answer(
     assert (card_of(client, run_id).branch or {}).get("secrets", 0) >= 1
     last.release()
     gone(client, run_id)
+
+
+def test_stop_everything_stops_a_cli_leads_helper_with_it(settings_env, project_dir):
+    # The lead's CLI did not wait for its Coder: Stop everything stops the lead, and the Coder
+    # below it stops with it - not left at work with nobody above it.
+    with session_lead(settings_env, project_dir, stops=False) as (client, model, cid, run_id, gate):
+        gate.wait_partial()
+        assert client.post("/api/hold", headers=ORIGIN).status_code == 200
+        snap = until(
+            client,
+            cid,
+            lambda s: statuses(s)["Coder"] not in ("running", "waiting", "queued"),
+            timeout=LONG,
+        )
+        assert statuses(snap)["Coder"] == "cancelled", statuses(snap)
+        assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+        gone(client, run_id)
+
+
+def test_the_teams_stop_finds_its_recipe_beside_an_earlier_answers_lead(
+    make_client, wait_run, project_dir
+):
+    # Web app's lead outlives the first answer; the second message opens Docs' lead: Docs' Stop
+    # stops Docs' row, whichever answer's agents the chat holds first, and Web app runs on.
+    web_at, docs_at = Gate(), Gate()
+    docs = step(call("spawn_agent", {"role": "Docs lead", "task": "the words", "background": None}))
+    client, model = make_client(
+        {
+            "Lead": [opens_lead(), text("web"), text("only web")],
+            LEAD: [spawn("Coder", "build a.py", "c1"), text("web done")],
+            "Docs lead": [spawn("Docs writer", "write b.md", "d1"), text("docs done")],
+            "Coder": [step(write("a.py", "a\n")), web_at.step(text("built"))],
+            "Docs writer": [step(write("b.md", "b\n", id="w2")), docs_at.step(text("written"))],
+        }
+    )
+    teams = teams_of(client)
+    rows = [
+        (teams["Web app"], one_step(client, "Just build", "Coder")),
+        (teams["Docs"], one_step(client, "Just write", "Docs writer")),
+    ]
+    cid, run_id = on_its_branch(client, project_dir, *rows)
+    web_at.wait_partial()
+    wait_run(client, cid, run_id, LONG)
+    # (The second message's answer opens Docs' lead; later answers - woken ones - only read.)
+    model.by_agent["Lead"][:] = [docs, *(text(said) for said in ("docs", "a", "b", "c", "d"))]
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "the docs too"}, headers=ORIGIN
+    ).json()
+    docs_at.wait_partial()
+    wait_run(client, cid, posted["run"]["id"], LONG)
+    stopped = client.post(
+        f"/api/conversations/{cid}/teams/{teams['Docs']['id']}/stop", headers=ORIGIN
+    )
+    assert stopped.status_code == 200, stopped.text
+    snap = client.get(f"/api/conversations/{cid}").json()
+    by_team = {one["state"]["team"]: one["state"] for one in snap["conversation"]["teams"]}
+    assert by_team["Docs"]["status"] == "stopped" and by_team["Web app"]["status"] == "running"
+    docs_at.release()
+    web_at.release()
+    until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
+    gone(client, run_id)
+
+
+def test_a_candidate_left_at_a_leads_end_is_its_own_lead_s(client):
+    # (`_end_runs` at a lead's end keeps the copies of its own candidates whose pick never came -
+    # not those of another lead that still outlives the answer.)
+    from app.agent.ctx import Ctx
+
+    runner = client.app.state.runner
+    one = {"run_id": "r", "cid": "c", "root": ".", "tools": ()}
+    made = {
+        "o": Ctx(agent_id="o", role="Orchestrator", depth=0, **one),
+        "l1": Ctx(agent_id="l1", role="Lead", depth=1, parent_id="o", **one),
+        "l2": Ctx(agent_id="l2", role="Lead", depth=1, parent_id="o", **one),
+        "a": Ctx(agent_id="a", role="Coder", depth=2, parent_id="l1", **one),
+        "b": Ctx(agent_id="b", role="Coder", depth=2, parent_id="l2", **one),
+    }
+    runner._ctxs.update(made)
+    runner._living["r"] = {"l2"}
+    try:
+        assert runner._left_at_end("a", "r", "l1")
+        assert not runner._left_at_end("b", "r", "l1")  # (another lead's)
+        assert not runner._left_at_end("b", "r", None)  # (its lead lives on)
+        assert not runner._left_at_end("a", "other", "l1")
+    finally:
+        runner._living.pop("r", None)
+        for name in made:
+            runner._ctxs.pop(name, None)

@@ -6271,7 +6271,7 @@ class AgentRunner(
         if started:
             # The chat's other teams are shown waiting in this turn till they start.
             for row, team, _lead in self._rows(session, ctx.cid):
-                if (row.state or {}).get("run_id") != ctx.run_id and (
+                if self._shown_waiting(row.state, ctx.run_id) and (
                     found := self._recipe_of(session, row, team)
                 ):
                     waiting = recipe_run.begin(

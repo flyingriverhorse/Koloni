@@ -375,8 +375,10 @@ class LivingMixin:
                 await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
         stopped = self._stopped_one.pop(child_id, None)
         if child_id in self._leads:
-            with contextlib.suppress(Exception):
+            try:
                 self._end_runs(ctx, "cancelled" if stopped else "failed", child_id)
+            except Exception:  # (its row may stay at work: said, never the end's failure)
+                log.warning("agent %s: its recipe's row was not ended", child_id, exc_info=True)
         self._ended_living(ctx.run_id, child_id, ctx.cid)
         if stopped is None:
             self._wake(ctx.cid, ctx.run_id)
@@ -386,6 +388,13 @@ class LivingMixin:
         at the answer's end, whether no agent of it outlives the answer - its lead's end ends it."""
         agents = state["agents"]
         return lead_id in agents if lead_id else not any(map(self._lives_on, agents))
+
+    def _shown_waiting(self: "AgentRunner", state: dict | None, run_id: str) -> bool:
+        """`_start_runs`' question of another row of the chat as a recipe starts in `run_id`:
+        whether it is shown waiting in that turn - not a row whose lead outlives an earlier answer,
+        which runs on (T3)."""
+        held = state or {}
+        return held.get("run_id") != run_id and self._ends_with({"agents": (), **held}, None)
 
     def _left_at_end(self: "AgentRunner", agent_id: str, run_id: str, lead_id: str | None) -> bool:
         """`_end_runs`' question of a candidate whose pick never came: whether it is the turn's,
@@ -679,13 +688,12 @@ class LivingMixin:
 
     async def stop_living(self: "AgentRunner", cid: str | None = None) -> None:
         """Stop everything's part: every agent that outlived its answer - of the chat `cid`, or of
-        all - stops as the turn's Stop stops an agent (its copy's work saved), and is waited for;
-        so does one below it its CLI did not wait for (a recipe lead's helper)."""
+        all - stops as the turn's Stop stops an agent (its copy's work saved), and is waited for."""
         ending = []
-        for run_id in list(self._living):
+        for run_id, living in list(self._living.items()):
             kept = []
             for one in self._later_work.pop(run_id, []):
-                mine = self._lives_on(one[1]) and (cid is None or one[2] == cid)
+                mine = one[1] in living and (cid is None or one[2] == cid)
                 (ending if mine else kept).append(one)
             if kept:
                 self._later_work[run_id] = kept
