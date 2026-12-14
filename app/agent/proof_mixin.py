@@ -852,8 +852,9 @@ class ProofMixin:
                 else proof.row("not_checked", "note", proof.NOT_CHECKED)
             )
             return [said, *self._last_run_rows(session, run_id), *waiting]
-        if held is None or not held.rows:  # (run_checks was not called)
-            return [proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED), *waiting]
+        if held is None or not held.rows:  # (run_checks was not called: Take in's own checks said)
+            said = proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED)
+            return [said, *self._take_in_rows(session, run_id), *waiting]
         later = proof.last_change(session, run_id, also=self._said_scope(session, run_id))
         again = (
             [proof.row("tests", "not_run", checks_now.NOT_AGAIN_ASKED)]

@@ -39,16 +39,15 @@ PLAN = "PLAN: 1. Coder changes line two of lines.txt. 2. say done."
 
 @pytest.fixture
 def end_checks(monkeypatch):
-    """The turns whose Orchestrator's answer met KOLONİ's own end check (`_proof_left`): none of a
-    plain chat's chain. (An agent's own end is no Orchestrator's: it runs no pass.)"""
-    ran, was = [], AgentRunner._proof_left
+    """The answers in which a pass of KOLONİ's checks ran (`_proof_pass`, run_checks' alone since
+    0.2.0): none where the Orchestrator did not call run_checks."""
+    ran, was = [], AgentRunner._proof_pass
 
     async def spy(self, ctx):
-        if not ctx.depth:
-            ran.append(ctx.run_id)
+        ran.append(ctx.run_id)
         return await was(self, ctx)
 
-    monkeypatch.setattr(AgentRunner, "_proof_left", spy)
+    monkeypatch.setattr(AgentRunner, "_proof_pass", spy)
     return ran
 
 
