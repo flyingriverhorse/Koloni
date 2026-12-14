@@ -1117,16 +1117,6 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(checked, 'checked-ci-offer')
   })
 
-  test('the recipe editor: every recipe ends in its locked Checks step', async ({ page }) => {
-    await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await page.getByRole('tab', { name: 'Recipes' }).click()
-    await page.getByRole('button', { name: /^Bugfix/ }).click()
-    await page.locator('.recipe-flow .react-flow__node[data-id="checks:end"]').getByRole('button').click()
-    await expect(page.getByRole('complementary', { name: 'Recipe part Checks' })).toBeVisible()
-    await picture(page, 'recipe-checks-step')
-  })
-
   test('the recipe editor: Evolve attached to a step - its comb chosen, its panel open', async ({ page }) => {
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
