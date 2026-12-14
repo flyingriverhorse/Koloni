@@ -172,6 +172,8 @@ Claude Code session does:
   once you write there again), or where the chat's Orchestrator is a CLI whose plan last said its limit is
   reached ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
   nothing wakes by itself: the line over the message box says how many reports wait for your next message.
+  A command a woken answer was waiting on when KOLONİ closed reads "rejected" after the restart and its
+  **Approve** is refused - nothing of it runs by itself: ask for it again in your next message.
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
   session per agent, the default; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
@@ -212,7 +214,9 @@ Claude Code session does:
   **Stop** on the answer leaves the recipe running; the team's **Stop** ends it as your Stop on one agent
   does - its lead's branch on its card, no answer woken, its agents marked Stopped (not Failed). The
   branch's facts, as the Orchestrator reads them, say *the user stopped it before it finished* beside
-  its tests: it decides what to do with half-done work knowing that. A recipe's drawn **Ask me** card holds its lead
+  its tests: it decides what to do with half-done work knowing that. An agent the team's Stop halted
+  before it had a branch of its own cannot be gone on with later - as with your Stop on one agent: the
+  Orchestrator opens a new one. A recipe's drawn **Ask me** card holds its lead
   alone, and while the lead runs, a later answer sends it new work rather than opening it again.
 - What still waits for its agents: a plan turn (its candidates, with `/candidates`,
   are waited for in its answer; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
