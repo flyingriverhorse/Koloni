@@ -879,9 +879,8 @@ async def patch_conversation(
         # What the user keeps in view is theirs to say, from the app's own page.
         require_own_origin(request)
         conversation.archived_at = (conversation.archived_at or now()) if body.archived else None
-        if body.archived:  # (put away: what it left serving stops, and its tests gone on)
+        if body.archived:  # (put away: what it left serving stops)
             request.app.state.runner.commands.stop_all(conversation_id)
-            request.app.state.runner.stop_later(conversation_id)
     if {"provider_id", "model_id"} & body.model_fields_set:
         # The model that drives its agents - and the server its words go to: the user's to
         # choose, from the app's own page, not a command's an agent runs against its address.

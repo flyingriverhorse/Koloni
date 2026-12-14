@@ -25,9 +25,9 @@ from app.agent import (
     proof_mixin,
 )
 from app.agent.cards import _role_asked
+from app.agent.check_runs_mixin import WORKERS_ENV
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.merge import _few
-from app.agent.proof_later_mixin import WORKERS_ENV
 from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
 from app.checked import ledger, proof, proof_before, proof_related
 from app.checked.proof import TestRun
@@ -69,6 +69,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# A round the user watches waits at most this long for a candidate's tests - all its test
+# commands, and another run's before them; past it they are stopped and said not waited for.
+END_WAIT_SECONDS = 120
 # A candidate works in a copy of its own, seeded from the recipe's; what it is told of it;
 # why one has no score.
 NO_CANDIDATE_COPY = (
@@ -683,7 +686,7 @@ class CandidatesMixin:
                 await self._start_run(child, run, line, start)
                 continue
             with self._factory() as session:
-                slow = proof.too_slow(session, project_id, line, proof_mixin.END_WAIT_SECONDS)
+                slow = proof.too_slow(session, project_id, line, END_WAIT_SECONDS)
             how = self._may_run_tests(child, line)
             base = key_of(_unrun(run, None))
             if how not in ("run", "ask"):  # (its reason names the line's words: KOLONİ's own)
@@ -792,7 +795,7 @@ class CandidatesMixin:
         )
         ((call_id, _payload),) = self._record_calls(child, message_id, [request])
         self._set_call(child.cid, call_id, status="running", started_at=now())
-        slot, taken, seconds = self._slot(runs), [], proof_mixin.END_WAIT_SECONDS
+        slot, taken, seconds = self._slot(runs), [], END_WAIT_SECONDS
 
         async def in_slot(_args: dict) -> Workspace:
             await slot.acquire()  # (taken once it may start, never while its card waits)

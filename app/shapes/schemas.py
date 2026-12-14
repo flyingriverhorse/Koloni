@@ -596,16 +596,6 @@ class CiApproveIn(BaseModel):
     offer: str = Field(min_length=64, max_length=64)
 
 
-class HeldFixIn(BaseModel):
-    """The user's answer (`reply`) to a "Not taken in" row's question, for its kept copy."""
-
-    # The "Not taken in" row's kept copy, and the user's answer to its question.
-    merge_id: str = Field(min_length=1, max_length=64)
-    reply: str = Field(min_length=1, max_length=4000)
-    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
-    shown_level: PermissionMode | None = None
-
-
 class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 

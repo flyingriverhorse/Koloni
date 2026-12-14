@@ -260,30 +260,9 @@ def judge_only_where_marked(request, monkeypatch):
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", not_judged)
 
 
-# Kanıtlı bitiş (S1): after a turn that changed code the app runs the project's tests and writes a
-# "checked" message under the answer - on by default, in every module's tests too. Off only where a
-# module counts the messages, commands or model steps of such turns in an order the end check
-# changes (END_CHECK_OFF); in NOTHING_AFTER a project starts on Nothing (its fake executor has no
-# run for a test command a part's test files may have).
-END_CHECK_OFF: set[str] = set()
+# In NOTHING_AFTER a project starts on Nothing (its fake executor has no run for a test command a
+# part's test files may have). (0.2.0: no answer runs an end check - run_checks is the one pass.)
 NOTHING_AFTER = {"test_copy_part"}
-# Slice 3a: with no test command known, the end check asks the Orchestrator once which command
-# runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
-# in every turn that changes code and has none, which no script has left. Off everywhere; on in a
-# test by its own fixture (`test_found_scenarios`' `asks`). The naming itself - run_checks'
-# `tests`, the answer read - is never switched off.
-NAME_ON: set[str] = set()
-# S3: a big or security-touching change is looked over at a turn's end by a Reviewer agent - in a
-# test, a scripted agent more (and its row) in every turn that writes much. On only where tested.
-REVIEW_ON = {
-    "test_proof_review_scenarios",
-    "test_recipe_cost_scenarios",
-    "test_small_work_scenarios",
-    "test_proof_until_scenarios",
-    "test_look_where_scenarios",
-    "test_before_gates_scenarios",
-    "test_checks_passes_scenarios",
-}
 # S7: a failing run is run again alone and on the old code, and a pass is held to the last green
 # state - in a test, runs of the scripted executor more. On only where tested.
 BEFORE_ON = {
@@ -326,16 +305,7 @@ async def _empty(*_args, **_more):
 
 
 async def _as_it_was(self, ctx, held, failed):
-    self._failing_seen(ctx, held, failed)  # (S7 off: the failures and the user's words still read)
-    return failed
-
-
-def _no_name(monkeypatch):
-    """The end's question for a test command, not asked: a scripted model has no step left for
-    it (`NAME_ON`)."""
-    from app.agent.found_mixin import FoundMixin
-
-    monkeypatch.setattr(FoundMixin, "_ask_named", lambda *_args, **_more: None)
+    return failed  # (S7 off: the failures as the run left them)
 
 
 def _no_before(monkeypatch):
@@ -343,12 +313,6 @@ def _no_before(monkeypatch):
 
     monkeypatch.setattr(BeforeMixin, "_proof_before", _as_it_was)
     monkeypatch.setattr(BeforeMixin, "_after_pass", _none)
-
-
-def _no_review(monkeypatch):
-    from app.agent.review_mixin import ReviewMixin
-
-    monkeypatch.setattr(ReviewMixin, "_proof_review", _none)
 
 
 def _no_ask(monkeypatch):
@@ -371,13 +335,6 @@ def _no_pages(monkeypatch):
         return []
 
     monkeypatch.setattr(KindsMixin, "_pages", no_pages)
-
-
-def _no_gate(monkeypatch):
-    from app.agent.proof_mixin import ProofMixin
-
-    monkeypatch.setattr(ProofMixin, "_proof_left", _none)
-    monkeypatch.setattr(ProofMixin, "_say_checked", lambda *_args, **_more: None)
 
 
 # 0.1.14: every Orchestrator takes an agent's work in itself, with take_in (`take_in_gates.ON`).
@@ -427,9 +384,7 @@ def _no_first_commit(monkeypatch):
 SWITCHES = (
     (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
-    (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),
-    (REVIEW_ON, _no_review),
     (ASK_ON, _no_ask),
     (KINDS_ON, _no_kinds),
     (PAGES_ON, _no_pages),
@@ -454,8 +409,6 @@ def end_check_where_it_fits(request, monkeypatch):
     for on, off in SWITCHES:
         if module not in on:
             off(monkeypatch)
-    if module in END_CHECK_OFF:
-        _no_gate(monkeypatch)
     # 0.1.10: Pages are off unless ticked - where they are tested, on as before (their own tests
     # tick nothing: `test_checked_defaults` says what a project has).
     if module in PAGES_ON:

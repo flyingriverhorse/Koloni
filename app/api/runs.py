@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session
 from app.agent import TERMINAL
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
-from app.agent.stronger_mixin import typed_of
 from app.agent.words import APPROVED  # (the work turn's message: `chain.plan_work` reads it)
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands, proof_before
+from app.checked.checks_now import typed_of
 from app.db.models import Agent, Conversation, Message, Run, now, project_of
 from app.shapes.schemas import (
     BoardPostIn,
@@ -52,9 +52,9 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
 @router.post("/{run_id}/ci/approve", dependencies=[Depends(require_own_origin)])
 def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_session)):
     """ "Run these": the CI lines this turn's row showed are approved - exactly
-    those, the user's own approval from the app's page; the end check runs them from the next
-    change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
-    on this turn's row, be the project's offer still, and its workflow files be as they are now -
+    those, the user's own approval from the app's page; run_checks runs them from then on. The
+    offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
+    row, be the project's offer still, and its workflow files be as they are now -
     else 409, offered again after the next change (another turn may have offered other lines)."""
     run = session.get(Run, run_id)
     project = (

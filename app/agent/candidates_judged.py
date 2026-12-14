@@ -32,7 +32,7 @@ import secrets
 from typing import TYPE_CHECKING
 
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
-from app.agent.stronger_mixin import typed_of
+from app.checked.checks_now import typed_of
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project

@@ -49,9 +49,7 @@ class AppSettings(Base):
     # review: the tests, and a look at a big or security-touching change), "tests" (Tests only) or
     # "nothing" (`proof`); a chat may say its own (`Conversation.after_change`).
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # How often the end check sends work back - failing tests and a Reviewer's blocking
-    # findings, one count a turn - 1 to 10; None (the default): until it passes, while each round
-    # makes progress (`proof.UNTIL_CEILING`).
+    # Fix rounds (the end check's, gone in 0.2.0): kept for old databases, never read.
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
     # Then a stronger model (the fix ladder, gone in 0.1.14): kept for old databases, never read -
     # no migration; the field left the API.

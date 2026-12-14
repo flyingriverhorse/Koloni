@@ -38,7 +38,6 @@ from app.agent.words import (
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
-    NEAR_TESTS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     UNFINISHED,
@@ -1465,8 +1464,8 @@ class ContextMixin:
             and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
-            # (S2: at a plain chat answer the whole suite is the Orchestrator's run_checks)
-            system += "\n\n" + (OWN_TESTS if self._take_in_here(ctx) else NEAR_TESTS)
+            # (the whole suite is the Orchestrator's run_checks)
+            system += "\n\n" + OWN_TESTS
         if ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
             system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer: where its tests run)
         if self._tells_findings(session, ctx):
@@ -1696,12 +1695,6 @@ class ContextMixin:
                 continue
             if row.role == "agent":
                 self._history_agent_row(h, row)
-                continue
-            if row.role == "checked" and not ctx.depth and (held := _still_held(row)):
-                # A Reviewer still held that turn's change - its blocking findings, as
-                # data (Fix it sends no model's words as the user's); a kind's
-                # check still failed after the rounds - its problems.
-                messages.append({"role": "user", "content": held})
                 continue
             if row.role in ("away", "git", "koloni", "landed", "checked"):
                 continue  # (KOLONİ's line in the chat - a night's end, git: the user's to read)
@@ -1964,12 +1957,3 @@ class ContextMixin:
             # returned since. A request that ends on its own words would be taken as a
             # reply to go on writing (or refused), so it is told where things stand.
             messages.append(Transient(role="user", content=CALL_RETURNED))
-
-
-def _still_held(row: Message) -> str | None:
-    """`review_mixin.review_held` and `kinds_mixin.kinds_held`, one after the other (imported
-    here: they import from this module)."""
-    from app.agent.kinds_mixin import kinds_held
-    from app.agent.review_mixin import review_held
-
-    return "\n\n".join(filter(None, (review_held(row), kinds_held(row)))) or None

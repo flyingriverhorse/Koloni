@@ -1051,10 +1051,6 @@ class LivingMixin:
         self._worked_below.pop(run_id, None)
         self._recipe_copy.pop(run_id, None)
         self._recipe_turns.discard(run_id)
-        self._held_back.pop(run_id, None)
-        self._resume_in.pop(run_id, None)
-        self._resumed.pop(run_id, None)
-        self._resumed_from.pop(run_id, None)
         self._disputed.pop(run_id, None)
         # However it ended, the places its agents had are the next ones' in line.
         self.let_in()

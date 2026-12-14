@@ -44,8 +44,6 @@ async def patch_settings(
     own = app_settings(session)
     was = _out(session)
     sent = body.model_dump(exclude_unset=True)
-    if sent.get("fix_rounds") == "until":  # (until it passes)
-        sent["fix_rounds"] = None
     if "check_kinds" in sent:  # (merged - a kind left out keeps its switch)
         sent["check_kinds"] = {**was["check_kinds"], **sent["check_kinds"]}
     if "after_change" in sent:  # (0162's note of the old switch is said no more: theirs now)
