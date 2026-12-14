@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Agent, Run, Team } from '../api/types'
+import type { Agent, Run, Team, WebRequest } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import type { SharedData } from './sharedColumn'
 import {
@@ -339,6 +339,26 @@ test('the agent that asked is the one that shows the approval', () => {
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for your approval')
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+})
+
+test('G40: an Orchestrator whose web card waits waits for you, not for a sub-agent', () => {
+  const asked = { id: 'w1', run_id: 'r', agent_id: 'lead', status: 'proposed', kind: 'http' } as WebRequest
+  const g = deriveGraph(
+    convState({
+      runs: [run('r', 'waiting_approval')],
+      messages: [userMessage('r', 'x')],
+      agents: [agent('r', 'waiting', { id: 'lead' })],
+      webRequests: [asked],
+    }),
+  )
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for your approval')
+  const answered = convState({
+    runs: [run('r', 'running')],
+    messages: [userMessage('r', 'x')],
+    agents: [agent('r', 'waiting', { id: 'lead' })],
+    webRequests: [{ ...asked, status: 'rejected' }],
+  })
+  expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waiting for a sub-agent')
 })
 
 test('every node says which agent it belongs to', () => {

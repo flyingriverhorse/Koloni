@@ -18,6 +18,8 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
+from app.workspace.browser_profile import BROWSER_OWN, browser_own
+
 MAX_READ_BYTES = 256 * 1024
 MAX_READ_LINES = 2000
 READ_CHUNK = 64 * 1024
@@ -741,7 +743,10 @@ class Workspace:
 
     def koloni_s(self, path: Path) -> str | None:
         """Why a resolved path in the project is never opened all the same: it is in
-        KOLONİ's own code or record (`_koloni_inside`) - or None."""
+        KOLONİ's own code or record (`_koloni_inside`), or its browser's profile
+        (`BROWSER_OWN`) - or None."""
+        if self.is_own(path) and browser_own([_name(p) for p in path.relative_to(self.root).parts]):
+            return BROWSER_OWN
         cased = _cased(path)
         return next(
             (why for place, why, _rel in self._koloni_inside if cased.is_relative_to(place)), None
@@ -994,8 +999,13 @@ class Workspace:
 
     def _walk(self, folder: Path, trees: bool = False) -> Iterator[Path]:
         """Every file below `folder` - not KOLONİ's worktrees and copies in `.koloni/` (`TREES`:
-        whole checkouts) but where `trees` (a look for secret files)."""
+        whole checkouts) but where `trees` (a look for secret files), nor its browser's profile
+        (`BROWSER_OWN`): there that folder itself."""
         for child in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+            own = self.koloni_s(child)
+            if trees and own == BROWSER_OWN:  # (a secret folder to that look: never walked)
+                yield child
+                continue
             # Links and junctions are not followed: they may lead out of the project. Out
             # of it, a place KOLONİ never opens is not walked into either, nor another
             # project's `.koloni` (its working copies and worktrees: whole checkouts).
@@ -1009,7 +1019,7 @@ class Workspace:
                         _kept_out(child) or is_secret(str(child)) or _name(child.name) == ".koloni"
                     )
                 )
-                or self.koloni_s(child)
+                or own
                 or self.is_own(child)
                 and (
                     is_kept_code(parts := child.relative_to(self.root).parts)
@@ -1168,7 +1178,8 @@ def is_secret(rel: str) -> bool:
     hold `https://user:token@...`. A short name (`ENV~1`) is not seen: ask with the path resolved
     too."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
-    return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
+    secret = parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
+    return secret or browser_own(parts)
 
 
 # In the project a file is a secret by its own name and the folder it is in, not by any part
@@ -1200,13 +1211,14 @@ INSTALLED = frozenset({".venv", "venv", "node_modules", "site-packages"})
 
 def secret_in_project(rel: str) -> bool:
     """Whether a path in the project (relative to it) is a secret.
-    By the file's own name, a secret folder (.ssh) or a pair (.git/config); not an example of one
+    By the file's own name, a secret folder (.ssh), a pair (.git/config) or KOLONİ's browser
+    profile (`browser_own`); not an example of one
     (.env.example), a source or text file named credentials, api_keys or token, nor anything
     installed (`INSTALLED`). Out of the project `is_secret` judges every part."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     if INSTALLED.intersection(parts[:-1]):
         return False
-    if parts[-2:] in SECRET_PAIRS or SECRET_FOLDERS.intersection(parts[:-1]):
+    if parts[-2:] in SECRET_PAIRS or SECRET_FOLDERS.intersection(parts[:-1]) or browser_own(parts):
         return True
     return not NOT_SECRET_IN_PROJECT.fullmatch(parts[-1]) and bool(
         SECRET_NAMES.fullmatch(parts[-1])

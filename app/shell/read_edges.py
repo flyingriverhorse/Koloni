@@ -188,6 +188,22 @@ def grouped(line: str) -> str:
     return re.sub(r"[\"']", " ", unset)
 
 
+def path_splits(word: str, sh: bool) -> list[list[str]]:
+    """A word's path parts as each shell may read them (`commands._path_parts`): as written, split
+    at `\\` and `/`; with `sh`, its escapes resolved (`unescaped`) and split at `/` - each with
+    its short option's stuck values too (`tails`)."""
+    forms = [(word, r"[\\/]"), *([(unescaped(word), "/")] if sh and "\\" in word else [])]
+    return [re.split(at, one) for spelt, at in forms for one in [spelt, *tails(spelt)]]
+
+
+def tails(word: str) -> list[str]:
+    """A short option's value stuck to it, after each of its leading letters (`-o.git/x`,
+    `-xzvpf.koloni/x`: a bundle) - at most 32 letters in, a bounded look; none for a long option
+    or a word that is no option."""
+    letters = re.match(r"-[A-Za-z]{1,32}", word)
+    return [word[at:] for at in range(2, letters.end() + 1)] if letters else []
+
+
 def unescaped(word: str) -> str:
     """A word as sh hands it on: its backslash escapes resolved - any outside quotes (`ou\\t`
     is `out`, `.e\\nv` is `.env`), only `\\ " $ ` ` in double quotes, none in single ones -

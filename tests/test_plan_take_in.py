@@ -9,6 +9,7 @@ import re
 import pytest
 
 from app.agent import AgentRunner
+from app.agent.chain import plan_work
 from app.agent.spawn_mixin import SpawnMixin
 from app.api.runs import APPROVED
 from app.db.models import Conversation, Question, Run
@@ -98,6 +99,23 @@ def test_an_approved_plans_work_waits_on_a_card_for_take_in(
     assert merge["status"] == "applied" and merge["taken"]["by"] == "orchestrator"
     # (no end check, no fix round: the Orchestrator's run_checks is its check)
     assert work not in end_checks and woken.id not in end_checks
+    with client.app.state.session_factory() as session:  # (by the run, its woken answer too)
+        assert plan_work(session, work) and plan_work(session, woken.id)
+
+
+@needs_git
+def test_take_in_quoting_the_plans_own_message_is_said_on_the_plan_never_as_your_words(
+    make_client, wait_run, project_dir
+):
+    """F636: take_in's `said` was KOLONİ's "Go ahead: carry out the approved plan below.", and
+    Decided for you showed it as the user's words. In the plan's work the row says so, no quote."""
+    coder = [step(edit("two", "TWO-agent")), text("Done: changed line two.")]
+    lead = [SPAWN, take(said=APPROVED + PLAN), text("in")]
+    client, cid, work = plans_work(make_client, wait_run, project_dir, lead, coder)
+    pid = wait_run(client, cid, work)["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (row,) = [one for one in rows if one["kind"] == "take_in"]
+    assert row["what"].endswith("- on the plan you approved") and row["quote"] is None, row
 
 
 @needs_git
@@ -223,6 +241,7 @@ def test_a_message_that_reads_like_a_plans_work_is_no_click(make_client, wait_ru
     with client.app.state.session_factory() as session:
         run = session.get_one(Run, run_id)
         assert (run.by_user, run.users_click) == (False, False)
+        assert plan_work(session, run_id) is False  # (k-canli-2a review: no plan's work either)
     runner._take_in_turns.pop(run_id, None)
     assert runner._takes_in(run_id) is False
 

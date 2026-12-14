@@ -329,7 +329,8 @@ def _markdown(ws: Workspace, data: bytes, rel: str) -> list[Row]:
 
 def _sections(asked: str, texts: list[str]) -> list[Row]:
     """The short list items of the user's message no changed document's heading names - a note,
-    never a fix round: a list item may be an instruction."""
+    never a fix round: a list item may be an instruction. (An approved plan's work turn is given
+    none: its message is KOLONİ's, the plan's tasks no sections - `kinds_mixin`, F636.)"""
     headings = [
         set(_WORD.findall(title.casefold())) for text in texts for _level, title in _headings(text)
     ]

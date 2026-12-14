@@ -318,6 +318,8 @@ function asks(agent: Agent, state: ConvState): boolean {
     // What it changed in its working copy waits to be taken into the project.
     pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
+    // A site, a search or a request it asked for (G40: the chat said "Waiting for a sub-agent").
+    state.webRequests.some(w => w.agent_id === agent.id && w.status === 'proposed') ||
     state.pendingRoles.some(r => r.agent_id === agent.id) ||
     state.pendingSkills.some(r => r.agent_id === agent.id) ||
     wonders(agent, state) ||

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, or_, select
 
+from app.agent.chain import plan_work
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_mixin import NO_CHANGE_SEEN, SLOT_BUSY
 from app.agent.review_mixin import COPY_BUSY
@@ -176,6 +177,8 @@ class KindsMixin:
                 )
                 or ""
             )
+            # (an approved plan's work: its message is KOLONİ's, the plan's tasks no sections)
+            asked = "" if plan_work(session, ctx.run_id) else asked
             before = proof.before_of(session, ctx.run_id)
             held.kinds_seen = (
                 proof.last_change(session, ctx.run_id, also=held.also) or NO_CHANGE_SEEN

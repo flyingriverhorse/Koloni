@@ -29,7 +29,7 @@ from sqlalchemy import func, select
 
 from app import git
 from app.agent import card_closed, take_in_gates, waiting
-from app.agent.chain import chain_of
+from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, unchosen
 from app.agent.take_in_texts import (
@@ -68,7 +68,7 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
-from app.agent.words import AGENT_TERMINAL, OPEN, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.agent.words import AGENT_TERMINAL, OPEN, PLAN_GO, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.checked import proof_before
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.shapes.serialize import merge_out, message_out
@@ -1133,10 +1133,13 @@ class TakeInMixin:
                 one["state"] == "applied" for one in waiting.counted(merge.files)
             )
             if ours:
-                words = waiting.said_kept(said)
+                # (an approved plan's work, by its run: its message KOLONİ's, never quoted as yours)
+                plan = plan_work(session, ctx.run_id)
+                words = None if plan and (said or "").lstrip().startswith(PLAN_GO) else said
                 merge.taken = {
                     "by": "orchestrator",
-                    "said": words,
+                    "said": waiting.said_kept(words),
+                    **({"plan": True} if plan else {}),
                     "run": ctx.run_id,
                     "files": ours,
                     **(red or {}),

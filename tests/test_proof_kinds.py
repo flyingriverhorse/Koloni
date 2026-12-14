@@ -61,6 +61,17 @@ def test_sections_asked_are_a_note_not_a_failure(tmp_path):
     assert not [one for one in rows if one[0] == "failed"]
 
 
+def test_a_message_that_only_reads_like_a_plans_work_keeps_its_sections(tmp_path):
+    # (F636: an approved plan's work gets no sections - `kinds_mixin` asks the run, `plan_work`;
+    # k-canli-2a review: never by the words, which a user may type too)
+    from app.api.runs import APPROVED
+
+    rel = put(tmp_path, "README.md", "# Split\n\n## Usage\n")
+    asked = f"{APPROVED}- a cost table\n"
+    rows = said(check_docs(tmp_path, [rel], asked))
+    assert ("note", "Sections you listed and no heading names: - a cost table") in rows
+
+
 def test_a_path_outside_the_root_is_never_read(tmp_path):
     root = tmp_path / "proj"
     root.mkdir()

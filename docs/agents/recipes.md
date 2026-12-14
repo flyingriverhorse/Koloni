@@ -95,7 +95,8 @@ never started its tests (the tool not found), one that runs none (`-h`, `--help`
 `--collect-only`, a list of the tests, no tests found, or a summary that counts 0 passed and 0 failed)
 and one whose exit is hidden (`; true`, `|| true`, a pipe after it) gives no verdict either way. In a step
 with the id `reproduce` (Bugfix's first) the failing test is the work: the agent's report says it "fails
-as it should". It is told to write and run that test itself and to open no other agent.
+as it should". It is told to write and run that test itself and to open no other agent, and to run
+the test command plain - no pipe, no `; echo` after it - since KOLONİ reads its exit code.
 
 A Tester at a review step, or any agent of a step with the id `test` or `tests`, passes only on a command
 it ran that checks something. Where the project has a test command of yours (on the project map) and

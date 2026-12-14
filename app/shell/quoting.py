@@ -86,6 +86,37 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
     return None if sh is None or ps is None else (sh, ps)
 
 
+# G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike): the command of a
+# stage after a pipe, not sh's `>|` (k-canli-2a review: `cat -- where { … }` reads it), its
+# pattern one quoted run of no space nor `;&<>$"^%` and backtick - no path, no command. shortcut:
+# `-and`, a `#` comment, `-Exclude`, `tree -I`, `ls --ignore` stay cards; cmd.exe is not read (as
+# `hidden`); widen if one is met live.
+_FILTER = re.compile(
+    r"(?i)((?<!>)\|\s*(?:where(?:-object)?|\?)\s*\{\s*\$(?:_|psitem)(?:\.\w+)*\s+-[ic]?not(?:match|like)\s+)"
+    r"'[^'\s;&<>`$\"^%]*'"
+)
+
+
+def filtered_out(line: str) -> str:
+    """`line` with each such filter's pattern blanked (`''`) - where both readings see its `|` and
+    its quotes unquoted and what they hold quoted - so the `|`s it may hold cut no part and its
+    words name no file (`commands._path_parts`, `commands._reasons`). A path's backslash elsewhere
+    on the line is read as `unseen_join` reads it (`.\\src`): one before a quote, a join or a
+    line's end is not followed."""
+    readings = _readings(line) or _readings(_PATH_SLASH.sub(lambda run: "/" * len(run[0]), line))
+    if readings is None:
+        return line
+    sh, ps = readings
+
+    def plain(found: re.Match) -> bool:
+        start, opening, end = found.start(), found.end(1), found.end() - 1  # (`|`, the quotes)
+        return not (sh[start] or ps[start] or sh[opening] or ps[opening]) and all(
+            sh[at] and ps[at] for at in range(opening + 1, end + 1)
+        )
+
+    return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)
+
+
 def shown(text: str) -> str:
     """Text of a `hidden` line as it was written."""
     return text.translate(_SHOW)
