@@ -109,7 +109,7 @@ branch of its own whatever its tools, and every step's agent writes in that bran
 card for the whole recipe ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 An agent that another agent opens works in the branch or copy of the agent the Orchestrator opened
 above it. A candidate of a recipe's step, an agent opened on one part of the project, the work of
-and the agents of a turn KOLONİ starts itself (a To-do or story task's, a noted
+and the agents of an answer KOLONİ starts itself (a To-do or story task's, a noted
 decision's Change applied later, Not done's Allow) still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
 agents stay where they were on disk (the table below): they are not deleted and get no card.
 
@@ -137,7 +137,7 @@ asked at every level, Full auto too, when it:
 - names another agent's copy, a worktree of your project, or a place above its copy (`../..`) - also
   past a `cd` KOLONİ cannot follow, where any `..` counts;
 - writes in the linked `node_modules`, `.venv` or `venv`, which are your project's own, or installs
-  into them (in a turn you watch);
+  into them (in a chat you watch);
 - stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a
   process up and stops it (`lsof -ti:8000 | xargs kill`, `fuser -k`). By its id (`taskkill /PID`,
   `kill 1234`, `Stop-Process -Id 1234`), or one the line itself started (`kill $!`), is fine. In
@@ -190,7 +190,7 @@ An agent that worked in a copy finishes on a card **Take in …'s work?**, with 
 **Discard**. In a chat you write to from the page, both wait at every level - the copy's on a card kept
 at once, "…'s changes did not reach the project - take in what it had changed?" - until the
 Orchestrator's `take_in` or your click; while a copy's card waits, the files it changed stay its own
-(see [Two agents and one file](#two-agents-and-one-file)). Only in a turn KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow (a message not sent from
+(see [Two agents and one file](#two-agents-and-one-file)). Only in an answer KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow (a message not sent from
 the app's page is refused) does a copy still come in without a card at **Auto-edit files** and **Full auto**, when the agent
 finished, nothing clashes and the tests it wrote passed. See
 [Permission levels](permissions.md#sub-agents).
@@ -198,7 +198,7 @@ finished, nothing clashes and the tests it wrote passed. See
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
   side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
   before you choose: **Take in** runs it on what you chose first - but not on a kept card (0.1.14: every
-  card of a chat turn you started), which says "The test is not run on a kept copy: its dependency folders
+  card in a chat you write to from the page), which says "The test is not run on a kept copy: its dependency folders
   are no longer linked."
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
@@ -214,7 +214,7 @@ finished, nothing clashes and the tests it wrote passed. See
   git commit**](#committing) is on, as after any Take in - holds only the agent's change in each file
   taken, whichever step took it - even across a restart of KOLONİ. A branch's work goes in whole: naming
   some of its files is refused, also on the card of a branch copy kept after KOLONİ stopped.
-- **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that turn - in its
+- **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that work - in its
   content (UTF-8 or UTF-16 little-endian) or its name - or that could not be read to look for one, is not taken
   in, nor committed; on an agent's branch, KOLONİ's commit also leaves out a file with any other secret KOLONİ
   knows ([Branches](#branches)). The card says it "holds a secret KOLONİ knows, or could not be read to look for
@@ -251,7 +251,8 @@ not touch, and a branch that does not merge cleanly goes back to its agent, whic
 Agents that share one place still take turns on a file: a team's lead and the agents it opens (one
 worktree), and agents that work in the project itself. The first to change a file holds it until its
 work is over; another that wants it waits ("waits for Coder · notes.txt" on its box), then reads it
-again before its change. The turn's end, Stop too, lets every file go.
+again before its change. Once the answer and the agents it opened have all ended - by Stop too -,
+every file is let go.
 
 ## Branches
 
@@ -263,15 +264,15 @@ branch; it never merges one. **Keep this branch after merging** keeps the branch
 tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
 level, **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 In a chat you write to from the page a finished branch always waits on its card and holds nothing open
-([below](#a-finished-branch-waits-on-its-card-0114)). Only in a turn KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow, at
+([below](#a-finished-branch-waits-on-its-card-0114)). Only in an answer KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow, at
 **Full auto** where the way is **Merge**, is a finished branch whose tests pass, or that has no test of its
 own, merged by KOLONİ with no card, the branch deleted and the Orchestrator told so.
 
 ### A finished branch waits on its card (0.1.14)
 
-In a chat turn you start from the page, a finished branch is not merged by itself at any level - and it holds
-nothing open: KOLONİ commits it, runs its tests, and leaves it on its card; the turn ends. The card stays after
-the turn, after a Stop and after KOLONİ restarts, and **Merge** works whenever you press it - an hour later too.
+In a chat you write to from the page, a finished branch is not merged by itself at any level - and it holds
+nothing open: KOLONİ commits it, runs its tests, and leaves it on its card. The card stays after
+the answer, after a Stop and after KOLONİ restarts, and **Merge** works whenever you press it - an hour later too.
 What is merged is the branch as it is at that moment, as one commit by KOLONİ, and only into the branch the card
 names ("Merge koloni/login-form into main?"): where your project is on another branch now, nothing is merged
 (the card says so); switch back, then **Merge**. A waiting branch does not keep you from switching the project's
@@ -280,12 +281,12 @@ something clashes or your uncommitted changes are in the way, or while the branc
 marks - the project is left as it was and the card says why. Where the branch moved since the card was shown,
 nothing is merged on that click: the card shows it as it is now - its tests marked as not of what it holds -, and
 the next click merges what it shows. Where git cannot look at all (your project on no branch, mid-rebase), nothing
-is merged and the card stays as it was. A file the card held back when it was made (a secret you gave in that turn,
+is merged and the card stays as it was. A file the card held back when it was made (a secret you gave while that work ran,
 your own file there) is never merged or sent from that card, even once it is on the branch - nor after the agent
 went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
 yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
-after its turn KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only in its
-turn, as before 0.1.14). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
+once that work is over KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only
+while the work it was given in goes on, as before 0.1.14). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
 `id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
 uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
 Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
@@ -310,7 +311,7 @@ nothing in it touched - its card is withdrawn until it is done.
 Where the project's finished work goes as a pull request - or the way is not chosen yet and origin is on
 GitHub - the branch waits on the same card, with **Open pull request** (and the way to choose, where it asks).
 A pull request leaves your machine: only your click opens one, with every question 0.1.13's card asks first
-(your commits origin lacks, git's config changed in the turn) said on the card once, and opened on your next
+(your commits origin lacks, git's config changed while the agents worked) said on the card once, and opened on your next
 click. `take_in` never pushes, never opens a pull request and never chooses the way.
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
@@ -430,17 +431,17 @@ signed. On a branch, a command that clears or sets git's own environment (`unset
 Those settings reach whatever the agent runs in its copy, your project's tests too: a test that needs
 your git hooks or signed commits does not get them there.
 
-A secret you gave in this turn (see [Security model](../security/model.md#secrets)) never leaves on a
+A secret you gave on a card (see [Security model](../security/model.md#secrets)) never leaves on a
 branch:
 
 - If a file on a finished branch holds it, the card does not merge it or open a pull request, at any
   level, even on your click. Take the secret off the branch, or press **Discard**, which deletes the
   branch.
-- If the agent stopped first, or nobody watched the turn, a branch that holds it is deleted whole and
-  the Orchestrator is told (on a **Stop**, the chat says so too). For a branch opened again from an
-  earlier turn, the work of those turns goes with it.
+- A branch that would be left unmerged with it on (its agent stopped first, say) is deleted whole and
+  the Orchestrator is told (on a **Stop**, the chat says so too). For a branch opened again, the work it
+  held earlier goes with it.
 - **Keep this branch after merging** is refused when one of its agents' commits holds a secret
-  KOLONİ knows (this turn's or any other it checks) or cannot be read to tell, and when what the
+  KOLONİ knows (one given in this work or any other it checks) or cannot be read to tell, and when what the
   branch was made from is not known. The card says which.
 
 ### When an agent stops
@@ -450,7 +451,7 @@ also when you press **Stop** or **Stop everything** while it works; the chat say
 KOLONİ merges a finished branch by itself (at Full auto) waits for git to finish: the merge is on its
 card, and the branch's worktree goes.
 
-Told to go on (by the Orchestrator, in this turn or a later one you watch), it goes on on the same
+Told to go on (by the Orchestrator, in this answer or a later one), it goes on on the same
 branch: its earlier commits are there, and new work goes on top. Its merge is still held to where the
 branch was first made from: if the project is on another branch now, or that commit is gone from it, the
 merge waits for you, at Full auto too. Its work is still measured from your folder as the branch began.
@@ -481,7 +482,7 @@ takes and **Discard**; KOLONİ deletes none unasked.
 
 The git button in the top bar ("⑂ main · 4 changed") opens the
 [branch picker](source-control.md#branches): a field that filters, **+ New branch…**, and the local
-branches - click one to switch to it. While a turn works or files are not committed, it says why you
+branches - click one to switch to it. While an answer or an agent is at work, or files are not committed, it says why you
 can't switch.
 
 Where the work is - how each piece of work stands, in words - is in the

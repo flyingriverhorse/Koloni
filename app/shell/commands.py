@@ -5362,7 +5362,7 @@ def _named_here(command: str, root: Path, cwd: str) -> bool:
     try:
         top = root.resolve()
         here = (root / cwd).resolve()
-    except (OSError, RuntimeError):
+    except (OSError, ValueError, RuntimeError):  # (a NUL in `cwd`: no folder, nothing read)
         return False
     if not here.is_relative_to(top):
         return False
@@ -5443,7 +5443,7 @@ def _lands_here(path: Path, top: Path) -> bool:
     path."""
     try:
         real = path.resolve()
-    except (OSError, RuntimeError):  # (a loop of links: not followed, asked)
+    except (OSError, ValueError, RuntimeError):  # (a loop of links, a name too long: asked)
         return False
     if not (real == top or real.is_relative_to(top)):
         return False

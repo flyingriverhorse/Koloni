@@ -3,16 +3,16 @@
 KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
-: A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`, at most 3 times a turn).
+: A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`, at most 3 times in one answer).
   You choose it in Settings › How agents work, under More. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
-**After this turn**
-: A button of the message box while a turn runs: your message waits in the queue and starts a turn of
+**After this answer**
+: A button of the message box while an answer runs: your message waits in the queue and gets an answer of
   its own. See **Send now**.
 
 **Agent**
-: One worker in a turn: a role running on a model. The canvas draws each agent as a small box: its
+: One worker in a chat: a role running on a model. The canvas draws each agent as a small box: its
   name and model, its state, and what it did. Its tools, commands and files are in the Inspector.
 
 **Agents may use**
@@ -23,6 +23,12 @@ KOLONİ's own words, as they appear on screen.
 : A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
   without a card next time. See [Permission levels](../use/permissions.md).
 
+**Answer**
+: The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
+  their changes. It can end while agents it opened work on; a report wakes a new one. The canvas draws one
+  answer at a time, from what really happened; **Stop** ends the answer, not the agents it opened in the
+  background. See [Chat and canvas](../use/chat-and-canvas.md) and **Background agent**.
+
 **Ask for changes**
 : A button on an **Ask me** step's card in a recipe (**Go on**, **Ask for changes**, **Stop**): it asks
   what to change, then has the same step again, with your words to its agents.
@@ -30,8 +36,12 @@ KOLONİ's own words, as they appear on screen.
 
 **Background agent**
 : An agent the Orchestrator opened in the background: the Orchestrator goes on at once and reads the
-  agent's report when it comes. In a chat you write to, the answer may end before it: the agent works on,
-  and its report wakes a new answer of the Orchestrator's (or reaches the one at work). An agy Orchestrator
+  agent's report when it comes. In a chat you write to, the answer may end before it: the agent works on
+  after the answer that opened it ended, and its report wakes a new answer of the Orchestrator's (or reaches
+  the one at work). Its own **Stop** or **Stop everything** ends it - **Stop** on the answer does not -, and
+  so do the token limit for its message, **Stuck after this many minutes with no progress** and, as a last
+  resort, **A background agent runs at most (hours)** (Settings › Limits and money; 8 hours unless you
+  change it, never while a card of it waits for you). An agy Orchestrator
   waits for its agents, as every Orchestrator does for an agent that works in the project itself.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
@@ -77,8 +87,7 @@ KOLONİ's own words, as they appear on screen.
   use [Candidates](../use/candidates.md) to try a task several ways.
 
 **Coordinator**
-: A team's own lead, shown as "*Team* coordinator". It runs its team's stages and reports to the
-  Orchestrator.
+: Before 0.1.14, the page's word for a team's lead ("*Team* coordinator"). See **Lead (a team's)**.
 
 **Core**
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
@@ -87,9 +96,9 @@ KOLONİ's own words, as they appear on screen.
 : Where you see the cards the Orchestrator decided for you once a
   card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
-  **Change** takes your own words); a turn's [Not done this turn](../use/permissions.md#not-done-this-turn) - the
+  **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
-  with **Allow and go on** and **Leave**; a turn's commands that ran as with the judge off where every
+  with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
   judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
   through at Full auto; and the candidates it picked with no card on the Judge's word. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
@@ -130,11 +139,15 @@ KOLONİ's own words, as they appear on screen.
   web pages or project files into pages and a guide. Roles that know a topic use it while they work,
   and an agent's **Recall** looks in its role's. See [Sources](../knowledge.md).
 
+**Lead (a team's)**
+: A team's own lead, shown as "*Team* lead". It runs its team's stages and reports to the
+  Orchestrator. See [Teams](../agents/teams.md#leads).
+
 **Loop guard**
 : KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
   call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
   with nothing moving between. The first time, the agent is told; the second time a sub-agent is
-  stopped and its Orchestrator told, and in a turn you started, a card asks you about the
+  stopped and its Orchestrator told, and in an answer to your own message, a card asks you about the
   Orchestrator.
   See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
@@ -155,8 +168,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Notebook**
 : A job's short notebook - a To-do story's, or a task's of no story (a task's chat) -
-  given to each of its turns as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
-  notes for the whole turn and yours go in. See
+  given to every answer of the job as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
+  notes for the whole answer and yours go in. See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
@@ -195,7 +208,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Project notes**
 : Lines you keep about a project, in their box: part of
-  [Memory](../memory.md#project-notes), under the project's rules, given to the Orchestrator every turn
+  [Memory](../memory.md#project-notes), under the project's rules, given to the Orchestrator in every answer
   as notes.
 
 **Project page**
@@ -240,26 +253,26 @@ KOLONİ's own words, as they appear on screen.
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
   missing, flags duplicates, stale and blocked tasks, and checks finished tasks against what makes
   them done. (Until 0.1.14 KOLONİ also asked a model in its name for follow-up tasks after each
-  turn; see [Follow-up tasks](../automation/todo.md#follow-up-tasks).)
+  message's work; see [Follow-up tasks](../automation/todo.md#follow-up-tasks).)
 
 **Send now**
-: The message box's first button (Enter) while a turn runs: your message goes into the turn at work,
-  and the Orchestrator reads it in this turn. See [Send now and After this
-  turn](../use/talk-while-agents-work.md#send-now-and-after-this-turn).
+: The message box's first button (Enter) while an answer runs: your message goes into the answer at work,
+  and the Orchestrator reads it while it answers. See [Send now and After this
+  answer](../use/talk-while-agents-work.md#send-now-and-after-this-turn).
 
 **Skill**
 : A folder with a `SKILL.md` and its files, in the form Claude Code reads. You add skills on the
   Tools page and give them to roles.
 
 **Stop everything**
-: The button in the top bar that stops every turn in every chat and holds the work left
-  running: no report wakes an answer. While it holds, it reads **Held · Resume**. See
+: The button in the top bar that stops every answer and agent in every chat and holds what starts by
+  itself: no report wakes an answer. While it holds, it reads **Held · Resume**. See
   [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
   only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
-  given to its turns as data. A **bug** is a task about something that works wrong. See
+  given to its answers as data. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
@@ -303,15 +316,13 @@ KOLONİ's own words, as they appear on screen.
   works on **doing** - a label, which starts and holds nothing. The Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See [To-do](../automation/todo.md).
 
 **Topic**
-: The turns of a chat that go on with one piece of work. The Orchestrator is sent its own topic's
-  turns, and the chat's other topics by name only; an agent of an earlier turn is gone on with only
-  inside its topic. **New topic**, under the message box, starts one with your next message. See
+: The messages of a chat that go on with one piece of work. The Orchestrator is sent its own topic's
+  messages and answers, and the chat's other topics by name only; an agent of an earlier answer is gone
+  on with only inside its topic. **New topic**, under the message box, starts one with your next message. See
   [Topics](../memory.md#topics).
 
-**Turn**
-: Everything that happens for one message, and for those you send into it with **Send now**: the
-  Orchestrator's answer, the agents it opened, their tools, commands and changes. The canvas draws one
-  turn at a time.
+**Turn** (before 0.2.0)
+: What older versions called a message and the work it started. See **Answer**.
 
 **Where the work is**
 : Three folded sections of the [Source Control](../use/source-control.md#where-the-work-is) bar: the

@@ -2,6 +2,7 @@
 word every way is read in time on what a model may write - a command line, a test run's output, a
 reviewer's report - and still reads what it read."""
 
+import os
 import re
 import time
 
@@ -11,7 +12,10 @@ from app.checked import ledger, proof_before
 from app.checked.test_found import counts
 from app.shell import commands
 
-BUDGET_MS = 50  # (before: 443 ms for `$(date` and 25 spaces, doubling per 2; the others 0.1-2 s)
+# (Before: 443 ms for `$(date` and 25 spaces, doubling per 2; the others 0.1-2 s. Linear now: phpunit's
+# 20 KB line reads in 0.4-2.4 ms here, but a loaded CI runner went past 50 ms twice - a pause, not
+# the regex: 250 ms on CI still fails every slow pattern this file pins.)
+BUDGET_MS = 250 if os.environ.get("CI") else 50
 LONG = 20_000
 
 

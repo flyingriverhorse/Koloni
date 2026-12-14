@@ -18,6 +18,7 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
+from app.workspace import steering_wrote
 from app.workspace.browser_profile import BROWSER_OWN, browser_own
 
 MAX_READ_BYTES = 256 * 1024
@@ -1126,10 +1127,12 @@ def write_bytes(target: Path, data: bytes) -> None:
     """Write a file - never one with another name (`HARD_LINK`): OSError says so. Every
     write KOLONİ makes into a project, or into a working copy, goes through here. The
     file is opened without being emptied and its names are counted on that very handle,
-    so that a link made between a look and the write is not written through either."""
+    so that a link made between a look and the write is not written through either. A file that
+    steers agents is on record around the write (`steering_wrote`)."""
     flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0)
+    key = str(target.resolve()) if standing_names(target.parts) else None
     # A new file is 0o666 less the umask (0644), not 0o777's runnable; one there keeps its mode.
-    with os.fdopen(os.open(target, flags, 0o666), "wb") as file:
+    with steering_wrote.writing(key, data), os.fdopen(os.open(target, flags, 0o666), "wb") as file:
         if os.fstat(file.fileno()).st_nlink > 1:
             raise OSError(HARD_LINK)
         file.truncate(0)

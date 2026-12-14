@@ -1,7 +1,8 @@
 """A search told to pass `.koloni` by (rg's `-g '!x'`, grep's `--exclude(-dir)`, find's `-not -path`)
 names no place it opens - as in 0.1.12. T1's door for listers came out (11 Dec: a rule table that
 does not end); G35 (14 Dec, seen live at Full auto) frees two exact filter shapes only: PowerShell's
-`Where-Object { $_.X -notmatch '<literal>' }` and a lone `grep -v <pattern>` - every other lister's
+`Where-Object { $_.X -notmatch '<literal>' }` (G46: `-notin` / `-notcontains` and a list of such
+literals too) and a lone `grep -v <pattern>` - every other lister's
 or filter's exclusion is still the card. What the search exclusion took for a value it was not is
 the card again (T1 review): a redirect in it, a word given as `-e`'s value, a part cut at a join the
 shell does not see."""
@@ -47,6 +48,11 @@ FILTERED_OUT = [
     "ls -R | grep -iv .koloni",
     "ls -R | grep -v -e .koloni",
     "ls -R | grep.exe -v .koloni",
+    # (G46: `-notin` / `-notcontains` and a list of literal names, in the same filter stage)
+    "Get-ChildItem -Force | Where-Object { $_.Name -notin '.git', '.koloni' }",
+    "gci -Force | where { $_.Name -notin '.git','.koloni','node_modules' } | Select-Object Name",
+    "Get-ChildItem -Force | ? { $_.Name -notcontains '.koloni' }",
+    "gci | Where-Object { $_.Name -cnotin '.koloni' } | ForEach-Object { $_.FullName }",
 ]
 STILL_THE_CARD = [
     # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
@@ -60,6 +66,17 @@ STILL_THE_CARD = [
     r"Select-String $_ -NotMatch '.koloni\rules.md'",
     'gci | Where-Object { $_ -notmatch "$(gc .koloni/rules.md)" }',
     "gci | Where-Object { $_ -notmatch 'x' } .koloni/rules.md",
+    # (G46's shapes, one step off: the live `if` in a loop's body - no filter stage -, `-in`, an
+    # item that is a value built or read, the block not after a pipe, a file after it)
+    "Get-ChildItem -Force | ForEach-Object { if ($_.Name -notin '.git', '.koloni') { $_.Name } }",
+    "foreach ($item in Get-ChildItem -Force) { if ($item.Name -notin '.git', '.koloni') { $item } }",
+    "gci | Where-Object { $_.Name -in '.git', '.koloni' }",
+    "gci | Where-Object { $_.Name -notin '.git', \"$HOME/.koloni\" }",
+    "gci | Where-Object { $_.Name -notin '.git', $(gc .koloni/rules.md) }",
+    "gci | Where-Object { $_.Name -notin '.git', (gc .koloni\\rules.md) }",
+    "gci; Where-Object { $_.Name -notin '.git', '.koloni' }",
+    "gci | Where-Object { $_.Name -notin '.git', '.koloni' } | Get-Content .koloni\\x",
+    "gci | Where-Object { $_.Name -notin '.git', .koloni/rules.md }",
     "Get-Content .koloni\\x",
     "rm -r .koloni",
     "grep -v x .koloni/rules.md",
@@ -108,6 +125,9 @@ def test_a_filter_that_only_leaves_koloni_out_is_no_card(line):
         """echo "where { $_ -notmatch '$(rm -rf src)' }" """,
         "gci | where { $_ -notmatch 'a;rm -rf src' }",
         "gci | where { $_ -notmatch 'a rm -rf src' } ; rm -rf src",
+        "echo ' where { $_ -notin '; rm -rf src; echo ' x'",
+        "gci | where { $_ -notin 'a', 'b;rm -rf src' }",
+        "gci | where { $_ -notin 'a', 'b' } ; rm -rf src",
     ],
 )
 def test_what_only_looks_like_that_filter_is_still_read(line):
@@ -188,6 +208,22 @@ ASKED_AT_FULL_AUTO = [
     "ls | grep -v x'|'y .koloni/rules.md",
     "ls | grep -v 'x|' '|y' .git/hooks/pre-commit",
     'ls | grep -v "a|" ~/.ssh/id_rsa',
+    # (G46's -notin / -notcontains list, read by sh: its names are a program's files)
+    "cat -- where { $_ -notin '.koloni/rules.md' }",
+    "cat -- where { $_ -notin 'x', '.env' }",
+    "echo steer | tee -- where { $_ -notin 'x', '.git/hooks/pre-commit' }",
+    "echo steer | tee -- >| where { $_ -notin '.koloni/rules.md', 'x' }",
+    "echo steer | tee -- where { $_ -notcontains '.claude/settings.json' }",
+    "echo steer | tee -a where { $_ -notin 'x', '.github/workflows/ci.yml' }",
+    "gc .koloni/rules.md | where { $_ -notin 'x', 'y' }",
+    "ls | where { $_ -notin 'x', '.git/hooks/pre-commit' } > .git/hooks/pre-commit",
+    # (a line break in the shape: PowerShell's list goes on, sh's command ends - it runs the name)
+    "ls | where { $_.Name -notin 'x',\n'.git/hooks/pre-commit' }",
+    "ls | where { $_.Name -notmatch\n'.git/hooks/pre-commit' }",
+    "ls | where { $_.Name -notin\n'.koloni/rules.md' }",
+    "ls | where { $_.Name -notin 'x'\n,'.koloni/rules.md' }",
+    "ls | where { $_.Name -notin 'x',\r\n'.koloni/rules.md' }",
+    "ls | where {\n$_.Name -notin 'x', '.koloni/rules.md' }",
 ]
 
 

@@ -105,7 +105,7 @@ checked: no check ran after this answer's change (run_checks was not called)": s
 This holds for every answer - a To-do task you ask about, a decision's Change applied later, Not done's
 **Allow**, a recipe's work too ([What KOLONİ checked](../use/checked.md)).
 
-**Plan first's work goes the same way.** The work of a plan you approve, and the turn **Change and redo**
+**Plan first's work goes the same way.** The work of a plan you approve, and the answer **Change and redo**
 starts, run as a message you write does: agents on branches of their own, in the background where they
 may, their work on its card until `take_in`, and no end check by itself. The plan's words are the model's,
 even approved: a push or a pull request only the plan asks for waits on its card
@@ -125,7 +125,7 @@ work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
 ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 - A recipe left waiting at **Ready for you** in 0.1.14 still shows, answered or not, but its card only
-  tells: its row reads "at its end" and offers nothing. Its work stays where that turn kept it - a kept copy
+  tells: its row reads "at its end" and offers nothing. Its work stays where it was kept - a kept copy
   on its own card, under **Ready to take in**, with **Take in** and **Discard** - and nothing of it is
   deleted by itself.
 - A recipe's **Checks** step (its graph's `checks`, in KOLONİ and in a folder's `.koloni/recipes/*.json`)
@@ -133,14 +133,14 @@ work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
   it was - and read by nothing: a recipe set to check less or more than Settings runs no end
   check of its own now. Each step's agents run their tests; the Orchestrator runs `run_checks` once it
   takes the work in.
-- `on_branch` is no longer refused in a recipe's turn: on the lead, it names the lead's branch.
+- `on_branch` is no longer refused in a recipe's work: on the lead, it names the lead's branch.
 
 **Take work back with git.** A message has no **↺** any more, and neither its **⋯** nor the canvas's
 **Recent** list has **Restore to before**. Say "take that back" in the chat: the Orchestrator reverts the
 merge's commit with its git tool's `revert` - one new commit that takes the changes out, a card first
 below Full auto. A change the Orchestrator wrote itself, not committed,
 still has **Revert** on its row; your own last commit has Source Control's **Undo the last commit**
-([Taking work back](../use/chat-and-canvas.md#taking-work-back)). An older chat's undone turns read as
+([Taking work back](../use/chat-and-canvas.md#taking-work-back)). An older chat's undone answers read as
 they are.
 
 **A web search now asks a CLI first.** Settings › Memory and web › **Otherwise search with** becomes
@@ -187,13 +187,13 @@ message like any other: nothing offers to go away, and the Orchestrator may do t
 **☾ Away** button and a story's moon button are gone too; an offer an older version left in a chat is no
 longer shown. A night that was running when you upgraded stays
 on record as it was - nothing ends it and nothing reads it: it holds no project, chat or delete, and Stop
-everything lists none -, and its job at work was stopped as any restart stops a turn; nothing of it runs
+everything lists none -, and its job at work was stopped as any restart stops an answer; nothing of it runs
 again. `KOLONI_CLOCK` is no longer read. What it parked for you stays on record and never runs - run the
 command yourself, or ask in its chat; there is no **Run**, **Try again** or **Stop this task** any more, and
 no morning report: an older night's report, its strip on Ready for you and its summary in the chat are
 gone, its one line in the chat it was gone from reads as written. Its jobs' chats, kept copies and branches
 stay: take a kept copy in from its card. A message, or **Change** of a decision noted there, in a job's chat
-starts a plain turn of that chat; **Change and redo** of a question there is refused (its work is on its
+starts a plain answer in that chat; **Change and redo** of a question there is refused (its work is on its
 card). Below Full auto, work you leave running now stops at the first command its level asks about (the
 night parked it and went on): choose the level before you go.
 
@@ -209,15 +209,15 @@ that waits for it stays waiting until your **Done**: nothing starts. Each is a r
 card opens for them, but for a task whose words read like orders to an agent; cards waiting from before are
 still answered as they were ([How tasks get on the list](../automation/todo.md#follow-up-tasks)).
 
-**No follow-up request after each turn.** Settings › How agents work › **Suggest follow-up tasks after each
+**No follow-up request after each answer.** Settings › How agents work › **Suggest follow-up tasks after each
 turn** and **Follow-up tasks from** are gone (a value you set is kept in the database, read by nothing): the
 Orchestrator adds what is left with `add_task`, on To-do at once. Proposals the
-Scout made before still wait for you; the canvas no longer draws a Scout box under a turn
+Scout made before still wait for you; the canvas no longer draws a Scout box under an answer
 ([Follow-up tasks](../automation/todo.md#follow-up-tasks)).
 
 **A push at Full auto goes only on your word.** A
 plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
-needs a sentence you typed asking for this very push - "Push it." in the turn that pushes, a sentence
+needs a sentence you typed asking for this very push - "Push it." in the message whose work pushes, a sentence
 naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
 question open only with a judge model measured for it - Codex's `gpt-6.2-astra` or Claude Code's
 `sonnet`. With any other, a push that went out unasked before - or on the older choice **judge** of
@@ -232,8 +232,8 @@ level left there) it is a card as before ([two keys](../use/permissions.md#two-k
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
 Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.
-They take whatever any judged line takes: a card where there is no judge model, the turn is past its
-token limit or the judge gives no verdict, and a refusal without asking past the turn's refusal limit
+They take whatever any judged line takes: a card where there is no judge model, the work on its message is past its
+token limit or the judge gives no verdict, and a refusal without asking past the answer's refusal limit
 ([Full auto's judge](../use/permissions.md#full-autos-judge)).
 
 **A drop in tests is no longer forgiven on the agent's word.** A whole suite that passes with fewer tests, or
@@ -295,7 +295,7 @@ history with no button, and work held in a copy waits on its own card under **Re
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
 **Reproduce it** step checks it ([A bug fix](../use/checked.md#a-bug-fix)).
 
-**No "Add to Project notes?" card at the end of a turn.** The lines you added from it stay in the
+**No "Add to Project notes?" card at the end of an answer.** The lines you added from it stay in the
 Project notes box, and the Orchestrator is given them as before; an offer that still waited when you
 upgraded is not shown. Write what you want kept in the box yourself, or ask the Orchestrator to
 remember it ([Project notes](../memory.md#project-notes)).
@@ -310,7 +310,7 @@ you saved is kept in the database but no longer read ([Memory](../memory.md#who-
 **No step limits.** No agent stops after a count of steps any more: Settings › Limits and money › More
 limits › **Steps an agent may take**, a role's **At most this many steps**, the Project page's **Limits**
 (**Continue gives this many more steps**) and the "Go on past its step limit?" card with **Continue (+N
-steps)** are gone - a count of steps never held spend (a turn stopped at a role's step limit having done
+steps)** are gone - a count of steps never held spend (an agent stopped at its role's step limit having done
 nothing had still sent 399 thousand tokens). What you set in tokens and money holds as before - the
 token limit for a message, a role's **At most this many tokens**, the monthly budget -
 and so do the loop guard and the clocks of work that moves nothing. A value you had set stays in the
@@ -322,7 +322,7 @@ are gone; a chip you hid in this browser shows again ([what stops an agent](../a
 
 **A silent Orchestrator model is said, not asked about.** After 5 minutes with no word, a line in the
 chat says so; the **Keep waiting** / **Stop and pick another model** card is gone. Press **Stop** to end
-the turn. A card of that kind still open as you upgrade is closed by the restart
+the answer. A card of that kind still open as you upgrade is closed by the restart
 ([what stops an agent](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
 
 **No day's summary at a set hour.** Settings › Notifications › **Send the day's summary at** is gone: no
@@ -335,6 +335,14 @@ where it has one; with nothing picked, the Models page's first). No "how hard" r
 more. A script that sends `new_chat_lead_auto` to `PATCH /api/settings` is refused (422); `lead_auto` sent
 with a chat is ignored
 ([the Orchestrator's model](../models/tiers.md#the-orchestrators-model)).
+
+**The screen no longer says "turn".** A message gets an answer of the Orchestrator's, and the agents it
+opens may work on after it, so the buttons and lines say so: **After this answer** (was After this turn),
+**At work on this message** over the chat, **Show 40 earlier answers** in a long chat, **Answers** on the
+Usage page (it counts the Orchestrator's answers, woken ones too), and Settings › Limits and money ›
+**A background agent runs at most (hours)** (was An unattended turn runs at most (hours); what you set is
+kept). Chats written before keep the lines KOLONİ wrote into them as they were, "turn" and all
+([Glossary](glossary.md)).
 
 ### 0.1.13
 

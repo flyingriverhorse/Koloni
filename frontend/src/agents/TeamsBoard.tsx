@@ -5,7 +5,7 @@ import { cannotOf, draggedRole, FROM_LIBRARY, kindColour, kindName, lastLine, ru
 import { Avatar } from './RoleLibrary'
 import type { PanelTab, RoleChange } from './RolePanel'
 import { AddRole } from './roleParts'
-import { ORCHESTRATOR } from './agentStatus'
+import { ORCHESTRATOR, titleOf } from './agentStatus'
 import { teamColours } from './teamRun'
 
 export interface TeamChange {
@@ -225,7 +225,9 @@ function TeamRow({
         >
           {lead.name}
         </button>
-        <span className="muted">— shown as {team.name} coordinator</span>
+        {titleOf(lead.name, [team]) !== lead.name && (
+          <span className="muted">— shown as {titleOf(lead.name, [team])}</span>
+        )}
         <span className="muted">
           {team.lead_on
             ? ruleText(lead, providers)

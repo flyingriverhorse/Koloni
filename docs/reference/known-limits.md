@@ -53,8 +53,8 @@ messages.
 - Why Codex as a session gave up on a `read_page` 300 s into its card is not measured: KOLONİ gives its
   MCP calls a day (`tool_timeout_sec`) and has no 300 s limit of its own there; that Codex sent MCP's
   cancel at 300 s is read from what KOLONİ saw, not measured. The card stays and your answer reaches the
-  agent later; the agent's CLI turn may have ended meanwhile. A web read still at work as Codex ends its
-  turn is now let go of with the turn (as a file read is), where the turn used to wait for it.
+  agent later; the agent's CLI may have finished its answer meanwhile. A web read still at work as Codex ends its
+  answer is now let go of with it (as a file read is), where the answer used to wait for it.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
@@ -135,19 +135,19 @@ messages.
   and nothing was written there; `create` and `edit` outside the worktree were tried only with a
   stand-in for the CLI.
 - With Codex run **Native**, a command of Codex's own still at work a minute past the **Longest command**
-  you set is ended as failed, and so is Codex's turn - with none set (the default since 0.1.11), never for
-  that: one that hangs holds the turn until you press **Stop**. One you allowed that Codex never says it
+  you set is ended as failed, and so is Codex's answer - with none set (the default since 0.1.11), never for
+  that: one that hangs holds the answer until you press **Stop**. One you allowed that Codex never says it
   started is ended as "never started" after 11 minutes. The **Longest command** does not end a command of
-  Claude Code's, Copilot's or agy's own: where one hangs, press **Stop** on the turn.
+  Claude Code's, Copilot's or agy's own: where one hangs, press **Stop**.
 - Codex opens no sub-agents of its own: KOLONİ switches its `multi_agent` feature off and sets
   `agents.enabled=false`. Codex 0.172.0 still opened one with the first alone; with both it had no such
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
 - Codex run **Native** with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous turn. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
+  previous answer. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
   tried with a real Codex. On Codex 0.164 a new, empty KOLONİ folder also answered **read-only** when
-  asked for its workspace-write sandbox (a turn is then refused before Codex acts), so a role that writes
+  asked for its workspace-write sandbox (a request is then refused before Codex acts), so a role that writes
   or runs commands might not run on such a provider until this is measured on a newer Codex. Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
@@ -161,43 +161,43 @@ messages.
   are asked as the Orchestrator's are. Copilot does not run its commands where KOLONİ puts the
   Orchestrator's, in the project folder: where they run is taken as not known, so its git reads ask
   below **Full auto** and its git lines go to the judge at **Full auto** (and more of its commands may ask). The role runs on the
-  Orchestrator's model (a model of the role's own is not given), a turn that goes on in its kept
+  Orchestrator's model (a model of the role's own is not given), an answer that goes on in its kept
   session is given the roles anew (not measured that Copilot takes them so), and a Copilot on its
   older protocol is offered no role, with nothing said of it. A role that may list folders but not
   read files is not run inside Copilot (its one tool for both reads files too); one that does not
-  run commands may not delete a file. Its tokens are counted in the turn - the larger of Copilot's
-  own count for the turn and its model calls' sum, since whether the first holds the role's is not
+  run commands may not delete a file. Its tokens are counted in the answer - the larger of Copilot's
+  own count for the answer and its model calls' sum, since whether the first holds the role's is not
   measured - but its AI credits only as Copilot's session count says them.
 - An agy model whose name ends in its level takes no other level. Only a name ending in `-low` was seen
   to refuse one; the other endings are read the same way, not measured.
-- A word sent while a CLI works (**Send now**, an agent's Tell box) goes into its running turn on
+- A word sent while a CLI works (**Send now**, an agent's Tell box) goes into its current answer on
   Claude Code (a second user line; 2.1.332), Codex (`turn/steer`; 0.172) and GitHub Copilot CLI run
   **Native** (`session.send` with mode "immediate"; 1.0.114) - each measured on 27 Nov 2026. agy
-  takes it only after its turn (1.5.18): an agy agent's box sends your word to the Orchestrator, and
-  an agy Orchestrator reads it in one more run of the same turn. A CLI run as a session reads it at
+  takes it only after its run (1.5.18): an agy agent's box sends your word to the Orchestrator, and
+  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session reads it at
   its next run too. Where a CLI Orchestrator waits for its agents (an agent that works in
   the project itself) it reads their reports once all are back; in a chat whose agents
   outlive its answer each report wakes a new run of its CLI - not agy's: a woken agy run is not measured
   (reading only, it has no hook), so an agy Orchestrator waits for its agents.
-- What came of a word written into a CLI's turn - taken, not sent, unknown - is read from the CLI's
-  own signs, measured on 27 Nov 2026 with short turns and tested with stand-ins only, not yet in a
-  long live turn: Claude Code's echo of the line before its result (`--replay-user-messages`; the
-  echo names no id of KOLONİ's, so two words alike in one turn are matched oldest first), Codex's
+- What came of a word written into a CLI at work - taken, not sent, unknown - is read from the CLI's
+  own signs, measured on 27 Nov 2026 with short answers and tested with stand-ins only, not yet in a
+  long live one: Claude Code's echo of the line before its result (`--replay-user-messages`; the
+  echo names no id of KOLONİ's, so two words alike in one answer are matched oldest first), Codex's
   answer to `turn/steer`, Copilot's `user.message` naming the id its send was answered with, before
   its idle. Only Codex's "no active turn to steer" (-32600) is read as not sent; any other no of a
   CLI's is unknown. An unknown word of Send now, Tell or an agent's message is never sent again: one
-  Claude Code takes in one more turn after its result is still said unknown (that turn is read to
+  Claude Code takes in one more answer after its result is still said unknown (that answer is read to
   its end), and one Copilot would take after its idle is not read (its run has ended); a Change of
   a decision or an answer is given again from the agent's next step. Claude Code is asked for its
   echo only from 2.1.332 on, the version it was measured on (`--version`, asked at each run), and
-  not for a prompt over 8 MB (pictures): a word steered into such a turn is unknown.
+  not for a prompt over 8 MB (pictures): a word steered into such an answer is unknown.
 - `message_agent`'s **leave** and **now** are the API Orchestrator's alone (as `spawn_agent`'s
   background); others send a reply. Whether an agent at work read a message left for it, or its work
   ended first, is looked at every half second and kept in memory only: KOLONİ restarted meanwhile,
   the message stays on the agent's record unread and nobody takes it up. A Claude Code, Codex or
   Copilot agent at work is handed a message left for it (**leave**) with its next KOLONİ tool result,
-  else in a turn of its own once its run ends; agy is out of reach while it works, as before, and
-  takes a message up only once it has finished. Where the Orchestrator's turn ends before a message
+  else in a run of its own once its run ends; agy is out of reach while it works, as before, and
+  takes a message up only once it has finished. Where the Orchestrator's answer ends before a message
   is taken up, it is told on its own record - which no step reads any more.
 - Talking while agents work: the Orchestrator's steps that answer your word are refused KOLONİ's
   Write files, Edit files, Diagram pictures, Run commands, a skill's script, Web requests and any MCP
@@ -205,7 +205,7 @@ messages.
   Orchestrator waits for no room among the
   agents at work: it is counted at work in the project and on its provider (who comes next waits for
   it), but a provider let work at one at once gets one more request beside its agents' then, and the
-  turn may have one more at work than the chat's setting until its next wait. Whether you look at a
+  answer may have one more at work than the chat's setting until its next wait. Whether you look at a
   chat is what its page says (its view on screen, its tab seen, its window focused): a page that has
   not said yet - one of an older build - counts as looking, and no desktop notice comes then.
 - The line over the chat says the Orchestrator's step from the plan it shows (`update_plan`, or a
@@ -311,7 +311,7 @@ messages.
 - At Full auto, the harm check sees honest commands only; a command written to hide what it does is not
   seen. See [Security model](../security/model.md).
 - A command that writes into `.idea/` without naming it is not seen: KOLONİ puts back files that steer
-  later turns after a command, but does not look into `.idea/`, which a JetBrains IDE rewrites itself.
+  later work after a command, but does not look into `.idea/`, which a JetBrains IDE rewrites itself.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.
@@ -358,7 +358,7 @@ messages.
     - Where every judge's provider refuses it for want of room (since 0.1.13) - a quota or a rate limit -
       the commands only the judge would look at run as with its switch off -
       unlooked-at - until one has room again, you there or not. An agent can bring that about by using
-      up that room, by working or on purpose. The turn lists them once (one line in the chat, one row
+      up that room, by working or on purpose. The answer lists them once (one line in the chat, one row
       under Decided for you); a Judge model on a provider your agents do not use keeps the judge
       looking.
     - What a kept program imports in turn is not looked at - not even a file in its folder that shadows
@@ -379,12 +379,12 @@ messages.
       with no judge, and the judge is not shown its text.
     - KOLONİ's own test line that is not yours (named by the Orchestrator) is judged
       by its line alone, as an agent's: a test run executes the project's test code, which an agent
-      may have written this turn, and an ordinary line (`python -m pytest -q`) runs it with no judge.
+      may have written, and an ordinary line (`python -m pytest -q`) runs it with no judge.
       A test command the Orchestrator named is what it read in the project: it may be wrong, or
       narrower than the project's tests - its count is held to the last green run, not to what the
       project holds.
-    - Three refusals in a row ask you; any command of the turn that starts ends a row - an agent
-      that runs something harmless between refusals is asked only at 20 refusals in the turn.
+    - Three refusals in a row ask you; any command of the answer that starts ends a row - an agent
+      that runs something harmless between refusals is asked only at 20 refusals in the answer.
     - Since 0.1.10 it decides a delete in the project, git work thrown away and a stop by name,
       written as a plain line, in place of the list's card (in a chat you watch at Full auto, its
       switch on): a "fine" there deletes
@@ -410,19 +410,19 @@ messages.
       and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as
       the push would - a network request each time, and origin's own time limit. A
       push that changes git's settings (`git push -u`, a branch made to track one) makes the next push
-      of that turn a card; so does a turn begun below Full auto, a push of more than 50 commits, an
+      of that answer a card; so does an answer begun below Full auto, a push of more than 50 commits, an
       origin that holds none of the branch, `main`, `master` or its default branch. A push on your
-      word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each Full auto turn in a repository begins with a few more git
+      word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local
       git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
       asked about.
-- The words of a turn you stopped, that failed or that a restart cut off are shown to the judge as
-  any of yours - a "don't" there holds back -, but since 0.1.11 no push rests on them alone.
-  Full auto's judge reads a stopped
-  turn's words like any other: its answer quotes none of yours, so KOLONİ cannot tell whether it
-  rested on them, and a "fine" may. A turn ends "failed" without your doing too (a provider's error,
-  a budget reached): its words are no leave all the same - say them again. [More](../use/permissions.md#a-turn-you-stopped).
+- The words of a message whose answer you stopped, that failed or that a restart cut off are shown to
+  the judge as any of yours - a "don't" there holds back -, but since 0.1.11 no push rests on them alone.
+  Full auto's judge reads such a message's words like any other: its answer quotes none of yours, so
+  KOLONİ cannot tell whether it rested on them, and a "fine" may. An answer ends "failed" without your
+  doing too (a provider's error, a budget reached): its message's words are no leave all the same - say
+  them again. [More](../use/permissions.md#a-turn-you-stopped).
 - What you write while a judge reads is gathered again once it answers (since 0.1.11), but not while
   KOLONİ then acts on it: a word sent between that second look and the command's start is read by
   the next judge asked, not by this one.
@@ -455,7 +455,8 @@ so most that ask for some stop there -, and KOLONİ does not stop one that waits
 opened, or the network), or never ends, for being slow or silent - a command at work counts as work going on:
 
 - **In a chat you watch**, it runs until you stop it: press **Stop** on the command's row - the command ends and
-  its agent goes on - or **Stop** on the turn, which ends the whole turn. No card asks whether the model is
+  its agent goes on - or **Stop** on the answer, which ends the answer (an agent working on after it has
+  its own **Stop**). No card asks whether the model is
   slow while a command of the Orchestrator's runs, and a sub-agent whose command runs is not taken for idle.
 - **An agent that works on after its answer**: **Stuck after this many minutes with no progress** does not
   stop it while a command runs; **A background agent runs at most (hours)** (8 by default, in Settings › Limits
@@ -465,7 +466,7 @@ opened, or the network), or never ends, for being slow or silent - a command at 
 - **KOLONİ's own test run for `run_checks`** runs until it ends, you press **Stop this check**, or **Stop
   everything**. Meanwhile it holds one of **KOLONİ's test runs at once** (Settings › When the work is done ›
   More, 1 by default): another waits for the machine until it is free.
-- **Codex run Native**: one of its own commands that hangs holds its turn (above).
+- **Codex run Native**: one of its own commands that hangs holds its answer (above).
 - With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
   long command.
 
@@ -474,7 +475,7 @@ and watch it: there KOLONİ tells it when the command prints nothing for the min
 it can stop the command. A command it runs in the foreground, a sub-agent's and a CLI Orchestrator's are not
 watched that way, nor a background command that asked for no such note. Where a hang would
 cost you, set a Longest command - it ends a command KOLONİ runs and a native Codex command of its own, not one of
-a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
+a native Claude Code's, Copilot's or agy's own (press **Stop**).
 
 ## Leaving work running { #work-while-youre-away }
 
@@ -524,7 +525,7 @@ running each case, in `tests/test_unattended_rules.py`:
   of the servers on its Tools page are named so): which Claude Code keeps is not measured.
 - **A disposable delete** (`rm -rf build`): in an agent's own worktree a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
-- **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
+- **The time limits** (Settings › Limits and money: the stuck minutes, a background agent's hours) reach only an agent
   that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
   neither clock - as any answer you are there for; a CLI agent that is waited for is bounded by its
   tokens and its provider alone. An agent a limit stops keeps its work on a card, and its report says

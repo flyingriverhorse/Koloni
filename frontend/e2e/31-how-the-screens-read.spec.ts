@@ -122,12 +122,12 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await say(page, 'review the greeting', 'The reviewer found no problems.')
   await settled(page)
   await snap('7-status-canvas')
-  await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+  await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('Escape')
   await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
   // 3 again: the note under a provider's list of models.
   await rail(page, 'Models').click()
@@ -357,13 +357,13 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
         ),
       ).size,
     ).toBe(1)
-    await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+    await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await openTurns(page)
     await expect(list.locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 20_000 })
     await page.keyboard.press('Escape')
     await chat.getByRole('button', { name: 'Reject' }).click()
-    await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
     // 5. A role's row in the library (slice 63b): its name, then how many teams it is in beside it - none of it cut; its
     // tier rule on its panel (slice 81b).
@@ -512,7 +512,7 @@ for (const theme of ['light', 'dark'] as const)
       await check(await openTurns(page), 8)
       await page.keyboard.press('Escape')
       await check(chat.locator('.msg-list'), 5)
-      await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+      await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({
         timeout: 20_000,
@@ -526,7 +526,7 @@ for (const theme of ['light', 'dark'] as const)
       await check(chat, 4)
       await chat.getByRole('button', { name: /^Chat/ }).click()
       await chat.getByRole('button', { name: 'Reject' }).click()
-      await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+      await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
       // (Workspace opened by itself on the change that waited; closed now)
       const view = page.getByRole('region', { name: 'Workspace' })
       await view.getByRole('button', { name: 'Close workspace' }).click()

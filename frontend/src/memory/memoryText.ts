@@ -18,6 +18,15 @@ export function sourceOf(record: Pick<MemoryRecord, 'source_state'>): string {
   return SOURCE_SAYS[record.source_state]
 }
 
+/** Two stored `checked_how` texts (app/memory READ_HERE, CHANGED_HERE: compared in code, so kept) in the page's words;
+ *  any other is shown as it is. */
+const CHECKED_SAYS: Record<string, string> = {
+  'read by the agent in the turn it was noted': 'read by the agent in the answer it was noted in',
+  'changed by an agent in the turn it was noted': 'changed by an agent in the answer it was noted in',
+}
+
+export const checkedHow = (stored: string) => CHECKED_SAYS[stored] ?? stored
+
 /** The file lines a record rests on, as `file:start-end`; null when no file is behind it. */
 export function whereOf(record: Pick<MemoryRecord, 'source'>): string | null {
   const source = record.source

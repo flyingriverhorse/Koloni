@@ -35,7 +35,7 @@ Each row says who decided, in words and in a colour of its own:
 | Who | What it decided |
 |---|---|
 | **Orchestrator** | It answered a question or one of KOLONİ's cards for you; it opened a sub-agent, or did not ([Answering for you](../automation/answering-for-you.md)); an earlier version's row also says it added a task the Scout proposed to To-do, or turned it down; since 0.1.14 it added a task to To-do, changed one or marked one done ("Added to To-do", "Changed title, priority", "Marked done" with its evidence as the reason - "(by Hive keeper)" where a sub-agent did it), with **The task** and no **OK** or Change: the task's own **Delete**, **Edit**, status and **Reopen** on [To-do](../automation/todo.md#follow-up-tasks) are the way back; or it noted a decision it took itself, "Decided: …" (`note_decision`, [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work)). |
-| **KOLONİ's judge** | At Full auto it found a command risky, refused it, and the agent went on (**Refuse and go on**, a new KOLONİ's default since 0.1.13; with **Ask me** a risky command waits on its card). Since 0.1.13 what it refused in a turn, and the reads outside that were not read, are one row of the turn, "Not done this turn: N", with **Allow and go on** and **Leave** on each line and for all ([Not done this turn](permissions.md#not-done-this-turn)). Where every judge model's provider refused the judge for want of room, the commands it would have looked at run as with its switch off: such a turn shows one row, "Judge could not be asked 14:02-14:09 (Codex: no room): 3 commands ran as with Full auto's judge off.", with **The 3 commands** to unfold and one **OK** for them all ([Full auto's judge](permissions.md#full-autos-judge)). A risky command it asked you about on the command's card is not listed: you decide that one, so it waits for you or you have decided it. Since 0.1.12, at Full auto, it let an agent read a file, or list or search a folder, outside the project with no card - in your own programs' data a file read or a folder listed ([A read outside the project](permissions.md#a-read-outside-the-project)): "Let Orchestrator read a file outside the project without asking", the path, and its reason. And a recipe step's candidate went on with no card because the built-in [Judge](candidates.md#the-judge) scored it highest (at every level, where no measured fact decided): KOLONİ's own sentence ("KOLONİ's pick: Coder 2, because the Judge scored its work higher (…)"), the Judge's words on its work as the reason, "can't be undone: the pick was made", and **The agent** opens its chat. |
+| **KOLONİ's judge** | At Full auto it found a command risky, refused it, and the agent went on (**Refuse and go on**, a new KOLONİ's default since 0.1.13; with **Ask me** a risky command waits on its card). Since 0.1.13 what it refused in an answer, and the reads outside that were not read, are one row of that answer, "Not done: N", with **Allow and go on** and **Leave** on each line and for all ([Not done](permissions.md#not-done-this-turn)). Where every judge model's provider refused the judge for want of room, the commands it would have looked at run as with its switch off: such an answer shows one row, "Judge could not be asked 14:02-14:09 (Codex: no room): 3 commands ran as with Full auto's judge off.", with **The 3 commands** to unfold and one **OK** for them all ([Full auto's judge](permissions.md#full-autos-judge)). A risky command it asked you about on the command's card is not listed: you decide that one, so it waits for you or you have decided it. Since 0.1.12, at Full auto, it let an agent read a file, or list or search a folder, outside the project with no card - in your own programs' data a file read or a folder listed ([A read outside the project](permissions.md#a-read-outside-the-project)): "Let Orchestrator read a file outside the project without asking", the path, and its reason. And a recipe step's candidate went on with no card because the built-in [Judge](candidates.md#the-judge) scored it highest (at every level, where no measured fact decided): KOLONİ's own sentence ("KOLONİ's pick: Coder 2, because the Judge scored its work higher (…)"), the Judge's words on its work as the reason, "can't be undone: the pick was made", and **The agent** opens its chat. |
 | **Your words** | A push that went with no card on [two keys](permissions.md#two-keys-for-a-push) - open where your judge model is one of the two measured for it, Codex's `gpt-6.2-astra` or Claude Code's `sonnet` - is a row: "Pushed feature/x to origin - on your word: 'Push it.'" ("(force)" or "(standing)" where it was), with no **OK** and nothing to undo; one whose command then failed is a row as well, saying so. |
 
 When the judge finds a command fine, it just runs. Those are not listed one by one: the list counts
@@ -79,15 +79,15 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   since you opened the list, it is refused ("it changed since you looked") and the list is read again.
   Only answers shown here as they are written are offered; one with masked words in it is not.
 - **Change and redo → …**, once the agent that asked has finished: your answer goes on record in place
-  of the Orchestrator's, and a new turn of its chat starts on KOLONİ's message - "KOLONİ: the user
+  of the Orchestrator's, and a new answer starts in its chat on KOLONİ's message - "KOLONİ: the user
   changed your answer to "Which database?": "Postgres" (was "SQLite"). Go on with the task." - the
   question and both answers in quotes, masked as the list shows them; never as your own message. The
-  button says what it costs: "starts a new turn" (KOLONİ has no estimate of what a turn will cost, so
+  button says what it costs: "starts a new answer" (KOLONİ has no estimate of what an answer will cost, so
   it names no figure). Its work is the copy
   the agent that asked worked in, in the answer the card was answered in (its own, or the one of the
   agent it worked for - also where it had none of its own, a Reviewer that only read, say): never another
   sub-agent's copy of that answer, nor the Orchestrator's where the agent had a copy of its own,
-  another topic's of the same chat, a message of yours, nor another answer of KOLONİ's (a To-do
+  another topic's of the same chat, a message of yours, nor another answer KOLONİ started (a To-do
   story's next task, an approved plan's work, a rerun, a comparison's side); and "its work was taken
   in" or "discarded" below speak of that work alone. That work stays on its own card: since 0.2.0 the
   new answer does not go on in it. The new answer is a plain answer of that chat: your click started it,
@@ -95,14 +95,14 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   `take_in`, as in a chat you write to ([Sub-agents](permissions.md#sub-agents)). In the chat of a ☾ Away job from before 0.1.14 it is refused, and
   the row says why: "this was a ☾ Away job of an earlier version: its work is on its card or branch -
   take it in there or ask in a new message". A chat you archived comes back. It is done only from
-  KOLONİ's own page, once for a decision, not while a turn of its chat is at work, nor over the month's
+  KOLONİ's own page, once for a decision, not while an answer in its chat is at work, nor over the month's
   budget.
 - **Change**, on a decision the Orchestrator noted itself: a box for what you decide instead, in your
-  own words, and **Send**. While the turn it was noted in is at work, your words go into it as your
+  own words, and **Send**. While the answer it was noted in is at work, your words go into it as your
   own message, as **Send now** does - "I change your decision …: use Postgres", with KOLONİ's id of the
-  decision, never the Orchestrator's words in a message of yours. Once that turn is over, a turn of
-  KOLONİ's in its chat tells the Orchestrator: "KOLONİ: the user changed your decision "Use SQLite"
-  (decision …): "use Postgres". …" - waiting behind a turn at work. Only from KOLONİ's own page, not
+  decision, never the Orchestrator's words in a message of yours. Once that answer is over, a new
+  answer KOLONİ starts in its chat tells the Orchestrator: "KOLONİ: the user changed your decision "Use SQLite"
+  (decision …): "use Postgres". …" - waiting behind an answer at work. Only from KOLONİ's own page, not
   over the month's budget. The row is seen once you change it.
 - Where nothing can be changed, the row says why: "can't be undone: it ran", "its work was taken in",
   "its work was discarded", "its work waits for your Take in in its chat", "the next step ran".

@@ -239,7 +239,8 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   await expect(work).toContainText('1 agent')
   expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   // A turn in which something waits: its row says so.
-  await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+  // (0.2.0: AGENTS.md steers agents, so its change waits at Auto-edit files.)
+  await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const list = page.getByRole('complementary', { name: 'Recent' })
   await openTurns(page)
@@ -272,7 +273,7 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   await openTurns(page)
   await list.locator('.turn-row').filter({ hasText: 'edit the greeting' }).click()
   await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left hello.py unchanged.')).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({
     timeout: 15_000,
   })
 })

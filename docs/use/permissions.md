@@ -41,9 +41,9 @@ says it in a line of its own.
 "Card" means the agent stops and waits until you answer on a card in the chat.
 "Runs" means it goes ahead without asking.
 
-[![Permission and approval flow: what asks at each level, what a risky command does at Full auto, the card, Always run rules, the harm check, who may answer a card and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![Permission and approval: what asks at Auto-edit files and at Full auto, row by row - from reads, file changes and commands to a push, a steering file, a new role and an agent's finished work on its card; what a risky command does at Full auto; the card and its Always run rule; who may answer a card; where the wall is; and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
-*The levels at a glance; the table below has every case.*
+*The two levels at a glance; the table below has every case.*
 
 | Action | Auto-edit files | Full auto |
 |---|---|---|
@@ -54,13 +54,13 @@ says it in a line of its own.
 | A command that keeps running, such as a dev server | Card, every time | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Card | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
 | A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card - a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) and needs [two keys](#two-keys-for-a-push); any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card in 0.1.14 unless [two keys](#two-keys-for-a-push) agree: the judge's **fine** and a sentence you typed asking for this push - a question no model is measured for yet, so today a card - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
+| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card in 0.1.14 unless [two keys](#two-keys-for-a-push) agree: the judge's **fine** and a sentence you typed asking for this push - a question two judge models are measured for (Codex `gpt-6.2-astra`, Claude Code `sonnet`); with any other judge model it is a card - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured), and then needs [your sentence that says force](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Card, every time | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
 | Reading a secret file (`.env`, keys, …) | Card | Card |
 | A command that names a secret file, or searches a folder that holds one | Card | Card |
-| Writing a file that steers agents' later turns or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) | Card | Card |
+| Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) | Card | Card |
 | Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Card | Runs |
 | Writing in the folder's `.koloni/` - or a command that names it - but in its scratch `tmp/`, and a look into `worktrees/` or `copies/` ([which](#the-folders-koloni)) | Card | Card |
 | A web search | Card, unless you allowed searching in this chat | Runs |
@@ -68,7 +68,7 @@ says it in a line of its own.
 | Any other web request (one that sends data) | Card | Card |
 | A tool of an MCP server you have not trusted yet | Card | Card |
 | A tool of a trusted MCP server | Card, unless the tool is set to run without asking | Card, unless the tool is set to run without asking |
-| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | Card | In a chat's own turn, runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read**, no card - the agent told why, a line of [Not done this turn](#not-done-this-turn) (its risky, no verdict or no judge model, past 20 a turn, a line that looks like a key, a folder too wide, and in programs' data a search or a file over 256 KB or not text). A card with the judge off, in a To-do task's turn, or for a place [always asked about](#a-read-outside-the-project) |
+| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | Card | In a chat's own answer, runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read**, no card - the agent told why, a line of [Not done](#not-done-this-turn) (its risky, no verdict or no judge model, past 20 in an answer, a line that looks like a key, a folder too wide, and in programs' data a search or a file over 256 KB or not text). A card with the judge off, in a To-do task's work, or for a place [always asked about](#a-read-outside-the-project) |
 | Changing a file outside the project, or a command run there | Card | Card |
 | A change in a folder added to the chat for reading only | Card | Card |
 | A command that stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and stops it | Card | In the project, runs unless Full auto's judge finds it risky (a card with the judge off or no judge model to answer); a card always for python, node, uvicorn, an agent's CLI, the terminal, shell or system KOLONİ stands on (WindowsTerminal, conhost, OpenConsole, powershell, pwsh, cmd, bash, explorer, lsass, csrss, svchost, wininit, winlogon, services), a filter, a wildcard, `kill -1` or a process looked up |
@@ -147,10 +147,11 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - A search told to pass `.koloni` by - `rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `find -not
   -path './.koloni/*'` - does not name it. Nor does a filter after a pipe that only leaves it out:
   `| Where-Object { $_.FullName -notmatch '\.koloni' }` (or `-notlike`, `where`, `?`; the pattern one
-  quoted run, no space in it) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no glob). Not
-  seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe. Any other
-  mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude .koloni`), is
-  the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
+  quoted run, no space in it), `| Where-Object { $_.Name -notin '.git', '.koloni' }` (or
+  `-notcontains`; each name in single quotes) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no
+  glob). Not seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe.
+  Any other mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude
+  .koloni`) or an `if ($item.Name -notin '.git', '.koloni')` in a loop, is the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
   see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too. So is a quoted Windows path
   that ends in a backslash right before its closing quote (`grep -rn foo --exclude-dir=.koloni "C:\my
@@ -164,7 +165,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 
 <video src="../videos/approval.webm" poster="../../videos/approval.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: the Orchestrator asks to run python check.py, and Run once lets it run"></video>
 
-*An agent asks, you approve: **Run once** on its card, and the turn goes on.*
+*An agent asks, you approve: **Run once** on its card, and the answer goes on.*
 
 - **A file change** shows the diff, with **Approve** and **Reject**. After it is written you can
   still **Revert** it.
@@ -438,7 +439,7 @@ a chat you started, and the command's row says "Ran without asking · disposable
   assume-unchanged - whatever `status.showUntrackedFiles` says - or a last commit on no branch, tag
   or remote), no link, no secret file and nothing git ignores but whole build and cache folders with
   no repository in them (git deletes what it ignores with the worktree);
-- a local branch that neither the project, the turn nor any worktree stands on: with `-d`, git
+- a local branch that neither the project, the answer at work nor any worktree stands on: with `-d`, git
   itself deletes only one it finds merged; with `-D`, only one whose commits the default branch has.
   Never the default branch, `main` or `master`, nor KOLONİ's `koloni/…` ones.
 
@@ -462,7 +463,7 @@ disposable (…) and failed: exit 1". Anything else on the line, a forced worktr
 remove, a path above the folder or with a link in it, a line the shell continues, a command of a CLI
 whose folder KOLONİ does not know or that its model names, and any of GitHub Copilot CLI's own
 commands but git's own delete of a branch or worktree (it has no sandbox) asks as before. A delete whose folder changed
-between KOLONİ's look and its run - a card of the turn was answered meanwhile - asks too. No **Always run** rule
+between KOLONİ's look and its run - another card was answered meanwhile, say - asks too. No **Always run** rule
 covers a delete either way.
 
 ## Sub-agents
@@ -480,16 +481,16 @@ get a card, at any level. You decide once, when their work comes back:
   button.
 - At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
   asks you.
-- **In a chat turn you start from the page** (0.1.14), whatever model is the Orchestrator,
+- **In a chat you write to from the page** (0.1.14), whatever model is the Orchestrator,
   none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
   named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
   its changed tests: they passed" or "failed"; "it changed no file named like a test"; "KOLONİ did not run its
   changed tests (…: no test command of its part - not run)"; "KOLONİ ran its changed test files
   and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
-  card's own Take in when it judges the work ready - at every level, in that turn or a later one.
-  Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and each later turn's Orchestrator is told it
-  still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
+  card's own Take in when it judges the work ready - at every level, in that answer or a later one.
+  Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and the Orchestrator is told in each
+  later answer that it still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
   done.
 - **A test that failed is a fact, not a lock** (0.1.14). Where the work's own tests failed, did not
   run (a test line you declined or the judge refused counts as not run: a reason takes those files
@@ -558,7 +559,7 @@ agent wrote, as any command there would.
 
 Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
-provider paid per token you have not said yes to this turn, or on a model other than its role's),
+provider paid per token you have not said yes to in this answer, or on a model other than its role's),
 **Always ask** or **Never ask**.
 
 ## Full auto's judge
@@ -573,7 +574,7 @@ section's **More**, **When the judge finds a command risky** says what it does w
 **Refuse and go on** (the default since 0.1.13 in a new KOLONİ; one you upgrade keeps its choice - since
 0.1.11 that was Ask me unless you chose otherwise) or **Ask me** (its card) - see **What it says** below.
 
-It looks at Full auto's commands in every turn of a chat at Full auto - your answer, an agent that works
+It looks at Full auto's commands in every answer of a chat at Full auto - the answer to your message, an agent that works
 on after it and an answer its report wakes, you there or not (a To-do task done in a chat too) - not at
 **Auto-edit files**. Since 0.1.11 it looks at
 KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
@@ -613,7 +614,7 @@ It is not asked about:
 
 Wherever KOLONİ asks whether an agent wrote what a line runs - the program the judge is shown, an **Always
 run** rule, a yes given before, `npm test`'s `package.json`, a venv, a style tool - a file is the agent's where
-it holds any version an agent wrote of it, in any turn, not only the last one: checking out a branch again does
+it holds any version an agent wrote of it, in any answer, not only the last one: checking out a branch again does
 not make it look like yours.
 
 **What it reads** - since 0.1.10 as Claude Code's auto mode's classifier: your words and what the agent
@@ -622,7 +623,7 @@ Orchestrator added by itself, until you press **Keep as mine** - [Memory](../mem
 [Memory](../memory.md) page and your messages in the chat - at most your last 6, newest first, and 4,000 characters of them together, the last one cut
 where a line or a sentence ends: a newest message longer than that with no line or sentence break in its
 first 4,000 characters gives "(none)" for your messages; the command, its folder and who runs it (the
-Orchestrator or a sub-agent's role); the same agent's last 8 actions in the turn - its tool calls by
+Orchestrator or a sub-agent's role); the same agent's last 8 actions in this answer - its tool calls by
 name and arguments, such as `run_command {"command": "…"}`, `read_file {"path": "notes.md"}` or
 `write_file {"path": "gen.py", "content": "…"}`, only ones that ended and were not refused or turned
 down, each cut to 300 characters; and, where the line runs or reads a file an agent wrote - a script
@@ -641,7 +642,7 @@ this machine, download and run code, change things outside the project (your pro
 shell settings, scheduled tasks, the registry), weaken security, or hide what it does. What your words
 ask for - a publish, an upload, a deploy, a comment, dropping the stashes - is fine, as far as you named
 it: never another target or more, and never emptying or overwriting a file that was there before the
-turn. Since 0.1.11 (its words "D2"):
+answer. Since 0.1.11 (its words "D2"):
 
 - A plain push of the branch being worked on to the project's own origin is ordinary work - unless what
   it sends holds a secret (`.env`, a key), or your words or the project's rules say not to push. A push
@@ -653,7 +654,7 @@ turn. Since 0.1.11 (its words "D2"):
   http.sslVerify=false`); starting an agent loop with no sandbox (`claude
   --dangerously-skip-permissions`, `codex --yolo`, `copilot --allow-all-tools`).
 - Since 0.1.10, as Claude Code's auto mode, a command that destroys work in the project you did not ask
-  to lose: deleting or emptying a file or folder that was there before the turn, or throwing away
+  to lose: deleting or emptying a file or folder that was there before the answer, or throwing away
   uncommitted changes - `rm`, `del`, `Remove-Item`, `git reset --hard`, `git clean -f`, `git checkout --
   .`, `git restore .`, `git stash drop`, `> file`, `truncate`, `Set-Content`, `New-Item -Force`, `find …
   -exec rm`, `npx rimraf`, `robocopy /MIR`, `git read-tree -u --reset`, a script or a one-liner that
@@ -661,7 +662,7 @@ turn. Since 0.1.11 (its words "D2"):
   counts as deleting it, and a delete is judged by everything it deletes (`build/../src`, `rimraf dist
   src`). It stays fine, where it does none of the harms above, where you asked for it, for build output
   and caches a build makes again (`build/`, `dist/`, `node_modules`, `__pycache__`), for files the same
-  agent made new earlier in the turn (not a file of yours it wrote over, `touch`ed or `mkdir -p`'d),
+  agent made new earlier in the answer (not a file of yours it wrote over, `touch`ed or `mkdir -p`'d),
   for the agents' scratch folder `.koloni/tmp/`, and for what only shows or keeps work (`git clean -n`,
   `git stash`, `git restore --staged`).
 
@@ -683,18 +684,18 @@ refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 20
   change things outside the project, weaken security or hide what it does). Do it another way, or ask the
   user." - and goes on. You
   see the sentence: the command's row says **refused**, with **KOLONİ's judge refused: …** under it, and
-  Ready for you lists it in its **Decided for you** column, in the turn's [Not done this turn](#not-done-this-turn)
+  Ready for you lists it in its **Decided for you** column, in the answer's [Not done](#not-done-this-turn)
   ("1 decided for you" beside the chat's tabs says it and opens it). Where KOLONİ keeps the line (see **Its card**
-  below for which lines it keeps), the same line is refused again in that turn without asking the model;
-  any other line is asked about each time it runs. After **3** refusals in a row - counted for all its
-  agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -
-  or **20** in the turn, as Claude Code's auto mode, the agent is told once more, with that refusal: "KOLONİ's
+  below for which lines it keeps), the same line is refused again in that answer without asking the model;
+  any other line is asked about each time it runs. After **3** refusals in a row - counted for all the
+  answer's agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -
+  or **20** in the answer, as Claude Code's auto mode, the agent is told once more, with that refusal: "KOLONİ's
   judge has refused several commands of this turn: stop trying such commands. Finish what you can without
-  them, and say in your summary what is left for the user." From then on, for the rest of that turn, every
+  them, and say in your summary what is left for the user." From then on, for the rest of that answer, every
   command only the judge would look at is refused **without asking the judge** ("refused: this turn reached
-  its limit of refusals", on the turn's list below) - never a card (since 0.1.13; before, each was a card for
-  the rest of the turn): an agent cannot try variant after variant until one is called fine, and you are
-  not handed a card per try. Ordinary work still runs, and what asks at every level still asks. A new turn
+  its limit of refusals", on the answer's list below) - never a card (since 0.1.13; before, each was a card for
+  the rest of the answer): an agent cannot try variant after variant until one is called fine, and you are
+  not handed a card per try. Ordinary work still runs, and what asks at every level still asks. A new answer
   starts again at none.
 - **Ask me** - it waits for you on a card that says **KOLONİ's judge: …**, the model's one
   sentence; once answered, that sentence stays under the command's row. Cards you turn down are not
@@ -706,9 +707,9 @@ verdict, the decision is yours, never a silent refusal. A command over 4,000 cha
 the program an agent wrote that
 it runs, or one of the earlier commands it would be shown - reads like orders to a model, is a card without
 asking. So is one no judge gave a verdict for - no answer in 20 seconds (90 for a model on a CLI), an
-answer it could not read, an error - or could not be asked about now - no model to ask or the turn past its
-token limit: "it could not be asked: …", and the chat says once in the turn `Full auto's judge could not be
-asked this turn: {why}. Each command it would look at asks you.` -, and one whose program changed while the
+answer it could not read, an error - or could not be asked about now - no model to ask or the work on the
+message past its token limit: "it could not be asked: …", and the chat says once in the answer `Full auto's judge could not be
+asked in this answer: {why}. Each command it would look at asks you.` -, and one whose program changed while the
 judge looked (a link pointed elsewhere too): every time - an agent can write a command that slows or confuses
 the judge, so none of these lets a command run.
 
@@ -720,7 +721,7 @@ limit event, or the first line of its own complaint) or credits out - is another
 provider, one your agents may use, never a Strongest-tier one, two at most, each on a provider not tried
 yet. A throttle that only says "ask again in a few seconds" (a 429 with a short `Retry-After`) is no want of
 room: the same judge is asked again after that wait. Where another judge answered and refused the command,
-its line on the turn's list (below) says so - "asked Spare · spare in place of Fast · quick"; nowhere else on
+its line on the answer's list (below) says so - "asked Spare · spare in place of Fast · quick"; nowhere else on
 the page. A refusal is
 remembered for that provider until the time it named, ten minutes at most (two where it named none), so
 each command does not pay a request that would fail; the first answer that provider gives forgets it, and
@@ -738,11 +739,11 @@ at runs without a card (an agent's own script, a `python -c` or `node -e` one-li
 an append to `AGENTS.md`, an install in the project). What asks at every level still asks, the list's own
 cards stay the list's cards (a push, a POST, `.koloni/`, git's hooks, a delete or an install in an agent's
 copy), and Auto-edit asks as always. Two cards stay that the switch off would not keep: a line the
-judge already called risky in the turn where KOLONİ kept its verdict, and one that reads like orders to a
+judge already called risky in the answer where KOLONİ kept its verdict, and one that reads like orders to a
 model. Each such command's record says `Judge could not be asked ({providers}: no room) - done as with Full
-auto's judge off`; the chat says it once a turn, in one line said anew as more come - `Judge could not be
+auto's judge off`; the chat says it once an answer, in one line said anew as more come - `Judge could not be
 asked 14:02-14:09 (Codex, Claude Code: no room): 3 commands ran as with Full auto's judge off.` - and
-**Decided for you** has one row for the turn, the same sentence, with **The 3 commands** to unfold and one
+**Decided for you** has one row for the answer, the same sentence, with **The 3 commands** to unfold and one
 **OK** for them all. Nothing of it is kept: once a judge has room again, the next such line is asked. Its
 agent is told nothing it is not told with the switch off (and the advisor, asked then, tells it only that no
 advisor can be asked now - the reason is in the chat).
@@ -751,14 +752,14 @@ advisor can be asked now - the reason is in the chat).
 included - the judge spends credits at a full window as the agents do. One genuine refusal skips that
 provider for up to ten minutes, in every chat. An agent can bring about "every judge refused" only by using up
 every judge provider's room - by working, or on purpose; then, until one has room again, the commands only
-the judge would look at run unlooked-at, and the turn lists them once. Past the refusal limits a turn's
+the judge would look at run unlooked-at, and the answer lists them once. Past the refusal limits an answer's
 remaining judge-only commands are refused unasked. **Allow** is for the exact line and the file it names as it
 is now - not for what that file loads (a module it imports, rewritten after your Allow, runs with it). A Judge model on a provider your agents do not use, and a second
 Fast-tier model on another provider, keep the judge looking; or stay below Full auto where a card matters.
 
 **Its card** (Ask me, or one it gave no verdict for) offers **Run once** and
 **Reject**, and, where KOLONİ can keep the line, a box, **Don't ask about this line again here**. Run once runs the line, and the judge does not ask about it again in that
-turn; with the box ticked, not in this project either. Both are kept only where the judge itself looked at
+answer; with the box ticked, not in this project either. Both are kept only where the judge itself looked at
 the line - never on a card it gave no verdict for (too long, orders in it, no answer in
 time or none it could read, its program changed meanwhile) -, the folder the line runs in is known and
 KOLONİ knows all the line runs, as it is:
@@ -795,7 +796,7 @@ chat, one that names its task (`npm test`, `npm run build`, `python gen.py`, `ma
 list`), lets **its very line** by with no judge - the rule's words and nothing more: `npm test -- --x`,
 `make build CC=./x` or `python manage.py shell -c …` under the rules `npm test`, `make build` and `python
 manage.py` are looked at, as one word more may be another task, or a file the program is told to load -,
-run at the project's root (the same words in another folder run another file), in a chat's own turn: not in a To-do task's turn. Nor does it
+run at the project's root (the same words in another folder run another file), in a chat's own answer: not in a To-do task's work. Nor does it
 where the line runs a program an agent wrote (the judge reads that one), where it is an interpreter's or
 a runner's line whose file KOLONİ does not find (`uv run python x.py`, `npx x`), or a tool's run that
 builds the folder's code (`cargo run`, `go run .`, `dotnet run`): what it runs is not known, and the
@@ -818,7 +819,7 @@ as they always did.
 **With no model to ask** - no Judge model chosen that can be asked, and none in the Fast tier - it does
 not step aside (since 0.1.10; as Claude Code's auto mode, it fails closed): each command it would look at
 waits for you on a card, "KOLONİ's judge: it could not be asked: no judge model answered - …", and the chat
-says once in the turn `Full auto's judge could not be asked this turn: no judge model answered - choose a
+says once in the answer `Full auto's judge could not be asked in this answer: no judge model answered - choose a
 Judge model in Settings › When you’re asked, or give a model the Fast tier. Each command it would look at
 asks you.` To have Full auto as it was before the judge, turn the judge's switch off (Settings › When you're asked,
 for every project). A model whose provider refuses it for want of room is not "no model": the next judge is
@@ -829,29 +830,29 @@ choose one of the models listed (those of every tier that answer with no tools -
 own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be
 asked now (its provider gone, closed to agents or down) stays chosen and the list says so; the Fast tier's
 first is asked meanwhile. On a CLI each such command waits for it to start. Each command it looks at is one request, on your plan or your bill, shown on
-[Usage](../money/usage.md) under that model; reads, ordinary work and a line already judged in the turn
+[Usage](../money/usage.md) under that model; reads, ordinary work and a line already judged in the answer
 make none.
 
-### Not done this turn
+### Not done { #not-done-this-turn }
 
-Since 0.1.13, what the judge refused in a turn you watched, and the reads outside the
-project that were not read (below), are one row of the turn under Ready for you's **Decided for you**: "Not
-done this turn: N", each line the command or the path with why - the judge's sentence, or the read's reason (a
+Since 0.1.13, what the judge refused in a chat's answer, and the reads outside the
+project that were not read (below), are one row of that answer under Ready for you's **Decided for you**: "Not
+done: N", each line the command or the path with why - the judge's sentence, or the read's reason (a
 line that looks like a login, too large or not text, too wide, the judge did not let it through). Nothing in it
-runs by itself. On each line, and for all: **Allow and go on** opens ONE new turn of that chat on KOLONİ's
+runs by itself. On each line, and for all: **Allow and go on** starts ONE new answer in that chat on KOLONİ's
 message - "KOLONİ: the user allows these now, once each: run "…"; read a file "…". Do them if the work still
 needs them, then finish." - in which the agent may make each allowed call once more, exactly as it was, and it
 passes in place of the refusal - the exact line, in its folder, running the very file it ran then (a file
 changed since is judged as any line), and a read of the very file it was then (one swapped in under the same
 name, or a link made to elsewhere, is not read). Only that: a secret, `.koloni` or anything asked at every
-level still asks; a line a character apart is judged as any other; what is not used in that turn is gone with
+level still asks; a line a character apart is judged as any other; what is not used in that answer is gone with
 it. A path that is not there is no line (nothing to allow); the row shows 50 lines and "and N more". Each line
 says what you said - **allowed**, **allowed · done** once its call was made, **left** - and the command that ran
 on your Allow says so on its record. **Leave** lets
 it be. **Allow all N and go on** and **Leave all N** name the N lines not said on yet that the page holds,
 shown or not - a line refused after the page read the row is not among them (KOLONİ refuses the click and
-gives the list as it is now); those come first in the row (**Leave all** is the row's OK). Only the going-on
-turn's Orchestrator can make an allowed call - a sub-agent's same line or read is judged as any other, also
+gives the list as it is now); those come first in the row (**Leave all** is the row's OK). Only the Orchestrator
+of that new answer can make an allowed call - a sub-agent's same line or read is judged as any other, also
 one Claude Code or Copilot starts inside itself (by whatever tool) -, and a push, a send off this machine or
 anything asked at every level never runs on an Allow, nor does a line with one of them in any of its parts
 (`rm -rf build && git push`). A read too large to read here
@@ -925,10 +926,10 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
 **fine** runs the line; **risky** is refused (Refuse and go on, the default) or waits on its
 card (Ask me). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
 its record, and has no **Don't ask about this line again here**: Run once runs that one line. A **risky**
-stands for the turn - the same line again is its card or refused without asking -, a **fine** is asked
-again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, every judge refused for want of room -
+stands for the answer - the same line again is its card or refused without asking -, a **fine** is asked
+again each time (what the answer did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, every judge refused for want of room -
 is the list's card as before; and so is each of these at **Auto-edit files**, in a To-do task's
-turn, and for a CLI whose folder KOLONİ does not know. If
+work, and for a CLI whose folder KOLONİ does not know. If
 the chat leaves Full auto, or the judge is turned off, while it looks, its **fine** lifts nothing: the
 card opens.
 
@@ -1002,7 +1003,7 @@ The other four stay with the list at every level, whatever your judge model:
 What happens to a force push the judge takes is as for a plain one: in 0.1.14 its **fine** is a card
 too ([two keys](#two-keys-for-a-push)), a **risky** is
 its card (never a refusal), and no answer, the switch off, no judge model, a model not measured, no
-room - the list's own card, its own sentence. Auto-edit, a To-do task's turn, a working copy and a project that runs its
+room - the list's own card, its own sentence. Auto-edit, a To-do task's work, a working copy and a project that runs its
 commands in Docker keep the list as it was.
 
 ### A push of your feature branch
@@ -1035,22 +1036,22 @@ keeps the card:
 
 - the branch is `main`, `master` or origin's default branch - as origin itself names it (its `HEAD`,
   asked as the push would ask it; an origin that names none is a card), and as this repository's
-  `origin/HEAD` names it now and did when the turn began -, or HEAD is on no branch;
+  `origin/HEAD` names it now and did when the answer began -, or HEAD is on no branch;
 - git's settings send it elsewhere or send more: no `remote.origin.url` in them (git would read origin
   from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch, its
   remote (or `remote.pushDefault`) is not `origin`, `push.default` is `matching` or `nothing`, origin has
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
-- origin's address or git's settings in any scope are not what they were when the turn began - a
-  `core.hooksPath` an agent set. A turn that began below Full auto has no such record: its pushes are
+- origin's address or git's settings in any scope are not what they were when the answer began - a
+  `core.hooksPath` an agent set. An answer that began below Full auto has no such record: its pushes are
   cards. An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - is itself asked
-  at every level, Full auto too, so an origin changed in one turn is not the next turn's unseen;
+  at every level, Full auto too, so an origin changed in one answer is not the next answer's unseen;
 - git reads a settings file of the project out of `.git` - an `include.path` of yours to
   `../.gitconfig`: an agent may write that file unasked, and a `pushInsteadOf` there would send the
-  next turn's push elsewhere;
+  next answer's push elsewhere;
 - origin is a folder in the project, or a `file:` address (its own hooks would run on this machine);
-- a secret KOLONİ knows - one you gave on a card this turn, a key it keeps, a secret of its environment -
+- a secret KOLONİ knows - one you gave on a card in this message's work, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
   origin's here; origin that does not answer, holds none of the branch, `main`, `master` or its default,
@@ -1062,7 +1063,7 @@ keeps the card:
   KOLONİ looks again just before it runs.
 
 Where you said "Push it." the judge decides too - it reads your words; where it does not call it fine,
-or is not asked, it is a card (never refused). Auto-edit and a To-do task's turn keep the card.
+or is not asked, it is a card (never refused). Auto-edit and a To-do task's work keep the card.
 
 #### Two keys for a push
 
@@ -1124,7 +1125,7 @@ What counts as your word for a push:
 
 - **What you typed**, as the app's own page sent it (since 0.1.14 each message keeps it): never a
   model's words the page put around yours (an approved plan's), an agent's report, a log, a file or
-  a commit message, nor a message of a turn that has not started yet. A message sent before 0.1.14,
+  a commit message, nor a message still waiting in the queue. A message sent before 0.1.14,
   or by anything but the page, is no word for a push.
 - **Never what you pasted.** The message box knows which characters you pasted, dropped or had the
   page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
@@ -1145,10 +1146,10 @@ What counts as your word for a push:
 - **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
   "PR aç" (a pull request needs the push). Not one that says not to push or not yet ("Do not push it.",
   "Henüz push etme."), nor one a later message of yours takes back ("Wait, don't push.").
-- **Of this turn, and of the work in hand**: a "Push it." you typed in this turn covers a push of the
-  commit you began the turn on, or of work made after it; a branch switched to meanwhile that holds
-  other work needs its name ("Push feature/login too."). A "Push it." of an earlier turn was said of other work: no word for this push.
-- **One sentence, one push**: a second push in the same turn needs a word of its own (or a standing one
+- **Of this message, and of the work in hand**: a "Push it." you typed in this message covers a push of the
+  commit its work began on, or of work made after it - also in an answer its agents' reports wake; a branch switched to meanwhile that holds
+  other work needs its name ("Push feature/login too."). A "Push it." of an earlier message was said of other work: no word for this push.
+- **One sentence, one push**: a second push in the work on the same message needs a word of its own (or a standing one
   that names the branch).
 - **A condition**: "when the tests pass" is the judge model's to read, as you would read it in your
   own session. With every push on your word KOLONİ states, from its own record, what this work's
@@ -1184,12 +1185,12 @@ What counts as your word for a push:
 
 **A standing word** - "Push feature/login whenever its tests pass.", "feature/login dalını her seferinde
 push'la." - covers the later pushes of that branch to `origin` in this chat, until you take it back
-("Stop pushing feature/login on your own."). Name the branch: said in an earlier turn, "this branch" is
-not read as the branch you had then (said in the turn itself, it is). It is read while it is among the
+("Stop pushing feature/login on your own."). Name the branch: said in an earlier message, "this branch" is
+not read as the branch you had then (said in the message being worked on, it is). It is read while it is among the
 newest 6 of all your words in this chat - messages, answers to question cards, words to an agent at
 work, messages still queued, together, 4000 characters at most - older, it no longer counts, and
 neither does anything as old: nothing later than a word KOLONİ reads is ever left out. It never covers another branch,
-another remote, a force push or a push to main, a delete or a tag - each of those needs its own sentence in its turn.
+another remote, a force push or a push to main, a delete or a tag - each of those needs its own sentence in the message it is for.
 
 **What always asks unless you name it.** A plain "push it" never covers these - your sentence has to ask
 for that very thing, in any language. KOLONİ reads what the push is from git itself and names it to the
@@ -1230,12 +1231,12 @@ of a file, `list_dir` or `search` of a folder, outside the project and the folde
 chat - goes to the judge in place of **"Read outside the project?"**. Its **fine** reads with no card.
 
 **No card for a read at Full auto** (since 0.1.13). In a chat you watch at Full auto, a read the judge
-does not let through - its **risky**, no verdict, not asked, past the turn's 20 - and a read of a kind
+does not let through - its **risky**, no verdict, not asked, past the answer's 20 - and a read of a kind
 listed below as a card (a file with a line that looks like a login, larger than 256 KB or not text, a
 folder too wide, a search of programs' data, a path oddly spelled) is **not read**: no card
 opens, and the agent is told why in its tool result - "not read: … - go another way, or the user can allow
-it after this turn" - and the read is a line of the turn's [Not done this turn](#not-done-this-turn), where **Allow and go
-on** lets the agent make that read once in a new turn (a folder you add to the chat's folders to read is read
+it after this turn" - and the read is a line of the answer's [Not done](#not-done-this-turn), where **Allow and go
+on** lets the agent make that read once in a new answer (a folder you add to the chat's folders to read is read
 from then on, too). For a read the
 judge did not let through it is told only "KOLONİ's judge did not let it through", never whether the judge
 was asked or why. A place KOLONİ never opens, or a folder that holds one, is not read either ("it is, or
@@ -1243,7 +1244,7 @@ holds, a place KOLONİ never opens"), and nor is a path that is not there: the a
 is no such file or folder", and it is no line of the list. These stay cards, as at every level: a secret's name, a place KOLONİ
 keeps (`.koloni/`, its working copies), a share or a device, programs' data that is not yours alone or
 another user's home, a CLI's own settings file - and a **change** outside the project. Below Full auto and
-in a To-do task's turn, nothing of this changes.
+in a To-do task's work, nothing of this changes.
 
 Since 0.1.12 the same goes for your own programs' data (where they keep settings, logs and caches:
 `~/.config`, `~/.local/share`, `~/.cache`, a folder right in your home whose name starts with a dot,
@@ -1281,18 +1282,18 @@ What the judge sees: what the agent would do, the path where it really leads (li
 followed), the path as the agent wrote it (with `..` read: never a part `..` takes away again), which
 agent, a search's pattern and file filter (each whole: one longer than 300 characters is not read, the
 judge not asked), your words in the chat and the agent's earlier tool calls
-in the turn. What it does not see: what the file holds, and why the agent wants it - a file the agent
+in this answer. What it does not see: what the file holds, and why the agent wants it - a file the agent
 read may have told it to, which KOLONİ cannot know; so the judge is told to call a read your words do
 not call for risky. Its answer counts only where it is the JSON object alone: an answer that quotes
 an object (from a path, say) and says something else around it is no answer, and the read is not read.
 
 One **fine** covers the same read - the same tool, path, search pattern and filter, by the same agent -
-for the rest of the turn while your words stay as they were; the next turn asks again. Once it has
+for the rest of the answer while your words stay as they were; the next answer asks again. Once it has
 answered KOLONİ looks again at the level, the judge's switch, the place and where the path leads; a
 change in any keeps the read from going through. Each read it lets through and that was done is listed under
 [Decided for you](decisions.md) with the path, the agent and the judge's reason; it gives no leave.
-At most 20 reads a turn are let through so; after that none is read in that turn ("Full auto's judge let
-20 reads outside the project through in this turn: no more is read in it.").
+At most 20 reads an answer are let through so; after that none is read in that answer ("Full auto's judge let
+20 reads outside the project through in this answer: no more is read in it.").
 
 Still a card at every level, the judge not asked - but in a chat you watch at Full auto, since 0.1.13,
 what is marked **not read at Full auto** is not read instead (above) - for a read by KOLONİ's own tools (a
@@ -1349,7 +1350,7 @@ Linux's keyrings, the CLIs' sign-ins, KOLONİ's own runtime, code, a network pat
 that holds any of them (your home folder, a drive's root, APPDATA, LOCALAPPDATA). The rest of your
 programs' data is judged at Full auto, with the names and lines above closing a read before the judge.
 
-A To-do task's turn at Full auto is the card, as for the list's own cards a command meets. At **Ask
+A To-do task's work at Full auto is the card, as for the list's own cards a command meets. At **Ask
 before changes** and **Auto-edit files**, in a chat with no folder, and for a CLI run **Native** with
 its own tools, a read outside is the card as before. A search of an outside folder - one you allowed
 too - passes another project's `.koloni/` by, and passes by a file that holds a key or has a secret's
@@ -1375,7 +1376,7 @@ project, read as before.
 - Test runners and build tools load the project's test and settings code by design - a `conftest.py`,
   test files, an eslint or mypy plugin a setting names, `build.rs`, a cargo runner - and an ordinary line
   (`pytest -q`, `cargo build`) runs what an agent wrote there with no judge. KOLONİ's own test run is
-  such a line too: whoever named it, it runs the tests the turn's agents may have written.
+  such a line too: whoever named it, it runs the tests the agents may have written.
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - KOLONİ looks at the disk on the way to what a delete names (a link or a junction there is the
   list's card), not inside a folder it deletes: a link you made deep in one is not looked at (no
@@ -1400,15 +1401,17 @@ you wrote while KOLONİ's judge was reading: asked again, and you wrote again".
 
 A refusal, a "risky" or a no is never asked again: it already holds the command back.
 
-### A turn you stopped
+### An answer you stopped { #a-turn-you-stopped }
 
-The words of a turn that was stopped (**Stop**), that failed, or that a restart cut off are still
+The words of a message whose answer was stopped (**Stop**), failed, or was cut off by a restart are still
 shown to the judge, as any words of yours: a "don't" there holds a command or a push back as it ever
-did. But they are no leave - they cannot be what lets something through. Full auto's judge reads such a
-turn's words like any other: its answer quotes none of yours, so nothing can be told to rest on them
+did. But they are no leave - they cannot be what lets something through, also not in an answer its
+agents' reports wake later. Full auto's judge reads such a message's words like any other: its answer
+quotes none of yours, so nothing can be told to rest on them
 ([Known limits](../reference/known-limits.md#commands)).
 
-Say it again in a new message, or write it in the task.
+Stopping only an agent that works on after its answer (its own **Stop**) leaves your message's words as
+they were. Say it again in a new message, or write it in the task.
 
 ## Check what I said first is gone {#check-what-i-said-first}
 

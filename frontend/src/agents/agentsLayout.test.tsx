@@ -714,7 +714,7 @@ test('a role panel’s head: on or off, made by an agent, how a team’s lead is
   render(<AgentsPage roles={[lead, coder]} teams={teams} {...handlers()} />)
   await userEvent.click(within(await openTeam('Web app')).getByRole('button', { name: 'Web app lead: Instructions' }))
   panel = screen.getByRole('complementary', { name: 'Role Web app lead' })
-  expect(panel.querySelector('.role-panel-head')).toHaveTextContent('— shown as Web app coordinator')
+  expect(panel.querySelector('.role-panel-head')).not.toHaveTextContent('— shown as') // (G44: its name is its title)
   expect(panel.querySelector('h2 .tag')).toBeNull()
   expect(panel.querySelector('.tag-accent')).toBeNull()
 })
@@ -844,7 +844,7 @@ test('a lead that is on says when it steps in, and its row is marked once it is 
   const line = name.closest('.team-lead-row') as HTMLElement
   expect(line.className).toBe('team-lead-row')
   expect(name).not.toHaveAttribute('aria-current')
-  expect(line).toHaveTextContent('— shown as Backend / API coordinator')
+  expect(line).not.toHaveTextContent('— shown as') // (G44: its name is its title)
   expect(line).not.toHaveTextContent('Off: with no recipe')
   expect(line.querySelector('.team-lead-when')).toHaveTextContent(
     'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.',
