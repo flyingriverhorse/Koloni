@@ -316,9 +316,7 @@ async function chatWide(page: Page, width: number) {
 }
 
 for (const width of [574])
-  test('each row of the message box is one line in the narrowest chat, "Auto-edit files" chosen', async ({
-    page,
-  }) => {
+  test('each row of the message box is one line in the narrowest chat, "Auto-edit files" chosen', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await openFreshConversation(page)
     const chat = chatOf(page)

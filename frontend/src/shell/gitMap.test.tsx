@@ -99,7 +99,7 @@ test('each copy says how it stands in words, and how it gets back to the project
       'copies',
       'Coder',
       'working',
-      '2 files so far · works in its own copy (Codex) · goes into main when you take it in · then offered for a commit on main',
+      '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main · then offered for a commit on main',
       'See changes',
     ],
     [

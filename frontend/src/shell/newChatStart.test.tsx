@@ -69,13 +69,13 @@ test('A new chat starts with: as a new KOLONİ has it - Auto-edit files, no Plan
 test('each of the three is sent when changed, the model as its provider and name; the Models page’s first sends both null', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
-  await userEvent.selectOptions(within(group()).getByLabelText('Permission level'), 'auto_edit')
+  await userEvent.selectOptions(within(group()).getByLabelText('Permission level'), 'full_auto')
   await userEvent.click(within(group()).getByRole('checkbox', { name: /^Plan first/ }))
   await userEvent.selectOptions(within(group()).getByLabelText('Model'), 'Second · big')
   expect(screen.getByRole('status')).toHaveTextContent('New chats’ permission level')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({
-    new_chat_mode: 'auto_edit',
+    new_chat_mode: 'full_auto',
     new_chat_plan_first: true,
     new_chat_provider_id: 'second',
     new_chat_model_id: 'big',
@@ -163,7 +163,9 @@ test('a model its provider does not run with stays chosen and says so', () => {
 })
 
 test('the sentence leaves out what a new chat does not start with', () => {
-  expect(newChatSaid({ mode: 'auto_edit', planFirst: false, model: null })).toBe('A new chat starts at Auto-edit files.')
+  expect(newChatSaid({ mode: 'auto_edit', planFirst: false, model: null })).toBe(
+    'A new chat starts at Auto-edit files.',
+  )
   expect(newChatSaid({ mode: 'full_auto', planFirst: false, model: 'Local · small' })).toBe(
     'A new chat starts at Full auto, on Local · small.',
   )

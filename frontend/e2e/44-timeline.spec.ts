@@ -92,7 +92,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page, { leadWrites: false, root })
-  await askBeforeOpening(page, root)
+    await askBeforeOpening(page, root)
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByRole('button', { name: 'Timeline', exact: true }).click()
     const strip = stripOf(page)
