@@ -23,7 +23,6 @@ ONE_EACH = {
     "hide_secrets": False,
     "canary": False,
     "after_change": "tests",
-    "fix_rounds": 3,
     "git_commit": True,
     "check_kinds": {"ui": True},
     "monthly_budget": 12.5,
@@ -99,11 +98,8 @@ def test_a_new_app_has_a_projects_defaults(client):
         "hide_secrets": True,
         "canary": True,
         "after_change": "check",
-        "fix_rounds": None,
         "git_commit": False,
         "check_kinds": {},
-        "review_lines": 80,
-        "review_files": 3,
         "after_change_from_off": False,
         "monthly_budget": None,
         "turn_token_limit": None,
@@ -282,7 +278,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
     [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
     + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)]
     + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2 | {"after_change"}]
-    + [("fix_rounds", None), ("monthly_budget", None)],
+    + [("monthly_budget", None)],
 )
 def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
     """Refused (422) - never a 200 that wrote nothing - from the app's own page too; and a
@@ -357,16 +353,6 @@ def test_what_get_says_is_taken_back_as_it_is(client):
     sent = {name: value for name, value in said.items() if name in AppSettingsPatch.model_fields}
     answer = client.patch("/api/settings", json=sent, headers=OWN)
     assert answer.status_code == 200, answer.text
-
-
-@pytest.mark.parametrize("until", [None, "until"])
-def test_fix_rounds_until_it_passes(client, until):
-    assert (
-        client.patch("/api/settings", json={"fix_rounds": 4}, headers=OWN).json()["fix_rounds"] == 4
-    )
-    assert client.patch("/api/settings", json={}, headers=OWN).json()["fix_rounds"] == 4
-    done = client.patch("/api/settings", json={"fix_rounds": until}, headers=OWN)
-    assert (done.status_code, done.json()["fix_rounds"]) == (200, None)
 
 
 def test_check_kinds_are_merged(client):

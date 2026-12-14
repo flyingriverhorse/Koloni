@@ -13,8 +13,7 @@ from tests.conftest import naming
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_proof_end_scenarios import texts
-from tests.test_recipe_proof_scenarios import FAILED, PASSED, PYTEST
+from tests.test_recipe_proof_scenarios import PASSED, PYTEST
 from tests.test_spawn import begin, spawn, step
 
 SMALL = "A small change - a few lines in one or two files - needs no team"
@@ -72,11 +71,11 @@ def said(calls):
 
 
 @pytest.mark.no_po  # (the Scout's request would be one more call)
-def test_a_small_change_under_orchestrator_decides_picks_no_team_and_is_checked(
+def test_a_small_change_under_orchestrator_decides_picks_no_team(
     make_client, wait_run, project_dir
 ):
-    # Why no team, then KOLONİ's checks - before the fix they never ran after that line: "Tests
-    # not run: the turn ended before KOLONİ's check" (no ask for a test since 0.1.14).
+    # Why no team, in one line (0.2.0: no check of KOLONİ's runs after it - run_checks is the
+    # Orchestrator's to call).
     client, model, cid, run_id = small_turn(
         naming(make_client, project_dir, PYTEST), project_dir, ScriptedExecutor([PASSED])
     )
@@ -92,29 +91,6 @@ def test_a_small_change_under_orchestrator_decides_picks_no_team_and_is_checked(
     assert [a["role_name"] for a in snap["agents"] if a["depth"] == 1] == ["Coder"]
     answers = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
     assert answers[-1] == NO_TEAM, answers
-    rows = texts(snap)
-    assert f"Tests passed: {PYTEST} - 4 passed" in rows, rows
-    assert any(one.startswith("No review: a small change") for one in rows), rows
-
-
-@pytest.mark.no_po
-def test_after_the_why_no_team_the_check_runs_once(make_client, wait_run, project_dir):
-    # (Its failing tests go back to the Orchestrator; an answer to that with no call stands, as
-    # it did before: the check is not run round again.)
-    executor = ScriptedExecutor([FAILED, FAILED])  # (a second run would have its script)
-    client, model, cid, run_id = small_turn(
-        naming(make_client, project_dir, PYTEST),
-        project_dir,
-        executor,
-        text("I leave the test as it is."),
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(executor.started) == 1, executor.started
-    calls = model.calls_of["Lead"]
-    assert len(calls) == 4, said(calls)
-    assert "1 failed" in str(calls[3][-1]["content"]), said(calls)
-    assert f"Tests failed: {PYTEST} - 1 failed, 3 passed" in texts(snap), texts(snap)
 
 
 @pytest.mark.no_po
