@@ -17,12 +17,29 @@ from app.shell.read_edges import SINKS
 
 # rg's options that only shape its match: flags (a cluster of them), a count given with them, and
 # those that take the next word (a count, a type). Any other is refused - `-e`/`-f` give the
-# pattern (the first other word is a path then), `-z`/`--pre` run a program.
+# pattern (the first other word is a path then), `-z`/`--pre` run a program. `--hidden`,
+# `--no-ignore` and `-u` change only what a folder's walk reaches: the paths are named files here.
 _RG_FLAG = re.compile(
-    r"-[niSsFwlcvxoHNIu]+|-[ABCm]\d+|--(?:context|after-context|before-context|max-count)=\d+"
+    r"-[niSsFwlcvxoHNIua]+|-[ABCm]\d+|--(?:context|after-context|before-context|max-count)=\d+"
     r"|--(?:no-heading|heading|line-number|ignore-case|smart-case|fixed-strings|word-regexp)"
     r"|--(?:invert-match|only-matching|count|files-with-matches|no-filename|with-filename)"
+    r"|--(?:text|hidden|no-ignore)"
 )
+# Why a Reviewer's rg search is refused, by the word it does not take (`rg_refused`; G47, live:
+# the refusal named no part, and the Reviewer gave up its search).
+RG_REFUSED = "{command} is not available: a Reviewer's rg does not take {why}"
+RG_OPTION = (
+    "{word}: only options that shape its match or what it prints are taken (-n, -i, -l, -C 3, "
+    "--fixed-strings, --hidden, --text …)"
+)
+RG_FOLDER = (
+    "{word}, a folder: a search of a folder can reach .git, whose config may hold a remote's "
+    "token - name the files to search, or use the search tool"
+)
+RG_NOT_FILE = (
+    "{word}: it is no file of the folder (spelt plain, with no `..` nor `\\`, not in .git)"
+)
+RG_NO_FILE = "a search with no file named: name the files to search, or use the search tool"
 _RG_VALUED = re.compile(r"-[ABCmt]|--(?:context|after-context|before-context|max-count|type)")
 # A content filter: handed a lister's file objects, Select-String opens each (`ls | sls url`
 # printed `.git\config`'s token) - so only after a first stage that hands text lines (`_TEXT`).
@@ -122,10 +139,27 @@ def _search(part: str, root: Path, cwd: str) -> bool:
     )
 
 
+def rg_refused(command: str, root: Path, cwd: str = ".") -> str:
+    """For a lone rg line, the first word of it `_rg_files` does not take and why (`RG_OPTION`,
+    `RG_FOLDER`, …) - "" where it takes them all, or for any other line: then `reviewer_reads`
+    refused it for something else, said as before. Blocking."""
+    stages = _stages(command)
+    words = commands._joined_words(stages[0]) if stages and len(stages) == 1 else [""]
+    if words[0].casefold() not in ("rg", "ripgrep"):
+        return ""
+    return _rg_said([commands._dequoted(word) for word in words[1:]], root, root / cwd)
+
+
 def _rg_files(words: list[str], root: Path, here: Path) -> bool:
     """Whether rg's words (as the shell hands them on) are its options that only shape its match
     (`_RG_FLAG`, `_RG_VALUED` with its value), its pattern - the first other word, never looked
     up: `rg tests a.py` searches a.py - and one path at least, each a file (`_a_file`)."""
+    return not _rg_said(words, root, here)
+
+
+def _rg_said(words: list[str], root: Path, here: Path) -> str:
+    """`_rg_files`' verdict: why its words are not such a search, by the first word it does not
+    take; "" where they are."""
     paths, pattern, value, ended = [], None, False, False
     for word in words:
         if value:
@@ -135,12 +169,18 @@ def _rg_files(words: list[str], root: Path, here: Path) -> bool:
         elif word.startswith("-") and not ended:
             value = bool(_RG_VALUED.fullmatch(word))
             if not value and not _RG_FLAG.fullmatch(word):
-                return False
+                return RG_OPTION.format(word=word)
         elif pattern is None:
             pattern = word
         else:
             paths.append(word)
-    return bool(paths) and not value and all(_a_file(path, root, here) for path in paths)
+    if value or not paths:
+        return RG_NO_FILE
+    for path in paths:
+        if not _a_file(path, root, here):
+            folder = "\\" not in path and ".." not in path.split("/") and (here / path).is_dir()
+            return (RG_FOLDER if folder else RG_NOT_FILE).format(word=path)
+    return ""
 
 
 def _a_file(word: str, root: Path, here: Path) -> bool:

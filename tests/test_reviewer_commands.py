@@ -454,6 +454,10 @@ PIPED_REFUSED = [
     "rg KEY .",
     "rg url .git",
     "rg -uuu url .",
+    "rg --hidden --no-ignore url .",
+    "rg --hidden --no-ignore --text --files-with-matches --fixed-strings -- os_crypt .",  # (G47)
+    "rg --hidden url .env",
+    "rg --pre cat url lines.txt",
     "rg x ..",
     "rg -z x lines.txt",
     "grep -rn url .",
@@ -532,6 +536,9 @@ PIPED_TOO = [
     "git log | measure",
     "git log | findstr /I /N TWO",
     'git log | findstr /R /C:"the coder"',
+    # (G47: what a folder's walk reaches is no matter for named files; `--text` only prints)
+    "rg --hidden --no-ignore --text --files-with-matches --fixed-strings -- os_crypt lines.txt",
+    "rg -a TWO lines.txt",
 ]
 
 
@@ -549,6 +556,48 @@ def test_their_siblings_that_write_run_or_reach_further_are_not(repo, line):
 
     folders(repo)
     assert not reviewer_reads(line, repo), line
+
+
+def test_the_reads_a_reviewer_ran_live_pass_as_its_run_command_judges_them(repo):
+    # (G47: by hand, `reviewer_reads` said False for `git branch --show-current`, which ran live:
+    # it is judged with the folder as a Path and where in it the line runs, "." at its root - as
+    # `PlannedCommand.cwd_rel` gives it; any other spelling of the root is a folder below it)
+    from app.shell.review_reads import reviewer_reads
+
+    for line in ["git branch --show-current", f"git diff main...{BRANCH}", "rg -n x lines.txt"]:
+        assert reviewer_reads(line, repo, "."), line
+    for cwd in (str(repo), "", "./"):
+        assert not reviewer_reads("git branch --show-current", repo, cwd), cwd
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        (
+            "rg --hidden --no-ignore --text --files-with-matches --fixed-strings -- os_crypt .",
+            "does not take ., a folder: a search of a folder can reach .git",
+        ),
+        ("rg --pre cat url lines.txt", "does not take --pre: only options that shape its match"),
+        ("rg -z url lines.txt", "does not take -z: only options"),
+        ("rg url src", "does not take src, a folder"),
+        ("rg url ../x", "does not take ../x: it is no file of the folder"),
+        ("rg url nothing.txt", "does not take nothing.txt: it is no file of the folder"),
+        ("rg url", "does not take a search with no file named"),
+    ],
+)
+def test_a_refused_rg_search_says_the_part_it_does_not_take(repo, line, said):
+    from app.shell.review_reads import RG_REFUSED, reviewer_reads, rg_refused
+
+    folders(repo)
+    assert not reviewer_reads(line, repo)
+    assert said in RG_REFUSED.format(command=line, why=rg_refused(line, repo)), line
+
+
+def test_another_refused_line_names_no_rg_part(repo):
+    from app.shell.review_reads import rg_refused
+
+    for line in ["git log | sh", "rm -rf x", "rg url lines.txt | sh", "rg url lines.txt; rm x"]:
+        assert rg_refused(line, repo) == "", line
 
 
 def folders(repo):
