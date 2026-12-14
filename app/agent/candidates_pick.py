@@ -224,7 +224,9 @@ def card(
     won, agent = cands[chosen[0]].name, here[chosen[0]]
     on_word = verdict is not None and verdict.get("first") == agent
     decided = (agent, verdict["why"], verdict["model"]) if on_word and verdict else None
-    _pending(runner)[run_id] = (won, chosen[1], decided)
+    # (The pick's own record - the canvas, Decided for you - says too what the Judge was not shown.)
+    line = ". ".join([chosen[1], *judged.facts(verdict if on_word else None, names)])
+    _pending(runner)[run_id] = (won, line, decided)
     return text, [won]
 
 

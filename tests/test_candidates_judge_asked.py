@@ -482,6 +482,17 @@ def test_a_tail_past_the_cut_is_said_on_the_record(make, wait_run, project_dir):
     snap = ended(client, cid, run_id, wait_run)
     assert "the tail" not in judge.briefs[0]  # (cut: never shown)
     assert "The Judge was not shown all of Coder 2's work." in told(snap), told(snap)
+    # (The pick's own record says it too - the canvas's card and Decided for you - never only
+    # the lead's line.)
+    (made,) = row(snap)["pick_rounds"]
+    assert made["said"] == (
+        "because the Judge scored its work higher (90 against 40). The Judge was not shown all of "
+        "Coder 2's work"
+    ), made
+    pid = client.get("/api/projects").json()[0]["id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (picked,) = [one for one in rows if one["kind"] == "read"]
+    assert picked["what"].endswith("The Judge was not shown all of Coder 2's work"), picked
 
 
 def test_a_stop_while_the_judge_is_asked_leaves_no_lock(make, wait_run, project_dir, monkeypatch):

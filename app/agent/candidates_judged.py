@@ -105,11 +105,21 @@ def said(verdict: dict | None, names: dict[str, str]) -> str:
         return verdict["line"]
     words = shown(verdict["why"])
     lines = [WORDS.format(name=names[verdict["first"]], why=quoted(words))] if words else []
+    return ". ".join(lines + facts(verdict, names))
+
+
+def facts(verdict: dict | None, names: dict[str, str]) -> list[str]:
+    """KOLONİ's own sentences on a counted verdict, kept with the pick's record (`pick_rounds`,
+    Decided for you): what the Judge was not shown whole (`PARTIAL`), and that it read words like
+    orders (`NOTED`). None of the Judge's own words."""
+    if not verdict or not verdict["first"]:
+        return []
+    said = []
     if partial := [names[one] for one in verdict.get("partial", ()) if one in names]:
-        lines.append(PARTIAL.format(names=", ".join(partial)))
+        said.append(PARTIAL.format(names=", ".join(partial)))
     if verdict.get("noted"):
-        lines.append(NOTED)
-    return ". ".join(lines)
+        said.append(NOTED)
+    return said
 
 
 def _digest(runner: "AgentRunner", agent: str) -> str:
