@@ -233,12 +233,6 @@ def tracked_secret(project: Path) -> str | None:
             else None
         )
         reflog = refs is not None and not refs.strip()
-        # (G36: named by what those commits hold - not the folder's other secret files)
-        names = (
-            _said(project, git, until, *(_EVERY_COMMIT if reflog else _REF_COMMITS), *_NAMES, *held)
-            if logged and logged.strip()
-            else None
-        )
     except Refused:
         return ""
     if index is None or head is None and not unborn or logged is None or len(held) > MOST_LOOKED:
@@ -249,6 +243,12 @@ def tracked_secret(project: Path) -> str | None:
         return TRACKS.format(path=found)
     if not logged.strip():
         return None
+    try:  # (G36: named by what those commits hold - not the folder's other secret files)
+        names = _said(
+            project, git, until, *(_EVERY_COMMIT if reflog else _REF_COMMITS), *_NAMES, *held
+        )
+    except Refused:
+        names = None
     there = [one.strip() for one in (names or "").split("\0")]
     there = list(dict.fromkeys(one for one in there if one and secret_in_project(one)))
     return (IN_REFLOG if reflog else IN_HISTORY).format(path=", ".join((there or held)[:3]))
