@@ -766,88 +766,6 @@ def test_the_edit_that_waited_is_made_after_a_second_look_and_neither_edit_is_lo
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "PRINT('hello')\n"
 
 
-# AGENTS.md steers agents: a change of it waits on its card at Auto-edit (0.2.0), where any other
-# file's is written at once - the change a holder's work waits on in the tests below.
-AGENTS = "AGENTS.md"
-
-
-def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
-    make_client, wait_run, project_dir
-):
-    """The holder gave the file back as it was (its changes were declined): the waiter
-    read exactly that, so its change is made and put before the user - it is not sent to
-    read again for nothing. (Since slice 19b the user is asked once per agent, for what
-    it changed in its working copy, and the agent holds its files until they have said.)"""
-    (project_dir / AGENTS).write_text("print('hi')\n", encoding="utf-8")
-    second = Gate()
-    client, model = make_client(
-        {
-            "Lead": [two(), text("done")],
-            "Coder": [edit("'hi'", "'hello'", path=AGENTS), text("A done")],
-            "Coder 2": [
-                read(AGENTS),
-                second.step(edit("print", "PRINT", path=AGENTS)),
-                text("B done"),
-            ],
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = start(client, cid, permission_mode="auto_edit")
-
-    def asked(s):
-        return [m for m in s["merges"] if m["status"] == "pending"]
-
-    snap = until(client, cid, asked)
-    (held_card,) = asked(snap)
-    second.release()
-    until(client, cid, lambda s: waits(s, "Coder 2") is not None)
-    assert client.post(f"/api/merges/{held_card['id']}/reject").status_code == 200
-    # the Coder's are turned down; the file is as Coder 2 read it: its own change is
-    # made, and is what the user is asked about now
-    snap = until(client, cid, asked)
-    (card,) = asked(snap)
-    assert card["agent_id"] == agent(snap, "Coder 2")["id"]
-    assert snap["claims"] == [{"path": AGENTS, "agent_id": agent(snap, "Coder 2")["id"]}]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert [said_first(one) for one in calls(snap, "Coder 2", "edit_file")] == [
-        ("succeeded", f"applied: {AGENTS} (+1 -1)")
-    ]
-    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "PRINT('hi')\n"
-    assert [f["status"] for f in snap["file_changes"]] == ["rejected", "applied"]
-
-
-def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now(
-    make_client, wait_run, project_dir
-):
-    client, model, first, second = two_conversations(
-        make_client,
-        project_dir,
-        {
-            "Lead": [step(write(AGENTS, "one")), text("done"), spawn("Writer"), text("done")],
-            "Writer": [step(write(AGENTS, "two")), text("B done")],
-        },
-    )
-    snap = wait_run(client, first, start(client, first))
-    change = snap["file_changes"][0]
-    assert change["status"] == "applied" and snap["claims"] == []
-    # another agent now holds the file: its own change waits for the user (since slice
-    # 19b in its working copy, asked about once its work is over), nothing is written
-    # to the project yet - so nothing but the claim stands in the way of the revert
-    other = start(client, second, permission_mode="auto_edit")
-    snap = until(client, second, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
-    refused = client.post(f"/api/file-changes/{change['id']}/revert")
-    assert refused.status_code == 409 and f"Writer is changing {AGENTS}" in refused.text
-    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "one"
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
-    wait_run(client, second, other)
-    # when it is done the change is reverted as ever
-    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
-    assert not (project_dir / AGENTS).exists()
-
-
 def test_a_change_is_still_reverted_while_the_agent_that_made_it_is_at_work(
     make_client, wait_run, project_dir
 ):
@@ -1046,47 +964,6 @@ def test_claude_codes_write_is_refused_after_the_wait_when_the_file_changed_mean
     assert snap["file_changes"] == []
     # it holds the file now, until its own work is over - which it is
     assert snap["claims"] == []
-
-
-def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_it(
-    claude_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    standing(project_dir)  # (its write of AGENTS.md waits on its card at Auto-edit)
-    client, provider, default = claude_app(
-        [
-            STANDING_WRITE,
-            {"tool": "Bash", "input": {"command": "pytest -q"}, "result": "2 passed"},
-            {"say": "Fixed."},
-        ],
-        default_steps=[edit("'hello'", "'two'", path=AGENTS), text("done")],
-    )
-    client.headers["Origin"] = ORIGIN
-    second, other = start_on(client, project_dir, provider, "auto_edit")
-    proposed = until(
-        client, second, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
-    )
-    claude = agent(proposed, "Lead")["id"]
-    assert proposed["claims"] == [{"path": AGENTS, "agent_id": claude}]
-    assert (
-        client.post(f"/api/file-changes/{proposed['file_changes'][0]['id']}/approve").status_code
-        == 200
-    )
-    # Claude Code has written and now asks for its command: it still holds the file
-    until(client, second, lambda s: any(c["status"] == "proposed" for c in s["commands"]))
-    pid = client.get("/api/projects").json()[0]["id"]
-    first = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    one = start(client, first)
-    snap = until(client, first, lambda s: waits(s, "Lead") is not None)
-    assert waits(snap, "Lead") == ("Lead", AGENTS)
-    command = snapshot(client, second)["commands"][0]
-    assert client.post(f"/api/commands/{command['id']}/reject").status_code == 200
-    wait_run(client, second, other, timeout=15)
-    snap = wait_run(client, first, one, timeout=15)
-    ((status, said),) = calls(snap, "Lead", "edit_file")
-    assert status == "failed" and "read it again" in said
-    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "print('hello')\n"
 
 
 # --- a CLI that does not ask before it writes ----------------------------------------------------

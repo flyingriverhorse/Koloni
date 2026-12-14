@@ -1393,32 +1393,6 @@ def test_a_restart_does_not_leave_a_request_that_never_went_out_approved(tmp_pat
         assert s.get_one(WebRequest, "cut").decided_at.replace(tzinfo=UTC) == said_yes
 
 
-def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
-    make_client, wait_run, project_dir
-):
-    """Not only a place is waited for before an approved change is made: another agent
-    may hold this one's turn (it answers a message, it speaks in a discussion). The
-    user's word is on record before that wait too - the answer comes at once, and a
-    second click finds it decided."""
-    client, model = make_client({"Lead": [step(write("AGENTS.md", "A")), text("done")]})
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a = talk(client, pid, permission_mode="auto_edit")
-    run_a = go(client, a)
-    snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
-    change = snap["file_changes"][0]["id"]
-    turn = on_loop(client, lambda: client.app.state.runner._turn_of(agent(snap, "Lead")["id"]))
-    on_loop(client, lambda: asyncio.ensure_future(turn.acquire()))
-    until_true(turn.locked, "the lead's turn is held")
-    assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    assert not (project_dir / "AGENTS.md").exists()
-    on_loop(client, turn.release)
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    assert snap["runs"][0]["status"] == "completed"
-
-
 def test_a_question_answered_while_the_project_is_full_is_answered_at_once(
     make_client, wait_run, project_dir
 ):

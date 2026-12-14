@@ -1477,8 +1477,7 @@ def _agy_turn(tmp_path, content):
         models = client.get(f"/api/providers/{provider['id']}/models").json()
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        # Auto-edit files (the lowest level since 0.2.0): nothing has to be asked, the CLI
-        # changes nothing
+        # Auto-edit files, the lowest level: nothing has to be asked, the CLI changes nothing
         client.patch(
             f"/api/conversations/{cid}",
             json={"permission_mode": "auto_edit", "provider_id": provider["id"]},

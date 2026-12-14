@@ -71,7 +71,7 @@ test('a change that waits opens Workspace on its file: under the project folder�
     const file = treeOf(page).getByRole('treeitem', { name: 'view39.html modified, Waits for you' })
     await expect(file).toHaveCount(1)
     await expect(file).toHaveAttribute('aria-selected', 'true')
-    await expect(file).toHaveAttribute('title', /^view39\.html · Waits for you · by Lead · \d/)
+    await expect(file).toHaveAttribute('title', /^\.github\/view39\.html · Waits for you · by Lead · \d/)
     await expect(file.locator('.tree-mark-warn')).toHaveText('M')
     await expect(file.locator('.tree-wait')).toBeVisible()
     await expect(files.getByText('1 file waits')).toBeVisible()

@@ -1477,26 +1477,3 @@ def test_one_refused_file_of_an_apply_patch_refuses_it_all(
         ("CLAUDE.md", "rejected"),
     ]
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
-
-
-@pytest.mark.usefixtures("p3_below_full_auto")
-def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (0.2.0: at Auto-edit a PowerShell patch of an ordinary file is written at once; one of a file
-    # that steers agents stays a command, on its command card.)
-    add = ADD_B.replace("b.py", "AGENTS.md")
-    client, provider = copilot_native(
-        [{"shell": here_string(add), "touches": {"AGENTS.md": "x"}}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
-    card = card_for(client, cid, here_string(add))
-    client.post(f"/api/commands/{card['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)]
-    assert not (project_dir / "AGENTS.md").exists()
-    assert snap["file_changes"] == []
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]

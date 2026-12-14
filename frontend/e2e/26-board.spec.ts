@@ -23,8 +23,8 @@ async function ask(page: Page, message: string) {
 }
 
 test('two conversations of one project: the limit, and the file both want', async ({ page }) => {
-  const FIRST = 'flip the agents file, a $1 time'
-  const SECOND = 'flip the agents file, a $1 time'
+  const FIRST = 'flip the agents file, a first time'
+  const SECOND = 'flip the agents file, a second time'
   const WANTED = `AGENTS.md: held by Orchestrator in «${FIRST}», waited for by Orchestrator in «${SECOND}»`
   const strip = page.getByRole('status', { name: 'Another conversation wants the same file' })
   const changes = page.getByRole('region', { name: 'Workspace' })
