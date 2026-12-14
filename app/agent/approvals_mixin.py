@@ -754,8 +754,8 @@ class ApprovalsMixin:
         a change of the CLI's own settings (`.claude`, `.mcp.json`, `.claude.json`), which decide
         what it may do without asking. A file another agent holds is waited for, and the request is
         refused if the file changed meanwhile (`_write_claim`). The change is asked about on a card
-        with its diff where the level is Ask, where a standing file (one that tells later turns what
-        they may do) asks at that level, or where the CLI gives a reason - in a working copy only
+        with its diff where a standing file (one that tells later turns what they may do) asks at
+        the chat's level, or where the CLI gives a reason - in a working copy only
         where it gives one; otherwise, in the project, it is allowed and recorded when the CLI
         reports it done, and outside it is recorded at once as approved. A change KOLONİ cannot work
         out as a diff is asked in words, or, outside the project at a level that does not ask,
@@ -861,9 +861,9 @@ class ApprovalsMixin:
             )
         ) is not None:
             return no
-        asks = (
-            level == "ask" or self._standing_asks(ctx.run_id, standing, level) or bool(reason)
-        ) and (copy is None or bool(reason))
+        asks = (self._standing_asks(ctx.run_id, standing, level) or bool(reason)) and (
+            copy is None or bool(reason)
+        )
         if not asks and not outside:
             # Written by the CLI; recorded when it reports it done. In a working copy
             # at every level: the user is asked once, when the copy is taken in.

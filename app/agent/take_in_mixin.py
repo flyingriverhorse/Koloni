@@ -571,7 +571,7 @@ class TakeInMixin:
         pr = await self._pr_now(copy) if way == "pull_request" else None  # (outside the lock)
         # (take_in leaves a steering file to the user at every level, as `waiting.held_why` does
         # a copy's: its files are looked at as below Full auto)
-        level = "ask" if unasked else mode
+        level = "auto_edit" if unasked else mode
         sha = None
         async with self._way_in(copy.project):
             look = await self._branch_look(copy)

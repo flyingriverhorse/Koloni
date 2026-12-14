@@ -16,7 +16,6 @@ from sqlalchemy import func, select
 
 from app.agent import asks_open
 from app.agent.cards import (
-    _asked_about,
     _changes_nothing,
     _hands_back,
     _links_in_copy,
@@ -309,20 +308,17 @@ class NativeMixin:
                     "prompt": role.instructions or role.description or role.name,
                     "tools": tools,
                     **({"model": model} if model else {}),
-                    **({"asks": partial(self._inside_asks, ctx, capped)} if copilot else {}),
+                    **({"asks": self._inside_asks} if copilot else {}),
                 }
                 watch.roles[name] = (shown_name(role.name), held)
         return given
 
-    def _inside_asks(self: "AgentRunner", ctx: Ctx, tools: list[str]) -> bool:
-        """Whether a role with these tools, run inside Copilot (`_inside_roles`), is asked about
-        before it opens - as spawn_agent's is (`_asked_about`), at the app's `spawn_approval`
-        setting and the chat's permission level as its task comes, not as the turn began: a card at
-        Ask for one that changes things."""
+    def _inside_asks(self: "AgentRunner") -> bool:
+        """Whether a role run inside Copilot (`_inside_roles`) is asked about before it opens - as
+        spawn_agent's is, where the app's `spawn_approval` is "always", read as its task comes,
+        not as the turn began."""
         with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            approval = app_settings(session).spawn_approval
-            return _asked_about(approval, conversation.permission_mode, tools)
+            return app_settings(session).spawn_approval == "always"
 
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"

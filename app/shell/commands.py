@@ -5953,7 +5953,7 @@ def harms(command: str, instructions: bool = True) -> str:
     (`_commands_in` opens one quoted level; a night job still asks through `runs_another`).
     shortcut: at Full auto this check is a courtesy for honest commands, not a wall against
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
-    is not seen; Ask and Auto-edit are the wall (and `runs_another` at night).
+    is not seen; Auto-edit is the wall (and `runs_another` at night).
     shortcut: no harm is seen in `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c
     "shutil.rmtree('..')"` - they run at Full auto, and are never put to the check of the user's
     words (no harm, no check); add them to `danger` / `_sends` when the user meets one. A line

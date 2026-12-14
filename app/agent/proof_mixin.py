@@ -837,7 +837,7 @@ class ProofMixin:
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
         """As the Orchestrator's own run_command would be: "ask" - the user's own command, an Always
         run rule, the part's own test and Full auto pass the level's card (what asks at every level,
-        and Full auto's judge, still ask), a command the Orchestrator named at Ask or Auto-edit gets
+        and Full auto's judge, still ask), a command the Orchestrator named at Auto-edit gets
         one card a turn in a turn the user watches (`_runs_unasked`); else why not."""
         if off := web_off_reason(run.command, self._off()):
             return off

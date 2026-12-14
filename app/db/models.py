@@ -192,11 +192,9 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
     """A new chat, added: it starts with its folder's other folders and teams - less a team gone
     since; a recipe gone since is the team's default - and with what Settings › How agents work
     › A new chat starts with says (`AppSettings.new_chat_*`): Plan first (a plain chat plans once
-    it is moved into a folder); the model where its provider runs with it now (`allowed`), else
-    none - the Models page's first; Orchestrator model: automatic; its permission level only
-    where the user opened it from the app's own page (`by_user`) - one KOLONİ opens itself
-    (To-do's Do in chat, a night's job) or one asked for by a request that says nothing of where
-    it is from starts at Auto-edit files. From here they are its own."""
+    moved into a folder); the model where its provider runs with it now (`allowed`), else none;
+    its level only where the user opened it from the app's own page (`by_user`) - one asked for
+    by a request that says nothing of where it is from starts at Auto-edit files."""
     from app.db.settings_models import app_settings  # (it imports this module)
     from app.llm.providers import NotListed, allowed, stand_in  # (they import this module)
 

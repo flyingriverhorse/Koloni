@@ -247,7 +247,7 @@ class KindsMixin:
         """Code style and types: the project's own tools on the turn's files, where the work is
         (`proof_style.planned`), each run as KOLONİ's own command. What asks at every level still
         does; else no card at Full auto, nor where an Always
-        run rule of the chat covers the line; at Ask and Auto-edit a card, whose Always run rule is
+        run rule of the chat covers the line; at Auto-edit a card, whose Always run rule is
         the line's fixed part - the program and its options up to the first file it is given -,
         never the bare program. A yes covers that exact line in that folder for the turn
         (`held.yes`, as the test command's); a no stands for the tool in that folder. Never a
