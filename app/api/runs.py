@@ -13,11 +13,11 @@ from app.agent import TERMINAL
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS, typed_of
+from app.agent.words import APPROVED  # (the work turn's message: `chain.plan_work` reads it)
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands, proof_before
-from app.checked.proof_kinds import PLAN_GO
 from app.db.models import Agent, Conversation, Message, Run, now, project_of
 from app.shapes.schemas import (
     BoardPostIn,
@@ -229,10 +229,6 @@ async def write_note(
     if isinstance(note, str):
         raise HTTPException(409, note)
     return note
-
-
-# What the work turn of an approved plan is told; the plan follows it, word for word.
-APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 
 
 def later_turn(session: Session, run: Run) -> bool:

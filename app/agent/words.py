@@ -308,6 +308,10 @@ RUN_CHECKS_LEAD = (
     "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
     "the work or tell the user - never assume the condition holds."
 )
+# What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
+# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
+PLAN_GO = "Go ahead: carry out the approved plan below."
+APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 # What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
 # under its task (`AgentRunner._step_says`).
 # shortcut: told, not held - a step that wrote its test and ran none passes; `NOT_REPRODUCED`
