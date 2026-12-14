@@ -748,3 +748,25 @@ def test_a_row_ended_with_findings_left_is_told_the_orchestrator_by_koloni(
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
     said = ROW_LEFT.format(why=quoted("findings are left after Look at it"))
     assert said in opened["result"], opened["result"]
+
+
+def test_a_row_that_stopped_before_its_end_is_told_the_orchestrator_by_koloni(
+    make_client, wait_run, project_dir
+):
+    # G26 (live, F636): a row that ended stopped - its lead done before its review - was said only
+    # in the row's state; the Orchestrator took the work in with the finding open. KOLONİ's record
+    # goes beside the lead's report as for a row done with findings left: a fact, no gate.
+    from app.agent.chat_rows_mixin import ROW_LEFT
+    from app.teams.team import quoted
+
+    script = led(LEAD, spawn("Coder", "build a.py", "c1"))
+    script[LEAD] += [text("still at its end"), text("still at its end")]  # (told what is left)
+    client, _model = make_client({**script, "Coder": [step(write("a.py", "a\n")), text("built")]})
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(client, project_dir, (web, build_then_review(client)))
+    snap = wait_run(client, cid, run_id, LONG)
+    state = row(snap)
+    assert state["status"] == "stopped", (state["status"], state.get("why"))
+    assert state["why"].startswith(f"{LEAD} ended before"), state["why"]
+    (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
+    assert ROW_LEFT.format(why=quoted(state["why"])) in opened["result"], opened["result"]
