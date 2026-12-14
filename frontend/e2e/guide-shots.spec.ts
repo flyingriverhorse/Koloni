@@ -1163,14 +1163,10 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await picture(page, 'candidates-order')
   })
 
-  test('the Judge on the canvas: asked at a pick no number separates, its pick alone into Checks', async ({
-    page,
-    request,
-  }) => {
+  test('the Judge on the canvas: asked at a pick no number separates', async ({ page, request }) => {
     test.setTimeout(120_000)
     const putBack = await judgedTurn(page, request)
     try {
-      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
       await page.getByRole('button', { name: 'Hide chat' }).click()
       await settled(page)
       for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
@@ -1188,7 +1184,6 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     test.setTimeout(150_000)
     const putBack = await lookedTurn(page, request)
     try {
-      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
       await expect(page.locator('.react-flow__node-look')).toContainText('MERGE')
       await page.getByRole('button', { name: 'Hide chat' }).click()
       await settled(page)

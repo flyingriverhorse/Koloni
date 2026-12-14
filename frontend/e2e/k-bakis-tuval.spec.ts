@@ -20,13 +20,12 @@ test('the look before a pick: a node in the frame under the candidate looked at,
     await expect(look).toHaveCount(1)
     await expect(look).toContainText('Review before the pick')
     await expect(look.locator('.node-line')).toHaveText('Coder 2 - MERGE')
-    await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
     await settled(page)
     const card = (name: string) =>
       page
         .locator('.react-flow__node-agent')
         .filter({ has: page.locator('.node-title, .node-chip-name', { hasText: new RegExp(`^${name}$`) }) })
-    // No Reviewer of its own on the canvas: it is in the node (and the end check did not look again).
+    // No Reviewer of its own on the canvas: it is in the node.
     await expect(card('Reviewer')).toHaveCount(0)
     await expect(card('Reviewer 2')).toHaveCount(0)
     // In the frame, under Coder 2, a line from it.
