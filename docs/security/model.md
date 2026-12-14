@@ -202,8 +202,9 @@ turning it off.
   cards at every level; the places above stay never opened.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/tmp/browser/` (a branch's worktree has its
-  own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it is asked as a
-  secret file is, at every level, and a search of the whole folder counts it as one secret folder.
+  own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it - and a CLI's
+  own search or listing of the scratch folder (Claude Code's Grep of `.koloni/tmp`, say) - is asked
+  as a secret file is, at every level, and a search of the whole folder counts it as one secret folder.
   Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
   path in one piece - a wildcard (`.koloni/tmp/b*/p*/Cookies`), a folder entered first, a short name -
   is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
