@@ -223,9 +223,12 @@ def remember(runner: "AgentRunner", run_id: str, state: dict, here: list[str]) -
     changes."""
     if not recipe_run.goes_round(state) or state.get("kept_best", {}).get(state["at"]):
         return
-    seed = next((runner._seeded[one][1] for one in here if one in runner._seeded), None)
+    # (Its lead works in the project - no worktree seeded them, `_lead_in_project`: the step's start
+    # is a candidate's own copy as it was made, of the project then. Never an empty seed: every file
+    # would read as new since the step began, an old test changed later as the candidates' own.)
+    seed = next((held[1] or held[0] for one in here if (held := runner._seeded.get(one))), None)
     bases = runner.__dict__.setdefault("_evolve_base", {}).setdefault(run_id, {})
-    if seed is None:  # (none known now: no stale one stands for it)
+    if not seed:  # (none known now: no stale one stands for it)
         bases.pop(base_key(state), None)
     elif (bases.get(base_key(state)) or {}).get("seed") is not seed:
         bases[base_key(state)] = {"seed": seed, "texts": _texts(runner, run_id, seed, here[0])}

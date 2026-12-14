@@ -314,23 +314,11 @@ def held_names(client, snap):
     return [names[one] for one in held]
 
 
-@pytest.fixture
-def no_look(monkeypatch):
-    """A pick card built from a state alone, with no turn on record: the Reviewer's look before
-    the pick is not this test's subject (`candidates_review.step_why`: none applies, no words)."""
-    from app.agent import candidates_review
-
-    monkeypatch.setattr(candidates_review, "step_why", lambda *_args: "")
-
-
 def picked_rows(snap):
-    """The turn's Checked rows of a pick KOLONİ made with no card."""
-    return [
-        one["text"]
-        for message in snap["messages"]
-        for one in message.get("checked") or []
-        if one["kind"] == "candidates"
-    ]
+    """KOLONİ's lines of the turn's picks (T4: told its opener in the step's tool result - never a
+    Checked row): "KOLONİ's pick: Coder 2, because it has the highest score", in order."""
+    found = re.findall(r"KOLONİ's pick: .*?(?=\.(?: |$|\n))", results(snap).replace("\\'", "'"))
+    return list(dict.fromkeys(found))
 
 
 def results(snap):
