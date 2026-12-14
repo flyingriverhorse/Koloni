@@ -3,9 +3,12 @@ and Review it, as the ready one was drawn before T1 thinned it (`TESTED`; the ru
 a recipe of the user's): a failing test goes back to Fix it (R1); a check that reports nothing wrong while a test run on
 record failed is blocked (R2) - a later help, list or narrower run of the tool hides none; a
 Tester that ran no command but reads or ones that check nothing (`python -c "pass"`) does not pass
-(R3); Reproduce it writes a failing test and fixes nothing (R4)."""
+(R3); Reproduce it writes a failing test and fixes nothing (R4). The team's lead runs the row (T1,
+`k-tarif-lider`): each scenario's "Lead" steps are its lead's (`make_client` below, `under`), the
+steps opened under it. (T2: no end check, Ready for you nor Fix it of a recipe's.)"""
 
-from app.agent import stronger_mixin
+import pytest
+
 from app.agent.words import RAN_NOTHING, REPRODUCE_FIRST, RUN_TO_PASS
 from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor
@@ -18,9 +21,25 @@ from tests.test_recipe_conditions import FAILING
 from tests.test_recipe_run_scenarios import NONE, asked, by_call, made, recipe_named, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, spawn, step, under
 
 PYTEST = "python -m pytest -q"
+BACKEND, WEB = "Backend / API lead", "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, its "Lead" steps moved to the team's lead (`BACKEND`: its Bugfix;
+    a scenario of Web app's names `WEB` itself)."""
+
+    def made(script, *args, **more):
+        if isinstance(script, dict) and not {BACKEND, WEB} & set(script):
+            script = under(BACKEND, script)
+        return make_client(script, *args, **more)
+
+    return made
+
+
 FAILED = Script(["1 failed, 3 passed\n"], exit_code=1)
 PASSED = Script(["4 passed\n"], exit_code=0)
 
@@ -118,7 +137,7 @@ def agent(snap, name):
     return next(a for a in snap["agents"] if a["name"] == name)
 
 
-def opened(snap, depth=1):
+def opened(snap, depth=2):
     """The roles opened at `depth`, in order: 2 for the steps of a row its team's lead runs."""
     return [a["role_name"] for a in snap["agents"] if a["depth"] == depth]
 
@@ -136,7 +155,7 @@ def test_a_tester_that_says_none_with_a_failing_run_blocks(make_client, wait_run
     assert [(f["what"], f["blocking"]) for f in held] == [
         (f"last test run failed (exit 1): {PYTEST}", True)
     ], held
-    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[2][1]
+    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[3][1]
     # (The second run passed: nothing held against it.)
     assert agent(snap, "Tester 2")["findings"] == []
 
@@ -218,7 +237,7 @@ def test_the_reproduction_test_is_never_already_failing_before(make_client, wait
     assert [(f["what"], f["blocking"]) for f in held] == [
         (f"last test run failed (exit 1): {PYTEST}", True)
     ], held
-    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[2][1]
+    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[3][1]
 
 
 UNITTEST = "python -m unittest -q test_bf037"
@@ -243,7 +262,7 @@ def test_a_tester_whose_failing_run_is_followed_by_a_help_blocks(
     assert [(f["what"], f["blocking"]) for f in held] == [
         (f"last test run failed (exit 1): {UNITTEST}", True)
     ], held
-    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[2][1]
+    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[3][1]
 
 
 def test_a_narrower_pass_does_not_hide_a_whole_runs_failure(make_client, wait_run, project_dir):
@@ -344,7 +363,7 @@ def test_a_tester_that_only_read_does_not_pass(make_client, wait_run, project_di
     assert agent(snap, "Tester")["findings"] == [RAN_NOTHING]
 
 
-def test_a_check_whose_command_the_user_declined_stops_at_ready_for_you(
+def test_a_check_whose_command_the_user_declined_stops_the_recipe_not_checked(
     make_client, wait_run, project_dir
 ):
     # Review of S4: no loop back to a Coder who could not act on it - the user's, not checked.
@@ -377,7 +396,7 @@ def test_a_check_whose_command_the_user_declined_stops_at_ready_for_you(
     assert client.post(f"/api/commands/{proposed['id']}/reject", headers=OWN).status_code == 200
     snap = until(client, cid, over)
     assert (row(snap)["status"], row(snap)["why"]) == (
-        "ready",
+        "done",
         f"Not checked: you declined {PYTEST}",
     ), row(snap)
     assert opened(snap) == ["Debugger", "Coder", "Tester"], by_call(snap)
@@ -395,11 +414,16 @@ def test_a_tester_at_the_reproduce_step_may_see_the_test_fail(make_client, wait_
     )
     client, _model = make_client(
         {
-            "Lead": [
-                spawn("Tester", "show the bug with a failing test", "t1"),
-                spawn("Coder", "fix it", "c1"),
-                text("done"),
-            ],
+            **under(
+                WEB,
+                {
+                    "Lead": [
+                        spawn("Tester", "show the bug with a failing test", "t1"),
+                        spawn("Coder", "fix it", "c1"),
+                        text("done"),
+                    ]
+                },
+            ),
             "Tester": ran_tests(),
             "Coder": [step(write("calc.py", "x = 1\n")), text("fixed")],
         },
@@ -442,7 +466,7 @@ def test_a_tester_that_ran_nothing_does_not_pass(make_client, wait_run, project_
         snap
     )
     assert agent(snap, "Tester")["findings"] == [RAN_NOTHING]
-    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[2][1]
+    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[3][1]
     assert agent(snap, "Tester 2")["findings"] == []
 
 
@@ -456,7 +480,7 @@ def test_a_reviewer_without_run_command_is_not_held_to_r3(make_client, wait_run,
     # (It ran no command - it has none to run: its "none" stands.)
     assert not [c for c in snap["commands"] if c["agent_id"] == agent(snap, "Reviewer")["id"]]
     assert agent(snap, "Reviewer")["findings"] == []
-    assert row(snap)["status"] == "in"  # (Full auto takes it in)
+    assert row(snap)["status"] == "done"
 
 
 def test_a_cli_tester_whose_commands_are_not_seen_is_not_held_to_r3(
@@ -484,31 +508,15 @@ def test_bugfix_failing_test_goes_back_to_fix_twice_then_stops(make_client, wait
         by_call(snap)
     )
     state = row(snap)
-    # (S11, decision 18 - CL-305: at Full auto its tests still failing, the work is NOT taken in -
-    # no card either: it stays in its copy, kept, and Checked says so with Take in anyway.)
+    # (T2: the row ends with what was left said; its work waits on its lead's card - no "Not taken
+    # in" of KOLONİ's own.)
     assert (state["status"], state["why"]) == (
-        "stopped",
+        "done",
         "findings are left after 2 rounds of Test it",
     ), state
-    told = [said for _status, said in by_call(snap)]
+    told = [said for _status, said in by_call(snap)][1:]  # (the lead's own spawn calls)
     assert "round 1 of 2" in told[2] and "round 2 of 2" in told[4]
     assert "The recipe stops here: findings are left after 2 rounds of Test it" in told[6]
-    assert stronger_mixin.NOT_TAKEN_TOLD.format(why=stronger_mixin.RECIPE_FAILING) in told[6]
-    assert not (project_dir / "calc.py").exists()  # (nothing of it in the project)
-    (held,) = [
-        r
-        for m in snap["messages"]
-        if m["role"] == "checked"
-        for r in m["checked"]
-        if r["kind"] == "not_taken"
-    ]
-    assert held["state"] == "failed" and held["merge_id"] and held["question"], held
-    # Take in anyway: the user's word, from the row - the kept copy goes in.
-    taken = client.post(
-        f"/api/merges/{held['merge_id']}/approve", headers={"Origin": "http://127.0.0.1:8790"}
-    )
-    assert taken.status_code == 200, taken.text
-    assert (project_dir / "calc.py").exists()
 
 
 def test_the_reproduce_step_is_told_to_write_a_failing_test_only(
@@ -621,57 +629,3 @@ def test_a_reproduce_step_whose_own_test_failed_is_not_held(make_client, wait_ru
     snap = wait_run(client, cid, run_id)
     held = [f["what"] for f in agent(snap, "Debugger")["findings"] or []]
     assert not any(one.startswith(NOT_REPRODUCED["what"].split(":")[0]) for one in held), held
-
-
-def test_fix_it_on_work_not_taken_in_goes_on_in_its_kept_copy(make_client, wait_run, project_dir):
-    # (S11: the user's answer starts a turn that works in the kept work's copy - what was done
-    # there holds - and goes in at its end when its tests pass)
-    executor = ScriptedExecutor([REPRO, FAILED, FAILED, FAILED, PASSED, PASSED, PASSED])
-    shown = scripts(ran_tests(), ran_tests(id="k2"), ran_tests(id="k3"), review=False)
-    shown["Lead"] = [
-        *shown["Lead"],
-        step(write("fixed.py", "y = 1\n", "wf")),
-        text("fixed it in the kept work"),
-    ]
-    client, _model = make_client(shown, executor=executor)
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    (held,) = [
-        r
-        for m in snap["messages"]
-        if m["role"] == "checked"
-        for r in m["checked"]
-        if r["kind"] == "not_taken"
-    ]
-    assert (
-        client.post(
-            f"/api/runs/{run_id}/held/fix", json={"merge_id": "nope", "reply": "y"}, headers=OWN
-        ).status_code
-        == 409
-    )
-    client.patch(f"/api/conversations/{cid}", json={"lead_hands_code": False}, headers=OWN)
-    went = client.post(
-        f"/api/runs/{run_id}/held/fix",
-        json={"merge_id": held["merge_id"], "reply": "zero is fine"},
-        headers=OWN,
-    )
-    assert went.status_code == 202, went.text
-    second = went.json()["run_id"]
-    snap = wait_run(client, cid, second)
-    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]
-    assert (project_dir / "calc.py").exists() and (project_dir / "fixed.py").exists(), (
-        [
-            (c["name"], c["status"], (c.get("result") or "")[:200])
-            for c in snap["tool_calls"]
-            if c["run_id"] == second
-        ],
-        [(f["path"], f["status"]) for f in snap["file_changes"] if f["run_id"] == second],
-    )
-    # (N2: nothing was written after its check - its take in at the end is no later change)
-    rows = [
-        r["text"]
-        for m in snap["messages"]
-        if m["role"] == "checked" and m["run_id"] == second
-        for r in m["checked"]
-    ]
-    assert rows and not any("on the last change" in one for one in rows), rows

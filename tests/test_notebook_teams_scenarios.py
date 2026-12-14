@@ -14,8 +14,6 @@ Contract:
 import json
 from types import SimpleNamespace
 
-import pytest
-
 from app.agent import AgentRunner
 from app.db.models import BoardPost
 from app.teams.board import FOR_TEAM, PUSHED, pushed
@@ -32,7 +30,6 @@ from tests.test_spawn import begin, call, spawn, step
 from tests.test_topic_scenarios import turn
 from tests.test_topics import db
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 

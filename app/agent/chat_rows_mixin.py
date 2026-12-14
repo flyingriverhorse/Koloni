@@ -45,11 +45,6 @@ from app.teams.roles import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# Till 0.1.14 the Orchestrator ran a recipe's row itself in a chat of one team (or its team's lead
-# off). The suite's older recipe tests still script that way: `tests/conftest` turns this on for
-# them. T1b (`k-tarif-test`) moves them to the lead and removes it, with the Orchestrator's arms.
-ORCHESTRATOR_RUNS_ROW = False
-
 LEADS_RUN = (
     "this chat's teams are run by their leads ({leads}): open only those the user's "
     f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
@@ -236,8 +231,7 @@ class ChatRowsMixin:
         for row in conversation.teams:
             team = session.get_one(Team, row.team_id)
             led = (several and team.lead_on) or (
-                not (ORCHESTRATOR_RUNS_ROW or row.no_recipe)
-                and bool(row.recipe_id or team.default_recipe_id)
+                not row.no_recipe and bool(row.recipe_id or team.default_recipe_id)
             )
             found.append((row, team, session.get(Role, team.lead_role_id or "") if led else None))
         return found

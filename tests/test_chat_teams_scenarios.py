@@ -22,15 +22,11 @@ Contract:
 - A project's `teams_mode` and `teams` (the same rows) are what its new chats start with.
 """
 
-import pytest
-
 from tests.conftest import ready_recipe as recipe
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, names, step
 from tests.test_tier_scenarios import ORIGIN
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 OWN = {"Origin": ORIGIN}
 

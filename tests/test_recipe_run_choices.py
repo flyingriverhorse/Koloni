@@ -2,8 +2,6 @@
 step to the roles it names; what answer chooses, and when. Out of `test_recipe_run_scenarios` (its
 size), run as it is: under the team's lead (T1, `k-tarif-lider`)."""
 
-import pytest
-
 from tests.conftest import ready_recipe as recipe_named
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -12,8 +10,6 @@ from tests.test_recipe_run_scenarios import FOUND, LEAD, NONE, answer, asked, by
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 
 def test_the_users_choice_on_a_card_of_some_of_an_all_at_once_steps_roles_opens_only_those(
@@ -257,33 +253,54 @@ def test_a_card_answered_before_the_step_was_come_to_does_not_narrow_it(
     assert reviewers(wait_run(client, cid, run_id)) == ["Coder", "Reviewer", "Security reviewer"]
 
 
-# (Not moved: a card mid-recipe has no way under the lead - a lead running its recipe asks the user
-# nothing, B-202 - so B-173's narrowing of a later step is the Orchestrator's way only.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
+def reviews_fix_check(client):
+    """A Reviewer and a Security reviewer at once, then the fix, then a check - back to the
+    reviews at most once."""
+    return made(
+        client,
+        "Reviews, fix, check",
+        graph(
+            [
+                part("code", "Code review", {"role": "Reviewer"}, group="reviews"),
+                part("security", "Security review", {"role": "Security reviewer"}, group="reviews"),
+                part("fix", "Fix it", {"role": "Coder"}),
+                part("check", "Check it", {"role": "Tester"}, done_when="no_findings"),
+            ],
+            [("start", "reviews"), ("reviews", "fix"), ("fix", "check"), ("check", "end")],
+            loops=[{"from": "check", "to": "reviews", "rounds": 1}],
+            groups=[{"id": "reviews", "name": "Reviews"}],
+            ends=[{"id": "end", "then": "report"}],
+        ),
+    )
+
+
 def test_a_loop_round_back_to_the_step_does_not_keep_its_narrowing(
     make_client, wait_run, project_dir
 ):
+    # (The card is answered at the row's first step, before its lead opens - a lead running its
+    # recipe asks the user nothing, B-202; the loop comes back to that step as drawn.)
     client, _model = make_client(
         {
-            "Lead": [
-                spawn("Coder", "build it", "c1"),
-                choose(options=["Only with the Reviewer", "Both"]),
+            "Lead": [choose(options=["Only with the Reviewer", "Both"]), *opens(LEAD)],
+            LEAD: [
                 spawn("Reviewer", "review it", "r1"),
+                spawn("Coder", "fix it", "c1"),
+                spawn("Tester", "check it", "t1"),
                 step(
-                    call(
-                        "spawn_agent",
-                        {"role": "Coder", "task": "fix", "findings_from": "Reviewer"},
-                        "c2",
-                    )
+                    call("spawn_agent", {"role": "Reviewer", "task": "review it again"}, "r3"),
+                    call("spawn_agent", {"role": "Security reviewer", "task": "again"}, "s1"),
                 ),
-                spawn("Reviewer", "review it again", "r2"),
+                spawn("Coder", "fix it again", "c2"),
+                spawn("Tester", "check it again", "t2"),
                 text("done"),
             ],
-            "Coder": [text("built")],
-            "Coder 2": [text("fixed")],
-            "Reviewer": [text(FOUND)],
+            "Reviewer": [text(NONE)],
+            "Coder": [text("fixed")],
+            "Tester": [text(FOUND)],
             "Reviewer 2": [text(NONE)],
             "Security reviewer": [text(NONE)],
+            "Coder 2": [text("fixed again")],
+            "Tester 2": [text(NONE)],
         }
     )
     web = teams_of(client)["Web app"]
@@ -293,16 +310,13 @@ def test_a_loop_round_back_to_the_step_does_not_keep_its_narrowing(
         mode="auto_edit",
         spawn_approval="never",
         teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build_and_review(client)["id"]}],
+        teams=[{"team_id": web["id"], "recipe_id": reviews_fix_check(client)["id"]}],
     )
     answer(client, asked(until(client, cid, asked)), "Only with the Reviewer")
     snap = wait_run(client, cid, run_id)
-    # Round one, the Reviewer alone; round two, as drawn.
-    assert [a["role_name"] for a in snap["agents"] if a["depth"] == 1] == [
-        "Coder",
-        "Reviewer",
-        "Coder",
-        "Reviewer",
-        "Security reviewer",
-    ]
-    assert [s["left_out"] for s in row(snap)["steps"]] == [[], [], []]
+    # Round one, the Reviewer alone; round two, as drawn (its two opened at once: in no order).
+    opened = [a["role_name"] for a in snap["agents"] if a["depth"] == 2]
+    assert opened[:3] == ["Reviewer", "Coder", "Tester"], by_call(snap)
+    assert sorted(opened[3:5]) == ["Reviewer", "Security reviewer"], by_call(snap)
+    assert opened[5:] == ["Coder", "Tester"], by_call(snap)
+    assert [s["left_out"] for s in row(snap)["steps"]] == [[], [], [], []]

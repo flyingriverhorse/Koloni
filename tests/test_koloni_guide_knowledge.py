@@ -18,8 +18,6 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import by_call, manual, recipe_named, row, strip
 from tests.test_spawn import begin, opens, spawn
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
-
 GUIDE = {"topic": "KOLONİ guide", "sources": ["koloni-guide:"]}
 
 

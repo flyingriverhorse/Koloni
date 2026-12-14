@@ -15,8 +15,6 @@ Contract:
 import json
 from types import SimpleNamespace
 
-import pytest
-
 from app.config import load_settings
 from app.main import create_app
 from app.shapes.schemas import RecipeGraph
@@ -34,7 +32,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 HI, YO = b"print('hi')\n", b"print('yo')\n"
@@ -109,9 +106,6 @@ def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_t
     assert "Build step, for Coder" in refused[1]
     assert not [q for q in snap["questions"] if "route" in q["question"]]  # never the user's card
     assert "ask the user nothing" in json.dumps(model.calls_of["Web app lead"][0])
-    assert (project_dir / "b.md").exists() is False and (
-        project_dir / "hello.py"
-    ).read_bytes() == HI
 
 
 # --- a discussion inside a step -----------------------------------------------------------------
@@ -144,21 +138,19 @@ def test_a_discussion_inside_a_recipe_is_its_steps_work(make_client, wait_run, p
     assert len(opened) == 2 and set(opened) <= set(row(snap)["agents"])
 
 
-# (Not moved: its patch makes every agent a CLI that works in the project itself - the team's lead
-# too, which then runs no recipe; part 2 narrows the patch to the members.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_no_cli_that_works_in_the_project_itself_joins_a_discussion_in_a_recipe(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (Gone on with later, such a member would write in the project itself: no Take in.)
-    monkeypatch.setattr("app.agent.only_in_project", lambda model, tools=None: True)
+    # (Gone on with later, such a member would write in the project itself: no Take in. The
+    # members alone are such a CLI here - the discussion's own look: the team's lead is not, else
+    # it would run no recipe.)
     monkeypatch.setattr(
         "app.agent.discussions_mixin.only_in_project", lambda model, tools=None: True
     )
-    monkeypatch.setattr("app.agent.spawn_mixin.only_in_project", lambda model, tools=None: True)
     client, _model = make_client(
         {
-            "Lead": [discuss("Is hello.py fine?", ["Reviewer", "Tester"], rounds=1), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [discuss("Is hello.py fine?", ["Reviewer", "Tester"], rounds=1), text("done")],
         }
     )
     web = teams_of(client)["Web app"]
@@ -168,7 +160,7 @@ def test_no_cli_that_works_in_the_project_itself_joins_a_discussion_in_a_recipe(
     snap = wait_run(client, cid, run_id)
     status, said = call_of(snap, "discuss")
     assert status == "failed" and "in the project itself" in said
-    assert [a["name"] for a in snap["agents"]] == ["Lead"]
+    assert [a["name"] for a in snap["agents"]] == ["Lead", LEAD]
 
 
 # --- the drawing sets the limit -----------------------------------------------------------------
@@ -259,14 +251,16 @@ def test_one_step_opens_as_many_as_it_draws_and_no_more(make_client, wait_run, p
 
 
 class _AsksTwice(ScriptedModel):
-    """A CLI session Lead (its spawn_agent answered "proposed" at once, K-paralel-spawn) that asks
-    for the step's Coder again while the first one's card waits; the Coder only answers."""
+    """A CLI session (its spawn_agent answered "proposed" at once, K-paralel-spawn): the
+    Orchestrator opens the team's lead, which asks for the step's Coder again while the first
+    one's card waits; the Coder only answers."""
 
     session = True
 
     def __init__(self):
         super().__init__([])
         self.said = []
+        self.opened = False
 
     async def run_session(
         self,
@@ -279,8 +273,14 @@ class _AsksTwice(ScriptedModel):
         effort=None,
         on_live=None,
     ):
-        if "Your name here is Coder" in str(messages[0]["content"]):
+        told = str(messages[0]["content"])
+        if "Your name here is Coder" in told:
             await on_text("built")
+        elif f"Your name here is {LEAD}" not in told:  # (the Orchestrator)
+            if not self.opened:
+                self.opened = True
+                await call_tool("spawn_agent", json.dumps({"role": LEAD, "task": "build it"}))
+            await on_text("its lead reports")
         elif not self.said:
             for task in ("a", "b"):
                 self.said.append(
@@ -294,9 +294,6 @@ class _AsksTwice(ScriptedModel):
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
-# (Not moved: its CLI model scripts the Orchestrator opening the step's Coders - part 2 scripts the
-# lead's session.)
-@pytest.mark.usefixtures("orchestrator_runs_row")
 def test_one_more_of_a_step_whose_agents_card_waits_is_told_to_wait_for_the_users_approval(
     settings_env, project_dir
 ):

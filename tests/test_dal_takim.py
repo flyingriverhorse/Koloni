@@ -344,7 +344,6 @@ def test_on_branch_is_refused_with_why_where_the_project_has_no_git(
     assert tool["status"] == "failed" and "not the top folder of a git" in tool["result"]
 
 
-@pytest.mark.usefixtures("lead_runs_row")
 def test_on_branch_names_the_branch_of_a_lead_that_runs_a_recipe(
     make_client, wait_run, repo, monkeypatch
 ):
