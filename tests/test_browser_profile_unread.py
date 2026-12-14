@@ -76,6 +76,25 @@ def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
 
 
 @pytest.mark.parametrize(
+    ("line", "asked"),
+    [
+        # (k-canli-2a review 4: a glob keeps a search off the profile's files - no extension)
+        ("rg KEYWORD -g '*.py'", False),
+        ("grep -r KEYWORD . --include=*.py", False),
+        ("grep -rn KEYWORD --include='*.py' .", False),
+        ("rg KEYWORD", True),
+        ("grep -r KEYWORD .", True),
+        ("rg KEYWORD -g '*'", True),
+    ],
+)
+def test_a_search_narrowed_by_a_glob_does_not_reach_the_profile(tmp_path, line, asked):
+    from app.shell.commands import search_reason
+
+    profile(tmp_path, PROFILES[0])
+    assert bool(search_reason(line, tmp_path)) is asked, line
+
+
+@pytest.mark.parametrize(
     "line", ["cat .koloni/tmp/browser/shots/a.png", "Get-ChildItem .koloni\\tmp\\browser\\shots"]
 )
 def test_its_screenshots_stay_free(line):

@@ -45,6 +45,7 @@ from app.workspace import (
     secret_files,
     secret_in_project,
 )
+from app.workspace.browser_profile import browser_own
 from app.workspace.copies import LINKED, folders
 
 MAX_STORED_OUTPUT = 1024 * 1024
@@ -5498,9 +5499,11 @@ def _reaches(scope: tuple[list[str], list[str]], secret: str, root: Path) -> boo
     quotes taken off, is read as two; it may then not reach what it does."""
     # (In any case: Windows opens `Config\id_rsa` as `config\id_rsa`.)
     paths, globs = [p.casefold() for p in scope[0]], [g.casefold() for g in scope[1]]
-    is_dir = (root / secret).is_dir()
     secret = secret.casefold()
     parts = secret.split("/")
+    # (KOLONİ's browser profile is held as a folder, but a glob keeps a search off its files, which
+    # have no extension: `rg x -g '*.py'` - k-canli-2a review)
+    is_dir = (root / secret).is_dir() and not browser_own(parts)
     tails = ["/".join(parts[at:]) for at in range(len(parts))]
     kept = (
         not globs
