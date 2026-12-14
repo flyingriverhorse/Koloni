@@ -44,7 +44,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 <td width="50%"><img src="docs/images/usage.png" alt="The Usage page for all projects: what the month cost in a sentence, the budget of all of KOLONİ as ten cells, the last 30 days in a strip, and the table by provider and model"><br><sub><b>Usage.</b> What the month cost and how much of its budget is used, day by day; tokens, AI credits and plan windows as the CLIs reported them; nothing invented.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work in this turn with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot;; and the message box with After this turn and Send now"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
+<td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work on this message with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot;; and the message box with After this answer and Send now"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
 <td width="50%"><img src="docs/images/checks-loop.png" alt="The canvas: right of the Orchestrator's three Coders, the Checks · KOLONİ loop - Reviewer ×3, Security reviewer ×3 and Coder · fix ×2, 3 looks, 2 fix rounds, on hold - and its panel listing each round"><br><sub><b>KOLONİ's checks.</b> KOLONİ's looks and the fixes it sent back, one box on the canvas; click it for each round.</sub></td>
 </tr>
 </table>
@@ -74,15 +74,15 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   its work waits on the lead's card for the Orchestrator's `take_in` or your **Merge**), discussions, Candidates from the chat
   (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
   best goes on; where no score tells them apart, or an Evolve has no measure command, the built-in Judge
-  reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
-  turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [What stops an agent](docs/agents/step-limits.md)
+  reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes under
+  an answer still at work, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
-  report wakes its next answer; **Send now** puts your message into the turn at work and the
+  report wakes its next answer; **Send now** puts your message into the answer at work and the
   Orchestrator answers it there; it can stop an agent; **Stop** on one agent stops it alone, its work
   committed on its branch, on its card. A line over the chat says who is at work, the
-  Orchestrator's step, what waits and what the turn cost; the Orchestrator can ask a second model for
+  Orchestrator's step, what waits and what the answer cost; the Orchestrator can ask a second model for
   advice, note a decision for you and read a pull request's reviews. **Stop** on a running command's row
-  ends that command alone (a CLI's own: that CLI's turn), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
+  ends that command alone (a CLI's own: that CLI's current answer), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded; a link to a project file in an answer opens it in the Workspace, with **Show in folder** and
   **Open** for a document or a picture. Say "take that back" and the Orchestrator reverts the commit with git; Stop or Stop everything keeps half-done work behind a card.
@@ -94,7 +94,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Proof on record**: KOLONİ does not decide when the work is done - it shows what was checked and what
   was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
   project's main check with `run_checks` once the work is together (it measures; a review is a Reviewer the
-  Orchestrator opens for a big or security-touching change), a recipe's turn too, once its lead's branch
+  Orchestrator opens for a big or security-touching change), a recipe's work too, once its lead's branch
   is in. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
@@ -111,7 +111,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   (**Refuse and go on**, a new KOLONİ's default) - or, with **Ask me**, puts it on a card; in a chat you
   watch it also decides a plain read outside the project - your programs' data too, where a login store
   stays a card -: one it lets through is listed under Decided for you, one it does not is not read, and
-  the turn's **Not done this turn** lets you allow it once after the turn; where no judge's provider has
+  the answer's **Not done** lets you allow it once after the answer; where no judge's provider has
   room, the commands it would look at run as with it off, listed once; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
@@ -219,7 +219,7 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
   without a card only on a sentence you typed asking for it, read by a judge model measured for that
   question.
 - A secret given on a card goes only into that command's environment, never into the chat, the
-  record or the model. A branch holding that turn's secret is deleted, not merged.
+  record or the model. A branch holding a secret given for that work is deleted, not merged.
 - An agent's git on its branch runs none of your repository's hooks, and a pull request never pushes
   commits of yours that origin does not have.
 - Keys are stored in plain text in `runtime/data/koloni.db`; keep `runtime/` private. What leaves

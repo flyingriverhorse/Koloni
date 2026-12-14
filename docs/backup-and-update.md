@@ -39,7 +39,7 @@ logs, and the CLIs' own sign-ins.
 3. Your data as it was is set aside in `runtime/before-restore/`, not deleted.
 4. "What starts by itself waits until you press Resume." KOLONİ starts held (**Held · Resume** in the top bar).
 
-If the file had no keys, the page lists what needs its key again. A restore is refused while a turn is at
+If the file had no keys, the page lists what needs its key again. A restore is refused while an answer or an agent is at
 work, or if the file is not a KOLONİ export, comes from a newer KOLONİ, or is damaged. If a restore fails
 at the start, your old data is put back, and the page says so. A file from an older KOLONİ is migrated at
 that start like any database: one from before 0.1.11 comes back with **When the judge finds a command

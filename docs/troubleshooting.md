@@ -86,7 +86,7 @@ and where the backup is.
 **"Copilot can't use {model} on your account: pick another model"**
 : Or, when Copilot runs as a session and refuses it as it starts: "GitHub Copilot CLI exited with code 1:
   Error: Model "{model}" from --model flag is not available." KOLONİ's list offers a model that your
-  Copilot account or CLI does not take - also one your account's own list names, refused as the turn
+  Copilot account or CLI does not take - also one your account's own list names, refused as an answer
   starts. KOLONİ switches that model off on the Copilot provider's **Models** tab and asks your account
   again; pick another model. See [Copilot on your GitHub account](models/copilot.md#models).
 
@@ -103,7 +103,7 @@ and where the backup is.
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
 **Tokens show as "–" or "unknown" for a CLI**
-: KOLONİ counts only what a CLI reports, and estimates none: where it said none (a turn stopped before
+: KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the
   agent's window "unknown". GitHub Copilot CLI reports its
   tokens and AI credits (or premium requests) run **Native**, and run as a session too - measured
@@ -111,9 +111,9 @@ and where the backup is.
   used, look at the provider's plan meter, which Copilot has on your GitHub account (not on a model
   server of your own). See [Usage and budgets](money/usage.md#plan-meters).
 
-## When a turn fails
+## When an answer fails { #when-a-turn-fails }
 
-A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step under it:
+A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step under it:
 
 | Reason | Next step shown |
 |---|---|
@@ -126,7 +126,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 | no model provider is set up | "Add one on the Models page." |
 
 **"the CLI stopped without finishing"**
-: The CLI closed in the middle of its turn. The turn ends within a few seconds, even if a command the
+: The CLI closed in the middle of its answer. The answer ends within a few seconds, even if a command the
   CLI started was still running. The programs it started end with it, as they do when you press
   **Stop**, so none keeps running or spending your plan.
 
@@ -139,7 +139,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   if your model pauses for long.
 
 **"Interrupted by a server restart. Send a message to continue."**
-: KOLONİ stopped while the turn ran. Nothing is run again by itself. Send a message to go on.
+: KOLONİ stopped while the answer ran. Nothing is run again by itself. Send a message to go on.
 
 **"Not sent: KOLONİ restarted"**
 : KOLONİ stopped while your message was queued, so it never reached the Orchestrator. Press **Send**
@@ -154,8 +154,8 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 : An agent repeated a call with the same result 10 times in a row, the same call failed the same
   way 5 times, or it wrote the same message 5 times, with nothing moving in between - after it was told once to try
   another way. A sub-agent
-  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in a turn you
-  started, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
+  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in an answer to your own
+  message, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
   in a new message what to do differently. See
   [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
@@ -258,7 +258,7 @@ requests and tools you allow. See [Data and privacy](security/privacy.md).
 **Can I give a running command some input?**
 No. A command gets no input: what it reads from its input ends at once, so most that ask for some stop there.
 One that waits all the same - for a window it opened, or the network - has no time limit since 0.1.11 unless you
-set one: it runs until you press **Stop** on its row (or on the turn); an agent that works on after its
+set one: it runs until you press **Stop** on its row (or on the answer); an agent that works on after its
 answer is stopped at **A background agent runs at most (hours)** where you set it, and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
 ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
@@ -272,9 +272,9 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 **At Full auto, why did a read outside the project still ask me?**
 Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
 0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
-and the read is a line of the turn's [Not done this turn](use/permissions.md#not-done-this-turn), where
+and the read is a line of the answer's [Not done](use/permissions.md#not-done-this-turn), where
 **Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
-a turn, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
+an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
 outside the project?** card still comes with Full auto's judge switched off
 and, at every level, for a store of logins, cookies
 or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,

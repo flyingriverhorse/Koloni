@@ -27,7 +27,7 @@ needs the page at every level), rename or narrow a chat, stop things, and a few 
 [What a request from elsewhere may still do](../security/model.md#what-a-request-from-elsewhere-may-still-do).
 
 A message, `POST /api/conversations/{id}/messages`, with no `Origin` is never taken as yours; a chat at
-Auto-edit files or Full auto refuses it (403). While such a message's turn waits or works, or a plan it
+Auto-edit files or Full auto refuses it (403). While such a message's work waits or runs, or a plan it
 wrote waits or its work runs, raising that chat's level is refused (409).
 
 The page sends a message with `shown_level`, the level its box showed as Send was pressed (`ask`,

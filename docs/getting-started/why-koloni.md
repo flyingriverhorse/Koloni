@@ -11,7 +11,7 @@ use, and the models you choose, in one place on your own machine, and shows you 
 - **Any model you have.** Claude Code, Codex, GitHub Copilot CLI and agy on your own plans, an API
   key, or a model server on your own machine, side by side. Each agent shows the provider and model it
   really ran on.
-- **Evidence, not a story.** The canvas draws every turn from the record: the agents, their tools,
+- **Evidence, not a story.** The canvas draws every answer from the record: the agents, their tools,
   commands and the files they changed, with real diffs. Under an answer, **Checked** says which tests
   passed, failed or did not run; the Orchestrator decides what to do about it. A value KOLONİ does not know
   is shown as unknown.
