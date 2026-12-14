@@ -1,8 +1,10 @@
 """A search told to pass `.koloni` by (rg's `-g '!x'`, grep's `--exclude(-dir)`, find's `-not -path`)
-names no place it opens - as in 0.1.12; no other exclusion is read (T1's door for listers came out:
-the owner judges it). What the search exclusion took for a value it was not is the card again
-(T1 review): a redirect in it, a word given as `-e`'s value, a part cut at a join the shell does not
-see."""
+names no place it opens - as in 0.1.12. T1's door for listers came out (11 Dec: a rule table that
+does not end); G35 (14 Dec, seen live at Full auto) frees two exact filter shapes only: PowerShell's
+`Where-Object { $_.X -notmatch '<literal>' }` and a lone `grep -v <pattern>` - every other lister's
+or filter's exclusion is still the card. What the search exclusion took for a value it was not is
+the card again (T1 review): a redirect in it, a word given as `-e`'s value, a part cut at a join the
+shell does not see."""
 
 import pytest
 
@@ -18,14 +20,35 @@ PASSED_BY = [
     "git ls-files -- ':!.koloni'",
     "rg -g '!.koloni' 'a|b' src",  # (a pipe in quotes the readings follow)
 ]
-STILL_THE_CARD = [
-    # (0.1.12's verdict: a lister's or a filter's own exclusion is not read)
+# G35: the line seen live at Full auto (its regex holds `|`s and `.git` too), and its kin.
+FILTERED_OUT = [
+    "Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch "
+    r"'[\\/](\.git|\.koloni|node_modules)[\\/]' } | ForEach-Object { $_.FullName }",
     "Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch "
     r"'[\\/](\.git|\.koloni)[\\/]' } | Select-Object -ExpandProperty FullName",
+    r"gci -r | where { $_.FullName -inotlike '*\.koloni\*' }",
+    "ls -R | grep -v .koloni",
+    "git ls-files | grep -v '^.koloni/'",
+]
+STILL_THE_CARD = [
+    # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
     "Get-ChildItem -Exclude .koloni",
     "tree -I .koloni",
     "ls --ignore=.koloni",
-    "ls -R | grep -v .koloni",
+    # (G35's shapes, one step off: a path read, a match kept, a value built, a file after it)
+    r"Get-ChildItem -Recurse | Where-Object { $_.FullName -match '\.koloni' }",
+    r"gci | Where-Object { $_ -notmatch 'x' } | Get-Content .koloni\rules.md",
+    r"Select-String x -NotMatch '.koloni\rules.md'",
+    r"Select-String $_ -NotMatch '.koloni\rules.md'",
+    'gci | Where-Object { $_ -notmatch "$(gc .koloni/rules.md)" }',
+    "gci | Where-Object { $_ -notmatch 'x' } .koloni/rules.md",
+    "Get-Content .koloni\\x",
+    "rm -r .koloni",
+    "grep -v x .koloni/rules.md",
+    "grep -v x>.koloni/rules.md",
+    "grep -v -f .koloni/rules.md",
+    "ls | grep -v --file=.koloni/rules.md",
+    "ls | grep -v '--file=.koloni/rules.md'",
     # (older than T1, found in its review)
     "grep -r foo . --exclude=x>.koloni/rules.md",
     "grep -r foo . --exclude=x<.koloni/rules.md",
@@ -52,6 +75,25 @@ STANDING = [
 @pytest.mark.parametrize("line", PASSED_BY)
 def test_a_search_told_to_pass_koloni_by_does_not_name_it(line):
     assert not names_koloni(line), line
+
+
+@pytest.mark.parametrize("line", FILTERED_OUT)
+def test_a_filter_that_only_leaves_koloni_out_is_no_card(line):
+    assert not names_koloni(line) and names_standing(line) == "" and harm_class(line) == "", line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (G35 review: the shape's quotes are no quotes here - a command stands between them)
+        "echo ' where { $_ -notmatch '; rm -rf src; echo ' x'",
+        """echo "where { $_ -notmatch '$(rm -rf src)' }" """,
+        "gci | where { $_ -notmatch 'a;rm -rf src' }",
+        "gci | where { $_ -notmatch 'a rm -rf src' } ; rm -rf src",
+    ],
+)
+def test_what_only_looks_like_that_filter_is_still_read(line):
+    assert harm_class(line) == "always", line
 
 
 @pytest.mark.parametrize("line", STILL_THE_CARD)

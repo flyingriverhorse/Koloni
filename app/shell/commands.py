@@ -3472,10 +3472,17 @@ _PASSED_BY = re.compile(
 
 
 def _passed_by(part: str) -> str:
-    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked; another as it is."""
+    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked, a lone `grep -v`'s
+    pattern too (G35: it reads its input, no file); another as it is."""
     words = _words(part.strip())
+    if len(words) == 3 and _program(words[0]) in _GREPS and words[1] == "-v":
+        return words[0] if _A_PATTERN.fullmatch(words[2]) else part
     searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
     return _PASSED_BY.sub(" ", part) if searches else part
+
+
+# (no option - `-f.koloni/x` reads it -, no redirect, no variable)
+_A_PATTERN = re.compile(r"""(?!['"]?-)(?:'[^']*'|"[^"$`]*"|[^\s'"<>$`]+)""")
 
 
 def _path_names(command: str) -> set[str]:
@@ -3490,7 +3497,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # Quotes and escapes taken out first: `.ko`loni`, `.ko""loni` and `.k^oloni` are the name
     # to PowerShell and cmd. (Split at `:` too: `-Path:.koloni\x`, `.koloni::$DATA`.)
     # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
-    parts = _PARTS.split(command)
+    parts = _PARTS.split(quoting.filtered_out(command))
     kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
     # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
     # is left out, the rest of the path judged as any. Not where the line can climb back out
@@ -5970,7 +5977,8 @@ def harms(command: str, instructions: bool = True) -> str:
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
     """A line's harm sentences, "" among them: its `danger`, then each part's or its `_sends`."""
     # (Its parts apart, but for a leading `cd` into the scratch - `_ENTERS`, judged above with
-    # the whole line: alone it would name `.koloni`.)
+    # the whole line: alone it would name `.koloni`.) A filter's pattern is none (`filtered_out`).
+    command = quoting.filtered_out(command)
     entered = _ENTERS.match(command)
     yield danger(command, instructions)
     # (A part's stop is judged with its line: the line may have started what it stops.)

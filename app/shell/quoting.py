@@ -86,6 +86,32 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
     return None if sh is None or ps is None else (sh, ps)
 
 
+# G35: `Where-Object { $_.X -notmatch '<re>' }` (or -notlike): its pattern, one quoted run of no
+# space nor `;&<>$"^%` and backtick, is no path and no command. shortcut: `?`, `-and`, `-Exclude`,
+# `tree -I`, `ls --ignore` stay cards; cmd.exe is not read (as `hidden`); widen if one is met live.
+_FILTER = re.compile(
+    r"(?i)((?<![\w-])where(?:-object)?\s*\{\s*\$(?:_|psitem)(?:\.\w+)*\s+-[ic]?not(?:match|like)\s+)"
+    r"'[^'\s;&<>`$\"^%]*'"
+)
+
+
+def filtered_out(line: str) -> str:
+    """`line` with each such filter's pattern blanked (`''`) - where both readings see its
+    `where` and its quotes unquoted and what they hold quoted - so the `|`s it may hold cut no part
+    and its words name no file (`commands._path_parts`, `commands._reasons`)."""
+    if (readings := _readings(line)) is None:
+        return line
+    sh, ps = readings
+
+    def plain(found: re.Match) -> bool:
+        start, opening, end = found.start(), found.end(1), found.end() - 1  # (where, the quotes)
+        return not (sh[start] or ps[start] or sh[opening] or ps[opening]) and all(
+            sh[at] and ps[at] for at in range(opening + 1, end + 1)
+        )
+
+    return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)
+
+
 def shown(text: str) -> str:
     """Text of a `hidden` line as it was written."""
     return text.translate(_SHOW)
