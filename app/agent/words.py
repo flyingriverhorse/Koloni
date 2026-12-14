@@ -228,7 +228,9 @@ RAN_NOTHING = {
 # A recipe's reproduce step that left on record no test run that failed - really ran
 # tests - showed no bug: held, as `RAN_NOTHING` holds a check that ran nothing.
 NOT_REPRODUCED = {
-    "what": "Reproduce did not show a failing test: no test run of its own on record failed",
+    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
+    "what": "Reproduce did not show a failing test: no test run of its own on record failed - a "
+    "pipe or a second command after the test line hides its exit code",
     "kind": "test",
     "role": None,
     "blocking": True,
@@ -313,7 +315,8 @@ RUN_CHECKS_LEAD = (
 REPRODUCE_FIRST = (
     "This step only shows the bug: write a test that fails because of it, run it, "
     "and report the failing output. Do not fix the bug in this step - the next step "
-    "does, and this test must pass after it. Do it yourself: open no other agent."
+    "does, and this test must pass after it. Do it yourself: open no other agent. Run the "
+    "test command plain - no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code."
 )
 # ...and the agent of the step after it, where that step's agents changed more than tests
 # (`reproduce_step.fixed_before`): it checks the fix there, as a fix of its own.

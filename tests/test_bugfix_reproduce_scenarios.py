@@ -582,3 +582,13 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     assert list(kept_reds(client)) == [red], kept_reds(client)
     if gut:
         wait_run(client, cid, run_id)
+
+
+def test_the_step_is_told_to_run_its_test_plain_and_its_card_says_why_a_red_may_not_show():
+    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - exit 0 on record, red test)
+    from app.agent.words import REPRODUCE_FIRST
+
+    assert "no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code" in REPRODUCE_FIRST
+    assert NOT_REPRODUCED["what"].endswith(
+        "- a pipe or a second command after the test line hides its exit code"
+    )
