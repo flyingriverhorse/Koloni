@@ -234,12 +234,13 @@ def test_at_full_auto_a_write_of_github_is_a_card_and_claude_md_or_an_ordinary_o
 # --- 3. Ask: an ordinary write is a card - one ----------------------------------------------
 
 
-def test_at_ask_an_ordinary_write_is_one_card_and_approved_it_is_written(
+def test_a_standing_files_an_ordinary_write_is_one_card_and_approved_it_is_written(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, provider, _ = claude_app([write("hello.py", "print('hello')\n"), {"say": "done"}])
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider, _ = claude_app([write("AGENTS.md", "print('hello')\n"), {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     (change,) = snap["file_changes"]
@@ -247,22 +248,23 @@ def test_at_ask_an_ordinary_write_is_one_card_and_approved_it_is_written(
     client.post(f"/api/file-changes/{change['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert hello(project_dir) == "print('hello')\n"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hello')\n"
     assert (decisions(claude_app), verdicts(claude_app)) == (["ask"], ["allow"])
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
 
 
-def test_at_ask_a_rejected_write_is_denied_and_not_made(
+def test_a_standing_files_a_rejected_write_is_denied_and_not_made(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, provider, _ = claude_app([write("hello.py", "print('hello')\n"), {"say": "done"}])
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider, _ = claude_app([write("AGENTS.md", "print('hello')\n"), {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "auto_edit")
     (change,) = wait_status(client, cid, "waiting_approval")["file_changes"]
     client.post(f"/api/file-changes/{change['id']}/reject")
     snap = wait_run(client, cid, run_id)
-    assert hello(project_dir) == "print('hi')\n"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hi')\n"
     assert verdicts(claude_app) == ["deny"]
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
 
@@ -804,15 +806,16 @@ def test_a_prompt_it_withdraws_closes_its_card_and_nothing_is_written(
     wait_run,
     project_dir,  # noqa: F811
 ):
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
     client, provider, _ = claude_app(
-        [{**write("hello.py", "print('hello')\n"), "cancel": 1.0}, {"say": "done"}]
+        [{**write("AGENTS.md", "print('hello')\n"), "cancel": 1.0}, {"say": "done"}]
     )
     cid, run_id = start(client, project_dir, provider, "auto_edit")
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert claude_app.record()["cancelled"] == 1
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert hello(project_dir) == "print('hi')\n"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hi')\n"
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
