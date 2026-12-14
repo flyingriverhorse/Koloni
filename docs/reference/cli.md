@@ -20,7 +20,7 @@ KOLONİ. If not, it runs the old way: with KOLONİ's tools, and the CLI's own to
 
 Single behaviours were measured on newer versions too, which does not make them measured versions:
 Codex 0.172.0 (what it asks KOLONİ before, its own sub-agents switched off, **Send now**), Claude Code
-2.1.332 (**Send now**) and agy 1.5.18 (a word sent waits for its turn's end). Each is told in [Known
+2.1.332 (**Send now**) and agy 1.5.18 (a word sent waits for its current run to end). Each is told in [Known
 limits](known-limits.md), under Secrets and CLIs.
 
 GitHub Copilot CLI is asked its version and protocol as KOLONİ starts it: on the newer protocol

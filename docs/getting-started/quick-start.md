@@ -65,7 +65,7 @@ Write what you want done, for example "Add a README that explains how to run thi
 send it.
 
 The chat shows the Orchestrator's answer and a row for each agent it opened. The canvas draws the
-turn: each agent as a box with its tools, commands and files.
+answer: each agent as a box with its tools, commands and files.
 
 ## 5. Answer the cards
 

@@ -249,9 +249,29 @@ test('a fact put forward from a working state says it rests on no file, never ho
   })
   render(<MemoryPage memory={projectMemory({ core: [fact, fromState] })} {...handlers()} />)
   const [first, second] = within(panel('Facts')).getAllByRole('article')
-  expect(first).toHaveTextContent('how the file was looked at: read by the agent in the turn it was noted')
+  expect(first).toHaveTextContent('how the file was looked at: read by the agent in the answer it was noted in')
   expect(second).toHaveTextContent("no file - put forward from the agent's working state")
   expect(second).not.toHaveTextContent('how the file was looked at')
+})
+
+test('a stored reason that says "turn" reads in the page\'s words; any other is shown as it is', () => {
+  const changed = memoryRecord('f5', {
+    tier: 'fact',
+    text: 'The port is read from PORT.',
+    source: fact.source,
+    checked_how: 'changed by an agent in the turn it was noted',
+  })
+  const unseen = memoryRecord('f6', {
+    tier: 'fact',
+    text: 'Tests live in tests/.',
+    source: fact.source,
+    checked_how: 'not seen by KOLONİ',
+  })
+  render(<MemoryPage memory={projectMemory({ core: [changed, unseen] })} {...handlers()} />)
+  const [first, second] = within(panel('Facts')).getAllByRole('article')
+  expect(first).toHaveTextContent('how the file was looked at: changed by an agent in the answer it was noted in')
+  expect(second).toHaveTextContent('how the file was looked at: not seen by KOLONİ')
+  expect(panel('Facts')).not.toHaveTextContent(/in the turn it was noted/)
 })
 
 test('a fact no work can name says it is only found by looking it up', () => {

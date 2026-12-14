@@ -60,7 +60,7 @@ test('an agent notes a fact from a file, you approve it, later agents are given 
   await expect(proposal).toContainText('noted by Orchestrator')
   await expect(proposal).toContainText('settings.txt:2-2')
   await expect(proposal).toContainText('source unchanged since noted')
-  await expect(proposal).toContainText('read by the agent in the turn it was noted')
+  await expect(proposal).toContainText('read by the agent in the answer it was noted in')
   // You are shown the line itself, not only where it is; it was not written during a turn.
   await expect(proposal.getByRole('group', { name: 'settings.txt:2-2 as it reads now' })).toContainText(FACT)
   await expect(proposal).not.toContainText('while agents were at work')

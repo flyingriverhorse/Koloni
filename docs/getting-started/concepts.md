@@ -3,7 +3,7 @@
 KOLONİ's words, each in two or three sentences, with a link to the page that goes deeper. The map shows
 how they hang together.
 
-[![Concept map: project, chat, turn, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
+[![Concept map: project, chat, answer, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together.*
 
@@ -16,15 +16,21 @@ how they hang together.
 
 **Chat**
 : One conversation with the Orchestrator, in a project. Each chat has its own permission level, and
-  other folders can join it, read only or read & write. While agents work, **Send now** puts a new
-  message into the turn at work, and **After this turn** keeps it in a queue for a turn of its own. See
-  [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
+  other folders can join it, read only or read & write. While the Orchestrator answers, **Send now** puts a
+  new message into the answer at work, and **After this answer** keeps it in a queue for an answer of its
+  own. See [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
 
-**Turn**
-: Everything that happens for one message, and for those you send into it with **Send now**: the
-  Orchestrator's answer, the agents it opened, their tools, commands and changes. The canvas draws one
-  turn at a time, from what really happened.
-  See [Chat and canvas](../use/chat-and-canvas.md).
+**Answer**
+: The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
+  their changes. It can end while agents it opened work on; a report wakes a new one. The canvas draws one
+  answer at a time, from what really happened. (Before 0.2.0 KOLONİ called a message and the work it
+  started a *turn*.) See [Chat and canvas](../use/chat-and-canvas.md).
+
+**Background agent**
+: An agent that works on after the answer that opened it ended. Its report wakes a new answer of the
+  Orchestrator's; its own **Stop** or **Stop everything** ends it, and **A background agent runs at most
+  (hours)** (Settings › Limits and money) bounds it. See
+  [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 ## Who does the work
 
