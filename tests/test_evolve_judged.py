@@ -11,8 +11,7 @@ from sqlalchemy import select
 
 from app.agent import candidates_judged
 from app.db.models import BoardPost, ConversationTeam
-from app.teams import candidates_judge, evolve, recipe_run
-from app.teams.candidates_judge import Shown
+from app.teams import evolve, recipe_run
 from tests.conftest import over
 from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
@@ -123,16 +122,6 @@ def test_the_table_says_whose_a_score_is():
     # (a row kept before 0.2.0 may hold a score of the Judge's: said so)
     said = evolve.table({"Coder": 60, "Coder 2": 70}, {}, None, None, {"Coder 2": "judge"})
     assert said == "Coder 2: 70 by the Judge · Coder: 60"
-
-
-def test_one_candidate_alone_is_scored_not_compared():
-    said, letters = candidates_judge.brief("Add first().", [Shown("a1", [("a.py", "+x")])], seed=1)
-    assert said.startswith(
-        "KOLONİ asks you to score 1 candidate. It was given a task - the user's request below - "
-        "and did it in its own copy of the project. It is named by a letter only."
-    )
-    assert "\n\nScore each candidate from 0 to 100" in said and letters == {"A": "a1"}
-    assert candidates_judge.read(json.dumps({"scores": {"A": 55}}), letters).scores == {"a1": 55}
 
 
 def test_texts_tries_so_many_files_at_most_whatever_each_gives():

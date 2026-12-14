@@ -491,7 +491,7 @@ function nextStep(all, tools = [], model = '') {
   }
   // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
   // the letter whose change is the longest 90, any other 60 - the same first, whatever the letters.
-  if (/^KOLONİ asks you to (compare \d+ (candidates|plans)|score 1 candidate)/.test(String(messages[0].content))) {
+  if (/^KOLONİ asks you to compare \d+ (candidates|plans)/.test(String(messages[0].content))) {
     const parts = String(messages[0].content)
       .split('\n\nAnswer with one JSON')[0]
       .split(/\n\nCandidate ([A-Z])\n/)
