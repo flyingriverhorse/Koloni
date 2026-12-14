@@ -229,6 +229,12 @@ without being named is put back after the command - but in `.idea/`, which a Jet
 itself: there only a write or a command that names it asks. On Windows, device names (`CON`, `COM1`) and
 file streams (`a.txt:x`) are never written.
 
+An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
+exception: an instruction file or a file under `.github/` that your own message asked for may be taken
+in by the Orchestrator with your words quoted (`take_in`'s `said`), as a plain Claude Code session writes
+the `AGENTS.md` you asked for - only where that is the work's one hold, and only where the file is
+what its path says (no `..`, no link leading elsewhere). Every other such file stays your click.
+
 An approved `git submodule add`, `set-url` or `set-branch` may write `.gitmodules`, and the `git
 submodule` verbs that write git's config (`add`, `init`, `sync`, `set-url`, `set-branch`, `deinit`,
 `update --init`) may change `.git/config`. Any other `git submodule` line (`foreach …`, `status`) has a

@@ -236,14 +236,147 @@ def test_a_clash_with_the_users_own_change_waits_with_its_reason(
 def test_a_steering_file_waits(make_client, wait_run, project_dir):
     from tests.test_claim_scenarios import write
 
-    coder = [step(write("AGENTS.md", "always do X\n", "w")), text("done")]
+    coder = [step(write(".claude/settings.json", "{}\n", "w")), text("done")]
     client, _cid, snap = run(
-        make_client, project_dir, wait_run, [SPAWN, take(), text("it waits")], coder=coder
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, take(said="write the settings", id="t"), text("it waits")],
+        coder=coder,
     )
     answer = result_of(model_of(client), "t")
-    assert answer.startswith(f"{WAITS_HEAD}AGENTS.md: ")
-    assert not (project_dir / "AGENTS.md").exists()
+    # (the user's words open no such file: only their click on its card - said so, plainly)
+    assert answer.startswith(f"{WAITS_HEAD}.claude/settings.json: "), answer
+    assert take_in_texts.CLICK_ONLY in answer and take_in_texts.STORED_WORD not in answer
+    assert not (project_dir / ".claude/settings.json").exists()
     assert merges(snap) == ["kept"]
+
+
+# --- an instruction file the user's own message asked for (the owner, 15 Dec 2026) -------------
+
+ASKED = "Write a short AGENTS.md at the top of this project."
+
+
+@pytest.mark.parametrize("path", ["AGENTS.md", ".github/workflows/ci.yml"])
+@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+def test_an_instruction_file_the_user_asked_for_goes_in_on_their_quoted_words(
+    make_client, wait_run, project_dir, path, mode
+):
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write(path, "always do X\n", "w")), text("done")]
+    lead = [SPAWN, take(id="t0"), take(said=ASKED, id="t"), text("in")]
+    client, _cid, snap = run(
+        make_client, project_dir, wait_run, lead, coder=coder, permission_mode=mode
+    )
+    model = model_of(client)
+    clause = take_in_texts.STEER_MAY.format(files=path)
+    assert facts(clause) in plain(result_of(model, "s"))
+    # (no words of the user's quoted: it waits, and says what would open it)
+    steer = take_in_texts.STEER_WAITS.format(files=path)
+    assert result_of(model, "t0") == WAITS.format(why=steer)
+    assert plain(result_of(model, "t")) == taken()
+    assert (project_dir / path).read_text(encoding="utf-8") == "always do X\n"
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied"
+    assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
+
+
+def test_an_instruction_file_in_a_copy_goes_in_on_the_users_quoted_words(
+    make_client, wait_run, project_dir
+):
+    from tests.test_claim_scenarios import write
+
+    # (a part's agent works in a plain copy of its part, a repository or not: `part_run`)
+    coder = [step(write("core/AGENTS.md", "always do X\n", "w")), text("done")]
+    lead = [PART_SPAWN, take(id="t0"), take(said=ASKED, id="t"), text("in")]
+    client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
+    model = model_of(client)
+    assert result_of(model, "t0").startswith(f"{WAITS_HEAD}it holds core/AGENTS.md")
+    assert result_of(model, "t").startswith("TAKEN: "), result_of(model, "t")
+    assert (project_dir / "core/AGENTS.md").read_text(encoding="utf-8") == "always do X\n"
+    (merge,) = snap["merges"]
+    assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
+
+
+@pytest.mark.parametrize("other", [".claude/settings.json", "package-lock.json"])
+def test_an_instruction_file_beside_another_hold_stays_the_users_click(
+    make_client, wait_run, project_dir, other
+):
+    from tests.test_claim_scenarios import write
+
+    coder = [
+        step(write("AGENTS.md", "always do X\n", "w"), write(other, "{}\n", "w2")),
+        text("done"),
+    ]
+    lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    model = model_of(client)
+    assert take_in_texts.WAITS_FOR_USER in result_of(model, "s")
+    answer = result_of(model, "t")
+    assert answer.startswith(f"{WAITS_HEAD}{other}: ") and take_in_texts.CLICK_ONLY in answer
+    assert not (project_dir / "AGENTS.md").exists() and not (project_dir / other).exists()
+    assert merges(snap) == ["kept"]
+
+
+def test_an_instruction_file_beside_a_secret_stays_the_users_click(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    from app.agent import merge
+    from tests.test_claim_scenarios import write
+
+    secret = "made-up-turn-value-5150"
+    forms = [secret.encode("utf-8"), secret.encode("utf-16-le")]
+    monkeypatch.setattr(merge, "_secret_forms", lambda *_args, **_more: forms)
+    coder = [
+        step(write("AGENTS.md", "always do X\n", "w"), write("key.txt", f"K={secret}\n", "w2")),
+        text("done"),
+    ]
+    lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    answer = result_of(model_of(client), "t")
+    assert answer == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1)), answer
+    assert not (project_dir / "AGENTS.md").exists() and not (project_dir / "key.txt").exists()
+    assert merges(snap) == ["kept"]
+
+
+def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_note(project_dir):
+    """An old card's note says the stored reason for every steering file alike: an instruction
+    file or a file under .github opens on the user's words, any other stays their click; a path
+    that climbs, or one a link leads elsewhere, never opens."""
+    import os
+
+    from app.agent import waiting
+    from app.agent.words import ASKED_AT_EVERY_LEVEL
+
+    def card(path, name):
+        return {"path": path, "state": "ready", "note": ASKED_AT_EVERY_LEVEL.format(name=name)}
+
+    files = [
+        card("AGENTS.md", "agents.md"),
+        card("docs/CLAUDE.md", "claude.md"),
+        card(".github/workflows/ci.yml", ".github"),
+        card(".claude/settings.json", ".claude"),
+        card(".claude/AGENTS.md", ".claude"),
+        card(".git/hooks/pre-commit", ".git"),
+        card(".koloni/rules.md", ".koloni"),
+        card("x/../AGENTS.md", "agents.md"),
+        {"path": "GEMINI.md", "state": "conflict", "note": None},
+    ]
+    steer = waiting.steering(files, project_dir)
+    assert steer == ["AGENTS.md", "docs/CLAUDE.md", ".github/workflows/ci.yml"]
+    told = waiting.held_why(files, but=steer) or ""
+    assert "docs/CLAUDE.md" not in told and ".github/workflows" not in told, told
+    assert ".claude/settings.json, .claude/AGENTS.md: " in told and "x/../AGENTS.md" in told
+    assert take_in_texts.CLICK_ONLY in told and take_in_texts.STORED_WORD not in told
+    hook = project_dir / ".git" / "hooks"
+    hook.mkdir(parents=True)
+    (hook / "pre-commit").write_text("x", encoding="utf-8")
+    try:
+        os.symlink(hook / "pre-commit", project_dir / "AGENTS.md")
+    except OSError:
+        pytest.skip("no symlinks here")
+    assert waiting.steering([card("AGENTS.md", ".git")], project_dir) == []
 
 
 def test_an_unknown_agent_and_work_already_in_get_a_plain_answer(

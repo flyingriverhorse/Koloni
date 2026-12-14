@@ -376,7 +376,7 @@ class TakeInMixin:
         self.bus.emit(owner.cid, run_id, "merge.updated", payload)
         if branch:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
-        may = take_in_gates.clause(waiting.tests_of(check), why)
+        may = waiting.clause_of(waiting.tests_of(check), files, copy.project, why)
         state = branch[1] if branch else {}
         return waiting.facts_line(  # (named by its card)
             named, files, state.get("name"), check, may, state.get("conflicts")
@@ -580,6 +580,8 @@ class TakeInMixin:
             ):  # (git could not look - a detached HEAD: the card stays as it is)
                 raise git.Refused(look["note"] or NOT_ALONE)
             files = await asyncio.to_thread(_branch_files, copy, look, level, held)
+            if said.get("steer"):  # (on the user's quoted words: `waiting.unheld`)
+                await asyncio.to_thread(waiting.unheld, files, said["steer"], copy.project)
             back = _held_back(files, kept)
             state["named"] = _named_in(look["files"])
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
@@ -1069,15 +1071,18 @@ class TakeInMixin:
             files, kept_why = list(merge.files), (merge.taken or {}).get("why")
             branch, state = waiting_branch(merge), dict(merge.branch or {})
         # (A waiting branch's files: what its merge asks, its step says - `_merge_waiting`; what
-        # its card held back is said here already, as that step would.)
-        held = _users_why(state) if branch is not None else waiting.held_why(files)
+        # its card held back is said here already, as that step would; `waiting.steering`.)
+        steer, others = await asyncio.to_thread(waiting.steer_holds, files, ctx.root)
+        held = (_users_why(state) or (others if steer else None)) if branch is not None else others
         if why := (kept_why if kept_why != ROOT_OF_PART else None) or held:
             return WAITS.format(why=why)
         fact = take_in_gates.unvouched(tests, kept_why)
         if fact and not although:
             return NEEDS_WHY.format(tests=fact)
+        if steer and not (said or "").strip():
+            return WAITS.format(why=waiting.steer_why(steer))
         red = _red(tests, kept_why, although, state) if fact else None
-        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, red))
+        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, red, steer))
 
     async def _taken_kept(
         self: "AgentRunner",
@@ -1086,15 +1091,18 @@ class TakeInMixin:
         name: str,
         said: str | None,
         red: dict | None,
+        steer: list[str],
     ) -> str:
         """`_take_kept`'s decision and its record: what its Take in button calls, then what the
         user's click is followed by (`_taken_said`). Stamped only with what this call brought in -
         a click of the user's on its way is theirs (`decide_kept` answers False). `red`: its
-        reason and what its tests did, where they did not vouch for it."""
+        reason and what its tests did, where they did not vouch for it; `steer`: what was opened."""
         with self._factory() as session:
             before = _applied(session.get_one(Merge, merge_id))
         try:
-            decided = await self.decide_kept(merge_id, "approve", said={"take_in": True})
+            decided = await self.decide_kept(
+                merge_id, "approve", said={"take_in": True, "steer": steer}
+            )
         except git.Refused as exc:  # (a waiting branch not merged, and why)
             return WAITS.format(why=str(exc))
         if decided:
@@ -1185,7 +1193,7 @@ class TakeInMixin:
             if merge.run_id == ctx.run_id:
                 continue
             tests, why = waiting.tests_of(merge.check), (merge.taken or {}).get("why")
-            may = take_in_gates.clause(tests, why)
+            may = waiting.clause_of(tests, merge.files, ctx.root, why)
             state = merge.branch or {}
             line = waiting.waiting_line(
                 _handle_of(merge, agent),

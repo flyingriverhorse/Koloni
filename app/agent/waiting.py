@@ -5,14 +5,18 @@ Plain data in, text out: the records are read where they are kept (`take_in_mixi
 take_in of a name nothing waits under is told (`nothing_in`)."""
 
 import hashlib
+import os
 import re
 import unicodedata
+from collections.abc import Collection
+from pathlib import Path
 
 from sqlalchemy import or_, select
 
 from app.agent.merge import _few
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
+    CLICK_ONLY,
     FILES_MANY,
     FILES_ONE,
     IN_COPY,
@@ -23,7 +27,9 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     RED_SAID,
+    STEER_WAITS,
     STOPPED_BEFORE_TESTS,
+    STORED_WORD,
     TESTS_RAN,
     WAITING_HEAD,
     WAITING_LINE,
@@ -40,9 +46,12 @@ from app.agent.words import (
 from app.checked.proof_related import NO_OWN_TESTS
 from app.db.models import Agent, Merge, Run
 from app.judge import masking
-from app.workspace import copies
+from app.workspace import INSTRUCTION_FILES, copies, standing_names
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
+# What steers later agents and may go in on the user's own words (`steering`): an instruction file,
+# a file under .github - never .claude, .git, .koloni, a secret or a lockfile.
+STEERS = INSTRUCTION_FILES | {".github"}
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
@@ -256,26 +265,95 @@ def waiting_block(lines: list[str]) -> str:
     return "\n".join([WAITING_HEAD, *lines]) if lines else ""
 
 
-def held_why(files: list[dict]) -> str | None:
+def held_why(files: list[dict], but: Collection[str] = ()) -> str | None:
     """Why take_in leaves a piece on its card, all of it: a file KOLONİ would not take with nobody
     asked - a clash with the project's own change, one refused (a secret, a path through a link),
     left out, a steering file or a lockfile (its card's note) - each reason once with its files, a
-    secret's file by none. None where every file goes in by itself.
+    secret's file by none; a stored "on the user's word" said as their click (`CLICK_ONLY`). None
+    where every file goes in by itself. `but`: paths left out - an instruction file the user's
+    message asked for (`steering`).
     shortcut: stricter than `_taken_now` - an instruction file alone, which Full auto takes in by
-    itself, waits here too (a steering file is the user's: 0.1.14's brief)."""
+    itself, waits here too unless take_in quotes the user's words for it (`steering`)."""
     by: dict[str, list[str]] = {}
     hidden = 0
     for one in counted(files):
         if one["state"] == "applied" or one["state"] in TAKEN_ALONE and not one.get("note"):
             continue
+        if one["path"] in but:
+            continue
         if one.get("note") == SECRET_IN_COPY:
             hidden += 1
             continue
         why = one.get("note") or (MEANWHILE if one["state"] == "conflict" else one["state"])
-        by.setdefault(why, []).append(one["path"])
+        by.setdefault(why.replace(STORED_WORD, CLICK_ONLY), []).append(one["path"])
     told = [f"{paths_said(paths)}: {why}" for why, paths in by.items()]
     told += [SECRET_NOT_SHOWN] if hidden else []
     return "; ".join(told) or None
+
+
+def steering(files: list[dict], project: str | Path | None) -> list[str]:
+    """The paths of a piece's files that steer later agents only as an instruction file or a file
+    under `.github` does (`STEERS`; the owner, 15 Dec 2026): what the user's own message may
+    have asked for, so take_in may put it in on their words. Decided from each path and where it
+    leads in the project now - never from its card's note, which old cards word otherwise: every
+    standing name in it one of `STEERS`, no `..`, no link on the way (a link may lead to
+    `.git/hooks`). A file in a clash, refused or left out is not one: it stays a hold. Blocking."""
+    return [
+        one["path"]
+        for one in counted(files)
+        if one["state"] in TAKEN_ALONE
+        and project is not None
+        and _steers(Path(project), one["path"])
+    ]
+
+
+def clause_of(tests: str, files: list[dict], project: str | Path | None, why: str | None) -> str:
+    """A piece's facts' clause (`take_in_gates.clause`): its instruction files said (`steering`)
+    where they are its only hold; beside another, the card is the user's (that hold, as why).
+    Blocking: a few paths followed in the project."""
+    from app.agent.take_in_gates import clause
+
+    steer, others = steer_holds(files, project)
+    others = others if steer else None
+    return clause(tests, others or why, None if others or not steer else paths_said(steer))
+
+
+def steer_holds(files: list[dict], project: str | Path | None) -> tuple[list[str], str | None]:
+    """`steering`'s paths, and what else holds the piece on its card (`held_why` of the rest)."""
+    steer = steering(files, project)
+    return steer, held_why(files, but=steer)
+
+
+def steer_why(steer: list[str]) -> str:
+    """take_in's WAITS for instruction files no words of the user's were quoted for."""
+    return STEER_WAITS.format(files=paths_said(steer))
+
+
+def unheld(files: dict[str, dict], steer: list[str], project: str | Path | None) -> None:
+    """A waiting branch's files as its merge on the user's quoted words sees them: the instruction
+    files those words opened (`steer`) wait no more - only where they still are ones, as the branch
+    holds them now (`steering`). Blocking."""
+    for path in set(steer) & set(steering(list(files.values()), project)):
+        files[path]["note"] = None
+
+
+def steers_named(path: str) -> bool:
+    """`steering`'s look at a path's own words: each standing name in it one of `STEERS`, no
+    `..` (`scripts/measure_take_in.py` says its facts by this alone)."""
+    parts = re.split(r"[\\/]", path)
+    names = standing_names(parts)
+    return bool(names) and set(names) <= STEERS and ".." not in parts
+
+
+def _steers(project: Path, path: str) -> bool:
+    parts = re.split(r"[\\/]", path)
+    if not steers_named(path):
+        return False
+    try:
+        led = os.path.normcase(str((project / path).resolve()))
+        return led == os.path.normcase(str(project.resolve().joinpath(*parts)))
+    except (OSError, ValueError, RuntimeError):
+        return False
 
 
 def said_kept(said: str | None) -> str | None:

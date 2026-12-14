@@ -96,6 +96,24 @@ TESTS_FACT = (
 WAITS_FOR_USER = (
     "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
 )
+# Work whose only hold is an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under
+# .github (`waiting.steering`): the owner, 15 Dec 2026 - "if I said so, it may take it in itself,
+# as here". Whether the user's own message asked for that file is the model's reading, no text
+# matching; take_in wants their words in "said" for it ({files}: `waiting.paths_said`'s).
+STEER_MAY = (
+    "It holds {files}, which steer later agents: take it in only if the user's own message asked "
+    'for that file - quote their words in "said"; otherwise it waits for their click on its card.'
+)
+STEER_WAITS = (
+    "it holds {files}, which steer later agents: it goes in only if the user's own message asked "
+    'for that file - call take_in again with their words in "said"; otherwise it waits for their '
+    "click on its card"
+)
+# The stored reason of a file that stays the user's click alone (`words.ASKED_AT_EVERY_LEVEL`,
+# `merge.ROOT_LOCK_ASKED` - compared with old cards' notes, never changed), as take_in says it
+# (`waiting.held_why`): "the user's word" read as if a sentence of theirs could take it in.
+STORED_WORD = "taken only on the user's word, at every permission level"
+CLICK_ONLY = "taken only by the user's click on its card - no word in a message takes it in"
 # Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
 WAITING_HEAD = (
