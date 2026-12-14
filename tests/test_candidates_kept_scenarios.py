@@ -1,8 +1,10 @@
-"""A candidate nobody picked is never taken in by a later turn's kept-work card: since T4 its copy
-stays on disk with no card at all, and the next turn that opens the team's lead is not asked to
-"take it in and go on" with one of them."""
+"""A candidate nobody picked is never taken in by a later turn: since T4 a loser's copy stays on
+disk with no card; one that broke before its end is kept for the user as any stopped agent's, and a
+later turn's Orchestrator is never told of it as an earlier recipe's kept work (`_kept_offerable`,
+`_kept_told`) - not after a restart leaves it "interrupted" either."""
 
 import json
+from types import SimpleNamespace
 
 from sqlalchemy import select
 
@@ -36,16 +38,18 @@ class Phased:
         return take
 
 
-def setup(make_client, first_lead_call):
+def setup(make_client, first_lead_call, fails=False):
     """The Orchestrator: turn 1 `first_lead_call`; turn 2 opens Web app's lead, and answers a
     kept-work card (at Full auto) with Take it in and go on. Web app's lead opens Coder once a turn;
-    each Coder writes a.py in turn 1."""
+    each Coder writes a.py in turn 1 - or, ails, Coder writes b.py and its model breaks."""
     lead = Phased(one=[step(first_lead_call)], two=[step(plain("Web app lead", "l2")), GO_ON])
     web = Phased(one=[step(plain("Coder", "c"))], two=[step(plain("Coder", "c2"))])
     coder = {
         name: [step(write("a.py", "x" * size, id=f"w{size}")), text("built"), *FILL]
         for name, size in (("Coder", 5), ("Coder 2", 30))
     }
+    if fails:
+        coder["Coder"] = [step(write("b.py", "leftover\n", id="wb")), RuntimeError("it broke")]
     client, _model = make_client(
         {
             "Lead": [lead.step() for _ in range(14)],
@@ -96,11 +100,33 @@ def kept_asked(snap):
 def test_a_recipes_candidates_not_picked_under_a_lead_are_not_the_next_turns_kept_work(
     make_client, project_dir
 ):
-    client, lead, web = setup(make_client, plain("Web app lead", "l1"))
+    client, lead, web = setup(make_client, plain("Web app lead", "l1"), fails=True)
     cid = led_candidates_chat(client, project_dir)
     first = sent(client, cid, "build the page")
-    # (T4: no pick card - KOLONİ picks, the other's copy stays on disk with no kept card.)
+    # (T4: no pick card - Coder 2 goes on. Coder broke before its end: its copy is kept for the
+    # user as any stopped agent's - a step's agent's, which a later turn's kept-work card, answered
+    # by the Orchestrator at Full auto, never offers: `_kept_offerable`.)
     until(client, cid, lambda s: turn(s, first)["status"] == "completed", 60)
-    assert kept_cards(client, first) == []
+    held = session_merges(client, first)
+    assert len(held) == 1, held  # (Coder's, kept for the user as any stopped agent's)
+    # (A restart leaves such a copy "interrupted", as `recover_copies` does: a later turn's
+    # Orchestrator is told of an earlier recipe's kept work - never of a candidate's own copy.)
+    runner = client.app.state.runner
+    with runner._factory() as session:
+        for one in session.scalars(select(Merge).where(Merge.run_id == first)):
+            one.status = "interrupted"
+        session.commit()
+        told = runner._kept_recipes(session, SimpleNamespace(cid=cid, run_id="a later turn"))
+    assert told == "", told
     _second, snap = next_turn(client, cid, first, lead, web)
     assert kept_asked(snap) == [], kept_asked(snap)
+    assert not (project_dir / "b.py").exists()  # (never taken in for the user)
+
+
+def session_merges(client, run_id):
+    with client.app.state.runner._factory() as session:
+        found = list(
+            session.scalars(select(Merge).where(Merge.run_id == run_id, Merge.kept_in.is_not(None)))
+        )
+        session.expunge_all()
+    return found
