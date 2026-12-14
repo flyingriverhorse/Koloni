@@ -282,17 +282,10 @@ another user's home and a place KOLONİ keeps (another project's `.koloni/`, its
 user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the
 project](use/permissions.md#a-read-outside-the-project).
 
-**Why did the answer wait for the whole test suite this time?**
-Since 0.1.12, where the last run of the same test command in that folder took 30 seconds or less, the
-answer waits up to 40 seconds for the whole suite, and a failure goes back to be fixed. A longer suite, or
-one with no run on record, still goes on after the answer; if it fails then, KOLONİ says so once under the
-answer. See [How long it waits](use/checked.md#how-long-it-waits).
-
-**The tests failed and no fix round ran, or the rounds ended on "Not a pass": why?**
-Where your message asked that the tests be left alone ("do not touch the tests"), a red test starts no fix
-round: nothing is changed, and you decide. Where a fix round put a file you asked to change back as it was,
-that is no pass and nothing more runs: you decide, and KOLONİ does not take the round's change back for
-you (its change's own **Revert** does). See [After the rounds](use/checked.md#after-the-rounds).
+**The tests failed and nothing fixed them: why?**
+Since 0.2.0 no answer sends failing work back by itself: `run_checks` says what failed, and the Orchestrator
+decides - it fixes the work, hands it back to its agent, or tells you. Say "fix the failing tests" to ask. See
+[When the tests fail](use/checked.md#when-the-tests-fail).
 
 **Are canvas positions saved?**
 No. The canvas is drawn from the record each time.

@@ -45,13 +45,11 @@ class AppSettings(Base):
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # When the work is done: after a turn that changed code, "check" (Test and
-    # review: the tests, and a look at a big or security-touching change), "tests" (Tests only) or
-    # "nothing" (`proof`); a chat may say its own (`Conversation.after_change`).
+    # When the work is done: what run_checks runs, "check" (Test and review: the tests, the kinds'
+    # checks, and the Orchestrator told to have a big change reviewed), "tests" (Tests only) or
+    # "nothing" (`proof.checks_of`); a chat may say its own (`Conversation.after_change`).
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # How often the end check sends work back - failing tests and a Reviewer's blocking
-    # findings, one count a turn - 1 to 10; None (the default): until it passes, while each round
-    # makes progress (`proof.UNTIL_CEILING`).
+    # Fix rounds (the end check's, gone in 0.2.0): kept for old databases, never read.
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
     # Then a stronger model (the fix ladder, gone in 0.1.14): kept for old databases, never read -
     # no migration; the field left the API.

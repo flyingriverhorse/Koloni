@@ -306,8 +306,6 @@ def _at_work(session: Session, project: Project, chats: list[str], runner) -> st
     if any(runner.commands.live_outputs(cid) for cid in chats):
         # (Kept running past its turn - a dev server - it would go on with no card to stop it.)
         return "a command it started is still running: stop it first"
-    if why := runner.checks_in(project.id):  # (one waiting for the machine starts later)
-        return why
     rows = session.scalars(
         select(ProjectKnowledge).where(ProjectKnowledge.project_id == project.id)
     )

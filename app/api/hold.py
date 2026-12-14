@@ -99,7 +99,6 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
         session.add(Flag(name=backlog.HOLD, value=now().isoformat()))
         session.commit()
     runner = request.app.state.runner
-    runner.stop_later()  # (test runs gone on after their turns too)
     runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
     ids = [run.id for run in runs]
     # Queued first: a turn that stops starts the one queued behind it (`start_next`).

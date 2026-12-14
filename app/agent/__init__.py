@@ -32,9 +32,9 @@ What is here, by module (what other code takes from them is importable from `app
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
   - `candidates_mixin`: a step of Candidates - the ones opened beside, models, measure, pick.
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
-  - the end gate: `proof_mixin`, `proof_later_mixin`, `found_mixin`, `before_mixin`,
-    `coverage_mixin`, `review_mixin`, `test_ask_mixin`, `kinds_mixin`,
-    `stronger_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
+  - run_checks' pass: `proof_mixin`, `check_runs_mixin`, `found_mixin`, `before_mixin`,
+    `coverage_mixin`, `test_ask_mixin`, `kinds_mixin`; a Reviewer's commands: `review_mixin`;
+    at Full auto, `judge_mixin` and `risk_judge_mixin`.
   - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
     `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
     `story_branch_mixin`: a branch kept or dropped.
@@ -110,6 +110,7 @@ from app.agent.cards import needs_full_auto as needs_full_auto
 from app.agent.cards import sandbox_denied as sandbox_denied
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
+from app.agent.check_runs_mixin import Check, CheckRunsMixin, Slots
 from app.agent.checks_tool_mixin import ChecksToolMixin
 from app.agent.claims_mixin import ClaimsMixin
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
@@ -140,7 +141,6 @@ from app.agent.ctx import (
     _Hold,
     _NobodyToAsk,
     _Slow,
-    _through_all_stops,
     _through_stops,
     _Watch,
     announce_memory,
@@ -220,7 +220,6 @@ from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.proof_later_mixin import Check, ProofLaterMixin, Slots
 from app.agent.proof_mixin import NOT_RAN, Proof, ProofMixin
 from app.agent.questions_mixin import DELEGABLE as DELEGABLE
 from app.agent.questions_mixin import LEAD_ANSWERED as LEAD_ANSWERED
@@ -240,7 +239,6 @@ from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
 from app.agent.spawn_mixin import _said_from_here as _said_from_here
 from app.agent.story_branch_mixin import StoryBranchMixin
-from app.agent.stronger_mixin import NOT_TAKEN_KEPT, StrongerMixin, held_said
 from app.agent.summary import COMPACT_FLAG as COMPACT_FLAG
 from app.agent.summary import STATE as STATE
 from app.agent.summary import THEIRS as THEIRS
@@ -998,13 +996,12 @@ class AgentRunner(
     RiskJudgeMixin,
     ProofMixin,
     FoundMixin,
-    ProofLaterMixin,
+    CheckRunsMixin,
     ReviewMixin,
     TestAskMixin,
     KindsMixin,
     BeforeMixin,
     CoverageMixin,
-    StrongerMixin,
     StoryBranchMixin,
     ChecksToolMixin,
     AtWorkMixin,
@@ -1345,14 +1342,8 @@ class AgentRunner(
         self._in_recipe: set[str] = set()
         self._at_work_init()
         self._living_init()
-        # KOLONİ's end-of-turn Reviewers' spawn calls (read tools only, no recipe started by them:
-        # `ReviewMixin._review_look`) and agents (`_review_refuses`); the Reviewers whose commands
-        # `_review_runs` judges (theirs, `_runs_held`'s); by run, a recipe step's; the looks now.
-        self._read_only_calls: set[str] = set()
-        self._read_only_agents: set[str] = set()
+        # The Reviewers whose commands `_review_runs` judges (`_runs_held`'s).
         self._review_commands: set[str] = set()
-        self._recipe_reviewers: dict[str, set[str]] = {}
-        self._looks: dict[str, set[asyncio.Future]] = {}
         # The agents opened as a step's candidates - each in a copy of its own until one
         # is picked (`_pick`); what its measure gave, till its step hears of its end; and, by run,
         # a pick's candidates (name -> agent id) while it waits for its word - built and taken in
@@ -1371,21 +1362,12 @@ class AgentRunner(
         # whose card is waiting for that word (`_measure`).
         self._measure_yes: dict[str, set[str]] = {}
         self._measure_asking: dict[str, asyncio.Future[str]] = {}
-        # By run, what its end gate found (`_proof_left`); and KOLONİ's own test
+        # By run, what run_checks' passes found (`_run_checks`); and KOLONİ's own test
         # runs, held app-wide (this machine once failed under test load).
         self._proofs: dict[str, Proof] = {}
         self._test_slot = Slots()  # (as many at once as Settings say)
-        # Each of KOLONİ's test runs while it runs - in its turn, or gone on after it.
+        # Each of KOLONİ's test runs while it runs.
         self._checks: dict[asyncio.Future, Check] = {}
-        # The turns whose recipe work is not taken in - its tests still
-        # fail after its rounds, or its check ran nothing - and why: kept in its copy, no card.
-        self._held_back: dict[str, str] = {}
-        # Fix it on a "Not taken in" row - the new turn's kept copy (by run: its Merge),
-        # and, once its Lead took it up, the run whose agents all work in that copy.
-        self._resume_in: dict[str, str] = {}
-        self._resumed: dict[str, str] = {}
-        # (and the run whose work it holds - its checks are the turn's too)
-        self._resumed_from: dict[str, str] = {}
         # (one snapshot - run - put back at a time in a copy, by root: `_copy_lock`)
         self._copy_locks: dict[str, asyncio.Lock] = {}
         # Where the coverage flags failed a whole suite - (project, folder, command) -> its
@@ -1799,7 +1781,6 @@ class AgentRunner(
             ctx = self._ctxs[ctx.agent_id] = replace(ctx, part=part)
         if gone_out is not None:
             self.bus.emit(cid, None, "conversation.updated", gone_out)
-        self._resume_held(ctx)  # (Fix it - the kept work's copy is this turn's)
         return ctx, cid
 
     def _lead_tools(
@@ -1851,28 +1832,6 @@ class AgentRunner(
             with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
                 if said := self._teams_not_opened(ctx):
                     self._koloni_line(cid, run_id, said)
-        own = run_id in self._resumed  # (the Lead's own copy)
-        if own and run_id in self._held_back:  # (never merged, nor taken in)
-            self._set_aside(
-                ctx.agent_id,
-                NOT_TAKEN_KEPT.format(
-                    why=held_said(self._held_back[run_id], self._proofs.get(run_id))
-                ),
-            )
-        elif own and self._copies.get(ctx.agent_id) is not None:
-            # The turn's work, on its own branch, merges as an agent's does -
-            # on a card that waits for the user where it is not merged by itself.
-            try:
-                said = await self._take_in_checked(ctx, status)  # (as it was checked)
-            except asyncio.CancelledError:
-                # Stop while its card waits: the turn ends as Stopped, its copy gone and
-                # the branch kept where KOLONİ's commit is on it (`_into_project`). A Stop
-                # while its half work was being kept (`_take_in`): that waited for first.
-                await _through_all_stops(self._saving.pop(run_id, ()))
-                self._interrupt_open_calls(run_id, cid)
-                status, said = "interrupted" if self._closing else "cancelled", ""
-            if said and status != "completed":  # (where the branch is left: said)
-                error = f"{error or ''} {said}".strip()
         self._end_runs(ctx, status)  # (a recipe it left at work)
         return status, error
 
@@ -1914,9 +1873,7 @@ class AgentRunner(
         the agents it works for that works in one (in a recipe, its team's lead, on whose branch
         the recipe's work waits). None for an agent that works in
         the project: the lead, and a CLI with tools of its own that is not started in a copy
-        (`only_in_project`). In a job while the user is away and in a turn Fix it started on kept
-        work, every agent's is its lead:
-        the lead's one copy. A candidate's line has the candidate's own copy.
+        (`only_in_project`). A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
         # A candidate's line works in the candidate's own copy, first and always (none
@@ -1926,8 +1883,6 @@ class AgentRunner(
             if above.agent_id in self._candidates:
                 return above.agent_id
             above = self._ctxs.get(above.parent_id or "")
-        if ctx.run_id in self._resumed:  # (Fix it goes on in the kept work's copy)
-            return self._resumed[ctx.run_id]
         if ctx.depth == 0 or only_in_project(ctx.model, ctx.tools):
             return None
         owner = ctx
@@ -1953,11 +1908,6 @@ class AgentRunner(
         """Where this agent's file tools and commands work right now: the working copy
         of its line once there is one (`_works_in`), the project until then - and, answering a
         message, the copy its line's work was kept in, set aside: what its team did is there."""
-        opener = self._ctxs.get(ctx.parent_id or "")
-        if ctx.agent_id in self._read_only_agents and opener is not None:
-            # (KOLONİ's look reads and runs where the work it looks at is - its opener's place,
-            # where the end gate's tests ran: a recipe's copy, not the project)
-            return self._ws(opener)
         copy = self._copies.get(self._works_in(ctx) or "")
         if copy is not None:
             return copy.workspace()
@@ -3885,9 +3835,9 @@ class AgentRunner(
         """Take in's check: only the test files the agent wrote or changed in its copy (as `base`
         and `names` were when the caller looked: `Copy.changes`), each with its part's runner
         narrowed to them - the project's one list, "own" (`proof.test_runs`: the user's map
-        commands beside the CI's, a workflow the copy changed as the end gate's turn's), of the
+        commands beside the CI's, a workflow the copy changed as run_checks' turn's), of the
         CI's only its test lines (`ledger.test_line`) - and what is said instead
-        (`proof_related.own_tests`). The end gate runs every test once, at the turn's end.
+        (`proof_related.own_tests`). Every test runs when the Orchestrator calls run_checks.
         `listed`: the changed paths Take in's look found (`_copy_changes`), not looked for again."""
         if listed is None:
             listed = [path for path, _kind, _state in copy.changes(base, names)]
@@ -5285,7 +5235,7 @@ class AgentRunner(
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
-        # (KOLONİ's Reviewer: only what reads, or the approved tests, unasked - else refused)
+        # (a Reviewer: only what reads, or the approved tests, unasked - else refused)
         unasked = await self._review_runs(ctx, ws.root, planned) if review else unasked
         # (Web off first: its card offers no rule, which would not cover it.)
         web_off = web_off_reason(planned.command, self._off())
@@ -5534,7 +5484,7 @@ class AgentRunner(
                 "it again, in smaller parts if it was long"
             )
         args = parse_arguments(request.arguments)
-        self._review_refuses(ctx, request.name)  # (KOLONİ's Reviewer only reads)
+        self._review_refuses(ctx, request.name)  # (a plan's candidate only reads)
         # The turn's canary, looked for before anything is asked or run. (Its output is not
         # looked at: reading the environment is no sending out, and the key is hidden there as any
         # secret is.) The test lines run_checks is told are commands KOLONİ will run - read as one.
@@ -6043,16 +5993,6 @@ class AgentRunner(
             for row, team, lead in self._rows(session, ctx.cid)
             if self._runs_it(ctx, lead, self._live_state(row, ctx.run_id))
         ]
-
-    def _recipe_at_work(self, ctx: Ctx) -> bool:
-        """Whether a recipe row this agent runs is still running in this turn: an answer with no
-        call then stands (where the end check runs: a turn whose take_in is off)."""
-        with self._factory() as session:
-            return any(
-                (state := self._live_state(row, ctx.run_id)) is not None
-                and state["status"] == recipe_run.RUNNING
-                for row, _team in self._runs(session, ctx)
-            )
 
     def _where(self, team: str, state: dict, cli: bool = False) -> str:
         """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
@@ -6683,7 +6623,6 @@ class AgentRunner(
             else:
                 return False
             self._in_recipe.add(child.agent_id)
-            self._recipe_reviewer(ctx, child, role.name)
             return True
 
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:

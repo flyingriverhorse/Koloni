@@ -250,12 +250,11 @@ test('a field of the four sections that were This project’s, changed elsewhere
   renderApp(onSave)
   const elsewhere = (over: Partial<AppSettings>) =>
     act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, ...over } }))
-  // When the work is done: typed in After a change; Fix rounds, the commit and Pages are changed elsewhere.
+  // When the work is done: typed in After a change; the commit and Pages are changed elsewhere.
   await choose(/^When the work is done/)
   await userEvent.selectOptions(screen.getByLabelText('After a change'), 'tests')
-  elsewhere({ fix_rounds: 3, git_commit: true, after_change: 'nothing', check_kinds: { ui: true } })
+  elsewhere({ git_commit: true, after_change: 'nothing', check_kinds: { ui: true } })
   expect(screen.getByLabelText('After a change')).toHaveValue('tests')
-  expect(screen.getByLabelText('Fix rounds')).toHaveValue('3')
   expect(screen.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })).toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'Pages' })).toBeChecked()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

@@ -121,7 +121,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         TEAM_PROMPT,
     )
     from app.agent.context_mixin import ASKED_IN_WORDS
-    from app.agent.words import PROOF_LEAD, RUN_CHECKS_LEAD
+    from app.agent.words import CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
     from app.toolbox.tools_at_work import KEEP_PROMPT
@@ -130,7 +130,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
     # prompt's line on a refusal grew 77 characters, B-321, and the shell line, B-324 - counted
     # with Windows PowerShell's, whichever shell this machine has - and its rule on asking, B-204;
-    # and S2's line on what KOLONİ checks at the turn's end, `PROOF_LEAD`, with run_checks' (0.1.9).)
+    # and the line on the checks: run_checks is the main one, a review a Reviewer it opens (0.2.0).)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
         1620
@@ -150,7 +150,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 KEEP_PROMPT,
                 BRIEF_PROMPT,
                 REPORT_ONCE,
-                PROOF_LEAD + " " + RUN_CHECKS_LEAD,
+                CHECKS_YOURS + " " + REVIEW_YOURS + " " + RUN_CHECKS_LEAD,
             )
         )
         + len(" read big.txt (1 lines) (full: recall_output id=)")

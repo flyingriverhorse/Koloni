@@ -1,6 +1,6 @@
 """Words and limits that the modules of `app.agent` read.
 
-Some are read by one module only (for example `NEAR_TESTS`, by `context_mixin`), and `KOLONIS`
+Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), and `KOLONIS`
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
@@ -248,24 +248,10 @@ RUN_TO_PASS = (
     "This check passes only on a command you run yourself that KOLONİ records - the "
     "tests, or the check itself; a report of what you read, or a listing, is no pass."
 )
-# An agent that writes and runs code, told to run the tests near its change only, and to add or
-# update a test for its change (0.1.14: in place of the end's ask, A test for the change); and the
-# Orchestrator, what KOLONİ checks at the end - where After a change is not Nothing for the turn
-# (`ContextMixin._checks_told`: decided once a turn, the same text at every step).
-NEAR_TESTS = (
-    "While you work, run only the tests near your change: its part's test command on the test "
-    "files of what you changed. KOLONİ runs the project's whole test command once, when the "
-    "turn's work is in. If you changed code, add or update a test for it, or say why none fits."
-)
-PROOF_LEAD = (
-    "After a turn that changes code KOLONİ runs the project's tests once on the work as it is "
-    "then and - under Test and review - has a big or "
-    "security-touching change read by a Reviewer. Do not run the whole test suite yourself at "
-    "the end; its result comes to you."
-)
-# S2 (0.1.14, step 5): what the Orchestrator of a plain chat answer is told in its place - KOLONİ
-# runs nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the
-# main test runs last, as we do here; the model has to know that").
+# What the Orchestrator is told where After a change is not Nothing for the turn
+# (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs
+# nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the main
+# test runs last, as we do here; the model has to know that").
 CHECKS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
     "counts. When the work is together - taken in, nothing at work - call run_checks once on the "
@@ -279,12 +265,13 @@ CHECKS_NO_TOOL = (
     "counts. Say plainly what ran, what failed and what was not run. KOLONİ runs nothing at your "
     "answer's end."
 )
-# ...and what each agent under it that writes and runs code is told, in `NEAR_TESTS`'s place.
+# ...and what each agent under it that writes and runs code is told: the tests near its change,
+# and to add or update a test for it.
 OWN_TESTS = (
     "While you work, run only the tests near your change: its part's test command on the test "
     "files of what you changed. Before you report, give their counts (passed / failed) and say "
-    "which you did not run; the Orchestrator runs the project's whole test command once the work "
-    "is together. If you changed code, add or update a test for it, or say why none fits."
+    "which you did not run; the Orchestrator may run the project's whole test command once the "
+    "work is together. If you changed code, add or update a test for it, or say why none fits."
 )
 # Where a Reviewer's approved tests run (`ReviewMixin._review_runs`) - said to it and its opener.
 REVIEW_TESTS_WHERE = (

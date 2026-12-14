@@ -199,8 +199,8 @@ Claude Code session does:
   as a session reports nothing of that limit itself, so KOLONİ's reading is only as fresh as its last look
   at the plan's meter; a CLI on a model server of your own gives no reading at all. Set **Settings ›
   Limits** if that matters.
-- While it works, the answer's end check does not run - its work is not in yet ("Not checked: agents of
-  this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
+- While it works, its work is not in yet, and the answer's Checked section says so ("Not checked: agents
+  of this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
   say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
   **Stop**, however many older answers it shows.
@@ -220,7 +220,7 @@ Claude Code session does:
   Orchestrator opens a new one. A recipe's drawn **Ask me** card holds its lead
   alone, and while the lead runs, a later answer sends it new work rather than opening it again.
 - What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
-  are waited for in it; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
+  are waited for in it; the work of the plan you approve is not), an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
   Orchestrator there reads its agents' reports once all of them are back.
 

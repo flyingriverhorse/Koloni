@@ -1,6 +1,6 @@
 """Routes for a run (a turn): Stop, the user's approval of CI commands, Stop this check and Put
 back, sending a message again, writing on the turn's notebook, approving or rejecting its plan,
-Fix it on held work, and what it spent."""
+and what it spent."""
 
 import asyncio
 from pathlib import Path
@@ -12,18 +12,17 @@ from sqlalchemy.orm import Session
 from app.agent import TERMINAL
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
-from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS, typed_of
 from app.agent.words import APPROVED  # (the work turn's message: `chain.plan_work` reads it)
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands, proof_before
+from app.checked.checks_now import typed_of
 from app.db.models import Agent, Conversation, Message, Run, now, project_of
 from app.shapes.schemas import (
     BoardPostIn,
     BoardPostOut,
     CiApproveIn,
-    HeldFixIn,
     PlanApproveIn,
     PlanRejectIn,
     SendIn,
@@ -53,9 +52,9 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
 @router.post("/{run_id}/ci/approve", dependencies=[Depends(require_own_origin)])
 def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_session)):
     """ "Run these": the CI lines this turn's row showed are approved - exactly
-    those, the user's own approval from the app's page; the end check runs them from the next
-    change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
-    on this turn's row, be the project's offer still, and its workflow files be as they are now -
+    those, the user's own approval from the app's page; run_checks runs them from then on. The
+    offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
+    row, be the project's offer still, and its workflow files be as they are now -
     else 409, offered again after the next change (another turn may have offered other lines)."""
     run = session.get(Run, run_id)
     project = (
@@ -79,7 +78,7 @@ def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_se
     ):
         raise HTTPException(
             409,
-            "the CI commands changed since this turn offered them: they are "
+            "the CI commands changed since this answer offered them: they are "
             "offered again after the next change",
         )
     project.ci_commands = {**known, "approved": offered}
@@ -114,7 +113,7 @@ async def stop_check(run_id: str, request: Request, session: Session = Depends(g
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
     if not request.app.state.runner.stop_check(run_id):
-        raise HTTPException(409, "no check of this turn is running")
+        raise HTTPException(409, "no check of this answer is running")
     return {}
 
 
@@ -126,10 +125,10 @@ async def put_back_check(run_id: str, request: Request, session: Session = Depen
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
     if request.app.state.runner.checking(run_id):  # (it may change them again)
-        raise HTTPException(409, "a test run of this turn still goes on: put back once it ends")
+        raise HTTPException(409, "a test run of this answer still goes on: put back once it ends")
     said = await asyncio.to_thread(request.app.state.runner.put_back_changed, run_id)
     if said is None:
-        raise HTTPException(409, "nothing of this turn waits to be put back")
+        raise HTTPException(409, "nothing of this answer waits to be put back")
     return said
 
 
@@ -305,64 +304,6 @@ async def approve_plan(
     bus.emit(run.conversation_id, None, "conversation.updated", conversation_out(conversation))
     if work.status == "running":
         request.app.state.runner.start(work.id)
-    return {"run_id": work.id}
-
-
-@router.post("/{run_id}/held/fix", status_code=202, dependencies=[Depends(require_own_origin)])
-async def fix_held(
-    run_id: str, body: HeldFixIn, request: Request, session: Session = Depends(get_session)
-):
-    """Fix it on a "Not taken in" row: the user's answer to its question starts
-    a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
-    decided since - Take in anyway, then Fix it)."""
-    run = session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(404, "run not found")
-    refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
-    note = session.scalar(
-        select(Message).where(Message.run_id == run_id, Message.role == "checked")
-    )
-    row = next(
-        (
-            one
-            for one in ((note.blocks or {}).get("rows") or [] if note else [])
-            if one.get("kind") == "not_taken" and one.get("merge_id") == body.merge_id
-        ),
-        None,
-    )
-    runner = request.app.state.runner
-    why = (
-        "that work is not this turn's held work"
-        if row is None
-        else runner.held_fix(run_id, body.merge_id)
-    )
-    if why:
-        raise HTTPException(
-            409,
-            f"Fix it cannot go on in the kept work: {why}. Take it in "
-            "(Take in anyway), then ask for the fix.",
-        )
-    conversation = session.get_one(Conversation, run.conversation_id)
-    work, message = new_turn(
-        session,
-        run.conversation_id,
-        run.topic_id,
-        FIX_HELD.format(
-            why=HELD_WHY.get((row or {}).get("reason") or "", HELD_WHY_TESTS),
-            question=(row or {}).get("question") or "",
-            reply=" ".join(body.reply.split()),
-        ),
-    )
-    message.typed = " ".join(body.reply.split())  # (the question is the model's, not the user's)
-    runner.resume_on(work.id, body.merge_id)
-    conversation.updated_at = now()
-    session.commit()
-    bus = request.app.state.bus
-    bus.emit(run.conversation_id, work.id, "run.started", run_out(work))
-    bus.emit(run.conversation_id, work.id, "message.created", message_out(message))
-    bus.emit(run.conversation_id, None, "conversation.updated", conversation_out(conversation))
-    if work.status == "running":
-        runner.start(work.id)
     return {"run_id": work.id}
 
 

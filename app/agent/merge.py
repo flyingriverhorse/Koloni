@@ -56,7 +56,6 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.llm import raw
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run
@@ -72,7 +71,6 @@ from app.workspace import (
     in_scratch,
     koloni,
     project_view,
-    secret_in_project,
     sha256_text,
     standing_asks,
     stands_over_later_turns,
@@ -523,48 +521,6 @@ def _secret_in(copy: copies.Copy, path: str, every: bool = False, seen: str | No
     except OSError:
         return True  # (unread, it may hold one: held, as Take in fails closed)
     return any(form in data for form in forms)
-
-
-def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]:
-    """A kept copy's work as Take in would bring it - each file it changes against
-    the project, as its card shows it (`_merge_file`) - for the end check of the turn that goes on
-    in it (Fix it on a "Not taken in" row): its change, where the tests run, and its diff. What
-    Take in leaves out or refuses is not in it - `left_out`, a link out, and a file refused for a
-    secret given on a card (`Copy.secret_held`, of an earlier turn too; `_secret_in`, the turn's),
-    whose very name may hold it: a look's brief goes to a model. A secret file of the project's
-    own, one not text or over MAX_WRITE_BYTES is named, its content never read into the diff. Each
-    text is masked of every secret KOLONİ knows now (`raw.hidden`). Blocking: it reads both."""
-    found = []
-    for path, kind, state in copy.changes():
-        if state in ("left_out", "refused") or path in copy.secret_held or _secret_in(copy, path):
-            continue
-        card = (
-            None
-            if secret_in_project(path)
-            or not all(_fits(place) for place in (copy.here(path), copy.there(path)))
-            else _merge_file(copy, path)
-        )
-        diff = card["diff"] if card is not None and card["state"] != "refused" else None
-        added, removed = (
-            (card["additions"] or 0, card["deletions"] or 0)
-            if card is not None and diff
-            else (0, 0)
-        )
-        change = proof.Change(
-            path, proof.kind_of(path), added, removed, kind == "deleted", lead_id, True
-        )
-        shown = diff.rstrip("\n") + "\n" if diff else f"{path}: changed, not shown\n"
-        found.append((change._replace(existed=kind != "new"), raw.hidden(shown, copy.secrets())))
-    return found
-
-
-def _fits(place: Path | None) -> bool:
-    """Whether a side of a file may be read for a diff: none there, or a file a change record
-    could hold (MAX_WRITE_BYTES) - its size read, not its bytes."""
-    try:
-        return place is None or not place.is_file() or place.stat().st_size <= MAX_WRITE_BYTES
-    except OSError:
-        return False
 
 
 def _made_in(copy: copies.Copy | None, live: copies.Copy | None = None) -> list:

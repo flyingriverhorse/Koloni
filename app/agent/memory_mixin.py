@@ -366,15 +366,14 @@ class MemoryMixin:
 
     async def _look_up(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """One look-up for the agent: recall looks in what the agent holds - the project's memory
-        and its earlier turns (`_recall`) where its role has recall and it is not KOLONİ's
-        read-only Reviewer, then the pages of the knowledge its role uses (`_lookup`, its
+        and its earlier turns (`_recall`) where its role has recall, then the pages of the
+        knowledge its role uses (`_lookup`, its
         `topic`) where it has lookup. Called as lookup (the tool's earlier name) it looks in
         those pages alone, as it did. ToolError where neither is available to the role.
         shortcut: a later turn is shown such a recall as counts (`memory.looked_up_earlier`), its
         pages' "- " lines counted as excerpts; count the pages apart if that misleads."""
         query = args.get("query", args.get("question"))
         memory = name == "recall" and "recall" in ctx.tools
-        memory = memory and ctx.agent_id not in self._read_only_agents
         pages = LOOKUP in ctx.tools or name == LOOKUP  # (lookup: its own refusal where none)
         if not (memory or pages):
             raise ToolError(f"recall is not available to the {ctx.role} role here")

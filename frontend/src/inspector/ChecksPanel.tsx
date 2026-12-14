@@ -1,7 +1,5 @@
 import type { Message, Run } from '../api/types'
 import { type Loop, type LoopRound, testRows } from '../canvas/checksLoop'
-import { FixIt } from '../chat/CheckedSection'
-import { fixOf, newestTurn, originUndone } from '../chat/checked'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 
@@ -13,7 +11,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 /**
  * The Checks node's panel (tuval-kontrol-dongusu F): the Checked section's test runs, then round by round who looked and what
  * each said, the first blocking finding and who fixed it after - each agent's name opens its window -, and why the last round
- * was the last. Fix it as under the answer (on the chat's latest turn), and the way to that section.
+ * was the last (an old chat's end check, as history), and the way to that section.
  */
 export function ChecksPanel({
   state,
@@ -28,10 +26,6 @@ export function ChecksPanel({
 }) {
   const section = state.messages.find(m => m.run_id === run.id && m.role === 'checked')
   const rows = section?.checked ?? []
-  // (Work not taken in is answered in the Checked section itself: its Fix it asks its question. N10b: an
-  // undone turn's, none.)
-  const fixable = newestTurn(state) === run.id && !rows.some(row => row.kind === 'not_taken')
-  const fix = fixable && !originUndone(state, run.id) ? fixOf(rows) : null
   const tests = testRows(rows)
   return (
     <div className="insp-body checks-panel">
@@ -53,7 +47,6 @@ export function ChecksPanel({
         />
       ))}
       <div className="checks-panel-actions">
-        {fix && <FixIt asked={fix} />}
         {/* (Only where it is written - not on a turn at work -: there the focus goes, `ChatPanel`.) */}
         {section && (
           <button

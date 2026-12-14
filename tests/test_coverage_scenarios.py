@@ -13,7 +13,8 @@ from app.agent import coverage_mixin
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import PASS, begin, checked, texts
+from tests.test_proof_end_scenarios import PASS, asked, begin, checked
+from tests.test_proof_end_scenarios import ran_rows as texts  # (run_checks' review line aside)
 
 pytestmark = pytest.mark.no_po
 
@@ -61,7 +62,9 @@ def test_the_whole_suite_says_the_share_of_the_changed_lines_run(
 ):
     with_cov(project_dir)
     executor = Measuring([PASS], {"a.py": ([1, 2], [3])})
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", THREE), asked("k301"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     ((line, _cwd),) = executor.started
@@ -86,7 +89,7 @@ def test_a_file_too_large_to_compare_is_said_never_counted(
     with_cov(project_dir)
     executor = Measuring([PASS], {"a.py": ([1, 2], [3]), "big.py": ([], [1])})
     client, _model = make_client(
-        [write("a.py", THREE), write("big.py", "big = 1\n", "w2"), text("done")],
+        [write("a.py", THREE), write("big.py", "big = 1\n", "w2"), asked("k302"), text("done")],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
@@ -99,7 +102,9 @@ def test_a_file_too_large_to_compare_is_said_never_counted(
 
 def test_no_tool_no_row_and_no_flags(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", THREE), asked("k303"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert executor.started[0][0] == PYTEST
@@ -113,7 +118,9 @@ def test_flags_the_runner_does_not_know_run_it_again_without(make_client, wait_r
         exit_code=4,
     )
     executor = ScriptedExecutor([unknown, PASS])
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", THREE), asked("k304"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert executor.started[1][0] == PYTEST
@@ -135,7 +142,14 @@ def test_a_run_with_its_report_cut_at_the_limit_runs_once_again_without_the_flag
     with_cov(project_dir)
     executor = ScriptedExecutor([Script(["....\n"], hold=gate), PASS, PASS])
     client, _model = make_client(
-        [write("a.py", THREE), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        [
+            write("a.py", THREE),
+            asked("k305"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k306"),
+            text("done"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
@@ -155,34 +169,15 @@ def test_a_run_with_its_report_cut_at_the_limit_runs_once_again_without_the_flag
     assert coverage_mixin.NOT_MEASURED.format(why=coverage_mixin.FAILED_BEFORE) in rows, rows
 
 
-def test_a_suite_gone_on_after_the_answer_is_measured_as_it_ends(
-    make_client, wait_run, project_dir, gate, monkeypatch
-):
-    from app.agent import proof_later_mixin
-    from tests.test_proof_background_scenarios import held, rows_of, until
-
-    monkeypatch.setattr(proof_later_mixin, "DETACH_SECONDS", 0.2)
-    with_cov(project_dir)
-    executor = Measuring([held(gate, "4 passed in 9s\n")], {"a.py": ([1, 2, 3], [])})
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    until(lambda: rows_of(client, cid, run_id)[0]["started_at"])
-    gate.release()
-    rows = until(lambda: (r := rows_of(client, cid, run_id)) and r[0]["state"] != "running" and r)
-    assert [r["text"] for r in rows] == [
-        f"Tests passed: {PYTEST} - 4 passed in 9s",
-        coverage_mixin.MEASURED.format(p=100, tool="pytest-cov"),
-    ]
-
-
 def test_the_rows_command_is_the_run_without_its_flags(make_client, wait_run, project_dir):
     # (S1's reuse and S7's green state know the run by it: never by its flags)
     with_cov(project_dir)
     executor = Measuring([PASS], {"a.py": ([1, 2, 3], [])})
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", THREE), asked("k306"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    (row, cover) = checked(wait_run(client, cid, run_id))
+    (row, cover, _review) = checked(wait_run(client, cid, run_id))
     assert (row["command"], cover["command"], cover["kind"]) == (PYTEST, PYTEST, "coverage")
 
 
@@ -190,27 +185,26 @@ def test_a_flagged_run_stands_for_its_command_when_nothing_changed_since(
     make_client, wait_run, project_dir
 ):
     # (S1's reuse knows KOLONİ's run with coverage flags as the command itself: not run again)
-    from app.checked import proof
     from tests.test_proof_end_scenarios import failing
 
     with_cov(project_dir)
     executor = Measuring([failing()], {"a.py": ([1, 2, 3], [])})
     client, _model = make_client(
-        [write("a.py", THREE), text("done"), text("left as it is")], executor=executor
+        [write("a.py", THREE), asked("k1"), asked("k2"), text("left as it is")], executor=executor
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
-    assert (
-        len(executor.started) == 1 and proof.STILL_FAILING.format(rounds="1 fix round") in rows
-    ), rows
-    assert coverage_mixin.MEASURED.format(p=100, tool="pytest-cov") in rows, rows  # (said again)
+    assert len(executor.started) == 1, rows  # (the second run_checks: the first run stands)
+    assert coverage_mixin.MEASURED.format(p=100, tool="pytest-cov") in rows, rows
 
 
 def test_your_own_command_keeps_its_leave_with_the_flags(make_client, wait_run, project_dir):
     # (Auto-edit: your test command runs unasked - with coverage's report flags too, no card)
     with_cov(project_dir)
     executor = Measuring([PASS], {"a.py": ([1, 2, 3], [])})
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", THREE), asked("k307"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert rows[1] == coverage_mixin.MEASURED.format(p=100, tool="pytest-cov"), rows
@@ -226,7 +220,9 @@ def test_a_threshold_the_flags_turned_on_runs_it_again_without(make_client, wait
         exit_code=1,
     )
     executor = ScriptedExecutor([below, PASS])
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", THREE), asked("k308"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert [one for one, _cwd in executor.started][1:] == [PYTEST]
@@ -242,7 +238,9 @@ def test_a_part_is_measured_from_its_own_folder(make_client, wait_run, project_d
     web.mkdir()
     with_cov(web)
     executor = Measuring([PASS], {"a.py": ([1, 2], [3])})
-    client, _model = make_client([write("web/a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("web/a.py", THREE), asked("k309"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, parts={"web/": PYTEST})
     rows = texts(wait_run(client, cid, run_id))
     ((line, _cwd),) = executor.started
@@ -265,7 +263,9 @@ def test_a_parts_run_under_a_folder_with_a_space_and_parentheses_is_known_by_its
     web.mkdir(parents=True)
     with_cov(web)
     executor = Measuring([PASS], {"a.py": ([1, 2], [3])})
-    client, _model = make_client([write("web/a.py", THREE), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("web/a.py", THREE), asked("k310"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, parts={"web/": PYTEST})
     rows = texts(wait_run(client, cid, run_id))
     ((line, _cwd),) = executor.started
@@ -292,10 +292,13 @@ def test_flags_that_failed_are_not_tried_each_turn_till_the_settings_change(
     client, _model = make_client(
         [
             write("a.py", THREE),
+            asked("k311"),
             text("done"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k312"),
             text("done"),
             write("a.py", "x = 3\n", "w3"),
+            asked("k313"),
             text("done"),
         ],
         executor=executor,
@@ -319,78 +322,6 @@ def test_flags_that_failed_are_not_tried_each_turn_till_the_settings_change(
     (project_dir / ".coveragerc").write_text("[report]\nfail_under = 0\n", encoding="utf-8")
     turn()
     assert "--cov" in executor.started[3][0], executor.started  # (they changed: tried again)
-
-
-def test_one_gone_on_after_the_answer_and_cut_at_the_limit_is_remembered_not_run_again(
-    make_client, wait_run, project_dir, gate, monkeypatch
-):
-    """In a turn you watch the suite goes on after the answer before a set limit can cut it (a
-    minute at least): cut, its flags are remembered as too slow - the next run goes without."""
-    from app.agent import proof_later_mixin
-    from app.shell import command_runner
-    from tests.test_proof_background_scenarios import rows_of, until
-
-    # (whole seconds: the next turn says "they ran past 0:01" of it - `proof.clock`)
-    monkeypatch.setattr(proof_later_mixin, "DETACH_SECONDS", 1)
-    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 2)
-    with_cov(project_dir)
-    executor = ScriptedExecutor([Script(["....\n"], hold=gate), PASS])
-    client, _model = make_client(
-        [write("a.py", THREE), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    rows = until(lambda: [one for one in rows_of(client, cid, run_id) if one["kind"] == "coverage"])
-    assert [one["text"] for one in rows] == [
-        coverage_mixin.NOT_MEASURED.format(why=coverage_mixin.SLOW_LATER)
-    ]
-    assert rows_of(client, cid, run_id)[0]["state"] == "timed_out"
-    assert len(executor.started) == 1  # (not run again after the answer)
-    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    wait_run(client, cid, again["run"]["id"])
-    until(lambda: len(executor.started) == 2)
-    assert executor.started[1][0] == PYTEST  # (remembered: no flags)
-
-
-def test_a_failed_look_after_the_answer_still_says_the_suites_row(
-    make_client, wait_run, project_dir, gate, monkeypatch
-):
-    """Its coverage settings unreadable as it ends after the answer: the row is said, not left
-    "running" (the look runs in the run's done-callback)."""
-    from app.agent import proof_later_mixin
-    from app.checked import coverage
-    from app.shell import command_runner
-    from tests.test_proof_background_scenarios import rows_of, until
-
-    monkeypatch.setattr(proof_later_mixin, "DETACH_SECONDS", 1)
-    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 2)
-    with_cov(project_dir)
-    real, looks = coverage.config_mark, []
-
-    def broken(folder):
-        # (The turn's own look - its flags - is the first; the one as the cut run ends fails.
-        # Patched after the answer instead, a slow runner - Python 3.14 on CI - cut the run
-        # first: its look read fine and said its true "not measured" row too.)
-        looks.append(folder)
-        if len(looks) > 1:
-            raise OSError("the folder went away")
-        return real(folder)
-
-    monkeypatch.setattr(coverage, "config_mark", broken)
-    executor = ScriptedExecutor([Script(["....\n"], hold=gate)])
-    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    rows = until(
-        lambda: (
-            (now := rows_of(client, cid, run_id))
-            and all(one["state"] != "running" for one in now)
-            and now
-        )
-    )
-    assert [(one["kind"], one["state"]) for one in rows] == [("tests", "timed_out")], rows
-    assert len(looks) == 2, looks
 
 
 def test_only_a_run_cut_at_the_limit_is_the_flags_not_one_not_waited_for():

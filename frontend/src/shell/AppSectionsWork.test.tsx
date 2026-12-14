@@ -55,7 +55,7 @@ test('no test command to fill in for added work: what runs is said - the sub-age
     /^Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those/,
   )
   expect(said).toHaveTextContent(
-    /none written: no test before adding, and the card says so\. KOLONİ’s check at the turn’s end still runs every test\./,
+    /none written: no test before adding, and the card says so\. Every test runs when the Orchestrator calls run_checks\./,
   )
   expect(said).toHaveTextContent(
     /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level; one the Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only where it is ordinary work - where one is held, the card says why\./,
@@ -99,7 +99,7 @@ test('After a change saves after_change', async () => {
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  renderApp(onSave, { fix_rounds: 2 })
+  renderApp(onSave)
   await choose(/^When the work is done/)
   const box = screen.getByLabelText('After a change')
   expect(box).toHaveValue('check')
@@ -108,9 +108,9 @@ test('After a change saves after_change', async () => {
       .getAllByRole('option')
       .map(one => one.textContent),
   ).toEqual(['Test and review', 'Tests only', 'Nothing'])
-  // (One line, live: what it runs now, when the Reviewer reads, the Fix rounds.)
+  // (One line, live: what run_checks runs, and when the Reviewer reads.)
   expect(box).toHaveAccessibleDescription(
-    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; in a chat you start, the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own; in a recipe’s turn, a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by KOLONİ’s Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). In a recipe’s turn failing work goes back up to 2 times.',
+    'When the Orchestrator calls run_checks it runs the test command the Orchestrator names, and only measures: nothing is held back; the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own.',
   )
   await userEvent.selectOptions(box, 'tests')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -128,9 +128,9 @@ test('0.1.14: Then a stronger model is gone - When the work is done has no such 
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  renderApp(vi.fn(), { fix_rounds: 2 })
+  renderApp(vi.fn())
   await choose(/^When the work is done/)
-  expect(screen.getByLabelText('Fix rounds')).toHaveValue('2')
+  expect(screen.queryByLabelText('Fix rounds')).toBeNull() // (0.2.0: gone with the end check)
   expect(screen.queryByRole('checkbox', { name: /stronger model/ })).toBeNull()
 })
 
@@ -481,14 +481,14 @@ test('After a change says what the server’s one list runs, and whose each is -
   const { unmount } = renderApp(vi.fn(), {}, { project: parts })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs npm test in web\/, make check in \.tools\/, make test in api\/ \(named by the Orchestrator\), python -m pytest -q in \.\/ \(kept by KOLONİ before 0\.1\.11\), related tests first/,
+    /^When the Orchestrator calls run_checks it runs npm test in web\/, make check in \.tools\/, make test in api\/ \(named by the Orchestrator\), python -m pytest -q in \.\/ \(kept by KOLONİ before 0\.1\.11\), and only measures/,
   )
   unmount()
   const ci = { ...project, test_runs: [run('ruff check .', '.', 'ci'), run('pytest -q', '.', 'ci')] }
   renderApp(vi.fn(), {}, { project: ci })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs ruff check \. in \.\/ \(from CI\), pytest -q in \.\/ \(from CI\), related tests first/,
+    /^When the Orchestrator calls run_checks it runs ruff check \. in \.\/ \(from CI\), pytest -q in \.\/ \(from CI\), and only measures/,
   )
 })
 
@@ -508,13 +508,13 @@ test('After a change names a command the Orchestrator named as its, and its word
   const { unmount } = renderApp(vi.fn(), {}, { project: kept })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,
+    /^When the Orchestrator calls run_checks it runs make test in \.\/ \(named by the Orchestrator\), and only measures/,
   )
   unmount()
   const none = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); in a chat you start, the Orchestrator is told/,
+    /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); the Orchestrator is told/,
   )
   expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
   none.unmount()
@@ -522,63 +522,8 @@ test('After a change names a command the Orchestrator named as its, and its word
   renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': { ...named('make test'), refused: true } } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); in a chat you start, the Orchestrator is told/,
+    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); the Orchestrator is told/,
   )
-})
-
-test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave, { fix_rounds: 2 })
-  await choose(/^When the work is done/)
-  const box = screen.getByLabelText('Fix rounds')
-  expect(box).toHaveValue('2')
-  expect(
-    within(box)
-      .getAllByRole('option')
-      .map(one => one.textContent),
-  ).toEqual(['Until it passes', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
-  expect(box).toHaveAccessibleDescription(/failing tests or the Reviewer’s blocking findings go back/)
-  await userEvent.selectOptions(box, '10')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ fix_rounds: 10 })
-})
-
-test('k-canli-016: Fix rounds Until it passes - Settings’ null - is chosen and saved as "until"', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  const { unmount } = renderApp(onSave, { fix_rounds: null })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('Fix rounds')).toHaveValue('until')
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    expect.stringMatching(
-      /In a recipe’s turn failing work goes back until it passes, while each round makes progress\.$/,
-    ),
-  )
-  unmount()
-  renderApp(onSave, { fix_rounds: 2 })
-  await choose(/^When the work is done/)
-  await userEvent.selectOptions(screen.getByLabelText('Fix rounds'), 'until')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ fix_rounds: 'until' })
 })
 
 test('Check by kind of work: on by default but Pages; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams, Data or A test for the change since 0.1.14)', async () => {

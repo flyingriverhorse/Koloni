@@ -510,8 +510,8 @@ def _is_test(csproj: Path) -> bool:
 
 
 # --- Take in's check, by itself: only the test files a sub-agent wrote (all would choke the
-# machine), each part's runner narrowed to
-# them. The end gate still runs every test once, at the turn's end.
+# machine), each part's runner narrowed to them. Every test runs when the Orchestrator calls
+# run_checks.
 
 NO_OWN_TESTS = "no tests of its own to run"
 NOT_NARROWED = "{part}: its test command ({command}) cannot run just these files ({why}) - not run"

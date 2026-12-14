@@ -207,7 +207,7 @@ function Check({ merge, onBranch = false }: { merge: Merge; onBranch?: boolean }
   if (!check)
     return (
       <div className="muted cmd-approval-note">
-        No tests of its own to run before it is added - KOLONİ’s check at the turn’s end runs every test.
+        No tests of its own to run before it is added - every test runs when the Orchestrator calls run_checks.
       </div>
     )
   // (0.1.7: tests it wrote that no part's command can run alone - why, and nothing to run)
@@ -215,7 +215,9 @@ function Check({ merge, onBranch = false }: { merge: Merge; onBranch?: boolean }
     return (
       <div className="merge-files" role="group" aria-label="Test">
         <div className="kicker">Test</div>
-        <div className="muted cmd-approval-note">{check.note} - KOLONİ’s check at the turn’s end runs every test.</div>
+        <div className="muted cmd-approval-note">
+          {check.note} - every test runs when the Orchestrator calls run_checks.
+        </div>
       </div>
     )
   const ran = check.state === 'passed' || check.state === 'failed'

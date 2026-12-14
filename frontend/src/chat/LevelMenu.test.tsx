@@ -134,7 +134,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'python -m pytest -q', rounds: 2, chat: null, project: 'check', onChange }}
+      checks={{ command: 'python -m pytest -q', chat: null, project: 'check', onChange }}
     />,
   )
   expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files' })).toHaveTextContent(/^Auto-edit$/)
@@ -142,7 +142,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
   const row = screen.getByRole('switch', { name: 'Test and review changes' })
   expect(row).toBeChecked()
   expect(row).toHaveAccessibleDescription(
-    'As Settings: runs python -m pytest -q after each change, and the Orchestrator is told to have big or security changes read by a Reviewer. Failing work goes back to be fixed, up to 2 times.',
+    'As Settings: run_checks runs python -m pytest -q when the Orchestrator calls it, and the Orchestrator is told to have big or security changes read by a Reviewer.',
   )
   await userEvent.click(row)
   expect(onChange).toHaveBeenLastCalledWith('off')
@@ -153,7 +153,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'python -m pytest -q', rounds: 2, chat: 'off', project: 'check', onChange }}
+      checks={{ command: 'python -m pytest -q', chat: 'off', project: 'check', onChange }}
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).not.toBeChecked()
@@ -172,7 +172,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'python -m pytest -q', rounds: 2, chat: null, project: 'nothing', onChange }}
+      checks={{ command: 'python -m pytest -q', chat: null, project: 'nothing', onChange }}
     />,
   )
   await userEvent.click(screen.getByRole('switch', { name: 'Test and review changes' }))
@@ -183,11 +183,11 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'python -m pytest -q', rounds: 2, chat: 'on', project: 'nothing', onChange }}
+      checks={{ command: 'python -m pytest -q', chat: 'on', project: 'nothing', onChange }}
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'On for this chat · Settings say Nothing: runs python -m pytest -q after each change, and the Orchestrator is told to have big or security changes read by a Reviewer. Failing work goes back to be fixed, up to 2 times.',
+    'On for this chat · Settings say Nothing: run_checks runs python -m pytest -q when the Orchestrator calls it, and the Orchestrator is told to have big or security changes read by a Reviewer.',
   )
 })
 
@@ -199,7 +199,7 @@ test('at Full auto with checks off, one line says so - the switch stays free', a
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'python -m pytest -q', rounds: 2, chat: 'off', project: 'check', onChange }}
+      checks={{ command: 'python -m pytest -q', chat: 'off', project: 'check', onChange }}
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto, no checks' }))
@@ -211,7 +211,7 @@ test('at Full auto with checks off, one line says so - the switch stays free', a
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'python -m pytest -q', rounds: 2, chat: null, project: 'check', onChange }}
+      checks={{ command: 'python -m pytest -q', chat: null, project: 'check', onChange }}
     />,
   )
   expect(screen.queryByText('Full auto with no checks: nothing checks this chat’s changes')).toBeNull()
@@ -231,12 +231,12 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'npm test', rounds: 1, chat: null, project: 'tests', onChange }}
+      checks={{ command: 'npm test', chat: null, project: 'tests', onChange }}
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: /^Permission level:/ }))
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'As Settings: runs npm test after each change. Failing work goes back to be fixed, up to 1 time.',
+    'As Settings: run_checks runs npm test when the Orchestrator calls it.',
   )
   rerender(
     <LevelMenu
@@ -244,19 +244,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
-      checks={{ command: 'npm test', rounds: null, chat: null, project: 'tests', onChange }}
-    />,
-  )
-  expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'As Settings: runs npm test after each change. Failing work goes back to be fixed, until it passes, while each round makes progress.',
-  )
-  rerender(
-    <LevelMenu
-      mode="auto_edit"
-      onMode={vi.fn()}
-      planFirst={false}
-      onPlanFirst={vi.fn()}
-      checks={{ command: 'npm test', rounds: 1, chat: null, project: 'nothing', onChange }}
+      checks={{ command: 'npm test', chat: null, project: 'nothing', onChange }}
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(

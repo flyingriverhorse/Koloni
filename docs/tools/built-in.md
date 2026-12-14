@@ -134,16 +134,14 @@ the tests and the checks passed, nothing more. Say "if the tests pass, commit it
 commits only on green. A red answer says which tests failed, where and on what assertion (pytest,
 Playwright), and when the failure looks like the environment rather than the code; in a chat it is a
 fact for the Orchestrator to judge ("What failed (data):"), and nothing is sent back by itself. A test
-file the work deleted makes it red ("Test removed: …"). In a chat you write to, nothing else checks the
-work at the end of the answer, so **Checked** under the answer shows what `run_checks` found, and says
+file the work deleted makes it red ("Test removed: …"). Nothing else checks the work at the end of an
+answer, so **Checked** under the answer shows what `run_checks` found, and says
 so where it did not run: "Not checked: no check ran after this answer's change (run_checks was not
 called)", or "Tests not run on the last change: run_checks was not called after it". Its review line
 reads "No review: run_checks runs none" - or, where a Reviewer or Security reviewer the Orchestrator
 opened has looked since the last change, "Review: by Security reviewer, opened by the Orchestrator -
-run_checks itself runs none". Say "run the tests" and it calls it. It is no fix round; in a turn
-that keeps KOLONİ's end check (a turn KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow, Fix it) the end still runs its own
-checks and its review. See
-[Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
+run_checks itself runs none". Say "run the tests" and it calls it. No answer runs a check of its own
+at its end (since 0.2.0). See [Checked](../use/checked.md). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
 "...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on
 ([Named by the Orchestrator](../use/checked.md#named-by-the-orchestrator)).
@@ -203,8 +201,8 @@ brought, a file that could not be read, a command not run, a command that is not
 that timed out). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
 after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
-command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your
-project's work, nor do the turn's records of its tests. An agent on a `koloni/` branch whose **Merge into** card waits
+command). Its runs are KOLONİ's runs aside: `run_checks` never takes one for a run of your
+project's work, nor do the answer's records of its tests. An agent on a `koloni/` branch whose **Merge into** card waits
 is not tried: a branch goes in by its merge. See
 [Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
 

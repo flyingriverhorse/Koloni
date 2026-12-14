@@ -94,19 +94,15 @@ function judgeAsks(judge: JudgeOut) {
 
 const AFTER: Record<AppSettings['after_change'], string> = {
   check:
-    'After a change tests run, and a Reviewer reads a big or security-touching one (in a chat, one the Orchestrator opens)',
-  tests: 'After a change tests run',
+    'run_checks runs the tests when the Orchestrator calls it, and a Reviewer it opens reads a big or security-touching change.',
+  tests: 'run_checks runs the tests when the Orchestrator calls it.',
   nothing: 'Nothing is tested or reviewed after a change.',
 }
 
 /** Settings › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
-export function doneSaid(now: AppNow<'after_change' | 'git_commit'> & { fix_rounds: number | null }) {
-  const back =
-    now.after_change === 'nothing'
-      ? ''
-      : `; in a recipe’s turn failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}.`
+export function doneSaid(now: AppNow<'after_change' | 'git_commit'>) {
   const commit = now.git_commit ? ' Each sub-agent’s work is offered as a git commit.' : ''
-  return `${AFTER[now.after_change] ?? ''}${back}${commit}`
+  return `${AFTER[now.after_change] ?? ''}${commit}`
 }
 
 const amount = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })

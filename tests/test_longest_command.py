@@ -11,8 +11,8 @@ from app.shell.command_runner import CommandRunner
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_proof_background_scenarios import held, soon  # noqa: F401  (a fixture)
-from tests.test_proof_end_scenarios import begin
+from tests.test_proof_background_scenarios import held, until
+from tests.test_proof_end_scenarios import asked, begin
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -95,20 +95,27 @@ def test_a_set_limit_is_a_commands_most_and_its_default(make_client, wait_run, p
     )
 
 
-@pytest.mark.usefixtures("soon")
 @pytest.mark.parametrize(("minutes", "seconds"), [(45, 45 * 60), (0, 0)])
 def test_kolonis_own_test_run_is_given_the_apps_longest(
     make_client, wait_run, project_dir, gate, minutes, seconds
 ):
     executor = ScriptedExecutor([held(gate, "....\n")])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     cid, run_id = begin(
         client, project_dir, check_command="python check.py", longest_command=minutes
     )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (ran,) = snap["commands"]
-    assert ran["status"] == "running" and ran["timeout_seconds"] == seconds
+    (ran,) = until(
+        lambda: [
+            c
+            for c in client.get(f"/api/conversations/{cid}").json()["commands"]
+            if c["status"] == "running"
+        ]
+    )
+    assert ran["timeout_seconds"] == seconds, ran
+    gate.release()
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
 def test_kolonis_own_wait_is_held_to_a_set_limit_never_refused_for_it():

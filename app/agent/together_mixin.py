@@ -219,10 +219,10 @@ class TogetherMixin:
             rows, failed = await self._together_checks(ctx, made)
             if not rows:
                 return together.answer(checks_now.NOT_COMPLETE, said, [], note=together.NO_TESTS)
-            verdict = checks_now.verdict(rows, None, review=None, gone_tests=[], halted=None)
+            verdict = checks_now.verdict(rows, None, review=None, gone_tests=[])
             if verdict != checks_now.RED:
                 return together.answer(verdict, said, rows)
-            # (as the end gate sends a failure back: what KOLONİ read of it, then its output's end)
+            # (as run_checks says a failure: what KOLONİ read of it, then its output's end)
             tail = "\n\n".join(
                 "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for _c, output in failed
             ).replace("```", "'''")[-TESTS_TAIL_CHARS:]

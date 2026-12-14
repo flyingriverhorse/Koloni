@@ -341,10 +341,3 @@ def test_the_narrower_run_keeps_whose_command_it_is(tmp_path):
     made(tmp_path, "tests/test_greet.py")
     found = related(proof.TestRun("pytest", ".", False), ["tests/test_greet.py"], tmp_path)
     assert found == proof.TestRun("pytest tests/test_greet.py", ".", False)
-
-
-def test_a_related_row_says_so():
-    assert proof.related_said("Tests passed: pytest a.py - 3 passed") == (
-        "Related tests passed: pytest a.py - 3 passed"
-    )
-    assert proof.related_said("No test command") == "No test command"

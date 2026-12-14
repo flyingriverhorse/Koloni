@@ -109,12 +109,8 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
             ),
             step(call("run_command", {"command": "python -m pytest -q"}, "t1")),
             step(call("run_command", {"command": "git status"}, "g1")),
-            # (The project's test command is the one the Orchestrator named, `python -m pytest -q`
-            # - KOLONİ adopts no agent's run since slice 3b-A. The Lead's own failing run of it,
-            # after its change, stands for the end check's (S1b): the work goes back once, and its
-            # answer to that round is still the first turn's.)
+            # (0.2.0: no end check runs - the Lead's own failing run is the answer's last tests)
             text("first answer"),
-            text("first answer, after the fix round"),
             text("second answer"),
             text("third answer"),
         ],
@@ -123,8 +119,7 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
     named(client, project_dir, "python -m pytest -q")  # (at Full auto: ordinary work, unjudged)
     cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    # (the Lead's runs alone: its failing pytest stood for the end check's, before and after the
-    # fix round, which changed nothing)
+    # (the Lead's runs alone: KOLONİ ran nothing at the answer's end)
     assert [one for one, _cwd in executor.started] == ["python -m pytest -q", "git status"]
     for words in ("and now?", "and then?"):
         later = client.post(f"/api/conversations/{cid}/messages", json={"content": words}).json()
@@ -147,11 +142,8 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
     # nothing of the kind): the cache keeps what is before them
     assert said(third) == [expected]
     at = [m["content"] for m in second].index(expected)
-    # (Right after the turn it is of: after its last answer, the fix round's.)
-    assert [m["content"] for m in second[at - 2 : at]] == [
-        "first answer",
-        "first answer, after the fix round",
-    ]
+    # (Right after the turn it is of: after its last answer.)
+    assert [m["content"] for m in second[at - 1 : at]] == ["first answer"]
     assert third[: at + 1] == second[: at + 1]
 
 

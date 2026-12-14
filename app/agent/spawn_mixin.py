@@ -1351,9 +1351,7 @@ class SpawnMixin:
             # refused, with no fit why or by the role's rule (0083: a team's lead's is the
             # chat's model): its start is on record at once, and the refused lead would leave its
             # team's recipe started and skipped (the why check comes after the role's rules).
-            if not (tier is not None and (len(why or "") > MAX_WHY or untiered)) and (
-                call_id not in self._read_only_calls
-            ):  # (KOLONİ's own Reviewer starts no recipe)
+            if not (tier is not None and (len(why or "") > MAX_WHY or untiered)):
                 self._start_runs(session, ctx, role)
             known = ", ".join(self._open_roles(session, ctx, now=True))
             # A team's lead is told its row's recipe.
@@ -1371,22 +1369,10 @@ class SpawnMixin:
             order = stage_order(session, led[1]) if led and members else ""
             if role is not None:
                 door = self._door(session, ctx)
-                # (KOLONİ's own Reviewer is no team's work - their doors, leads and groups
-                # do not hold it; its tier's rule does.)
                 shut = (
-                    untiered
-                    if call_id in self._read_only_calls
-                    else (
-                        self._outrun_role(session, ctx, role)
-                        or closed(role, door, named)
-                        or untiered
-                    )
+                    self._outrun_role(session, ctx, role) or closed(role, door, named) or untiered
                 )
-                shut = (
-                    shut and (self._to_its_lead(session, ctx, role) or shut)
-                    if (call_id not in self._read_only_calls)
-                    else shut
-                )
+                shut = shut and (self._to_its_lead(session, ctx, role) or shut)
                 if shut and door.step is not None and role.name.casefold() not in door.step[0]:
                     self._refused_roles.setdefault(ctx.run_id, set()).add(role.name)
             # The sub-agent's own model (its role's choice, else the tier, else the
@@ -1395,9 +1381,7 @@ class SpawnMixin:
             # (For a recipe's step, or a team's lead: its task is the recipe's or the user's.)
             in_recipe = (
                 role is not None
-                and self._recipe_count_of(
-                    call_id, session, ctx, role, app_settings(session).spawn_max_agents
-                )
+                and self._recipe_count(session, ctx, role, app_settings(session).spawn_max_agents)
                 is not None
             )
             would = would_run(
@@ -1558,8 +1542,7 @@ class SpawnMixin:
             self._channel(ctx, handed[0], child.agent_id, "findings", handed[1])
         if asked:
             self._took[child.agent_id] = None
-        if call_id not in self._read_only_calls:  # (KOLONİ's look is no recipe's step)
-            self._in_run(ctx, child, role)
+        self._in_run(ctx, child, role)
         try:
             await self._start_with_others(call_id)
             status, result = await self._see_through(
@@ -2031,12 +2014,10 @@ class SpawnMixin:
             mode, approval = conversation.permission_mode, app_settings(session).spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             # The turn's allowance (`_opened_this_turn`); a recipe's step has one of its own
-            # (what it draws). KOLONİ's own look uses none.
-            step = self._recipe_count_of(call_id, session, ctx, role, max_agents)
+            # (what it draws).
+            step = self._recipe_count(session, ctx, role, max_agents)
             opened, most, over = step or (
-                0
-                if self._kolonis_call(session, call_id)
-                else self._opened_this_turn(session, ctx.run_id),
+                self._opened_this_turn(session, ctx.run_id),
                 max_agents,
                 f"limit of {max_agents} sub-agents per turn reached. Do the rest yourself.",
             )
@@ -2047,8 +2028,7 @@ class SpawnMixin:
             )
             caps = self._caps(ctx)
             held = self._runs_held(role, model, provider)  # (a built-in Reviewer: `_review_runs`)
-            tools = self._read_only(call_id, effective_tools(role.tools, caps), caps, held)
-            self._held_to_read(call_id, model, provider)
+            tools = self._read_only(effective_tools(role.tools, caps), caps, held)
             # PAID_SWITCH: KOLONİ's move of it onto a provider paid per token (not a pick, not
             # the user's Run there). The user's word on that provider in this turn stands.
             paid = (
@@ -2108,7 +2088,10 @@ class SpawnMixin:
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
-        self._mark_read_only(call_id, child.agent_id, held)
+        if held:  # (its commands are `_review_runs`')
+            # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts runs its
+            # commands as any agent's (asked as the level says); keep it on the agent if met.
+            self._review_commands.add(child.agent_id)
         if lead:  # (its own agents are capped by what its opener may hand on)
             self._leads[child.agent_id] = tuple(self._caps(ctx))
 
@@ -2126,9 +2109,8 @@ class SpawnMixin:
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
         """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not one declined on
-        its card (it never ran), a recipe step's (an allowance of its own) or KOLONİ's own look -
-        a review, a try, a stronger model's diagnosis or fix - bound by the Fix rounds instead
-        (else three Coders of the Orchestrator's would leave no room for a review's re-look)."""
+        its card (it never ran), a recipe step's (an allowance of its own) or a look KOLONİ opened
+        itself before 0.2.0 (on record in an older chain)."""
         looks = ledger.calls_named(PROOF_CALL)
         return (
             session.scalar(
@@ -2144,12 +2126,6 @@ class SpawnMixin:
             )
             or 0
         )
-
-    @staticmethod
-    def _kolonis_call(session, call_id: str) -> bool:
-        """Whether a call is KOLONİ's own (`PROOF_CALL`): its look, never an opener's spawn."""
-        call = session.get(ToolCall, call_id)
-        return call is not None and call.provider_call_id.startswith(PROOF_CALL)
 
     def _propose_within(
         self: "AgentRunner",

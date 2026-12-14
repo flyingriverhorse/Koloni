@@ -55,7 +55,7 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute('placeholder', 'npx vitest run')
   expect(within(whole).getByLabelText('Test command for ./')).toHaveAttribute(
     'placeholder',
-    'the Orchestrator is asked at the turn’s end',
+    'the Orchestrator names one when it checks',
   )
   expect(screen.getByText('Not copied (git ignores, the project is big): data/, mlruns/')).toBeInTheDocument()
   // (what a command written here means: it runs without a card, a named one does not)
@@ -130,7 +130,7 @@ test('a part saved empty is no test; Remove gives it back to the Orchestrator', 
   await vi.waitFor(() =>
     expect(screen.getByLabelText('Test command for skyulf-core/')).toHaveAttribute(
       'placeholder',
-      'the Orchestrator is asked at the turn’s end',
+      'the Orchestrator names one when it checks',
     ),
   )
 })

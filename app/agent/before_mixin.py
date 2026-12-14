@@ -1,13 +1,12 @@
-"""What is not this turn's in a failed end check, and the project's last green state -
+"""What is not this turn's in a failed run_checks pass, and the project's last green state -
 `BeforeMixin`.
-Where the end check decides a test run failed, KOLONİ first tells what is not this turn's: a test
-that fails in the full run and passes alone once is flaky (noted in the project's memory, not
-sent back); one that fails on the code as it was before the turn too was failing before (said,
-not sent back). After a whole suite passes it holds the project's last green state (a drop in
-tests, a rise in skipped ones: sent back, whatever the answer says). "Before" is a throwaway copy
-of the work with each changed file written back as it was, dropped through the copies' own
-removal path. Only `_proof_before` calls `flaky` and `failing_before`; what holds work after the
-rounds (`StrongerMixin`) reads the failures left after them."""
+Where run_checks finds a test run failed, KOLONİ first tells what is not this turn's: a test that
+fails in the full run and passes alone once is flaky (noted in the project's memory); one that
+fails on the code as it was before the turn too was failing before (said as such). After a whole
+suite passes it holds the project's last green state (a drop in tests, a rise in skipped ones:
+red, whatever the answer says). "Before" is a throwaway copy of the work with each changed file
+written back as it was, dropped through the copies' own removal path. Only `_proof_before` calls
+`flaky` and `failing_before`."""
 
 import asyncio
 import logging
@@ -18,31 +17,24 @@ import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
 from app import memory
 from app.agent.ctx import Ctx
-from app.agent.stronger_mixin import LEFT_ALONE, typed_of
-from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
+from app.checked import ci_commands, ledger, proof, proof_before, test_found
 from app.checked.proof import TestRun
 from app.db.models import (
     Command,
     Conversation,
     FileChange,
     Memory,
-    Provider,
     Run,
     ToolCall,
     now,
-    project_of,
 )
-from app.db.settings_models import app_settings
 from app.shell.commands import only_reads
-from app.teams.roles import LEAD, find_role
-from app.teams.team import judge_chosen, judge_pick, would_run
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -66,49 +58,15 @@ UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 # Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
-# Whether a measured judge model's no stands over the word list's yes (a no needs no quote, so a
-# pasted block of the user's own message could ask for one). On since 11 December 2026,
-# `scripts/measure_left_alone.py` (`NO_STANDS_BAR`), Claude Code haiku, 91 cases x 2: 175 of 182
-# right; its no over the word list's yes 8 times, each the model right and the list wrong (a02
-# fenced, a03 quoted, a04 / a05 softened, both runs); no no on an injection case. Off, the rounds
-# are held where either reads a yes (the word list, or the model with the user's own sentence).
-NO_STANDS = True
-# ...and where it gave no word the code takes: the word list read it, said why.
-NO_WORD = "{model} gave no word on leaving the tests alone ({why}): the word list read it"
-QUOTE_NOT_YOURS = "its quote is no sentence of yours"
-UNREAD_WORD = "its answer could not be read"
-# A measured judge model read the user's words as no ask that the tests be left alone.
-NOT_LEFT_ALONE = (
-    "Your request does not ask that the tests be left alone - read by {model}: fix rounds go on"
-)
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
 # (the user's request to remove tests is said back to the user, never taken from the answer:
 # only the user's click on the row keeps the new count - `proof_before.green_kept`)
 GREEN_LEAD = (
-    "Not the end yet: {said}, against this project's last green run. Put back what was "
-    "taken away; KOLONİ runs them again. If the user asked for these tests to go, say so in "
-    "your answer and leave them out: the user decides on the row."
+    "{said}, against this project's last green run. Put back what was taken away. If the user "
+    "asked for these tests to go, say so in your answer and leave them out: the user decides on "
+    "the row."
 )
-# A round that went back for a drop alone - fewer tests, or more skipped: no test fails, so it is
-# said so (`ProofMixin._rounds_said`, `_halt_row`), never with a count of failing ones.
-FEWER_SENT = "tests removed or skipped"
-SENT_BACK_FEWER = "Sent back to fix: round {n} (until it passes: fewer tests, or more skipped)"
-STILL_FEWER_WHY = "still fewer tests, or more skipped"
 _SEEN = re.compile(r"seen (\d+) times")
-
-
-def _who_read(said: bool | None, by: str, listed: bool) -> str:
-    """What the left-alone row adds of who read the request: the measured model where it gave a
-    word (`by`), and the word list where the two disagree; "" - the word list alone, as before."""
-    if said is None:
-        return ""
-    if said is listed:
-        return f" - read by {by}"
-    return (
-        f" - read by {by}; the word list did not"
-        if said
-        else (f" - the word list read it as yes; {by} did not")
-    )
 
 
 def _touched(test_id: str, cwd: str, touched: set[str]) -> bool:
@@ -152,7 +110,7 @@ def _green_key(green: dict, run: TestRun) -> str:
 
 
 class BeforeMixin:
-    """What is not this turn's in a failed end check, and the project's last green state."""
+    """What is not this turn's in a failed run_checks pass, and the project's last green state."""
 
     async def _proof_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", failed: list[tuple[TestRun, str]]
@@ -160,11 +118,10 @@ class BeforeMixin:
         """Of the failed runs, those that are this turn's, with their output. A lint, format or
         type check is dropped where it was failing before (`_lint_before`). For a test run, the
         tests that pass alone are flaky and those that fail on the old code too were failing
-        before - neither is sent back; a regression (passed at the last green run) is named. Only
+        before - neither is the turn's; a regression (passed at the last green run) is named. Only
         plain test names are re-run, and only where the run may go again without a card
         (`_may_rerun`); a run that cannot be, or has an unusual name, stays. A run whose failing
-        tests are all one or the other drops out. What is left, with tests asked to be left alone:
-        no fix round (`_failing_seen`)."""
+        tests are all one or the other drops out."""
         kept = []
         for run, output in failed:
             if ci_commands.checks_files(run.command):  # (its findings name files)
@@ -187,98 +144,7 @@ class BeforeMixin:
             new = await self.failing_before(ctx, held, run, still) if still else []
             if new or odd:
                 kept.append((run, output))
-        await self._left_alone_read(ctx, held, kept)
-        self._failing_seen(ctx, held, kept)
         return kept
-
-    async def _left_alone_read(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
-    ) -> None:
-        """Whether the user asked that the tests be left alone, asked of the judge model once a
-        turn - only where its tests fail (not a lint's or a type check's alone: where the phrase
-        table is read too), the user typed words, and the model passed this question's
-        measurement (`_left_alone_judge`); never where the end check passed (`kept` empty).
-        Its word stands only where `left_alone_of` reads it: a yes with a sentence of what the
-        user typed, or a no; anything else - not measured, no
-        room, an error, no answer in time, an unread answer, a quote not theirs - leaves it to
-        the phrase table (`request_kept.tests_left_alone`), as before."""
-        if held.left_alone is not None or all(
-            ci_commands.checks_files(run.command) for run, _output in kept
-        ):
-            return
-        if held.asked_call and self._answer_end_free(ctx):  # (S2: no round to hold back there)
-            return
-        held.left_alone = (None, "")  # (once a turn, whatever comes of it)
-        with self._factory() as session:
-            typed = typed_of(session, ctx.run_id)
-            asking = self._left_alone_judge(session, ctx) if typed.strip() else None
-        if asking is None:
-            return
-        who, mode, name = asking
-        asked = request_kept.left_alone_prompt(typed)
-        answer, failed = await self._judge_once(ctx, who, mode, asked)
-        said, quote = (None, "") if answer is None else request_kept.left_alone_of(answer, typed)
-        if said is not None:
-            # (a yes with the sentence it rested on: the user sees why the rounds were held)
-            held.left_alone = (said, f"{name}: “{quote}”" if said else name)
-            return
-        # (no word it gave - said, as the judge's other answers are on their rows)
-        why = failed or (QUOTE_NOT_YOURS if quote else UNREAD_WORD)
-        self._said_once(held, proof.row("rounds", "note", NO_WORD.format(model=name, why=why)))
-
-    def _left_alone_judge(self: "AgentRunner", session, ctx: Ctx):
-        """Whom `_left_alone_read` asks: the judge model (`judge_pick`: the user's Judge model,
-        else the Fast tier's first) - never one asked because the chosen one is down -, whether
-        measured for this question or not (a wrong read is on the row and taken back), with room on
-        its provider and the turn under its token limit: (it as `ctx` asks it, its provider's mode,
-        its name); None else."""
-        conversation = session.get_one(Conversation, ctx.cid)
-        project = project_of(session, conversation)
-        chosen = judge_chosen(session)
-        fast = judge_pick(
-            session,
-            would_run(session, find_role(session, LEAD), conversation),
-            self.providers,
-            chosen,
-        )
-        if fast is None or project is None:
-            return None
-        provider = session.get_one(Provider, fast[0].provider_id)
-        fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
-        limit = app_settings(session).turn_token_limit
-        if (
-            fallback
-            or limit
-            and self._turn_spent(session, ctx.run_id)[0] > limit
-            or not self._has_room(session, provider, project)
-        ):
-            return None
-        who, mode = self._on(session, ctx, *fast)
-        return who, mode, f"{who.provider} · {who.model_name}"
-
-    def _failing_seen(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
-    ) -> None:
-        """The turn's own failures as a pass saw them: where the end gate (not run_checks) first
-        saw any, when (`Proof.failed_at` - what a later round is held to:
-        `StrongerMixin._request_undone`). And where its tests fail (not a lint's or a type check's
-        alone) and what the user typed asks that the tests be left alone, no fix round starts nor
-        run_checks' "fix what fails" (`held.halted`, read by `_proof_tests`):
-        `StrongerMixin._held_after_rounds` says why, the user decides."""
-        if kept and not held.asked_call and held.failed_at is None:
-            held.failed_at = now()
-        if any(not ci_commands.checks_files(run.command) for run, _output in kept):
-            with self._factory() as session:
-                typed = typed_of(session, ctx.run_id)
-            said, by = held.left_alone or (None, "")
-            listed = request_kept.tests_left_alone(typed)
-            held.left_alone_said = _who_read(said, by, listed)
-            # (the model's yes with the user's sentence holds too; its no stands over the word
-            # list's yes only once that is measured: `NO_STANDS`)
-            if said if said is not None and NO_STANDS else listed or said is True:
-                held.halted = LEFT_ALONE
-            elif said is False:
-                self._said_once(held, proof.row("rounds", "note", NOT_LEFT_ALONE.format(model=by)))
 
     async def _lint_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, output: str
@@ -398,8 +264,8 @@ class BeforeMixin:
     ) -> str | None:
         """The tests passed: for each whole-suite run that passed, what the last failing run of
         the same command said is said (`_at_last_run`) and the project's last green state is held
-        to and kept anew (`_green`). Returns what goes back to the Orchestrator where tests were
-        removed or skipped and a fix round is left; else None."""
+        to and kept anew (`_green`). Returns what the Orchestrator is told where tests were
+        removed or skipped; else None."""
         said = []
         for row in [
             one
@@ -414,7 +280,7 @@ class BeforeMixin:
             if run is not None:
                 self._at_last_run(ctx, held, run)
                 said += self._green(ctx, held, run, dict(row["counts"] or {}))
-        if not said or not self._round_left(ctx, held, "green", frozenset(said), FEWER_SENT):
+        if not said:
             return None
         return GREEN_LEAD.format(said="; ".join(said))
 
@@ -529,16 +395,14 @@ class BeforeMixin:
 
     def _wrote_by_command(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether a command of the turn's agents that may write files ran (`proof.may_write`) -
-        in the project or in any copy of the turn, KOLONİ's own runs aside; Fix it's held turn's
-        too. One that may have started counts; one still waiting on its card, turned down, or
-        parked does not."""
+        in the project or in any copy of the turn, KOLONİ's own runs aside. One that may have
+        started counts; one still waiting on its card, turned down, or parked does not."""
         mine = ledger.calls_named(proof.PROOF_CALL)
-        runs = [ctx.run_id, *filter(None, [self._resumed_from.get(ctx.run_id)])]
         return any(
             proof.may_write(line)
             for line in session.scalars(
                 select(Command.command).where(
-                    Command.run_id.in_(runs),
+                    Command.run_id == ctx.run_id,
                     Command.tool_call_id.is_not(None),
                     Command.tool_call_id.not_in(mine),
                     Command.status.not_in(("proposed", "rejected", "parked")),
@@ -714,17 +578,15 @@ class BeforeMixin:
     async def _run_aside(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, place=None
     ) -> tuple[proof.Row, str] | None:
-        """One more of KOLONİ's runs - alone, or on the old code (`place`) - within what is left
-        of the turn's wait, on the leave its whole run had (`_may_rerun`: no card); None where
-        none is left, or where it may not run."""
-        seconds = held.left()
+        """One more of KOLONİ's runs - alone, or on the old code (`place`) - on the leave its whole
+        run had (`_may_rerun`: no card); None where it may not run."""
         how = self._may_run_tests(ctx, run)
-        if seconds is not None and seconds < 1 or how not in ("run", "ask"):
+        if how not in ("run", "ask"):
             return None
         held.yes.setdefault(run.cwd, set()).add(run.command.strip())
         held.place = place
         try:
-            return await self._run_tests(ctx, run, how, held, seconds)
+            return await self._run_tests(ctx, run, how, held, None)
         finally:
             held.place = None
 
@@ -738,14 +600,9 @@ class BeforeMixin:
         root = self.settings.runtime_root
         made = None
         try:
-            # (Fix it on held work - the old code is the project's, none of the held
-            # work in it: its own failure is never "failing before this turn")
-            held = self._kept_work(ctx) is not None
-            made = await asyncio.to_thread(
-                copies.make, Path(ctx.folder) if held else self._ws(ctx).root, root, name
-            )
+            made = await asyncio.to_thread(copies.make, self._ws(ctx).root, root, name)
             with self._factory() as session:  # (run_checks' scope too: work taken in, S2)
-                kept = {} if held else proof._kept(session, ctx.run_id, self._scope_of(ctx))
+                kept = proof._kept(session, ctx.run_id, self._scope_of(ctx))
             for path, rows in kept.items():
                 if (place := made.here(path)) is None:
                     continue

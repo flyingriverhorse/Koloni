@@ -38,14 +38,12 @@ export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 export const PLAN_FIRST = 'Each new message gets a plan to approve before anything changes'
 
 /** S10 (plan decision 17): Test and review changes, for one chat - this chat's word (null: Settings'), Settings' After a
- *  change (`project`: what the chat's project follows - the app's since 0.1.11), the command it runs and Fix rounds. */
+ *  change (`project`: what the chat's project follows - the app's since 0.1.11) and the command run_checks runs. */
 export interface Checks {
   chat: Conversation['after_change']
   project: AppSettings['after_change']
   /** What runs (`testsRun`): the project's command, or that the Orchestrator names one. */
   command: string
-  /** Settings' Fix rounds; null: until it passes (k-canli-016). */
-  rounds: number | null
   onChange: (value: Conversation['after_change']) => void
 }
 
@@ -55,11 +53,11 @@ export const checksOn = ({ chat, project }: Pick<Checks, 'chat' | 'project'>) =>
 
 const NONE_HERE = 'nothing is tested or reviewed; each answer says “Not checked”.'
 
-/** The switch's line: what this chat's changes get - as Settings say, off, or on against it - with the command it runs and the Fix rounds. */
-export function checksSaid({ chat, project, command, rounds }: Omit<Checks, 'onChange'>): string {
+/** The switch's line: what this chat's changes get - as Settings say, off, or on against it - with the command run_checks runs. */
+export function checksSaid({ chat, project, command }: Omit<Checks, 'onChange'>): string {
   const theirs = AFTER_CHANGE.find(([value]) => value === project)?.[1] ?? project
   // (On in a project at Nothing is Test and review for this chat: a review too.)
-  const runs = runsSaid(command, project !== 'tests', rounds)
+  const runs = runsSaid(command, project !== 'tests')
   if (chat === 'off') return `Off for this chat: ${NONE_HERE}`
   if (chat === 'on')
     return project === 'nothing' ? `On for this chat · Settings say ${theirs}: ${runs}` : `On for this chat: ${runs}`

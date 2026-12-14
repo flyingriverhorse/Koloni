@@ -1,8 +1,8 @@
 """Change and redo: on a card the Orchestrator answered for the user, its agent finished since, the
 user's own answer in its place - and a going-on turn of its chat: on KOLONİ's message, never the
 user's word, but their click (`Run.users_click`: it takes work in as a plain chat's turn does, its
-agents on branches, its work on cards for take_in); in the turn's kept copy, where one is kept -
-held Fix it's way there, 0.1.13's, with no `users_click`. Never in an earlier ☾ Away job's chat
+agents on branches, its work on cards for take_in) - a card's work kept in a copy stays on its
+kept card. Never in an earlier ☾ Away job's chat
 (0.1.14: nothing of an old night runs - `decisions.OLD_JOB`). The question and both answers are
 agents' and models' words: masked, cut, marked where they read like orders and quoted - data, never
 an instruction. Only from the app's own page (`app.api.questions`); not twice for one decision."""
@@ -70,17 +70,14 @@ def _decision(session: Session, project_id: str, question_id: str) -> tuple[Ques
     return question, turn
 
 
-def _allowed(
-    session: Session, project_id: str, question: Question, chat: str, new: str
-) -> str | None:
-    """The kept copy the going-on turn goes on in, by its Merge's id (None: a fresh one), where
-    Change and redo may be done now - else `Refused`, why not: `new` is not one of
+def _allowed(session: Session, project_id: str, question: Question, chat: str, new: str) -> None:
+    """`Refused` where Change and redo may not be done now, why not: `new` is not one of
     `decisions.offered`, the card cannot be redone (`decisions.card_undo`), a turn of the chat is
     at work, or a budget or a provider's limit is spent (`over_budget`)."""
     if new not in decisions.offered(question):
         raise Refused(422, NOT_AN_OPTION)
     asker = session.get(Agent, question.agent_id)
-    merge, gone = decisions.work(session, question)
+    _merge, gone = decisions.work(session, question)
     at_work = asker is not None and asker.status not in AGENT_TERMINAL
     undo, why = decisions.card_undo(question, at_work, lambda: gone)
     if undo != "change_and_redo":
@@ -91,7 +88,6 @@ def _allowed(
         raise Refused(409, CHAT_AT_WORK)
     if over := over_budget(session, session.get(Conversation, chat)):
         raise Refused(409, f"KOLONİ is {over}.")
-    return merge
 
 
 def redo(session: Session, project_id: str, question_id: str, answer: str, runner) -> str:
@@ -103,7 +99,7 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     finds it changed (and the record's own condition holds it besides)."""
     question, turn = _decision(session, project_id, question_id)
     cid, new, old = turn.conversation_id, answer.strip(), question.answer
-    merge = _allowed(session, project_id, question, cid, new)
+    _allowed(session, project_id, question, cid, new)
     marked = session.execute(
         update(Question)
         .where(
@@ -117,14 +113,14 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     if cast(CursorResult, marked).rowcount != 1:
         session.rollback()
         raise Refused(409, CHANGED)
-    # The user's click: it takes work in as a plain chat's turn - never their word. Not where it
-    # goes on in a kept copy (`resume_on`): that is held Fix it's way, 0.1.13's, end check and all.
+    # The user's click: it takes work in as a plain chat's answer - never their word. A card's
+    # work kept in a copy stays on its kept card (0.2.0: nothing goes on in a kept copy).
     run = Run(
         conversation_id=cid,
         topic_id=turn.topic_id,
         status="running",
         started_at=now(),
-        users_click=merge is None,
+        users_click=True,
     )
     session.add(run)
     session.flush()
@@ -142,7 +138,5 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     runner.bus.emit(cid, run.id, "run.started", run_out(run))
     runner.bus.emit(cid, run.id, "message.created", message_out(message))
     runner.bus.emit(cid, None, "conversation.updated", conversation_out(chat))
-    if merge is not None:  # (its kept copy, none of it taken in: `decisions.work`)
-        runner.resume_on(run.id, merge)
     runner.start(run.id)
     return run.id

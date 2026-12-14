@@ -2,7 +2,7 @@
 When you're asked, When the work is done, Limits and money, Memory and web and Notifications -
 the same in every project and chat (`app.db.settings_models.AppSettings`)."""
 
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -20,16 +20,14 @@ from app.shapes.schemas import (
 
 # The most a Longest command may be set to, in minutes: a day.
 LONGEST_MINUTES = 1440
-# What may be none - no limit, until it passes, no search address, a new chat's model
-# (the Models page's first; the provider's default) - GET says null: a null in a PATCH takes it
-# away.
+# What may be none - no limit, no search address, a new chat's model (the Models page's first;
+# the provider's default) - GET says null: a null in a PATCH takes it away.
 NULL_CLEARS = frozenset(
     {
         "monthly_budget",
         "turn_token_limit",
         "max_agents",
         "discussion_budget",
-        "fix_rounds",
         "search_url",
         "new_chat_provider_id",
         "new_chat_model_id",
@@ -58,19 +56,13 @@ class AppSettingsOut(Out):
     # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool
     canary: bool
-    # When the work is done (`app.checked.proof`): what KOLONİ checks after a turn that changed
-    # code; how often the end check sends work back a turn (null: until it passes); whether what
-    # is taken from a sub-agent is offered for a commit; Check by
-    # kind of work - {kind: on}, left out: on, but `proof.OFF_UNLESS_TICKED`.
+    # When the work is done (`app.checked.proof`): what run_checks checks of work that changed
+    # code; whether what is taken from a sub-agent is offered for a commit; Check by kind of work
+    # - {kind: on}, left out: on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds, gone in 0.2.0, stays
+    # in the database, read by nothing.)
     after_change: AfterChange
-    fix_rounds: int | None
     git_commit: bool
     check_kinds: dict[str, bool] = {}
-    # A change this big is read by the Reviewer (lines added and removed, files: of code,
-    # config and screens) - `proof.BIG_LINES` / `BIG_FILES` (proof imports what imports this
-    # module: the same numbers, held equal by a test), said where After a change is chosen.
-    review_lines: int = 80
-    review_files: int = 3
     # 0162: Nothing because the user had turned "Finish only when the tests pass" off: said.
     after_change_from_off: bool
     # Limits and money: what this calendar month's messages may cost in every project and in chats
@@ -105,7 +97,7 @@ class AppSettingsOut(Out):
 
 class AppSettingsPatch(BaseModel):
     """Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-    budget, the search address; fix rounds: until it passes) and is refused
+    budget, the search address) and is refused
     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
     not have is refused (422)."""
 
@@ -140,8 +132,6 @@ class AppSettingsPatch(BaseModel):
     hide_secrets: bool | None = None
     canary: bool | None = None
     after_change: AfterChange | None = None
-    # 1 to 10, or "until" (null too) - until it passes.
-    fix_rounds: Annotated[int, Field(ge=1, le=10, strict=True)] | Literal["until"] | None = None
     git_commit: bool | None = None
     # The kinds switched, merged into what is saved (a kind left out keeps its switch).
     check_kinds: dict[CheckKind, bool] | None = None

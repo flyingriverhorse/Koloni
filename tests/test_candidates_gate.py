@@ -569,7 +569,7 @@ def test_evolve_round_two_none_pass_and_the_work_kept_goes_on(make_client, wait_
 def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    monkeypatch.setattr("app.agent.proof_mixin.END_WAIT_SECONDS", 3)
+    monkeypatch.setattr("app.agent.candidates_mixin.END_WAIT_SECONDS", 3)
     # The suite hangs only where a.py says HANG: Coder's copy, not the start.
     line = check_py(
         project_dir,

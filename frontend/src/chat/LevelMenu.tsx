@@ -107,7 +107,7 @@ function SwitchRow({
 
 /** Behind the switch's ⓘ: the guide's Checked page says the rest. */
 const CHECKS_WHY =
-  'What KOLONİ tests and reviews after a turn that changed code, and what each line under the answer means.'
+  'What run_checks tests and reviews when the Orchestrator calls it, and what each line under the answer means.'
 
 /** S10: Test and review changes, beside Plan first - its ⓘ the guide's Checked page; at Full auto with it off, one line on what that leaves (never locked). */
 function ChecksRow({ id, mode, checks }: { id: string; mode: PermissionMode | null; checks: Checks }) {

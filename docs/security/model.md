@@ -55,7 +55,7 @@ way, and where that ends.
   open, watch and stop them.
 - Since 0.1.14 an agent is never the witness of its own drop in tests: a whole suite that passes with
   fewer tests, or more skipped, than the last green run fails whatever the agent's answer says. The
-  count moves only on your click on KOLONİ's own page (**Take in anyway**, **Keep N as the count**),
+  count moves only on your click on KOLONİ's own page (**Keep N as the count**),
   or by itself where KOLONİ shows, test by test, that the drop is not the turn's
   ([The last green state](../use/checked.md#the-last-green-state)).
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
@@ -100,7 +100,7 @@ the page.)
 From the page, a message carries the level shown under the message box as you pressed Send, and a chat
 above it refuses the message (409, nothing written): a level raised meanwhile - in another tab, or by a
 level you picked that was still being set - never runs words you wrote for a lower one. A
-plan you approve in the chat, Fix it on held work and Send on a message not sent carry it too. Not carried: a word
+plan you approve in the chat and Send on a message not sent carry it too. Not carried: a word
 to an agent at work, a plan approved or Send again on Ready for you (no level is shown there), decisions and answers to questions.
 
 ## Cards and rules
@@ -227,7 +227,9 @@ another remote's (`git remote add upstream …`) does not. A project's own `grad
 `./gradlew test` is ordinary work. One written
 without being named is put back after the command - but in `.idea/`, which a JetBrains IDE rewrites
 itself: there only a write or a command that names it asks. On Windows, device names (`CON`, `COM1`) and
-file streams (`a.txt:x`) are never written.
+file streams (`a.txt:x`) are never written. During one CLI session, a steering file put back to exactly
+what KOLONİ itself last wrote there raises no **Keep it?** card: that content already passed its card
+once.
 
 An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
 exception: an instruction file or a file under `.github/` that your own message asked for may be taken
@@ -278,15 +280,13 @@ secret to its commands?** card. You type the value in a hidden field.
   found. If you give a value of several lines, each line of 8 characters or more is looked for on its
   own: a key file's `-----BEGIN PRIVATE KEY-----` line, or a JSON key's `"type": "service_account",`,
   makes Take in refuse any other file of the copy that holds that same line. A refused file stays in
-  the copy and has no **Take in anyway**: make the file in your project yourself, or ask the agent to
-  read the key from its variable rather than write it into a file. Three things KOLONİ tells a model
-  never name a refused file, in that turn or a later one (**Fix it**) - its name may hold the value:
-  a review step's brief and what an agent's opener is told of files not taken in say "a file that
-  holds a secret: not shown" in its place, and the end check's look leaves it out, as Take in does.
-  KOLONİ's own check of a copy's changed test files neither runs nor names one. An agent that goes on
-  in a kept copy can still read such a file or list its name itself. A value you give in a turn that
-  goes on in a kept copy (**Fix it**) is looked for there as in any copy, and a copy kept again
-  remembers every file it refused before: that value is gone from memory, so the file stays refused.
+  the copy and is never taken in: make the file in your project yourself, or ask the agent to
+  read the key from its variable rather than write it into a file. Two things KOLONİ tells a model
+  never name a refused file, then or later - its name may hold the value: a review step's brief and
+  what an agent's opener is told of files not taken in say "a file that holds a secret: not shown" in
+  its place. KOLONİ's own check of a copy's changed test files neither runs nor names one. A copy kept
+  again remembers every file it refused before: that value is gone from memory, so the file stays
+  refused.
 - It never leaves on an agent's branch. If a file on the branch holds it, the branch is not merged and
   no pull request is opened, at any level, even on your click: take it off the branch, or **Discard**,
   which deletes the branch. A branch that would be left unmerged with it on (its agent stopped first,

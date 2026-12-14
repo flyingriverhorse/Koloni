@@ -36,13 +36,12 @@ export function renderApp(onSave = vi.fn(), over: Partial<AppSettings> = {}, sho
     vi.spyOn(api, 'get').mockImplementation(async (path: string) => (APP_ROWS[path] ?? []) as never)
   vi.spyOn(api, 'patch').mockImplementation(async (_path: string, body: unknown) => {
     await onSave(body)
-    // (as the server saves it: "until" is none, the kinds merged into what is saved)
-    const sent = body as Omit<Partial<AppSettings>, 'fix_rounds'> & { fix_rounds?: number | 'until' | null }
+    // (as the server saves it: the kinds merged into what is saved)
+    const sent = body as Partial<AppSettings>
     const was = useSettings.getState().settings!
     return {
       ...was,
       ...sent,
-      ...(sent.fix_rounds === 'until' && { fix_rounds: null }),
       ...(sent.check_kinds && { check_kinds: { ...was.check_kinds, ...sent.check_kinds } }),
     } as never
   })

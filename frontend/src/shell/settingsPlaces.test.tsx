@@ -171,7 +171,6 @@ const WHERE: [string | RegExp, string][] = [
   [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More
   ['After a change', 'When the work is done'],
-  ['Fix rounds', 'When the work is done'],
   [/^Save each sub-agent’s work as a git commit/, 'When the work is done'],
   ['Documents', 'When the work is done'], // Check by kind of work, under More
   ['KOLONİ’s test runs at once', 'When the work is done'], // under More; # The app › Agents

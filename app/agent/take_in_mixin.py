@@ -198,9 +198,9 @@ class TakeInMixin:
         6): one that may change things - or a team's lead, whatever its tools (T2): its helpers,
         a recipe's steps' agents, write in its worktree -, opened by the Orchestrator of a turn
         that takes work in itself (`_takes_in`: a plain chat answer of the user's or a woken one) -
-        not a candidate's, a job's or a story's turn's nor Fix it's (each still has a copy of its
-        kind), nor a CLI that works in the project itself (`only_in_project`: waited for), nor a
-        Reviewer whose commands only read (`_review_commands`: it runs where it reads)."""
+        not a candidate's, a job's or a story's turn's (each still has a copy of its kind), nor a
+        CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer whose
+        commands only read (`_review_commands`: it runs where it reads)."""
         lead = ctx.agent_id in self._leads
         return (
             ctx.depth == 1
@@ -211,9 +211,8 @@ class TakeInMixin:
             and not only_in_project(ctx.model, ctx.tools)
             and ctx.agent_id not in self._candidates
             and (lead or ctx.agent_id not in self._in_recipe)
-            and ctx.run_id not in self._resumed
             and self._takes_in(ctx.run_id)
-            and self._opened_by_lead(ctx)  # (not KOLONİ's own fix ladder's: 0.1.13's way in)
+            and self._opened_by_lead(ctx)  # (not one KOLONİ opened itself before 0.2.0)
         )
 
     def _git_holds(self: "AgentRunner", run_id: str) -> bool:
