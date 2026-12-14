@@ -354,7 +354,8 @@ ended - a card now asks before Fix it: **Go on**,
 **Ask for changes** or **Stop** (at Full auto and while you are away the Orchestrator may answer Go on or Ask
 for changes; Stop is yours). Before, the recipe stopped at Ready for you there. After Go on, Ready for you
 still says no bug was shown, and Full auto does not take the work in by itself
-([Recipe cookbook](../agents/recipe-cookbook.md)).
+([Recipe cookbook](../agents/recipe-cookbook.md)). (Since 0.2.0 a recipe has no Ready for you card: its
+work waits on its lead's branch card - see [0.2.0](#020).)
 
 **A test run that timed out is not run again while you watch.** Of a turn's wait for its tests, a run now
 loses only the time it waited for another of KOLONİ's test runs or for work that holds its copy, so one that
@@ -409,7 +410,7 @@ but also ends its tie-breaks at a pick and its reading of plans)
 candidates has KOLONİ's Reviewer look at the one it would pick, before the pick - more model requests -
 unless a review step of the recipe's own is on every way after it, the recipe's Checks step has review
 off, or **After a change** is **Tests only**
-([Recipes](../agents/recipes.md#candidates)).
+([Recipes](../agents/recipes.md#candidates)). (Since 0.2.0 a recipe has no Checks step - see [0.2.0](#020).)
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
@@ -758,7 +759,8 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   pipeline → Check the data quality. The three check their tests and a review themselves, even in a project
   at **Nothing**. Your copies keep their steps: copy one again and add a step to have a Tester or a Reviewer
   of the recipe's own (see the [Recipe cookbook](../agents/recipe-cookbook.md)). Going back to 0.1.9 draws
-  them as before.
+  them as before. (Since 0.2.0 a recipe has no Checks step and KOLONİ runs no check at its end - see
+  [0.2.0](#020).)
 - **Codex's One run per model step is gone.** A Codex provider saved so runs as **One session per agent**,
   and its window shows that. On a model server of your own a Codex session is not yet measured: try it
   there knowing that, or set **How it runs** to **Native**. See

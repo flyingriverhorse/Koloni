@@ -1,4 +1,4 @@
-# Working copies and Take in
+# Branches and Take in
 
 ## The Workspace
 
@@ -107,8 +107,10 @@ is a branch you can look at, merge or throw away whole.
 A recipe's team works on its lead's branch (since 0.2.0): the lead the Orchestrator opens gets a
 branch of its own whatever its tools, and every step's agent writes in that branch's worktree - one
 card for the whole recipe ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
-A candidate's, a job's while you are away and an agent opened on one part of the project still change
-files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
+An agent that another agent opens works in the branch or copy of the agent the Orchestrator opened
+above it. A candidate of a recipe's step, an agent opened on one part of the project, the work of
+**Fix it** on kept work, and the agents of a message not sent from the app's page (one the API sends)
+still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
 agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
@@ -148,7 +150,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
 
 ### Where copies and worktrees are
 
-| Your project | A sub-agent's copy | A branch's worktree (a team's on a branch; a ☾ Away job's from before 0.1.14) |
+| Your project | A sub-agent's copy | A branch's worktree (an agent's on a branch, a team lead's; a ☾ Away job's from before 0.1.14) |
 |---|---|---|
 | In git | Outside it: `runtime/copies/`, or your data folder (`%LOCALAPPDATA%\KOLONI\copies\` on Windows, `~/.local/share/KOLONI/copies/` elsewhere) where the runtime folder sits in a repository or beside an `AGENTS.md` / `CLAUDE.md` | In the project: `.koloni/worktrees/<id>/<agent>/tree` |
 | Not in git | In the project: `.koloni/copies/<id>/<agent>/tree` | - (no git, no branch) |
@@ -182,12 +184,15 @@ KOLONİ reads the command as written: a path built in a script is not seen.
 
 ## Taking work in
 
-When a sub-agent finishes, its changes come back on a card: **Take in …'s work?**, with
-**Take in** and **Discard**. At **Auto-edit files** and **Full auto** they come in without a card when the
-agent finished, nothing clashes and the tests it wrote passed. Since 0.1.14, in a chat turn you started
-from the page, they wait at every level on a card kept at once - "…'s changes did not reach the project -
-take in what it had changed?" - for the Orchestrator's `take_in` or your **Take in**; while it waits, the
-files it changed stay its own (see [Two agents and one file](#two-agents-and-one-file)). See
+An agent on a branch of its own finishes on its branch's card, **Merge koloni/coder-3f2a91 into main?**,
+with **Merge** and **Discard** ([A finished branch waits on its card](#a-finished-branch-waits-on-its-card-0114)).
+An agent that worked in a copy finishes on a card **Take in …'s work?**, with **Take in** and
+**Discard**. In a chat you write to from the page, both wait at every level - the copy's on a card kept
+at once, "…'s changes did not reach the project - take in what it had changed?" - until the
+Orchestrator's `take_in` or your click; while a copy's card waits, the files it changed stay its own
+(see [Two agents and one file](#two-agents-and-one-file)). Only for a message not sent from the app's
+page does a copy still come in without a card at **Auto-edit files** and **Full auto**, when the agent
+finished, nothing clashes and the tests it wrote passed. See
 [Permission levels](permissions.md#sub-agents).
 
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
@@ -217,13 +222,12 @@ files it changed stay its own (see [Two agents and one file](#two-agents-and-one
   anyway**. See [A secret you give on a card](../security/model.md#a-secret-you-give-on-a-card).
 
 A team's recipe keeps its work on its lead's branch, on that lead's card, until the Orchestrator's
-`take_in` or your **Merge** takes it in. See [Ready and approval cards](ready.md).
-
-*Take in: the team's work comes into the project only now.*
+`take_in` or your **Merge** takes it in. See [Ready and approval cards](ready.md#a-teams-work-its-leads-branch-card).
 
 ![The Ready for you panel under Ready to take in: KOLONİ asks whether to take the Web app team's work into the project, with Take in and Ask for changes](../images/take-in.png)
 
-*A team's work waits under **Ready to take in** until you press **Take in**.*
+*A team's work waits under **Ready to take in** until it is taken in. (The picture is older than 0.2.0: it
+shows the **Teams' work is ready** card, which is gone; a recipe's work now waits on its lead's branch card.)*
 
 ### Trying several agents' work together
 
@@ -251,17 +255,17 @@ again before its change. The turn's end, Stop too, lets every file go.
 
 ## Branches
 
-The Orchestrator can give a team's work a git branch of its own. Then the card offers **Merge** or **Open
-pull request**, as you chose on the [Project page](project-page.md#tests-and-git) › **How a team's finished branch
-reaches yours**. Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ
-push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks,
-the tests the team wrote run on the branch as before a sub-agent's work is added: your own command at every level,
-**Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
-At **Full auto**, where the way is **Merge**, a finished branch whose tests pass, or that has no test of its own, is
-merged by KOLONİ with no card, the branch is deleted, and the Orchestrator is told so - an agent's report written
-before the merge may still say "not merged". At the other levels it waits on its card: to look at a chat's branch
-before it goes in, use **Ask before changes** or **Auto-edit files** for that chat. In a chat turn you start from the page it
-always waits on its card instead, and holds nothing open ([below](#a-finished-branch-waits-on-its-card-0114)).
+Each agent the Orchestrator opens works on a branch of its own ([above](#working-copies)), and the
+Orchestrator can name the branch. A finished branch's card offers **Merge** or **Open pull request**, as you
+chose on the [Project page](project-page.md#tests-and-git) › **How a team's finished branch reaches yours**.
+Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ push the
+branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks, the
+tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
+level, **Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
+In a chat you write to from the page a finished branch always waits on its card and holds nothing open
+([below](#a-finished-branch-waits-on-its-card-0114)). Only for a message not sent from the app's page, at
+**Full auto** where the way is **Merge**, is a finished branch whose tests pass, or that has no test of its
+own, merged by KOLONİ with no card, the branch deleted and the Orchestrator told so.
 
 ### A finished branch waits on its card (0.1.14)
 
@@ -408,11 +412,14 @@ its own worktrees whose folder is gone (after a crash, say), and nothing else: n
 never a branch. The Orchestrator is told that `koloni/…` branches and these worktrees are not its to
 delete, rename or switch to.
 
-In its copy, git works for the agent on its own branch, and it is told so: status, diff, history and
+In its worktree, git works for the agent on its own branch, and it is told so: status, diff, history and
 its commits there, with a few plain options, run as its other commands do. Any other option, and git
 that reaches your own repository - switching branches, stashing, reset, merge, push, config - is asked
-at every level, Full auto too. In a project that runs in Docker the agent is told that git does not
-work in its copy: the worktree points to a folder on this machine, not in the container.
+at every level, Full auto too. That rule is for the agent in its worktree: a git command run in your
+project itself, such as the Orchestrator's `git merge koloni/…`, is asked as any command there is
+([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)).
+In a project that runs in Docker the agent is told that git does not work in its worktree: the worktree
+points to a folder on this machine, not in the container.
 
 Your repository's git hooks (pre-commit, commit-msg, post-commit, also those of a `core.hooksPath` such
 as husky's) do not run for an agent's own git commands in its copy - a commit on its branch included -
@@ -453,7 +460,9 @@ is merged line by line, from what the branch was made of. **Discard** deletes it
 record of its worktree; so does a **Take in** that took all of it, unless the agent may still go on
 on that branch.
 
-Sometimes it cannot go on on its branch. Then it works in a fresh copy of the project instead:
+Sometimes it cannot go on on its branch. Then an agent the Orchestrator opened goes on on a new branch of
+its own, from the project as it is ([above](#working-copies)); where git can
+make no branch, in the project itself. Any other agent works in a fresh copy of the project instead. When:
 
 - The branch was merged or sent as a pull request already: it and the Orchestrator are told why.
 - Git refuses the branch (it was deleted, another branch has its name now, or it is checked out
