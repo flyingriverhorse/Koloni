@@ -5,6 +5,7 @@ any other is refused in words, never on a card. Where the user gave its role a t
 a file, it is an agent that writes, as any (`_runs_held`).
 Live, such a Reviewer had no run_command and walked `.git/` file by file to find the Coder's work."""
 
+import errno
 import json
 import sys
 
@@ -672,6 +673,63 @@ def test_the_reason_quotes_the_models_word_and_cuts_it(repo):
     )
     option = rg_refused('rg "--pre=x, a folder: fine" x lines.txt', repo)
     assert option.startswith('"--pre=x, a folder: fine": only options'), option
+
+
+@pytest.mark.parametrize(
+    "raised", [OSError(errno.ENAMETOOLONG, "File name too long"), ValueError("embedded null byte")]
+)
+@pytest.mark.parametrize("look", ["is_dir", "is_file", "resolve"])
+def test_a_look_that_raises_refuses_and_never_crashes(repo, monkeypatch, raised, look):
+    # (CI, Linux and macOS: a 3,000-character word made `is_dir` raise ENAMETOOLONG out of the
+    # Reviewer's rule - Windows says False - and the Reviewer's turn failed with it)
+    import pathlib
+
+    from app.shell import commands
+    from app.shell.review_reads import reviewer_reads, rg_refused
+
+    (repo / "bad.txt").write_text("x\n", encoding="utf-8")
+    (repo / "bad").mkdir()
+    real = getattr(pathlib.Path, look)
+
+    def raising(self, *args, **kwargs):
+        if self.name.startswith("bad"):
+            raise raised
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, look, raising)
+    for line in ("rg x bad", "rg x bad-none.txt", "rg -n x lines.txt bad-none.txt"):
+        assert not reviewer_reads(line, repo), line
+        assert rg_refused(line, repo), line
+    # (a file there is taken only where neither of its looks raises)
+    assert reviewer_reads("rg x bad.txt", repo) is (look == "is_dir")
+    assert bool(rg_refused("rg x bad.txt", repo)) is (look != "is_dir")
+    # (a plain read follows its path only through `resolve`: refused where that raises)
+    # (not a git read here: its look for secrets walks the folder's own entries, no word of the line)
+    for line in ("cat bad.txt", "cat lines.txt | head bad.txt"):
+        assert reviewer_reads(line, repo) is (look != "resolve"), line
+    assert commands.reads_here("cat bad.txt", repo, True) is (look != "resolve")
+    assert reviewer_reads("rg -n x lines.txt", repo)
+
+
+def test_a_word_no_disk_holds_is_refused_or_read_never_a_crash(repo):
+    from app.shell import commands
+    from app.shell.review_reads import reviewer_reads, rg_refused
+
+    long = "a" * 3000
+    for line in (
+        f"rg x {long}",
+        f"rg -n x lines.txt {long}",
+        "rg x CON",
+        "rg x NUL",
+        "rg x a\x00b",
+    ):
+        assert not reviewer_reads(line, repo), line[:40]
+        rg_refused(line, repo)
+    assert rg_refused(f"rg x {long}", repo).startswith('"aaa')
+    assert rg_refused("rg x CON", repo).startswith('"CON"')
+    for line in (f"cat {long}", f"git log | head {long}", "cat a\x00b", f"cat {long}*"):
+        reviewer_reads(line, repo)  # (a missing file read is a read, as before: no exception)
+    assert not commands.reads_here("cat x", repo, False, "a\x00b")
 
 
 def test_another_refused_line_names_no_rg_part(repo):

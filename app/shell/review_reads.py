@@ -207,11 +207,19 @@ def _rg_said(words: list[str], root: Path, here: Path) -> str:
         if _far(path):
             return RG_OUTSIDE.format(word=_said(path))
         if not _a_file(path, root, here):
-            plain = not _odd_path(path)
-            return (RG_FOLDER if plain and (here / path).is_dir() else RG_NOT_FILE).format(
-                word=_said(path)
-            )
+            folder = not _odd_path(path) and _looked((here / path).is_dir)
+            return (RG_FOLDER if folder else RG_NOT_FILE).format(word=_said(path))
     return ""
+
+
+def _looked(look: Callable[[], bool]) -> bool:
+    """A look at the disk for a word of the command: one that raises - a name too long for the
+    platform (POSIX raises where Windows says False), a NUL, a device name, a loop of links - is
+    no file of this project, so the command is refused as for any other, never a crash."""
+    try:
+        return look()
+    except (OSError, ValueError, RuntimeError):
+        return False
 
 
 def _rg_parsed(words: list[str]) -> tuple[int | None, list[int], str]:
@@ -245,13 +253,14 @@ def _odd_path(word: str) -> bool:
 def _a_file(word: str, root: Path, here: Path) -> bool:
     """Whether a path an rg search is handed is a file there, outside `.git` (`GIT~1` too, as it
     resolves), spelt plain (`_odd_path`) - one that is not is never looked up."""
-    if _odd_path(word):
-        return False
-    try:
-        inside = (here / word).resolve().relative_to(root.resolve())
-        return (here / word).is_file() and ".git" not in (p.casefold() for p in inside.parts)
-    except (OSError, ValueError, RuntimeError):
-        return False
+    path = here / word
+    return not _odd_path(word) and _looked(
+        lambda: (
+            path.is_file()
+            and ".git"
+            not in (p.casefold() for p in path.resolve().relative_to(root.resolve()).parts)
+        )
+    )
 
 
 def _picks(stage: str, root: Path, cwd: str, text: bool) -> bool:
