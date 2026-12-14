@@ -60,7 +60,7 @@ LEAD_RUNS_RECIPE = (
     "steps' roles yourself; a message the team is not for, answer yourself"
 )
 # What the Orchestrator hears with a lead's report whose recipe ended at the user's drawn "Ask me,
-# then in" end (`_asks_first`): their words, no lock - take_in is the Orchestrator's (T2).
+# then in" end (`_ask_first_end`): their words, no lock - take_in is the Orchestrator's (T2).
 ASK_FIRST_END = (
     "The user's recipe {recipe} ends with 'Ask me, then in': ask them before you take its work in."
 )
@@ -81,7 +81,7 @@ class ChatRowsMixin:
     and its state saved."""
 
     # --- a chat team's recipe -------------------------------------------------------------
-    def _asks_first(self: "AgentRunner", lead: Ctx) -> str:
+    def _ask_first_end(self: "AgentRunner", lead: Ctx) -> str:
         """`ASK_FIRST_END` for a team lead whose row is at an end drawn "Ask me, then in" (`then`
         "in"); "" for any other."""
         with self._factory() as session:

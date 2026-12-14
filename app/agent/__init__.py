@@ -7553,7 +7553,7 @@ class AgentRunner(
         said = await self._step_over(ctx, child, ended)
         if child.agent_id in self._leads:
             self._lead_ended(child, ok)
-            said += self._asks_first(child)
+            said += self._ask_first_end(child)
 
             def apart(
                 row: ConversationTeam, team: Team, lead: Role, state: dict | None

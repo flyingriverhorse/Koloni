@@ -516,3 +516,33 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     assert git(project_dir, "show", f"{docs}:b.md") == "e" * 30
     assert git(project_dir, "ls-tree", "--name-only", web, "b.md") == ""
     assert git(project_dir, "ls-tree", "--name-only", docs, "a.py") == ""
+
+
+def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_first(
+    make_client, wait_run, project_dir
+):
+    # (`ASK_FIRST_END`, in words with the lead's report: no lock - its card waits for take_in.
+    # The merge of 0.1.14 brought a CLI's `_asks_first` of the same name: this held them apart.)
+    from app.agent.chat_rows_mixin import ASK_FIRST_END
+
+    client, _model = make_client(
+        {
+            **led(LEAD, spawn("Coder", "build a.py", "c1")),
+            "Coder": [step(write("a.py", "a\n")), text("built")],
+        }
+    )
+    asks = made(
+        client,
+        "Ask first",
+        graph(
+            [part("do", "Build it", {"role": "Coder"})],
+            [("start", "do"), ("do", "end")],
+            ends=({"id": "end", "then": "in"},),
+        ),
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(client, project_dir, (web, asks))
+    snap = wait_run(client, cid, run_id, LONG)
+    (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
+    assert ASK_FIRST_END.format(recipe="Ask first") in opened["result"], opened["result"]
+    assert set(cards(client, run_id)) == {LEAD}
