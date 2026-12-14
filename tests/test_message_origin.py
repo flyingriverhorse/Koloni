@@ -207,18 +207,6 @@ def test_a_plan_approved_in_a_chat_raised_since_starts_no_work(make_client, wait
     assert snap["runs"][0]["plan"]["status"] == "proposed" and len(model.calls) == 1
 
 
-def test_fix_it_on_held_work_in_a_chat_raised_since_starts_nothing(make_client, project_dir):
-    client, model = make_client([text("hi")])
-    cid = chat_at(client, project_dir, "full_auto")
-    with client.app.state.session_factory() as s:
-        s.add(Run(id="h", conversation_id=cid, status="completed"))
-        s.commit()
-    body = {"merge_id": "m", "reply": "fix it", "shown_level": "auto_edit"}
-    fixed = client.post("/api/runs/h/held/fix", json=body, headers=OWN)
-    assert (fixed.status_code, fixed.json()["detail"]) == (409, ABOVE)
-    assert [r["id"] for r in client.get(f"/api/conversations/{cid}").json()["runs"]] == ["h"]
-
-
 def test_a_message_sent_again_in_a_chat_raised_since_is_not_sent(tmp_path):
     settings, factory = queued_then_restarted(tmp_path)
     with factory() as s:

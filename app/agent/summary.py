@@ -281,8 +281,7 @@ def _findings_section(report: str) -> tuple[list[str] | None, bool]:
     of its level or above (a `### Blocking` under `## Findings` is its own; after a "Findings:"
     line, any heading) - outside a fenced block: a fence's lines are not read, and the section
     open before it goes on after it. A label line in it (`Checked: …`) ends nothing. None: there
-    is none. One indented (four spaces, a tab) or after `>` opens none, as a look's verdict line was read
-    (an earlier look quoted), and ends none: under an open one its rows are read with the rest -
+    is none. One indented (four spaces, a tab) or after `>` opens none (an earlier look quoted), and ends none: under an open one its rows are read with the rest -
     rows indented under an open one are its own (a nested list); failing towards holding. And
     whether it says what was failing before."""
     lines: list[str] | None = None
