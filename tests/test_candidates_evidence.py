@@ -18,7 +18,6 @@ from app.teams import candidates, evolve
 from app.teams.candidates import Change, Ran
 from tests.test_candidates_chat import OWN
 from tests.test_candidates_kept_record import FILL
-from tests.test_candidates_led_scenarios import card
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -27,7 +26,16 @@ from tests.test_recipe_evolve_scenarios import SCRIPT, leftover_copies
 from tests.test_recipe_run_scenarios import answer, asked, made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, step
+from tests.test_spawn import begin, call, led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 PYTEST = "python -m pytest -q"
 WHOLE = "python -m pytest -q -p no:cacheprovider"  # (one `related` does not narrow)
@@ -481,8 +489,7 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     places = [project_dir, *(copy.root for copy in runner._copies.values())]
     assert len(places) == 4 and not [one for one in places if (one / "out.txt").exists()]
     answer(client, pick, "Coder")
-    answer(client, card(client, cid, "Ready for you"), "Take in")
-    snap = wait_run(client, cid, run_id, timeout=90)
+    snap = wait_run(client, cid, run_id, timeout=90)  # (T2: no Ready for you)
     # On the row and the turn's record, KOLONİ's own; never a file an agent could rewrite.
     assert evidence(client, cid)["Coder"]["tests"] == "passed"
     with runner._factory() as session:
@@ -490,7 +497,7 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     assert "tests passed: 1" in json.dumps(teams)
     assert "tests passed: 1" in row(snap)["steps"][0]["scores"]
     written = [p for p in project_dir.rglob("*") if p.is_file() and ".koloni" not in p.parts]
-    # Take in brought Coder's a.py alone (out.txt: the end check's own run in the project).
+    # Coder's a.py alone came in (out.txt: the end check's own run in the project).
     assert {p.name for p in written} <= {
         "a.py",
         "test_a.py",

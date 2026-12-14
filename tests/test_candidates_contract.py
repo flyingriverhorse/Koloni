@@ -28,10 +28,19 @@ from tests.test_recipe_evolve_scenarios import MEASURE, ONE, SCRIPT, scripts, st
 from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import spawn, step
+from tests.test_spawn import led_by, spawn, step
 from tests.test_take_in_scenarios import repository
 from tests.test_topic_scenarios import turn
 from tests.test_topics import db
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -93,7 +102,7 @@ def test_a_candidates_step_in_a_todo_task_s_turn_with_no_git_runs_as_in_a_chat(
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert not any("candidates need the user watching" in one for one in said), said
     state = row(snap)
-    assert state["status"] == "in", state
+    assert state["status"] == "done", state
     assert state["steps"][0]["best"] == 13.0 and state["steps"][0]["draws"] == {"Coder": 2}
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "a longer one\n"
 
@@ -307,7 +316,7 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     until(client, cid, lambda s: done(s, "wd"), timeout=30)
     loser.release()
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert sum(NOT_BROUGHT in one for one in said) == 1, said
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "the docs\n"

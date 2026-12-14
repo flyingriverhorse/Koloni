@@ -47,7 +47,6 @@ from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shapes.serialize import message_out
 from app.shell.commands import web_off_reason
-from app.teams import recipe_run
 from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
@@ -149,8 +148,6 @@ class Proof:
     # turn's code (`KindsMixin._style_seen`, read once a pass off the event loop).
     style: set[tuple[str, str]] = field(default_factory=set)
     style_set_up: bool = False
-    # A recipe of the turn ran its own fix loop to its end - rounds never stack.
-    recipe_spent: bool = False
     # The turn's first command that may have changed files off the record, and
     # how many more (`proof.unrecorded`, shortened); None: none. And the test files they
     # deleted (git's word): "Test removed" each.
@@ -206,9 +203,9 @@ class Proof:
     # `StrongerMixin`: the last pass's own failures (flaky and failing-before out) - what holds
     # work in a copy back after its rounds.
     left_failing: list[tuple[TestRun, str]] = field(default_factory=list)
-    # What Ready for you's pass (first, on the recipe's copy) checked - the Orchestrator's calls
-    # then, the change records then, and whose work it was (the Orchestrator's and its recipe's
-    # agents'): the end gate looks again after a call since or a change of anyone else's.
+    # What the pass that let a hold go checked (`StrongerMixin._on_hold`) - the Orchestrator's
+    # calls then, the change records then, and whose work it was: the end gate looks again after a
+    # call since or a change of anyone else's.
     ready_calls: int | None = None
     ready_seen: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     ready_by: frozenset[str] = frozenset()
@@ -273,13 +270,13 @@ class ProofMixin:
         with something to check (`proof.checks_of`: After a change not Nothing nor off for this
         chat, or a recipe's Checks step; Fix it on held work checks at least the tests and the
         review, `proof.with_held`), after a turn whose changes are where the tests run, or a
-        command's change on no record; (None, None) where no pass is due, or where Ready for you's
-        pass checked the work as it is (`_checked_at_ready`). `asked` (run_checks): a pass of its
+        command's change on no record; (None, None) where no pass is due. `asked` (run_checks): a
+        pass of its
         own kind, with no ask for a test and no review (the tests and the kinds alone) - its nudge
         is the answer's, never sent."""
         if ctx.depth or ctx.answering or ctx.discussion or ctx.root is None:
             return None, None
-        if self._checked_at_ready(ctx):
+        if self._checked_at_ready(ctx):  # (as a pass that let its hold go checked it)
             return None, None
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -318,7 +315,6 @@ class ProofMixin:
         held.changes, held.checks, held.most, held.until_passes = found, checks, most, until
         held.also, held.whole = also, whole
         held.unrecorded, held.gone_tests, held.git_tool_only = unrecorded, gone, tool_only
-        held.recipe_spent = held.recipe_spent or self._recipe_spent(ctx)
         held.style_set_up = await self._style_seen(ctx, found)
         held.gated = held.gated or not asked
         opened = self._lead_opened(ctx.run_id, ctx.agent_id)
@@ -465,7 +461,7 @@ class ProofMixin:
         return self._copies.get(owner) if owner is not None and owner == ctx.agent_id else None
 
     def _mark_ready(self: "AgentRunner", ctx: Ctx, held: Proof) -> None:
-        """What Ready for you's pass checked, kept for `_checked_at_ready` (`Proof.ready_*`)."""
+        """What the pass that let a hold go checked, for `_checked_at_ready` (`Proof.ready_*`)."""
         with self._factory() as session:
             held.ready_seen = proof.change_states(session, ctx.run_id)
             mine = {
@@ -478,7 +474,7 @@ class ProofMixin:
         held.ready_calls = self._calls_of(ctx)
 
     def _checked_at_ready(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the work is as Ready for you's pass checked it, on the recipe's copy: the
+        """Whether the work is as the pass that let its hold go checked it (`_mark_ready`): the
         Orchestrator has made no call since, and every change since is that work's own Take in (by
         the Orchestrator or its recipe's agents, `Proof.ready_by`). Then what the gate last saw,
         where it saw anything, moves to the newest change. An agent beside the recipe whose work
@@ -502,9 +498,8 @@ class ProofMixin:
     async def _take_in_checked(self: "AgentRunner", ctx: Ctx, status: str) -> str:
         """The Orchestrator's own copy (Fix it's kept work, a branch turn's) goes in after its end
         check (what Take in says). Take in puts records of its own on the turn (the kept turn's
-        files): where none was made since the check, the work is as checked (as
-        `_checked_at_ready`). shortcut: a command's change after it is on no record - hold
-        `_calls_of` to the check's if seen."""
+        files): where none was made since the check, the work is as checked. shortcut: a
+        command's change after it is on no record - hold `_calls_of` to the check's if seen."""
         with self._factory() as session:
             was = proof.last_change(session, ctx.run_id)
         said = await self._take_in(ctx, status, lambda: None)
@@ -610,39 +605,6 @@ class ProofMixin:
             )
         ]
 
-    def _recipe_spent(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a recipe of this turn ran a test-to-fix loop of its own to its last round (a loop
-        to or from a step that runs the tests: its id "test" or "tests", or the Tester's): its fix
-        rounds were the turn's, and the end check sends nothing back on top of them - its own fix
-        round would send the recipe back with its loops' rounds still spent
-        (`StrongerMixin._not_yet_ready`, `recipe_run.back_to`), so the test loop would not go round
-        again. A review's loop or a candidates' `again` that ran out leaves the end check's own
-        rounds."""
-        from app.agent import TEST_STEPS  # (kept in `app.agent`; this module is imported first)
-
-        with self._factory() as session:
-            states = [
-                state
-                for row, _team, _lead in self._rows(session, ctx.cid)
-                if (state := self._live_state(row, ctx.run_id))
-            ]
-        for state in states:
-            graph = recipe_run.graph_of(state)
-            tests = {
-                step.id
-                for step in graph.steps
-                if step.id in TEST_STEPS or getattr(step.who, "role", None) == "Tester"
-            }
-            if any(
-                loop.rounds
-                and (loop.from_ in tests or loop.to in tests)
-                and state.get("rounds", {}).get(recipe_run.part_of(graph, loop.from_), 0)
-                >= loop.rounds
-                for loop in graph.loops
-            ):
-                return True
-        return False
-
     def _sharing(self: "AgentRunner", ctx: Ctx) -> set[str]:
         """The turn's agents that work where the Orchestrator does, in its own copy (an Away job's,
         a branch turn's, a recipe's): their changes are where the tests run."""
@@ -718,14 +680,13 @@ class ProofMixin:
         """Whether the work goes back once more for `why` - counted - under the turn's Fix rounds:
         up to their number; or, until it passes, while each round makes progress - not a failing set
         of its `kind` it was sent back for before (A, B, A stops) -, within the turn's token limit
-        and KOLONİ's budget, and at most `most` (the ceiling). Never once a recipe of the turn ran
-        its own fix loop to its end (`_recipe_spent`). Once the rounds stop short of a pass they
-        stay stopped: `held.halted`, said under the answer. run_checks' pass (`asked_call`) says
-        what would go back, and counts nothing."""
+        and KOLONİ's budget, and at most `most` (the ceiling). Once the rounds stop short of a pass
+        they stay stopped: `held.halted`, said under the answer. run_checks' pass (`asked_call`)
+        says what would go back, and counts nothing."""
         if held.asked_call:
             return True
         held.failing_now = failing
-        if held.halted is not None or held.recipe_spent:
+        if held.halted is not None:
             return False
         if held.rounds >= held.most:
             if held.until_passes:
@@ -1356,20 +1317,16 @@ class ProofMixin:
         # (a kind's problem the rounds left ends as failing tests do - its code "kinds"
         # for Fix it, `kinds_held`)
         kinds = not failing and self._kinds_failing(held.rows)
-        if held.until_passes and not held.recipe_spent:
+        if held.until_passes:
             rounds += self._halt_row(held, kinds)
-        elif (failing or kinds) and (
-            held.rounds >= held.most or held.recipe_spent or held.unchanged
-        ):
+        elif (failing or kinds) and (held.rounds >= held.most or held.unchanged):
             # (where only the count fell - fewer tests, more skipped - that is what is said)
             still = proof.STILL_FEWER if proof.counts_only(held.rows) else proof.STILL_FAILING
             rounds.append(
                 proof.row(
                     "rounds",
                     "failed",
-                    proof.RECIPE_SPENT
-                    if held.recipe_spent and held.rounds < held.most
-                    else proof.CHECK_ONLY
+                    proof.CHECK_ONLY
                     if (not held.most)
                     else still.format(
                         rounds=proof.rounds_said(

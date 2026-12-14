@@ -177,11 +177,9 @@ def test_a_line_the_project_already_checks_with_is_told_apart():
     assert not proof_style.runs_tool("npm run typecheck", "tsc")
 
 
-def test_style_is_a_part_on_unless_unticked():
-    from app.shapes.schemas import RecipeChecks
-
-    assert "style" in proof.PARTS and "style" in proof.ON_UNLESS_UNTICKED
-    assert RecipeChecks().style is True
+def test_style_is_a_part():
+    # (T2: a recipe's Checks step, whose `style` was on unless unticked, is read by nothing.)
+    assert "style" in proof.PARTS
 
 
 # --- at a turn's end -----------------------------------------------------------------------------
@@ -340,65 +338,6 @@ def test_the_real_ruffs_line_runs_in_koloni_s_shell_and_is_read(tmp_path, forced
         (one["state"], one["text"]) for one in rows
     ], output
     assert not (tmp_path / ".ruff_cache").exists()  # (--no-cache: nothing of it left behind)
-
-
-# --- in a recipe's copy: run there, what it writes put back ------------------------------------
-
-
-def test_in_the_recipes_copy_a_tools_writes_are_put_back_never_taken_in(make_client, project_dir):
-    import os
-
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_claim_scenarios import write as written
-    from tests.test_parallel import until
-    from tests.test_recipe_run_scenarios import READY, answer, asked, made
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
-    from tests.test_spawn import begin as begun
-    from tests.test_spawn import spawn, step
-
-    set_up(project_dir)
-    # (a tool that writes a file of the project's - a cache, a report: never the work)
-    cache = Script(RUFF_CLEAN.chunks, writes={"hello.py": "written by a tool\n"})
-    executor = ScriptedExecutor([PASS, cache, PASS, RUFF_CLEAN, PASS, RUFF_CLEAN])
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "write it", "c1"), *[text(f"done {i}") for i in range(3)]],
-            "Coder": [step(written("app.py", FIXED)), text("written")],
-        },
-        executor=executor,
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    patched = client.patch(
-        f"/api/projects/{pid}", json={"check_command": "python check.py"}, headers=OWN
-    )
-    assert patched.status_code == 200, patched.text
-    recipe = made(
-        client,
-        "Write it",
-        {
-            **graph([part("w", "Write it", {"role": "Coder"})], [("start", "w"), ("w", "end")]),
-            "checks": {"tests": True, "review": False},
-        },
-    )
-    web = teams_of(client)["Web app"]
-    cid, _run_id = begun(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe["id"]}],
-    )
-    until(client, cid, lambda s: s["runs"][-1]["status"] not in ("running", "queued"), timeout=30)
-    assert [command for command, _cwd in executor.started][:2] == ["python check.py", LINE]
-    here = os.path.realpath(project_dir)
-    assert os.path.realpath(executor.started[1][1]) != here, executor.started  # (in the copy)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    if asked(snap) and READY in asked(snap)["question"]:
-        answer(client, asked(snap), "Take in")
-    assert until(client, cid, lambda _s: (project_dir / "app.py").exists(), timeout=20)
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n", executor.started
 
 
 # --- the security review's round (HOLD): what never runs, what is read, what is offered ---------

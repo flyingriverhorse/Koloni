@@ -10895,8 +10895,8 @@ export interface components {
         };
         /**
          * RecipeChecks
-         * @description What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
-         *     step's "Set for this recipe"; each part on or off.
+         * @description What a recipe's Checks step set - each part on or off. Kept as saved and read by nothing
+         *     since 0.2.0: a recipe's turn runs no end check of its own (T2).
          */
         RecipeChecks: {
             /**

@@ -136,8 +136,8 @@ def card(team: str, state: dict, why: str) -> str:
 def fixed_before(session, state: dict, step: str) -> str:
     """What the agent of the Fix it step (`step`: its id "fix", which a reproduce step hands on to)
     is told at its first round where that step's agents changed more than tests: the fix may be in
-    already (`FIX_IN`); "" elsewhere - and once the run came back to it (a loop's round, Ask for
-    changes or KOLONİ's fix round: `recipe_run.back_to`), where the fix is its own.
+    already (`FIX_IN`); "" elsewhere - and once the run came back to it (a loop's round; an old
+    row's Ask for changes, `asked`), where the fix is its own.
     shortcut: by the change records of the step's agents themselves - a helper's, or a CLI's change
     found in its copy with no maker known, is on none; widen it if a fix there is missed."""
     graph = recipe_run.graph_of(state)

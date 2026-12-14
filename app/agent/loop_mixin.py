@@ -728,14 +728,6 @@ class LoopMixin:
             if not (ctx.depth or ctx.answering or ctx.discussion) and self._living.get(ctx.run_id):
                 self._answer_closing.add(ctx.run_id)  # (it waits for none of them any more)
                 return status, error
-            if (
-                status == "completed"
-                and not ctx.depth
-                and not (ctx.answering or ctx.discussion)
-                and (ready := await self._ready_at_end(ctx))
-            ):
-                self._nudge(ctx, ready.strip())
-                continue
             # (S2) A plain chat answer's end runs nothing by itself - no end check, no repair: the
             # Orchestrator's run_checks is its check (`_answer_end_free`); a recipe's step or a
             # picked team left is told, at most as often as `_left_to_do` says.

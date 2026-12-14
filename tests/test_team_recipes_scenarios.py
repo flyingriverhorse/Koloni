@@ -12,6 +12,7 @@ from app.shapes.schemas import RecipeGraph, WhoRole
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from app.workspace import koloni
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import FORMER, former, teams_of
 from tests.test_claim_scenarios import write
@@ -19,7 +20,6 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
-    asked,
     by_call,
     checked,
     own_test,
@@ -27,8 +27,6 @@ from tests.test_recipe_run_scenarios import (
     strip,
 )
 from tests.test_spawn import begin, call, opens, spawn, step
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 # K-takim-duzen's: the team, its new default, and the roles any recipe may call.
 DEFAULTS = {
@@ -223,9 +221,7 @@ def ran(make_client, project_dir, team, lead, said, ready=True):
     snap = until(
         client,
         cid,
-        (lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-        if ready
-        else (lambda s: row(s)["status"] == "done"),
+        (over) if ready else (lambda s: row(s)["status"] == "done"),
         timeout=10,
     )
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)
@@ -289,7 +285,7 @@ def test_model_change_plans_has_the_learned_expert_review_builds_and_compares_tw
         ("experts", "done", 0),
         ("build", "done", 1),
         ("metrics", "done", 1),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]
 
 
@@ -314,7 +310,7 @@ def test_a_pipeline_change_is_checked_for_its_data_and_fixed_once(make_client, p
         },
     )
     assert opened(snap) == ["Data engineer", "Data analyst", "Data engineer", "Data analyst"]
-    assert strip(row(snap)) == [("build", "done", 1), ("quality", "done", 1), ("end", "now", 0)]
+    assert strip(row(snap)) == [("build", "done", 1), ("quality", "done", 1), ("end", "done", 0)]
 
 
 def test_an_infra_change_is_checked_by_two_at_once_fixed_once_and_reviewed(
@@ -351,7 +347,7 @@ def test_an_infra_change_is_checked_by_two_at_once_fixed_once_and_reviewed(
         ("build", "done", 1),
         ("reviews", "done", 1),
         ("review", "done", 0),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]
 
 
@@ -374,7 +370,7 @@ def test_docs_are_written_reviewed_and_written_again_once(make_client, project_d
         },
     )
     assert opened(snap) == ["Docs writer", "Reviewer", "Docs writer", "Reviewer"]
-    assert strip(row(snap)) == [("write", "done", 1), ("review", "done", 1), ("end", "now", 0)]
+    assert strip(row(snap)) == [("write", "done", 1), ("review", "done", 1), ("end", "done", 0)]
 
 
 @pytest.mark.parametrize(
@@ -424,44 +420,5 @@ def test_upkeep_updates_tests_debugs_only_when_they_fail_and_tests_again(make_cl
         ("update", "done", 0),
         ("test", "done", 1),
         ("fix", "done", 1),
-        ("end", "now", 0),
+        ("end", "done", 0),
     ]
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7 - Ready for you)
-def test_a_report_recipe_whose_step_wrote_a_file_ends_at_take_in(
-    make_client, wait_run, project_dir
-):
-    # B-190 (live): the Spec writer could not write docs/api-spec.md; now it does, and a report
-    # recipe's written file is the user's to take in - not a copy kept at the turn's end.
-    from tests.test_claim_scenarios import write
-    from tests.test_recipe_run_scenarios import answer
-
-    client, _model = make_client(
-        {
-            "Lead": [
-                spawn("Hive keeper", "break it up", "a"),
-                spawn("Spec writer", "write docs/spec.md", "b"),
-                text("all done"),
-            ],
-            "Hive keeper": [text("three tasks")],
-            "Spec writer": [step(write("docs/spec.md", "# POST /predict\n")), text("written")],
-        }
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": former(client, "Product")["Product"]["id"], "recipe_id": None}],
-    )
-    snap = until(
-        client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], timeout=10
-    )
-    assert (row(snap)["recipe"], row(snap)["status"]) == ("Spec", "ready")
-    assert not (project_dir / "docs" / "spec.md").exists()
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "docs" / "spec.md").read_text(encoding="utf-8") == "# POST /predict\n"
-    assert row(snap)["status"] == "in"

@@ -50,8 +50,7 @@ def card(client, cid, words, timeout=60):
 
 
 def through(client, cid, run_id, wait_run):
-    """The pick (the first), Ready for you (Take in), the turn's end."""
+    """The pick (the first), the turn's end (T2: no Ready for you)."""
     pick = card(client, cid, "Which candidate")
     answer(client, pick, pick["options"][0])
-    answer(client, card(client, cid, "Ready for you"), "Take in")
     return pick, wait_run(client, cid, run_id, timeout=90)

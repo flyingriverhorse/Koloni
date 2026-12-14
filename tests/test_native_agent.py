@@ -1615,7 +1615,7 @@ def test_r179_a_codex_lead_in_native_mode_at_a_chat_with_a_recipe_is_said_once_a
 def test_r188_a_codex_lead_in_native_mode_that_opens_the_teams_role_runs_its_recipe(
     native_app, wait_run, project_dir
 ):
-    # R188 (live): its Docs recipe ran (writer → Reviewer, in) - the line says "often", not never.
+    # R188 (live): its Docs recipe ran - the line says "often", not never. (T1: under its lead.)
     from app.agent import CODEX_NATIVE_NO_RECIPE
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_recipe_run_scenarios import made, row
@@ -1623,15 +1623,16 @@ def test_r188_a_codex_lead_in_native_mode_that_opens_the_teams_role_runs_its_rec
 
     client, provider, _ = native_app(
         [
-            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "build it"}},
+            {"koloni": "spawn_agent", "args": {"role": "Web app lead", "task": "build it"}},
             {"say": "Started."},
         ],
-        default_steps=[text("built")],
+        default_steps=[spawn("Coder", "build it", "c1"), text("built"), text("its lead reports")],
         later_script=[{"say": "Done."}],
-        later_when="Message from Coder",
+        later_when="Message from Web app lead",
     )
     local = client.get("/api/providers").json()[0]
-    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    for role in (role_id(client, "Coder"), teams_of(client)["Web app"]["lead"]["id"]):
+        client.patch(f"/api/roles/{role}", json={"provider_id": local["id"]})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (

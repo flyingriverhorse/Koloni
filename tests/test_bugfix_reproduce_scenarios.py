@@ -21,6 +21,7 @@ from app.main import create_app
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
+from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
@@ -40,10 +41,8 @@ from tests.test_recipe_proof_scenarios import (
     ran_tests,
     scripts,
 )
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
+from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -109,9 +108,9 @@ def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_di
     )
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == [LEAD], by_call(snap)
+    assert opened(snap, 1) == [LEAD], by_call(snap)
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
 def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
@@ -135,12 +134,11 @@ def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
     # Fix it is told the fix may be in: it checks it, as its own.
     assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
     assert FIX_IN.split("{")[0] not in agent(snap, "Debugger")["task"]
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
 def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait_run, project_dir):
-    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come, not
-    # "Ready for you" with Take in.
+    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come.
     client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="auto_edit")
     snap = card_at_reproduce(client, cid)
     card = asked(snap)
@@ -156,14 +154,11 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
         ("end", "next", 0),
     ], state
     answer(client, card, "Go on")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
-    # (At its end the user still hears no bug was shown.)
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-    assert "Take in" in asked(snap)["options"], asked(snap)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
+    # (At its end the user still hears no bug was shown - the row's why; T2: no Take in card.)
+    assert (row(snap)["status"], row(snap)["why"]) == ("done", NOT_SHOWN), row(snap)
+    assert strip(row(snap)) == ALL_DONE, row(snap)
 
 
 def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, project_dir):
@@ -173,22 +168,6 @@ def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, proj
     snap = wait_run(client, cid, run_id)
     assert opened(snap, 2) == ["Debugger"], by_call(snap)
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", BY_YOU), row(snap)
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R7, R8 - Ready for you)
-def test_at_full_auto_the_orchestrator_may_go_on_but_the_work_is_not_taken_in_unasked(
-    make_client, wait_run, project_dir
-):
-    # (By the user's Full auto the Orchestrator answers the card - its word on record; with no bug
-    # shown, Ready for you still asks the user.)
-    lead = [THIN[0], text('{"answer": "Go on", "why": "the fix is asked for"}'), *THIN[1:]]
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": passing(), "Coder": fixed()}, executor=ScriptedExecutor([GREEN])
-    )
-    cid, _run_id = bugfix_run(client, project_dir, ready=True)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
 
 
 def test_a_row_with_no_step_open_tells_no_role_to_open():
@@ -329,7 +308,7 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     snap = approving(
         client,
         cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
     )
     if want != "in":
         said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED["what"]
@@ -338,7 +317,6 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
         answer(client, asked(snap), "Stop")
     else:
         assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
-        answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
@@ -356,58 +334,10 @@ def test_fix_it_hears_the_fix_may_be_in_not_on_a_loops_round(make_client, wait_r
     assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
 
 
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
-def test_ask_for_changes_after_go_on_keeps_why_no_bug_was_shown(make_client, wait_run, project_dir):
-    lead = [*THIN[:2], THIN[1], text("done")]
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": passing(), "Coder": fixed(), "Coder 2": fixed()},
-        executor=ScriptedExecutor([GREEN]),
-    )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
-    snap = card_at_reproduce(client, cid)
-    answer(client, asked(snap), "Go on")
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Ask for changes: zero too")
-    snap = approving(
-        client,
-        cid,
-        lambda s: asked(s) and READY in asked(s)["question"] and len(opened(s)) >= 3,
-    )
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-    assert NOT_SHOWN in asked(snap)["question"], asked(snap)
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
-def test_fix_it_hears_the_fix_may_be_in_only_at_its_first_round(make_client, wait_run, project_dir):
-    debugger = [
-        step(write(TEST, "def test_calc(): 1 / 0\n", "wr")),
-        cmd(RUN, "kr"),
-        step(write("calc.py", "def calc(x):\n    return 0\n", "wf")),
-        cmd(RUN, "kr2"),
-        text("Reproduced and fixed."),
-    ]
-    lead = [*THIN[:2], THIN[1], text("done")]  # (Fix it again, after Ask for changes)
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": debugger, "Coder": fixed(), "Coder 2": fixed()},
-        executor=ScriptedExecutor([REPRO, GREEN]),
-    )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Ask for changes: zero too")
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder", "Coder"], by_call(snap)
-    assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
-    assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
-
-
 def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
     # (Two agents at the step, the one that showed no bug back first: the card still asks.)
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_conditions import done
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
@@ -430,7 +360,7 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
     done(state, "Reviewer", found=True)
     recipe_run.advance(state)
     assert (state["status"], state["why"]) == (
-        "ready",
+        "done",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
 
@@ -601,14 +531,13 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
     snap = approving(
         client,
         cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
     )
-    question = asked(snap)["question"]
+    question = (asked(snap) or {}).get("question")
     if want == "in":
         assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), question)
         (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
         assert list(kept_reds(client)) == [red] and set(kept_reds(client)[red]) == {TEST}
-        answer(client, asked(snap), "Take in")
     else:
         said = TESTS_CHANGED.format(files=TEST) if want == "held" else NOT_REPRODUCED["what"]
         assert said in question, question
@@ -643,14 +572,13 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     client = cli_debugger(cli, [], kind="claude_cli", mode="native", said=[GO_ON] if gut else [])
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     if gut:
-        snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+        snap = until(client, cid, over)
         assert row(snap)["why"] == f"Not checked: {TESTS_CHANGED.format(files=TEST)}", row(snap)
     else:  # (at Full auto, shown: taken in unasked)
         snap = wait_run(client, cid, run_id)
-        assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+        assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
     assert list(kept_reds(client)) == [red], kept_reds(client)
     if gut:
-        answer(client, asked(snap), "Take in")
         wait_run(client, cid, run_id)

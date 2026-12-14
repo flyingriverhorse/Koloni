@@ -5,31 +5,39 @@ notebook notes (handed at a next step, or read with read_notes), a message, a sh
 round of the step. An earlier step's notes and KOLONİ's round note still reach it; the Lead, and a
 team's lead that opened them, read everything. The texts asserted are written out here."""
 
+import pytest
 from sqlalchemy import select
 
 from app.agent import AgentRunner
 from app.db.models import Memory
 from app.teams import candidates_apart
-from tests.conftest import Gate, scaled
+from tests.conftest import Gate
 from tests.test_candidates_contract import todo_ended, todo_turn
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_kept_candidates import Phased
-from tests.test_kept_candidates import sent as kept_sent
-from tests.test_kept_candidates_record import lead_chat, picked
 from tests.test_parallel import until
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import MEASURE, ONE, TWO, started
 from tests.test_recipe_run_scenarios import row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, led_by, spawn, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 EARLIER = "EARLIER: a.py is the file to change"
 SIBLING = "SIBLING: scored 100 with python measure.py; pytest passed 5"
-# What a candidate's post_note answers where only the Lead reads it among those at work.
+# What a candidate's post_note answers where only the Orchestrator and the team's lead read it among
+# those at work (T1: the lead runs the row).
 NOTED = (
-    "noted: 1 other agent at work sees this at its next step, if it takes one. The other "
+    "noted: 2 other agents at work see this at their next step, if they take one. The other "
     "candidates of your step never see it: each works apart. Nobody replies to a note; go on with "
     "your own work."
 )
@@ -129,7 +137,7 @@ def test_a_candidate_never_sees_a_siblings_note_but_an_earlier_steps(
     until(client, cid, done("n2"), timeout=60)
     held.release()
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     apart(model, snap)
     assert result(snap, "n2")["result"] == NOTED
     # An earlier step's note reaches every candidate.
@@ -182,7 +190,7 @@ def test_round_two_is_given_the_round_note_and_never_round_ones_own_notes(
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     for name in ("Coder 3", "Coder 4"):
         assert SIBLING not in said_to(model, name), name
         assert "REPORT-REST" not in said_to(model, name), name
@@ -209,7 +217,7 @@ def test_a_candidate_may_not_message_a_sibling_but_its_opener_and_the_lead_it(
                         call("agents_at_work", {}, "aw"),
                     )
                 ),
-                step(call("message_agent", {"to": "Lead", "message": "nearly there"}, "m2")),
+                step(call("message_agent", {"to": LEAD_OF_WEB, "message": "nearly there"}, "m2")),
                 step(write("a.py", "x\n")),
                 text("built"),
             ],
@@ -387,91 +395,6 @@ def test_a_candidates_helper_is_never_handed_a_siblings_findings(
     assert result(snap, "f2")["status"] == "succeeded", result(snap, "f2")
     helpers = said_to(model, "Coder 3") + said_to(model, "Coder 4")
     assert "REVIEWFINDING" in helpers and "SIBFINDING" not in helpers
-
-
-def test_the_row_begun_again_in_the_turn_keeps_its_candidates_apart(
-    make_client, wait_run, project_dir
-):
-    """The teams picked again while the candidates work: the new row's record names neither -
-    what was seen of them before is kept for the turn."""
-    held, after = Gate(), Gate()
-    away = step(
-        call("spawn_agent", {"role": "Coder", "task": "write a.py", "background": True}, "o1")
-    )
-    lead = Phased(one=[picked("p1"), away, picked("p2"), after.step(text("done")), text("done")])
-    client, model = make_client(
-        {
-            "Lead": [lead.step() for _ in range(20)],
-            "Coder": [note(SIBLING, "n1"), step(write("b.py", "y", id="w1")), text("built")]
-            + [text("nothing more")] * 6,
-            "Coder 2": [held.step(step(write("a.py", "x" * 30, id="w2"))), reads("r2")]
-            + [text("built")]
-            + [text("nothing more")] * 6,
-        }
-    )
-    cid = lead_chat(client, project_dir)
-    first = kept_sent(client, cid, "build it")
-    assert after._partial_seen.wait(scaled(60)), "the Orchestrator never came past its second pick"
-    until(client, cid, done("n1"), timeout=60)
-    held.release()
-    until(client, cid, done("r2"), timeout=60)
-    after.release()
-    snap = wait_run(client, cid, first, timeout=90)
-    assert SIBLING not in result(snap, "r2")["result"]
-    assert SIBLING not in said_to(model, "Coder 2")
-
-
-def test_a_candidate_opened_in_the_reply_that_picks_the_teams_again_is_kept_apart(
-    make_client, wait_run, project_dir
-):
-    """The Orchestrator opens the candidate and picks the teams again in one reply: nothing reads
-    the rule between - the step's candidates are kept as they are opened."""
-    held, after = Gate(), Gate()
-    both = step(
-        call("spawn_agent", {"role": "Coder", "task": "write a.py", "background": True}, "o1"),
-        call(
-            "pick_teams", {"teams": [{"team": "Web app", "recipe": "Try two", "why": "it"}]}, "p2"
-        ),
-    )
-    lead = Phased(one=[picked("p1"), both, after.step(text("done")), text("done")])
-    client, model = make_client(
-        {
-            "Lead": [lead.step() for _ in range(20)],
-            "Coder": [note(SIBLING, "n1"), step(write("b.py", "y", id="w1")), text("built")]
-            + [text("nothing more")] * 6,
-            "Coder 2": [held.step(step(write("a.py", "x" * 30, id="w2"))), reads("r2")]
-            + [text("built")]
-            + [text("nothing more")] * 6,
-        }
-    )
-    cid = lead_chat(client, project_dir)
-    first = kept_sent(client, cid, "build it")
-    assert after._partial_seen.wait(scaled(60)), "the Orchestrator never came past its second pick"
-    until(client, cid, done("n1"), timeout=60)
-    held.release()
-    until(client, cid, done("r2"), timeout=60)
-    after.release()
-    snap = wait_run(client, cid, first, timeout=90)
-    assert SIBLING not in result(snap, "r2")["result"]
-    assert SIBLING not in said_to(model, "Coder 2")
-
-
-def test_a_candidate_opened_in_a_failed_ones_place_is_kept_apart(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [TWO, spawn("Coder", "write a.py", "c3"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
-            "Coder 2": [note(SIBLING, "n2"), step(write("a.py", "a longer one\n")), text("ok")],
-            "Coder 3": [reads("r3"), step(write("a.py", "x\n")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "full_auto", drawn=ONE)
-    snap = wait_run(client, cid, run_id, timeout=90)
-    assert result(snap, "r3")["status"] == "succeeded", result(snap, "r3")
-    assert SIBLING not in result(snap, "r3")["result"]
-    assert SIBLING not in said_to(model, "Coder 3")
 
 
 def test_a_plain_turn_reads_no_agents_for_the_rule(make_client, wait_run, project_dir, monkeypatch):

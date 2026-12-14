@@ -52,7 +52,6 @@ from app.agent.summary import (
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
-    BRANCH_NOT_IN_RECIPE,
     MAX_WHAT,
     MAX_WHY,
     NOT_WORK,
@@ -78,7 +77,6 @@ from app.db.models import (
     Question,
     Role,
     Run,
-    Team,
     ToolCall,
     now,
 )
@@ -178,32 +176,9 @@ CHANGES_ASKED = "The user's words at the card, asking for changes to this work:"
 
 # An earlier turn's recipe work, kept: the user's to finish or leave, not the Orchestrator's.
 KEPT_RECIPES = (
-    "An earlier turn's recipe work waits for the user at Ready for you as a kept copy: "
-    "{rows}. Finishing it as it is, or leaving it, is the user's Take in or Discard "
-    "there - tell them so if they ask to finish or skip it. Opening its team again, "
-    "the user is asked first: take it in and go on, or start again; a "
-    "message that only says to stop or leave it opens nobody"
-)
-# The user's card before a recipe whose earlier work is kept starts again.
-GO_ON_KEPT = "Take it in and go on"
-KEPT_ASKED = (
-    "{teams}: an earlier turn's work waits as a kept copy, not in the project. Take "
-    "it in and go on from it, or start again without it?"
-)
-# Added to that card where an agent of the work stopped before it finished.
-KEPT_UNFINISHED = " Some of it is unfinished: an agent stopped before it finished its work."
-KEPT_NOT_IN = (
-    "the kept work is not all in the project (a file of it clashes with the project's): "
-    "its team starts no recipe again in this turn - the user decides it at Ready for "
-    "you first. Tell them so"
-)
-KEPT_NOTHING = (
-    "the kept work has nothing in it that can be taken in: the user discards it at "
-    "Ready for you. Its team starts no recipe again in this turn; tell the user so"
-)
-KEPT_STOPPED = (
-    "the user said Stop: its team starts no recipe again in this turn - its earlier "
-    "work waits at Ready for you. Do not open it; tell the user so"
+    "An earlier turn's recipe work waits for the user as a kept copy, on its card: {rows}. "
+    "Taking it in or discarding it is the user's, there - tell them so if they ask to finish "
+    "or skip it; a recipe opened again starts from the project as it is"
 )
 
 # The other teams' leads KOLONİ opens beside the one the Orchestrator opened, and what they get.
@@ -685,7 +660,7 @@ class SpawnMixin:
     def _kept_recipes(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What the Orchestrator is told (`_history_lead`) of an earlier turn's recipe whose work
         is kept for the user's word (a turn ended before Take in): finishing or leaving it is the
-        user's, at Ready for you (`KEPT_RECIPES`, `_kept_told`). "": none."""
+        user's, on its card (`KEPT_RECIPES`, `_kept_told`). "": none."""
         kept = [
             state
             for row in session.get_one(Conversation, ctx.cid).teams
@@ -887,7 +862,6 @@ class SpawnMixin:
         candidates. shortcut: those others' calls are KOLONİ's, under the same message, and their
         reports come with this one's too - a CLI's session sees only its own call's result; an
         opener on KOLONİ's own loop reads them twice. Say only where they are if that is felt."""
-        await self._kept_first(ctx, call_id, args)
         beside = self._leads_beside(ctx, call_id, args)
         group = None if beside else self._group_beside(ctx, call_id, args)
         more = None if beside or group else self._candidates_beside(ctx, call_id, args)
@@ -1006,145 +980,6 @@ class SpawnMixin:
             else (more[0] if more else LEADS_BESIDE.format(leads=names))
         )
         return status, f"{result}\n\n{head}\n\n{told}"
-
-    async def _kept_first(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> None:
-        """Before the Orchestrator's first spawn_agent of the turn one card asks, of every row with
-        work an earlier turn of the topic kept (one copy a turn is shared), so that a recipe does
-        not begin again in an empty copy with that work left in the old one: Take it in and go on
-        (its kept copies go into the project, and the recipe starts from there), Start again, or
-        Stop - the user's; at Full auto the Orchestrator may answer, but not Stop (`_lead_answers`).
-        A row stopped - or whose work could not all be taken in - is refused (ToolError) to a
-        spawn_agent of its lead, or to any where its team has none (`_kept_held`) - not to a go-on
-        (`_go_on`)."""
-        if ctx.depth:
-            return
-        asked = self._kept_word.get(ctx.run_id)
-        if asked is None:
-            # (Two spawns of one message, or leads opened beside: one card, the others wait for it.)
-            asked = self._kept_word[ctx.run_id] = asyncio.get_running_loop().create_future()
-            try:
-                found = await self._ask_kept(ctx, call_id)
-            except BaseException:
-                asked.set_result((None, frozenset()))
-                raise
-            asked.set_result(found)
-        why, held = await asyncio.shield(asked)
-        if not held:
-            return
-        wanted = " ".join(str(args.get("role") or "").split()).casefold()
-        with self._factory() as session:
-            if any(
-                team.id in held and (lead is None or lead.name.casefold() == wanted)
-                for _row, team, lead in self._rows(session, ctx.cid)
-            ):
-                raise ToolError(why)
-
-    async def _ask_kept(
-        self: "AgentRunner", ctx: Ctx, call_id: str
-    ) -> tuple[str | None, frozenset[str]]:
-        """`_kept_first`'s card and what came of it: why its rows are refused, and their teams'
-        ids - (None, empty) where none is."""
-        with self._factory() as session:
-            topic = session.get_one(Run, ctx.run_id).topic_id
-            every = [
-                (row, team, self._recipe_of(session, row, team) is None)
-                for row, team, _lead in self._rows(session, ctx.cid)
-            ]
-            rows = [
-                (team, row.state, alone)
-                for row, team, alone in every
-                if row.state
-                and row.state.get("run_id") not in (None, ctx.run_id)
-                and (not alone or not all(one for _r, _t, one in every))
-                and (old := session.get(Run, row.state["run_id"])) is not None
-                and old.topic_id == topic
-            ]
-            # A team with no recipe beside one keeps a copy of its own, in its
-            # lead's name - whichever of the topic's turns it was kept in -, taken in with the rest
-            # unnamed; a recipe's row has the rest of its own turn's.
-            led = {
-                lead.name.casefold(): team
-                for _r, team, lead in self._rows(session, ctx.cid)
-                if lead
-            }
-            alone = {team for team, _state, apart in rows if apart}
-            kept: dict[Team, list[str]] = {team: [] for team, _state, _apart in rows}
-            unfinished = False
-            for merge, run_id, role, how in session.execute(
-                select(Merge.id, Merge.run_id, Agent.role_name, Agent.status)
-                .outerjoin(Agent, Agent.id == Merge.agent_id)
-                .where(
-                    self._kept_offerable(session, {state["run_id"] for _t, state, _a in rows}),
-                    Merge.status == "interrupted",
-                    Merge.kept_in.is_not(None),
-                )
-            ):
-                # (A recipe's copy is its turn's one copy: every recipe's row of that turn has it.)
-                own = led.get((role or "").casefold())
-                for team in (
-                    [own]
-                    if own in alone
-                    else [
-                        team
-                        for team, state, apart in rows
-                        if not apart and state["run_id"] == run_id
-                    ]
-                ):
-                    kept[team].append(merge)
-                    unfinished = unfinished or how != "completed"
-        kept = {team: ids for team, ids in kept.items() if ids}
-        if not kept:
-            return None, frozenset()
-        ids: list[str] = []
-        try:
-            _status, said = await self._ask_user(
-                ctx,
-                call_id,
-                {
-                    "question": KEPT_ASKED.format(teams=", ".join(team.name for team in kept))
-                    + (KEPT_UNFINISHED if unfinished else ""),
-                    "options": [GO_ON_KEPT, "Start again", "Stop"],
-                },
-                leave=True,
-                ids=ids,
-                kind="card",
-            )  # (the Orchestrator's at Full auto)
-        except _NobodyToAsk:
-            return None, frozenset()
-        word = said.removeprefix(ANSWER_PREFIX)
-        self._users_card(ctx, "Kept work", word, self._who_answered(ctx, ids))
-        if word == "Stop":
-            return KEPT_STOPPED, frozenset(team.id for team in kept)
-        if word != GO_ON_KEPT:
-            return None, frozenset()
-        why, held, decided = None, set(), set()
-        for team, ids in kept.items():
-            # (Two recipes' rows of one turn share its one copy: it is taken in once.)
-            for merge_id in [one for one in ids if one not in decided]:
-                decided.add(merge_id)
-                if not await self.decide_kept(merge_id, "approve"):
-                    # (Nothing on its card to apply - no clash: it is only to discard.)
-                    why, held = why or KEPT_NOTHING, held | {team.id}
-            with self._factory() as session:
-                if (
-                    session.scalar(
-                        select(Merge.id)
-                        .where(
-                            Merge.id.in_(ids),
-                            Merge.status == "interrupted",
-                            Merge.kept_in.is_not(None),
-                        )
-                        .limit(1)
-                    )
-                    is not None
-                ):
-                    why, held = why or KEPT_NOT_IN, held | {team.id}
-        return why, frozenset(held)
-
-    def _kept_held(self: "AgentRunner", run_id: str) -> frozenset[str]:
-        """The teams `_kept_first` keeps from starting in this turn (none while it asks)."""
-        asked = self._kept_word.get(run_id)
-        return asked.result()[1] if asked is not None and asked.done() else frozenset()
 
     def _leads_beside(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> list[dict]:
         """The Orchestrator opens a team's lead: the spawn_agent arguments of the chat's other
@@ -1503,11 +1338,6 @@ class SpawnMixin:
                 and (early := self._not_in_yet(session, ctx))
             ):
                 raise ToolError(CHECK_TOO_SOON.format(names=" and ".join(early), role=role.name))
-            if on_branch and any(
-                self._recipe_of(session, row, team)
-                for row, team in self._to_start(session, ctx, role)
-            ):
-                raise ToolError(BRANCH_NOT_IN_RECIPE)  # (before it starts, not after)
             # Its recipe's checks are said first, so it starts here - but not for a tier
             # refused, with no fit why or by the role's rule (0083: a team's lead's is the
             # chat's model): its start is on record at once, and the refused lead would leave its
@@ -1667,7 +1497,6 @@ class SpawnMixin:
         moved = _then((would.moved if not chosen else None) or "", took) or None
         said = kept.one_line(why) if why else ""
         said = _then(said, moved)[:MAX_WHY] if moved else said
-        await self._recipe_copy_ready(ctx)
         # KOLONİ's own next step of a branch, asked again with no await before it is
         # opened (`_in_run`): a Stop, or another branch done first, since it was decided.
         if call_id in self._chained and not self._still_next(ctx, call_id, role.name):
@@ -1835,7 +1664,7 @@ class SpawnMixin:
                 )
         if review and self._disputed.get(ctx.run_id):  # (the fixer's why, word for word)
             task += f"\n\n{FINDINGS_DISPUTED}\n" + "\n".join(self._disputed[ctx.run_id])
-        if review and (copy := self._copies.get(self._recipe_copy.get(ctx.run_id, ""))):
+        if review and (copy := self._copy_of(ctx)):  # (its lead's worktree, the Coder's work in it)
             task += await self._diff_for_review(copy)
         task += self._step_says(ctx, role)
         if self._gives_slots(ctx):
@@ -2064,7 +1893,6 @@ class SpawnMixin:
             # Reopened after KOLONİ's stop - going round or moving nothing - the Orchestrator
             # is told so with its result.
             stopped = self._stopped_before(earlier.name, past)
-        await self._recipe_copy_ready(ctx)
         child, asks = self._propose(
             ctx,
             call_id,

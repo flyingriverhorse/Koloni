@@ -2,21 +2,20 @@ import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot, setProject, putAppBack } from './helpers'
+import { OWN, contrasts, openFreshConversation, setProject, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-bekleyenler, tek-ev §1: everything that waits for you is on Ready for you - the chat's line over it opens its
-// panel (At work in this turn › Open Ready for you), the open chat's first - and answered from there: a question, a decision (a command), then the recipe's copy ready
-// for Take in. Nothing leaves the machine: the fake model plays it.
+// panel (At work in this turn › Open Ready for you), the open chat's first - and answered from there: a question, a decision (a command). (T2: a recipe's work
+// waits for no Take in there - on its lead's branch card, or here, in the project.) Nothing leaves the machine: the fake model plays it.
 const RECIPE = 'Waits for you kb'
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'bekleyen-shots')
-const B23 = path.join(os.tmpdir(), 'koloni-docs', 'b23-shots')
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a question, a command and a copy to take in are answered from Ready for you (${theme})`, async ({
+  test(`a question and a command are answered from Ready for you, and the recipe goes on (${theme})`, async ({
     page,
     request,
   }) => {
@@ -89,36 +88,23 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.screenshot({ path: path.join(SHOTS, `decision-${theme}.png`) })
     await decisions.getByRole('button', { name: 'Run once' }).click()
 
-    // Then the recipe's copy, ready: Take in from here, and it is in the project.
-    const ready = panel.getByRole('region', { name: 'Ready to take in' })
-    await expect(ready).toContainText('Take the work into the project?', { timeout: 20_000 })
-    expect(existsSync(file)).toBe(false)
-    // K-hazir-satir: in the chat the same card is one line, not titled Ready for you; details → is the card in the panel.
-    await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
-    const line = chat.locator('.question-line')
-    await expect(line).toContainText("Teams' work is ready · Web app 1 file")
-    await expect(line).not.toContainText('Ready for you')
-    await expect(line.getByRole('button', { name: 'Take in' })).toBeVisible()
-    expect((await line.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    mkdirSync(B23, { recursive: true })
-    await chat.screenshot({ path: path.join(B23, `chat-ready-line-${theme}.png`) })
-    await line.getByRole('button', { name: 'details →' }).click()
-    await expect(ready.getByRole('button', { name: 'Take in' })).toBeInViewport()
-    await panel.screenshot({ path: path.join(SHOTS, `ready-${theme}.png`) })
-    await expect(node).toContainText('1 copy to take in')
-    await node.screenshot({ path: path.join(SHOTS, `canvas-node-${theme}.png`) })
-    // The panel closed, the node's Open the list opens it again.
-    await panel.getByRole('button', { name: 'Close Ready for you' }).click()
-    await expect(panel).toBeHidden()
-    await node.getByRole('button', { name: 'Open the list →' }).click()
-    await expect(panel).toBeVisible()
-    await shot(page, `k-bekleyenler-ready-${theme}`)
-    await page.screenshot({ path: path.join(SHOTS, `canvas-and-list-${theme}.png`) })
-    await ready.getByRole('button', { name: 'Take in' }).click()
-    await expect(page.locator('.ready-node')).toContainText('In the project ✓', { timeout: 20_000 })
-    expect(existsSync(file)).toBe(true)
-    await expect(panel.getByText('Nothing waits for you.')).toBeVisible()
+    // T2: then no Ready for you for a recipe - here (a folder inside the checkout's repository: git holds no branch)
+    // its lead works in the project itself, so its Coder's write is a change asked about at Ask, as any agent's
+    // there; once let through, the work is in at its end and nothing waits. (The canvas's node for it: T2b.)
+    let write = ''
+    await expect
+      .poll(
+        async () => {
+          const { file_changes } = await (await request.get(`/api/conversations/${id}`)).json()
+          write = file_changes.find((one: { status: string }) => one.status === 'proposed')?.id ?? ''
+          return write
+        },
+        { timeout: 20_000 },
+      )
+      .not.toBe('')
+    expect((await request.post(`/api/file-changes/${write}/approve`, { headers: OWN })).ok()).toBe(true)
+    await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
+    await expect(panel.getByText('Nothing waits for you.')).toBeVisible({ timeout: 20_000 })
     await expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeVisible()
     await panel.screenshot({ path: path.join(SHOTS, `empty-${theme}.png`) })
     rmSync(file, { force: true })

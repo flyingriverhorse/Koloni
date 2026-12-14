@@ -144,7 +144,13 @@ def test_a_twin_spelled_in_a_plain_turn_opens_the_recipes_own_role(
 ):
     client, _model = make_client(
         {
-            "Lead": [TWIN_MADE, step(plain("Docſ writer", "twin")), *[text("done")] * 4],
+            # (the Docs team's recipe is its lead's to run, T1: the lead spells the twin)
+            "Lead": [
+                TWIN_MADE,
+                step(call("spawn_agent", {"role": "Docs lead", "task": "tidy"}, "l1")),
+                *[text("done")] * 4,
+            ],
+            "Docs lead": [step(plain("Docſ writer", "twin")), *[text("done")] * 4],
             **writers("Docs writer", 5),
         }
     )
@@ -153,7 +159,7 @@ def test_a_twin_spelled_in_a_plain_turn_opens_the_recipes_own_role(
     snap = wait_run(client, cid, run_id, timeout=90)
     (twin,) = [t for t in spawns(snap) if t["provider_call_id"] == "twin"]
     assert twin["status"] == "succeeded", twin
-    assert step_roles(client, run_id) == ["Docs writer"]
+    assert [one for one in step_roles(client, run_id) if "writer" in one] == ["Docs writer"]
     all_apart(client)
 
 

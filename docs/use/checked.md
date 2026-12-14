@@ -616,8 +616,9 @@ is not held to it - its step goes on to the next.
 
 ## After the rounds
 
-In a recipe's turn - the turn that still runs KOLONİ's end check and its **Fix rounds**, as does a
-**Change and redo** that goes on in a kept copy; an approved plan's work runs neither - when the
+In a turn that still runs KOLONİ's end check and its **Fix rounds** - a message not sent from the app's
+page, or a **Change and redo** that goes on in a kept copy; a recipe's turn (since 0.2.0) and an approved
+plan's work run neither - when the
 rounds are spent and a test still fails (until it passes: where a round made no progress, after 20, or at the turn's token limit or the budget), nothing more is tried by
 itself: no stronger model takes over (0.1.14 removed **Then a stronger model**, the fix ladder that
 handed the fix to the next stronger tier). Work in a copy of its own is held, never taken in, and
@@ -1077,8 +1078,8 @@ own look first where it judges it so.
   took in - also work an agent made in an earlier answer and the Orchestrator took in now (0.1.14).
 - **In a chat you start, it is the check:** nothing runs at the answer's end, and a red answer
   sends nothing back - it says what failed, as data, under "What failed (data):", and the
-  Orchestrator judges. In the turns that keep the end check (a recipe's, a To-do task's, a
-  story's), what follows holds.
+  Orchestrator judges. In the turns that keep the end check (a message not sent from the app's
+  page, a To-do task's, a story's), what follows holds.
 - **The end runs its own checks too:** asking is an extra pass, never the end's. Whatever an answer
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have

@@ -2,22 +2,20 @@
 they meet again waits for all of them. A way is one group (which keeps its own wait) or steps one
 after another; what cannot run so is refused as it is saved."""
 
-import pytest
-
 from app.agent import AgentRunner
 from app.shapes.schemas import RecipeGraph, WhoLead
 from app.teams import recipe_run
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_branches import said, spawns, strip_of
-from tests.test_recipe_run_scenarios import READY, answer, asked, made, manual, row
+from tests.test_recipe_run_scenarios import made, manual, row
 from tests.test_recipes_scenarios import SMALL, graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 # R172: "Your message" to two groups - Checks (first done) and All at once - both to the end.
@@ -236,7 +234,7 @@ def test_two_groups_from_the_start_both_run_and_the_end_waits_for_both():
     recipe_run.entry_of(state, "D")["ok"] = True
     assert recipe_run.complete(state)
     recipe_run.advance(state)
-    assert (state["at"], state["status"], state["done"]) == ("end", "ready", ["start+"])
+    assert (state["at"], state["status"], state["done"]) == ("end", "done", ["start+"])
     assert state["outrun"] == {"start+": ["build", "test"]}
 
 
@@ -327,11 +325,11 @@ def test_r172_the_second_group_runs_beside_the_first_and_both_go_to_the_end(
     gate.wait_partial()
     until(client, cid, lambda s: sum(a["status"] == "completed" for a in s["agents"]) == 3)
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     steps = row(snap)["steps"]
     assert [(one["name"], one["state"], one["group"]) for one in steps] == [
         ("Checks + All at once", "done", True),
-        ("You", "now", False),
+        ("You", "done", False),
     ]
     assert strip_of(snap) == [
         [("Build it", "stopped"), ("Test it", "stopped")],
@@ -340,7 +338,6 @@ def test_r172_the_second_group_runs_beside_the_first_and_both_go_to_the_end(
         [("Second at once", "done")],
     ]
     assert not any(a["role_name"] == "Tester" for a in snap["agents"])
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "docs.md").exists() and (project_dir / "ui.md").exists()
     assert not (project_dir / "more.py").exists()
@@ -365,13 +362,12 @@ def test_a_step_forking_into_two_runs_both_then_the_third(make_client, wait_run,
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], made(client, "Diamond", DIAMOND))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     names = {a["id"]: a["role_name"] for a in snap["agents"]}
     assert [(p["part"], sorted(names[a] for a in p["agents"])) for p in row(snap)["passes"]] == [
         ("a", ["Coder"]),
         ("a+", ["Docs writer", "Tester"]),
         ("d", ["Reviewer"]),
     ]
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "docs.md").exists()

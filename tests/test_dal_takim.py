@@ -344,25 +344,29 @@ def test_on_branch_is_refused_with_why_where_the_project_has_no_git(
     assert tool["status"] == "failed" and "not the top folder of a git" in tool["result"]
 
 
-def test_a_team_that_runs_a_recipe_is_refused_a_branch_before_it_starts_saying_why(
-    make_client, wait_run, repo
+def test_on_branch_names_the_branch_of_a_lead_that_runs_a_recipe(
+    make_client, wait_run, repo, monkeypatch
 ):
-    # B-367 (live): the first recipe team's on_branch passed but no branch was made (its work went
-    # to the recipe's copy), and the second was refused "a recipe or a job while the user is away".
+    # B-367 (live) was a refusal "on_branch is not for a recipe's turn"; since T2 a recipe's work
+    # is its lead's branch, and the name the Orchestrator gives is that branch's.
+    from app.agent import take_in_gates
+    from app.db.models import Merge
     from tests.test_recipe_ends_scenarios import SCRIPTS, rows_of
     from tests.test_recipe_run_scenarios import manual
 
+    monkeypatch.setattr(take_in_gates, "ON", True)
     lead = step(
         call("spawn_agent", {"role": "Web app lead", "task": "the page", "on_branch": "web"}, "l1")
     )
     client, _model = make_client({"Lead": [lead, text("done")], **SCRIPTS})
-    cid, run_id = manual(client, repo, *rows_of(client, False))
+    cid, run_id = manual(client, repo, rows_of(client, False)[0])
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    (tool,) = snap["tool_calls"]
-    assert tool["status"] == "failed" and "recipe's turn" in tool["result"], tool["result"]
-    assert "away" not in tool["result"]
-    assert not [a for a in snap["agents"] if a["depth"]]  # (nobody opened beside it either)
-    assert run(repo, "branch", "--list", "koloni/*") == ""
+    spawned = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert {t["status"] for t in spawned} == {"succeeded"}, [t["result"] for t in spawned]
+    with client.app.state.session_factory() as session:
+        (merge,) = session.query(Merge).filter(Merge.run_id == run_id).all()
+    assert merge.branch["name"] == "koloni/web", merge.branch
+    assert run(repo, "show", "koloni/web:a.py") == "a"
 
 
 WHY = "a two-line fix, the test already exists"

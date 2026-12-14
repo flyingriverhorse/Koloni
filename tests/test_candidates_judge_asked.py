@@ -22,6 +22,7 @@ from app.teams import candidates, recipe_run
 from app.teams.candidates import Candidate
 from app.teams.roles import LEAD, find_role, judge_role
 from app.teams.team import would_run
+from tests.conftest import over
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_candidates_evidence import GOOD, START
@@ -44,7 +45,16 @@ from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import MEASURE, TWO
 from tests.test_recipe_evolve_scenarios import started as plain_started
 from tests.test_recipe_run_scenarios import answer, asked, row
-from tests.test_spawn import step
+from tests.test_spawn import led_by, step, under
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
 
@@ -109,6 +119,8 @@ def make(settings_env):
 
     def build(steps, judge, strong=None):
         clients = {"Fast": judge, **({"Strong": strong} if strong else {})}
+        if "Lead" in steps and LEAD_OF_WEB not in steps:  # (its team's lead runs the row: T1, T2)
+            steps = under(LEAD_OF_WEB, steps)
         app = create_app(load_settings(settings_env), model=ScriptedModel(steps), clients=clients)
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
@@ -256,7 +268,7 @@ def test_full_auto_two_orders_agree_the_pick_goes_on_with_no_card_and_is_on_reco
     client = make(two(), judge)
     cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert not [q for q in snap["questions"] if QUESTION in q["question"]]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == OTHER
     said = (
@@ -343,8 +355,7 @@ def test_auto_edit_one_request_recommends_and_the_card_still_asks(make, wait_run
     assert len(judge.briefs) == 1 and own_requests(client) == ["quick"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START  # (only recommended)
     answer(client, card, "Coder")  # (the user's word wins over the recommendation)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over, 60)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
     assert picked_rows(snap) == [] and len(judge.briefs) == 1  # (never asked again)
@@ -451,8 +462,8 @@ def test_whom_the_judge_is_never_the_strongest_unless_the_user_set_the_role_so(
 
 @pytest.mark.usefixtures("no_look")
 def test_the_card_built_twice_is_the_same_card_and_its_unopened_lines_go_at_the_pick(make_client):
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_evolve_scenarios import ONE
+    from tests.test_recipe_run_scenarios import run_of
 
     client, _model = make_client({})
     runner = client.app.state.runner
@@ -473,8 +484,8 @@ def test_the_card_built_twice_is_the_same_card_and_its_unopened_lines_go_at_the_
 
 @pytest.mark.usefixtures("no_look")
 def test_the_judge_due_card_writes_nothing_before_the_judge(make_client):
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_evolve_scenarios import ONE
+    from tests.test_recipe_run_scenarios import run_of
 
     client, _model = make_client({})
     runner = client.app.state.runner
@@ -513,7 +524,7 @@ def test_evolve_asks_the_judge_once_a_round_and_each_round_on_its_own(make, wait
     )
     cid, run_id = go(client, project_dir, drawn=rounds(most=1), measure=MEASURE)
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "w" * 20
     assert len(judge.briefs) == 4 and len(own_requests(client)) == 4  # (2 a round, 2 rounds)
     rows_ = picked_rows(snap)
@@ -667,7 +678,7 @@ def test_one_out_of_the_pick_is_never_shown_to_the_judge(make, wait_run, project
     client = make(plan, judge)
     cid, run_id = go(client, project_dir, drawn=three)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert all(
         brief.startswith("KOLONİ asks you to compare 2 candidates") for brief in judge.briefs
     )
@@ -709,7 +720,7 @@ def test_with_no_request_typed_the_judge_is_shown_the_step_s_task_said_so(
 
 @pytest.mark.usefixtures("no_look")
 def test_a_declined_candidate_s_line_is_said_once_and_the_judge_is_due_for_the_rest(make_client):
-    from tests.test_recipe_checks_scenarios import run_of
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
@@ -895,7 +906,7 @@ def test_a_koloni_note_on_what_the_judge_read_makes_its_word_a_recommendation(
 @pytest.mark.usefixtures("no_look")
 def test_a_pick_whose_sentence_is_not_the_judge_s_asks(make_client):
     from app.teams.candidates_judge import Judged
-    from tests.test_recipe_checks_scenarios import run_of
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 

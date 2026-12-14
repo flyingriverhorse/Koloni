@@ -260,8 +260,6 @@ class DiscussionsMixin:
             )
             if between and not self._leads_teams(session, ctx):
                 raise ToolError(NOT_BETWEEN.format(teams=", ".join(between)))
-        if any(spec is not None for _known, spec in plans):
-            await self._recipe_copy_ready(ctx)
         members = self._discuss_opens(ctx, call_id, topic, plans, recipe)
 
         with self._factory() as session:

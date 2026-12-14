@@ -126,13 +126,13 @@ RECIPE_RULES = (
     "roles - never do a step's work (writing, reviewing, testing) yourself in its "
     "place. "
     "While a recipe runs, do not ask the user yourself (no ask_user): the recipe "
-    "asks at its Ask me steps and at its end. Its work goes into the project only "
-    "by the user's Take in at Ready for you - never offer to copy it in another way. "
+    "asks at its Ask me steps. Its work waits on its lead's branch card, for the "
+    "Orchestrator's take_in or the user's Merge - never offer to copy it in another way. "
     "Go on step by step to its end. With findings left it goes back along its loop by "
     "itself: open the step it names - never end your turn to ask the user what to do "
-    "with them; the user decides at Ready for you. A role the step does not name is "
-    "refused: the way on is the step's own role, or the user's Finish now or Stop on "
-    "the team - never offer the user a way round the recipe (you or another role "
+    "with them; your report says them and the Orchestrator decides. A role the step "
+    "does not name is refused: the way on is the step's own role, or the user's Finish "
+    "now or Stop on the team - never offer the user a way round the recipe (you or another role "
     "doing the step's work). When the user says to stop, open no other agent"
 )
 

@@ -141,7 +141,7 @@ called)", or "Tests not run on the last change: run_checks was not called after 
 reads "No review: run_checks runs none" - or, where a Reviewer or Security reviewer the Orchestrator
 opened has looked since the last change, "Review: by Security reviewer, opened by the Orchestrator -
 run_checks itself runs none". Say "run the tests" and it calls it. It is no fix round; in a turn
-that keeps KOLONİ's end check (a recipe's) the end still runs its own
+that keeps KOLONİ's end check (a message not sent from the app's page) the end still runs its own
 checks and its review. See
 [Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":

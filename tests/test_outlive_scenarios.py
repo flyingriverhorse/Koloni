@@ -264,16 +264,9 @@ async def _over(runner, run_id):
     runner._over_budget(run_id, CANARY_STOPPED)
 
 
-def test_no_end_check_while_an_agent_works(make_client, wait_run, project_dir, monkeypatch):
-    looked = []
-
-    async def ready_at_end(self, ctx):
-        looked.append(ctx.run_id)
-        return ""
-
-    monkeypatch.setattr(AgentRunner, "_ready_at_end", ready_at_end)
+def test_no_end_check_while_an_agent_works(make_client, wait_run, project_dir):
+    # (Its answer ended with the Coder at work: no end look - T2 removed Ready for you's own.)
     client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir)
-    assert looked == []  # (its answer ended with the Coder at work: no end look)
     gate.release()
     until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     gone(client, run_id)
@@ -318,9 +311,9 @@ def test_a_recipe_or_todo_turn_still_holds_its_agents(client):
     runner._ctxs.update({"l": lead, "c": child})
     try:
         assert runner._outlives(lead, child)
-        runner._recipe_copy[mine] = "l"  # (a recipe's turn: its agents are waited for)
+        runner._recipe_turns.add(mine)  # (a recipe's turn: its agents are waited for, till T3)
         assert not runner._outlives(lead, child)
-        runner._recipe_copy.pop(mine)
+        runner._recipe_turns.discard(mine)
         todo_lead = Ctx(
             run_id=todo, cid=cid, root=".", agent_id="t", role="Orchestrator", tools=(), depth=0
         )

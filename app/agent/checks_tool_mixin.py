@@ -57,10 +57,7 @@ RUN_CHECKS_SCHEMA = _fn(
 )
 NOT_HERE = "run_checks is the Orchestrator's, at its own work in a project"
 GOING = "run_checks is already running in this turn: wait for its answer"
-READYING = (
-    "KOLONİ's checks of Ready for you run in this turn now, or its card waits: call run_checks "
-    "again once they end"
-)
+READYING = "another check of this turn runs now: call run_checks again once it ends"
 
 
 class ChecksToolMixin(StatusToolMixin):
@@ -194,13 +191,10 @@ class ChecksToolMixin(StatusToolMixin):
         is set), none goes on after the answer, no fix round is spent (`Proof.asked_call` while
         it runs), and no review is had (`ProofMixin._proof_pass`). What the model gets is the
         pass's answer (`_checks_answer`). It is told in an error that run_checks is not its
-        (`NOT_HERE`), that one is already running in this turn (`GOING`), or that Ready for
-        you's checks run now or its card waits (`READYING`): one at a time, and never beside
-        Ready for you's pass - none starts inside this one (`_readying`). The project's test
-        commands the Orchestrator names (`tests`; null: none given) are kept first, and said on
-        the pass's Checked (`_tests_named`).
-        shortcut: an agent that ends meanwhile asks no Ready for you - the Orchestrator's answer
-        does (`_ready_at_end`); ask it after the pass too if a CLI's turn is seen to miss it."""
+        (`NOT_HERE`), that one is already running in this turn (`GOING`), or that another check of
+        the turn runs now (`READYING`: try_changes_together's): one at a time (`_readying`). The
+        project's test commands the Orchestrator names (`tests`; null: none given) are kept first,
+        and said on the pass's Checked (`_tests_named`)."""
         if not self._checks_offered(ctx):
             raise ToolError(NOT_HERE)
         if ctx.run_id in self._readying:

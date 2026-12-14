@@ -831,7 +831,7 @@ class ContextMixin:
                 .where(Agent.run_id == ctx.run_id, Agent.id != ctx.agent_id)
                 .limit(1)
             )
-        return others is None and ctx.run_id not in self._recipe_copy
+        return others is None and not self._in_a_recipe(ctx)
 
     async def _summarised_again(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> bool:
         """An Orchestrator refused for its size, about to be started again (`_loop_again`): its

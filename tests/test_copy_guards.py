@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import IN_THE_PROJECT
+from app.agent.words import IN_THE_PROJECT
 from app.config import load_settings
 from app.workspace import copies
 from tests.conftest import Gate
@@ -92,8 +92,6 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert any(said.startswith(f"{IN_THE_PROJECT}: notes.md") for said in by_the_cli(snap))
     assert (project_dir / "notes.md").read_text(encoding="utf-8") == "by hand\n"
-    # Nor is it the CLI's work in the project, where a team's is told (B-84's `_taken`).
-    assert client.app.state.runner._taken(run_id) == set()
 
 
 def test_a_secret_file_changed_by_hand_beside_a_cli_in_its_copy_is_named_and_kept_nowhere(

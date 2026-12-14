@@ -22,6 +22,13 @@ from tests.live_lock import pytest_collection_modifyitems as pytest_collection_m
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
 
+
+def over(snap) -> bool:
+    """Every turn of the chat's snapshot is over - T2: no Ready for you card waits at a recipe's
+    end, the turn ends."""
+    return all(run["status"] in TERMINAL for run in snap["runs"])
+
+
 # How much longer the shared waits below last on a CI runner (GitHub sets CI): a ceiling for
 # something that does happen, never what a test asserts. Run 42408875343 on windows-latest took
 # 60 s for one fresh migration (2 s here) and its 5 s waits ran out with every sub-agent done;
@@ -270,11 +277,9 @@ NAME_ON: set[str] = set()
 # test, a scripted agent more (and its row) in every turn that writes much. On only where tested.
 REVIEW_ON = {
     "test_proof_review_scenarios",
-    "test_recipe_end_checks_scenarios",
     "test_recipe_cost_scenarios",
     "test_small_work_scenarios",
     "test_proof_until_scenarios",
-    "test_recipe_review_once_scenarios",
     "test_look_where_scenarios",
     "test_before_gates_scenarios",
     "test_checks_passes_scenarios",
@@ -303,7 +308,6 @@ ASK_ON = {
 KINDS_ON = {
     "test_proof_kinds_scenarios",
     "test_checks_red_inputs",
-    "test_recipe_end_checks_scenarios",
     "test_proof_pages",
     "test_proof_config",
     "test_proof_scripts",
@@ -386,7 +390,6 @@ TAKE_IN_EVERY = (
     "test_recipe_run_choices",  # (out of test_recipe_run_scenarios, its size: T1b)
     "test_recipe_runs_under_its_lead",
     "test_recipes_scenarios",
-    "test_ready_after_checks_scenarios",
     "test_backlog_auto",
     "test_backlog_scenarios",
     "test_story_branch",
@@ -421,40 +424,8 @@ def _no_first_commit(monkeypatch):
     monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
-# T1 (`k-tarif-lider`): a recipe's row is run by its team's lead, one team in the chat too. The
-# suite's older tests script the Orchestrator running a one-team row: the old way stays on for them
-# (`ORCHESTRATOR_RUNS_ROW`), and is off only in these modules and in a test that asks for
-# `lead_runs_row`. T1b (`k-tarif-test`) moves the rest, and the switch goes.
-LEAD_RUNS_ROW = ("test_recipe_runs_under_its_lead",)
-
-
-def _orchestrator_runs_row(monkeypatch):
-    from app.agent import chat_rows_mixin
-
-    monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", True)
-
-
-@pytest.fixture
-def lead_runs_row(monkeypatch):
-    """A test moved to T1's way in a module the old way is still on in: its recipe's lead runs it."""
-    from app.agent import chat_rows_mixin
-
-    monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", False)
-
-
-@pytest.fixture
-def orchestrator_runs_row(lead_runs_row, monkeypatch):
-    """A test of a module moved to the lead whose subject T2 (`k-tarif-dal`) deletes - the recipe's
-    end gate, Ready for you, its own copy: the old way, the Orchestrator running a one-team row,
-    till then (after `lead_runs_row`, which the module asks for)."""
-    from app.agent import chat_rows_mixin
-
-    monkeypatch.setattr(chat_rows_mixin, "ORCHESTRATOR_RUNS_ROW", True)
-
-
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
-    (LEAD_RUNS_ROW, _orchestrator_runs_row),
     (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),

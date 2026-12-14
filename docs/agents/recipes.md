@@ -135,45 +135,12 @@ problem now always runs: a group runs on no condition.
 
 ### The Checks step
 
-Every recipe ends in a **Checks** step 🔒: what KOLONİ checks before the recipe's work is done
-([What KOLONİ checked](../use/checked.md)). It stands between the step(s) that lead to the end and
-the end itself ("Ask me, then in", "Take in", "Tell me"): the arrows go last step → Checks → end,
-one Checks step before all of the ends, and it moves with them when you add or move a step (an end
-no arrow comes to yet is drawn under it too, where the recipe will end). It cannot be
-removed or dragged. KOLONİ runs its checks first, on the work in the recipe's copy, and only then asks
-**Ready for you**: a fix round sends the recipe back to work, and work whose tests still fail after
-the rounds is never offered nor taken in.
-
-![The ready Bugfix in the editor - Reproduce it with a failing test, then Fix it - its locked Checks step between its last step and the end, and its panel set for the recipe with Tests, Review and Config ticked of Tests, Review, Docs, Diagrams, Data, Slides, Pages and Config (Scripts and Code style and types are further down the panel)](../images/recipe-checks-step.png)
-
-Click it to choose:
-
-- **Follow Settings** (the default): Settings' **After a change** (When the work is done) - Test and review, Tests
-  only or Nothing - with its **Check by kind of work** and **Fix rounds**.
-- **Set for this recipe**: **Tests**, **Review**, **Docs**, **Pages** (a changed page in KOLONİ's own browser at phone, tablet and desktop widths),
-  **Config** (JSON, YAML and TOML files parse), **Scripts** (shell and PowerShell scripts parse -
-  read, never run) and **Code style and types** (the project's own ruff, eslint, tsc and mypy, asked
-  before one runs unasked, as in [Checked](../use/checked.md#documents-config-files-and-scripts)),
-  each on or off (Config, Scripts and Code style and types start on), and
-  **Fix rounds** - Settings', until it passes, 1 to 10, or **0 - check only** (a problem is said,
-  nothing goes back to be fixed). A recipe saved with **Diagrams**, **Data** or **Slides** ticked
-  (gone in 0.1.14) reads as before, those boxes left out.
-
-A recipe that makes no code - a report, the docs - turns **Tests** off and its kind of work on: its
-turn runs no tests and checks the documents it wrote; a fixable problem (a broken link) goes back
-as a fix round, as a failing test does. With every check off, the answer says "Not checked: this
-recipe's Checks step checks nothing". The choice is kept with the recipe - in a folder's
-`.koloni/recipes/*.json` too, as its graph's `checks`.
-
-The ready recipes come set: **Bugfix**, **Feature**, **Model change** and **Pipeline change** check
-their tests and a review, **Docs** its documents and a review, **Evolve** its tests; the others follow
-Settings. A recipe set for itself
-checks so even in a project at **Nothing** - set its Checks step to **Follow Settings** to leave it
-to Settings (a ready recipe cannot be changed: copy it, and set the copy's Checks step). Only a recipe you picked (**Teams for this chat**: Manual) can check less than
-Settings say; one the Orchestrator picked (Orchestrator decides) only adds to Settings' checks
-and takes the larger Fix rounds - it never turns them off. A recipe's turn follows its Checks step,
-never the chat's **Test and review changes** switch. Rounds never stack: where the recipe's own
-loop of test and fix ran out, the Checks step sends nothing back on top.
+Since 0.2.0 KOLONİ runs no check at a recipe's end: each step's agents run their tests, and the
+Orchestrator runs the main check (`run_checks`) once it takes the work in - as with any agent's work
+([What KOLONİ checked](../use/checked.md)). The editor still draws the locked **Checks** step 🔒 and
+keeps what you set there with the recipe (in a folder's `.koloni/recipes/*.json` too, as its graph's
+`checks`), but nothing reads it: a recipe saved with it loads as before, and its Fix rounds send
+nothing back.
 
 ## Where a recipe is kept
 
@@ -187,21 +154,43 @@ A recipe always runs under its team's lead, one team in the chat too and with th
 on the Agents page: the Orchestrator opens the lead with your message, and the lead opens each step's
 roles in the drawing's order - the Orchestrator opening a step's role itself is refused and told to
 open the lead. (A **/candidates** or **/evolve** message typed in the chat has no team: the
-Orchestrator opens its candidates as ordinary agents, each on a branch of its own.) The team works in one working copy, step by step. When the work reaches its
-end, the **Teams' work is ready** card asks whether to take it into the project: **Take in**,
-**Fix the findings** or **Ask for changes**. See [Ready and approval cards](../use/ready.md).
-Below Full auto, where the work wrote tests of its own and the project's test command is one the
-Orchestrator named, not yours, that command is not run after **Take in** - it runs only on a card of its
-own, and none can be shown there (at Full auto too, where its judge would ask): the chat says so, and the
-work waits on its own card ("not run: … - and no card can be shown here: make it your own test command on
-the project map …"), where **Take in** takes it without that check. To have it run, write it as your own
-test command on the project map (Project page › Tests and git).
+Orchestrator opens its candidates as ordinary agents, each on a branch of its own.)
 
-At **Full auto**, the work is taken in without the card, unless a team failed or a check was skipped.
+**The recipe's work is its lead's branch.** The lead works on a git branch of its own
+(`koloni/web-app-lead-3f2a91`, made at the first change), whatever tools its role has; every step's
+agents write in that branch's worktree, so the Reviewer reads the Coder's work there before anything
+is merged. Where git holds no branch (no repository, HEAD on no branch, no commit yet) the team works
+in the project itself, as any agent does there.
+
+**At its end the branch waits on one card.** When the recipe reaches its end the lead reports what
+each step found and which tests ran, and its work waits on **one** card - the lead's - with the
+branch's files and its own tests (the tests the steps' agents wrote or changed, run on the card:
+passed, failed, or none). The Orchestrator reads the report and decides: it takes the branch in with
+`take_in` (one commit into your branch; git's revert takes it out), sends it back to the lead
+(`message_agent`: the lead goes on on the same branch), or asks you. Work whose own tests failed is a
+card that says so; `take_in` then needs the Orchestrator's reason, as for any agent's red work. A
+branch that holds a file named as a secret is yours alone: only your **Merge** on its card takes it.
+You can always merge or discard the card yourself on [Ready for you](../use/ready.md). Nothing is
+pushed. After its run the Orchestrator runs the main check, `run_checks`.
+
+A recipe drawn to end **Ask me, then in** - as most ready recipes are - says so to the Orchestrator in words - "the user's recipe
+ends with 'Ask me, then in': ask them before you take its work in" - and the card waits; KOLONİ does not
+lock `take_in` for it. **Tell me what was found** ends the same way: the lead reports, the card waits
+where a step changed a file.
+
+Two teams in one chat: each lead has its own branch and its own card. Where both changed the same
+lines, the second `take_in` says the branch does not merge cleanly, and the Orchestrator tells that
+lead to bring its branch up to date first.
+
+There is no **Teams' work is ready** card, no **Fix the findings** or **Ask for changes**, and no fix
+round of KOLONİ's at a recipe's end (all gone in 0.2.0). Once every lead's recipe has ended in a turn,
+the Orchestrator may open any of the chat's roles again - a Reviewer of the lead's card, a Coder for a
+finding left.
 
 [![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask me cards; an end and the Ready for you card with Take in, Fix the findings and Ask for changes](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
 
-*How a recipe runs, loops and ends. ([full size](../diagrams/recipe-engine.svg))*
+*How a recipe runs and loops. (Its end is drawn as before 0.2.0 - the Ready for you card; since 0.2.0
+the lead's branch waits on its card, as above. [full size](../diagrams/recipe-engine.svg))*
 
 ## Candidates
 

@@ -10,18 +10,17 @@ import pytest
 
 import app.agent
 from app.llm.model_client import ModelUnavailable
-from tests.conftest import scaled
+from tests.conftest import over, scaled
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import build_review_ship
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
-    READY,
     answer,
     asked,
+    build_review_ship,
     by_call,
     manual,
     one_step,
@@ -29,7 +28,6 @@ from tests.test_recipe_run_scenarios import (
 )
 from tests.test_spawn import begin, call, opens, spawn, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
@@ -117,10 +115,9 @@ def test_reconnect_has_the_same_agent_go_on_once_signed_in(make_client, wait_run
         and "first, then Reconnect." in card["question"]
     )
     answer(client, card, "Reconnect")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=10)
+    snap = until(client, cid, over, timeout=10)
     (coder,) = [a for a in snap["agents"] if a["depth"] == 2]
     assert coder["status"] == "completed" and len(model.calls_of["Coder"]) == 3
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and "Coder replied:\n\nbuilt" in by_call(snap)[1][1]
     # Its opener hears it finished: no failure, nor advice to try another provider or tier.
@@ -203,9 +200,7 @@ def test_stop_ends_the_wait_for_a_reset_and_the_agent_does_not_go_on(
     assert row(snap)["status"] == "stopped" and len(model.calls_of["Coder"]) == 1
 
 
-def test_finish_now_ends_a_loop_at_ready_for_you_with_what_was_found(
-    make_client, wait_run, project_dir, gate
-):
+def test_finish_now_ends_a_loop_with_what_was_found(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
@@ -233,15 +228,16 @@ def test_finish_now_ends_a_loop_at_ready_for_you_with_what_was_found(
     assert client.post(finish).status_code == 403
     assert client.post(finish, headers=OWN).status_code == 200
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert row(snap)["status"] == "ready"
+    snap = until(client, cid, over)
+    assert row(snap)["status"] == "done"
     assert (
         row(snap)["why"]
         == "finished by you at its Build it step: what was found so far is left to you"
     )
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "greet.py").exists() and row(snap)["status"] == "in"
+    # (Its work waits on its lead's card - T2: no Take in of Ready for you.)
+    lead = next(a for a in snap["agents"] if a["name"] == LEAD)
+    assert [m["agent_id"] for m in snap["merges"]] == [lead["id"]], snap["merges"]
     assert "Tester" not in [a["role_name"] for a in snap["agents"]]
     # Only while its recipe runs.
     refused = client.post(finish, headers=OWN)
@@ -292,12 +288,11 @@ def test_who_checks_is_asked_where_only_the_writer_could_and_a_check_role_takes_
     assert "Reviewer" in card["options"] and "Coder" not in card["options"]
     assert card["options"][-2:] == ["Coder checks it itself", "Stop"] and len(card["options"]) == 6
     answer(client, card, "reviewer")  # (written, not clicked: any check role that is on is taken)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert [a["role_name"] for a in snap["agents"] if a["depth"] == 2] == ["Coder", "Reviewer"]
     assert "for Reviewer" in by_call(snap)[1][1] and not any(
         s["own_check"] for s in row(snap)["steps"]
     )
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
@@ -341,7 +336,7 @@ def test_at_full_auto_the_lead_picks_who_checks(make_client, wait_run, project_d
     assert "Who checks?" in card["question"]
     assert (card["answer"], card["lead_why"]) == ("Reviewer", "A second pair of eyes.")
     assert [a["role_name"] for a in snap["agents"] if a["depth"] == 2] == ["Coder", "Reviewer"]
-    assert row(snap)["status"] == "in" and (project_dir / "greet.py").exists()
+    assert row(snap)["status"] == "done" and (project_dir / "greet.py").exists()
 
 
 def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_so(
@@ -359,19 +354,19 @@ def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_
         client, project_dir, (teams_of(client)["Web app"], built_then_checked(client))
     )
     answer(client, asked(until(client, cid, asked)), "Coder checks it itself")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert [(s["id"], s["own_check"]) for s in row(snap)["steps"]] == [
         ("build", False),
         ("check", True),
         ("end", False),
     ]
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
 def test_a_writer_only_review_fits_nobody_till_the_user_says_who_checks():
     from app.teams import recipe_run
-    from tests.test_recipe_checks_scenarios import done, run_of
+    from tests.test_recipe_conditions import done
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
@@ -441,10 +436,9 @@ def test_with_no_other_role_on_to_check_it_the_writer_checks_and_its_node_says_s
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], built_then_checked(client))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert [q["question"] for q in snap["questions"]] == [asked(snap)["question"]]
+    snap = until(client, cid, over)
+    assert snap["questions"] == []  # (no "Who checks?": the writer checks)
     assert [s["own_check"] for s in row(snap)["steps"]] == [False, True, False]
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 

@@ -17,7 +17,6 @@ from app.agent import (
     HOW_AWAY,
     HOW_FULL_AUTO,
     LEAD_ANSWERED,
-    LEAD_FOR_USER,
     SUB_ANSWERED,
     lead_pick,
 )
@@ -46,8 +45,6 @@ from tests.test_session_agent import (
 from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.turn_helpers import HeldClock
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SORT = ["by date", "by name"]
@@ -455,7 +452,9 @@ def test_at_full_auto_the_leads_own_question_still_waits_for_the_user(
     assert wait_run(client, cid, run_id)["questions"][0]["lead_why"] is None
 
 
-def test_a_recipes_ask_me_is_answered_and_its_take_in_waits(make_client, wait_run, project_dir):
+def test_a_recipes_ask_me_is_answered_and_nothing_is_armed_for_its_work(
+    make_client, wait_run, project_dir
+):
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_recipe_run_scenarios import made
     from tests.test_recipes_scenarios import graph
@@ -505,23 +504,13 @@ def test_a_recipes_ask_me_is_answered_and_its_take_in_waits(make_client, wait_ru
     def snap():
         return client.get(f"/api/conversations/{cid}").json()
 
-    ready = until(
-        lambda: next(
-            (
-                q
-                for q in snap()["questions"]
-                if q["status"] == "pending" and "Take the work into the project" in q["question"]
-            ),
-            None,
-        )
-    )
+    wait_run(client, cid, run_id)
     (card,) = [q for q in snap()["questions"] if q["lead_why"]]
     assert "Write the spec" in card["question"] and card["leave"]
     assert (card["answer"], card["lead_why"]) == ("Go on", "The spec covers paging and sorting.")
-    # Take in is the user's: nothing is armed for it, whatever the minutes
+    # (T2: no Take in card at the recipe's end - its work waits on its lead's card, and nothing is
+    # armed for it, whatever the minutes)
     assert lead_timers(clock, 600.0) == []
-    client.post(f"/api/questions/{ready['id']}/answer", json={"answer": "Take in"}, headers=OWN)
-    wait_run(client, cid, run_id)
 
 
 def after_a_turn(client, wait_run, project_dir):
@@ -1482,83 +1471,6 @@ def test_a_card_the_lead_answered_cannot_be_changed(make_client, wait_run, proje
 
 
 # --- what the Lead decided is said as the Lead's ------------------------------------------------
-
-
-@pytest.mark.usefixtures("orchestrator_runs_row")  # (T2 deletes it: R9 - Ask for changes)
-def test_the_leads_ask_for_changes_reaches_the_recipe_as_the_leads(
-    make_client, wait_run, project_dir
-):
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_recipe_run_scenarios import made
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
-
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Spec writer", "write the spec", "s1"),
-                says("Ask for changes", "The spec misses paging."),
-                spawn("Spec writer", "write the spec again", "s2"),
-                spawn("Coder", "build it", "c1"),
-                text("done"),
-            ],
-            "Spec writer": [text("the spec")],
-            "Spec writer 2": [text("the spec, with paging")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],  # (K-r144: work to take in)
-        }
-    )
-    clock = held(client)
-    recipe = made(
-        client,
-        "Spec first",
-        graph(
-            [
-                part("spec", "Write the spec", {"role": "Spec writer"}, ask_me=True),
-                part("build", "Build it", {"role": "Coder"}),
-            ],
-            [("start", "spec"), ("spec", "build"), ("build", "end")],
-        ),
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        when_away="lead",
-        away_minutes=10,
-        teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
-    )
-    fire(client, until(lambda: lead_timers(clock, 600.0))[0])
-
-    def pending():
-        return next(
-            (
-                q
-                for q in client.get(f"/api/conversations/{cid}").json()["questions"]
-                if q["status"] == "pending"
-            ),
-            None,
-        )
-
-    again = until(pending)  # (the step went again: its card is the user's this time)
-    assert "Write the spec" in again["question"]
-    client.post(f"/api/questions/{again['id']}/answer", json={"answer": "Go on"}, headers=OWN)
-    ready = until(lambda: (q := pending()) and "Take the work" in q["question"] and q)
-    client.post(f"/api/questions/{ready['id']}/answer", json={"answer": "Take in"}, headers=OWN)
-    wait_run(client, cid, run_id)
-    said = [str(m["content"]) for call in model.calls_of["Lead"] for m in call]
-    said_by_lead = (
-        f"{LEAD_FOR_USER.format(how=HOW_AWAY)} answered KOLONİ's card (Ask me: Write the spec)"
-    )
-    assert f"{said_by_lead}: Ask for changes" in said
-    assert not any("The user answered KOLONİ's card (Ask me" in one for one in said)
-    # (its reason is no "user's words" to the step's agents)
-    assert not any(
-        "The user's words at the card" in str(m["content"])
-        for call in model.calls_of["Spec writer 2"]
-        for m in call
-    )
 
 
 def test_a_sub_agent_the_lead_turned_down_is_said_to_be_its_no(make_client, wait_run, project_dir):

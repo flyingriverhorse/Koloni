@@ -4,7 +4,6 @@ import time
 
 from app.agent import native_mixin
 from app.llm import model_native
-from app.llm.model_client import ModelUnavailable
 from app.shell import command_runner
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
@@ -17,10 +16,11 @@ from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_native_agent import _roles_on, native_app, start  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_recipe_ends_scenarios import SCRIPTS, build_then_test
-from tests.test_recipe_run_scenarios import READY, answer, asked, manual, one_step, row
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_recipe_run_scenarios import manual, one_step
+from tests.test_spawn import begin, call, spawn, step, under
 from tests.test_take_in_scenarios import RUNS, own_test
+
+LEAD = "Web app lead"
 
 
 def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, project_dir):
@@ -207,46 +207,6 @@ def test_codexs_commands_keep_their_temporary_files_in_the_scratch(
     assert snap["tool_calls"] == []  # (KOLONİ's own making: nothing the CLI changed)
 
 
-# --- B-356: a team that failed is not offered for Take in first ------------------------------
-
-
-def test_ready_for_you_offers_ask_for_changes_first_where_a_team_failed(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    spawn("Web app lead", "the page", "l1").tool_calls[0],
-                    spawn("Docs lead", "the words", "l2").tool_calls[0],
-                ),
-                text("all done"),
-            ],
-            **SCRIPTS,
-            "Web app lead": [
-                spawn("Coder", "build a.py", "c"),
-                ModelUnavailable("model server returned 500: down"),
-            ],
-        }
-    )
-    teams = teams_of(client)
-    cid, run_id = manual(
-        client,
-        project_dir,
-        (teams["Web app"], build_then_test(client)),
-        (teams["Docs"], one_step(client, "Just write", "Docs writer")),
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert row(snap, 0)["status"] == "failed" and row(snap, 1)["status"] == "ready"
-    card = asked(snap)
-    assert card["options"] == ["Ask for changes", "Take in"]
-    assert "Web app failed: its work is not finished." in card["question"]
-    answer(client, card, "Ask for changes")
-    snap = wait_run(client, cid, run_id)
-    # (Ask for changes sends the ready teams back; the failed one stays failed.)
-    assert row(snap, 0)["status"] == "failed"
-
-
 def test_an_agent_of_a_stopped_team_is_not_reachable_by_a_note(
     make_client, wait_run, project_dir, gate
 ):
@@ -285,8 +245,6 @@ def test_an_agent_of_a_stopped_team_is_not_reachable_by_a_note(
     assert client.post(stop, headers=OWN).status_code == 200
     assert "Coder" not in [name for name, _kind in reached()]
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
 
 
@@ -320,21 +278,22 @@ def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
 # --- B-355: the project's check runs before Take in at every level -------------------------
 
 
-def test_a_recipes_take_in_at_auto_edit_runs_the_check_first_and_a_failing_one_is_a_card(
+def test_a_recipes_work_at_auto_edit_runs_the_check_first_and_a_failing_one_is_a_card(
     make_client, wait_run, project_dir
 ):
     # PLAN-E2E-07: "Take in" on Ready for you at Auto-edit took a red suite in, check "not_run".
+    # (T2: no Ready for you - the lead's work is its one card, checked before it goes in as any
+    # agent's where KOLONİ takes work in itself - take_in is off in this module.)
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "build a.py", "c"), text("all done")],
+            **under(LEAD, {"Lead": [spawn("Coder", "build a.py", "c"), text("all done")]}),
             # (0.1.7: Take in's check is the tests it wrote - here one that fails)
             "Coder": [step(write("a.py", "a\n")), own_test(body="assert False"), text("built")],
         }
     )
     teams = teams_of(client)
-    # (k-sira-016: After a change Nothing - KOLONİ's end checks, which run before Ready for you,
-    # would stop a red suite there; here Take in's own check is what is tried. Set before the
-    # turn starts: its end checks may come before a later change lands.)
+    # (k-sira-016: After a change Nothing - here the card's own check is what is tried. Set before
+    # the turn starts.)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()[
         "id"
     ]
@@ -350,8 +309,6 @@ def test_a_recipes_take_in_at_auto_edit_runs_the_check_first_and_a_failing_one_i
     # (0.1.7: the root part's test command, which Take in's check narrows to the Coder's test -
     # after `manual`, which sets one of its own)
     root_test(client, pid, RUNS)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
     snap = until(
         client,
         cid,

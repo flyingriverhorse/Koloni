@@ -45,11 +45,6 @@ from app.teams.roles import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# Till 0.1.14 the Orchestrator ran a recipe's row itself in a chat of one team (or its team's lead
-# off). The suite's older recipe tests still script that way: `tests/conftest` turns this on for
-# them. T1b (`k-tarif-test`) moves them to the lead and removes it, with the Orchestrator's arms.
-ORCHESTRATOR_RUNS_ROW = False
-
 LEADS_RUN = (
     "this chat's teams are run by their leads ({leads}): open only those the user's "
     f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
@@ -61,8 +56,13 @@ LEADS_RUN = (
 # What the Orchestrator is told of a chat of one team whose recipe its lead runs (`_door`).
 LEAD_RUNS_RECIPE = (
     "the {team} team works by its {recipe} recipe: open {lead} with the user's message and your "
-    "brief; it runs the recipe's steps and reports at its end - do not open the steps' roles "
-    "yourself; a message the team is not for, answer yourself"
+    "brief; it runs the recipe's steps in its own branch and reports at its end - do not open the "
+    "steps' roles yourself; a message the team is not for, answer yourself"
+)
+# What the Orchestrator hears with a lead's report whose recipe ended at the user's drawn "Ask me,
+# then in" end (`_ask_first_end`): their words, no lock - take_in is the Orchestrator's (T2).
+ASK_FIRST_END = (
+    "The user's recipe {recipe} ends with 'Ask me, then in': ask them before you take its work in."
 )
 # ... and opening a step's role itself all the same (`_to_its_lead`).
 STEP_TO_LEAD = (
@@ -81,6 +81,19 @@ class ChatRowsMixin:
     and its state saved."""
 
     # --- a chat team's recipe -------------------------------------------------------------
+    def _ask_first_end(self: "AgentRunner", lead: Ctx) -> str:
+        """`ASK_FIRST_END` for a team lead whose row is at an end drawn "Ask me, then in" (`then`
+        "in"); "" for any other."""
+        with self._factory() as session:
+            for row, _team, _lead in self._rows(session, lead.cid):
+                state = self._live_state(row, lead.run_id)
+                if state is None or lead.agent_id not in state["agents"]:
+                    continue
+                ends = {end.id: end.then for end in recipe_run.graph_of(state).ends}
+                if state["status"] == recipe_run.DONE and ends.get(state["at"]) == "in":
+                    return "\n\n" + ASK_FIRST_END.format(recipe=state["recipe"])
+        return ""
+
     def _recipe_of(
         self: "AgentRunner", session, row: ConversationTeam, team: Team
     ) -> tuple[str, RecipeGraph] | None:
@@ -218,8 +231,7 @@ class ChatRowsMixin:
         for row in conversation.teams:
             team = session.get_one(Team, row.team_id)
             led = (several and team.lead_on) or (
-                not (ORCHESTRATOR_RUNS_ROW or row.no_recipe)
-                and bool(row.recipe_id or team.default_recipe_id)
+                not row.no_recipe and bool(row.recipe_id or team.default_recipe_id)
             )
             found.append((row, team, session.get(Role, team.lead_role_id or "") if led else None))
         return found
@@ -228,14 +240,15 @@ class ChatRowsMixin:
         """`chat_teams`, narrowed where this agent runs a recipe: to its step's roles (a row
         not started in this turn, to its first step's); for the Orchestrator, to the teams' leads
         where a lead runs a row - beside another team (`LEADS_RUN`), or running its one team's
-        recipe (`LEAD_RUNS_RECIPE`). A row with no recipe adds its team's roles; one ended adds
-        none."""
+        recipe (`LEAD_RUNS_RECIPE`) - till every lead's recipe has ended in this turn (done, stopped
+        or failed; its work on its lead's card): then the chat's door, as with no recipe. A row
+        with no recipe adds its team's roles; one ended adds none."""
         door = chat_teams(session, session.get_one(Conversation, ctx.cid))
         rows = self._rows(session, ctx.cid)
         leads = [lead.name for _r, _t, lead in rows if lead] if ctx.depth == 0 else []
-        one = self._live_state(rows[0][0], ctx.run_id) if len(rows) == 1 and leads else None
-        if one and one["status"] in (recipe_run.IN, recipe_run.DONE):
-            leads = []  # (its recipe has ended in this turn: a follow-up opens as with no recipe)
+        states = [self._live_state(row, ctx.run_id) for row, _t, lead in rows if lead]
+        if leads and all(one and one["status"] != recipe_run.RUNNING for one in states):
+            leads = []  # (a follow-up - a finding left, a Reviewer of its card - opens freely)
         allowed, said = {lead.casefold() for lead in leads}, []
         narrowed = bool(leads)
         for row, team in self._runs(session, ctx):
@@ -259,10 +272,7 @@ class ChatRowsMixin:
             narrowed = True
             allowed |= recipe_run.allowed(state)
             said.append(self._where(team.name, state, _cli(ctx)))
-        if len(rows) == 1 and one and one["status"] != recipe_run.RUNNING:
-            # Stopped, failed, at Ready for you: said as where the recipe is, its lead not again.
-            allowed, said = recipe_run.allowed(one), [self._where(rows[0][1].name, one)]
-        elif len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
+        if len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
             found = self._recipe_of(session, rows[0][0], rows[0][1])
             said.append(
                 LEAD_RUNS_RECIPE.format(

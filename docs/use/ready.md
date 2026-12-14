@@ -124,31 +124,19 @@ What waits:
 
 A Project notes offer waits only in its own chat unless that chat has something else waiting.
 
-## The "Teams' work is ready" card
+## A team's work: its lead's branch card
 
-When a team's recipe has finished, its work waits in a working copy. The **Teams' work is ready** card
-asks once whether to take it into the project. In the chat it is one line, such as "Teams' work is ready ·
-Web app 3 files". It can also say that a team failed or stopped.
+Since 0.2.0 a recipe's work is its team lead's git branch, waiting on **one** card - the lead's - like
+any agent's branch: its files, its own tests (passed, failed or none) and **Merge** / **Discard**. The
+Orchestrator usually takes it in with `take_in` and says so; the card stays yours to merge or discard
+until then. Two teams, two cards. There is no **Teams' work is ready** card any more, no **Fix the
+findings** and no **Ask for changes**: to have the work changed, say so in the chat - the Orchestrator
+sends it back to the lead, which goes on on the same branch. See
+[How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends).
 
-| Button | What it does |
-|---|---|
-| **Take in** | Brings the work into your project. |
-| **Fix the findings** | Takes the work in, then has a Coder fix what the reviewers found. Shown only when findings were left and the team has a Coder. |
-| **Ask for changes** | Opens "What to change (optional)…". The work goes back to its loop, with your words added to the next agent's task. |
-
-The card does not ask:
-
-- at **Full auto**, when nothing failed or went unchecked: the work is taken in by itself;
-- when the work changed nothing;
-- at any level - Auto-edit and Ask too - when KOLONİ's checks left it failing or a Reviewer still
-  holds it after the fix rounds: the work stays in its copy, and the turn's **Checked** section
-  says "Not taken in" with **Take in anyway** (no look first) and **Fix it** (its turn checks and
-  looks at the whole kept work again) ([docs](checked.md#after-the-rounds)). Held because fewer
-  tests ran than at the last green run, **Take in anyway** also keeps the new count, and says so
-  beforehand ("… and keeps 47 as the count of tests") - no answer of an agent's does
-  ([The last green state](checked.md#the-last-green-state)).
-
-On the canvas the same card is a box titled **Ready for you**. **Open the list →** opens the panel.
+A chat from before 0.2.0 may still show a **Teams' work is ready** card it asked then, answered or
+not: it only tells now. Work a turn kept for it waits as a kept copy, on its own card (**Take in** /
+**Discard**); KOLONİ deletes nothing of it by itself.
 
 ## The kinds of card
 
@@ -188,8 +176,8 @@ These have a grey edge. Nothing waits on them.
 ## When a turn ends, stops, or KOLONİ restarts
 
 - When a turn ends or you stop it, its open questions are cancelled, and commands, changes and web
-  requests you did not decide are rejected. A recipe's working copy is kept, and waits under **Ready to
-  take in**. So does a candidate's own copy that no pick brought on (one that failed, or each one after
+  requests you did not decide are rejected. A recipe's work stays on its lead's branch, on its card.
+  A candidate's own copy that no pick brought on (one that failed, or each one after
   **Stop** on the pick card): a later turn never takes one of them in for you, not even at Full auto
   ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).

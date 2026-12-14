@@ -29,7 +29,6 @@ from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_k_paralel import results
 from tests.test_native_agent import FAKE as FAKE_CODEX
 from tests.test_native_agent import _runs_of
@@ -37,7 +36,6 @@ from tests.test_native_agent import native_app as native_app  # noqa: F401  (a f
 from tests.test_native_agent import start as native_start
 from tests.test_native_agent import wait_run as wait_run  # noqa: F401  (a fixture)
 from tests.test_parallel import now_snap, until
-from tests.test_recipe_run_scenarios import made, own_test
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_session_agent import FAKE as FAKE_SESSION
@@ -882,84 +880,10 @@ def test_a_restart_closes_a_question_left_open_and_its_chat_says_so(tmp_path, st
     assert lines(snap) == [said.format(what=json.dumps(ASKED["question"]))]
 
 
-ROUNDS = graph(
+S = graph(
     [part("one", "Round one", {"role": "Coder"}), part("two", "Round two", {"role": "Coder"})],
     [("start", "one"), ("one", "two"), ("two", "end")],
 )
-ROUND = {"role": "Coder", "task": "improve it"}
-
-
-@pytest.mark.parametrize(
-    ("word", "later", "opened"),
-    [
-        ("median", [{"call": "spawn_agent", "args": ROUND}, {"say": "Round two is open."}], 2),
-        ("stop here", [{"say": "Stopping here, as you asked."}], 1),
-    ],
-)
-def test_a_cli_orchestrator_asking_between_a_recipes_rounds_holds_them_till_the_answer(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-    word,
-    later,
-    opened,
-):
-    # As live: round one done, the Orchestrator asks how to go on and ends its turn.
-    runs = tmp_path / "runs.log"
-    client, provider, _default = session_app(
-        [
-            {"call": "spawn_agent", "args": ROUND},
-            {"send": "ask_user", "args": ASKED},
-            {"say": LEFT_OPEN},
-        ],
-        default_steps={"Coder": [text("round one done")], "Coder 2": [text("round two done")]},
-        later_script=later,
-        later_when="after your CLI had let go of it",
-        runs=str(runs),
-    )
-    local = client.get("/api/providers").json()[0]
-    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
-    own_test(client, project_dir)
-    recipe = made(client, "Rounds", ROUNDS)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
-        provider_id=provider["id"],
-        lead_hands_code=False,
-    )
-    runner = client.app.state.runner
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            s["questions"]
-            and [a["status"] for a in s["agents"] if a["role_name"] == "Coder"] == ["completed"]
-            and runs.read_text().split() == ["script"]
-            and runner._out.get(s["agents"][0]["id"])
-        ),
-        timeout=30,
-    )
-    # Round one is back and the question waits: no round two, no nudge, no new CLI turn.
-    assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]
-    assert runs.read_text().split() == ["script"]
-    assert snap["questions"][0]["status"] == "pending"
-    answer(client, snap["questions"][0], word)
-    snap = until(client, cid, lambda s: "later" in runs.read_text().split(), timeout=30)
-    if opened == 2:  # (its next round opens once the user answered)
-        until(
-            client, cid, lambda s: len([a for a in s["agents"] if a["role_name"] == "Coder"]) == 2
-        )
-        client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
-    snap = wait_run(client, cid, run_id)
-    assert len([a for a in snap["agents"] if a["role_name"] == "Coder"]) == opened
-    if opened == 1:  # (after the answer, the end check still tells it the next step once)
-        assert runs.read_text().split() == ["script", "later", "later"]
-    assert snap["questions"][0]["status"] == "answered"
 
 
 def _spawn_in_background(task: str, id_: str) -> StepResult:
@@ -1116,3 +1040,6 @@ def test_a_read_its_cli_lets_go_of_while_the_judge_looks_is_closed_and_the_judge
     )
     assert call["outside_folder"] is None and lines(snap) == [] and not asks_open._LATER
     assert runs.read_text().split() == ["script"]
+
+
+ROUND = {"role": "Coder", "task": "improve it"}

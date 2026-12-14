@@ -11,18 +11,12 @@ from app.agent import stronger_mixin as s11
 
 def _held_at(make_client, monkeypatch, held):
     """A runner whose turn "r" works in a copy of its own (resumed in "lead"), holding `held`;
-    what it would ask Ready for you for, kept."""
+    nothing asked after it any more (T2), kept as []."""
     client, _model = make_client([])
     runner = client.app.state.runner
     runner._proofs["r"], runner._resumed["r"], runner._copies["lead"] = held, "lead", object()
-    readied = []
+    readied = []  # (T2: no Ready for you is asked after a hold lets go: only marked)
     monkeypatch.setattr(type(runner), "_mark_ready", lambda self, ctx, h: readied.append("mark"))
-
-    async def ready(self, ctx):
-        readied.append("ready")
-        return ""
-
-    monkeypatch.setattr(type(runner), "_ready_at_end", ready)
     return runner, readied
 
 
@@ -58,7 +52,7 @@ def test_a_looks_merge_keeps_out_work_a_kind_or_fewer_tests_still_fail(make_clie
     runner, readied = _held_at(make_client, monkeypatch, held)
     runner._held_back["r"] = s11.ON_HOLD
     asyncio.run(runner._hold_at_end(_lead(), "completed"))
-    assert ("r" not in runner._held_back, readied) == (True, ["mark", "ready"])
+    assert ("r" not in runner._held_back, readied) == (True, ["mark"])
 
 
 def test_with_no_fix_rounds_a_hold_says_none_were_spent():
@@ -103,7 +97,7 @@ def test_a_later_pass_that_runs_every_test_to_a_pass_lets_a_tests_hold_go(make_c
         runner, readied = _held_at(make_client, monkeypatch, held)
         runner._held_back["r"] = was
         _gate_end(runner, held)
-        assert ("r" not in runner._held_back, readied) == (True, ["mark", "ready"]), was
+        assert ("r" not in runner._held_back, readied) == (True, ["mark"]), was
 
 
 def _no_pass_rows():

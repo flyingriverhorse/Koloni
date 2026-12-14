@@ -367,7 +367,7 @@ class CandidatesMixin:
                 else " This round's copies are gone."
             )
         copy = self._copies.get(winner)
-        into = self._copies.get(self._recipe_copy[ctx.run_id])
+        into = self._copies.get(self._lead_copy_of(winner, ctx.run_id))
         mine, was = self._seeded.pop(winner, ({}, {}))
         if copy is None or into is None:  # (none: it never started - `_candidate_copy`)
             return ""
@@ -396,14 +396,30 @@ class CandidatesMixin:
         note()
         return NOT_BROUGHT.format(name=name[winner], files=_few(left)) if left else ""
 
+    def _lead_copy_of(self: "AgentRunner", candidate: str, run_id: str) -> str:
+        """The copy a candidate's step brings its winner into: its opener's line's - its team
+        lead's worktree, one a lead (two teams' steps of one turn each their own) - else the
+        turn's holdout `_recipe_copy`."""
+        one = self._ctxs.get(candidate)
+        opener = self._ctxs.get(one.parent_id or "") if one is not None else None
+        owner = self._copy_owner(opener) if opener is not None else None
+        return owner or self._recipe_copy.get(run_id, "")
+
     async def _candidate_copy(self: "AgentRunner", child: Ctx) -> str | None:
-        """A candidate's own copy, made before it starts and seeded from the recipe's
-        (`copies.seed`). Why it cannot start, where it cannot have one: a candidate never works
-        in the project, nor in a copy without the steps before."""
+        """A candidate's own copy, made before it starts and seeded from the recipe's place: its
+        team lead's worktree (made now where it is not yet), which the pick brings the winner into
+        (`copies.seed`, `copies.bring`). Why it cannot start, where it cannot have one: a candidate
+        never works in the project, nor in a copy without the steps before."""
         if child.agent_id not in self._candidates or child.agent_id in self._copies:
             return None  # (made already: it goes on, as moved to another model)
+        opener = self._ctxs.get(child.parent_id or "")
+        # (None where the Orchestrator runs the row itself - the suite's old way, T1b's: refused.)
+        owner = self._copy_owner(opener) if opener is not None else None
+        if owner and owner in self._ctxs:
+            self._recipe_copy[child.run_id] = owner
+            await self._working_copy(self._ctxs[owner], owner)
         copy = await self._working_copy(child, child.agent_id)
-        source = self._copies.get(self._recipe_copy.get(child.run_id, ""))
+        source = self._copies.get(owner or self._recipe_copy.get(child.run_id, ""))
         failed = (
             None
             if copy is None or source is None

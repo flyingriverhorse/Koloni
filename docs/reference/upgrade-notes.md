@@ -33,6 +33,7 @@ top to bottom before you upgrade from 0.1.13.
 - **To-do starts nothing by itself**: Do in chat, its queue and a story's own branch are gone; the list stays.
 - **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
 - **A chat you write to runs no end check by itself** and takes no agent's work in by itself, at any level.
+- **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
@@ -60,8 +61,8 @@ work as KOLONİ closes, leaves its work committed there, on that card. Such a ca
 one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
-a worktree - the agent works in the project itself and the Orchestrator waits for it. A recipe's, a
-candidate's and a part's agents still get a copy of their kind
+a worktree - the agent works in the project itself and the Orchestrator waits for it. A recipe's agents
+write in their team lead's worktree; a candidate's and a part's agents still get a copy of their kind
 ([Working copies](../use/workspace.md#working-copies)).
 
 **A folder you open is made a git repository.** Opening a folder that is in no git repository now runs
@@ -88,8 +89,8 @@ what failed and what was not run. `run_checks` only measures - its green means t
 style checks passed - and opens no Reviewer: the Orchestrator opens one for a big or security-touching
 change, and you can ask for a review in words. Where no check ran after a change, **Checked** says "Not
 checked: no check ran after this answer's change (run_checks was not called)": say "run the tests".
-**Fix rounds** in Settings is for a recipe's turn, which keeps KOLONİ's end check and its Reviewer
-([What KOLONİ checked](../use/checked.md)).
+**Fix rounds** in Settings is for a turn that still runs KOLONİ's end check - a message not sent from
+the app's page; a recipe's turn runs none since 0.2.0 ([What KOLONİ checked](../use/checked.md)).
 
 **Plan first's work goes the same way.** The work of a plan you approve, and the turn **Change and redo**
 starts, run as a message you write does: agents on branches of their own, in the background where they
@@ -100,6 +101,25 @@ even approved: a push or a pull request only the plan asks for waits on its card
 **A recipe runs under its team's lead.** In a chat of one team, the Orchestrator opens the team's
 coordinator with your message, and the coordinator opens the recipe's steps: the steps sit under it on
 the canvas, and each recipe run costs one agent more ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+
+**A recipe's work is its lead's branch; "Ready for you" no longer asks for recipes.** A recipe's team
+now works on its lead's git branch, and at its end the work waits on that lead's card, like any agent's
+branch: the Orchestrator takes it in with `take_in`, or you merge it. Most ready recipes end **Ask me,
+then in**: for those the Orchestrator is told, in words, to ask you before it takes the work in, at every
+level (no lock: its card waits); a recipe ending **Tell me what was found** has no such line. The
+**Teams' work is ready** card, its **Fix the findings** and **Ask for changes**, the "earlier turn's
+work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
+([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+
+- A recipe left waiting at **Ready for you** in 0.1.14 still shows, answered or not, but its card only
+  tells: its row reads "ready" and offers nothing. Its work stays where that turn kept it - a kept copy
+  on its own card, under **Ready to take in**, with **Take in** and **Discard** - and nothing of it is
+  deleted by itself.
+- A recipe's **Checks** step (its graph's `checks`, in KOLONİ and in a folder's `.koloni/recipes/*.json`)
+  is kept as saved and read by nothing: a recipe set to check less or more than Settings runs no end
+  check of its own now. Each step's agents run their tests; the Orchestrator runs `run_checks` once it
+  takes the work in.
+- `on_branch` is no longer refused in a recipe's turn: on the lead, it names the lead's branch.
 
 **Take work back with git.** A message has no **↺** any more, and neither its **⋯** nor the canvas's
 **Recent** list has **Restore to before**. Say "take that back" in the chat: the Orchestrator reverts the

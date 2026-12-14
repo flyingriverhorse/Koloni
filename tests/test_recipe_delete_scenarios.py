@@ -6,15 +6,11 @@ copy of the recipe's steps. Deleting, bringing back and the catalogue are in
 
 import json
 
-import pytest
-
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, pick, recipe
 from tests.test_recipe_run_choices import EVERY_REVIEW, review_only, reviewers
 from tests.test_recipe_run_scenarios import LEAD, row
 from tests.test_spawn import begin, opens, spawn
-
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 
 
 def test_a_deleted_ready_recipe_is_not_offered_to_the_orchestrator(

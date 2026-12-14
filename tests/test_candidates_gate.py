@@ -13,6 +13,7 @@ from app.agent import candidates_pick
 from app.db.models import Merge
 from app.teams import candidates, recipe_run
 from app.teams.candidates import TIMED_OUT, Candidate, beats, evidence_of, fewest, gate, order, pick
+from tests.conftest import over
 from tests.test_candidates_evidence import BAD as FAILS
 from tests.test_candidates_evidence import (
     GOOD,
@@ -36,7 +37,16 @@ from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import TWO, leftover_copies, scripts
 from tests.test_recipe_evolve_scenarios import started as plain_started
 from tests.test_recipe_run_scenarios import answer, asked, row
-from tests.test_spawn import step
+from tests.test_spawn import led_by, spawn, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 NO_PICK = "KOLONİ has no pick: neither a score nor the tests tell them apart"
 NO_EVIDENCE = ("its change is the smaller", "it was opened first")
@@ -336,8 +346,7 @@ def test_row_1_ask_and_auto_edit_a_card_with_the_pick_first_and_only_those_that_
     assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in card["question"]
     assert card["options"] == ["Coder 2", "Coder", "Stop"]
     answer(client, card, "Coder")  # (the user's word: a flagged one, picked by the user)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 30)
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over, 30)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x\n" + ORDERS
     assert picked_rows(snap) == []  # (the card said it)
@@ -349,7 +358,7 @@ def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_c
     client, _model = make_client(with_tests(GOOD + "# longer\n", GOOD))
     cid, run_id = started(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     said = results(snap)
     assert "KOLONİ's pick: Coder, because it has the highest score." in said, said
@@ -469,7 +478,7 @@ def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
         wait_run(client, cid, run_id, timeout=60)
         return
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     found = evidence(client, cid)
     assert [found[name]["flags"] for name in ("Coder", "Coder 2")] == [[], []], found
@@ -644,7 +653,7 @@ def test_row_5_full_auto_only_flagged_is_the_orchestrators_card_bound_to_its_opt
     assert asked(snap)["id"] == card["id"], asked(snap)  # (still waiting, for the user)
     answer(client, asked(snap), "Coder 2")
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "ab\n" + ORDERS
     assert picked_rows(snap) == []  # (a card: it says it)
 
@@ -699,7 +708,7 @@ def test_row_6_evolve_none_pass_goes_to_the_next_round_with_no_card(
     )
     cid, run_id = plain_started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     said = results(snap)
     assert (
         "None of the round passed KOLONİ's gate (Coder is out: it changed nothing; Coder 2 is out: "
@@ -722,7 +731,7 @@ def test_evolve_round_two_none_pass_and_the_work_kept_goes_on(make_client, wait_
     )
     cid, run_id = plain_started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 40
     assert leftover_copies(client) == []
 
@@ -760,8 +769,8 @@ def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
 def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     from types import SimpleNamespace
 
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_evolve_scenarios import ONE
+    from tests.test_recipe_run_scenarios import run_of
 
     client, _model = make_client({})
     runner = client.app.state.runner
@@ -886,7 +895,9 @@ def test_a_turkish_role_two_equal_candidates_the_turn_completes_with_its_card(
     # (review, run 6: two names held back as one string, equal in all else - StopIteration)
     client, _model = make_client(
         {
-            "Lead": [opens("Çevirmen"), text("done"), *FILL],
+            # (the Orchestrator opens the lead; at Full auto the card is first its to answer)
+            "Lead": [spawn(LEAD_OF_WEB, "the user's message", "l1"), *FILL],
+            LEAD_OF_WEB: [opens("Çevirmen"), text("done"), *FILL],
             "Çevirmen": [step(write("a.py", "x\n")), text("built"), *FILL],
             "Çevirmen 2": [step(write("a.py", "x\n", id="w2")), text("built"), *FILL],
         }
@@ -897,7 +908,8 @@ def test_a_turkish_role_two_equal_candidates_the_turn_completes_with_its_card(
     assert "KOLONİ has no pick: neither a score nor the tests tell them apart" in card["question"]
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert next(r for r in snap["runs"] if r["id"] == run_id)["status"] == "completed"
+    ran = next(r for r in snap["runs"] if r["id"] == run_id)
+    assert ran["status"] == "completed", ran
 
 
 def test_a_forging_name_is_a_stand_in_on_the_card_the_row_and_the_round_note(
@@ -1130,4 +1142,6 @@ def test_a_recipe_copy_changed_under_the_round_is_never_a_silent_pick(
     assert not (project_dir / "smuggled.py").exists()
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert picked_rows(snap) == [] and not (project_dir / "smuggled.py").exists()
+    # (no silent pick; what the lead's copy holds waits on its card - T2 - or, here, where take_in
+    # is off, goes in as any agent's work of 0.1.13)
+    assert picked_rows(snap) == []

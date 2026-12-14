@@ -5,7 +5,6 @@ candidates may be in a branch, one a group."""
 
 from types import SimpleNamespace
 
-import pytest
 from sqlalchemy import select
 
 from app.db.models import ConversationTeam
@@ -13,18 +12,17 @@ from app.judge import injection
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import problems
-from tests.conftest import Gate
+from tests.conftest import Gate, over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_evolve_scenarios import started
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, made, manual, row
+from tests.test_recipe_run_scenarios import READY, asked, by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
 
-pytestmark = pytest.mark.usefixtures("lead_runs_row")
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 # Build → Test it ∥ Write docs → Review, in one group.
@@ -322,10 +320,9 @@ def test_two_branches_of_two_steps_each_both_finish_then_the_group_goes_on(
     assert strip_of(snap)[1][0] == ("Write docs", "done")
     gate.release()
 
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     # (Done, none stopped: the strip says "Checks ✓" alone.)
     assert (row(snap)["steps"][0]["state"], row(snap)["steps"][0]["branches"]) == ("done", None)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "docs.md").exists()
     calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
@@ -398,7 +395,7 @@ def test_first_a_long_branch_whose_next_step_koloni_opens_can_be_done_first(
 ):
     client, cid, run_id, _snap = long_and_short(make_client, project_dir, gate, "first")
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert strip_of(snap) == [
         [("Build it", "done"), ("Test it", "done")],
         [("Write docs", "stopped")],
@@ -407,7 +404,6 @@ def test_first_a_long_branch_whose_next_step_koloni_opens_can_be_done_first(
     assert (
         docs["status"] == "failed" and "another branch of its group was done first" in docs["error"]
     )
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists()
     # (Its one step was held, then stopped: what it wrote stays in the work.)
@@ -421,9 +417,8 @@ def test_all_the_long_branch_goes_on_by_itself_and_the_group_waits_for_the_short
     assert strip_of(snap) == [[("Build it", "done"), ("Test it", "done")], [("Write docs", "now")]]
     assert row(snap)["status"] == "running" and asked(snap) is None
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert row(snap)["steps"][0]["state"] == "done"
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "docs.md").exists()
 
@@ -451,9 +446,11 @@ def test_a_next_step_koloni_decided_is_not_opened_once_its_group_went_on(
         }
     )
     runner = client.app.state.runner
-    ready, raced = runner._recipe_copy_ready, []
+    # (The last await before the opening: `_recipe_task` - T2's `_recipe_copy_ready`, the seam
+    # before, went with the recipe's copy.)
+    ready, raced = runner._recipe_task, []
 
-    async def racing(ctx):
+    async def racing(ctx, *more):
         # Between KOLONİ's decision to open Test it and its opening: Write docs is done first, and
         # the recipe goes on to Check - a place of the Tester's too, not this one's.
         if runner._chained and not raced:
@@ -465,9 +462,9 @@ def test_a_next_step_koloni_decided_is_not_opened_once_its_group_went_on(
 
             raced.append(True)
             runner._change_rows(ctx.cid, ctx.run_id, how)
-        await ready(ctx)
+        return await ready(ctx, *more)
 
-    runner._recipe_copy_ready = racing
+    runner._recipe_task = racing
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], made(client, "R", drawn))
     )
@@ -516,10 +513,9 @@ def test_first_a_failing_branch_is_out_while_another_can_still_be_done_first(
     # Its If it fails is "stop": not while the other branch may still be done first.
     assert row(snap)["status"] == "running" and asked(snap) is None
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     assert strip_of(snap) == [[("Quick", "stopped")], [("Slow", "done")]]
     assert [q["question"] for q in snap["questions"] if READY not in q["question"]] == []
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "docs.md").exists()
 
@@ -566,9 +562,9 @@ def test_first_one_branch_done_stops_the_other_and_the_recipe_goes_on(
     )
     slow.release()
 
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     state = row(snap)
-    assert state["status"] == "ready" and state["steps"][0]["state"] == "done"
+    assert state["status"] == "done" and state["steps"][0]["state"] == "done"
     assert strip_of(snap) == [[("Quick", "done")], [("Slow", "stopped"), ("Review", "stopped")]]
     docs = next(a for a in snap["agents"] if a["role_name"] == "Docs writer")
     assert (
@@ -580,7 +576,6 @@ def test_first_one_branch_done_stops_the_other_and_the_recipe_goes_on(
     # No failure card for the stopped one, nor findings from its branch's review.
     assert [q["question"] for q in snap["questions"] if READY not in q["question"]] == []
     assert not (project_dir / "more.md").exists()
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists()
     # What the stopped branch had written already stays in the work, taken in with it.
@@ -630,11 +625,6 @@ def test_a_branch_stopped_on_purpose_is_no_failure_and_is_not_opened_again(
         ),
     )
     slow.release()
-    answer(
-        client,
-        asked(until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])),
-        "Take in",
-    )
     snap = wait_run(client, cid, run_id)
     stopped = by_call(snap)[2][1]  # (after the Orchestrator's opening of the lead)
     assert stopped.startswith(
@@ -689,7 +679,7 @@ def test_a_candidates_step_in_a_branch_picks_and_the_other_branchs_file_survives
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
     assert "Coder 2 did Try it before you" in tester["task"]
     assert "REPORT OF THE WINNER" in tester["task"] and "LOSER" not in tester["task"]

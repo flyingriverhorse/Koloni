@@ -3,7 +3,7 @@ do the whole task their own way, each in a copy of its own seeded from the recip
 finishes is scored by the project's measure command in its copy (the last line of its output, a
 number 0-100). At Full auto KOLONİ picks the best; at Ask / Auto-edit a card shows the scores and
 the user picks; with no score at all there is a card at every level. The losers' copies go, the
-winner's is the recipe's from then on - its Take in takes the winner's work."""
+winner's work is brought into its team lead's worktree - the recipe's work, on the lead's card (T2)."""
 
 import json
 
@@ -17,7 +17,7 @@ from app.shapes.schemas import RecipeGraph, RecipeStep
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from app.workspace import copies
-from tests.conftest import Gate
+from tests.conftest import Gate, over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -25,7 +25,16 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import answer, asked, made, recipe_named, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, step
+from tests.test_spawn import begin, call, led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 MEASURE = "python measure.py"
@@ -184,7 +193,7 @@ def test_at_full_auto_koloni_picks_the_best_and_its_work_goes_in(
     cid, run_id = started(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
     state = row(snap)
-    assert state["status"] == "in", state
+    assert state["status"] == "done", state
     # B-384 (R188): told with its copy to run the measure word for word (`-B` was a card)
     assert (
         "run the project's measure command exactly as written, adding no flags: "
@@ -228,18 +237,18 @@ def test_the_winners_copy_holds_the_steps_before_and_the_steps_after_work_in_it(
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
     held.wait_partial()
-    # Picked: the recipe's copy is the one it always was - the winner's work brought into it -
+    # Picked: the lead's copy is the one it always was - the winner's work brought into it -
     # and no candidate holds a file any more (review 2, 6).
     runner = client.app.state.runner
     snap = until(client, cid, lambda s: any(a["name"] == "Tester" for a in s["agents"]))
     ids = {a["name"]: a["id"] for a in snap["agents"]}
-    lead_copy = next(a["copy"] for a in snap["agents"] if a["name"] == "Lead")
+    lead_copy = next(a["copy"] for a in snap["agents"] if a["name"] == LEAD_OF_WEB)
     assert runner.claims.held_by(ids["Coder"]) == runner.claims.held_by(ids["Coder 2"]) == []
-    assert ids["Lead"] in runner._copies and ids["Coder 2"] not in runner._copies
+    assert ids[LEAD_OF_WEB] in runner._copies and ids["Coder 2"] not in runner._copies
     held.release()
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert next(a["copy"] for a in snap["agents"] if a["name"] == "Lead") == lead_copy
-    assert row(snap)["status"] == "in", row(snap)
+    assert next(a["copy"] for a in snap["agents"] if a["name"] == LEAD_OF_WEB) == lead_copy
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "spec.md").read_text(encoding="utf-8") == "the spec\n"
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "a longer one\n"
     # The Tester after the pick worked in the winner's copy.
@@ -279,7 +288,7 @@ def test_the_ready_evolve_recipe_runs_to_its_end_once_one_reaches_its_target(
     cid, run_id = started(client, project_dir, "full_auto", ready="Evolve")
     snap = wait_run(client, cid, run_id, timeout=90)
     state = row(snap)
-    assert (state["status"], state["recipe"]) == ("in", "Evolve"), state
+    assert (state["status"], state["recipe"]) == ("done", "Evolve"), state
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 85
     # 85 reached its target of 80: no round again, and nothing missed.
     first = state["steps"][0]
@@ -322,7 +331,7 @@ def test_the_ready_evolve_recipe_with_no_measure_command_runs_one_round_and_says
     card = asked(snap)
     assert recipe_run.ONE_ROUND in card["question"], card["question"]
     answer(client, card, "Coder 2")
-    # (its end: Take in waits for the user at Auto-edit - no round again before it)
+    # (its end: no round again)
     snap = until(client, cid, lambda s: row(s)["status"] != "running", timeout=60)
     coders = [a for a in snap["agents"] if a["name"].startswith("Coder")]
     assert len(coders) == 3, [a["name"] for a in snap["agents"]]
@@ -388,14 +397,10 @@ def test_at_auto_edit_the_card_ranks_them_and_the_users_pick_goes_in(
     )
     assert card["options"] == ["Coder 2", "Coder", "Stop"]
     answer(client, card, "Coder")
-    snap = until(
-        client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], timeout=30
-    )
-    assert not (project_dir / "a.py").exists()  # (in the recipe's copy, till Take in)
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over, timeout=30)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"
-    assert row(snap)["status"] == "in"
+    assert row(snap)["status"] == "done"
     assert leftover_copies(client) == []
 
 
@@ -450,7 +455,7 @@ def test_a_lead_that_opens_one_of_three_candidates_has_koloni_open_the_other_two
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=three)
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "abc"
     assert len(measures(snap)) == 3
     first = next(
@@ -482,7 +487,7 @@ def test_koloni_s_candidates_do_not_wait_forever_on_one_that_broke_before_it_sta
     hand_files = runner._hand_files
 
     def breaks_once(*args):
-        if not handed:
+        if not handed and args[0].depth:  # (the lead's Coder, not the lead)
             handed.append(True)
             raise RuntimeError("broke before it started")
         return hand_files(*args)

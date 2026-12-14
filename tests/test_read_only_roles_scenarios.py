@@ -25,7 +25,7 @@ from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, made, manual
+from tests.test_recipe_run_scenarios import by_call, made, manual
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, role_id, spawn
@@ -152,26 +152,32 @@ def product_recipe(client, ends=None):
     )
 
 
-LEAD = [
-    spawn("Hive keeper", "plan the greeting work", "p0"),
-    spawn("Spec writer", "write docs/spec.md", "s0"),
-    text("done"),
-]
+def led(team, steps):
+    """One scripted model's steps (in their order) of a recipe's row its team's lead runs (T1):
+    the Orchestrator opens the lead, the lead takes `steps`, the Orchestrator answers."""
+    return [spawn(f"{team} lead", "the user's message", "l0"), *steps, text("its lead reports")]
+
+
+LEAD = led(
+    "Product",
+    [
+        spawn("Hive keeper", "plan the greeting work", "p0"),
+        spawn("Spec writer", "write docs/spec.md", "s0"),
+        text("done"),
+    ],
+)
 
 
 def taken_in(client, project_dir, wait_run):
-    """The Product team's recipe run to Ready for you, its spec still only in the recipe's copy;
-    then taken in. The spawn results."""
+    """The Product team's recipe run by its lead, its spec in the lead's copy, which goes in at its
+    end (take_in is off here: KOLONİ's own way in of 0.1.13). The lead's spawn results."""
     cid, run_id = manual(
         client, project_dir, (former(client, "Product")["Product"], product_recipe(client))
     )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=60)
-    assert not (project_dir / "docs").exists()  # KOLONİ's write_file wrote in the recipe's copy
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "docs" / "spec.md").read_bytes() == SPEC.encode()
     assert not (project_dir / "docs" / "own.md").exists()  # its own write never happened
-    return by_call(snap), snap
+    return by_call(snap)[1:], snap
 
 
 # --- only Codex ------------------------------------------------------------------------------
@@ -315,7 +321,7 @@ def a_tester_step(client, project_dir, wait_run, provider, providers):
     )
     cid, run_id = manual(client, project_dir, (teams_of(client)["Quality"], tested))
     snap = wait_run(client, cid, run_id, timeout=30)
-    ((status, said),) = by_call(snap)
+    ((status, said),) = by_call(snap)[1:]  # (its lead's: the Orchestrator's opened it)
     return status, said
 
 
@@ -323,7 +329,8 @@ def test_a_copilot_tester_is_a_recipes_step(clis, wait_run, project_dir):
     # (Since k-dal-copilot it is started in the recipe's copy, as Claude Code and Codex are -
     # measured with the real CLI on 13 Dec 2026.)
     client, providers = clis(
-        [spawn("Tester", "test it", "t0"), text("done")], copilot=[{"say": "Tested."}]
+        led("Quality", [spawn("Tester", "test it", "t0"), text("done")]),
+        copilot=[{"say": "Tested."}],
     )
     status, said = a_tester_step(client, project_dir, wait_run, "Copilot", providers)
     assert status == "succeeded", said
@@ -331,7 +338,7 @@ def test_a_copilot_tester_is_a_recipes_step(clis, wait_run, project_dir):
 
 def test_an_agy_tester_reading_is_still_no_recipes_step(clis, wait_run, project_dir):
     # The boundary is where it was: its commands could write in the project itself.
-    client, providers = clis([spawn("Tester", "test it", "t0"), text("done")])
+    client, providers = clis(led("Quality", [spawn("Tester", "test it", "t0"), text("done")]))
     status, said = a_tester_step(client, project_dir, wait_run, "agy", providers)
     assert status == "failed" and ONLY_IN_THE_PROJECT.format(provider="agy") in said
 
@@ -463,12 +470,14 @@ def coder_step(client, project_dir):
 def test_a_tier_passes_over_a_provider_a_step_cannot_run_on_for_the_next(
     clis, wait_run, project_dir
 ):
-    client, providers = clis([spawn("Coder", "fix it", "c0"), text("done")], fast=[text("fixed")])
+    client, providers = clis(
+        led("Web app", [spawn("Coder", "fix it", "c0"), text("done")]), fast=[text("fixed")]
+    )
     balanced(client, providers, "agy", "Fast")  # agy (reading) first in the tier's order
     cid, run_id = coder_step(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=30)
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
-    assert coder["provider_name"] == "Fast" and by_call(snap)[0][0] == "succeeded"
+    assert coder["provider_name"] == "Fast" and by_call(snap)[1][0] == "succeeded"
     assert coder["model_id"] == "quick" and coder["chosen_why"].startswith(
         "agy works with tools of its own in the project itself"
     )
@@ -478,7 +487,11 @@ def test_the_conversations_provider_a_step_cannot_run_on_gives_way_to_the_next(
     clis, wait_run, project_dir
 ):
     client, providers = clis(
-        {"Lead": [spawn("Coder", "fix it", "c0"), text("done")], "Coder": [text("fixed")]}
+        {
+            "Lead": [spawn("Web app lead", "the user's message", "l0"), text("its lead reports")],
+            "Web app lead": [spawn("Coder", "fix it", "c0"), text("done")],
+            "Coder": [text("fixed")],
+        }
     )
     assert (
         client.patch(
@@ -486,14 +499,13 @@ def test_the_conversations_provider_a_step_cannot_run_on_gives_way_to_the_next(
         ).status_code
         == 200
     )
-    # the Lead on a model of its own; the chat (so its sub-agents) on agy, reading
+    # the Lead and the team's lead on a model of their own; the chat (so its sub-agents) on agy,
+    # reading
     local = next(p for p in client.get("/api/providers").json() if p["name"] not in providers)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}", json={"provider_id": local["id"]}
-        ).status_code
-        == 200
-    )
+    for role in (role_id(client, "Lead"), teams_of(client)["Web app"]["lead"]["id"]):
+        assert (
+            client.patch(f"/api/roles/{role}", json={"provider_id": local["id"]}).status_code == 200
+        )
     cid, run_id = begin(
         client,
         project_dir,
@@ -520,7 +532,7 @@ def test_the_conversations_provider_a_step_cannot_run_on_gives_way_to_the_next(
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
     # the first provider for agents in the user's order that it can run on: the default one -
     # its model and why on the agent's card, not a silent move
-    assert coder["provider_name"] == local["name"] and by_call(snap)[0][0] == "succeeded"
+    assert coder["provider_name"] == local["name"] and by_call(snap)[1][0] == "succeeded"
     assert coder["model_id"] == "big" and not coder["chosen"]  # (what Local ran it on)
     assert coder["chosen_why"] == (
         "agy works with tools of its own in the project itself: the next provider"

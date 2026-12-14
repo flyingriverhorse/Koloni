@@ -10,6 +10,7 @@ from app.agent import candidates_judged, candidates_pick
 from app.teams import candidates, evolve, recipe_run
 from app.teams.candidates import beats
 from app.teams.candidates_judge import Judged
+from tests.conftest import over
 from tests.test_candidates_gate import picked_rows
 from tests.test_candidates_judge_asked import (  # noqa: F401 (the fixture)
     Judge,
@@ -21,7 +22,17 @@ from tests.test_candidates_judge_asked import (  # noqa: F401 (the fixture)
 from tests.test_evolve_judged import brought, coders, evolve_state, lead, read, scored, state_of
 from tests.test_parallel import until
 from tests.test_recipe_evolve_rounds import rounds
-from tests.test_recipe_run_scenarios import answer, asked
+from tests.test_recipe_run_scenarios import answer
+from tests.test_spawn import led_by
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po
 
@@ -128,10 +139,9 @@ def test_below_full_auto_a_round_none_of_whose_candidates_beats_the_work_kept_ha
     card = card_of(client, cid, 120)
     assert "Coder 2 (Local): 80 by the Judge" in card["question"], card
     answer(client, card, "Coder 2")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 120)
+    snap = until(client, cid, over, 120)
     assert len(judge.briefs) == 2 and len(blocks(judge.briefs[1])) == 3  # (the kept work rode)
     assert not any("Coder 4" in (q["question"] or "") for q in snap["questions"])  # (no card)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert brought(project_dir) == "y" * 10
     rows = [one for one in picked_rows(snap) if "did not beat the work kept" in one]

@@ -24,6 +24,16 @@ from tests.test_evolve_judged import (
 )
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_run_scenarios import row
+from tests.test_spawn import led_by
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 NOTHING = " The Judge found nothing missing in the work kept in two readings: no more rounds."
 
@@ -99,7 +109,7 @@ def test_full_auto_any_judge_s_two_empty_misses_end_the_evolve_after_its_round(
     client = make({**lead(1), **coders("x" * 10, "y" * 10)}, judge)
     cid, run_id = go(client, project_dir, drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert brought(project_dir) == "y" * 10 and len(judge.briefs) == 2  # (one round, not two)
     assert NOTHING.strip() in " ".join(
         t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"

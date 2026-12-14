@@ -19,8 +19,41 @@ from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, started
 from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, step
+from tests.test_spawn import begin, call, led_by, opens, step, under
 from tests.test_team import team  # noqa: F401  (a fixture)
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
+
+class _Led:
+    """`tests/test_team`'s `team`, its default model's "Lead" steps the team's lead's (T1, T2)."""
+
+    def __init__(self, made):
+        self._made = made
+
+    def __call__(self, default_steps, *args, **more):
+        if (
+            isinstance(default_steps, dict)
+            and "Lead" in default_steps
+            and LEAD_OF_WEB not in default_steps
+        ):
+            default_steps = under(LEAD_OF_WEB, default_steps)
+        return self._made(default_steps, *args, **more)
+
+    def __getattr__(self, name):
+        return getattr(self._made, name)
+
+
+@pytest.fixture
+def led_team(team):  # noqa: F811
+    return _Led(team)
+
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 WHY = "a second opinion from another model"
@@ -48,14 +81,14 @@ def coder(said, id="w1"):
     return [step(write("a.py", said, id=id)), text("built")]
 
 
-def ids(team, client):  # noqa: F811
+def ids(led_team, client):  # noqa: F811
     local = client.get("/api/providers").json()[0]["id"]
-    return local, team.providers["Fast"]["id"]
+    return local, led_team.providers["Fast"]["id"]
 
 
 def agents(snap):
-    """Each candidate's provider (the model it was built for is `team.asked`)."""
-    return {a["name"]: a["provider_name"] for a in snap["agents"][1:]}
+    """Each candidate's provider (the model it was built for is `led_team.asked`)."""
+    return {a["name"]: a["provider_name"] for a in snap["agents"] if a["depth"] == 2}
 
 
 # --- the step as drawn ---------------------------------------------------------------------------
@@ -77,10 +110,10 @@ def test_models_are_auto_unless_said_and_a_list_has_one_a_candidate_at_most():
             )
 
 
-def test_each_model_is_one_agents_may_use(team):  # noqa: F811
-    client, _default, _fast = team([])
-    local, fast = ids(team, client)
-    paid = team.providers["Paid Api"]["id"]  # (not ticked for agents)
+def test_each_model_is_one_agents_may_use(led_team):  # noqa: F811
+    client, _default, _fast = led_team([])
+    local, fast = ids(led_team, client)
+    paid = led_team.providers["Paid Api"]["id"]  # (not ticked for agents)
     picks = [{"provider_id": fast, "model_id": "deep"}, {"provider_id": local, "model_id": None}]
     with client.app.state.runner._factory() as session:
         assert (
@@ -108,7 +141,7 @@ def test_each_model_is_one_agents_may_use(team):  # noqa: F811
     assert said[1].startswith("Build it: candidate 2's model: Fast has no model named nope.")
     # B-388 (R183): nor one the spawn would refuse, working with tools of its own in the
     # project itself (`only_in_project`: here the Codex stub, never started in a copy).
-    codex = team.providers["Codex"]["id"]
+    codex = led_team.providers["Codex"]["id"]
     with client.app.state.runner._factory() as session:
         said = [
             one["msg"]
@@ -142,16 +175,16 @@ def test_the_card_and_the_strip_say_each_ones_model():
 
 
 def test_i_pick_each_runs_each_on_its_model_unasked_and_the_lead_cannot_change_it(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
     # The Lead names a model for the first: left aside, and said so. Fast is paid per token and
     # no model of the Coder's: the user's pick in the recipe is their word - at Full auto with
     # spawn approval "auto" nobody is asked.
-    client, _default, fast_model = team(
+    client, _default, fast_model = led_team(
         {"Lead": lead({"provider": "Local", "why": WHY}), "Coder 2": coder("a longer one\n", "w2")},
         {"Coder": coder("x\n")},
     )
-    local, fast = ids(team, client)
+    local, fast = ids(led_team, client)
     client.headers.update(ORIGIN)
     cid, run_id = started(
         client,
@@ -163,11 +196,11 @@ def test_i_pick_each_runs_each_on_its_model_unasked_and_the_lead_cannot_change_i
         ),
     )
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert snap["questions"] == []
     assert agents(snap) == {"Coder": "Fast", "Coder 2": "Local"}
-    assert ("Fast", "deep") in team.asked and len(fast_model.calls) == 2
-    first = next(t for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    assert ("Fast", "deep") in led_team.asked and len(fast_model.calls) == 2
+    first = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"][1]  # (the lead's)
     assert "provider, model and tier were left aside" in first["result"]
     coder_1 = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert coder_1["chosen_why"] == "the recipe's model for candidate 1"
@@ -178,8 +211,8 @@ def test_i_pick_each_runs_each_on_its_model_unasked_and_the_lead_cannot_change_i
     )
 
 
-def test_same_runs_all_on_the_roles_model_whatever_the_lead_names(team, wait_run, project_dir):  # noqa: F811
-    client, local_model, fast_model = team(
+def test_same_runs_all_on_the_roles_model_whatever_the_lead_names(led_team, wait_run, project_dir):  # noqa: F811
+    client, local_model, fast_model = led_team(
         {
             "Lead": lead({"provider": "Fast", "model": "deep", "why": WHY}),
             "Coder": coder("x\n"),
@@ -189,22 +222,22 @@ def test_same_runs_all_on_the_roles_model_whatever_the_lead_names(team, wait_run
     client.headers.update(ORIGIN)
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn("same"))
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert agents(snap) == {"Coder": "Local", "Coder 2": "Local"}
     assert not fast_model.calls
     assert any(
         "All run on the role's own model" in str(m["content"])
-        for call_ in local_model.calls_of["Lead"]
+        for call_ in local_model.calls_of[LEAD_OF_WEB]
         for m in call_
     )
-    first = next(t for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    first = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"][1]  # (the lead's)
     assert "provider, model and tier were left aside" in first["result"]
 
 
 def test_auto_lets_the_leads_pick_through_and_a_paid_one_is_asked_at_full_auto(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
-    client, local_model, fast_model = team(
+    client, local_model, fast_model = led_team(
         {
             "Lead": lead({"provider": "Fast", "model": "deep", "why": WHY}),
             "Coder 2": coder("a longer one\n", "w2"),
@@ -218,21 +251,21 @@ def test_auto_lets_the_leads_pick_through_and_a_paid_one_is_asked_at_full_auto(
     assert (asked["name"], asked["provider_name"], asked["model_id"]) == ("Coder", "Fast", "deep")
     assert client.post(f"/api/agents/{asked['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert agents(snap) == {"Coder": "Fast", "Coder 2": "Local"}
-    assert ("Fast", "deep") in team.asked and len(fast_model.calls) == 2
+    assert ("Fast", "deep") in led_team.asked and len(fast_model.calls) == 2
     assert any(
         "Their models are yours to choose" in str(m["content"])
-        for call_ in local_model.calls_of["Lead"]
+        for call_ in local_model.calls_of[LEAD_OF_WEB]
         for m in call_
     )
 
 
 def test_a_candidate_declined_at_its_card_is_said_on_the_rounds_pick_card(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
     # B-388: one candidate fewer, for any reason, is said - here the user's no to a paid pick.
-    client, _local, fast_model = team(
+    client, _local, fast_model = led_team(
         {
             "Lead": lead({"provider": "Fast", "model": "deep", "why": WHY}),
             "Coder 2": coder("a longer one\n", "w2"),
@@ -256,10 +289,10 @@ def test_a_candidate_declined_at_its_card_is_said_on_the_rounds_pick_card(
 
 
 def test_auto_koloni_own_candidates_follow_the_lead_onto_the_tiers_other_models(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
     # The Lead opens one of two, on Fast · deep: KOLONİ's other takes the next balanced model.
-    client, _default, _fast = team(
+    client, _default, _fast = led_team(
         {
             "Lead": [
                 step(
@@ -280,7 +313,7 @@ def test_auto_koloni_own_candidates_follow_the_lead_onto_the_tiers_other_models(
         },
         {"Coder": coder("x\n"), "Coder 2": coder("a longer one\n", "w2")},
     )
-    _local, fast = ids(team, client)
+    _local, fast = ids(led_team, client)
     client.headers.update(ORIGIN)
     assert (
         client.patch(
@@ -296,9 +329,9 @@ def test_auto_koloni_own_candidates_follow_the_lead_onto_the_tiers_other_models(
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn("auto"))
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert agents(snap) == {"Coder": "Fast", "Coder 2": "Fast"}
-    assert {("Fast", "deep"), ("Fast", "quick")} <= set(team.asked)
+    assert {("Fast", "deep"), ("Fast", "quick")} <= set(led_team.asked)
     other = next(a for a in snap["agents"] if a["name"] == "Coder 2")
     assert other["chosen_why"].startswith(
         "KOLONİ's own candidate, on the next model of the role's tier: its opener chose a "
@@ -307,11 +340,11 @@ def test_auto_koloni_own_candidates_follow_the_lead_onto_the_tiers_other_models(
 
 
 def test_a_model_the_user_unticks_mid_run_is_not_opened_and_that_is_said(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
     # The recipe started with Fast for agents; before the candidates open, the user unticks it.
     held = Gate()
-    client, _default, fast_model = team(
+    client, _default, fast_model = led_team(
         {
             "Lead": [
                 step(call("spawn_agent", {"role": "Spec writer", "task": "spec"}, "s1")),
@@ -324,7 +357,7 @@ def test_a_model_the_user_unticks_mid_run_is_not_opened_and_that_is_said(
             "Coder": coder("a longer one\n", "w2"),
         }
     )  # (the one opened, candidate 2)
-    local, fast = ids(team, client)
+    local, fast = ids(led_team, client)
     client.headers.update(ORIGIN)
     cid, _run_id = started(
         client,
@@ -389,12 +422,13 @@ def test_a_model_the_user_unticks_mid_run_is_not_opened_and_that_is_said(
 
 
 def test_a_recipe_the_lead_picked_is_no_word_of_the_users_its_pick_is_asked(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
     # Lead decides: the Lead attaches an "I pick each" recipe with Fast (paid per token) - its
     # entry is still the candidate's, but asked as the Lead's own pick at Full auto.
-    client, _default, _fast = team(
+    client, _default, _fast = led_team(
         {
+            # (the Orchestrator picks the team, then opens its lead, which runs the recipe)
             "Lead": [
                 step(
                     call(
@@ -403,13 +437,14 @@ def test_a_recipe_the_lead_picked_is_no_word_of_the_users_its_pick_is_asked(
                         "p1",
                     )
                 ),
-                *lead(),
+                *opens(LEAD_OF_WEB),
             ],
+            LEAD_OF_WEB: lead(),
             "Coder 2": coder("a longer one\n", "w2"),
         },
         {"Coder": coder("x\n")},
     )
-    local, fast = ids(team, client)
+    local, fast = ids(led_team, client)
     client.headers.update(ORIGIN)
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -444,15 +479,15 @@ def test_a_recipe_the_lead_picked_is_no_word_of_the_users_its_pick_is_asked(
         )
         one = next(a for a in snap["agents"] if a["name"] == name)
         assert client.post(f"/api/agents/{one['id']}/approve").status_code == 200
-    assert row(wait_run(client, cid, run_id, timeout=60))["status"] == "in"
+    assert row(wait_run(client, cid, run_id, timeout=60))["status"] == "done"
 
 
 def test_auto_koloni_own_candidates_take_no_paid_model_the_roles_own_is_not(
-    team, wait_run, project_dir
+    led_team, wait_run, project_dir
 ):  # noqa: F811
     # The ladder: Local · big-model, then Fast · quick (paid per token). The Lead names Local's:
     # KOLONİ's other is not moved onto Fast - it runs on the role's own.
-    client, _default, fast_model = team(
+    client, _default, fast_model = led_team(
         {
             "Lead": [
                 step(
@@ -474,7 +509,7 @@ def test_auto_koloni_own_candidates_take_no_paid_model_the_roles_own_is_not(
             "Coder 2": coder("a longer one\n", "w2"),
         }
     )
-    local, fast = ids(team, client)
+    local, fast = ids(led_team, client)
     client.headers.update(ORIGIN)
     for one, name in ((local, "big-model"), (fast, "quick")):
         assert (
@@ -485,5 +520,5 @@ def test_auto_koloni_own_candidates_take_no_paid_model_the_roles_own_is_not(
         )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn("auto"))
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert agents(snap) == {"Coder": "Local", "Coder 2": "Local"} and not fast_model.calls

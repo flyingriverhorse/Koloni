@@ -741,71 +741,6 @@ def test_a_watched_turns_run_after_a_wait_gets_only_what_is_left(
     assert rows[0]["state"] == "passed" and len(executor.started) == 2, rows
 
 
-def test_a_capped_review_loop_leaves_the_end_checks_own_rounds(make_client, wait_run, project_dir):
-    # (Only a capped test-to-fix loop spent the turn's fix rounds - S4's Bugfix, below; a review
-    # loop that ran out found no failing test: the end check's own failure goes back for its own
-    # rounds.)
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_claim_scenarios import write as written
-    from tests.test_recipe_checks_scenarios import build_review_ship
-    from tests.test_recipe_run_scenarios import FOUND, READY, manual, row
-    from tests.test_spawn import call, spawn, step
-
-    # (k-sira-016: the end check runs first, on the recipe's copy, and fails - before any Ready
-    # for you - and sends the recipe back to work; a Lead that leaves it there leaves it in its
-    # copy, never offered.)
-    executor = ScriptedExecutor([failing(), failing(), failing()])
-    client, _model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build", "c1"),
-                spawn("Reviewer", "review", "r1"),
-                step(
-                    call(
-                        "spawn_agent",
-                        {"role": "Coder", "task": "fix", "findings_from": "Reviewer"},
-                        "c2",
-                    )
-                ),
-                spawn("Reviewer", "review", "r2"),
-                text("over to you"),
-                text("I cannot fix it"),
-                text("it stays in its copy"),
-            ],
-            "Coder": [step(written("greet.py", "print('Helo')\n")), text("built")],
-            "Coder 2": [text("still Helo")],
-            "Reviewer": [text(FOUND)],
-            "Reviewer 2": [text(FOUND)],
-        },
-        executor=executor,
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}",
-            json={"check_command": "python check.py", "fix_rounds": 2},
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], build_review_ship(client))
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (failing work is never offered nor taken in: S11, decision 18)
-    assert not any(READY in q["question"] for q in snap["questions"]), snap["questions"]
-    assert row(snap)["status"] != "in" and not (project_dir / "greet.py").exists()
-    rows = checked(snap)
-    assert rows[0]["state"] == "failed" and len(proof_calls(snap)) == 1, rows
-    # (CL-342: the Lead left it there - ended as a spent round is, the user decides)
-    assert [one["text"] for one in rows[1:]] == [
-        "Sent back to fix: 1 of 2 rounds",
-        "Still failing after 1 fix round: you decide (Fix it)",
-    ], rows
-    assert row(snap)["status"] == "stopped", row(snap)
-
-
 def test_an_error_inside_the_end_check_is_a_row_not_a_failed_turn(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -912,65 +847,6 @@ def test_a_branch_turn_keeps_its_checked_after_the_merge(make_client, wait_run, 
 # --- S4's Bugfix with the end check (plan decision 13) ----------------------------------------
 
 
-def test_a_bugfix_still_failing_after_its_rounds_is_not_sent_round_again(
-    make_client, wait_run, project_dir
-):
-    # (R1's loop ran its 2 rounds; with the test still failing it is not taken in at Full auto
-    # either - S11, decision 18. The end check reads the last Tester's run - no second run - and
-    # sends nothing back on top.)
-    from tests.test_recipe_proof_scenarios import (
-        FAILED,
-        PYTEST,
-        REPRO,
-        bugfix_run,
-        ran_tests,
-        row,
-        scripts,
-    )
-
-    executor = ScriptedExecutor([REPRO, FAILED, FAILED, FAILED])  # (R4: its reproduction first)
-    client, _model = make_client(
-        scripts(ran_tests(), ran_tests(id="k2"), ran_tests(id="k3"), review=False),
-        executor=executor,
-    )
-    named(client, project_dir, PYTEST)
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert row(snap)["status"] == "stopped" and len(executor.started) == 4
-    assert proof_calls(snap) == []
-    assert texts(snap) == [
-        f"Tests failed: {PYTEST} - 1 failed, 3 passed",
-        "Still failing after the recipe's fix rounds: you decide (Fix it)",
-        "Not taken in: the recipe's tests still fail after its fix rounds",
-    ]
-
-
-def test_a_bugfix_that_passes_is_not_run_again_at_the_end(make_client, wait_run, project_dir):
-    # (Its Tester's run of the same command, on what was then taken in, stands: said once.)
-    from tests.test_recipe_proof_scenarios import (
-        PASSED,
-        PYTEST,
-        REPRO,
-        bugfix_run,
-        ran_tests,
-        row,
-        scripts,
-    )
-
-    executor = ScriptedExecutor([REPRO, PASSED, PASSED])  # (R4: its reproduction first)
-    client, _model = make_client(scripts(ran_tests()), executor=executor)
-    named(client, project_dir, PYTEST)
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert row(snap)["status"] == "in" and len(executor.started) == 3, executor.started
-    assert proof_calls(snap) == []
-    assert texts(snap) == [
-        f"Tests passed: {PYTEST} - 4 passed, run by Tester after the last change"
-    ]
-
-
 # --- fix round 2 ----------------------------------------------------------------------------
 
 
@@ -1001,34 +877,6 @@ def test_a_read_only_command_after_the_pass_leaves_it_standing(make_client, wait
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert len(executor.started) == 2 and proof_calls(snap) == []
-
-
-def test_a_command_after_a_bugfix_testers_pass_runs_the_tests_again(
-    make_client, wait_run, project_dir
-):
-    from tests.test_agent_commands import cmd
-    from tests.test_recipe_proof_scenarios import (
-        PASSED,
-        PYTEST,
-        REPRO,
-        bugfix_run,
-        ran_tests,
-        scripts,
-    )
-
-    steps = scripts(ran_tests())
-    steps["Lead"] = [*steps["Lead"][:-1], cmd("python fmt.py", "kf"), text("done")]
-    # (and the Tester's new test at its Take in: its own tests only - 0.1.7)
-    executor = ScriptedExecutor([REPRO, PASSED, PASSED, Script(["formatted\n"]), PASSED])
-    client, _model = make_client(steps, executor=executor)
-    named(client, project_dir, PYTEST)
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (the Debugger's reproduction, the Tester's run, the formatter, KOLONİ's run: the end's pass,
-    # after the formatter, runs the named command again)
-    assert len(executor.started) == 5 and len(proof_calls(snap)) == 1, executor.started
-    assert texts(snap) == [f"Tests passed: {PYTEST} - 4 passed"]
 
 
 def test_a_to_do_turn_with_nobody_away_runs_a_named_line_as_any_turn(
