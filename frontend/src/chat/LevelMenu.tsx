@@ -31,11 +31,11 @@ function moveBetween(event: KeyboardEvent<HTMLDivElement>) {
 /** A hexagon of the comb, its center at `x`. */
 const cell = (x: number) => `${x},1 ${x + 4.5},3.5 ${x + 4.5},10.5 ${x},13 ${x - 4.5},10.5 ${x - 4.5},3.5`
 
-/** How far the agents may go, as comb cells: one filled for Ask, two for Auto-edit, three for Full auto. Drawn only. */
+/** How far the agents may go, as comb cells: one filled for Auto-edit, two for Full auto. Drawn only. */
 function Comb({ cells }: { cells: number }) {
   return (
-    <svg className="comb" width="34" height="14" viewBox="0 0 34 14" aria-hidden>
-      {[5, 17, 29].map((x, i) => (
+    <svg className="comb" width="22" height="14" viewBox="0 0 22 14" aria-hidden>
+      {[5, 17].map((x, i) => (
         <polygon key={x} points={cell(x)} data-cell={i < cells ? 'on' : 'off'} />
       ))}
     </svg>

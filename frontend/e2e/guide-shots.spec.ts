@@ -112,7 +112,7 @@ test('the main screen and the agent window', async ({ page }) => {
 test('an approval card in Ready for you', async ({ page }) => {
   const id = await openFreshConversation(page)
   expect(
-    (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'ask' } })).ok(),
+    (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })).ok(),
   ).toBe(true)
   await page.getByLabel('Message', { exact: true }).fill('run the tests')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -511,7 +511,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await name(done, 'Review the greeting')
   const asks = await openFreshConversation(page)
   expect(
-    (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'ask' } })).ok(),
+    (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })).ok(),
   ).toBe(true)
   await say(page, 'run the tests', 'Run this command?')
   await name(asks, 'Run the tests')
@@ -719,7 +719,7 @@ test.describe('the guide’s videos', () => {
     test.setTimeout(60_000)
     const id = await openFreshConversation(page)
     expect(
-      (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'ask' } })).ok(),
+      (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })).ok(),
     ).toBe(true)
     await video(browser, 'approval', async (shown, poster) => {
       await beat(shown, 500)
@@ -796,7 +796,7 @@ test.describe('the guide’s videos', () => {
     for (const words of ['run the tests, the shop', 'run the tests, the blog']) {
       const id = await openFreshConversation(page)
       expect(
-        (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'ask' } })).ok(),
+        (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })).ok(),
       ).toBe(true)
       await say(page, words, 'Run this command?')
     }

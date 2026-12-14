@@ -12,7 +12,7 @@ afterEach(() => {
 
 const props = {
   running: true,
-  permissionMode: 'ask' as const,
+  permissionMode: 'auto_edit' as const,
   onSend: vi.fn().mockResolvedValue(null),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
@@ -69,6 +69,6 @@ test('the store sends now: true and gives back why it was queued', async () => {
   expect(await useApp.getState().send('hi', { now: true })).toBe('the turn was ending')
   expect(posted).toHaveBeenCalledWith(
     '/api/conversations/c/messages',
-    expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'hi', now: true, shown_level: 'ask' }) }),
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'hi', now: true, shown_level: 'auto_edit' }) }),
   )
 })

@@ -316,13 +316,13 @@ async function chatWide(page: Page, width: number) {
 }
 
 for (const width of [574])
-  test('each row of the message box is one line in the narrowest chat, "Ask before changes" chosen', async ({
+  test('each row of the message box is one line in the narrowest chat, "Auto-edit files" chosen', async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 })
     await openFreshConversation(page)
     const chat = chatOf(page)
-    await expect(chat.getByRole('button', { name: 'Permission level: Ask before changes' })).toBeVisible()
+    await expect(chat.getByRole('button', { name: 'Permission level: Auto-edit files' })).toBeVisible()
     expect(Math.round((await box(chat)).width)).toBe(340)
     await oneLine(chat)
   })
@@ -474,7 +474,7 @@ test.describe('A new chat starts at Full auto (Settings, 0.1.11)', () => {
     await expect(form.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
     await saveSettings(page, 'How agents work')
     const chat = chatOf(page)
-    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes/ })).toBeVisible()
+    await expect(chat.getByRole('button', { name: /^Permission level: Auto-edit files/ })).toBeVisible()
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
     await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toBeVisible()

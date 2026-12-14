@@ -185,7 +185,7 @@ test('a provider past its limit asks before the turn, in its own words', async (
       new ApiError(409, "KOLONİ is over DeepSeek's limit of 5.00 USD a day (10.50 spent today): say to go on over it"),
     )
     .mockResolvedValueOnce(undefined)
-  render(<Composer running={false} permissionMode="ask" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />)
+  render(<Composer running={false} permissionMode="auto_edit" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />)
   await userEvent.type(screen.getByLabelText('Message'), 'more{Enter}')
   const card = screen.getByRole('group', { name: "Over DeepSeek's limit of 5.00 USD a day (10.50 spent today)" })
   expect(card).toHaveTextContent("Over DeepSeek's limit of 5.00 USD a day (10.50 spent today). Send it anyway?")
@@ -239,7 +239,7 @@ test('a provider named like the budget is still a provider: the server’s whole
         "KOLONİ is over Budget box's limit of 5.00 USD a month (7.00 spent this month): say to go on over it",
       ),
     )
-  render(<Composer running={false} permissionMode="ask" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />)
+  render(<Composer running={false} permissionMode="auto_edit" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />)
   await userEvent.type(screen.getByLabelText('Message'), 'more{Enter}')
   expect(
     screen.getByRole('group', { name: "Over Budget box's limit of 5.00 USD a month (7.00 spent this month)" }),

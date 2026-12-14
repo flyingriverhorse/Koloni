@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, level, openFreshConversation, repoProject, shot } from './helpers'
+import { agentFold, askBeforeOpening, branchOf, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -27,7 +27,7 @@ test('two agents work on branches of their own: nothing is in the project until 
   const tree = files.getByRole('tree', { name: 'Files' })
   // The user is asked before files change.
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
-  await level(page, 'ask')
+  await askBeforeOpening(page, root)
 
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

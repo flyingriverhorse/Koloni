@@ -13,7 +13,7 @@ afterEach(() => resetStoreForTests())
 
 const props = {
   running: false,
-  permissionMode: 'ask' as const,
+  permissionMode: 'auto_edit' as const,
   onSend: vi.fn().mockResolvedValue(undefined),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
@@ -98,7 +98,7 @@ test('a failed send keeps the draft and shows the reason', async () => {
 test('the permission level’s menu reports the new level', async () => {
   const onPermissionMode = vi.fn()
   render(<Composer {...props} onPermissionMode={onPermissionMode} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Ask before changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
   await userEvent.click(
     within(screen.getByRole('dialog', { name: 'Permission level' })).getByRole('menuitemradio', { name: 'Full auto' }),
   )
@@ -157,9 +157,9 @@ test('the model on the status line over the box, New topic under it, 📎 first 
 
 test('the level shows its short name; its button and tooltip say it in full, and what it does', () => {
   const { rerender } = render(<Composer {...props} />)
-  const level = screen.getByRole('button', { name: 'Permission level: Ask before changes' })
-  expect(level).toHaveTextContent(/^Ask$/)
-  expect(level).toHaveAttribute('title', 'Ask before changes: Each file change and command waits for your card')
+  const level = screen.getByRole('button', { name: 'Permission level: Auto-edit files' })
+  expect(level).toHaveTextContent(/^Auto-edit$/)
+  expect(level).toHaveAttribute('title', 'Auto-edit files: Writes files at once (revertible); commands still ask')
   rerender(<Composer {...props} permissionMode="full_auto" />)
   expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toHaveTextContent(/^Full auto$/)
 })
@@ -549,16 +549,16 @@ test('Plan first is set in the level’s menu only: the row has no button for it
   rerender(<Composer {...props} planFirst onPlanFirst={onPlanFirst} />)
   expect(menu().getByRole('switch', { name: 'Plan first' })).toBeChecked()
   // On, the level says so; it is the row's only button that does.
-  const level = screen.getByRole('button', { name: 'Permission level: Ask before changes, Plan first on' })
-  expect(level).toHaveTextContent(/^Ask · plan$/)
+  const level = screen.getByRole('button', { name: 'Permission level: Auto-edit files, Plan first on' })
+  expect(level).toHaveTextContent(/^Auto-edit · plan$/)
   expect(screen.getAllByRole('button', { name: /Plan first/ })).toEqual([level])
 })
 
 test('the level in the row says " · no checks" where this chat’s changes are not checked (S10)', async () => {
   const onChange = vi.fn()
   render(<Composer {...props} checks={{ command: 'pytest', rounds: 2, chat: 'off', project: 'check', onChange }} />)
-  expect(screen.getByRole('button', { name: 'Permission level: Ask before changes, no checks' })).toHaveTextContent(
-    /^Ask · no checks$/,
+  expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files, no checks' })).toHaveTextContent(
+    /^Auto-edit · no checks$/,
   )
   await userEvent.click(screen.getByRole('button', { name: /^Permission level:/ }))
   await userEvent.click(
@@ -860,7 +860,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Dictate
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
   ).toEqual([
     'Attach',
-    'Permission level: Ask before changes',
+    'Permission level: Auto-edit files',
     // (Auto-read and Dictate stand before Send where this browser can speak and listen: jsdom can neither.)
     'Send',
   ])

@@ -12,7 +12,7 @@ const SHOTS = process.env.READY_SHOTS
 async function asking(page: Page, words: string) {
   const id = await openFreshConversation(page)
   // (Ask before a command. Its first message names it: its row is found by these words.)
-  const set = await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'ask' } })
+  const set = await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })
   expect(set.ok()).toBe(true)
   await page.getByLabel('Message', { exact: true }).fill(`run the tests, ${words}`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()

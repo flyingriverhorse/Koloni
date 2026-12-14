@@ -993,8 +993,7 @@ export interface paths {
          *     From a request that does not say it is from the app's own page only the title, a lower
          *     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
          *     change is 403 from there. A level other than Full auto is 409 while an agent works with its
-         *     own tools; a raised level is 409 while what a message from no page of the app started is
-         *     open (its turn, the plan it wrote, or that plan's work).
+         *     own tools.
          */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
@@ -1171,9 +1170,8 @@ export interface paths {
         /**
          * Post Message
          * @description The user's message: it starts a turn (running, or queued behind one still open), with the
-         *     files added to it. A message that does not say it is from the app's own page is 403 in a
-         *     chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
-         *     the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+         *     files added to it. A message that does not say it is from the app's own page is 403 at every
+         *     level: nothing else may start a turn. 422 for an empty message, a topic refused, or
          *     a file that is not one added to this conversation's next message; 409 where the chat is
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
@@ -5698,7 +5696,7 @@ export interface components {
             /** Answer */
             answer: string;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /**
          * AnswerLanguage
@@ -5770,7 +5768,7 @@ export interface components {
              * New Chat Mode
              * @enum {string}
              */
-            new_chat_mode: "ask" | "auto_edit" | "full_auto";
+            new_chat_mode: "auto_edit" | "full_auto";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
             /** New Chat Plan First */
@@ -5862,7 +5860,7 @@ export interface components {
             /** Monthly Budget */
             monthly_budget?: number | null;
             /** New Chat Mode */
-            new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            new_chat_mode?: ("auto_edit" | "full_auto") | null;
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
@@ -6927,7 +6925,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            permission_mode?: ("auto_edit" | "full_auto") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -6968,7 +6966,7 @@ export interface components {
              * Permission Mode
              * @enum {string}
              */
-            permission_mode: "ask" | "auto_edit" | "full_auto";
+            permission_mode: "auto_edit" | "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -7026,7 +7024,7 @@ export interface components {
              * Permission Mode
              * @enum {string}
              */
-            permission_mode: "ask" | "auto_edit" | "full_auto";
+            permission_mode: "auto_edit" | "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -7072,7 +7070,7 @@ export interface components {
             /** Part */
             part?: string | null;
             /** Permission Mode */
-            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            permission_mode?: ("auto_edit" | "full_auto") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -8380,7 +8378,7 @@ export interface components {
             /** Reply */
             reply: string;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /**
          * HistoryCount
@@ -8834,7 +8832,7 @@ export interface components {
             /** Project Id */
             project_id: string;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -9694,7 +9692,7 @@ export interface components {
              */
             save_to_project: boolean;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -9899,7 +9897,7 @@ export interface components {
         /**
          * NewChatIn
          * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-         *     a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+         *     a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
          *     elsewhere only what narrows is taken (`conversations._made`).
          */
         NewChatIn: {
@@ -9908,7 +9906,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            permission_mode?: ("auto_edit" | "full_auto") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Provider Id */
@@ -10224,7 +10222,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
             /** Text */
             text?: string | null;
         };
@@ -11769,7 +11767,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /**
          * SharedFileOut

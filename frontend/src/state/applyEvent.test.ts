@@ -7,7 +7,7 @@ const conversation: Conversation = {
   id: 'c',
   project_id: 'p',
   title: 'New conversation',
-  permission_mode: 'ask',
+  permission_mode: 'auto_edit',
   provider_id: null,
   model_id: null,
   plan_first: false,
