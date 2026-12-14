@@ -423,6 +423,38 @@ def test_candidates_seed_from_and_bring_into_the_leads_worktree(make_client, wai
     assert set(cards(client, run_id)) == {LEAD}  # (the candidates' own copies: no card)
 
 
+def test_candidates_under_a_lead_in_a_folder_with_no_git_work_and_their_winner_goes_in(
+    make_client, wait_run, project_dir
+):
+    # No git: the lead works in the project itself, so there is no worktree to seed from. Each
+    # candidate's copy is of the project; the winner goes in as any agent's copy does (0.1.13 ran
+    # this from the recipe's plain copy; T2 failed each with "the project could not be copied").
+    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
+
+    client, _model = make_client(
+        {
+            **led(LEAD, spawn("Coder", "write a.py", "c2")),
+            "Coder": [step(write("a.py", "x" * 5, id="w2")), text("short")],
+            "Coder 2": [step(write("a.py", "y" * 30, id="w3")), text("long")],
+        }
+    )
+    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
+    patched = client.patch(
+        f"/api/projects/{pid['id']}", json={"measure_command": MEASURE}, headers=OWN
+    )
+    assert patched.status_code == 200, patched.text
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(
+        client, project_dir, (web, tries(client, "Try", "Coder")), mode="full_auto", repo=False
+    )
+    snap = wait_run(client, cid, run_id, LONG)
+    assert not snap["questions"], snap["questions"]
+    assert [a["status"] for a in snap["agents"] if a["role_name"] == "Coder"] == ["completed"] * 2
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 30
+    assert row(snap)["status"] == "done", row(snap)
+
+
 def test_a_team_request_lead_works_on_its_own_branch(make_client, wait_run, project_dir):
     # R29: the lead KOLONİ opens for another team's request_work is a lead of the Orchestrator's
     # turn as any: its helpers write in its branch's worktree, its work waits on its own card.
