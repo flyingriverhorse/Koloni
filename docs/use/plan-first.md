@@ -51,8 +51,7 @@ Your click starts the work, and it runs as a message you write does (0.1.14):
   are the model's, even once you approve them, and so is an edit you make to the plan before
   approving it: a push, a pull request, a role the plan names or a line it says to keep as a
   preference rests on nothing the plan says - say it in the chat instead. A push nobody typed for
-  waits on its card; in an answer an agent's report woke it is no card you click there: the
-  Orchestrator is told it waits for you, and it is listed under **Decided for you**.
+  waits on its card for your click - in an answer an agent's report woke too, which waits on it.
 
 ## On the canvas
 

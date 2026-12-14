@@ -102,6 +102,17 @@ at the turn's end says so, just above the Orchestrator's answer: "Quality was no
 turn." (or "… were not opened in this turn." for several). A turn that opened none of them, because the
 Orchestrator answered itself, gets no such line.
 
+## Asking another team for work
+
+An agent of one team can ask another team of the chat for a piece of work it needs (an endpoint, a
+change on its side) with `request_work`. Where that team's coordinator is already at work - in this
+answer, or one that works on past an earlier answer - the request goes **to that coordinator**: it is
+handed the request at its next step, as a message, and the agent that asked is told so ("sent to
+Backend / API lead, at work for Backend / API already"). It never opens a second coordinator beside
+the one at work: one team's recipe is run by one coordinator, on its own branch. Only where none is at
+work does the request open the team's coordinator, which hands it to one of its members or declines,
+and the asker gets its answer.
+
 ## Waiting for another team
 
 An agent of one team, its coordinator for example, can wait for the work of another team of the chat

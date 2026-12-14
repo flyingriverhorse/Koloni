@@ -512,10 +512,9 @@ running each case, in `tests/test_unattended_rules.py`:
   room** (every judge's provider refusing it), each runs as with the judge off, and the chat says so.
   Below Full auto every such line is a card.
 - A card holds only the agent that asked: an agent working on after its answer waits on it. In an answer
-  a report wakes, a command's card is closed at once - nobody is there to say yes - and the Orchestrator is told
-  "Not run: … waits for the user - nobody is here to say yes to it now, and nothing was sent or changed.
-  Say in your answer what waits for them, and go on with what does not need it."; it goes on with the
-  rest, and you ask for the line again in your next message. File changes, web requests, its own questions and a check's test line still wait for you, and the answer with them.
+  a report wakes, a card waits for you as in an answer you started - a command's, a push's, a file
+  change's, a web request's - and that answer waits on it, however long; a report that comes meanwhile
+  is read once it goes on, or by the answer it wakes after it.
 - **An install**: in an agent's own worktree, whose dependency folders are the project's own, linked
   in, it waits on its card at Full auto too; in the project itself - an answer the report wakes works
   there, as any answer - it is the judge's, as above.
@@ -530,8 +529,10 @@ running each case, in `tests/test_unattended_rules.py`:
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
-  Claude Code setup**): their tools (`mcp__<server>__…`) wait for you; Claude Code's built-in tools,
-  web fetch and web search among them, go at the chat's level as in any answer. A server of yours
+  Claude Code setup**): their tools (`mcp__<server>__…`), and Claude Code's built-in tools - web fetch
+  and web search among them -, go at the chat's level as in any answer: at Full auto they run where the
+  Orchestrator does the work itself, else their card waits for you (since 14 Dec 2026: they were held
+  at every level before). A server of yours
   named exactly `koloni`, or `koloni__` and more, is not told apart from KOLONİ's own (whose tools
   of the servers on its Tools page are named so): which Claude Code keeps is not measured.
 - **A disposable delete** (`rm -rf build`): in an agent's own worktree a card at Full auto too; in the
