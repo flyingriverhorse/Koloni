@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.agent import candidates_pick, candidates_review, chat_candidates
+from app.agent import candidates_pick, chat_candidates
 from app.agent.ctx import Ctx
 from app.agent.merge import _cli, keep_turn
 from app.agent.words import SAME_MESSAGE
@@ -423,7 +423,6 @@ class ChatRowsMixin:
             for part in recipe_run.strip(graph)
         ]
         state["judge_rounds"] = candidates_pick.on_canvas(state)
-        state["look_rounds"] = candidates_review.on_canvas(state)
         # (A new value: a JSON column sees no change made in place.)
         row.state = json.loads(json.dumps(state))
         keep_turn(row)

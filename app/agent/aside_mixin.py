@@ -29,9 +29,19 @@ class AsideMixin:
         reason), for the user's choice to take in or throw away (`decide_kept`). A copy that
         changed nothing (a new file git ignores alone is no change) is not kept. Does nothing
         where `owner` has no copy. `found`: its changes, from a look made off the event loop
-        (`_look_aside`), used only if that look was at this copy."""
+        (`_look_aside`), used only if that look was at this copy. A candidate's (its turn ended
+        before its step's pick) is no card: its copy stays on disk, where it is said in the chat
+        (`_leave_copy`)."""
         copy = self._copies.get(owner)
         if copy is None:
+            return
+        if owner in self._candidates and (known := self._ctxs.get(owner)) is not None:
+            from app.agent.candidates_pick import LEFT  # (it imports the agent's modules)
+            from app.teams.candidates import shown_name
+
+            if path := self._leave_copy(owner):
+                said = LEFT.format(name=shown_name(known.name, 0), path=path).strip()
+                self._koloni_line(known.cid, known.run_id, said)
             return
         changed = found[1] if found is not None and found[0] is copy else copy.changes()
         if any(not copy.ignored(one[0]) for one in changed):
