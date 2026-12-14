@@ -76,8 +76,7 @@ repository its agents work in the project itself, with no branch, until you make
 
 **The Orchestrator takes the work in.** In a chat you write to, at **Auto-edit files** and **Full auto**
 too, an agent's finished work no longer comes into the project by itself. The Orchestrator takes it in with a new tool, `take_in`:
-below Full auto where your message asked for it ("…and take it in"), at Full auto also on its own
-judgement. Say "I'll look first" and it waits. The card then says **Taken in by the Orchestrator** and the
+when it judges it ready, at every level. Say "I'll look first" or "not yet" and it waits. The card then says **Taken in by the Orchestrator** and the
 words it quoted as yours. Work whose own tests failed or did not run goes in only with the Orchestrator's
 reason, shown on the card. A secret, a clash with your own change, a steering file and a lockfile always
 wait for your click ([Sub-agents](../use/permissions.md#sub-agents)).

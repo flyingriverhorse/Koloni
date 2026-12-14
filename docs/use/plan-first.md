@@ -37,9 +37,9 @@ Your click starts the work, and it runs as a message you write does (0.1.14):
   background where it may; the Orchestrator's answer can end while it works, and its report wakes a
   new answer ([Leaving work running](../automation/overnight.md)). In a folder that is no git
   repository there is no branch: the agents write in the project itself, and there is no card.
-- An agent's finished work waits on its card. The Orchestrator takes it in with `take_in` - at Full
-  auto on its own judgement, below it only where it reads that you asked for the work to be put
-  in: it reads the chat - your request, and the plan you approved as the work's message - and
+- An agent's finished work waits on its card. The Orchestrator takes it in with `take_in` when it
+  judges it ready, unless it reads that you want to look first or that it should not go in yet:
+  it reads the chat - your request, and the plan you approved as the work's message - and
   KOLONİ does not check which. It runs the project's main check with `run_checks` once the work is
   together. Or use the card's buttons ([Sub-agents](permissions.md#sub-agents)).
 - Nothing runs by itself at the end of an answer: no end check, no fix rounds, no stronger model

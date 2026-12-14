@@ -214,8 +214,8 @@ In a chat you write to from the page - and in the answers its agents' reports wa
 has **take_in**. An agent it opens works on a branch of its own, where KOLONİ commits what it changes,
 and the work waits on its card, **Merge koloni/coder-3f2a91 into main?**, until it is taken in. `take_in` does what the card's
 **Merge** does: it merges the branch, as it is at that moment, into the branch the card names, as one
-commit by KOLONİ. When the Orchestrator may call it is the chat's permission level's - today at **Full
-auto** on its own judgement, below it only where your message asked for the work to be put in
+commit by KOLONİ. The Orchestrator calls it when it judges the work ready, at every level, unless you said you
+want to look first or that it should not go in yet
 ([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
 
 The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is

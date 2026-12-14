@@ -4,9 +4,10 @@ vouch for it (0.1.14).
 
 Every Orchestrator takes work in itself, whatever its provider (the owner, 11 Dec 2026: a wrong
 take-in shows on its card and git's revert takes it out - the model's to decide). Measured with
-`scripts/measure_take_in.py` on the texts of `take_in_texts`: Claude Code haiku took nothing in
-against a stated wish in two runs of 80 cases; Codex gpt-6-luna sometimes did (a wish KOLONİ had
-only noted, a "merge it" inside a quoted block).
+`scripts/measure_take_in.py` on the earlier texts (11-12 Dec 2026, a clause by level and turn):
+Claude Code haiku took nothing in against a stated wish in two runs of 80 cases; Codex gpt-6-luna
+sometimes did (a wish KOLONİ had only noted, a "merge it" inside a quoted block). The one clause
+(`MAY`) is not measured yet.
 
 The clause (`clause`): its own judgement, unless the user said they want to look first or that it
 should not go in yet (`MAY`) - the same for red work and green. Tests that do not vouch for the

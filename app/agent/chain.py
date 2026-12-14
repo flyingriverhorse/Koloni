@@ -3,9 +3,10 @@
 A chain is the turn of the user's own message - or of their click with no words of theirs, an
 approved plan's work or Change and redo's (`Run.users_click`) - and the answers its agents'
 reports wake (`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what
-the message said (the roles it names, the clause take_in reads) count for all of them. Never the
-user's own word for a push: that stays the turn's own (`Run.by_user`, `JudgeMixin._push_leave`);
-nor is a click's message ever the user's word (each reader asks `Run.by_user` of the head)."""
+the message said (the roles it names, whether its turns have take_in) count for all of them.
+Never the user's own word for a push: that stays the turn's own (`Run.by_user`,
+`JudgeMixin._push_leave`); nor is a click's message ever the user's word (each reader asks
+`Run.by_user` of the head)."""
 
 from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased

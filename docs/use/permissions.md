@@ -515,10 +515,11 @@ get a card, at any level. You decide once, when their work comes back:
   "The test is not run on a kept copy".)
 - While the work waits, each file the card offers stays held for it: an agent that
   wants one is told at once that the change is not in the project, and goes on - nobody waits on
-  a card ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you asked is the
-  Orchestrator's reading, not KOLONİ's: Claude Code haiku took nothing in against a stated wish
-  in two runs of 80 cases; Codex gpt-6-luna sometimes did (a wish KOLONİ had only noted, a "merge
-  it" inside a quoted block). A take-in shows on its card - **Taken in by the Orchestrator** and
+  a card ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you said to wait is the
+  Orchestrator's reading, not KOLONİ's: on the earlier take-in texts (measured 11-12 Dec 2026)
+  Claude Code haiku took nothing in against a stated wish in two runs of 80 cases; Codex
+  gpt-6-luna sometimes did (a wish KOLONİ had only noted, a "merge it" inside a quoted block). The
+  one clause of 0.1.14 is not measured yet. A take-in shows on its card - **Taken in by the Orchestrator** and
   the words it quoted as yours, which KOLONİ does not check - and in
   [Decided for you](../automation/answering-for-you.md#decided-for-you), each with the files it
   brought in (where one cannot be written, the Orchestrator is told which went in and which

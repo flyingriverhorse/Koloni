@@ -17,7 +17,7 @@ back" and its git tool reverts it.
    ends its answer, saying who is at work. Leave KOLONİ running: closing it stops the agents.
 
 Each agent's report wakes a new answer of the Orchestrator's in the chat - "after Coder's report"
-over it, no message of yours. It takes the work in where your message asked for it (`take_in`), runs
+over it, no message of yours. It takes the work in when it judges it ready, unless you said you want to look first (`take_in`), runs
 the checks once the work is together (`run_checks`) and marks the task done; what it decided by itself is noted under **Decided
 for you**. What stops the work: the token limit for one message, your monthly budget, your provider's
 limit, and each agent's minutes and hours under Settings › Limits and money.
