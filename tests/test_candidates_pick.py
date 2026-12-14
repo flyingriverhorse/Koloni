@@ -216,7 +216,9 @@ def test_a_loser_copy_stays_on_disk_and_its_path_is_on_record(make_client, wait_
         (None, 70.0, 1, False),  # (its rounds used up)
     ],
 )
-def test_evolve_stops_at_target_flat_rounds_or_its_rounds(target, score, done, again):
+def test_flat_rounds_do_not_stop_a_measured_evolve_its_target_or_its_rounds_do(
+    target, score, done, again
+):
     # (Rounds that beat nothing do not stop a measured Evolve - it runs its rounds, as before T4:
     # "two flat rounds" was the Judge's Evolve's own stop, gone with its rounds.)
     from tests.test_recipe_run_scenarios import run_of
