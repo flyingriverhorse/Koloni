@@ -199,7 +199,10 @@ def test_a_copy_kept_by_an_error_is_shown_at_once_as_it_is_after_a_restart(
 
     monkeypatch.setattr(AgentRunner, "_record_merge", record)
     client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("a.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = wait_run(client, cid, run_id)
     (card,) = snap["merges"]

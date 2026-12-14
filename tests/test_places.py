@@ -466,13 +466,13 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
         talk(
             client,
             pid,
-            permission_mode="ask",
+            permission_mode="auto_edit",
             spawn_approval="always",
             spawn_max_parallel=3,
             spawn_max_depth=2,
         ),
         talk(client, pid, spawn_approval="never", spawn_max_parallel=2, spawn_max_depth=2),
-        talk(client, pid, permission_mode="ask", spawn_approval="auto", spawn_max_parallel=1),
+        talk(client, pid, permission_mode="auto_edit", spawn_approval="auto", spawn_max_parallel=1),
     ]
     if narrow:
         other = client.post(
@@ -991,7 +991,7 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     )
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    a, b = talk(client, pid, permission_mode="ask"), talk(client, pid)
+    a, b = talk(client, pid, permission_mode="auto_edit"), talk(client, pid)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     run_b = go(client, b)
@@ -1195,7 +1195,7 @@ def _asked_in_ask_mode(make_client, project_dir, first_step, executor=None):
     client, _model = make_client({"Lead": [first_step, text("done")]}, executor=executor)
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="ask")
+    cid = talk(client, pid, permission_mode="auto_edit")
     run_id = go(client, cid)
     snap = until(client, cid, lambda s: s["runs"][0]["status"] == "waiting_approval")
     return client, pid, cid, run_id, snap
@@ -1322,7 +1322,7 @@ def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays
     )
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="ask")
+    cid = talk(client, pid, permission_mode="auto_edit")
     run_id = go(client, cid)
     for count in (1, 2):
         snap = until(
@@ -1395,7 +1395,7 @@ def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
     client, model = make_client({"Lead": [step(write("a.txt", "A")), text("done")]})
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a = talk(client, pid, permission_mode="ask")
+    a = talk(client, pid, permission_mode="auto_edit")
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     change = snap["file_changes"][0]["id"]

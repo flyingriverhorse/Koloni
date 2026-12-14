@@ -228,7 +228,7 @@ def test_an_address_a_request_refuses_is_refused_before_any_cli(
 def test_a_read_the_user_declines_reaches_no_cli(make_client, wait_run, project_dir, monkeypatch):
     net = Net(monkeypatch)
     client, _model, _pid, cid = setup(
-        make_client, project_dir, [step(read()), text("done")], permission_mode="ask"
+        make_client, project_dir, [step(read()), text("done")], permission_mode="auto_edit"
     )
     readers = Readers(monkeypatch)
     run_id = go(client, cid)["id"]
@@ -257,7 +257,7 @@ def test_a_read_without_a_question_asks_nobody(make_client, wait_run, project_di
     net = Net(monkeypatch)
     step_ = step(call("read_page", {"url": URL}, "r"))
     client, _model, _pid, cid = setup(
-        make_client, project_dir, [step_, text("done")], permission_mode="ask"
+        make_client, project_dir, [step_, text("done")], permission_mode="auto_edit"
     )
     readers = Readers(monkeypatch)
     snap = wait_run(client, cid, go(client, cid)["id"])

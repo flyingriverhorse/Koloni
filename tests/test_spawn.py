@@ -92,7 +92,7 @@ def new_role(name, tools, id="r1", **more):
     return step(call("create_role", {"name": name, "tools": tools, **more}, id))
 
 
-def begin(client, project_dir, mode="ask", content="please check my greeting", **settings):
+def begin(client, project_dir, mode="auto_edit", content="please check my greeting", **settings):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (a level is raised only from the app's own page: this request says it is from there)
@@ -602,7 +602,7 @@ def test_a_role_with_no_usable_tools_cannot_be_spawned(make_client, wait_run, pr
 
 def test_auto_asks_only_when_it_matters(make_client, wait_run, project_dir):
     client, model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     kid = snap["agents"][1]
     assert kid["status"] == "proposed" and kid["started_at"] is None
@@ -614,7 +614,7 @@ def test_auto_asks_only_when_it_matters(make_client, wait_run, project_dir):
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
     client, _ = make_client([spawn("Reviewer"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
     client, _ = make_client([spawn("Coder"), text("c"), text("l")])
@@ -630,13 +630,13 @@ def test_always_and_never(make_client, wait_run, project_dir):
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
     client, _ = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
 
 def test_reject_returns_the_users_decision(make_client, wait_run, project_dir):
     client, model = make_client([spawn("Coder"), text("understood")])
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     rejected = client.post(f"/api/agents/{kid['id']}/reject")
     assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
@@ -710,7 +710,7 @@ def test_stop_cancels_the_whole_tree(make_client, wait_run, project_dir, gate):
 
 def test_stop_while_a_spawn_waits_for_approval(make_client, wait_run, project_dir):
     client, _ = make_client([spawn("Coder")])
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
@@ -727,7 +727,7 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
             text("l"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
     # Since slice 19b a child's change is made in its working copy, and the user is asked
@@ -877,7 +877,7 @@ def test_create_role_asks_first_in_ask_mode(make_client, wait_run, project_dir):
     client, _ = make_client(
         [new_role("Documenter", ["read_file", "write_file"], description="Docs."), text("made")]
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     assert all(r["name"] != "Documenter" for r in client.get("/api/roles").json())
     pending = snap["pending_roles"]
@@ -904,7 +904,7 @@ def test_create_role_asks_first_in_ask_mode(make_client, wait_run, project_dir):
 
 def test_rejecting_a_role_creates_nothing(make_client, wait_run, project_dir):
     client, _ = make_client([new_role("Documenter", ["read_file"]), text("fine")])
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     client.post(f"/api/tool-calls/{snap['tool_calls'][0]['id']}/reject")
     snap = wait_run(client, cid, run_id)
@@ -915,7 +915,7 @@ def test_rejecting_a_role_creates_nothing(make_client, wait_run, project_dir):
 
 def test_stopping_while_a_role_waits_creates_nothing(make_client, wait_run, project_dir):
     client, _ = make_client([new_role("Documenter", ["read_file"])])
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     client.post(f"/api/runs/{run_id}/cancel")
     after = wait_run(client, cid, run_id)
@@ -1032,7 +1032,7 @@ def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_ru
             text("written"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     wait_status(client, cid, "waiting_approval")
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
@@ -1050,7 +1050,7 @@ def test_a_sub_agents_role_request_waits_under_its_own_name(make_client, wait_ru
     client, _ = make_client(
         [spawn("Planner"), new_role("Documenter", ["read_file"]), text("planned"), text("led")]
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     planner = snap["agents"][1]
     assert [r["agent_id"] for r in snap["pending_roles"]] == [planner["id"]]

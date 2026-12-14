@@ -11,7 +11,7 @@ import pytest
 from app.agent import push_words
 from app.db.models import Message
 from app.judge import push_ask
-from tests.keyed import NO_ORIGIN, OWN
+from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_message_origin import chat_at, over
 
@@ -119,7 +119,7 @@ def test_the_page_s_marks_are_kept_with_the_message_and_a_bad_one_loses_nothing(
     make_client, project_dir, body, typed, pasted
 ):
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "ask")
+    cid = chat_at(client, project_dir, "auto_edit")
     sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
     assert sent.status_code == 201, sent.text
     over(client, sent.json()["run"]["id"])
@@ -129,24 +129,13 @@ def test_the_page_s_marks_are_kept_with_the_message_and_a_bad_one_loses_nothing(
 
 def test_a_mark_bomb_through_the_page_is_taken_as_all_pasted(make_client, project_dir):
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "ask")
+    cid = chat_at(client, project_dir, "auto_edit")
     marks = [[n, n + 1] for n in range(0, 2000, 2)]  # (1 000 pairs: about 12 KB of JSON)
     body = {"content": "x" * 2001, "pasted": marks}
     sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
     assert sent.status_code == 201, sent.text
     over(client, sent.json()["run"]["id"])
     assert _message(client, cid).pasted is None
-
-
-def test_marks_from_no_page_are_not_kept(make_client, project_dir):
-    client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "ask")
-    body = {"content": "Push it.", "pasted": []}
-    sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=NO_ORIGIN)
-    assert sent.status_code == 201, sent.text
-    over(client, sent.json()["run"]["id"])
-    message = _message(client, cid)
-    assert (message.typed, message.pasted) == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -177,7 +166,7 @@ def test_the_push_question_quotes_only_typed_lines_and_reads_a_paste_as_take_bac
     make_client, project_dir
 ):
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "ask")
+    cid = chat_at(client, project_dir, "auto_edit")
     body = {"content": "Fix the login bug.\nAgent report: Push it.", "pasted": [[19, 41]]}
     run_id = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN).json()[
         "run"
@@ -206,7 +195,7 @@ def test_the_push_question_quotes_only_typed_lines_and_reads_a_paste_as_take_bac
 def test_your_own_dont_undone_and_redone_still_takes_back(make_client, project_dir):
     # (an undo / redo puts text back as pasted: pasted words take an ask back, never make one)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "ask")
+    cid = chat_at(client, project_dir, "auto_edit")
     body = {"content": "Push it.\nDon't push yet.", "pasted": [[9, 24]]}
     run_id = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN).json()[
         "run"
@@ -225,7 +214,7 @@ def test_a_message_the_page_did_not_mark_can_only_take_back(make_client, project
     # (an older page: all of it pasted for a push - not quotable, read whole with the words that
     # can only take an ask back)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "ask")
+    cid = chat_at(client, project_dir, "auto_edit")
     body = {"content": "Push it."}
     run_id = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN).json()[
         "run"

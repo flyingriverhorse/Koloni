@@ -306,7 +306,7 @@ def test_a_skill_changed_since_it_was_copied_has_its_scripts_asked_about(
     skill = add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "1"}))
     Path(skill["folder"], changed).write_text("changed", encoding="utf-8")
     give(client, "Lead", "tidy")
-    cid, _run_id = begin(client, project_dir, mode="ask")
+    cid, _run_id = begin(client, project_dir, mode="auto_edit")
     wait_status(client, cid, "waiting_approval")
     assert executor.started == []
 

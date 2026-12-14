@@ -779,7 +779,7 @@ def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = start(client, cid, permission_mode="ask")
+    run_id = start(client, cid, permission_mode="auto_edit")
 
     def asked(s):
         return [m for m in s["merges"] if m["status"] == "pending"]
@@ -821,7 +821,7 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
     # another agent now holds the file: its own change waits for the user (since slice
     # 19b in its working copy, asked about once its work is over), nothing is written
     # to the project yet - so nothing but the claim stands in the way of the revert
-    other = start(client, second, permission_mode="ask")
+    other = start(client, second, permission_mode="auto_edit")
     snap = until(client, second, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     refused = client.post(f"/api/file-changes/{change['id']}/revert")
     assert refused.status_code == 409 and "Writer is changing shared.txt" in refused.text
@@ -1047,7 +1047,7 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
         default_steps=[edit("'hello'", "'two'"), text("done")],
     )
     client.headers["Origin"] = ORIGIN
-    second, other = start_on(client, project_dir, provider, "ask")
+    second, other = start_on(client, project_dir, provider, "auto_edit")
     proposed = until(
         client, second, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
     )
@@ -1197,7 +1197,7 @@ def test_a_file_changed_since_the_agent_read_it_is_not_written_over_though_nobod
     assert [f["status"] for f in snap["file_changes"]] == ["applied", "applied"]
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "ask"])
+@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
 def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_read_as_before(
     make_client, wait_run, project_dir, mode
 ):
@@ -1218,12 +1218,6 @@ def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_rea
     )
     (project_dir / "README.md").write_text("theirs\n", encoding="utf-8")
     run_id = start(client, cid, permission_mode=mode)
-    for _ in range(6 if mode == "ask" else 0):
-        snap = until(
-            client, cid, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
-        )
-        proposal = next(f for f in snap["file_changes"] if f["status"] == "proposed")
-        assert client.post(f"/api/file-changes/{proposal['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert [f["status"] for f in snap["file_changes"]] == ["applied"] * 6
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 7

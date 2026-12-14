@@ -188,7 +188,7 @@ def test_another_level_folder_leave_model_or_sign_in_starts_a_new_thread(codex, 
         other if change == "folder" else tmp_path,
         SECOND,
         session=kept,
-        level="ask" if change == "level" else "full_auto",
+        level="auto_edit" if change == "level" else "full_auto",
         withheld=("write",) if change == "withheld" else (),
     )
     seen = codex.record()

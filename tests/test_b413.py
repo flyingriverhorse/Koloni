@@ -49,7 +49,7 @@ NUDGE = (
 )
 
 
-def three_teams(client, project_dir, mode="ask"):
+def three_teams(client, project_dir, mode="auto_edit"):
     teams = former(client, *THREE)  # (Backend / API: a ready team until 0.1.10)
     return begin(
         client,
@@ -272,9 +272,9 @@ def test_stopped_after_a_copy_was_taken_in_the_turn_is_completed(
     client, _model, cid, run_id = one(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],  # (a standing file: its card)
         lead=[opened, *circles(LOOP), *circles(LOOP, LOOP), text("never said")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     card = until(
         client, cid, lambda s: [m for m in s["merges"] if m["status"] == "pending"], timeout=20
@@ -282,7 +282,7 @@ def test_stopped_after_a_copy_was_taken_in_the_turn_is_completed(
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200  # (Take in)
     answer(client, asked(until(client, cid, asked, timeout=20)), "Stop here")
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
     assert [m["status"] for m in snap["merges"]] == ["applied"]  # (by the copy's Take in)
     assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
     assert f"The Orchestrator ended after this turn's work was in the project: {CIRCLES}" in [

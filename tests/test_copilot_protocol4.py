@@ -152,7 +152,7 @@ def test_a_read_only_command_is_a_card_at_ask_shown_without_the_prefix_and_runs_
             {"say": "ok"},
         ],
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["command"], asked["status"]) == ("Get-Content ../note.txt", "proposed")
     assert copilot_native.record()["ran"] == [] and not (project_dir / "ran.txt").exists()
@@ -224,7 +224,7 @@ def test_a_two_file_apply_patch_is_asked_at_its_hook_file_by_file(
     project_dir,  # noqa: F811
 ):
     client, provider = p4(copilot_native, [{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     for path in ("a.txt", "b.txt"):
         card = proposed(client, cid, path)
         assert f"+made {path[0]}" in card["diff"] and not (project_dir / "a.txt").exists()
@@ -275,7 +275,7 @@ def test_its_native_request_after_its_hook_opens_no_second_card(
     client, provider = p4(
         copilot_native, [{"shell": "pytest -q", "output": "ok", "then_native": True}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     snap = wait_run(client, cid, run_id)
@@ -294,7 +294,7 @@ def test_a_native_request_naming_something_else_after_its_hook_is_a_second_card(
         copilot_native,
         [{"shell": "pytest -q", "then_native": True, "native_command": other}, {"say": "ok"}],
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     second = card_for(client, cid, other)
@@ -319,7 +319,7 @@ def test_kolonis_own_and_its_quiet_tools_pass_its_hook_without_a_card(
         ],
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(copilot_native) == [("hook", APPROVE)] * 3
@@ -499,7 +499,7 @@ def test_a_patch_that_moves_a_file_closes_every_card_it_opened(
     from tests.test_copilot_headless_scenarios import ORIGIN, question
 
     client, provider = p4(copilot_native, [{"patch": MOVE}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     # each file of it is asked: the one it updates, then the one it moves it to
     for number in (1, 2) if allow else (1,):
         asked = question(client, cid, number)
@@ -648,7 +648,7 @@ def test_a_patch_that_moves_a_file_before_another_closes_each_card_by_the_id_it_
     from tests.test_copilot_headless_scenarios import ORIGIN, question
 
     client, provider = p4(copilot_native, [{"patch": MOVE_AND_ADD}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     for number in (1, 2):  # hello.py, then the file it moves to: asked in words
         asked = question(client, cid, number)
         client.post(
@@ -700,7 +700,7 @@ def test_a_follow_up_judged_again_is_shown_without_kolonis_prefix_and_closes_the
         copilot_native,
         [{"shell": "npm run build", "then_native": True, "paths": ["dist"]}, {"say": "ok"}],
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     first = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{first['id']}/approve", json={})
     deadline, second = time.monotonic() + scaled(10), None

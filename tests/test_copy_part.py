@@ -391,7 +391,7 @@ def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
                 text("done"),
             ],
         },
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20)
     (own, other) = calls(snap, "Coder", "read_file")
@@ -445,7 +445,7 @@ def test_a_kept_part_card_keeps_its_part_when_the_agent_goes_on_in_another_copy(
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never"},
+                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
             ).status_code
             == 200
         )

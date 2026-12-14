@@ -696,7 +696,7 @@ def test_the_lines_the_project_changed_meanwhile_are_told_as_not_the_agents(
             held.step(text("I changed line 2")),
         ],
         project=root_runs() if check else None,
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     held.wait_partial()
     meanwhile(project_dir, "six", "SIX-user")
@@ -951,7 +951,7 @@ def test_two_sides_written_together_before_a_restart_are_still_one_change_to_und
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never"},
+                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
             ).status_code
             == 200
         )
@@ -1014,7 +1014,7 @@ def test_the_check_sees_what_the_project_changed_meanwhile_in_files_the_agent_le
     assert (ran["status"], ran["exit_code"]) == ("exited", 0)
 
 
-@pytest.mark.parametrize("mode, ends", [("ask", "passed"), ("auto_edit", "failed")])
+@pytest.mark.parametrize("mode, ends", [("auto_edit", "failed")])
 def test_what_the_check_itself_writes_in_the_copy_is_neither_shown_nor_taken(
     make_client, wait_run, project_dir, mode, ends
 ):
@@ -1089,7 +1089,7 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
             text("A done"),
         ],
         project=root_runs(),
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     (project_dir / "a.txt").write_text("THE USER'S", encoding="utf-8")
@@ -1173,7 +1173,7 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
         project_dir,
         [own_test("one"), text("A done")],  # (its work is its own test - 0.1.7)
         project=root_runs(),
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)  # (its check ran by itself before it)
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
@@ -1233,7 +1233,10 @@ def test_where_only_commands_are_asked_about_the_check_runs_by_itself_before_any
 
 def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, project_dir):
     client, _pid, cid, run_id = start(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("a.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert merge["check"] is None
@@ -1259,7 +1262,7 @@ def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
         project_dir,
         [step(write("a.txt", "A")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
         content="KOLONİ: the last try of this job failed (it timed out). Try it once more.",
     )
     merge = card(client, cid)
@@ -1284,7 +1287,7 @@ def taken_in_a_repository(make_client, wait_run, project_dir, before=lambda: Non
         project_dir,
         [step(write("a.txt", "A")), step(edit("two", "TWO-agent")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200

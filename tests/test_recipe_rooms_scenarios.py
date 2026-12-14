@@ -315,7 +315,7 @@ def test_one_more_of_a_step_whose_agents_card_waits_is_told_to_wait_for_the_user
         cid, run_id = begin(
             client,
             project_dir,
-            mode="ask",
+            mode="auto_edit",
             teams_mode="manual",
             teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": build["id"]}],
         )

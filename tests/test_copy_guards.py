@@ -881,7 +881,7 @@ def test_apply_on_a_kept_card_does_not_delete_a_file_that_was_refused(
         assert kept_folders(settings_env) == [] and list((tmp_path / "elsewhere").iterdir()) == []
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_a_copy_taken_in_while_the_app_runs_is_kept_while_it_holds_a_file_that_was_refused(
     make_client, wait_run, project_dir, tmp_path, mode
 ):
@@ -902,10 +902,6 @@ def test_a_copy_taken_in_while_the_app_runs_is_kept_while_it_holds_a_file_that_w
     (tmp_path / "elsewhere").mkdir()
     copies._link(project_dir / "sub", tmp_path / "elsewhere")
     held.release()
-    if mode == "ask":
-        snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
-        assert files(snap["merges"][0]) == {"a.txt": "ready", "sub/new.txt": "refused"}
-        assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed" and snap["claims"] == []
     (card,) = snap["merges"]

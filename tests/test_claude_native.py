@@ -108,7 +108,7 @@ def test_claude_code_asks_before_it_writes_and_the_user_approves(claude_app, wai
     client, provider, _ = claude_app(
         [{"say": "I will fix it."}, WRITE, {"say": "Fixed."}], model="claude-sonnet-5-5"
     )
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
     assert (change["status"], change["path"], change["origin"]) == ("proposed", "hello.py", "cli")
@@ -173,7 +173,7 @@ def test_a_command_that_reads_another_runs_bridge_file_waits_at_full_auto(
 
 def test_a_rejected_write_is_not_made_and_claude_code_is_told(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([WRITE, {"say": "I left it alone."}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -187,7 +187,7 @@ def test_a_rejected_write_is_not_made_and_claude_code_is_told(claude_app, wait_r
 
 def test_a_command_of_its_own_waits_for_approval_and_is_recorded(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([BASH, {"say": "Tests pass."}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
@@ -201,7 +201,7 @@ def test_a_command_of_its_own_waits_for_approval_and_is_recorded(claude_app, wai
 
 def test_a_rejected_command_does_not_run(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([{**BASH, "write": ["ran.txt", "x"]}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -306,7 +306,7 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
             {"say": "Fetched."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "WebFetch" in question["question"] and "example.com" in question["question"]
     # KOLONİ's own question, and said to be: not one the agent put to the user
@@ -360,7 +360,7 @@ def test_claude_code_reaches_other_agents_through_koloni(claude_app, wait_run, p
     )
     local = client.get("/api/providers").json()[0]
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": local["id"]})
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [a["provider_name"] for a in snap["agents"]] == ["Claude", "Local"]
@@ -370,7 +370,7 @@ def test_claude_code_reaches_other_agents_through_koloni(claude_app, wait_run, p
 
 def test_stop_while_claude_code_waits_for_approval(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([WRITE, {"hang": True}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     wait_status(client, cid, "waiting_approval")
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
@@ -383,7 +383,7 @@ def test_the_level_can_change_while_claude_code_works_but_not_under_codex(
     claude_app, wait_run, project_dir
 ):
     client, provider, _ = claude_app([WRITE, {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     # it asks, so nothing is lost by lowering or raising the level under it
     assert (
@@ -491,7 +491,7 @@ def test_what_was_approved_and_never_reported_is_settled_when_the_run_ends(
 
 def test_stop_after_approval_leaves_one_true_record_of_the_write(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([{**WRITE, "pause": 30}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     client.post(f"/api/file-changes/{change['id']}/approve")
     for _ in range(300):  # the CLI has written the file and is still busy
@@ -511,7 +511,7 @@ def test_a_write_that_claude_code_is_slow_to_make_is_approved_at_once_and_never_
     makes the change itself, and here never does. Stop does not turn the yes into a no."""
     slow = {key: value for key, value in WRITE.items() if key != "write"}
     client, provider, _ = claude_app([{**slow, "pause": 30}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     began = time.monotonic()
     said = client.post(f"/api/file-changes/{change['id']}/approve")
@@ -660,7 +660,7 @@ def test_an_edit_of_a_file_with_windows_line_endings_still_shows_its_diff(
         "write": ["two.py", "a = 10\r\nb = 20\r\nc = 3\r\n"],
     }
     client, provider, _ = claude_app([edit, {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     assert snap["questions"] == []  # a real diff, not a question in words
     change = snap["file_changes"][0]
@@ -681,7 +681,7 @@ def test_kolonis_own_tools_need_no_leave_and_its_sub_agents_words_are_not_its_ow
             {"say": "Done."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     snap = wait_run(client, cid, run_id)
     assert [
         m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]
@@ -885,7 +885,7 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(claude_app, wait_r
             {"say": "Done."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     # leave for the sub-agent itself is asked in words; nothing runs before the answer
     snap = wait_status(client, cid, "waiting_approval")
     question = snap["questions"][0]
@@ -956,7 +956,7 @@ def test_a_sub_agent_never_reported_done_is_not_called_done_when_the_run_ends(
 
 def test_a_sub_agent_that_was_refused_is_no_sub_agent(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([{**AGENT}, {"say": "Done."}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     client.post(
         f"/api/questions/{question['id']}/answer",
@@ -1225,7 +1225,7 @@ def test_it_ending_while_its_sub_agent_works_in_the_background_is_said_to_cut_it
 
 ORIGIN = "http://127.0.0.1:8790"
 NOBODY = "nobody is here to ask"
-LEVELS = ["ask", "auto_edit", "full_auto"]
+LEVELS = ["auto_edit", "full_auto"]
 RAN = {**BASH, "write": ["ran.txt", "x"]}  # a command that leaves a mark when it really runs
 
 
@@ -1239,7 +1239,7 @@ def nothing_was_asked(snap, statuses):
 
 def test_a_turn_the_user_started_is_given_its_tools_as_before(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([{"say": "looked"}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     wait_run(client, cid, run_id)
     argv = claude_app.record()["argv"]
     # (but for those never given: slice 89b)

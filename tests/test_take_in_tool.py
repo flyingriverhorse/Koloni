@@ -200,7 +200,7 @@ def test_at_ask_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
     make_client, wait_run, project_dir
 ):
     client, cid, _snap = run(
-        make_client, project_dir, wait_run, [SPAWN, text("ready")], permission_mode="ask"
+        make_client, project_dir, wait_run, [SPAWN, text("ready")], permission_mode="auto_edit"
     )
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="ok, put it in", id="t2"), text("in")]
@@ -394,7 +394,7 @@ def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
         project_dir,
         wait_run,
         [SPAWN, take(said="and put it in"), text("in")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     model = model_of(client)
     assert facts(MAY) in plain(result_of(model, "s"))
@@ -485,7 +485,7 @@ def test_below_full_auto_red_work_needs_a_reason_too(make_client, wait_run, proj
         [SPAWN, take(id="t"), text("it waits")],
         coder=RED,
         project=root_runs(),
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     model = model_of(client)
     assert red_facts(MAY) in plain(result_of(model, "s"))

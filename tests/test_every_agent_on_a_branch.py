@@ -324,7 +324,7 @@ def test_in_the_project_its_edit_waits_for_the_user_at_ask(make_client, wait_run
     from tests.test_parallel import until
 
     client, _pid, cid, _run_id = start(
-        make_client, project_dir, CODER, lead=LEAD, permission_mode="ask"
+        make_client, project_dir, CODER, lead=LEAD, permission_mode="auto_edit"
     )
     snap = until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["file_changes"]))
     assert "TWO-agent" not in (project_dir / "lines.txt").read_text()

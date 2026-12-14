@@ -6,15 +6,13 @@ model, plain."""
 
 import json
 import re
-import time
 from pathlib import Path
 
 import pytest
 
-from app.agent import TERMINAL
 from app.agent import stronger_mixin as s11
 from app.checked import request_kept
-from tests.conftest import scaled, set_settings
+from tests.conftest import set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -311,37 +309,6 @@ def test_p14_a_round_that_restores_a_file_the_change_broke_is_asked_about_never_
     assert said_in_chat(snap, "landed") == ["In the project: shop/pricing.py (+1 −1)."]
 
 
-def test_p16_at_ask_a_change_the_user_approved_is_never_reverted(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([failing(), PASS])
-    client, _model = make_client(
-        [write(PRICING, RAISED), text("raised it"), write(PRICING, WAS, "w2"), text("fixed")],
-        executor=executor,
-    )
-    cid, run_id = own(client, shop(project_dir), ASKED, mode="ask")
-    approved, deadline = [], time.monotonic() + scaled(30)
-    while time.monotonic() < deadline:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if next(r for r in snap["runs"] if r["id"] == run_id)["status"] in TERMINAL:
-            break
-        for one in snap["file_changes"]:
-            if one["status"] in ("pending", "proposed") and one["id"] not in approved:
-                assert client.post(f"/api/file-changes/{one['id']}/approve", headers=OWN).is_success
-                approved.append(one["id"])
-        for one in snap.get("commands", []):
-            if one["status"] in ("pending", "proposed"):
-                client.post(
-                    f"/api/commands/{one['id']}/approve", json={"remember": False}, headers=OWN
-                )
-        time.sleep(0.05)
-    snap = wait_run(client, cid, run_id)
-    texts = [one[2] for one in rows_of(snap, run_id)]
-    assert len(approved) == 2 and UNDONE in texts, (approved, texts)
-    assert (project_dir / PRICING).read_text(encoding="utf-8") == WAS  # (the user's yes stands)
-    assert all(status == "applied" for _who, _path, status in files(snap)), files(snap)
-
-
 def test_p7_run_checks_under_tests_left_alone_sends_no_fix_and_says_nothing_stale(
     make_client, wait_run, project_dir
 ):
@@ -490,15 +457,15 @@ def chat(client, project_dir):
 def test_the_users_own_message_is_the_request_and_one_from_no_page_is_none(
     make_client, project_dir
 ):
-    client, _model = make_client([text("ok"), text("ok"), text("ok")])
+    client, _model = make_client([text("ok"), text("ok")])
     cid = chat(client, project_dir)
     mine = client.post(f"/api/conversations/{cid}/messages", json={"content": REQUEST}, headers=OWN)
     assert typed(client, mine.json()["run"]["id"]) == REQUEST
-    # (a script, an agent's command: no word of the user's - nothing left alone, nothing quoted)
+    # (a script, an agent's command: no word of the user's - refused at every level, 0.2.0)
     other = client.post(
         f"/api/conversations/{cid}/messages", json={"content": REQUEST}, headers={"Origin": None}
     )
-    assert typed(client, other.json()["run"]["id"]) == ""
+    assert other.status_code == 403, other.text
     # (the page's Fix it: KOLONİ's words around none of the user's)
     fix = "The tests KOLONİ ran at the end of the last turn failed: `pytest`. Fix what fails."
     page = client.post(

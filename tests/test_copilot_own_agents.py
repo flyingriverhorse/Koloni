@@ -197,7 +197,7 @@ def test_at_ask_a_role_that_changes_things_is_a_card_and_so_is_each_tool_it_is_g
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "koloni-runner" in question["question"] and "Run the build." in question["question"]
     assert copilot_native.record()["answers"] == []  # (nothing opened before the answer)
@@ -235,7 +235,7 @@ def test_at_ask_a_role_that_only_reads_opens_with_no_card_and_one_denied_never_o
         ],
         role,
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     if answer:
         question = wait_status(client, cid, "waiting_approval")["questions"][0]
         client.post(
@@ -805,7 +805,7 @@ def test_a_level_tightened_to_ask_mid_turn_makes_its_role_a_card(
     cid, run_id = start(client, project_dir, provider)  # full_auto
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     tightened = client.patch(
-        f"/api/conversations/{cid}", json={"permission_mode": "ask"}, headers=ORIGIN
+        f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"}, headers=ORIGIN
     )
     assert tightened.status_code == 200, tightened.text
     client.post(f"/api/commands/{asked['id']}/approve", json={})
@@ -831,7 +831,7 @@ def test_at_ask_a_sub_agents_git_read_asks_where_its_leads_runs(
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     question = until_question(client, cid)  # (its Lead's git read ran unasked before it)
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"}, headers=ORIGIN)
     from tests.test_parallel import until

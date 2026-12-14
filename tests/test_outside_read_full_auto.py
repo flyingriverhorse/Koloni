@@ -146,7 +146,7 @@ def read_in(prompt):
 
 # --- the one rule, pure -----------------------------------------------------------------------
 
-LEVELS = ("ask", "auto_edit", "full_auto", "unwatched", "away", "off")
+LEVELS = ("auto_edit", "full_auto", "unwatched", "away", "off")
 ACTIONS = ("read_file", "list_dir", "search", "write_file", "edit_file", "run_command")
 WORDS = ("fine", "risky", "unasked")
 # What a read at Full auto in a chat you watch is not read for, no card, the judge not asked (0.1.13).
@@ -579,7 +579,7 @@ def test_a_change_or_a_run_outside_is_the_card_at_full_auto(
     assert executor.started == [] and kept(client) == []
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_below_full_auto_a_read_outside_is_the_card_as_before(
     judging, wait_run, project_dir, other, mode
 ):
@@ -873,7 +873,7 @@ def test_what_changed_while_the_judge_looked_is_not_read_or_the_card(
     box: dict = {}
     change = {
         "a key written": lambda: target.write_text(f"openai = {KEY}\n", encoding="utf-8"),
-        "the level lowered": lambda: _all(box["client"], Conversation, permission_mode="ask"),
+        "the level lowered": lambda: _all(box["client"], Conversation, permission_mode="auto_edit"),
         "judge off": lambda: _judge_off(box["client"]),
         "words": lambda: _all(box["client"], Project, rules="Never read outside the project."),
     }[meanwhile]

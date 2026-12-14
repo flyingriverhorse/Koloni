@@ -676,7 +676,7 @@ def test_at_full_auto_an_ordinary_command_is_not_asked(make_client, wait_run, pr
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_below_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     make_client, wait_run, project_dir, mode
 ):

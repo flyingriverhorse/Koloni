@@ -304,7 +304,7 @@ def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_ask_and_undon
 ):
     client, model, _pid, cid = began(make_client, project_dir, [text("seen")])
     assert (
-        client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"}).status_code
+        client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"}).status_code
         == 200
     )
     saved, day = project_dir / "docs" / "attachments", date.today().isoformat()

@@ -71,11 +71,11 @@ def test_a_card_says_a_change_to_approve_apart_from_a_question(make_client, wait
         project_dir,
         [
             step(call("ask_user", {"question": "Which one?"}, "q1")),
-            step(write("a.txt", "A")),
+            step(write("AGENTS.md", "A")),  # (a standing file: a card at Auto-edit)
             text("done"),
         ],
     )
-    cid = talk(client, pid, permission_mode="ask", lead_hands_code=False)
+    cid = talk(client, pid, permission_mode="auto_edit", lead_hands_code=False)
     run_id = go(client, cid)
     snap = until(client, cid, lambda s: [q["status"] for q in s["questions"]] == ["pending"])
     (lead,) = on_board(board(client, pid), cid)["agents"]
@@ -121,7 +121,7 @@ def test_koloni_s_own_card_for_an_agent_waits_but_is_not_the_agent_asking(
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = talk(client, pid, permission_mode="ask")
+    cid = talk(client, pid, permission_mode="auto_edit")
     run_id = go(client, cid)
     gate.wait_partial()
     with client.app.state.session_factory() as session:

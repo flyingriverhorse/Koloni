@@ -61,7 +61,7 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
         ],
         **P4,  # (below Full auto a Copilot on protocol 3 runs as its talker)
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
@@ -83,7 +83,7 @@ def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
     client, provider = copilot_native(
         [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -591,7 +591,7 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     client, provider = copilot_native(
         [{"write": "notes.txt", "content": "kept\n", "contents": "", "edits": True}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     card = proposed(client, cid, "notes.txt")
     assert "+kept" in card["diff"]
     client.post(f"/api/file-changes/{card['id']}/approve")
@@ -602,7 +602,7 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
 @pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_deletion_is_asked_about_as_one(copilot_native, wait_run, project_dir):  # noqa: F811
     client, provider = copilot_native([{"delete": "hello.py", "edits": True}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "hello.py" in question["question"] and "delete" in question["question"]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Deny"}, headers=ORIGIN)
@@ -955,7 +955,7 @@ def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
     client, provider = copilot_native(
         [{"shell": here_string(ADD_B), "touches": {"b.py": "x"}}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     card = proposed(client, cid, "b.py")
     assert "+print('b')" in card["diff"]
     client.post(f"/api/file-changes/{card['id']}/reject")
@@ -1380,7 +1380,7 @@ def test_a_one_file_apply_patch_is_its_file_card(
     client, provider = copilot_native(
         [{"patch": f"*** Begin Patch\n{UPDATE_HELLO}\n*** End Patch"}, {"say": "Patched."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     card = proposed(client, cid, "hello.py")
     assert "+print('hello')" in card["diff"]
     assert hello(project_dir) == "print('hi')\n"  # nothing written before the yes
@@ -1400,7 +1400,7 @@ def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
     project_dir,  # noqa: F811
 ):
     client, provider = copilot_native([{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     for path in ("a.txt", "b.txt"):
         card = proposed(client, cid, path)
         assert f"+made {path[0]}" in card["diff"]
@@ -1424,7 +1424,7 @@ def test_one_refused_file_of_an_apply_patch_refuses_it_all(
     project_dir,  # noqa: F811
 ):
     client, provider = copilot_native([{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     client.post(f"/api/file-changes/{proposed(client, cid, 'a.txt')['id']}/approve")
     client.post(f"/api/file-changes/{proposed(client, cid, 'b.txt')['id']}/reject")
     snap = wait_run(client, cid, run_id)

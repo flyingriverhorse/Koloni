@@ -42,7 +42,9 @@ def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
         text("done"),
     ]
     coder = [step(edit("two", "TWO-agent", path="notes.txt")), text("A done")]
-    client, _pid, cid, run_id = start(make_client, repo, coder, lead=lead, permission_mode="ask")
+    client, _pid, cid, run_id = start(
+        make_client, repo, coder, lead=lead, permission_mode="auto_edit"
+    )
     merge = card(client, cid)
     if meanwhile is not None:
         meanwhile(repo)

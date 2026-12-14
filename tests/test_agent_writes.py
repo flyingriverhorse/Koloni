@@ -35,37 +35,49 @@ def read(project_dir, name="hello.py"):
     return (project_dir / name).read_bytes().decode()
 
 
-def test_ask_mode_waits_then_applies_on_approval(make_client, wait_run, project_dir):
-    client, model = make_client([edit(), text("Changed the greeting.")])
+# A file that steers agents' later turns: its write waits on its card at Auto-edit (0.2.0: the one
+# level below Full auto, where any other file is written at once).
+STANDING = ".github/hello.py"
+
+
+def standing(project_dir, content=b"print('hi')\n"):
+    (project_dir / ".github").mkdir(exist_ok=True)
+    (project_dir / STANDING).write_bytes(content)
+
+
+def test_a_standing_file_waits_then_applies_on_approval(make_client, wait_run, project_dir):
+    standing(project_dir)
+    client, model = make_client([edit(STANDING), text("Changed the greeting.")])
     cid, run_id = start(client, project_dir, "say hello instead")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
-    assert (change["status"], change["kind"], change["path"]) == ("proposed", "modify", "hello.py")
+    assert (change["status"], change["kind"], change["path"]) == ("proposed", "modify", STANDING)
     assert (change["additions"], change["deletions"]) == (1, 1)
     assert "+print('hello')" in change["diff"] and "-print('hi')" in change["diff"]
     assert snap["tool_calls"][0]["status"] == "running"
-    assert "'hi'" in read(project_dir)  # not written yet
+    assert "'hi'" in read(project_dir, STANDING)  # not written yet
 
     approved = client.post(f"/api/file-changes/{change['id']}/approve")
     assert approved.status_code == 200 and approved.json()["status"] == "applied"
     snap = wait_run(client, cid, run_id)
-    assert "'hello'" in read(project_dir)
+    assert "'hello'" in read(project_dir, STANDING)
     assert snap["tool_calls"][0]["status"] == "succeeded"
     assert snap["file_changes"][0]["decided_at"]
-    assert model.calls[1][-1]["content"].startswith("applied: hello.py (+1 -1)")
+    assert model.calls[1][-1]["content"].startswith(f"applied: {STANDING} (+1 -1)")
     assert snap["runs"][0]["status"] == "completed"
 
 
 def test_reject_leaves_the_file_and_tells_the_model(make_client, wait_run, project_dir):
-    client, model = make_client([edit(), text("Okay, left it.")])
+    standing(project_dir)
+    client, model = make_client([edit(STANDING), text("Okay, left it.")])
     cid, run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
-    assert "'hi'" in read(project_dir)
+    assert "'hi'" in read(project_dir, STANDING)
     assert snap["tool_calls"][0]["status"] == "denied"
     result = model.calls[1][-1]["content"]
-    assert result.startswith("rejected: the user declined this change to hello.py")
+    assert result.startswith(f"rejected: the user declined this change to {STANDING}")
     # A real model took a vaguer message as a tool failure and retried with write_file.
     assert "not a tool error" in result and "with any tool" in result
     assert snap["runs"][0]["status"] == "completed"
@@ -74,30 +86,32 @@ def test_reject_leaves_the_file_and_tells_the_model(make_client, wait_run, proje
 def test_file_changed_while_waiting_is_a_conflict_not_an_overwrite(
     make_client, wait_run, project_dir
 ):
-    client, model = make_client([edit(), text("I will re-read it.")])
+    standing(project_dir)
+    client, model = make_client([edit(STANDING), text("I will re-read it.")])
     cid, run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    (project_dir / "hello.py").write_bytes(b"print('edited by me')\n")
+    (project_dir / STANDING).write_bytes(b"print('edited by me')\n")
     assert client.post(f"/api/file-changes/{change['id']}/approve").json()["status"] == "conflict"
     snap = wait_run(client, cid, run_id)
-    assert read(project_dir) == "print('edited by me')\n"
+    assert read(project_dir, STANDING) == "print('edited by me')\n"
     assert snap["tool_calls"][0]["status"] == "failed"
-    assert model.calls[1][-1]["content"].startswith("conflict: hello.py changed on disk")
+    assert model.calls[1][-1]["content"].startswith(f"conflict: {STANDING} changed on disk")
 
 
 def test_file_deleted_while_waiting_is_a_conflict(make_client, wait_run, project_dir):
-    client, _ = make_client([edit(), text("ok")])
+    standing(project_dir)
+    client, _ = make_client([edit(STANDING), text("ok")])
     cid, run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    (project_dir / "hello.py").unlink()
+    (project_dir / STANDING).unlink()
     assert client.post(f"/api/file-changes/{change['id']}/approve").json()["status"] == "conflict"
     wait_run(client, cid, run_id)
-    assert not (project_dir / "hello.py").exists()
+    assert not (project_dir / STANDING).exists()
 
 
 def test_auto_mode_writes_immediately_and_can_be_reverted(make_client, wait_run, project_dir):
     client, _ = make_client([write("notes/new.txt", "first\n"), text("Created it.")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start(client, project_dir)  # (a new chat's level: Auto-edit files)
     snap = wait_run(client, cid, run_id)
     change = snap["file_changes"][0]
     assert (change["status"], change["kind"]) == ("applied", "create")
@@ -115,8 +129,8 @@ def test_a_file_that_stands_over_later_turns_is_asked_about_at_every_level(
     make_client, wait_run, project_dir, mode, path
 ):
     """`.claude/` tells later turns what they may do, and an environment's `.pth` runs at every
-    start of its Python: its write waits for the user's word at Auto-edit and Full auto too, as
-    in Ask (K-claude-yazma)."""
+    start of its Python: its write waits for the user's word at Auto-edit and Full auto alike
+    (K-claude-yazma)."""
     client, _ = make_client([write(path, "{}"), text("Done.")])
     cid, run_id = start_in_mode(client, project_dir, mode)
     snap = wait_status(client, cid, "waiting_approval")
@@ -469,7 +483,8 @@ def test_identical_content_is_not_a_change(make_client, wait_run, project_dir):
 
 
 def test_cancel_while_waiting_rejects_the_pending_change(make_client, wait_run, project_dir):
-    client, _ = make_client([edit()])
+    standing(project_dir)
+    client, _ = make_client([edit(STANDING)])
     cid, run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     client.post(f"/api/runs/{run_id}/cancel")
@@ -479,24 +494,30 @@ def test_cancel_while_waiting_rejects_the_pending_change(make_client, wait_run, 
     assert snap["tool_calls"][0]["status"] == "interrupted"
     r = client.post(f"/api/file-changes/{change['id']}/approve")
     assert r.status_code == 409 and "no longer waiting" in r.json()["detail"]
-    assert "'hi'" in read(project_dir)
+    assert "'hi'" in read(project_dir, STANDING)
 
 
-def test_switching_to_auto_mid_run_applies_later_edits_directly(make_client, wait_run, project_dir):
+def test_a_level_raised_mid_run_applies_later_edits_directly(make_client, wait_run, project_dir):
+    # (The level is read at each write: AGENTS.md waits at Auto-edit, not at Full auto.)
+    (project_dir / "AGENTS.md").write_bytes(b"print('hi')\n")
     client, _ = make_client(
-        [edit(new="one", id="a"), edit(old="one", new="two", id="b"), text("done")]
+        [
+            edit("AGENTS.md", new="one", id="a"),
+            edit("AGENTS.md", old="one", new="two", id="b"),
+            text("done"),
+        ]
     )
     cid, run_id = start(client, project_dir)
     first = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "auto_edit"},
+        json={"permission_mode": "full_auto"},
         headers={"Origin": "http://127.0.0.1:8790"},
     )
     client.post(f"/api/file-changes/{first['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["file_changes"]] == ["applied", "applied"]
-    assert read(project_dir) == "print('two')\n"
+    assert read(project_dir, "AGENTS.md") == "print('two')\n"
 
 
 def test_decisions_on_unknown_changes_are_404(make_client):
@@ -518,8 +539,8 @@ def test_change_events_are_replayable(make_client, wait_run, project_dir):
 def test_a_change_carries_its_hunks_and_its_whole_diff_is_read_on_asking(make_client, project_dir):
     # (slice 42a) Events and the snapshot hold three lines around each change; the Changes
     # window asks for the rest of the file when a fold is opened - up to a size.
-    (project_dir / "long.txt").write_text("".join(f"line {n}\n" for n in range(1, 41)))
-    client, _ = make_client([edit("long.txt", "line 20", "line twenty"), text("Done.")])
+    standing(project_dir, "".join(f"line {n}\n" for n in range(1, 41)).encode())
+    client, _ = make_client([edit(STANDING, "line 20", "line twenty"), text("Done.")])
     cid, _ = start(client, project_dir, "change line 20")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert "+line twenty" in change["diff"] and "\n line 1\n" not in change["diff"]
@@ -531,8 +552,8 @@ def test_a_change_carries_its_hunks_and_its_whole_diff_is_read_on_asking(make_cl
 
 
 def test_the_whole_diff_of_too_large_a_file_is_refused(make_client, project_dir):
-    (project_dir / "big.txt").write_text("x" * 120_000 + "\nlast\n")
-    client, _ = make_client([edit("big.txt", "last", "LAST"), text("Done.")])
+    standing(project_dir, ("x" * 120_000 + "\nlast\n").encode())
+    client, _ = make_client([edit(STANDING, "last", "LAST"), text("Done.")])
     cid, _ = start(client, project_dir, "change the last line")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     refused = client.get(f"/api/file-changes/{change['id']}/diff")

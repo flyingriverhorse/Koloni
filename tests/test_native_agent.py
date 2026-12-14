@@ -669,7 +669,7 @@ def test_the_level_can_be_lowered_under_native_codex_at_work_now_that_it_asks(
         if client.get(f"/api/conversations/{cid}").json()["commands"]:
             break
         time.sleep(0.02)
-    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
+    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
     assert lowered.status_code == 200, lowered.text
     assert wait_run(client, cid, run_id, timeout=30)["runs"][0]["status"] == "completed"
 

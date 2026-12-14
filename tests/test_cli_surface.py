@@ -144,9 +144,7 @@ def test_copilot_runs_natively_or_the_old_way_by_its_protocol_and_its_card_says(
     assert shown["version_note"] == said
 
 
-@pytest.mark.parametrize(
-    "mode, native", [("auto_edit", False), ("ask", False), ("full_auto", True)]
-)
+@pytest.mark.parametrize("mode, native", [("auto_edit", False), ("full_auto", True)])
 def test_below_full_auto_a_protocol_3_copilot_runs_as_its_session_and_its_card_says(
     copilot_native,
     wait_run,

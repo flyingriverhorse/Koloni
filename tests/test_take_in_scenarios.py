@@ -194,7 +194,7 @@ def test_where_the_user_is_asked_a_file_that_went_together_says_so(
         make_client,
         project_dir,
         [step(edit("two", "TWO-agent")), held.step(text("A done"))],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     held.wait_partial()
     meanwhile(project_dir, "six", "SIX-user")
@@ -444,7 +444,7 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card(
         project_dir,
         [step(write("a.txt", "A")), own_test("one"), text("A done")],
         project=root_runs(),
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     snap = client.get(f"/api/conversations/{cid}").json()
@@ -474,7 +474,7 @@ def asked_command(client, cid):
     return one, why
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_koloni_asks_before_its_own_check_that_deletes_and_declined_it_is_said(
     make_client, wait_run, project_dir, mode
 ):
@@ -537,7 +537,7 @@ def test_what_was_taken_is_committed_by_the_users_click_and_nothing_else_with_it
         project_dir,
         [step(write("a.txt", "A")), step(edit("two", "TWO-agent")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert merge["commit"] is None  # not before it is in the project
@@ -588,7 +588,7 @@ def test_a_commit_that_cannot_be_made_says_why_and_leaves_the_work_in_the_projec
         project_dir,
         [step(write("a.txt", "A")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
@@ -618,7 +618,7 @@ def test_a_commit_is_offered_only_where_the_user_said_so_and_the_project_is_the_
         project_dir,
         [step(write("a.txt", "A")), text("A done")],
         project={"git_commit": case != "setting off"},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200

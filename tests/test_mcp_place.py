@@ -220,7 +220,7 @@ def test_in_ask_mode_the_call_is_asked_about_and_then_the_start(
     _made, record, script, *_ = in_project(client, tmp_path, project_dir)
     give(client, "Lead", "fake")
     script.write_text(script.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     first = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert first["options"] == ["Allow", "Deny"]
     client.post(f"/api/questions/{first['id']}/answer", json={"answer": "Allow"})

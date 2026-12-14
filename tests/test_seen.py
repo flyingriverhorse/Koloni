@@ -89,8 +89,12 @@ def test_changes_that_wait_are_one_thing_on_the_board_with_nobody_asking_besides
     make_client, wait_run, project_dir
 ):
     # (What the badge counts: an agent that asks, plus each set of changes - never one twice.)
+    # (its copy holds AGENTS.md, a file that steers agents: asked about at Auto-edit)
     client, _model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("AGENTS.md", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     told = on_board(board(client, snap["conversation"]["project_id"]), cid)
@@ -110,8 +114,7 @@ def test_only_a_message_from_the_apps_own_page_brings_a_conversation_back(
     sent = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "hi"}, headers=NO_ORIGIN
     )
-    assert sent.status_code == 201, sent.text
-    wait_run(client, cid, sent.json()["run"]["id"])
+    assert sent.status_code == 403, sent.text  # (refused at every level, 0.2.0)
     assert listed(client, pid, cid)["archived_at"] is not None
     client.headers["Origin"] = ORIGIN
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"})

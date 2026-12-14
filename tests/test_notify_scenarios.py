@@ -80,7 +80,7 @@ def test_a_host_allowed_by_hand_is_asked_without_a_card(
             step(get("https://other.example.org/", "b")),
             text("done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     rules = f"/api/conversations/{cid}/allowed-web"
     assert client.post(rules, json={"host": "example.com"}).status_code == 200
@@ -121,7 +121,7 @@ def test_a_secret_written_in_the_address_or_the_body_is_not_kept(
         "p",
     )
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(asked), text("done")], permission_mode="ask"
+        make_client, project_dir, [step(asked), text("done")], permission_mode="auto_edit"
     )
     run_id = go(client, cid)["id"]
     snap = until(client, cid, lambda s: s["web_requests"])

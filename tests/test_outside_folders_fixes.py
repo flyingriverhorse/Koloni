@@ -224,7 +224,7 @@ def test_claude_codes_own_read_of_a_secret_is_refused_and_elsewhere_asked(
     assert "never opened" in claude_app.record()["asked"][0]["message"]
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_level_says(
     claude_app,
     wait_run,
@@ -245,10 +245,6 @@ def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_lev
         model="claude-sonnet-5-5",
     )
     cid, run_id = native(client, provider, project_dir, mode, also_in=[str(other)])
-    if mode == "ask":
-        change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-        assert change["status"] == "proposed"
-        assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     (change,) = snap["file_changes"]
     assert (Path(change["path"]), change["status"]) == (other / "notes.md", "applied")
@@ -342,7 +338,7 @@ def test_a_path_with_a_root_and_no_drive_is_never_opened(home):
         opened(f"\\?\\{drive}\\x")
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_codex_is_given_the_listed_folders_at_every_level_now_that_it_asks(
     native_app,
     wait_run,

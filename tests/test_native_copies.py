@@ -139,7 +139,7 @@ def test_in_ask_mode_no_edit_of_a_native_sub_agent_is_asked_about_and_one_card_a
         "write": ["new.txt", "n\n"],
     }
     client, provider, _ = claude_app([WRITE, second, {"say": "Fixed."}], default_steps=LEAD)
-    cid, run_id = begin(client, project_dir, provider, mode="ask")
+    cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
     snap = until(
         client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=20
     )
@@ -414,7 +414,7 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
         ],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider, mode="ask")
+    cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
     # (Since slice 89b its Agent tool reaches KOLONİ through its hook: at Ask, a card.)
     (asked,) = until(client, cid, lambda s: s["questions"], timeout=20)["questions"]
     assert "Agent" in asked["question"]

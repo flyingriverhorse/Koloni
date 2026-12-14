@@ -57,7 +57,7 @@ def project(client, project_dir, **patch):
     return pid
 
 
-def converse(client, pid, mode="ask", content="go on"):
+def converse(client, pid, mode="auto_edit", content="go on"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}", json={"permission_mode": mode}, headers={"Origin": ORIGIN}
@@ -107,7 +107,7 @@ def test_in_a_folder_of_the_projects_list_the_tools_work_as_in_the_project(
 def test_a_write_there_still_waits_at_ask(make_client, project_dir, other):
     client, _model = make_client([write(str(other / "out.md"), "x\n"), text("ok")])
     pid = project(client, project_dir, also_in=[str(other)])
-    cid, _run_id = converse(client, pid, mode="ask")
+    cid, _run_id = converse(client, pid, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     assert snap["file_changes"][0]["status"] == "proposed"
     assert not (other / "out.md").exists()
@@ -188,7 +188,7 @@ def test_a_folder_the_user_names_is_opened_for_that_conversation_with_no_card(
     client, _model = make_client([read(other / "notes.md"), text("read it")])
     pid = project(client, project_dir)
     cid, run_id = converse(
-        client, pid, mode="ask", content=f"Read {other / 'notes.md'} and tell me what it says"
+        client, pid, mode="auto_edit", content=f"Read {other / 'notes.md'} and tell me what it says"
     )
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["status"] == "succeeded"  # nobody was asked
@@ -316,7 +316,7 @@ def test_a_secret_folder_named_by_the_user_is_not_opened(make_client, wait_run, 
 # --- any other path: asked -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_another_path_outside_is_asked_for_below_full_auto(
     make_client, wait_run, project_dir, other, mode
 ):
@@ -432,7 +432,7 @@ def test_claude_code_is_given_the_folders_with_add_dir(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "ask", "provider_id": provider["id"]},
+        json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
         headers={"Origin": ORIGIN},
     )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}).json()

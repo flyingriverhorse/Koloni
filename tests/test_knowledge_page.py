@@ -485,7 +485,7 @@ def test_create_role_checks_the_folder_again_once_approved(make_client, wait_run
         "r1",
     )
     client, _model = make_client({"Lead": [step(made), text("made")]})
-    cid, run_id = begin(client, project_dir, mode="ask", content="make a Stripe expert")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", content="make a Stripe expert")
     snap = wait_status(client, cid, "waiting_approval")
     # Meanwhile the user adds Stripe on the Knowledge page.
     pid = _pid(client, project_dir)

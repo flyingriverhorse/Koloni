@@ -65,8 +65,8 @@ def test_an_agent_that_only_reads_gets_no_copy(make_client, wait_run, project_di
 
 
 def interrupted(settings_env, project_dir):
-    """A turn in ask mode whose Coder's card is waiting when the app is closed; returns the
-    conversation's id."""
+    """A turn whose Coder's card is waiting when the app is closed - its copy holds AGENTS.md, a
+    file that steers agents, asked about at Auto-edit; returns the conversation's id."""
     app_ = create_app(
         load_settings(settings_env),
         model=ScriptedModel(
@@ -75,7 +75,7 @@ def interrupted(settings_env, project_dir):
                     step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
                     text("done"),
                 ],
-                "Coder": [step(write("a.txt", "A")), text("A done")],
+                "Coder": [step(write("AGENTS.md", "A")), text("A done")],
             }
         ),
     )
@@ -86,7 +86,7 @@ def interrupted(settings_env, project_dir):
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never"},
+                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
             ).status_code
             == 200
         )
@@ -106,12 +106,12 @@ def test_after_a_restart_the_kept_work_can_be_put_in_the_project(settings_env, p
     with again(settings_env) as client:
         (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
         assert card["status"] == "kept"
-        assert {f["path"]: f["state"] for f in card["files"]} == {"a.txt": "ready"}
-        assert not (project_dir / "a.txt").exists()
+        assert {f["path"]: f["state"] for f in card["files"]} == {"AGENTS.md": "ready"}
+        assert not (project_dir / "AGENTS.md").exists()
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         snap = client.get(f"/api/conversations/{cid}").json()
         assert snap["merges"][0]["status"] == "applied"
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
         assert [f["status"] for f in snap["file_changes"]] == ["applied"]
         assert not list(
             app.workspace.copies.folder(
@@ -126,11 +126,11 @@ def test_after_a_restart_what_changed_in_the_project_meanwhile_is_not_written_ov
     settings_env, project_dir
 ):
     cid = interrupted(settings_env, project_dir)
-    (project_dir / "a.txt").write_text("THE USER'S OWN", encoding="utf-8")
+    (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")
     with again(settings_env) as client:
         (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-        assert {f["path"]: f["state"] for f in card["files"]} == {"a.txt": "conflict"}
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "THE USER'S OWN"
+        assert {f["path"]: f["state"] for f in card["files"]} == {"AGENTS.md": "conflict"}
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
 
 
 def test_after_a_restart_discard_removes_the_kept_folder_and_nothing_else(
@@ -142,7 +142,7 @@ def test_after_a_restart_discard_removes_the_kept_folder_and_nothing_else(
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
         snap = client.get(f"/api/conversations/{cid}").json()
         assert snap["merges"][0]["status"] == "rejected"
-        assert not (project_dir / "a.txt").exists()
+        assert not (project_dir / "AGENTS.md").exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
         assert not list(
             app.workspace.copies.folder(

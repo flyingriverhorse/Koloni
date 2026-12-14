@@ -54,7 +54,7 @@ def sent(model):
     return json.dumps(model.calls)
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_reading_the_projects_env_waits_on_a_card_at_every_level(make_client, with_secret, mode):
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
     cid, _run_id = converse(client, project(client, with_secret), mode=mode)
@@ -112,7 +112,7 @@ def test_search_never_looks_inside_a_secret_and_says_it_left_it_out(
 
 def test_a_secret_files_name_is_still_listed(make_client, wait_run, with_secret):
     client, model = make_client([tool("list_dir", {"path": "."}), text("ok")])
-    cid, run_id = converse(client, project(client, with_secret), mode="ask")
+    cid, run_id = converse(client, project(client, with_secret), mode="auto_edit")
     wait_run(client, cid, run_id)
     listed = model.calls[1][-1]["content"]
     assert ".env" in listed and "sk-koloni-test" not in listed
@@ -120,6 +120,6 @@ def test_a_secret_files_name_is_still_listed(make_client, wait_run, with_secret)
 
 def test_a_file_that_is_not_a_secret_is_read_with_no_card(make_client, wait_run, with_secret):
     client, model = make_client([tool("read_file", {"path": "hello.py"}), text("ok")])
-    cid, run_id = converse(client, project(client, with_secret), mode="ask")
+    cid, run_id = converse(client, project(client, with_secret), mode="auto_edit")
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["status"] == "succeeded"

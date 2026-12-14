@@ -158,7 +158,7 @@ def test_a_card_left_open_past_the_bound_does_not_end_codexs_turn(
 ):
     monkeypatch.setattr(model_native, "CALL_SECONDS", 1.0)
     client, provider, _ = native_app([{"run": "pytest -q", "output": "ok\n"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked_now = wait_status(client, cid, "waiting_approval")["commands"][0]
     time.sleep(3)  # (the user is thinking)
     client.post(f"/api/commands/{asked_now['id']}/approve", json={})

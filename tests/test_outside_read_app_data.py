@@ -178,7 +178,7 @@ PLACES = [
     ("~/Games/pfx/drive_c/users/me/AppData/Local/App", True, "too_broad"),
     ("~/Games/pfx/drive_c/users/me/AppData/LocalLow/App/save.json", False, "app_data"),
 ]
-LEVELS = ("ask", "auto_edit", "full_auto", "unwatched", "away", "off")
+LEVELS = ("auto_edit", "full_auto", "unwatched", "away", "off")
 # What a read at Full auto in a chat you watch is not read for, no card (0.1.13): the rest the card.
 NOT_READ_KINDS = {"plain", "app_data", "too_broad", "key", "odd", "never"}
 # What Full auto's judge is asked of, written out: anything else is the card.
@@ -606,7 +606,7 @@ def test_a_judge_that_does_not_say_fine_reads_nothing(
     assert len(asked_of(judge)) == {"risky": 1, "unread": 2}.get(how, 0)
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
     judging, wait_run, project_dir, data, monkeypatch, mode
 ):
@@ -632,7 +632,7 @@ def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
         assert looked == [] and asked_of(judge) == []
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_below_full_auto_program_data_is_the_card_unasked(
     judging, wait_run, project_dir, data, mode
 ):
@@ -790,7 +790,7 @@ def test_a_typed_files_folder_joins_the_read_list_never_a_root_and_its_secrets_s
     named = [user / "settings.json", roaming, local, home, home / ".ssh" / "config"]
     message = "Look at " + ", ".join(f"`{one}`" for one in named) + "."
     client, _model = make_client([text("ok")])
-    _pid, cid, _run = start(client, project_dir, message, mode="ask")
+    _pid, cid, _run = start(client, project_dir, message, mode="auto_edit")
     read_list = client.get(f"/api/conversations/{cid}").json()["conversation"]["read_in"]
     assert [Path(one) for one in read_list] == [user.resolve()]  # (the file's folder alone)
     ws = Workspace(project_dir, also=[user.resolve()])

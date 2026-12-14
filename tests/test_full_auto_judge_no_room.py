@@ -423,10 +423,9 @@ def test_a_force_push_is_asked_of_its_measured_judge_alone(
     assert [one[0].provider for one in free] == ["Fast", "Spare"]
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_ask_and_auto_edit_ask_as_before(chained, wait_run, project_dir, mode):
+def test_auto_edit_asks_as_before(chained, wait_run, project_dir):
     client, _lead, models, executor = chained([cmd(LOOKED[0]), text("left")], {"Fast": [FULL]}, [])
-    _, cid, run_id = go(client, project_dir, mode=mode)
+    _, cid, run_id = go(client, project_dir, mode="auto_edit")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["judged"] is None and executor.started == [] and calls(models) == {"Fast": 0}

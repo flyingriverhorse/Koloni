@@ -171,7 +171,7 @@ def test_a_change_waits_for_approval_and_the_cli_waits_with_it(session_app, wait
     client, provider, _ = session_app(
         [{"call": "write_file", "args": {"path": "n.txt", "content": "new\n"}}, {"say": "Written."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
     assert change["status"] == "proposed" and not (project_dir / "n.txt").exists()
@@ -193,7 +193,7 @@ def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
     client, provider, _ = session_app(
         [{"call": "write_file", "args": {"path": "n.txt", "content": "x"}}, {"say": "Understood."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     client.post(f"/api/file-changes/{change['id']}/reject")
     snap = wait_run(client, cid, run_id)
@@ -228,7 +228,7 @@ def test_stop_ends_the_cli_and_settles_what_was_open(session_app, wait_run, proj
             {"hang": True},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     wait_status(client, cid, "waiting_approval")
     pid = session_app.record()["pid"]
     client.post(f"/api/runs/{run_id}/cancel")
@@ -502,7 +502,7 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
             {"say": "Went on."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = until(
         client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], timeout=20
     )
@@ -730,7 +730,7 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     client, provider, _ = session_app(
         [{"call_then_die": "write_file", "args": {"path": "n.txt", "content": "x"}, "after": 1}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "failed" and "crashed" in snap["runs"][0]["error"]
@@ -783,7 +783,7 @@ def test_a_server_shutdown_in_the_middle_of_a_session_settles_it(session_app, pr
             {"hang": True},
         ]
     )
-    cid, _run_id = start(client, project_dir, provider, mode="ask")
+    cid, _run_id = start(client, project_dir, provider, mode="auto_edit")
     wait_status(client, cid, "waiting_approval")
     pid = session_app.record()["pid"]
     client.portal.call(client.app.state.runner.shutdown)
@@ -1059,7 +1059,7 @@ def test_the_turn_stops_waiting_when_the_agent_that_asked_is_gone(
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    cid, run_id = _begin(client, project_dir, None, "ask")
+    cid, run_id = _begin(client, project_dir, None, "auto_edit")
     for _ in range(400):
         snap = client.get(f"/api/conversations/{cid}").json()
         if snap["file_changes"]:
@@ -1104,7 +1104,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
     )
-    cid, run_id = _begin(client, project_dir, provider, "ask", spawn_approval="never")
+    cid, run_id = _begin(client, project_dir, provider, "auto_edit", spawn_approval="never")
     gate.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
     change = snap["file_changes"][0]

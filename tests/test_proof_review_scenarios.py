@@ -951,7 +951,7 @@ def test_the_reviewer_runs_a_read_and_the_approved_tests_and_nothing_else_never_
         executor=executor,
     )
     # (At Ask: every command not covered would be a card - none of the Reviewer's is.)
-    cid, run_id = begin(client, project_dir, mode="ask", check_command=TESTS)
+    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command=TESTS)
     approve_write(client, cid, "a.py")
     snap = wait_run(client, cid, run_id)
     assert f"Review: Reviewer ({SIGN}) - MERGE, no findings" in texts(snap), texts(snap)

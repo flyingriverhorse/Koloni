@@ -37,7 +37,7 @@ def test_a_turns_card_takes_only_the_files_chosen_and_asks_on_about_the_rest(
     make_client, wait_run, project_dir
 ):
     client, _model, cid, run_id = one(
-        make_client, project_dir, [*TWO, text("A done")], permission_mode="ask"
+        make_client, project_dir, [*TWO, text("A done")], permission_mode="auto_edit"
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     (card,) = snap["merges"]
@@ -103,7 +103,7 @@ def test_a_turns_card_discarded_after_some_was_taken_offers_the_commit_of_that(
         project_dir,
         [*TWO, text("A done")],
         project={"git_commit": offered},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     assert some(client, card(client, cid), "a.txt").status_code == 200
     merge = until(client, cid, lambda s: files(s["merges"][0]).get("a.txt") == "applied")["merges"][

@@ -266,7 +266,7 @@ def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_through_koloni
         codex=[{"run": "pytest -q", "output": "1 passed"}, {"say": "1 passed"}],
     )
     on(client, providers, "Codex", "Tester")
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = until(
         client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=30
     )

@@ -306,7 +306,7 @@ def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project
     assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
     # Read again as it is decided: at Ask, or with the app's switch off, the card stays.
     with factory() as s:
-        s.get_one(Conversation, "c").permission_mode = "ask"
+        s.get_one(Conversation, "c").permission_mode = "auto_edit"
         s.commit()
     assert asked("t6", disposable=BUILD)[1]
     with factory() as s:
@@ -573,7 +573,7 @@ def test_where_the_user_allowed_it_a_merged_branch_and_a_build_folder_go_without
 def test_at_ask_a_disposable_delete_still_asks(make_client, wait_run, at_git):
     client, _ = make_client([cmd("git branch -D old"), text("done")], executor=ScriptedExecutor([]))
     allowing(client, at_git, True)
-    cid, run_id = start_in_mode(client, at_git, "ask")
+    cid, run_id = start_in_mode(client, at_git, "auto_edit")
     card = proposed(client, cid, "git branch -D old")
     assert card["disposable"] == {"what": "branch old", "unasked": False}
     assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
@@ -748,7 +748,6 @@ def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unaske
         return found["allowed"]
 
     assert allowed() is True and allowed("auto_edit") is True
-    assert allowed("ask") is False
     set_settings(client, disposable_deletes=False)
     assert allowed() is False
 

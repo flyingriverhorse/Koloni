@@ -262,7 +262,7 @@ def test_a_change_waiting_for_the_users_yes_holds_the_file_too(make_client, wait
             "Coder": [step(write("shared.txt", "one")), text("A done")],
             "Coder 2": [second.step(step(write("shared.txt", "two"))), text("B done")],
         },
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: any(f["status"] == "proposed" for f in s["file_changes"]))
     second.release()

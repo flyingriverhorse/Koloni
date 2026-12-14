@@ -187,9 +187,8 @@ def test_send_now_makes_the_woken_answer_yours(client):
         a, w1 = _turns(session, cid, ["you", "woken"])
         conversation = session.get_one(Conversation, cid)
         woken = session.get_one(Run, w1)
-        _users_own_message(None, conversation, woken, "and the tests", own=False)
-        assert woken.by_user is False  # (a request that says nothing of where it is from)
-        _users_own_message(None, conversation, woken, "and the tests", own=True)
+        assert woken.by_user is False
+        _users_own_message(None, conversation, woken, "and the tests")
         session.flush()
         assert woken.by_user is True
         # Yours now - and still of the message whose agent woke it: what it spends counts there.
@@ -296,7 +295,7 @@ def test_send_now_into_a_woken_answer_keeps_what_the_chain_spent(client):
         _agent(session, w1, 50)
         before = AgentRunner._turn_spent(session, w1)[0]
         _users_own_message(
-            None, session.get_one(Conversation, cid), session.get_one(Run, w1), "and", own=True
+            None, session.get_one(Conversation, cid), session.get_one(Run, w1), "and"
         )
         session.flush()
         assert before == AgentRunner._turn_spent(session, w1)[0] == 950

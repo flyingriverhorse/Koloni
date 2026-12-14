@@ -228,7 +228,7 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     )
     # sub-agents open without asking; their work asks (since slice 19b a sub-agent's
     # file changes are asked about once, when its working copy is taken into the project)
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = until(client, cid, lambda s: s["merges"] and s["commands"])
     assert snap["runs"][0]["status"] == "waiting_approval"
     card, asked = snap["merges"][0], snap["commands"][0]

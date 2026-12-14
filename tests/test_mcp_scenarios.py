@@ -303,7 +303,7 @@ def test_a_call_is_asked_about_and_the_server_starts_only_after_the_yes(
     client, model = make_client([step(call("fake__echo", {"text": "hi there"})), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert question["options"] == ["Allow", "Deny"]
     for shown in ("fake", "echo", "hi there"):  # the server, the tool, what it is given
@@ -345,7 +345,7 @@ def test_a_no_leaves_the_call_denied_and_nothing_started(
     assert events(record, "start") == [] and events(record, "call") == []
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_a_tool_the_user_marked_runs_unasked_at_every_level(
     make_client, wait_run, project_dir, tmp_path, mode
 ):

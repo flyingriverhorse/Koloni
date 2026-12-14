@@ -344,7 +344,7 @@ def test_its_card_waits_while_the_orchestrator_goes_on_and_a_no_is_its_note(
         {"Lead": [later("make deploy"), text("asked for it"), text("heard the no")]},
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 2)  # it went on meanwhile
     (asked,) = snap["commands"]

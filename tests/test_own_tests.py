@@ -113,15 +113,15 @@ def waiting_card(client, cid):
     return one, next(t for t in snap["tool_calls"] if t["id"] == one["tool_call_id"])["why_asked"]
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_a_named_line_runs_a_sub_agents_own_tests_only_on_its_own_card_below_full_auto(
     make_client, wait_run, project_dir, tmp_path, mode
 ):
     """B1: a test command that is not the user's (the Orchestrator's), narrowed to the sub-agent's
-    test, ran it - its code - before the card at Ask and Auto-edit, unasked. Slice 3b: by the
+    test, ran it - its code - before the card at Auto-edit, unasked. Slice 3b: by the
     rule every test line runs by - on its own card, before the work's; nothing is taken before,
     and no "Run the test" button is the way any more."""
-    from tests.test_take_in_scenarios import RUNS, card, start
+    from tests.test_take_in_scenarios import RUNS, start
 
     marker = tmp_path / "RAN-UNASKED"
     client, _pid, cid, run_id = start(
@@ -139,10 +139,6 @@ def test_a_named_line_runs_a_sub_agents_own_tests_only_on_its_own_card_below_ful
     assert not marker.exists() and not (project_dir / "test_evil.py").exists()
     yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN)
     assert yes.status_code == 200, yes.text
-    if mode == "ask":  # (Auto-edit takes it once its check passed; Ask asks for the work too)
-        merge = card(client, cid)
-        assert merge["check"]["state"] == "passed", merge["check"]
-        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
     assert merge["status"] == "applied" and merge["check"]["state"] == "passed", merge
     assert marker.exists()

@@ -867,7 +867,7 @@ def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_
 # --- below Full auto (0.1.13 held the turn open on its card there) -----------------------------
 
 
-@pytest.mark.parametrize("level", ["ask", "auto_edit"])
+@pytest.mark.parametrize("level", ["auto_edit"])
 def test_below_full_auto_the_turn_ends_its_tests_ran_and_the_click_merges_later(
     level, make_client, wait_run, project_dir
 ):
@@ -897,7 +897,7 @@ def test_at_ask_take_in_merges_on_the_users_up_front_word(make_client, wait_run,
         wait_run,
         project_dir,
         [take(said="and merge it", id="t"), text("merged")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     assert result_of(model_of(client), "t").startswith("MERGED ")
     assert line(project_dir) == "TWO-agent"
@@ -910,7 +910,7 @@ def test_at_ask_a_shutdown_with_its_card_up_returns_at_once(make_client, wait_ru
         make_client,
         project_dir,
         [held.step(text("still thinking")), text("x")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     held.wait_partial()
     runner = client.app.state.runner

@@ -272,7 +272,7 @@ def test_the_judges_fine_lifts_the_lists_card_only_while_full_auto_and_the_judge
     fine = {"kind": "risk", "verdict": "fine"}
     assert _gate_open("full_auto", fine, True, "rm -rf src")
     assert not _gate_open("auto_edit", fine, True, "rm -rf src")
-    assert not _gate_open("ask", fine, True, "rm -rf src")
+    assert not _gate_open("auto_edit", fine, True, "rm -rf src")
     assert not _gate_open("full_auto", fine, False, "rm -rf src")
     # (a line the list has no card for: as before - the judge's word lifts nothing there)
     assert _gate_open("auto_edit", fine, False, "python gen.py")
@@ -497,13 +497,12 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
 
 
 @pytest.mark.parametrize("line", [*MOVED, "git push --force origin main"])
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_ask_and_auto_edit_keep_the_lists_card(judging, wait_run, project_dir, line, mode):
+def test_auto_edit_keeps_the_lists_card(judging, wait_run, project_dir, line):
     client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, project_dir, mode=mode)
+    _, cid, run_id = go(client, project_dir, mode="auto_edit")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
-    assert asked["danger"] == harms(line, mode == "ask") and asked["judged"] is None
+    assert asked["danger"] == harms(line, False) and asked["judged"] is None
     assert judge.calls == [] and executor.started == []
 
 

@@ -77,7 +77,7 @@ def test_a_reason_is_asked_only_of_a_pick_that_could_be_had(team, wait_run, proj
             text("did it myself"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     said = [told for _status, told in results(wait_run(client, cid, run_id))]
     # each is told what stands in its way, and not to give a reason for what cannot be had
     assert "no provider named Paid Api" in said[0] and "no model named nope" in said[1]
@@ -354,7 +354,7 @@ def test_the_table_says_which_pick_could_not_be_opened_now_as_its_picker_is_told
     team.stubs["Codex"].asks = True
     team.stubs["Codex"].looks_by_running = True
     team.stubs["Codex"].starts_read_only = True
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     wait_run(client, cid, run_id)
     rows = table(client, cid)
     # listed, and to be had for a role that may write and run, and for a Reviewer too

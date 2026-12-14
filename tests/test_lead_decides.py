@@ -1082,7 +1082,12 @@ def test_whatever_a_question_says_the_install_after_it_still_waits(
     )
     clock = held(client)
     cid, run_id = begin(
-        client, project_dir, mode="ask", when_away="lead", away_minutes=10, spawn_approval="never"
+        client,
+        project_dir,
+        mode="auto_edit",
+        when_away="lead",
+        away_minutes=10,
+        spawn_approval="never",
     )
     wait_status(client, cid, "waiting_approval")
     fire(client, lead_timers(clock, 600.0)[0])

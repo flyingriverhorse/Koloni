@@ -423,7 +423,7 @@ def test_a_living_coders_command_card_waits_after_its_answer(make_client, wait_r
             "Coder": [cmd("rm -rf build", id="k9"), text("A done")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     coder = coder_of(until(client, cid, lambda s: statuses(s).get("Coder") == "proposed"))
     opened = client.post(f"/api/agents/{coder['id']}/approve", headers=ORIGIN)
     assert opened.status_code < 300, opened.text
@@ -631,7 +631,7 @@ def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, 
     client, _model = make_client(
         {"Lead": [cmd("python -c \"open('ran.txt','w').write('x')\"", id="k9"), text("done")]}
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     card = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
     card = card["commands"][0]
     client.portal.call(_close_open, client.app.state.runner, run_id, cid)  # (closed, its waiter on)

@@ -116,7 +116,7 @@ def test_the_tool_draws_on_the_stand_in_writes_beside_it_unasked_and_refuses_the
         ]
     )
     # At Ask: no card - the user gave the tool by role.
-    cid, run_id = start_in_mode(client, project_dir, "ask")
+    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
     snap = wait_run(client, cid, run_id, timeout=15)
     # (In the order they were called: d1 ... d6.)
     made = {

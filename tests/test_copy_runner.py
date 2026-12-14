@@ -273,7 +273,7 @@ def test_a_file_that_changed_while_the_card_was_shown_is_asked_about_again(
             step(write("b.txt", "B", "w2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     card = snap["merges"][0]["id"]
@@ -315,7 +315,7 @@ def test_apply_of_a_card_as_the_user_saw_it_takes_nothing_once_a_file_of_it_move
             step(write("b.txt", "B", "w2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     card = snap["merges"][0]
@@ -354,7 +354,7 @@ def two_files(make_client, project_dir, second="b.txt"):
             step(write(second, "B", "w2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     card = snap["merges"][0]
@@ -550,7 +550,10 @@ def test_a_decision_on_changes_is_the_users_own_and_is_taken_once(
     make_client, wait_run, project_dir
 ):
     client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("a.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     card = snap["merges"][0]["id"]
@@ -718,7 +721,7 @@ def test_apply_writes_what_the_card_showed_and_nothing_else(make_client, wait_ru
             step(write("b.txt", "B", "w2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     card, copy = snap["merges"][0]["id"], here(client, snap)
@@ -993,7 +996,10 @@ def test_apply_goes_by_the_bytes_the_diff_was_made_from(
     monkeypatch.setattr(app.agent.merge, "_merge_file", merge_file)
     monkeypatch.setattr(app.agent.spawn_mixin, "_merge_file", merge_file)
     client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("a.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     (shown,) = snap["merges"][0]["files"]
@@ -1019,7 +1025,7 @@ def test_a_file_the_copy_no_longer_has_is_not_said_to_be_in_the_project(
             step(write("b.txt", "B", "w2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: merges(s) == ["pending"])
     (here(client, snap) / "a.txt").unlink()  # after the card was shown
@@ -1077,7 +1083,10 @@ def test_a_fault_while_the_changes_are_put_on_record_keeps_the_copy_without_its_
 
     monkeypatch.setattr(AgentRunner, "_record_merge", record)
     client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("a.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = wait_run(client, cid, run_id)
     copy = here(client, snap)
@@ -1137,7 +1146,7 @@ def test_a_command_that_is_asked_about_gets_the_agent_its_copy_when_it_may_run(
             step(python(made, "c2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"])
     assert agent(snap, "Coder")["copy"] is None  # proposed: nothing is copied
@@ -1384,7 +1393,11 @@ def test_closing_the_app_keeps_the_copies_whose_changes_wait_or_are_being_made(
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never", "spawn_max_parallel": 2},
+                json={
+                    "permission_mode": "auto_edit",
+                    "spawn_approval": "never",
+                    "spawn_max_parallel": 2,
+                },
             ).status_code
             == 200
         )

@@ -519,7 +519,7 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
             text("one read"),  # (a step for each agent's note, once its card is decided)
             text("two read"),
         ],
-        mode="ask",
+        mode="auto_edit",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
     until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=10)
@@ -588,7 +588,7 @@ def test_an_agent_whose_branch_waits_on_its_merge_card_is_refused(
             text("one read"),
             text("two read"),
         ],
-        mode="ask",
+        mode="auto_edit",
         lead_first=step(call("spawn_agent", on_branch, "s1"), bg("Coder", "do B", "s2")),
         executor=ScriptedExecutor([]),
     )

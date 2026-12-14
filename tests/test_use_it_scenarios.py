@@ -108,7 +108,7 @@ def asked_ever(model) -> bool:
 # --- the card, and Use it ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_use_it_makes_the_named_line_yours_with_no_rule_and_the_next_turn_asks_nothing(
     make_client, project_dir, mode
 ):

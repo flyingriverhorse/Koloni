@@ -1028,7 +1028,7 @@ def test_at_ask_the_pull_requests_card_says_you_have_commits_not_on_github(
         pushed_main(repo)
         private(repo, "mine.txt")
 
-    client, cid, _run_id = pr_run(make_client, repo, meanwhile, permission_mode="ask")
+    client, cid, _run_id = pr_run(make_client, repo, meanwhile, permission_mode="auto_edit")
     merge = pr_card(client, cid)
     assert merge["branch"]["note"] == PR_UNPUSHED.format(commits="1 commit", where="origin")
 

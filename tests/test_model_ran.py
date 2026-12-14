@@ -424,7 +424,7 @@ def test_a_roles_model_outside_the_list_opens_no_sub_agent(cli_app, wait_run, pr
         f"/api/roles/{role_id(client, 'Coder')}",
         json={"provider_id": provider["id"], "model_id": "opus"},
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_run(client, cid, run_id)  # nobody was asked to approve it
     ((status, said),) = results(snap)
     # the agent is not told of a setting only the user sees, nor of models outside the guide
@@ -446,7 +446,7 @@ def test_a_roles_model_outside_the_list_names_what_the_guide_lets_an_agent_choos
         f"/api/roles/{role_id(client, 'Coder')}",
         json={"provider_id": provider["id"], "model_id": "opus"},
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     ((status, said),) = results(wait_run(client, cid, run_id))
     assert (status, said) == (
         "failed",

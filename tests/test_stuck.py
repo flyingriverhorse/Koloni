@@ -84,7 +84,7 @@ def test_a_turn_waiting_for_the_user_says_for_what(make_client, wait_run, projec
             ],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = until(client, cid, lambda s: s["questions"] and statuses(s).get("Coder") == "proposed")
     waiting = _stuck(snap).split("Waiting on:\n")[1].splitlines()
     assert "- your approval to open Coder" in waiting

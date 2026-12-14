@@ -25,7 +25,7 @@ def shown(monkeypatch):
     return said
 
 
-def chat(client, project_dir, desktop=True, mode="ask"):
+def chat(client, project_dir, desktop=True, mode="auto_edit"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert (
         client.patch(

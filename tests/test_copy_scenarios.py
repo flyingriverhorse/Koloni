@@ -110,7 +110,7 @@ def test_where_the_user_is_asked_there_is_one_card_for_an_agent(make_client, wai
             step(write("b.txt", "B", "w2")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     (card,) = snap["merges"]
@@ -140,7 +140,7 @@ def test_a_card_that_is_turned_down_leaves_the_project_as_it_was(
             step(write("a.txt", "A")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
@@ -163,7 +163,7 @@ def test_a_card_waiting_for_the_user_holds_its_files(make_client, wait_run, proj
             "Coder": [step(write("shared.txt", "one")), text("A done")],
             "Coder 2": [second.step(step(write("shared.txt", "two"))), text("B done")],
         },
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     second.release()
@@ -212,7 +212,7 @@ def copies_left(settings_env):
 
 
 @pytest.mark.parametrize("how", ["stop", "stop_everything"])
-@pytest.mark.parametrize("mode", ["full_auto", "ask"])
+@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
 def test_stop_keeps_an_unfinished_agents_work_for_the_user_and_nothing_in_the_project(
     make_client, wait_run, project_dir, settings_env, mode, how
 ):
@@ -280,7 +280,7 @@ def test_stop_while_a_finished_agents_card_waits_keeps_its_work_for_the_user(
             step(write("a.txt", "A")),
             text("A done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     (card,) = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])[
         "merges"
@@ -436,7 +436,7 @@ def looping(tag):
     return [RuntimeError(f"the model went away ({tag})")]
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit", "ask"])
+@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
 def test_agents_that_stop_unfinished_keep_their_work_and_do_not_hold_up_the_lead(
     make_client, wait_run, project_dir, mode
 ):
@@ -530,7 +530,7 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
             text("A2 done"),
         ],
         lead=GO_ON,
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20)
     assert [status for status, _said in calls(snap, "Coder", "read_file")] == ["succeeded"]
@@ -588,7 +588,7 @@ def gated_go_on(make_client, project_dir, coder):
             *coder,
         ],
         lead=[GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     gate.wait_partial()
     (kept,) = client.get(f"/api/conversations/{cid}").json()["merges"]
@@ -650,7 +650,7 @@ def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(
             text("A2 done"),
         ],
         lead=[GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     gate.wait_partial()
     getattr(client.app.state.runner, "_kept_live", {}).clear()  # (lost, as at a restart)
