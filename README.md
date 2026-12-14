@@ -37,7 +37,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 <table>
 <tr>
 <td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator, a Web app team frame with its Coder, and the Ready for you card"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
-<td width="50%"><img src="docs/images/take-in.png" alt="The Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> A team's work stays in its copy until you say Take in, or Ask for changes in your own words.</sub></td>
+<td width="50%"><img src="docs/images/take-in.png" alt="The Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> Work waits on a card until it is taken in - by the Orchestrator with <code>take_in</code>, or by you.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/ready-decided.png" alt="Work, on its Ready for you tab beside To-do: what waits for your word, and Decided for you - one decision of the Orchestrator&#39;s with its reason, OK and Change"><br><sub><b>Ready for you.</b> What waits for your word in one list, and what was decided for you while you were not looking - each with why, OK and Change; your To-do on the tab beside it.</sub></td>
@@ -45,7 +45,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work in this turn with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot;; and the message box with After this turn and Send now"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
-<td width="50%"><img src="docs/images/checks-loop.png" alt="The canvas: right of the Orchestrator's three Coders, the Checks · KOLONİ loop - Reviewer ×3, Security reviewer ×3 and Coder · fix ×2, 3 looks, 2 fix rounds, on hold - and its panel listing each round"><br><sub><b>A recipe's checks.</b> At the end of a recipe's turn, KOLONİ's looks and the fixes it sent back, one box on the canvas; click it for each round.</sub></td>
+<td width="50%"><img src="docs/images/checks-loop.png" alt="The canvas: right of the Orchestrator's three Coders, the Checks · KOLONİ loop - Reviewer ×3, Security reviewer ×3 and Coder · fix ×2, 3 looks, 2 fix rounds, on hold - and its panel listing each round"><br><sub><b>KOLONİ's checks.</b> KOLONİ's looks and the fixes it sent back, one box on the canvas; click it for each round.</sub></td>
 </tr>
 </table>
 
@@ -70,7 +70,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 - **Agents and teams**: roles, teams with stages (Plan → Build → Check → Write & keep up) - three ready
   ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
-  them -, recipes (draw, copy, or describe in a sentence), discussions, Candidates from the chat
+  them -, recipes (draw, copy, or describe in a sentence; a team's lead runs one on its own git branch, and
+  its work waits on the lead's card for the Orchestrator's `take_in` or your **Merge**), discussions, Candidates from the chat
   (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
   best goes on; where no score tells them apart, or an Evolve has no measure command, the built-in Judge
   reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
@@ -93,8 +94,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Proof on record**: KOLONİ does not decide when the work is done - it shows what was checked and what
   was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
   project's main check with `run_checks` once the work is together (it measures; a review is a Reviewer the
-  Orchestrator opens for a big or security-touching change); a recipe's turn is checked by
-  KOLONİ itself at its end. **Checked** under the answer says what
+  Orchestrator opens for a big or security-touching change), a recipe's turn too, once its lead's branch
+  is in. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
   needs a count of tests that ran, unless the command is yours or an approved CI line. In the turns KOLONİ

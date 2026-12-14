@@ -60,9 +60,8 @@ Each recipe in the list, and in the chat's recipe picker, says how many agents a
 counted from its drawing: "Feature · 3–7 agents" - the fewest where no review finds a problem (a
 step that runs only on a problem left out), the most where every loop goes back all its rounds. A
 team's experts or stages count as one agent there, and the helpers a step's agents open are not
-counted. The number is the recipe's alone: the Orchestrator, each team's lead and what KOLONİ's
-own checks at the end of the turn open (a reviewer, the agent of a fix round) come on top of it - a
-one-step recipe says "1 agent", and a turn of it may open several more.
+counted. The number is the recipe's alone: the Orchestrator and each team's lead come on top of it - a
+one-step recipe says "1 agent", and a turn of it opens at least two more.
 
 ## The parts of a recipe
 
@@ -97,9 +96,9 @@ never started its tests (the tool not found), one that runs none (`-h`, `--help`
 and one whose exit is hidden (`; true`, `|| true`, a pipe after it) gives no verdict either way. In a step
 with the id `reproduce` (Bugfix's first) the failing test is the work: the agent's report says it "fails
 as it should". It is told to write and run that test itself and to open no other agent. In a recipe with no loop,
-**Ask for changes** - and a fix round of KOLONİ's checks - goes back to the step after such a step
-once it is done: the failing test it showed stays, and the fix goes again. Any other recipe with no
-loop goes back to its first step.
+**Ask for changes** on an Ask me card goes back to the step after such a step once it is done: the
+failing test it showed stays, and the fix goes again. Any other recipe with no loop goes back to its
+first step.
 
 A Tester at a review step, or any agent of a step with the id `test` or `tests`, passes only on a command
 it ran that checks something. Where the project has a test command of yours (on the project map) and
@@ -107,40 +106,26 @@ the recipe changed code, that is a test run that really ran tests - its runner c
 some, or your own test command ran. Elsewhere a mere read (`ls`, `cat`, `git status`) checks nothing, nor
 does `echo`, `true`, `cd .`, `sleep`, `python -c "pass"`, a `--version` or `--help`, or a test run that
 ran none. Its task says so, and one that ran none does not pass - "it is a check that ran no test on
-record". Where you declined its command,
-the recipe stops at **Teams' work is ready**, "Not checked: you declined …", rather than sending the work
-back. A reviewer that only reads (a Data analyst, a Performance engineer) passes on its report. (Where an
+record". Where you declined its command, the recipe ends there, "Not checked: you declined …", rather
+than sending the work back: the lead's report and its branch's card say so. A reviewer that only reads (a Data analyst, a Performance engineer) passes on its report. (Where an
 agent's CLI keeps its own commands off KOLONİ's record, its report is taken as it is.)
 
 **All at once** runs steps side by side. It waits for **all branches** or for **the first one done**.
 
-**Loop back** goes back to an earlier step, **at most** 1 to 5 rounds. **Ask for changes** gives a
-recipe's loops their rounds again: your word is a new start. A fix round of KOLONİ's checks goes back
-the same way but does not: a review whose loop ran out runs once more, and what it finds then is yours
-on the card - it names the findings and offers **Fix the findings** - not another round of the loop.
-Where a recipe's fixer loops back to its tests (Quality check, Upkeep) and those rounds ran out, KOLONİ
-sends no fix round on top: it would only run the tests again. In **Integration**, whose one loop goes
-back to Plan, a fix round plans again, has the experts check the plan, and stops before Build if they
-find something again.
+**Loop back** goes back to an earlier step, **at most** 1 to 5 rounds. **Ask for changes** on an Ask
+me card gives a recipe's loops their rounds again: your word is a new start. Where a loop's rounds ran
+out and its review still finds something, the recipe ends all the same: what was found is in the
+lead's report, for the Orchestrator to send back to the lead, or for you to ask for.
 
 A **Room** step of a recipe drawn before 0.1.10 (rooms are gone) opens as an **All at once** group in
-its place, with a step for each of its roles: they run side by side, as sub-agents, in the recipe's
-copy. Its arrows and loops are kept. Each of its steps is named "<the step's name> · <role>". A Room step that reviewed (**no finding is
+its place, with a step for each of its roles: they run side by side, as sub-agents, on the lead's
+branch. Its arrows and loops are kept. Each of its steps is named "<the step's name> · <role>". A Room step that reviewed (**no finding is
 left**) becomes a review by each of its roles but one that does the recipe's work at a step of its own:
 that one works in the group (a role does not check its own work); where every role does, all keep
 reviewing and the recipe says which would check its own work. A Room step that ran only if the step before found a
 problem now always runs: a group runs on no condition.
 
 **Ask me** is an end: **Ask me, then in**, or **Tell me what was found**. Every recipe needs an end.
-
-### The Checks step
-
-Since 0.2.0 KOLONİ runs no check at a recipe's end: each step's agents run their tests, and the
-Orchestrator runs the main check (`run_checks`) once it takes the work in - as with any agent's work
-([What KOLONİ checked](../use/checked.md)). The editor still draws the locked **Checks** step 🔒 and
-keeps what you set there with the recipe (in a folder's `.koloni/recipes/*.json` too, as its graph's
-`checks`), but nothing reads it: a recipe saved with it loads as before, and its Fix rounds send
-nothing back.
 
 ## Where a recipe is kept
 
@@ -187,10 +172,9 @@ round of KOLONİ's at a recipe's end (all gone in 0.2.0). Once every lead's reci
 the Orchestrator may open any of the chat's roles again - a Reviewer of the lead's card, a Coder for a
 finding left.
 
-[![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask me cards; an end and the Ready for you card with Take in, Fix the findings and Ask for changes](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
+[![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask me cards; at the end the lead's branch waits on its card, and the Orchestrator takes it in with take_in](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
 
-*How a recipe runs and loops. (Its end is drawn as before 0.2.0 - the Ready for you card; since 0.2.0
-the lead's branch waits on its card, as above. [full size](../diagrams/recipe-engine.svg))*
+*How a recipe runs, loops and ends: the lead's branch, its card, `take_in`. [full size](../diagrams/recipe-engine.svg)*
 
 ## Candidates
 
@@ -339,8 +323,8 @@ most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds),
 Reviewer looks (2 a round, each one reviewer - two where the change touches security: 12 reviewer runs)
 and each test command runs up to 9 times: once for each candidate and once on the starting code,
 every round - besides the project's approved tests a reviewer may run itself." Where no look is due -
-a review step of the recipe's own on every way after it, **After a change** is **Tests only**, the
-recipe's Checks step has review off, or candidates you typed in the chat - the line counts none.
+a review step of the recipe's own on every way after it, **After a change** is **Tests only**, or
+candidates you typed in the chat - the line counts none.
 Candidates you typed in the chat say "each time they are opened" instead (**Ask for changes** and a
 fix round open them again): "At most, each time they are opened: 2 agent runs (2 candidates × 1
 round), 2 Judge requests and each test command runs up to 3 times: once for each candidate and once

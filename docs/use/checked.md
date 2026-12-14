@@ -80,8 +80,9 @@ passes - while each round makes progress - or as many times as **Fix rounds** sa
 ([When the tests fail](#when-the-tests-fail)); then nothing more is tried by itself, and failing
 work is never taken in ([After the rounds](#after-the-rounds)). **Checked** under the answer says it all,
 line by line ([What each line means](#what-each-line-means)), and the canvas's **Checks** node
-shows it ([On the canvas](#on-the-canvas)). A recipe's turn follows the recipe's own **Checks**
-step ([The Checks step](../agents/recipes.md#the-checks-step)).
+shows it ([On the canvas](#on-the-canvas)). A recipe's turn runs no check of KOLONİ's at its end
+(since 0.2.0): its work waits on its lead's card, and the Orchestrator runs the main check once it takes
+it in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 ## When it runs
 
@@ -163,10 +164,9 @@ off for this chat" and the Orchestrator's box "not checked · off for this chat"
 on with Settings.
 
 It is free at every level. At **Full auto** with it off, the menu says so under it: "Full auto
-with no checks: nothing checks this chat's changes". A turn that runs a team's recipe follows
-the recipe's **Checks** step, not this switch: Settings' **After a change**, unless the recipe sets its own
-- a recipe you picked may check less, one the Orchestrator picked only adds checks
-([The Checks step](../agents/recipes.md#the-checks-step)).
+with no checks: nothing checks this chat's changes". A turn that runs a team's recipe runs no check of
+KOLONİ's at its end, whatever this switch says (since 0.2.0; a recipe's old **Checks** step is read by
+nothing - [How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 A project that had turned off the old **Finish only when the tests pass** switch is on
 **Nothing**, and Settings says so under the setting.

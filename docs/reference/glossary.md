@@ -23,6 +23,11 @@ KOLONİ's own words, as they appear on screen.
 : A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
   without a card next time. See [Permission levels](../use/permissions.md).
 
+**Ask for changes**
+: A button on an **Ask me** step's card in a recipe (**Go on**, **Ask for changes**, **Stop**): it asks
+  what to change, then sends the work back with your words, the recipe's loops given their rounds again.
+  Before 0.2.0 it was on **Teams' work is ready** too. See [The parts of a recipe](../agents/recipes.md#the-parts-of-a-recipe).
+
 **Background agent**
 : An agent the Orchestrator opened in the background: the Orchestrator goes on at once and reads the
   agent's report when it comes. In a chat you write to, the answer may end before it: the agent works on,
@@ -63,6 +68,12 @@ KOLONİ's own words, as they appear on screen.
   measures each and tells its order, and the Orchestrator takes in the one it judges best. A number you type is kept. With Plan first on, each writes a plan and
   you pick one. See [Candidates from the chat](../use/candidates.md).
 
+**Checks step**
+: Before 0.2.0, the locked last step 🔒 of every recipe: what KOLONİ checked at the recipe's end, and its
+  Fix rounds. Gone since 0.2.0: the editor draws none, and a recipe saved with one keeps its `checks` as it
+  was, read by nothing ([Formats](formats.md#recipes)). The steps' agents run their tests, and the
+  Orchestrator runs the main check, `run_checks`, once it takes the work in.
+
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
   use [Candidates](../use/candidates.md) to try a task several ways.
@@ -92,6 +103,11 @@ KOLONİ's own words, as they appear on screen.
 **Fact**
 : A short piece of memory that you approved or wrote, usually pointing to lines of a file. It is
   given to an agent whose task names its subject.
+
+**Fix the findings**
+: Before 0.2.0, a button on **Teams' work is ready** that sent a recipe's findings back for a fix round.
+  Gone since 0.2.0, with that card: the Orchestrator sends a lead's work back with a message, and the
+  lead goes on on the same branch.
 
 **Hive keeper**
 : The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
@@ -257,9 +273,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its
-  card), or a copy's files (**Take in** on its card). The Orchestrator does it with `take_in`: below Full
-  auto where your message asked for it, at Full auto also on its own judgement; the card then says
-  **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
+  card), or a copy's files (**Take in** on its card). The Orchestrator does it with `take_in` when it judges
+  the work ready, at every level, unless you said you want to look first or that it should not go in yet;
+  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
   a steering file and a lockfile always wait for your click. To take it back out, say so: the Orchestrator's
   git tool reverts the commit (`revert`). See [Sub-agents](../use/permissions.md#sub-agents).
 
@@ -269,8 +285,10 @@ KOLONİ's own words, as they appear on screen.
   **No teams**.
 
 **Teams' work is ready**
-: The card where a recipe's work ends. It asks whether to take the work into the project, with
-  **Take in**, **Fix the findings** and **Ask for changes**.
+: Before 0.2.0, the card where a recipe's work ended, with **Take in**, **Fix the findings** and **Ask for
+  changes**. Gone since 0.2.0: a recipe's work is its team lead's git branch and waits on the lead's card,
+  which the Orchestrator takes in with `take_in` - or you, with **Merge**. An older chat's card still shows
+  and only tells. See [How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends).
 
 **Thinking**
 : How hard a role's model thinks, set on its Model card: **Auto** (the agent that opens it picks a level
