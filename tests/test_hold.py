@@ -94,7 +94,7 @@ def test_stop_everything_stops_every_turn_holds_what_starts_by_itself_and_resume
     resumed = client.post("/api/hold/resume").json()
     assert (resumed["held"], resumed["stopped"]) == (False, [])
     # R147: what it stopped stays stopped, and Resume says so
-    said = "3 stopped turns stay stopped - send a message to go on."
+    said = "3 stopped answers stay stopped - send a message to go on."
     assert held["stays_stopped"] == said and resumed["stays_stopped"] == said
     assert client.get("/api/hold").json()["stays_stopped"] is None
     # (nothing it stopped starts again by itself)

@@ -548,7 +548,7 @@ class QuestionsMixin:
                 ctx.cid,
                 ctx.run_id,
                 LEAD_COULD_NOT.format(
-                    why=f"it answered {LEAD_CLI_MOST} in this turn, the most on a CLI"
+                    why=f"it answered {LEAD_CLI_MOST} while this answer ran, the most on a CLI"
                 ),
             )
             return False

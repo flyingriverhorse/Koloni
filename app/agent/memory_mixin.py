@@ -400,9 +400,9 @@ class MemoryMixin:
             run = session.get_one(Run, run_id)
             cid, status = run.conversation_id, run.status
         if status in TERMINAL:
-            return "this turn is over: its notebook is closed"
+            return "this work is over: its notebook is closed"
         if status == "queued":
-            return "this turn has not started yet"
+            return "this work has not started yet"
         note = self._write_note(run_id, cid, None, content)
         self._into_notebook(run_id, YOU, content, agent=False)  # (a job's turn: its notebook too)
         return note

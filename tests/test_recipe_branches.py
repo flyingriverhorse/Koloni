@@ -743,7 +743,7 @@ def test_the_box_says_which_steps_agent_the_turns_end_cut(make_client, wait_run,
     gate.release()
     why = row(wait_run(client, cid, run_id))["why"]
     assert re.fullmatch(
-        r"Stopped; Coder did not finish: the turn ended at \d\d:\d\d:\d\d; "
-        r"Tester never ran: the turn ended at \d\d:\d\d:\d\d",
+        r"Stopped; Coder did not finish: the answer ended at \d\d:\d\d:\d\d; "
+        r"Tester never ran: the answer ended at \d\d:\d\d:\d\d",
         why,
     ), why

@@ -798,7 +798,7 @@ describe('the Source Control bar', () => {
   })
 
   it("keeps discard and undo shut under an agent's work, and says what the server refused", async () => {
-    shown(state({ busy: 'Coder is at work — wait for the turn to end' }))
+    shown(state({ busy: 'Coder is at work — wait for the answer to end' }))
     expect(await screen.findByText(/Nothing is discarded or taken back meanwhile/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Discard the changes in README.md' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Discard all changes' })).toBeDisabled()

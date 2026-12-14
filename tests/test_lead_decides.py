@@ -838,7 +838,7 @@ def test_a_cli_lead_answers_at_most_its_turns_most_and_then_says_so(
     )
     (second,) = until(lambda: [t for t in clock.set if t.delay == 600.0][1:])
     fire(client, second)
-    said = LEAD_COULD_NOT.format(why="it answered 1 in this turn, the most on a CLI")
+    said = LEAD_COULD_NOT.format(why="it answered 1 while this answer ran, the most on a CLI")
     until(
         lambda: any(
             m["role"] == "koloni" and m["content"] == said

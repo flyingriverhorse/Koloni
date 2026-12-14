@@ -181,7 +181,7 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     assert [c["status"] for c in snap["commands"]] == ["exited"]
     # (A change on record reached the project and was changed back: said so - "no file change on
     # record reached it" would not be true; what the command wrote is on no record.)
-    assert landed(snap) == ["Nothing of this turn is in the project now: hello.py changed back."]
+    assert landed(snap) == ["Nothing of this answer is in the project now: hello.py changed back."]
 
 
 def test_what_went_in_is_read_from_first_record_to_last_and_named_three_with_one_total():

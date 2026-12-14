@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 TARGET = 80  # (the wish's own target, as a recipe's Evolve step gives one)
 # Refused at send, before anything is written (`app.api.conversations._wish_refused`).
 NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
-NOT_NOW = "Candidates start a turn of their own: send it without Send now"
+NOT_NOW = "Candidates start an answer of their own: send it without Send now"
 ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
 NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
 # ... and but with Plan first on (plans change nothing): each candidate works on a branch.
@@ -132,7 +132,7 @@ NO_PICK_HERE = (
     "spawn_agent as it says"
 )
 # A wish whose turn ended with none of them opened (the chat's line).
-NOT_OPENED = "Candidates were not opened in this turn: the Orchestrator answered without them."
+NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
 
 
 @dataclass

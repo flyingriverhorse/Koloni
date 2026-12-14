@@ -46,7 +46,7 @@ REASONS = {
     "install": "Installs packages",
     "shell": "Runs a command through a shell",
     "secret": "A secret file",
-    "standing": "A file that steers later turns",
+    "standing": "A file that steers later work",
     "stop": "Stops programs by name",
     "outside": "Out of its working copy",
     "web": "The web, with web tools off",

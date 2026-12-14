@@ -268,7 +268,10 @@ def test_with_no_model_to_ask_the_judge_is_not_asked(make_client, wait_run, proj
 @pytest.mark.parametrize(
     ("why", "line"),
     [
-        ("the turn is past its token limit", "Judge not asked: the turn is past its token limit"),
+        (
+            "the work on this message is past its token limit",
+            "Judge not asked: the work on this message is past its token limit",
+        ),
         (
             "Fast has no room for it now",
             "Judge not asked: its model has no room now (the month's budget or its provider's "

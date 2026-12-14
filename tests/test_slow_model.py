@@ -59,7 +59,7 @@ def nothing_left(runner):
 
 
 def said(who):
-    return f"No answer from {who} for 5 minutes - Stop ends the turn."
+    return f"No answer from {who} for 5 minutes - Stop ends the answer."
 
 
 def lines(snap):

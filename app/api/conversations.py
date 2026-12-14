@@ -117,7 +117,7 @@ ABOVE_SHOWN = (
 # A level raised while what a message from no page started is open (`_no_page_turn_open`).
 NO_PAGE_TURN_OPEN = (
     "The permission level cannot be raised yet: a message in this chat did not come from "
-    "KOLONİ's own page, and what it started is not over - its turn, the plan it wrote, or that "
+    "KOLONİ's own page, and what it started is not over - its answer, the plan it wrote, or that "
     "plan's work. Stop it, turn the plan down, or let it end; then raise the level."
 )
 
@@ -331,7 +331,7 @@ def _page(
     turns before the page are not sent, and the run the next page is read before."""
     ids = [run.id for run in runs]
     if before is not None and before not in ids:
-        raise HTTPException(404, "no such turn in this chat")
+        raise HTTPException(404, "no such answer in this chat")
     end = ids.index(before) if before is not None else len(ids)
     start = max(0, end - turns)
     waiting = _waits_in(session, runs[:start]) if before is None and start else set()
@@ -570,7 +570,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
         raise HTTPException(409, why)
     if busy or request.app.state.runner.commands.live_outputs(cid):
         raise HTTPException(
-            409, "this chat is at work: change its folder once its turn and commands are over"
+            409, "this chat is at work: change its folder once its answer and commands are over"
         )
     if left := _left_in(session, cid):
         old = project_of(session, conversation)
@@ -672,7 +672,7 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
     if session.scalar(runs.where(Run.status.not_in(TERMINAL)).limit(1)):
-        return "a turn of it is at work or waits to start"
+        return "an answer in it is at work or waits to start"
     if why := outlived(session, Run.conversation_id == conversation.id):
         return why
     if _copy_waits(session, runs):

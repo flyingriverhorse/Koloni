@@ -39,7 +39,10 @@ WENT = {
 # (None decided: Stop, a call given up on, the turn's end - nothing taken. git keeps a branch with
 # work not merged; one holding a secret given this turn is deleted, said in the chat: `_said_gone`.)
 LEFT = "nothing of it was taken in"
-ON_BRANCH = "; its branch {branch} stays with its commits, unless it held a secret given this turn"
+ON_BRANCH = (
+    "; its branch {branch} stays with its commits, unless it held a secret given while its agent "
+    "worked"
+)
 # A yes or a no on a branch's card whose branch is no longer at the tip the card showed (`moved`).
 MOVED = (
     "{branch} moved since this card was shown ({old} → {new}): nothing was merged or discarded - "

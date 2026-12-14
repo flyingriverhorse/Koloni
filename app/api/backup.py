@@ -69,7 +69,7 @@ async def restore(request: Request):
         if why := outlived(session):
             raise HTTPException(409, why)
         if session.scalar(select(func.count()).select_from(Run).where(busy_runs())):
-            raise HTTPException(409, "a turn is running: stop it, or wait for it to end, first")
+            raise HTTPException(409, "an answer is running: stop it, or wait for it to end, first")
     if backup.held_copies(settings.runtime_root):
         raise HTTPException(409, backup.HELD_COPIES)
     handle, name = tempfile.mkstemp(prefix="koloni-restore-", suffix=".zip")

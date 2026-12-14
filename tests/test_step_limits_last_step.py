@@ -321,7 +321,7 @@ def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(settings_env,
 def test_a_sessions_last_word_is_held_to_the_turns_own_limit(settings_env, project_dir):
     # (the turn's token limit - and through it a night's time and money - holds it as any step;
     # met there, the turn ends as that limit ends any turn)
-    over = "this turn used 101 tokens, over the limit of 100"
+    over = "the work on this message used 101 tokens, over the limit of 100"
     cli = Circling("ends")
     with TestClient(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"

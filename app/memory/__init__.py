@@ -1178,8 +1178,8 @@ def approve(session: Session, root: str, record: Memory, text: object = None) ->
         )
     if record.checked_how == CHANGED_HERE:
         raise Refused(
-            "the file this note rests on was changed by an agent in the turn it was "
-            "noted, so it cannot enter the core. If it is true, write it yourself."
+            "the file this note rests on was changed by an agent in the answer it was "
+            "noted in, so it cannot enter the core. If it is true, write it yourself."
         )
     state = None if vouched else source_state(root, record)
     if state is not None and state.state != "unchanged":

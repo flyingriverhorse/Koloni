@@ -27,10 +27,10 @@ BRANCH_KEPT = (
 )
 BRANCH_SECRET_GONE = (
     "{name}'s changes were not merged, and its branch {branch} was deleted"
-    "{earlier}: it held a secret given this turn, which no branch keeps. Do not "
+    "{earlier}: it held a secret given while it worked, which no branch keeps. Do not "
     "go on as if they were in the project."
 )
-EARLIER_TURNS_TOO = ", with the work of its earlier turns on it"
+EARLIER_TURNS_TOO = ", with the work it did earlier on it"
 # A kept card of a branch with no commit on record of what it showed (made before it was kept):
 # its branch is not deleted.
 BRANCH_STAYS = (

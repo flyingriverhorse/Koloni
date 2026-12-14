@@ -541,7 +541,7 @@ def _not_done_row(
         at=at,
         kind="not_done",
         who="judge",
-        what=f"Not done this turn: {len(lines)}",  # (all of them; `more_lines` past the shown)
+        what=f"Not done: {len(lines)}",  # (all of them; `more_lines` past the shown)
         quote=None,
         why=None,
         conversation_id=cid,

@@ -282,7 +282,7 @@ def test_each_kind_says_who_decided_what_and_whether_change_works(client, tmp_pa
         {"kind": "agent", "id": ids["reviewer"]},
     )
     refused = rows[f"not_done:{run_of(client, ids['refused'])}"]
-    assert refused["what"] == "Not done this turn: 1"
+    assert refused["what"] == "Not done: 1"
     assert refused["lines"] == [
         {
             "id": f"command:{ids['refused']}",

@@ -47,8 +47,10 @@ PUSH_OTHER_MODEL = (
 PUSH_NOT_ASKED = "KOLONİ's judge was not asked whether your words ask for this push: {why}"
 DAY_NOT_MEASURED = "no judge model is measured for that question yet"
 DAY_TOO_LONG = "your words are longer than it reads whole"
-DAY_NOT_YOURS = "this turn is not one you started"
-DAY_NO_ROOM = "the turn is past its token limit, or its model's provider has no room"
+DAY_NOT_YOURS = "this work is not one you started"
+DAY_NO_ROOM = (
+    "the work on this message is past its token limit, or its model's provider has no room"
+)
 # ...or no answer it could read.
 PUSH_NO_ANSWER = "KOLONİ's judge did not answer whether your words ask for this push"
 PUSH_UNREAD = push_ask.UNREAD

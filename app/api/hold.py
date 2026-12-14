@@ -35,7 +35,7 @@ STAY_STOPPED = "{n} stopped {turns} stopped - send a message to go on."
 def _stay(stopped: int) -> str | None:
     """What Resume says of the turns that stay stopped, or None where none does."""
     return (
-        STAY_STOPPED.format(n=stopped, turns="turn stays" if stopped == 1 else "turns stay")
+        STAY_STOPPED.format(n=stopped, turns="answer stays" if stopped == 1 else "answers stay")
         if stopped
         else None
     )

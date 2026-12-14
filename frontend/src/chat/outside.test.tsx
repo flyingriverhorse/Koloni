@@ -218,7 +218,7 @@ test('an agent asking for a folder beforehand shows why and what access: added t
 
 test('a CLI asking for a folder to write in says, in the backend’s words, that its own tools work there unasked', () => {
   const why =
-    'With “Add to this chat”, Claude Code works there with its own tools from its next turn: what it reads and runs there, secret files too, is not asked about.'
+    'With “Add to this chat”, Claude Code works there with its own tools from its next start: what it reads and runs there, secret files too, is not asked about.'
   const asked = '{"path":"D:\\\\docs","access":"write","why":"to fix the docs"}'
   const state = convState({
     runs: [run('r', 'waiting_approval')],

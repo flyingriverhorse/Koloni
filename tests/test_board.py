@@ -773,7 +773,7 @@ def test_the_user_writes_a_note_and_the_agents_at_work_read_it(make_client, wait
     assert handed(snap, "Coder")[0]["from_agent_id"] is None
     # the turn is over: its notebook is closed
     late = client.post(f"/api/runs/{run_id}/notes", headers=OWN, json={"content": "too late"})
-    assert late.status_code == 409 and "turn is over" in late.json()["detail"]
+    assert late.status_code == 409 and "work is over" in late.json()["detail"]
     assert len(written(client.get(f"/api/conversations/{cid}").json())) == 1
 
 

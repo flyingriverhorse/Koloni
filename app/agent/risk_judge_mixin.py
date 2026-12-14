@@ -85,13 +85,14 @@ NOT_MEASURED = (
     "own service - as your Judge model (Settings › When you’re asked) or, none chosen, the Fast "
     "tier's first, and that model able to answer."
 )
-OVER_LIMIT = "the turn is past its token limit"
+OVER_LIMIT = "the work on this message is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
 # A push both keys let go whose user's words changed while they were read (`_push_goes`).
 WORDS_MOVED_PUSH = "your words changed while KOLONİ read them for this push"
 # ...and said once a turn in the chat, as such cards may come one after another.
 NOT_ASKED_LINE = (
-    "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
+    "Full auto's judge could not be asked in this answer: {why}. Each command it would look at "
+    "asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
 # A check's command that asks where no card can be put up (the Lead's own copy - a recipe's at

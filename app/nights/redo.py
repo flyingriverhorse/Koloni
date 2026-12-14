@@ -27,7 +27,7 @@ REDO = (
 NOTHING = "the Orchestrator decided nothing by that id in this project"
 CHANGED = "you changed this decision already"
 AGENT_AT_WORK = "the agent that asked is at work: Change it instead"
-CHAT_AT_WORK = "a turn of its chat is at work: try again once it is over"
+CHAT_AT_WORK = "an answer in its chat is at work: try again once it is over"
 NOT_AN_OPTION = "change it to another of its options"
 
 

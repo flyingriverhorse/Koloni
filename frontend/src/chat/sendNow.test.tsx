@@ -43,10 +43,10 @@ test('while a turn runs, Send now is Enter’s and goes into the turn; After thi
 })
 
 test('a word sent now that the turn does not take waits in the queue, and the box says why under it', async () => {
-  const onSend = vi.fn().mockResolvedValue('this turn takes no message now (a plan turn)')
+  const onSend = vi.fn().mockResolvedValue('this answer takes no message now (it writes a plan)')
   render(<Composer {...props} onSend={onSend} />)
   await userEvent.type(screen.getByLabelText('Message'), 'one more thing{Enter}')
-  expect(await screen.findByText('Queued: this turn takes no message now (a plan turn)')).toHaveAttribute(
+  expect(await screen.findByText('Queued: this answer takes no message now (it writes a plan)')).toHaveAttribute(
     'role',
     'status',
   )
@@ -59,14 +59,14 @@ test('a word sent now that the turn does not take waits in the queue, and the bo
 test('the store sends now: true and gives back why it was queued', async () => {
   const posted = vi.fn(
     async () =>
-      new Response(JSON.stringify({ message: {}, run: {}, queued_why: 'the turn was ending' }), {
+      new Response(JSON.stringify({ message: {}, run: {}, queued_why: 'the answer was ending' }), {
         status: 201,
         headers: { 'Content-Type': 'application/json' },
       }),
   )
   vi.stubGlobal('fetch', posted)
   useApp.setState({ conv: convState({ runs: [run('r', 'running')] }) })
-  expect(await useApp.getState().send('hi', { now: true })).toBe('the turn was ending')
+  expect(await useApp.getState().send('hi', { now: true })).toBe('the answer was ending')
   expect(posted).toHaveBeenCalledWith(
     '/api/conversations/c/messages',
     expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'hi', now: true, shown_level: 'ask' }) }),

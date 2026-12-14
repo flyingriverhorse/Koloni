@@ -74,7 +74,7 @@ test('the card says it is approved here, and that a new message plans again', ()
 })
 
 test('Reject asks why first, then sends the reason if one is written; a refusal is said', async () => {
-  const onDecide = vi.fn().mockRejectedValue(new ApiError(409, 'this turn has no plan waiting for a decision'))
+  const onDecide = vi.fn().mockRejectedValue(new ApiError(409, 'this answer has no plan waiting for a decision'))
   render(<PlanCard run={proposed()} onDecide={onDecide} />)
   expect(screen.queryByRole('textbox', { name: 'Why not (optional)' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Reject' }))

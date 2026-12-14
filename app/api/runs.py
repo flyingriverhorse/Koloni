@@ -270,7 +270,7 @@ def _proposed(session: Session, run_id: str) -> Run:
     if run is None:
         raise HTTPException(404, "run not found")
     if not run.plan or run.plan["status"] != "proposed":
-        raise HTTPException(409, "this turn has no plan waiting for a decision")
+        raise HTTPException(409, "this answer has no plan waiting for a decision")
     return run
 
 
@@ -286,7 +286,9 @@ async def approve_plan(
     if later_turn(session, run):
         # The user wrote again instead: the work of an older plan would run beside, or
         # after, what came of that. It can still be turned down.
-        raise HTTPException(409, "a later turn has started since this plan; reject it or ask again")
+        raise HTTPException(
+            409, "a later answer has started since this plan; reject it or ask again"
+        )
     conversation = session.get_one(Conversation, run.conversation_id)
     refuse_above_shown(conversation, body.shown_level)
     # The work spends as a message's turn does: held back the same way, the plan still

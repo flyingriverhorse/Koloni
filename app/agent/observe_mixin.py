@@ -392,7 +392,7 @@ class ObserveMixin:
             # about them together if a CLI is seen to write many such files at once.
             if not ask or len(cards) >= KEEP_CARDS:
                 why = (
-                    "its turn was over"
+                    "it had finished"
                     if not ask
                     else f"more than {KEEP_CARDS} at once are not asked about one by one"
                 )
@@ -490,7 +490,7 @@ class ObserveMixin:
                 call_id,
                 status="interrupted",
                 ended_at=now(),
-                result=f"taken back: {rel} (the turn ended before the user answered)",
+                result=f"taken back: {rel} (the answer ended before the user answered)",
             )
             raise
         finally:

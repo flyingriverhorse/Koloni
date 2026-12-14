@@ -141,7 +141,7 @@ test('a command the judge finds risky is refused and the agent goes on where Ref
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   // (0.1.13: the turn's "Not done this turn" - its line, the judge's sentence, Allow and go on or Leave)
   const row = decided.getByRole('listitem').filter({ hasText: COMMAND }).first()
-  await expect(row).toContainText('Not done this turn: 1')
+  await expect(row).toContainText('Not done: 1')
   await expect(row.locator('.decision-who')).toHaveText("KOLONİ's judge")
   const line = row.getByRole('list', { name: 'Not done this turn' }).getByRole('listitem').filter({ hasText: COMMAND })
   await expect(line.locator('.decision-why')).toHaveText('The stand-in judge was told it is risky.')

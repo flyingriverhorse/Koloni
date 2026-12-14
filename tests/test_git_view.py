@@ -173,17 +173,17 @@ BEFORE = {
 def test_a_branch_switch_is_said_with_the_cli_and_not_reported(tmp_path):
     after = {**BEFORE, "branch": "fix-login", "names": ["main", "fix-login"]}
     assert git.turn_note(tmp_path, BEFORE, after, "Codex", []) == (
-        "Codex switched the project to branch fix-login during this turn (it was on main). "
+        "Codex switched the project to branch fix-login during this answer (it was on main). "
         "Not reported."
     )
     # Several CLIs, or none: nobody is named.
     said = [("Coder", {"branch": "fix-login", "why": "asked"})]
     assert git.turn_note(tmp_path, BEFORE, after, None, said) == (
-        "The project was switched to branch fix-login during this turn (it was on main)."
+        "The project was switched to branch fix-login during this answer (it was on main)."
     )
     # A switch KOLONİ's own `git` tool made on an agent's call: the call is the report.
     assert git.turn_note(tmp_path, BEFORE, after, "Claude Code", [], ["fix-login"]) == (
-        "Claude Code switched the project to branch fix-login during this turn (it was on main)."
+        "Claude Code switched the project to branch fix-login during this answer (it was on main)."
     )
     assert git.turn_note(tmp_path, BEFORE, after, "Claude Code", [], ["other"]).endswith(
         "Not reported."
@@ -201,7 +201,7 @@ def test_a_new_worktree_is_said_and_what_was_said_but_not_seen(tmp_path):
     ]
     # (Commits said of another branch are not looked for: its HEAD is not the project's.)
     assert git.turn_note(tmp_path, BEFORE, after, "Codex", said).splitlines() == [
-        f"Codex opened a worktree at {tmp_path / 'wt'} on branch side during this turn. "
+        f"Codex opened a worktree at {tmp_path / 'wt'} on branch side during this answer. "
         "Not reported.",
         "Coder said branch nowhere: said, not seen in git.",
         "Coder said 1 commits: said, not seen in git.",
@@ -278,7 +278,7 @@ def test_a_turn_that_switches_the_branch_is_said_in_the_chat_with_what_the_cli_s
     said = [m["content"] for m in snap["messages"] if m["role"] == "git"]
     # The one CLI of the turn is named by its provider (as "Codex switched ...").
     assert said == [
-        "Local switched the project to branch fix-login during this turn (it was "
+        "Local switched the project to branch fix-login during this answer (it was "
         "on main). Not reported.\nLead said branch gone: said, not seen in git."
     ]
     # The map shows what was said, and that git does not.
@@ -330,7 +330,7 @@ def test_a_switch_made_by_koloni_s_own_git_tool_is_reported_by_its_call(
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("git", "succeeded")], snap
     assert run(repo, "branch", "--show-current") == "fix-login"
     assert git_lines(client, cid) == [
-        "Local switched the project to branch fix-login during this turn (it was on main)."
+        "Local switched the project to branch fix-login during this answer (it was on main)."
     ]
 
 
@@ -353,7 +353,7 @@ def test_a_switch_past_the_git_tool_s_own_is_still_not_reported(make_client, wai
     snap = wait_run(client, cid, run_id)
     assert sorted(t["status"] for t in snap["tool_calls"]) == ["failed", "succeeded"], snap
     assert git_lines(client, cid) == [
-        "Local switched the project to branch other during this turn (it was on main). "
+        "Local switched the project to branch other during this answer (it was on main). "
         "Not reported."
     ]
 
@@ -377,7 +377,7 @@ def test_only_the_git_tool_s_last_switch_is_its_report(make_client, wait_run, re
     snap = wait_run(client, cid, run_id)
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 2, snap
     assert git_lines(client, cid) == [
-        "Local switched the project to branch fix-login during this turn (it was on main). "
+        "Local switched the project to branch fix-login during this answer (it was on main). "
         "Not reported."
     ]
     # A later call of that name which is a CLI's own tool, not KOLONİ's, reports nothing.
@@ -413,7 +413,7 @@ def test_the_git_line_is_said_where_the_tool_s_calls_cannot_be_read(
     wait_run(client, cid, run_id)
     # (Nothing of its calls counts as a report then: the line is there, with "Not reported.")
     assert git_lines(client, cid) == [
-        "Local switched the project to branch fix-login during this turn (it was on main). "
+        "Local switched the project to branch fix-login during this answer (it was on main). "
         "Not reported."
     ]
 

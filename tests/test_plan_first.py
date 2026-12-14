@@ -74,7 +74,7 @@ def test_an_older_plan_is_not_approved_once_a_later_turn_has_started_but_may_be_
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).json()
     wait_run(client, cid, second["run"]["id"])
     stale = client.post(f"/api/runs/{first}/plan/approve", json={})
-    assert stale.status_code == 409 and "a later turn has started" in stale.json()["detail"]
+    assert stale.status_code == 409 and "a later answer has started" in stale.json()["detail"]
     assert client.post(f"/api/runs/{first}/plan/reject", json={}).status_code == 200
     before = client.get(f"/api/conversations/{cid}").json()["conversation"]["updated_at"]
     work = client.post(f"/api/runs/{second['run']['id']}/plan/approve", json={}).json()["run_id"]

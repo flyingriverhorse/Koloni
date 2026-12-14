@@ -55,7 +55,7 @@ def test_a_refused_command_is_a_line_with_the_judges_sentence(judging, wait_run,
     pid, cid, run_id = go(client, project_dir)
     wait_run(client, cid, run_id)
     row = row_of(client, pid)
-    assert (row["what"], row["seen"]) == ("Not done this turn: 1", False)
+    assert (row["what"], row["seen"]) == ("Not done: 1", False)
     (line,) = row["lines"]
     assert (line["kind"], line["command"], line["why"], line["seen"]) == (
         "command",
