@@ -3,7 +3,6 @@ stopped alone from its row - the user's Stop, from the app's own page: its proce
 turn's Stop, its record says the user stopped it, and its agent is told so as its result and goes
 on; the turn is not ended. A CLI's own command keeps its own Stop (it ends that CLI's turn)."""
 
-import pytest
 
 from app.agent.words import COMMAND_ENDED
 from app.shell.foreground import STOPPED, STOPPED_NOTE
@@ -17,8 +16,8 @@ from tests.test_background_quiet import quiet, wait_for
 from tests.test_background_spawn import said_in
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_parallel import until
-from tests.test_proof_background_scenarios import held, rows_of, soon  # noqa: F401  (a fixture)
-from tests.test_proof_end_scenarios import begin
+from tests.test_proof_background_scenarios import held, rows_of
+from tests.test_proof_end_scenarios import asked, begin
 from tests.test_spawn import begin as begin_lead
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -65,23 +64,22 @@ def test_the_turns_stop_still_ends_the_turn(make_client, wait_run, project_dir):
     assert len(model.calls) == 1  # (no step after it)
 
 
-@pytest.mark.usefixtures("soon")
 def test_its_rows_stop_on_kolonis_own_test_run_says_it_stopped_and_frees_the_machine(
     make_client, wait_run, project_dir, gate
 ):
     executor = ScriptedExecutor([held(gate, "....\n")])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
-    wait_run(client, cid, run_id)  # (the suite goes on after the answer)
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
     assert (
         client.post(f"/api/commands/{snap['commands'][0]['id']}/stop", headers=OWN).status_code
         == 200
     )
-    (row,) = wait_for(
-        lambda: [one for one in rows_of(client, cid, run_id) if one["state"] != "running"]
-    )
-    assert (row["state"], row["text"]) == ("not_run", "Tests not finished: stopped"), row
+    wait_run(client, cid, run_id)
+    (row,) = [one for one in rows_of(client, cid, run_id) if one["kind"] == "tests"]
+    assert row["state"] == "not_run" and row["text"].startswith("Tests"), row
     wait_for(lambda: not client.app.state.runner.checking(run_id))
     assert client.app.state.runner._test_slot.taken == 0  # (released once)
 

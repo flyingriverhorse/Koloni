@@ -26,7 +26,13 @@ from app.agent import (
     shell_note,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS
-from app.agent.words import NEAR_TESTS, PROOF_LEAD, RUN_CHECKS_LEAD
+from app.agent.words import (
+    CHECKS_NO_TOOL,
+    CHECKS_YOURS,
+    OWN_TESTS,
+    REVIEW_YOURS,
+    RUN_CHECKS_LEAD,
+)
 from app.config import load_settings
 from app.db.models import Memory, Project
 from app.llm.model_native import CodexNativeClient
@@ -151,8 +157,15 @@ def plain(value, root: str):
             " " + handoff.REPORT_PROMPT,
             "\n\n" + handoff.HEAD,
             " " + ASKED_IN_WORDS,
-            "\n\n" + PROOF_LEAD + " " + RUN_CHECKS_LEAD,  # (0.1.9: and run_checks' line)
-            "\n\n" + NEAR_TESTS,
+            # (0.2.0: who runs the checks, as every Orchestrator is told it - with run_checks'
+            # line, and under Test and review the Reviewer it opens)
+            *(
+                "\n\n" + lead + review + tail
+                for lead in (CHECKS_YOURS, CHECKS_NO_TOOL)
+                for review in (" " + REVIEW_YOURS, "")
+                for tail in (" " + RUN_CHECKS_LEAD, "")
+            ),
+            "\n\n" + OWN_TESTS,
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
             # JSON keeps its letters as they are)

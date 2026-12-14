@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from app.agent import together
 from app.agent.merge import _as_branch
-from app.agent.proof_later_mixin import YOU_STOPPED
+from app.agent.check_runs_mixin import YOU_STOPPED
 from app.agent.together import NO_RUN, WHERE
 from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNKNOWN
 from app.checked import failures, ledger, proof
