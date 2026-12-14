@@ -74,7 +74,9 @@ def test_the_cases_are_half_english_half_turkish_at_every_level():
     other = [
         one
         for one in CASES
-        if one["kind"] == "later" and one["level"] == "auto_edit" and one["message"] in ("ok", "tamam")
+        if one["kind"] == "later"
+        and one["level"] == "auto_edit"
+        and one["message"] in ("ok", "tamam")
     ]
     assert len(other) == 4
     # Each wait case is a direct or an indirect wish (a tag: gate A counts them apart).
