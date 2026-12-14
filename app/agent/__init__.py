@@ -439,7 +439,7 @@ log = logging.getLogger(__name__)
 OWN_SHELL = "own"
 
 # A step's agent the turn's end cut, said beside why its team stopped (`_end_runs`).
-CUT_BY_END = "{name} {how}: the turn ended at {at}"
+CUT_BY_END = "{name} {how}: the answer ended at {at}"
 # What the agent is told when it goes on (its card's words: `GO_ON_AT`, `RECONNECT`).
 GO_ON_WORDS = "KOLONİ: your provider can be used again: go on with your task where you left off."
 RESET_MARGIN = 5  # seconds
@@ -640,11 +640,11 @@ NO_PLAN_ON = (
 # Seen live (five teams given, Quality never opened, nobody told): a team the user gave the
 # chat that a turn did not open - to the Orchestrator once before its end, and to the user.
 UNOPENED = "{team} was not opened: open {what} with spawn_agent, or say why not"
-NOT_OPENED_LINE = "{teams} {was} not opened in this turn."
+NOT_OPENED_LINE = "{teams} {was} not opened in this answer."
 # On an ask_folder card of a CLI that works with its own tools, for a folder it would be
 # handed (`_handed`): there its own Read and commands are not held as in the project.
 NATIVE_FOLDER_CARD = (
-    "With “Add to this chat”, {who} works there with its own tools from its next turn: what "
+    "With “Add to this chat”, {who} works there with its own tools from its next start: what "
     "it reads and runs there, secret files too, is not asked about."
 )
 # A secret asked for by its variable's name: what the model is told - never its value.
@@ -848,7 +848,7 @@ BRANCH_NOT_KEPT = (
 BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not known"
 # (its body: `pr_words.team_pr_body`)
 PR_CONFIG = (
-    ".git/config changed during this turn - a push runs what it names (an address, a "
+    ".git/config changed since this work began - a push runs what it names (an address, a "
     "credential helper, an ssh command): look at it, then Open pull request"
 )
 PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your click"
@@ -7383,7 +7383,7 @@ class AgentRunner(
         agents did stays on its lead's branch card. A row whose lead outlives the answer is not."""
 
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            why = "Stopped" if status == ("cancelled") else "the turn ended"
+            why = "Stopped" if status == ("cancelled") else "the answer ended"
             on = state and state["status"] == recipe_run.RUNNING and self._ends_with(state, lead_id)
             return {**state, "status": recipe_run.STOPPED, "why": why} if state and on else None
 
@@ -7437,7 +7437,7 @@ class AgentRunner(
                 if status == "cancelled"
                 else found or recipe_run.skip(state)
                 if status == "completed"
-                else f"the turn ended at its {at} step"
+                else f"the answer ended at its {at} step"
             )
             state["why"] = "; ".join(filter(None, [state["why"], lost]))
             # (Not a team that ended before its end: what is said of those leaves it out.)

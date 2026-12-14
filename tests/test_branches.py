@@ -121,7 +121,7 @@ def test_switch_waits_for_work_a_take_in_a_kept_copy_and_a_clean_tree(make_clien
         session.add(coder)
         session.commit()
         coder_id = coder.id
-    assert refused() == "Coder is at work — wait for the turn to end"
+    assert refused() == "Coder is at work — wait for the answer to end"
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         session.get_one(Agent, coder_id).status = "completed"

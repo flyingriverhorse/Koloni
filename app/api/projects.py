@@ -201,7 +201,7 @@ def make_git_start(project_id: str, request: Request, session: Session = Depends
         .where(Conversation.project_id == project.id, busy_runs())
         .limit(1)
     ):
-        raise HTTPException(409, "a turn of the project is running — wait for it to end")
+        raise HTTPException(409, "an answer in this project is running — wait for it to end")
     _first_commit(project, request)
     session.commit()
     return project

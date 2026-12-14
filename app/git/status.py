@@ -1023,7 +1023,7 @@ def turn_note(
             if cli
             else f"The project was switched to branch {to}"
         )
-        line += f" during this turn (it was on {was})."
+        line += f" during this answer (it was on {was})."
         lines.append(line if after["branch"] in told_branches else f"{line} Not reported.")
     had = {core.folder_key(one["path"], project) for one in before["worktrees"]}
     for one in after["worktrees"]:
@@ -1034,7 +1034,7 @@ def turn_note(
             f"{cli} opened a worktree at {one['path']}{on}"
             if cli
             else f"A worktree was opened at {one['path']}{on}"
-        ) + " during this turn."
+        ) + " during this answer."
         lines.append(line if key in told_folders else f"{line} Not reported.")
     folders = trees | {core.folder_key(one["path"], project) for one in after["worktrees"]}
     for who, one in said:

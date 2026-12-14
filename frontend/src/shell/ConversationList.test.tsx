@@ -233,7 +233,7 @@ test('those picked are archived together; only archived ones are deleted, after 
   const onArchive = vi.fn().mockResolvedValue(undefined)
   const onDelete = vi.fn().mockResolvedValue({
     deleted: ['b'],
-    refused: [{ id: 'c', title: 'Nightly', why: 'a turn of it is at work or waits to start' }],
+    refused: [{ id: 'c', title: 'Nightly', why: 'an answer in it is at work or waits to start' }],
   })
   const away = (id: string, title: string) => ({ ...listed(id, title, false), archived_at: '2026-10-17T08:00:00Z' })
   const conversations = [
@@ -279,7 +279,7 @@ test('those picked are archived together; only archived ones are deleted, after 
   await userEvent.click(within(asked()).getByRole('button', { name: 'Delete' }))
   expect(onDelete).toHaveBeenCalledWith(['b', 'c'])
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Nightly was not deleted: a turn of it is at work or waits to start',
+    'Nightly was not deleted: an answer in it is at work or waits to start',
   )
   expect(browser).not.toHaveBeenCalled()
   browser.mockRestore()

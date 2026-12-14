@@ -143,11 +143,11 @@ def branch_held(
         .limit(1)
     ).first()
     if found or session.scalar(busy.limit(1)):
-        whose = title_of(found.name or found.role_name) if found else "a turn"
+        whose = title_of(found.name or found.role_name) if found else "an answer"
         return whose, (
-            f"{whose} is at work — wait for the turn to end"
+            f"{whose} is at work — wait for the answer to end"
             if found
-            else "a turn of the project is running — wait for it to end"
+            else "an answer in this project is running — wait for it to end"
         )
     # (Not a finished branch waiting on its card: its merge goes only into the branch it names
     # and says so - it holds nothing, the project's branch neither: `waiting_branch`.)

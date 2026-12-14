@@ -218,7 +218,7 @@ test('KOLONİ’s line on a turn’s git is said in the chat, with Show git', as
         run_id: 'r',
         agent_id: null,
         role: 'git',
-        content: 'Codex switched the project to branch fix-login during this turn (it was on main). Not reported.',
+        content: 'Codex switched the project to branch fix-login during this answer (it was on main). Not reported.',
         from_agent_id: null,
         delivered_at: null,
         discussion_id: null,
@@ -238,7 +238,7 @@ test('KOLONİ’s line on a turn’s git is said in the chat, with Show git', as
     />,
   )
   expect(screen.getByRole('note')).toHaveTextContent(
-    'Codex switched the project to branch fix-login during this turn (it was on main). Not reported.Show git',
+    'Codex switched the project to branch fix-login during this answer (it was on main). Not reported.Show git',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Show git' }))
   expect(onShowGit).toHaveBeenCalled()
@@ -504,7 +504,7 @@ test('the branch picker: New branch and the local branches, the one the project 
   await userEvent.click(screen.getByRole('option', { name: /^feature/ }))
   expect(screen.queryByRole('dialog', PICKER)).toBeNull()
   expect(post).toHaveBeenCalledTimes(1)
-  const why = 'Coder is at work — wait for the turn to end'
+  const why = 'Coder is at work — wait for the answer to end'
   read.mockResolvedValue(git({ branch: 'feature', branches: [branch('main')], switch_blocked: why }))
   // (read again as it opens)
   await userEvent.click(screen.getByRole('button', { name: /⑂ feature/ }))
@@ -770,7 +770,7 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
   await waitFor(() => expect(ownReads()).toBeGreaterThan(before))
   expect(within(others).queryByRole('alert')).toBeNull()
   // Not while something holds the project: said in the section, and on its button.
-  const why = 'Coder is at work — wait for the turn to end'
+  const why = 'Coder is at work — wait for the answer to end'
   top.now = git({ branch: 'feature', branches: [branch('main')], switch_blocked: why })
   act(() => useScm.getState().readAgain())
   expect(await within(others).findByText(`Can't switch branches now: ${why}.`)).toBeInTheDocument()

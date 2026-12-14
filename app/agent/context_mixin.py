@@ -917,7 +917,7 @@ class ContextMixin:
             if run.id in self._slots:
                 # Its turn still holds its places (what is done after it): what a summary
                 # after a turn waits for too (`_idle_after`).
-                raise OwnStop("its turn is still being closed: try again in a moment")
+                raise OwnStop("its answer is still being closed: try again in a moment")
             ctx = self._ctx_after(session, agent, run)
             summary = (
                 _Summary(agent.summary_anchor, agent.summary)
@@ -940,7 +940,9 @@ class ContextMixin:
         failed = None if work.cancelled() else work.result()
         if work.cancelled() or failed is not None:
             raise ModelUnavailable(
-                "a next turn did not wait for it" if failed is None else str(failed) or repr(failed)
+                "a next answer did not wait for it"
+                if failed is None
+                else str(failed) or repr(failed)
             )
 
     def _ctx_after(self: "AgentRunner", session, agent: Agent, run: Run) -> Ctx:

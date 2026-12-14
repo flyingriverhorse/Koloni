@@ -158,7 +158,7 @@ async def choose(
     for the user: that side's kept card stays, asking whose side is taken of each."""
     compare = _decided(session, compare_id)
     if body.run_id not in [side["run_id"] for side in compare.sides]:
-        raise HTTPException(422, "that turn is not a side of this comparison")
+        raise HTTPException(422, "that answer is not a side of this comparison")
     # On record before anything is awaited: a second click is refused, not carried out.
     compare.status, compare.chosen_run_id = "chosen", body.run_id
     session.commit()

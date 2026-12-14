@@ -674,7 +674,7 @@ class AtWorkMixin:
                 if task is None or task.done() or run.id in self._door_shut
                 else WHY_NOT.format(what="a To-do task's turn")
                 if run.task_id
-                else WHY_NOT.format(what="a plan turn")
+                else WHY_NOT.format(what="it writes a plan")
                 if run.plan_turn
                 else WHY_NOT.format(what="a comparison")
                 if run.compare_id
@@ -1349,7 +1349,7 @@ class AtWorkMixin:
         or a CLI between its messages runs on till then. Cancel its calls if felt."""
         # (Each turn of the chat with agents of KOLONİ's: an earlier answer's lead outlives it, T3.)
         runs = dict.fromkeys(c.run_id for c in self._ctxs.values() if c.cid == cid)
-        why: list[str | None] = ["this team is at work in no turn now"]
+        why: list[str | None] = ["this team is not at work now"]
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             if row.team_id != team_id:

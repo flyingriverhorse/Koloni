@@ -37,5 +37,5 @@ def test_a_team_the_user_gave_the_chat_and_the_lead_did_not_open_is_said_once(
     )
     assert agent(snap, "Lead")["status"] == "completed"
     assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
-        f"{API} was not opened in this turn."
+        f"{API} was not opened in this answer."
     ]

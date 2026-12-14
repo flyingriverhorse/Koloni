@@ -64,7 +64,7 @@ CIRCLING_NUDGE = (
 CIRCLING_ASKED = (
     "The Orchestrator has no step limit, and it seems to go round in circles: {why} "
     "Go on lets it carry on; Stop here ends it, with what it did so far. With no "
-    "answer in 10 minutes its turn ends, its work kept."
+    "answer in 10 minutes its answer ends, its work kept."
 )
 CIRCLING_GO_ON = "Go on"
 # The first time a sub-agent's loop guard stops it, it is told this and goes on (its counts
@@ -80,16 +80,16 @@ CIRCLING_NO_ANSWER = "No answer in 10 minutes"
 # Said on the desktop as the card goes up.
 CIRCLING_TOLD = (
     "The Orchestrator seems stuck: it repeated {tool} with the same result. Go on "
-    "or Stop here in the chat; with no answer in 10 minutes its turn ends, its work "
+    "or Stop here in the chat; with no answer in 10 minutes its answer ends, its work "
     "kept."
 )
 # KOLONİ's line where nobody answered it.
 CIRCLING_REPORT = (
-    "No answer in 10 minutes: the Orchestrator's turn ended here, its work kept. It "
+    "No answer in 10 minutes: the Orchestrator's answer ended here, its work kept. It "
     "had opened {agents} and changed {files} in the project; it got stuck repeating "
     "{tool}."
 )
-CIRCLING_LANDED = "The Orchestrator ended after this turn's work was in the project: {why}"
+CIRCLING_LANDED = "The Orchestrator ended after this answer's work was in the project: {why}"
 # A turn nobody watches - a To-do task's - and an agent that works on after its answer end where
 # nothing real moved for STUCK_FLAG's minutes (`_progress`, `_agent_moved`), and, a last resort,
 # after CEILING_FLAG's hours, their copies kept. Settings › Limits; a ceiling of "" is none.
@@ -106,7 +106,7 @@ LIVED_TOO_LONG = (
 # A turn nobody watches - a To-do task's - ends where nothing real moved for Settings' minutes
 # (`_progress`).
 NO_PROGRESS = (
-    "stopped: nothing moved in {minutes} minutes - no file of the turn changed, no "
+    "stopped: nothing moved in {minutes} minutes - no file of the answer changed, no "
     "agent finished its work, no failing command passed"
 )
 # A sub-agent's own clock (`_agent_moved`): in a turn the user can be asked in, this many
@@ -134,8 +134,8 @@ STOPPED_CIRCLING = (
 # again only on the user's word (`_third_opening`): asked on the spawn's card, or refused.
 STOPPED_TWICE = 2
 THIRD_ASKED = (
-    "{role} was stopped twice this turn for going round in circles or moving nothing. Open it "
-    "again?"
+    "{role} was stopped twice in this answer for going round in circles or moving nothing. "
+    "Open it again?"
 )
 # The last step of an agent the loop guard stopped (`_last_step`, `_last_word`): told this, with no
 # tools, for this many seconds at most.
@@ -148,7 +148,7 @@ LAST_STEP_SECONDS = 60.0
 # (`model_first_token_seconds`, 15 min) is longer, so the line comes first. shortcut: a constant,
 # not a setting; make it a setting if the user asks.
 WATCHED_SLOW_MINUTES = 5
-SLOW_SILENT = "No answer from {who} for {minutes} minutes - Stop ends the turn."
+SLOW_SILENT = "No answer from {who} for {minutes} minutes - Stop ends the answer."
 
 
 # Near a limit (`_near_a_limit`): this share of the role's tokens spent. Fixed, as the signs'
@@ -170,9 +170,11 @@ BUDGET_NEAR = (
 # seen to matter.
 BUDGET_EVERY = 60.0
 
-OVER_LIMIT = "this turn used {used} tokens, over the limit of {limit}"
+OVER_LIMIT = "the work on this message used {used} tokens, over the limit of {limit}"
 # Where the stop cut a step or a CLI at work: what that had spent by then is not all known.
-OVER_LIMIT_AT_LEAST = "this turn used at least {used} tokens, over the limit of {limit}"
+OVER_LIMIT_AT_LEAST = (
+    "the work on this message used at least {used} tokens, over the limit of {limit}"
+)
 # What an agent is on record as having spent: all it sent and all it wrote.
 SPENT = func.coalesce(Agent.input_tokens_total, 0) + func.coalesce(Agent.output_tokens, 0)
 # The same of a request KOLONİ made itself in a turn: the turn spent it, no agent did.

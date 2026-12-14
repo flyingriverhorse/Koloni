@@ -180,7 +180,7 @@ def row_of(snap, text):
 
 
 UNDONE = s11.UNDONE.format(paths=PRICING, how="")
-BACK = "Nothing of this turn is in the project now: shop/pricing.py changed back."
+BACK = "Nothing of this answer is in the project now: shop/pricing.py changed back."
 
 
 def test_p8_a_same_model_round_that_undoes_the_request_is_no_pass(

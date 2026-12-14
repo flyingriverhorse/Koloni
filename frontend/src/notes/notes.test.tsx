@@ -200,10 +200,10 @@ test('you write a note on the turn at work, and a refusal is shown', async () =>
   expect(onWrite).toHaveBeenCalledWith('r', 'Keep the greeting short.')
   expect(box).toHaveValue('')
 
-  onWrite.mockRejectedValueOnce(new ApiError(409, 'this turn is over: its notebook is closed'))
+  onWrite.mockRejectedValueOnce(new ApiError(409, 'this work is over: its notebook is closed'))
   await userEvent.type(box, 'Too late?')
   await userEvent.click(screen.getByRole('button', { name: 'Post note' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('this turn is over: its notebook is closed')
+  expect(screen.getByRole('alert')).toHaveTextContent('this work is over: its notebook is closed')
   expect(box).toHaveValue('Too late?')
 })
 

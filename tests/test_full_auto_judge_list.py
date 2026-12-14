@@ -493,7 +493,7 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
     assert executor.started == [] and len(judge.calls) == 2 * (why == "no answer")
     if why == "no model":  # (said once, as of any line it would look at: K1)
         (said_once,) = koloni_lines(client, cid)
-        assert said_once.startswith("Full auto's judge could not be asked this turn")
+        assert said_once.startswith("Full auto's judge could not be asked in this answer")
 
 
 @pytest.mark.parametrize("line", [*MOVED, "git push --force origin main"])

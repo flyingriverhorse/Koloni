@@ -133,7 +133,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(map.getByRole('region', { name: 'Changes' }).getByRole('listitem')).toHaveText(['hello.pyM'])
   // K-dallar: each branch with its last commit; no switch while a coder works in the project.
   await expect(row('Branch spike')).toContainText(/[0-9a-f]{7} spike · /)
-  await expect(others).toContainText("Can't switch branches now: Coder is at work — wait for the turn to end.", READ)
+  await expect(others).toContainText("Can't switch branches now: Coder is at work — wait for the answer to end.", READ)
   await expect(row('Branch spike').getByRole('button', { name: 'Switch to' })).toBeDisabled()
   await both(page, map, 'map')
   // Every word of it stands out from what it is on, light and dark (contrast 4.5 or more).
@@ -167,12 +167,12 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(picker.getByRole('option').filter({ hasText: KOLONI })).toHaveCount(2)
   for (const one of [DOCS, SPIKE]) await expect(picker.getByRole('option').filter({ hasText: one })).toHaveCount(1)
   await expect(picker.getByRole('option', { name: /^main/ })).toHaveAttribute('aria-current', 'true')
-  await expect(picker).toContainText("Can't switch branches now: Coder is at work — wait for the turn to end.", READ)
+  await expect(picker).toContainText("Can't switch branches now: Coder is at work — wait for the answer to end.", READ)
   for (const name of [/New branch/, /^spike/]) {
     await expect(picker.getByRole('option', { name })).toHaveAttribute('aria-disabled', 'true')
     await expect(picker.getByRole('option', { name })).toHaveAttribute(
       'title',
-      'Coder is at work — wait for the turn to end',
+      'Coder is at work — wait for the answer to end',
     )
   }
   await expect(picker.getByRole('button')).toHaveCount(0)
@@ -259,7 +259,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await chat.getByRole('button', { name: 'Discard' }).click()
   const said = chat.locator('.git-said')
   await expect(said).toContainText(
-    'The project was switched to branch fix-login during this turn (it was on main). Not reported.',
+    'The project was switched to branch fix-login during this answer (it was on main). Not reported.',
     { timeout: 15_000 },
   )
   await both(page, said, 'chat-warning')

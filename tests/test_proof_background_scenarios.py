@@ -420,7 +420,7 @@ def test_a_standing_file_the_suite_writes_after_its_turn_is_taken_back_with_no_c
         for c in snap["tool_calls"]
         if c["name"] == "write_file" and SETTINGS in (c["result"] or "")
     ]
-    assert noted["status"] == "denied" and "its turn was over" in noted["result"], noted
+    assert noted["status"] == "denied" and "it had finished" in noted["result"], noted
     assert not client.app.state.runner._test_slot.locked()
 
 

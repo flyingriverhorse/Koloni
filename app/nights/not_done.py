@@ -36,7 +36,7 @@ READ_WHY = {
     "odd": "not read here: not text, larger than 256 KB, or not a plain file",
     "too_broad": "too wide a place to read whole",
     "app_data": "a search in your programs' data",
-    "many": "past the turn's 20 reads outside the project",
+    "many": "past the answer's 20 reads outside the project",
     "judged": "KOLONİ's judge did not let it through",
 }
 
@@ -161,7 +161,7 @@ def decide(session: Session, run_id: str, allow: list[str], leave: list[str]) ->
     found = {line.id: line for line in lines(session, run_id)}
     asked = [*allow, *leave]
     if not asked or any(one not in found for one in asked):
-        raise Refused(404, "no such line of this turn's list")
+        raise Refused(404, "no such line of this answer's list")
     if any(found[one].seen for one in asked) or any(found[one].why_not for one in allow):
         open_now = [one for one, line in found.items() if not line.seen]
         raise Refused(409, "the list changed: said already, or no Allow", open_now)
@@ -194,5 +194,5 @@ def chat_of(session: Session, run_id: str) -> Run:
     """The turn, or `Refused` 404."""
     run = session.get(Run, run_id)
     if run is None:
-        raise Refused(404, "no such turn")
+        raise Refused(404, "no such answer")
     return run

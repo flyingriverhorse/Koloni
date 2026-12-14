@@ -463,7 +463,7 @@ test('a turn’s “Not done this turn”: each line with why, Allow and go on o
     id: 'not_done:r9',
     kind: 'not_done',
     who: 'judge',
-    what: 'Not done this turn: 3',
+    what: 'Not done: 3',
     quote: null,
     why: null,
     undo_reason: null,

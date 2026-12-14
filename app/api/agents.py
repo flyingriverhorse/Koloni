@@ -391,7 +391,7 @@ async def compact_agent(agent_id: str, request: Request, session: Session = Depe
             409,
             "at work: it is compacted at its next step past "
             f"{compact_at(session)}% of its window; compact it once its "
-            "turn is over",
+            "answer has ended",
         )
     if session.scalar(select(Agent.id).where(Agent.continues_id == agent_id).limit(1)):
         raise HTTPException(409, "a later agent goes on from this one: compact that one")

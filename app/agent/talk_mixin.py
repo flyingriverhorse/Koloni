@@ -88,26 +88,26 @@ ASSESSED = "an assessment of a task of the To-do list"
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
 SENT_WHILE_IT_WORKS = (
-    "sent while it works: written into {name}'s current turn - not yet known that it took it; "
+    "sent while it works: written to {name} as it works - not yet known that it took it; "
     "you are told once it is. " + NO_REPLY
 )
 # What came of a message written into a CLI's turn, once its CLI shows it: its tool's result
 # where it is known by then (`_steer_message`), else KOLONİ's note to its sender (`_message_went`).
 # KOLONİ never sends one again.
 MESSAGE_WENT = {
-    TAKEN: "{name} took your message ({words}) into its turn: it is read in its turn",
+    TAKEN: "{name} took your message ({words}): it reads it as it works",
     NOT_SENT: (
-        "your message ({words}) did not reach {name}'s turn: it is handed to {name} at its next "
-        "step, if it takes one"
+        "your message ({words}) did not reach {name} while it worked: it is handed to {name} at "
+        "its next step, if it takes one"
     ),
     UNKNOWN: (
-        "{name}'s turn ended before it showed it took your message ({words}): it may not have "
+        "{name} finished before it showed it took your message ({words}): it may not have "
         "read it; it is not sent again"
     ),
 }
 
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
-TURN_ENDING = "{name}'s turn is ending; try again once it has finished"
+TURN_ENDING = "{name} is finishing; try again once it has finished"
 
 
 def _named(name: str) -> str:

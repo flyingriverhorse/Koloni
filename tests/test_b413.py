@@ -194,7 +194,7 @@ def test_nobody_answering_ends_the_turn_with_its_work_and_a_report_and_the_next_
     )
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
     assert (
-        "No answer in 10 minutes: the Orchestrator's turn ended here, its work kept. It had "
+        "No answer in 10 minutes: the Orchestrator's answer ended here, its work kept. It had "
         "opened 0 agents and changed 1 file in the project; it got stuck repeating "
         "list_dir."
     ) in said
@@ -222,7 +222,7 @@ def test_the_card_that_it_seems_stuck_is_told_on_the_desktop(
     until(client, cid, lambda _s: shown, timeout=20)
     assert shown == [
         "The Orchestrator seems stuck: it repeated list_dir with the same result. "
-        "Go on or Stop here in the chat; with no answer in 10 minutes its turn "
+        "Go on or Stop here in the chat; with no answer in 10 minutes its answer "
         "ends, its work kept."
     ]
     answer(client, card, "Stop here")
@@ -241,7 +241,7 @@ def test_stopped_after_the_turns_work_is_in_the_project_the_turn_is_completed(
     assert (project_dir / "notes.txt").read_text() == "done"
     assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
     assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
-        f"The Orchestrator ended after this turn's work was in the project: {CIRCLES}"
+        f"The Orchestrator ended after this answer's work was in the project: {CIRCLES}"
     ]
 
 
@@ -285,7 +285,7 @@ def test_stopped_after_a_copy_was_taken_in_the_turn_is_completed(
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
     assert [m["status"] for m in snap["merges"]] == ["applied"]  # (by the copy's Take in)
     assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
-    assert f"The Orchestrator ended after this turn's work was in the project: {CIRCLES}" in [
+    assert f"The Orchestrator ended after this answer's work was in the project: {CIRCLES}" in [
         m["content"] for m in snap["messages"] if m["role"] == "koloni"
     ]
 

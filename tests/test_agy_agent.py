@@ -168,8 +168,7 @@ def test_the_real_stream_of_a_refused_command_is_a_denied_step_and_no_words():
     assert words(told) == ""
     assert [item["type"] for item in items(told)] == ["mcp_tool_call"] * 2 + ["agent_message"]
     assert items(told)[-1]["text"] == (
-        "KOLONİ: agy ended its turn without an answer, after it was refused `run_command: "
-        "refused by agy`."
+        "KOLONİ: agy ended without an answer, after it was refused `run_command: refused by agy`."
     )  # (not its words: they hold the command line)
     assert told[-1] == {
         "type": "turn.completed",
@@ -1589,7 +1588,7 @@ def test_reading_only_a_command_agy_says_is_done_but_refused_is_denied_and_said(
     ]
     assert snap["commands"] == []
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
-    assert said.startswith("KOLONİ: agy ended its turn without an answer"), said
+    assert said.startswith("KOLONİ: agy ended without an answer"), said
 
 
 def test_a_turn_that_ends_without_a_word_after_a_refusal_says_what_was_refused(
@@ -1606,7 +1605,7 @@ def test_a_turn_that_ends_without_a_word_after_a_refusal_says_what_was_refused(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
     assert (
-        said.startswith("KOLONİ: agy ended its turn without an answer")
+        said.startswith("KOLONİ: agy ended without an answer")
         and ("`run_command: refused by agy`" in said)
         and "dir mcp" not in said
     ), said
@@ -1754,8 +1753,7 @@ def test_the_real_stream_of_a_refused_command_as_a_turn(agy_app, wait_run, proje
     # in its own name what was refused before that (B-317)
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
     assert said == (
-        "KOLONİ: agy ended its turn without an answer, after it was refused "
-        "`run_command: refused by agy`."
+        "KOLONİ: agy ended without an answer, after it was refused `run_command: refused by agy`."
     )
     lead = snap["agents"][0]
     assert (lead["status"], lead["report"], lead["error"]) == ("completed", None, None), lead

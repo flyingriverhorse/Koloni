@@ -204,13 +204,13 @@ SECRET_THEIRS = (
     "it: " + THE_USERS_ALONE
 )
 SECRET_CARD = (
-    "A secret was given while this card's agent worked: after its turn KOLONİ does not look for "
+    "A secret was given while this card's agent worked: after it finished KOLONİ does not look for "
     "it on the branch. Press again to go on"
 )
 HELD_CARD = (
-    "This card held back {n} file(s) - named as a secret, holding a secret given in its turn, or "
-    "your own file there: only they stay out, by name; KOLONİ does not look for that secret "
-    "elsewhere on the branch after its turn. Press again to go on"
+    "This card held back {n} file(s) - named as a secret, holding a secret given while it worked, "
+    "or your own file there: only they stay out, by name; KOLONİ does not look for that secret "
+    "elsewhere on the branch after it finished. Press again to go on"
 )
 # ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`): never
 # take_in's (NAMED_THEIRS); said on the card before the user's Merge (NAMED_CARD), whose click is

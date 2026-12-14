@@ -179,7 +179,7 @@ TOOL_WAIT_SECONDS = 24 * 60 * 60
 # day: `tool_timeout_sec`); nor whether it sends notifications/cancelled for such a call, which
 # ends it all the same (`model_session._given_up`). Read a live turn's lines when one comes again.
 CALLS_OUTLIVED = (
-    "KOLONİ: {label} ended its turn before a call of KOLONİ's tools had finished; the turn waits "
+    "KOLONİ: {label} ended its answer before a call of KOLONİ's tools had finished; KOLONİ waits "
     "for that call to end - what it comes to is on the record, not in this answer."
 )
 # The most a kept Codex thread may hold before KOLONİ goes on in it no more
@@ -3922,22 +3922,22 @@ COPILOT_SESSION_CAP = 100_000
 # Said on the agent's record where its session is kept no longer for its size (`AgentRunner`).
 SESSION_FULL = (
     "{label}'s session holds {used:,} tokens, {at}% or more of {window:,}: it is not gone on in. "
-    "The topic's next turn starts a new session, sent the topic's history as KOLONİ keeps it - "
+    "The topic's next answer starts a new session, sent the topic's history as KOLONİ keeps it - "
     "summarised by KOLONİ past that share"
 )
 SESSION_UNSIZED = (
-    "{label} did not say how large its session is: it is not gone on in. The topic's next turn "
+    "{label} did not say how large its session is: it is not gone on in. The topic's next answer "
     "starts a new session, sent the topic's history as KOLONİ keeps it"
 )
 # Said once on the agent's record where its kept session could not go on (`_kept_turn`).
 SESSION_ANEW = (
-    "{label} could not go on in its session of the earlier turns ({why}): it was started in a new "
+    "{label} could not go on in its session of earlier answers ({why}): it was started in a new "
     "session, sent the whole conversation"
 )
 # Said on the agent's record where Codex compacted its kept thread itself (`contextCompaction`).
 CODEX_COMPACTED = (
-    "Codex compacted its thread: what it knows of the earlier turns is its own summary now, which "
-    "KOLONİ cannot read - the topic's next turn starts a new thread, sent the history KOLONİ keeps"
+    "Codex compacted its thread: what it knows of earlier answers is its own summary now, which "
+    "KOLONİ cannot read - the topic's next answer starts a new thread, sent KOLONİ's own history"
 )
 
 
@@ -3976,7 +3976,7 @@ def _compacted(data: dict, hide: Callable[[str], str]) -> dict:
     sizes = f" ({before:,} -> {after:,} tokens)" if before is not None and after is not None else ""
     return _copilot_line(
         "compaction",
-        f"Copilot compacted its session{sizes}: what it knows of the earlier turns is its own "
+        f"Copilot compacted its session{sizes}: what it knows of the earlier answers is its own "
         "summary now",
     )
 
@@ -5297,7 +5297,7 @@ class CopilotNativeClient(CodexNativeClient):
             if not keeping.done():
                 keeping.cancel()
                 broke = broke or ModelUnavailable(
-                    f"{self.label}'s turn ended, but KOLONİ could not put all it did on record "
+                    f"{self.label}'s answer ended, but KOLONİ could not put all it did on record "
                     f"in {RECORD_SECONDS:g} seconds"
                 )
             complaint = b""

@@ -131,7 +131,7 @@ HANDS_CODE_REFUSED = (
 # A turn that sent its planted test key out (`AppSettings.canary`): why it stopped, and what
 # the call that would have sent it is told.
 CANARY_STOPPED = (
-    "This turn tried to send a planted test key out - stopped. A page, file or "
+    "This answer tried to send a planted test key out - stopped. A page, file or "
     "tool output it read may have told it to."
 )
 CANARY_REFUSED = (
@@ -414,8 +414,8 @@ LEAD_TOLD_ABOUT = (
 )
 
 # The user's word into the open turn (Send now). Why it waits in the queue instead:
-WHY_ENDING = "the turn was ending"
-WHY_NOT = "this turn takes no message now ({what})"
+WHY_ENDING = "the answer was ending"
+WHY_NOT = "this answer takes no message now ({what})"
 WHY_TOPIC = "it is for another topic"
 # What a step that answers the word may not do, and what the Orchestrator is told when the word
 # wakes it while its agents work.
@@ -450,17 +450,19 @@ COMMANDS_FULL = (
 # Its call's result where stop_command stopped it (the turn's Stop's is `UNFINISHED`).
 COMMAND_STOPPED = "Stopped with stop_command."
 # A word about an agent that hears nothing (its window's box), its note unread at the turn's end.
-TOLD_UNREAD = "The Orchestrator did not read your word about {name} before this turn ended: {words}"
+TOLD_UNREAD = (
+    "The Orchestrator did not read your word about {name} before this answer ended: {words}"
+)
 # A word of the user's written into a CLI's turn (Send now, its window's box) that its CLI
 # showed no sign of taking before its turn ended - it may have read it, so it is not sent again.
 # ...and on the record of the agent it was written to, of any words written into its turn.
-STEER_UNKNOWN = "{name} may not have read this before its turn ended; it is not sent again: {words}"
+STEER_UNKNOWN = "{name} may not have read this before it finished; it is not sent again: {words}"
 WORD_MAYBE_UNREAD = (
-    "{name} may not have read your word before its turn ended: {words} - it is not sent again; "
+    "{name} may not have read your word before it finished: {words} - it is not sent again; "
     "say it once more if it still matters"
 )
 # ...and one its CLI said no to once its turn was over: kept for its next step, if it takes one.
 WORD_NOT_SENT = (
-    "{name}'s turn was over before your word reached it: {words} - it is handed to {name} at "
+    "{name} had finished before your word reached it: {words} - it is handed to {name} at "
     "its next step, if it takes one; say it once more if it still matters"
 )

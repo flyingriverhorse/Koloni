@@ -140,7 +140,7 @@ REPORT_SCHEMA = {
 }
 
 # How a native Orchestrator ends where its loop guard stopped it after its work landed.
-LANDED_NATIVE = "stopped going round in circles after this turn's work was in the project"
+LANDED_NATIVE = "stopped going round in circles after this answer's work was in the project"
 
 
 class NativeMixin:

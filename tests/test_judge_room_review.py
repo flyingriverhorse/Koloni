@@ -74,7 +74,7 @@ def test_past_the_refusal_limits_the_judge_is_not_asked_in_that_turn(
     assert {one["status"] for one in snap["commands"]} == {"refused"}
     assert calls(models) == {"Fast": 3} and executor.started == []  # (the 4th to 6th unasked)
     row = row_of(client, pid)
-    assert row["what"] == "Not done this turn: 6"
+    assert row["what"] == "Not done: 6"
     assert [one["why"] for one in row["lines"]][3:] == [risk_judge.CAPPED_WHY] * 3
 
 
@@ -238,7 +238,7 @@ def test_the_list_shows_fifty_lines_and_counts_the_rest():
         for n in range(55)
     ]
     row = decisions._not_done_row("r", "c", "chat", at, lines)
-    assert row.what == "Not done this turn: 55" and len(row.lines or []) == 50
+    assert row.what == "Not done: 55" and len(row.lines or []) == 50
     assert row.more_lines == 5
 
 

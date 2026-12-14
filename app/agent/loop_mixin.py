@@ -147,9 +147,12 @@ SUMMARISED_FOR_NEXT = (
 )
 # KOLONİ's line in the chat where it was (`_loop_again`), and what its failure says where it
 # was refused for its size again after that.
-STARTED_AGAIN = "Its context was full: its earlier work was summarised and the turn started again."
+STARTED_AGAIN = (
+    "Its context was full: its earlier work was summarised and its answer started again."
+)
 FULL_AGAIN = (
-    " Its context filled again after KOLONİ summarised its earlier work and started the turn again."
+    " Its context filled again after KOLONİ summarised its earlier work and started its answer "
+    "again."
 )
 FULL_AGAIN_DO = " Use Compact now or set a smaller context window on its role."
 # Refused for its size with nothing a summary could stand for (the live refusal: a message of

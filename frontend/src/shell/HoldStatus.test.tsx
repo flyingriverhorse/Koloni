@@ -35,7 +35,7 @@ const held: Hold = {
     },
     { run_id: 'r3', conversation_id: 'c2', title: 'Nightly look', project: 'shop', created_at: '2026-10-27T09:00:00Z' },
   ],
-  stays_stopped: '3 stopped turns stay stopped - send a message to go on.',
+  stays_stopped: '3 stopped answers stay stopped - send a message to go on.',
 }
 
 /** GET answers `reading`; each POST answers the next of `posted`, and from then on GET answers it too. */
@@ -80,7 +80,7 @@ test('once confirmed it lists what stopped and what is held; the bar says Held, 
   expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent('A report that would wake an answer')
   expect(list).toHaveTextContent('Your own messages still run')
   // R147: Resume does not start again what it stopped
-  expect(list).toHaveTextContent('Resume: 3 stopped turns stay stopped - send a message to go on.')
+  expect(list).toHaveTextContent('Resume: 3 stopped answers stay stopped - send a message to go on.')
   expect(screen.getByRole('button', { name: 'Held · Resume' })).toBeInTheDocument()
 
   await userEvent.click(within(list).getByRole('button', { name: 'Resume' }))

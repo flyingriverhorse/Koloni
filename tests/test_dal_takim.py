@@ -1973,7 +1973,7 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
 
     client, cid, run_id = pr_run(make_client, repo, meanwhile)
     merge = card(client, cid)
-    assert ".git/config changed during this turn" in merge["branch"]["note"]
+    assert ".git/config changed since this work began" in merge["branch"]["note"]
     assert run(bare, "branch", "--list", "koloni/*") == ""
     assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -2683,5 +2683,5 @@ def test_a_branch_opened_again_and_dropped_for_a_secret_says_its_earlier_work_we
     ]["id"]
     snap = wait_run(client, cid, second, timeout=LONG)
     (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "its branch koloni/fix was deleted, with the work of its earlier turns on it:" in said
+    assert "its branch koloni/fix was deleted, with the work it did earlier on it:" in said
     assert run(repo, "branch", "--list", "koloni/*") == "" and lines(repo)[1] == "two"

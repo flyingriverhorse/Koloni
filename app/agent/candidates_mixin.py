@@ -87,7 +87,7 @@ MEASURE_AS_IS = (
     "written, adding no flags: `{command}`"
 )
 NO_MEASURE = recipe_run.NO_MEASURE  # (and so one round only: `recipe_run.ONE_ROUND`)
-CANDIDATE_KEPT = "a candidate's work its turn ended before a pick"  # (`_end_runs`: `_set_aside`)
+CANDIDATE_KEPT = "a candidate's work its answer ended before a pick"  # (`_end_runs`: `_set_aside`)
 NOT_BROUGHT = (
     "Not brought into the recipe's copy from {name}'s: {files} - changed there since "
     "the candidates began; the recipe's own are kept."

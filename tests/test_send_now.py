@@ -93,7 +93,7 @@ def test_door_unit_interleavings(make_client, wait_run, project_dir):
     runner._hearing(lead)
     runner._heard(lead)
     assert runner._door_closes(lead, "completed") is True
-    assert runner.takes_word(cid, topic) == (None, "the turn was ending")
+    assert runner.takes_word(cid, topic) == (None, "the answer was ending")
     # Its answer's or a sub-agent's loop never holds the door.
     assert runner._door_closes(replace(lead, answering=True), "completed")
     gate.release()
@@ -141,7 +141,7 @@ def test_a_word_as_the_turn_ends_enters_it_or_the_queue_once(make_client, wait_r
         ]
         assert heard, (turn, word)  # answered in whichever turn holds it
         # In the open turn (no why), or one of its own: queued as it was ending, or after it.
-        assert why is None if inside else why in (None, "the turn was ending"), (inside, why)
+        assert why is None if inside else why in (None, "the answer was ending"), (inside, why)
 
 
 def test_send_now_from_another_origin_is_403_and_not_the_users_word(
@@ -201,12 +201,12 @@ def test_send_now_queues_with_why(make_client, wait_run, project_dir, monkeypatc
                     setattr(run, key, value)
                 session.commit()
 
-    assert why_with(plan_turn=True) == "this turn takes no message now (a plan turn)"
-    assert why_with(task_id="t1") == "this turn takes no message now (a To-do task's turn)"
-    assert why_with(by_user=False) == "this turn takes no message now (not one you started)"
-    clicked = "this turn takes no message now (your click started it, not a message of yours)"
+    assert why_with(plan_turn=True) == "this answer takes no message now (it writes a plan)"
+    assert why_with(task_id="t1") == "this answer takes no message now (a To-do task's turn)"
+    assert why_with(by_user=False) == "this answer takes no message now (not one you started)"
+    clicked = "this answer takes no message now (your click started it, not a message of yours)"
     assert why_with(by_user=False, users_click=True) == clicked  # (an approved plan's work)
-    assert why_with(compare_id="x") == "this turn takes no message now (a comparison)"
+    assert why_with(compare_id="x") == "this answer takes no message now (a comparison)"
     # Another topic: queued with why, the open turn untouched.
     other = now(client, cid, "about something else", new_topic=True)
     assert other.status_code == 201
@@ -477,6 +477,6 @@ def test_the_door_stays_shut_once_the_turn_is_at_its_end(make_client, wait_run, 
     runner = client.app.state.runner
     topic = client.get(f"/api/conversations/{cid}").json()["runs"][0]["topic_id"]
     client.portal.call(runner._shut_door, run_id, None)
-    assert runner.takes_word(cid, topic) == (None, "the turn was ending")
+    assert runner.takes_word(cid, topic) == (None, "the answer was ending")
     gate.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
