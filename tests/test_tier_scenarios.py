@@ -143,13 +143,21 @@ def test_a_hard_job_goes_one_tier_up_with_its_reason(team, wait_run, project_dir
     assert (coder["chosen"], coder["chosen_why"], coder["tier"]) == (False, WHY, "strongest")
 
 
-def test_a_hard_job_without_a_reason_is_refused(team, wait_run, project_dir):  # noqa: F811
-    client, default, fast = team([step(spawn("Coder", "strongest")), text("done")])
+def test_a_hard_job_without_a_reason_opens_and_its_row_says_none_was_given(
+    team,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    """A tier with no why is not refused (it cost the model a round for a line of record): the
+    agent opens on that tier and its row says no reason was given."""
+    client, default, fast = team([step(spawn("Coder", "strongest")), text("done")], [text("ok")])
     tiered(team, client)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap)
-    assert status == "failed" and "why" in said and len(snap["agents"]) == 1
+    ((status, _said),) = results(snap)
+    coder = snap["agents"][1]
+    assert status == "succeeded"
+    assert (coder["tier"], coder["chosen_why"]) == ("strongest", "no reason given")
 
 
 def test_an_easy_job_at_the_lowest_tier_stays_where_it_is(team, wait_run, project_dir):  # noqa: F811

@@ -131,12 +131,16 @@ def test_a_tier_out_of_the_roles_range_is_refused(team, wait_run, project_dir): 
     assert patch_role(client, "Coder", tier_min="strongest", tier_max="fast").status_code == 422
 
 
-def test_a_tier_without_a_reason_is_refused(team, wait_run, project_dir):  # noqa: F811
-    client, _default, _fast = team([step(spawn("Coder", "fast")), text("done")])
+def test_a_tier_without_a_reason_opens_the_agent(team, wait_run, project_dir):  # noqa: F811
+    """Not refused any more: the agent opens, and its row says no reason was given."""
+    client, _default, _fast = team([step(spawn("Coder", "fast")), text("done")], [text("ok")])
     tiered(team, client)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    ((status, said),) = results(wait_run(client, cid, run_id))
-    assert status == "failed" and "why" in said
+    snap = wait_run(client, cid, run_id)
+    ((status, _said),) = results(snap)
+    coder = snap["agents"][1]
+    assert status == "succeeded"
+    assert (coder["tier"], coder["chosen_why"]) == ("fast", "no reason given")
 
 
 def test_no_tier_said_is_balanced_or_the_nearest_end_of_the_range(team, wait_run, project_dir):  # noqa: F811
