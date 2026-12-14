@@ -4291,7 +4291,7 @@ class AgentRunner(
         env: Mapping[str, str] | None = None,
         over: Callable[[], bool] | None = None,
         keep_running: bool = False,
-        judged: tuple[str, dict | None, Callable[[str], Awaitable[str]] | None] = ("", None, None),
+        judged: tuple[str, dict | None, None] = ("", None, None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, without the level's card -
@@ -4315,8 +4315,7 @@ class AgentRunner(
         (it went on after the answer) - what it wrote of standing files is then taken back with
         no card, the finished turn untouched; and, given at all, what recorded changes wrote
         there since it started stands (`_written_since`): never theirs to take back. `judged`:
-        `_tests_judged`'s reason (a card at every level), record and what a woken answer's card
-        does in place of waiting (`_waits_you`). Its exit code (None but
+        `_tests_judged`'s reason (a card at every level) and record. Its exit code (None but
         where it ran to its end), what it wrote, what the run said of it, and how its record ended
         (None: no record - it never started). A ToolError, or Stop, reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
@@ -4361,7 +4360,6 @@ class AgentRunner(
                 where=(lambda: where(args)) if where else None,
                 env=env,
                 judgement=judged[1],
-                park=judged[2],
             )
             ran = True
         finally:
@@ -5384,7 +5382,6 @@ class AgentRunner(
                     once=once,
                     judgement=judged,
                     disposable=found,
-                    park=self._waits_you(ctx),
                     seen=made.root if made else None,  # (the copy the judge looked at, made)
                 )
             ran = True

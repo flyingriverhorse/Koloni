@@ -281,7 +281,7 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
         (Merge, ("pending", "interrupted")),
         (Question, ("pending",)),
         # (not "parked": nothing answers one - Approve is 409, recovery skips it - an older night's
-        # or one a crash left as `_waits_you` closed a woken answer's card)
+        # or one a crash left as a woken answer's card was closed, before 0.1.14 let it wait)
         (Command, ("proposed",)),
         (FileChange, ("proposed",)),
         (WebRequest, ("proposed",)),
