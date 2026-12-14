@@ -452,16 +452,24 @@ class ApprovalsMixin:
         ) is not None:
             return refused
         shown = json.dumps(given, ensure_ascii=False)
-        # (A woken answer's - one an agent's report started -, a tool of the user's own MCP servers
-        # too: as in any answer; the owner, 14 Dec 2026.)
+        # In an answer nobody typed for (a woken one) a tool of the user's own MCP servers (Use my
+        # own Claude Code setup), which may act off this machine - a pull request, a chat post - is
+        # a card at every level, waited on as a push's is (the owner, 14 Dec 2026: it was refused at
+        # once). Claude Code names each `mcp__<server>__<tool>` - a server cannot give a bare
+        # built-in's name -; "mcp__" anywhere in a name is read as one.
+        held = "mcp__" in tool.casefold() and self._woken_answer(ctx)
         # Full auto is the conversation's level. Why it asks (native agy: a tool KOLONİ does not
         # know) makes it a card at every level - a read too (Copilot's, to go outside its
         # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
         # Orchestrator may not - but for its web tools (`CLAUDE_REACHES`), which write nothing.
-        if not given.get("reason") and (
-            tool in CLAUDE_READS
-            or level == "full_auto"
-            and (tool in CLAUDE_REACHES or not self._hands_code(ctx))
+        if (
+            not held
+            and not given.get("reason")
+            and (
+                tool in CLAUDE_READS
+                or level == "full_auto"
+                and (tool in CLAUDE_REACHES or not self._hands_code(ctx))
+            )
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(

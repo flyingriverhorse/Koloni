@@ -468,32 +468,49 @@ def typed(client, cid, words):
     )
 
 
-def test_a_woken_answer_holds_your_own_mcp_servers_tool_as_your_own_answer_does(
+# Claude Code names an MCP server's tool `mcp__<server>__<tool>`: a server of the user's cannot
+# give a bare built-in's name (a tool it calls WebFetch is `mcp__<server>__WebFetch`), nor one of
+# KOLONİ's own - a server named `koloni_` gives `mcp__koloni___<tool>`. A name with "mcp__" only
+# in its middle is no MCP tool's Claude Code makes: read as one all the same, it is a card.
+HELD = (
+    "mcp__github__create_pull_request",
+    "mcp__slack__WebFetch",
+    "mcp__koloni___create_pull_request",
+    "Fake_mcp__github__create_pull_request",
+)
+
+
+@pytest.mark.parametrize("name", HELD)
+def test_a_woken_answers_own_mcp_servers_tool_is_a_card_it_waits_on_your_own_answer_runs_it(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
+    name,
 ):
-    # With the user's own Claude Code setup its own MCP servers load. A woken answer's tool of one
-    # was refused at every level ("Not run: ... nobody is here"); since 14 Dec 2026 (the owner: "as
-    # in my own Claude Code session") it is held as in an answer the user typed for - here Full
-    # auto, so it runs in both.
-    pr = {"tool": "mcp__github__create_pull_request", "input": {"title": "CSV"}, "result": "#7"}
+    # With the user's own Claude Code setup its own MCP servers load: a tool of one (a pull
+    # request on GitHub) may act off this machine in an answer nobody typed for. It was refused at
+    # once ("Not run: ... nobody is here"); since 14 Dec 2026 its card waits for the user, at every
+    # level, as a push's does - and the Orchestrator never answers it for them.
+    pr = {"tool": name, "input": {"title": "CSV"}, "result": "#7"}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
     )
     rescript([pr, {"say": "Done."}])
     gate.release()
+    card = answer_leave(client, cid, "Deny")
+    assert name in card["question"], card
     woken_one(client, cid, 30)
     # (its hook says "ask"; KOLONİ's answer to `can_use_tool` is the word)
     (said,) = claude_app.record()["asked"]
-    assert said["behavior"] == "allow", said
+    assert said["behavior"] == "deny", said
+    # The same call in an answer the user typed for, at Full auto: run, as before.
     typed(client, cid, "open the PR")
     (said,) = claude_app.record()["asked"]
     assert said["behavior"] == "allow", said
 
 
-def answer_leave(client, cid):
-    """Allow on the card that asks leave for a tool, once it is there; the card."""
+def answer_leave(client, cid, word="Allow"):
+    """`word` (Allow) on the card that asks leave for a tool, once it is there; the card."""
     snap = until(
         client,
         cid,
@@ -502,7 +519,7 @@ def answer_leave(client, cid):
     )
     (card,) = [q for q in snap["questions"] if q["leave"] and q["status"] == "pending"]
     answered = client.post(
-        f"/api/questions/{card['id']}/answer", json={"answer": "Allow"}, headers=OWN_PAGE
+        f"/api/questions/{card['id']}/answer", json={"answer": word}, headers=OWN_PAGE
     )
     assert answered.status_code == 200, answered.text
     return card

@@ -529,10 +529,9 @@ running each case, in `tests/test_unattended_rules.py`:
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
-  Claude Code setup**): their tools (`mcp__<server>__…`), and Claude Code's built-in tools - web fetch
-  and web search among them -, go at the chat's level as in any answer: at Full auto they run where the
-  Orchestrator does the work itself, else their card waits for you (since 14 Dec 2026: they were held
-  at every level before). A server of yours
+  Claude Code setup**): their tools (`mcp__<server>__…`) are a card at every level, and the answer
+  waits on it for you (before 14 Dec 2026 they were refused at once); Claude Code's built-in tools,
+  web fetch and web search among them, go at the chat's level as in any answer. A server of yours
   named exactly `koloni`, or `koloni__` and more, is not told apart from KOLONİ's own (whose tools
   of the servers on its Tools page are named so): which Claude Code keeps is not measured.
 - **A disposable delete** (`rm -rf build`): in an agent's own worktree a card at Full auto too; in the
