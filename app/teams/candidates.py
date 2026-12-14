@@ -28,9 +28,13 @@ itself: a time-out then says nothing of anyone.
 Who may be picked, and in which order, is decided here too (`gate`, `order`, `pick`), by these
 facts and the score alone: never by a name, a path, a report or a score's `why` a candidate
 chose - its sentences are KOLONİ's constants and the candidates' names as `shown_name` says them.
-The order is a recommendation on the card; KOLONİ picks with no card only where a score separates
-a flagless candidate from every other that passed (`silent`), or - those level before the judge's
-rule (`tied`) - where the Judge's two orders agree (`candidates_judged`: its ranks, `judged`).
+The order is the one the chat's candidates are told (`chat_candidates`); a recipe's step picks by
+its own rule, with no card (`app.agent.candidates_pick`): one alone, else a score that is the
+highest, its own and flagless, else the Judge's one reading (shown every flag), else this order.
+The pick with no reader - one alone, or a flagless top score - rests on two things this module
+lists as NOT trusted: the absence of a flag (`flags_of` reads words, not meaning) and a score the
+candidate's own code printed. KOLONİ trusts them there as a plain session would trust a number it
+was shown; a flagged pick's number is kept with no score (`keep`).
 
 A Python test file that was there at the start is "changed" (`CHANGED_TEST`) unless, by its syntax
 trees, it only APPENDED tests (`_only_added`): every old top-level statement still there, its lines
@@ -59,9 +63,9 @@ old tests again as new tests of its own, after the old ones ran as they were. "A
 at the STEP's start: in an Evolve round after work was kept, a test file an earlier round wrote is
 the candidates' own, and an old one is read against its text then (`_test_changed`).
 
-What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
-right only under the test runner - an old test file's own imports run it, and an added import from
-it (`from a import first`, or `first` added to the old import line) may run its module's
+What this cannot see, and so leaves to the Judge's reading and the score: a candidate's own code
+that answers right only under the test runner - an old test file's own imports run it, and an added
+import from it (`from a import first`, or `first` added to the old import line) may run its module's
 `__getattr__`, or bring an autouse fixture pytest runs around the old tests too, or a
 `unittest.TestCase` subclass under a plain name pytest runs (`_one`) -, or a NEW test
 file that patches the code (no flag reads either; the related run of the old tests does not run a
@@ -72,10 +76,11 @@ that uses (by name, through another fixture, or autouse) a module-, package- or 
 parametrised fixture an old test uses, which pytest may run before a later old test (refusing
 shared fixtures would flag the honest test of such a project too);
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
-candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
-of these wins with no card unless its score is truly higher. A recipe's copy changed under the
-round is caught (`CandidatesMixin._at_start`): the start made of it excuses no failure; and at the
-pick it makes the card (`candidates_pick.card`) - the changed file itself is not taken out.
+candidate's copy (a flag on an honest one) - until the copies are kept apart. With no reader,
+none of these wins unless its score is the highest - and a score its own code printed is what such
+a pick trusts. A lead's worktree changed under the round is caught (`CandidatesMixin._at_start`):
+the start made of it excuses no failure; and the pick's line says so (`candidates_pick.card`) -
+the changed file itself is not taken out.
 
 The measure flag (`MEASURE_CHANGED`) fires where the measure command names the changed file
 (`evolve.names_one`): a word's name, stem or last dotted part as before 0.1.12 - an argument handed

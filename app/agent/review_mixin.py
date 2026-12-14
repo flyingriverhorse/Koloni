@@ -379,7 +379,7 @@ class ReviewMixin:
         after each fix it sent back, until MERGE or the Fix rounds are spent. Returns what the
         Orchestrator is told to fix, or None where nothing goes back. Its rows replace the last
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
-        the recipe's own Review step (or a look before a pick) looked, the tests still fail, nothing
+        the recipe's own Review step looked, the tests still fail, nothing
         changed since the last look, the change is small, the turn's token limit is reached, or the
         turn's only change was made by a command (no record of it). A big change to documents alone
         is read once instead (`_docs_look`)."""

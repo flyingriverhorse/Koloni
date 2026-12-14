@@ -97,8 +97,8 @@ branch waits for the Orchestrator, as any recipe's work does ([Recipes](../agent
 
 The step's result tells the lead each candidate's score and KOLONİ's words on it, then KOLONİ's pick:
 `Web app: Try it: Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1
-· Coder (Local): 70 - related tests passed: 2; 1 file, +4 −0. KOLONİ's pick: Coder, because no other
-passed KOLONİ's gate.` The words say what its tests did in its copy -
+· Coder (Local): 70 - related tests passed: 2; 1 file, +4 −0. Coder 2 is out: tests that pass at the
+start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate.` The words say what its tests did in its copy -
 *related tests* where only the tests related to its change ran: they say nothing of the rest of the
 suite -, how many files it changed and how many code lines it added and removed (tests and
 documents apart), how many test files it wrote or only added tests to (*new tests*), and what KOLONİ
@@ -201,8 +201,10 @@ the files it runs - the script, a module after `-m`, the program, or the wrapper
 (`package.json`, `pyproject.toml`, `Makefile`) - and flags a candidate that changes one. A plain
 word you hand to your script (`python measure_size.py shipping`) counts only for a file named
 exactly that, so a candidate that writes `shop/shipping.py` is not flagged. A file the measure
-script imports or reads is not named by the command and is not flagged so: the gate's other
-flags and the Judge's reading still stand for it.
+script imports or reads is not named by the command and is not flagged so. Where that candidate has
+the only top score and no other flag, no reader looks at it: KOLONİ trusts the number as a plain
+session would trust a number it was shown - set a measure your candidates cannot reach, or a
+Reviewer step after them, where that matters.
 
 ??? note "How the measure command names a file"
 

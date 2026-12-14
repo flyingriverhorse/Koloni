@@ -5,7 +5,7 @@ it refused, the agent going on) and by the user's own words (Check what I said f
 decisions the Orchestrator noted itself with note_decision (`NotedDecision`, the one table of the
 log's own, which that tool only adds to), and the reads outside the project Full auto's judge let
 through (`JudgedRead`, one by one) - and, on that table, the candidates KOLONİ picked with no card
-on the Judge's two orders.
+on the Judge's reading.
 Read from the records that keep each of them: no model asked, and nothing writes here - no row is
 changed or hidden by an agent. The judge's "fine" on a command is counted, not listed - but for a
 push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
@@ -872,7 +872,7 @@ PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo her
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
     and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
-    KOLONİ picked with no card on the Judge's two orders (`PICK`): KOLONİ's sentence of it, the
+    KOLONİ picked with no card on the Judge's reading (`PICK`): KOLONİ's sentence of it, the
     Judge's on its work."""
     found = session.execute(
         select(

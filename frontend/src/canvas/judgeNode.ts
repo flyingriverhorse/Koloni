@@ -23,7 +23,7 @@ const cut = (text: string, most: number) => {
   return chars.length > most ? `${chars.slice(0, most - 1).join('')}…` : text
 }
 
-/** Whose word a pick was, as the agent's card says it: the Judge never picks - KOLONİ does, on its word (its two orders). */
+/** Whose word a pick was, as the agent's card says it: the Judge never picks - KOLONİ does, on its word (its one reading). */
 const BY: Record<Pick['by'], string> = {
   user: 'you',
   orchestrator: 'the Orchestrator',
