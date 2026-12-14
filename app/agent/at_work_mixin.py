@@ -21,7 +21,7 @@ from sqlalchemy import literal_column, or_, select
 from app.agent import candidates_plans, chat_candidates
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
-from app.agent.living_mixin import _opened_by
+from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE, SPAWN_REJECTED
@@ -102,7 +102,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 LEADS_STOP = STOPPED_BY.format(who="the Orchestrator")
-USERS_STOP = STOPPED_BY.format(who="the user")
 STOP_WAIT = KILL_SECONDS + DRAIN_GRACE_SECONDS  # (stop_command's, as for a command that serves)
 # A background command's silence (`quiet_minutes`): its bounds, in minutes; a minute's
 # seconds; how often it is looked at, in seconds.
@@ -501,7 +500,10 @@ class AtWorkMixin:
             return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
         if work is None and by is None and self.settle_left(Agent.id == agent_id):
             return None  # (nothing of KOLONİ worked it any more: ended, as a restart ends it)
-        if not mine:
+        # (Your own Stop reaches any agent that works on past its answer - a recipe step's too,
+        # whose lead may be over: no team's Stop or answer may be left to stop it through.)
+        yours = by is None and failed is None and call is not None and call.name == "spawn_agent"
+        if not (mine or yours and self._lives_on(agent_id)):
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
             return STOP_ASKED.format(name=agent.name)
@@ -1376,6 +1378,12 @@ class AtWorkMixin:
             if not finish:  # (a team with no recipe beside one)
                 self._apart(cid, run_id, apart)
             self._halt(run_id, stopping, TEAM_STOPPED)
+            for one in [] if finish else stopping:  # (a lead past its answer: as its own Stop)
+                if one in self._living.get(run_id, ()) and (known := self._ctxs.get(one)):
+                    self._stopped_one.setdefault(one, USERS_STOP)  # (its report wakes nothing)
+                    if (opener := self._lead_for(known)) is not None:
+                        told = USER_STOPPED.format(name=known.name)
+                        self._send(opener, opener, told, False, koloni=True)
         return why[0]
 
     # --- agents_at_work ------------------------------------------------------------------

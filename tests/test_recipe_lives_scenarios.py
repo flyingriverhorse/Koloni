@@ -13,7 +13,7 @@ import pytest
 
 from app.agent import take_in_gates
 from app.config import load_settings
-from app.db.models import Merge, Run
+from app.db.models import Merge, Message, Run
 from app.llm.model_client import OwnStop
 from app.main import create_app
 from tests.conftest import Gate, scaled
@@ -178,11 +178,26 @@ def test_stopping_the_lead_stops_the_recipe_and_keeps_its_branch(
     lead = agent(client, LEAD)  # (its Coder has written a.py in its worktree, and thinks on)
     assert client.post(f"/api/agents/{lead.id}/stop", headers=ORIGIN).status_code == 204
     snap = until(client, cid, lambda s: row(s)["status"] != "running", timeout=LONG)
-    assert (row(snap)["status"], row(snap)["why"].split(";")[0]) == ("stopped", "Stopped")
+    assert (row(snap)["status"], row(snap)["why"].split(";")[0]) == ("stopped", "Stopped by you")
     gone(client, run_id)
     gate.release()
     stopped_on_its_card(client, project_dir, run_id)
     assert not woken_runs(client, cid)  # (you stopped it: no answer woke for it)
+
+
+def test_stop_everything_stops_a_living_recipe_by_your_word_and_wakes_nothing(
+    make_client, wait_run, project_dir
+):
+    client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    assert client.post("/api/hold", headers=ORIGIN).status_code == 200
+    snap = until(client, cid, lambda s: row(s)["status"] != "running", timeout=LONG)
+    assert (row(snap)["status"], row(snap)["why"].split(";")[0]) == ("stopped", "Stopped by you")
+    gone(client, run_id)
+    assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
+    gate.release()
+    stopped_on_its_card(client, project_dir, run_id)
+    time.sleep(scaled(0.5))  # (a wake held by the hold would start at Resume)
+    assert not woken_runs(client, cid)
 
 
 def test_the_teams_stop_stops_a_recipe_whose_lead_outlived_the_answer(
@@ -200,12 +215,14 @@ def test_the_teams_stop_stops_a_recipe_whose_lead_outlived_the_answer(
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
     gone(client, run_id)
     stopped_on_its_card(client, project_dir, run_id)
-    # Its report still wakes an answer (the team's Stop is no Stop of the lead's own), which is
-    # told the user stopped the team and its card's facts - and opens nothing.
-    woken = woken_one(client, cid, seconds=LONG)
-    assert woken.status == "completed" and len(model.calls_of["Lead"]) == 3, woken.error
-    said = told(model)
-    assert "the user stopped this team" in said and handle_of(client, run_id) in said, said[-1500:]
+    # As the user's Stop on the lead itself: no answer wakes, and the Orchestrator's next answer
+    # reads KOLONİ's word on record.
+    from app.agent.words import USER_STOPPED
+
+    assert not woken_runs(client, cid) and len(model.calls_of["Lead"]) == 2
+    with client.app.state.session_factory() as session:
+        words = [one.content for one in session.query(Message).filter(Message.role == "agent")]
+    assert USER_STOPPED.format(name=LEAD) in words, words
 
 
 def stopped_on_its_card(client, project_dir, run_id):
@@ -300,24 +317,33 @@ def test_a_restart_mid_recipe_keeps_the_branch_card_from_its_ref(settings_env, p
 def test_a_woken_answer_after_a_recipe_is_no_users_word_for_a_push(
     make_client, wait_run, project_dir, monkeypatch
 ):
+    # The woken answer is no turn of the user's: a push in it may rest only on the words of the
+    # message that started its chain - through that head's start of the repository, kept while its
+    # lead worked (`_chain_git`) - never on the lead's report; with that start gone, on none.
     from app import judge
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import PUSH_NOT_ASKED
+    from app.agent.judge_mixin import DAY_NOT_MEASURED, DAY_NOT_YOURS, PUSH_NOT_ASKED
 
-    # (a judge model measured for the day's question: still no leave - the turn is not the user's)
     monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
-    client, _model, cid, run_id, gate = at_work(
-        make_client, wait_run, project_dir, lead=[text("read the report")]
-    )
+    client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
+    runner = client.app.state.runner
+    assert run_id in runner._chain_git  # (kept as the answer ended with its lead at work)
     gate.release()
     woken = woken_one(client, cid, seconds=LONG)
-    with client.app.state.session_factory() as session:
-        assert not session.get_one(Run, woken.id).by_user
     lead = Ctx(
         run_id=woken.id, cid=cid, root=".", agent_id="x", role="Orchestrator", tools=(), depth=0
     )
-    left = asyncio.run(client.app.state.runner._push_leave(lead, {}))
-    assert left[0] is None and left[1].startswith(PUSH_NOT_ASKED.split("{")[0]), left
+    with client.app.state.session_factory() as session:
+        assert not session.get_one(Run, woken.id).by_user
+        assert runner._push_turn(session, lead) == run_id  # (the head's, by its kept start)
+    left = asyncio.run(runner._push_leave(lead, {}))
+    # (here the chat's judge is no model measured for the question: asked of none)
+    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""), left
+    runner._chain_git.pop(run_id)
+    with client.app.state.session_factory() as session:
+        assert runner._push_turn(session, lead) is None
+    left = asyncio.run(runner._push_leave(lead, {}))
+    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), ""), left
     gone(client, run_id)
 
 
@@ -597,19 +623,24 @@ def test_a_candidate_left_at_a_leads_end_is_its_own_lead_s(client):
             runner._ctxs.pop(name, None)
 
 
-@pytest.mark.parametrize("how", ["stop everything", "its limit"])
+@pytest.mark.parametrize("how", ["stop everything", "its limit", "your stop"])
 def test_a_helper_left_at_work_by_a_failed_lead_still_stops_with_the_chain(
     settings_env, project_dir, how
 ):
-    # The lead's CLI failed with its Coder at work: Stop everything and the turn's own limit (its
-    # canary too: `_over_living`) reach that Coder, and its work goes on the lead's card.
+    # The lead's CLI failed with its Coder at work: Stop everything, the turn's own limit (its
+    # canary too: `_over_budget`) and your own Stop on the Coder - no lead or answer is left to
+    # stop it through - reach that Coder; its work goes on the lead's card, and nothing wakes.
     with session_lead(settings_env, project_dir) as (client, model, cid, run_id, gate):
         gate.wait_partial()
         lead_failed(client, cid)
+        coder = agent(client, "Coder")
         if how == "stop everything":
             assert client.post("/api/hold", headers=ORIGIN).status_code == 200
+        elif how == "its limit":
+            client.portal.call(client.app.state.runner._over_budget, run_id, "over its limit")
         else:
-            client.portal.call(client.app.state.runner._over_living, run_id, "over its limit")
+            stopped = client.post(f"/api/agents/{coder.id}/stop", headers=ORIGIN)
+            assert stopped.status_code == 204, stopped.text
         snap = until(
             client,
             cid,
@@ -619,23 +650,29 @@ def test_a_helper_left_at_work_by_a_failed_lead_still_stops_with_the_chain(
         assert statuses(snap)["Coder"] in ("cancelled", "failed"), statuses(snap)
         if how == "stop everything":
             assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
-        else:
-            # (KOLONİ's stop fails the step: its card asks the user, the lead being gone - it
-            # holds the Coder's call alone, and the lead's report wakes nothing till it is
-            # answered.)
-            snap = until(
-                client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"])
-            )
+        runner = client.app.state.runner
+        snap = until(
+            client,
+            cid,
+            lambda s: (
+                run_id not in runner._living
+                or any(q["status"] == "pending" for q in s["questions"])
+            ),
+            timeout=LONG,
+        )
+        if pending := [q for q in snap["questions"] if q["status"] == "pending"]:
+            # (A step KOLONİ stopped failed: its card asks the user, the lead being gone - it holds
+            # the Coder's call alone, and the lead's report waits for the answer.)
             assert not woken_runs(client, cid)
-            (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]
-            assert "Stop" in asked["options"], asked
             answered = client.post(
-                f"/api/questions/{asked['id']}/answer", json={"answer": "Stop"}, headers=ORIGIN
+                f"/api/questions/{pending[0]['id']}/answer", json={"answer": "Stop"}, headers=ORIGIN
             )
             assert answered.status_code == 200, answered.text
         gone(client, run_id)
         card = card_of(client, run_id)
         assert git(project_dir, "show", f"{card.branch['name']}:a.py") == "a"
+        if how == "its limit":
+            assert not woken_runs(client, cid)  # (the turn its limit stopped wakes nothing)
 
 
 def test_opening_a_lead_again_while_it_runs_is_refused_and_its_recipe_goes_on(

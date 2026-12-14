@@ -33,6 +33,7 @@ from app.agent.words import (
     STOP_DONE_HERE,
     STOP_DONE_NOTHING,
     STOP_DONE_UNSEEN,
+    STOPPED_BY,
     YOU_STOPPED,
     YOU_STOPPED_BRANCH,
     YOU_STOPPED_HERE,
@@ -46,7 +47,7 @@ from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
-from app.teams import team_requests
+from app.teams import recipe_run, team_requests
 from app.teams.roles import LEAD
 from app.teams.team import quoted, would_run
 from app.todo import backlog
@@ -58,6 +59,8 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger(__name__)
+# The user's own Stop of one agent (`AtWorkMixin.stop_agent`'s why, as `_stopped_one` keeps it).
+USERS_STOP = STOPPED_BY.format(who="the user")
 
 
 # What a woken answer's Orchestrator is told (`_woken_told`): measured with
@@ -368,19 +371,22 @@ class LivingMixin:
         """`_lives`' end of `child_id`, its line back: a worktree its own end left to a helper
         still at work (`_line_at_work`) that no helper's end took in - one stopped with it, or
         declined - goes on its card as its own stop puts it (`_stopped_in_copy`); a recipe's row it
-        leads ends with it, and only then (`_end_runs`); its report wakes an answer - not one you or
-        KOLONİ stopped."""
+        leads ends with it, and only then (`_end_runs`) - "Stopped by you" where you stopped it
+        (its Stop, its team's, Stop everything); its report wakes an answer - not one you or KOLONİ
+        stopped, nor one of a turn its limit or its canary stopped (`_over`)."""
         if child_id in self._given_back and (known := self._ctxs.get(child_id)) is not None:
             with contextlib.suppress(Exception):
                 await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
         stopped = self._stopped_one.pop(child_id, None)
         if child_id in self._leads:
             try:
+                if stopped == USERS_STOP:
+                    self._change_rows(ctx.cid, ctx.run_id, _by_you(child_id))
                 self._end_runs(ctx, "cancelled" if stopped else "failed", child_id)
             except Exception:  # (its row may stay at work: said, never the end's failure)
                 log.warning("agent %s: its recipe's row was not ended", child_id, exc_info=True)
         self._ended_living(ctx.run_id, child_id, ctx.cid)
-        if stopped is None:
+        if stopped is None and ctx.run_id not in self._over:
             self._wake(ctx.cid, ctx.run_id)
 
     def _ends_with(self: "AgentRunner", state: dict, lead_id: str | None) -> bool:
@@ -701,6 +707,7 @@ class LivingMixin:
                 self._later_work[run_id] = kept
         for one in ending:
             if one[1] not in self._stopped_one:  # (a stop of it under way stands: one card)
+                self._stopped_one[one[1]] = USERS_STOP  # (yours: its report wakes nothing)
                 one[3].cancel()
         if ending:
             await self._stopped_later(ending)
@@ -1084,6 +1091,18 @@ class LivingMixin:
         self._over.pop(run_id, None)
         self._answer_closing.discard(run_id)
         return ended_later
+
+
+def _by_you(lead_id: str) -> Callable[..., bool]:
+    """`_change_rows`' `how` for a row still at work whose lead you stopped: Stopped by you."""
+
+    def how(_row, _team, _lead, state: dict) -> bool:
+        if lead_id not in state["agents"] or state["status"] != recipe_run.RUNNING:
+            return False
+        state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
+        return True
+
+    return how
 
 
 def _opened_by(session, agent: Agent, by: Ctx) -> bool:
