@@ -17,6 +17,7 @@ from tests.test_take_in_scenarios import (
     CHECK,
     LINES,
     LONG,
+    STEERS,
     card,
     edit,
     needs_git,
@@ -24,11 +25,14 @@ from tests.test_take_in_scenarios import (
     own_test,
     root_runs,
     start,
+    steers,
 )
 
 pytestmark = needs_git
 
 SPAWN = {"role": "Coder", "task": "fix two", "on_branch": "fix"}
+PLAIN = {key: value for key, value in SPAWN.items() if key != "on_branch"}
+KEPT_SAID = "card was closed without a word on it: its work is kept on a card"
 TOLD = {"to": "Coder", "message": "and more"}
 MOVED = (
     "koloni/fix moved since this card was shown ({old} → {new}): nothing was merged or "
@@ -37,12 +41,24 @@ MOVED = (
 )
 
 
-def coder():
-    return [step(edit("two", "TWO-agent")), text("A done"), text("nothing more")]
+def lines_of(spawn):
+    """Where the Coder's line two is: in a plain copy, `.github/lines.txt` - a folder that steers
+    agents, so its copy waits on its card at Auto-edit (0.2.0), where `lines.txt` would go in by
+    itself; on a branch, `lines.txt` (a branch's card waits whatever it holds)."""
+    return "lines.txt" if "on_branch" in spawn else STEERS
+
+
+def coder(spawn=SPAWN):
+    return [
+        step(edit("two", "TWO-agent", path=lines_of(spawn))),
+        text("A done"),
+        text("nothing more"),
+    ]
 
 
 def committed(repo):
     (repo / "lines.txt").write_bytes(LINES.encode())
+    steers(repo)
     (repo / "check.py").write_bytes(CHECK.encode())
     run(repo, "add", "-A")
     run(repo, "commit", "-qm", "lines")
@@ -67,7 +83,7 @@ def given_up(session_app, wait_run, repo, tmp_path, spawn=SPAWN):
             {"cancel": True},
             {"say": "Opened the pull request myself."},
         ],
-        default_steps={"Coder": coder()},
+        default_steps={"Coder": coder(spawn)},
         later_script=[{"say": "Read it."}],
         later_when="card was closed",
     )
@@ -125,7 +141,7 @@ def spawned_then_told(make_client, repo, spawn=SPAWN, **conversation):
         text("done"),
         text("read its report"),
     ]
-    client, _pid, cid, run_id = start(make_client, repo, coder(), lead=lead, **conversation)
+    client, _pid, cid, run_id = start(make_client, repo, coder(spawn), lead=lead, **conversation)
     card(client, cid)
     held.release()
     snap = until(client, cid, lambda s: statuses(s) == ["pending", "pending"], timeout=LONG)
@@ -148,10 +164,132 @@ def test_either_card_of_one_branch_decided_ends_the_other_and_the_turn(
     assert statuses(snap) == sorted([became, "discarded"])
 
 
-def test_both_cards_decided_at_once_take_the_work_in_once(make_client, wait_run, repo):
+def test_a_plain_copys_two_take_in_cards_one_taken_ends_the_other_and_the_turn(
+    make_client, wait_run, repo
+):
+    client, cid, run_id, snap = spawned_then_told(
+        make_client, repo, PLAIN, permission_mode="auto_edit"
+    )
+    newer = max(snap["merges"], key=lambda m: m["created_at"])
+    assert newer["branch"] is None
+    assert client.post(f"/api/merges/{newer['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert statuses(snap) == ["applied", "discarded"]
+    (told,) = [m for m in snap["messages"] if "card was closed" in (m["content"] or "")]
+    assert "went in by another card of Coder's" in told["content"], told["content"]
+
+
+def kept_then_taken(client, repo, snap):
+    """A plain copy's work kept on a card as the turn ended: nothing of it in the project, its
+    opener told so, and the kept card still answered - Take in takes it."""
+    assert "TWO-agent" not in (repo / STEERS).read_text(), snap["merges"]
+    said = [m["content"] or "" for m in snap["messages"]]
+    spawned = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert any(KEPT_SAID in one for one in [*said, *spawned]), (said, spawned)
+    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert client.post(f"/api/merges/{kept['id']}/approve", headers=OWN).status_code == 200
+    assert "TWO-agent" in (repo / STEERS).read_text()
+
+
+def test_a_cli_leads_message_given_up_on_keeps_a_plain_copys_work_and_the_turn_ends(
+    session_app, wait_run, repo, tmp_path
+):
+    # In a plain copy the second card's Stop keeps the copy for the user's Take in
+    # (`_stopped_in_copy`): the spawn's wait on the first card ends with it (review, 11 Dec 2026).
+    client, snap = given_up(session_app, wait_run, repo, tmp_path, PLAIN)
+    assert statuses(snap) == ["discarded", "kept"]
+    (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert KEPT_SAID in spawned["result"], spawned["result"]
+    kept_then_taken(client, repo, snap)
+
+
+def test_a_plain_copys_go_on_turn_failing_ends_its_waiting_cards_wait(make_client, wait_run, repo):
+    # The first card waits; the Coder told to go on fails: its copy is kept (`_keep_stopped`), the
+    # waiting card turned into the kept card - its wait was never let go (review, 11 Dec 2026).
+    committed(repo)
+    held = Gate()
+    lead = [
+        step(call("spawn_agent", {**PLAIN, "background": True}, "s")),
+        held.step(step(call("message_agent", TOLD, "m"))),
+        text("done"),
+        text("read its report"),
+        text("more"),
+        text("more"),
+    ]
+    coder = [step(edit("two", "TWO-agent", path=STEERS)), text("A done"), RuntimeError("boom")]
+    client, _pid, cid, run_id = start(
+        make_client, repo, coder, lead=lead, permission_mode="auto_edit"
+    )
+    card(client, cid)
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["kept"]
+    kept_then_taken(client, repo, snap)
+
+
+def test_a_copy_kept_while_both_its_cards_wait_ends_both_waits(make_client, wait_run, repo):
+    # Kept as a card's own take-in keeps it (a file it could not take, its check sent back, a copy
+    # it cannot read: `_merge`'s `_keep_copy`) while the other card waits.
+    client, cid, run_id, snap = spawned_then_told(
+        make_client, repo, PLAIN, permission_mode="auto_edit"
+    )
+    owner = snap["merges"][0]["agent_id"]
+    client.portal.call(client.app.state.runner._keep_copy, owner, "it holds files not taken")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["discarded", "kept"]
+    kept_then_taken(client, repo, snap)
+
+
+def test_a_word_on_its_way_as_the_copy_is_kept_takes_nothing_in(make_client, wait_run, repo):
+    # Take in given, and the copy kept by another way before that wait wakes: no yes on a copy
+    # that is no longer live - its work stays on the kept card.
+    client, cid, run_id, snap = spawned_then_told(
+        make_client, repo, PLAIN, permission_mode="auto_edit"
+    )
+    runner, one = client.app.state.runner, snap["merges"][0]
+
+    def both():
+        assert runner.decide_merge(one["id"], "approve")
+        runner._keep_copy(one["agent_id"], "it holds files not taken")
+
+    client.portal.call(both)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["discarded", "kept"]
+    kept_then_taken(client, repo, snap)
+
+
+def test_a_word_on_its_way_as_the_copy_is_dropped_takes_nothing_in(make_client, wait_run, repo):
+    # Take in given, and the copy dropped (a Stop of its later turn) before that wait wakes: the
+    # yes is not carried out on a copy that is gone - nothing reaches the project, no card waits.
+    client, cid, run_id, snap = spawned_then_told(
+        make_client, repo, PLAIN, permission_mode="auto_edit"
+    )
+    runner, one = client.app.state.runner, snap["merges"][0]
+
+    def both():
+        assert runner.decide_merge(one["id"], "approve")
+        runner._drop_copy(one["agent_id"])
+
+    client.portal.call(both)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["discarded", "discarded"]
+    assert "TWO-agent" not in (repo / STEERS).read_text()
+    said = [m["content"] or "" for m in snap["messages"]]
+    assert any("card was closed without a word on it: nothing" in one for one in said), said
+
+
+@pytest.mark.parametrize("spawn", [SPAWN, PLAIN], ids=["branch", "plain"])
+def test_both_cards_decided_at_once_take_the_work_in_once(make_client, wait_run, repo, spawn):
     # Both words given before either wait wakes: the first closes the other card - nothing taken
     # twice, nothing from a copy that is gone.
-    client, cid, run_id, snap = spawned_then_told(make_client, repo, permission_mode="auto_edit")
+    client, cid, run_id, snap = spawned_then_told(
+        make_client, repo, spawn, permission_mode="auto_edit"
+    )
     runner = client.app.state.runner
     one, two = (m["id"] for m in snap["merges"])
     heard = client.portal.call(
@@ -160,9 +298,10 @@ def test_both_cards_decided_at_once_take_the_work_in_once(make_client, wait_run,
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"], heard)
     assert statuses(snap) == ["applied", "discarded"], heard
-    assert (repo / "lines.txt").read_text().count("TWO-agent") == 1
-    merged = run(repo, "log", "--format=%s", "main").splitlines()
-    assert len([one for one in merged if one.startswith("Merge koloni/fix")]) == 1, merged
+    assert (repo / lines_of(spawn)).read_text().count("TWO-agent") == 1
+    if spawn is SPAWN:
+        merged = run(repo, "log", "--format=%s", "main").splitlines()
+        assert len([one for one in merged if one.startswith("Merge koloni/fix")]) == 1, merged
     assert heard == [True, False]
 
 
