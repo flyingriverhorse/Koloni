@@ -309,14 +309,18 @@ def steering(files: list[dict], project: str | Path | None) -> list[str]:
     ]
 
 
-def clause_of(tests: str, files: list[dict], project: str | Path | None, why: str | None) -> str:
+def clause_of(
+    tests: str, files: list[dict], project: str | Path | None, why: str | None, state: dict
+) -> str:
     """A piece's facts' clause (`take_in_gates.clause`): its instruction files said (`steering`)
-    where they are its only hold; beside another, the card is the user's (that hold, as why).
-    Blocking: a few paths followed in the project."""
+    where they are its only hold; beside another - or what a branch's merge never takes unasked,
+    its `special` (git's own reading of the tree, a link, a submodule) - the card is the user's
+    (that hold, as why), as take_in then says. Blocking: a few paths followed in the project."""
     from app.agent.take_in_gates import clause
 
     steer, others = steer_holds(files, project)
-    others = others if steer else None
+    special = state.get("special") or []
+    others = (others if steer else None) or (paths_said(special) if special else None)
     return clause(tests, others or why, None if others or not steer else paths_said(steer))
 
 
@@ -331,12 +335,15 @@ def steer_why(steer: list[str]) -> str:
     return STEER_WAITS.format(files=paths_said(steer))
 
 
-def unheld(files: dict[str, dict], steer: list[str], project: str | Path | None) -> None:
+def unheld(
+    files: dict[str, dict], steer: list[str] | None, project: str | Path | None
+) -> dict[str, dict]:
     """A waiting branch's files as its merge on the user's quoted words sees them: the instruction
     files those words opened (`steer`) wait no more - only where they still are ones, as the branch
-    holds them now (`steering`). Blocking."""
-    for path in set(steer) & set(steering(list(files.values()), project)):
-        files[path]["note"] = None
+    holds them now (`steering`). A new mapping: `files` stay as they are, what a refused merge's
+    card shows again. Blocking."""
+    opened = set(steer or ()) & set(steering(list(files.values()), project))
+    return {path: {**one, "note": None} if path in opened else one for path, one in files.items()}
 
 
 def steers_named(path: str) -> bool:

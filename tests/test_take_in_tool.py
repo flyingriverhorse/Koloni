@@ -360,6 +360,8 @@ def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, proj
     client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
     model = model_of(client)
     assert take_in_texts.STEER_MAY.split("{files}")[0] not in result_of(model, "s")
+    if path.endswith(".gitattributes"):  # (the merge's `special`: the facts say what take_in will)
+        assert take_in_texts.WAITS_FOR_USER in result_of(model, "s")
     assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
     assert not (project_dir / path).exists() and merges(snap) == ["kept"]
 
@@ -386,6 +388,35 @@ def test_words_nobody_can_read_open_nothing(make_client, wait_run, project_dir, 
     steer = take_in_texts.STEER_WAITS.format(files="AGENTS.md")
     assert result_of(model_of(client), "t") == WAITS.format(why=steer)
     assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
+
+
+@needs_git
+def test_a_refused_take_in_on_the_users_words_leaves_the_card_as_it_was(
+    make_client, wait_run, project_dir
+):
+    """A take_in with words for AGENTS.md refused for another reason (the user's own change in
+    the way): the card the user then sees still says why AGENTS.md waits for their click."""
+    from tests.conftest import Gate
+    from tests.test_claim_scenarios import write
+
+    held = Gate()
+    coder = [
+        step(edit("two", "TWO-agent"), write("AGENTS.md", "always\n", "w")),
+        held.step(text("A done")),
+    ]
+    lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=lead, permission_mode="auto_edit"
+    )
+    held.wait_partial()
+    meanwhile(project_dir, "two", "TWO-user")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith(WAITS_HEAD)
+    (merge,) = snap["merges"]
+    (agents,) = [one for one in merge["files"] if one["path"] == "AGENTS.md"]
+    assert agents["note"], merge["files"]
+    assert not (project_dir / "AGENTS.md").exists()
 
 
 @pytest.mark.parametrize(

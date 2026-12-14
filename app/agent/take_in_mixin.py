@@ -376,8 +376,8 @@ class TakeInMixin:
         self.bus.emit(owner.cid, run_id, "merge.updated", payload)
         if branch:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
-        may = waiting.clause_of(waiting.tests_of(check), files, copy.project, why)
         state = branch[1] if branch else {}
+        may = waiting.clause_of(waiting.tests_of(check), files, copy.project, why, state)
         return waiting.facts_line(  # (named by its card)
             named, files, state.get("name"), check, may, state.get("conflicts")
         )
@@ -492,6 +492,7 @@ class TakeInMixin:
             **{key: look[key] for key in ("name", "conflicts", "dirty", "tip")},
             "into": copy.start[0],
             "note": _named_first(named, holds or marks or blocked or noted),
+            "special": look.get("special") or [],  # (never merged unasked: its facts say so)
             "start": list(copy.start),
             "snapshot": copy.snapshot_sha,
             "line": first,
@@ -580,12 +581,11 @@ class TakeInMixin:
             ):  # (git could not look - a detached HEAD: the card stays as it is)
                 raise git.Refused(look["note"] or NOT_ALONE)
             files = await asyncio.to_thread(_branch_files, copy, look, level, held)
-            if said.get("steer"):  # (on the user's quoted words: `waiting.unheld`)
-                await asyncio.to_thread(waiting.unheld, files, said["steer"], copy.project)
             back = _held_back(files, kept)
+            seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
             state["named"] = _named_in(look["files"])
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
-                copy, look, files, project_id
+                copy, look, seen, project_id
             )
             if secret:  # (a secret is on the branch: its card is the user's from now on)
                 state["secrets"] = max(int(state.get("secrets") or 0), 1)
@@ -638,7 +638,7 @@ class TakeInMixin:
         if pr is not None and not why:
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
         if sha is not None:
-            return await self._branch_in(ctx, merge_id, copy, look, files, state, said, sha)
+            return await self._branch_in(ctx, merge_id, copy, look, seen, state, said, sha)
         self._shown_again(ctx, merge_id, files, state, moved)
         clash = look["conflicts"] and CONFLICTED.format(
             files=waiting.paths_said(look["conflicts"]), name=ctx.name, into=state.get("into")
@@ -1193,7 +1193,7 @@ class TakeInMixin:
             if merge.run_id == ctx.run_id:
                 continue
             tests, why = waiting.tests_of(merge.check), (merge.taken or {}).get("why")
-            may = waiting.clause_of(tests, merge.files, ctx.root, why)
+            may = waiting.clause_of(tests, merge.files, ctx.root, why, merge.branch or {})
             state = merge.branch or {}
             line = waiting.waiting_line(
                 _handle_of(merge, agent),
