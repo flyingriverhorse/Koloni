@@ -503,7 +503,7 @@ def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
 
     picked, unpicked, manual = Door([web], lead=True), Door([], lead=True), Door([web])
     only = "is only in teams the Orchestrator may not pick"
-    outside = "is in none of this chat's teams"
+    outside = "is neither in nor the lead of any of this chat's teams"
     cases = [  # (picked, before the pick, Manual)
         (role("Coder", True, web, quality), [None, None, None]),
         (role("Architect", True), [None, None, outside]),
@@ -518,6 +518,11 @@ def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
         assert [why(one, door) for door in (picked, unpicked, manual)] == wanted, one.name
     # Named in the user's message, any role opens - whatever its teams.
     assert closed(role("Scribe", False, docs), picked, frozenset({"scribe"})) is None
+    # A team's lead is no member of its team, but its own (G27, live: "the Backend / API lead role
+    # is in none of this chat's teams (Web app, Backend / API)").
+    lead = Role(id="r-web-lead", name="Web app lead", builtin=False, enabled=True, teams=[])
+    web.lead_role_id = lead.id
+    assert [why(lead, door) for door in (picked, manual)] == [None, None]
 
 
 def test_title_of_names_the_lead_and_a_teams_lead_for_people_only():

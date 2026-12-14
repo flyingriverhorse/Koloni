@@ -181,6 +181,6 @@ def test_a_cyrillic_look_alike_is_a_role_of_its_own_and_kept_out_of_the_teams(
     run_id = sent(client, cid, "build it", wish=WISH)
     snap = wait_run(client, cid, run_id, timeout=60)
     said = {t["provider_call_id"]: t["result"] for t in spawns(snap)}
-    assert "the Сoder role is in none of this chat's teams (Web app)" in said["plain"], said
+    assert "the Сoder role is neither in nor the lead of any of this chat's teams (Web app)" in said["plain"], said
     assert opened(snap, run_id) == []
     all_apart(client)

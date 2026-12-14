@@ -25,7 +25,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app import git
 from app.agent import card_closed, take_in_gates, waiting
@@ -94,6 +94,17 @@ HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked and cut)
+# take_in of a name no waiting card bears (G25, live: "WAITS: nothing named ... Nothing was taken
+# in: tell the user it waits on its card" five times - no reason, and a card it named had been
+# withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
+NOTHING_NAMED = "WAITS: {why}, so nothing was taken in. {now}"
+WENT_ON = (
+    "{name}'s card was withdrawn when its agent went on with new work (message_agent): that "
+    "work waits under a new handle once it is done"
+)
+STILL_AT_WORK = "{name} is still at work: its work waits once it is done."
+WAITS_NOW = "What waits now, each by the name take_in wants: {handles}."
+NONE_WAITS = "No work waits to be taken in now."
 # Turns whose way in is not this slice's (`_takes_in`): a task's turn.
 NOT_HERE = ("_todo_turns",)
 
@@ -1049,7 +1060,6 @@ class TakeInMixin:
         match = HANDLE.match(named)
         name, handle = (match.group(1), match.group(2)) if match else (named, None)
         key = name.casefold()
-        nothing = None, WAITS.format(why=NOTHING_WAITS.format(name=named))
         with self._factory() as session:
             chain = chain_of(session, ctx.run_id)
             cards = [(m, a) for m, a in _waiting(session, ctx.cid) if _is(a, key)]
@@ -1057,8 +1067,9 @@ class TakeInMixin:
                 one = [m.id for m, _a in cards if m.id[:HANDLE_LEN] == handle]
                 if len(one) == 1:
                     return one[0], ""
-                went = _went_in(session, chain, key, handle)
-                return (None, ALREADY_IN.format(name=named)) if went else nothing
+                if _went_in(session, chain, key, handle):
+                    return None, ALREADY_IN.format(name=named)
+                return None, self._nothing_named(session, ctx, named, key, handle, chain)
             mine = [
                 a
                 for a in session.scalars(
@@ -1074,7 +1085,48 @@ class TakeInMixin:
             if cards:
                 listed = ", ".join(_handle_of(m, a) for m, a in cards)
                 return None, WAITS.format(why=NAMES_MORE.format(name=named, handles=listed))
-        return nothing
+            return None, self._nothing_named(session, ctx, named, key, None, chain)
+
+    def _nothing_named(
+        self: "AgentRunner",
+        session,
+        ctx: Ctx,
+        named: str,
+        key: str,
+        handle: str | None,
+        chain: list[str],
+    ) -> str:
+        """take_in's answer where no waiting card is `named` (G25): so, plainly - a `handle` whose
+        card was withdrawn as its agent went on with new work (message_agent) says so; an agent of
+        that name still at work says its work waits once it is done - and what does wait, each by
+        the handle take_in wants."""
+        why = NOTHING_WAITS.format(name=named)
+        if handle is not None and any(
+            # (withdrawn by a go-on: no files, no folder - `_waiting_back`, `_give_back`)
+            old.status == "discarded"
+            and not old.files
+            and old.kept_in is None
+            and (old.taken or {}).get("waits")
+            for old in session.scalars(
+                select(Merge)
+                .join(Run, Run.id == Merge.run_id)
+                .where(Run.conversation_id == ctx.cid, Merge.id.startswith(handle))
+            )
+        ):
+            why = WENT_ON.format(name=named)
+        busy = session.scalars(
+            select(Agent.name).where(
+                or_(Agent.run_id.in_(chain), Agent.id.in_(self._living_in(ctx.cid))),
+                Agent.depth > 0,
+                Agent.status.not_in(AGENT_TERMINAL),
+            )
+        ).all()
+        handles = [_handle_of(m, a) for m, a in _waiting(session, ctx.cid)]
+        now = [
+            STILL_AT_WORK.format(name=one) for one in dict.fromkeys(busy) if one.casefold() == key
+        ]
+        now.append(WAITS_NOW.format(handles=", ".join(handles)) if handles else NONE_WAITS)
+        return NOTHING_NAMED.format(why=why, now=" ".join(now))
 
     async def _take_kept(
         self: "AgentRunner", ctx: Ctx, merge_id: str, said: str | None, although: str | None

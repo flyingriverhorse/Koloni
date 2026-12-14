@@ -952,10 +952,14 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     if (
         door.teams
         and not (door.lead and role.builtin)
-        and not any(team in role.teams for team in door.teams)
+        # (a team's lead is no member of it, but its - G27, live: "the Backend / API lead role is
+        # in none of this chat's teams (Web app, Backend / API)")
+        and not any(
+            team in role.teams or (team.lead_role_id or "") == role.id for team in door.teams
+        )
     ):
         return (
-            f"the {role.name} role is in none of this chat's teams "
+            f"the {role.name} role is neither in nor the lead of any of this chat's teams "
             f"({', '.join(team.name for team in door.teams)}): open one of their roles. The "
             "user changes the teams in Teams for this chat"
         )

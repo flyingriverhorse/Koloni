@@ -147,7 +147,10 @@ def test_a_handle_matches_whole_or_not_at_all(make_client, wait_run, project_dir
     model.by_agent["Lead"] += [text("nothing")]
     again(client, cid, "take it?", wait_run)
     for i, one in enumerate(tries):
-        assert result_of(model, f"t{i}") == WAITS.format(why=NOTHING_WAITS.format(name=one))
+        said = result_of(model, f"t{i}")
+        # (what does wait, by its handle: G25)
+        assert said.startswith(f"WAITS: {NOTHING_WAITS.format(name=one)}, so nothing"), said
+        assert said.endswith(f"take_in wants: Coder #{card[:6]}."), said
     assert lines(project_dir)[1] == "two"
 
 

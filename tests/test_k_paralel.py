@@ -253,7 +253,7 @@ def test_a_report_that_comes_while_the_cli_works_rides_on_its_next_result(
     assert snap["messages"][-1]["content"] == "Read it."
 
 
-def test_a_check_is_not_opened_while_a_helpers_work_waits_in_its_copy(
+def test_a_check_opened_while_a_helpers_work_waits_in_its_copy_is_told_where_work_is(
     session_app,
     wait_run,
     project_dir,
@@ -261,6 +261,9 @@ def test_a_check_is_not_opened_while_a_helpers_work_waits_in_its_copy(
 ):
     # R161 (live): a CLI Lead, answered at once, opened the Reviewer while the Coder's work was
     # still in its copy (its Take in to come): the Reviewer read the project and found it missing.
+    # It was refused then; G41 (live): so was a Reviewer of a FINISHED candidate's branch while the
+    # other worked on. Now it opens, told who still works and where a finished one's work is read.
+    from app.agent.spawn_mixin import CHECK_BESIDE
     from tests.test_claim_scenarios import write
     from tests.test_spawn import step
 
@@ -273,24 +276,29 @@ def test_a_check_is_not_opened_while_a_helpers_work_waits_in_its_copy(
             {"call": "spawn_agent", "args": {"role": "Reviewer", "task": "review A"}},
             {"say": "Waiting for the Coder."},
         ],
-        default_steps={"Coder": [step(write("a.py", "A = 1\n")), a.step(text("A done"))]},
+        default_steps={
+            "Coder": [step(write("a.py", "A = 1\n")), a.step(text("A done"))],
+            "Reviewer": [text("reviewed")],
+        },
         later_script=[{"say": "Done."}],
         later_when="A done",
     )
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
-        ).status_code
-        == 200
-    )
+    for name in ("Coder", "Reviewer"):
+        assert (
+            client.patch(
+                f"/api/roles/{role_id(client, name)}", json={"provider_id": _local(client)["id"]}
+            ).status_code
+            == 200
+        )
     cid, run_id = start(client, project_dir, provider)
     a.wait_partial()  # (written in its copy, still at work)
     wrote.write_text("")
-    refused = results(session_app, 2)[1]["content"][0]["text"]
-    assert "the work of Coder is not in the project yet" in refused, refused
+    results(session_app, 2)
     a.release()
     snap = wait_run(client, cid, run_id)
-    assert [x["name"] for x in snap["agents"]] == ["Lead", "Coder"]
+    assert [x["name"] for x in snap["agents"]] == ["Lead", "Coder", "Reviewer"]
+    (reviewer,) = [x for x in snap["agents"] if x["name"] == "Reviewer"]
+    assert CHECK_BESIDE.format(names="Coder") in reviewer["task"], reviewer["task"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "A = 1\n"
 
 

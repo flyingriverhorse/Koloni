@@ -491,11 +491,14 @@ FOLDER_SKIPPED = (
 # Whose Stop a halted agent ends "cancelled" by (`_run_child`), as `stop_agent` words them.
 WHO_STOPS = ("the user", "the Orchestrator")
 
-# Seen live: a Reviewer opened beside the Coders read the project, where their work was not yet.
-CHECK_TOO_SOON = (
-    "the work of {names} is not in the project yet - each works in a copy of its "
-    "own, taken in once its report is back to you: {role} would check the "
-    "project without it. Open {role} once that report is back"
+# Seen live: a Reviewer opened beside the Coders read the project, where their work was not yet -
+# once refused; but a finished one's branch is there to read (G41, live: refused a Reviewer of a
+# finished candidate's branch while the other worked on). The fact, in the check's task: no refusal.
+CHECK_BESIDE = (
+    "KOLONİ: {names} still at work, each in a place of its own: its work is not in the project "
+    "files you read. A finished agent's work that waits on its card is read where it waits - its "
+    "branch (git diff, git show <branch>:<file>) or its worktree's files with read_file under "
+    ".koloni/worktrees/ - or in the project once it is taken in."
 )
 
 
@@ -1340,12 +1343,9 @@ class SpawnMixin:
             if pinned is not None:
                 picked = picked_model = tier = None
             untiered = _untiered(role, tier)
-            if (
-                role is not None
-                and role.kind == "check"
-                and (early := self._not_in_yet(session, ctx))
-            ):
-                raise ToolError(CHECK_TOO_SOON.format(names=" and ".join(early), role=role.name))
+            early = (
+                self._not_in_yet(session, ctx) if role is not None and role.kind == "check" else []
+            )
             # Its recipe's checks are said first, so it starts here - but not for a tier
             # refused, with no fit why or by the role's rule (0083: a team's lead's is the
             # chat's model): its start is on record at once, and the refused lead would leave its
@@ -1489,6 +1489,8 @@ class SpawnMixin:
             )
         task, handed = _lines_written_out(task.strip()), None
         task = self._task_paths(ctx, task)
+        if early:
+            task += "\n\n" + CHECK_BESIDE.format(names=" and ".join(early))
         # Opened without folder for a task that names a part (once: a whole copy's root
         # install): said with its report - the opener chooses the part, not KOLONİ.
         skipped = project_map.named(self._map_now(ctx), task, part) if folder is None else None
