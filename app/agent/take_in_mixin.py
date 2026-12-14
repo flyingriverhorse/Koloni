@@ -69,7 +69,14 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
-from app.agent.words import AGENT_TERMINAL, OPEN, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.agent.words import (
+    AGENT_TERMINAL,
+    OPEN,
+    SECRET_IN_COPY,
+    SECRET_NOT_SHOWN,
+    STOPPED_BY,
+    TEAM_STOPPED,
+)
 from app.checked import proof_before
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.shapes.serialize import merge_out, message_out
@@ -416,13 +423,14 @@ class TakeInMixin:
                 ended()
             return ready
         files, state, why = ready
-        check = _stopped_check()
+        check = self._users_mark(owner, _stopped_check(), finished)
         try:
             owns, check = await self._own_check(owner, copy, None) if finished else ([], check)
             if check and owns:
                 await self._check(owner, copy, {}, check, {}, None, owns)
         except asyncio.CancelledError:  # (Stop: kept as it stands, its check cut short)
             ended()
+            check = self._users_mark(owner, check, False)
             self._kept_for_lead(owner, copy, _of_commit(check), why, (files, state))
             raise
         except Exception as exc:
@@ -432,6 +440,24 @@ class TakeInMixin:
         ended()
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, _of_commit(check), why, (files, state))
+
+    def _users_mark(
+        self: "AgentRunner", owner: Ctx, check: dict | None, finished: bool
+    ) -> dict | None:
+        """A stopped branch's check, marked `by_user` where the user stopped its agent or its team -
+        its own Stop, its team's, Stop everything - never KOLONİ, the Orchestrator or a limit: its
+        facts say so beside its tests (`waiting.tests_said`), on its card for later turns too."""
+        users = STOPPED_BY.format(who="the user")
+        if (
+            check is not None
+            and not finished
+            and (
+                self._stopped_one.get(owner.agent_id) == users
+                or self._halt_why.get(owner.agent_id) in (users, TEAM_STOPPED)
+            )
+        ):
+            check["by_user"] = True
+        return check
 
     async def _branch_ready(
         self: "AgentRunner", owner: Ctx, copy: copies.Copy

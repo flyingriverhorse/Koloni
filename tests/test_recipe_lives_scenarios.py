@@ -196,6 +196,9 @@ def test_stop_everything_stops_a_living_recipe_by_your_word_and_wakes_nothing(
     assert client.post("/api/hold/resume", headers=ORIGIN).status_code == 200
     gate.release()
     stopped_on_its_card(client, project_dir, run_id)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert statuses(snap)[LEAD] == "cancelled", statuses(snap)  # (G33: Stopped, never Failed)
+    assert (card_of(client, run_id).check or {}).get("by_user") is True  # (G38: yours)
     time.sleep(scaled(0.5))  # (a wake held by the hold would start at Resume)
     assert not woken_runs(client, cid)
 
@@ -223,6 +226,52 @@ def test_the_teams_stop_stops_a_recipe_whose_lead_outlived_the_answer(
     with client.app.state.session_factory() as session:
         words = [one.content for one in session.query(Message).filter(Message.role == "agent")]
     assert USER_STOPPED.format(name=LEAD) in words, words
+
+
+def test_after_the_teams_stop_its_work_says_you_stopped_it_and_its_agents_read_stopped(
+    make_client, wait_run, project_dir
+):
+    # G38 (live, F636): after the user stopped the team, the stopped branch's facts said only
+    # "tests: not run" - the Orchestrator took the half-done branch in in the same answer. The facts
+    # say the user stopped it (a fact, no lock: the clause is as it was). G33: the agents the team's
+    # Stop ended read Stopped ("cancelled"), as the user's Stop on one agent leaves them - not Failed.
+    from app.agent.waiting import BY_USER_FACT
+
+    gate = Gate()
+    client, model = make_client(
+        {
+            "Lead": [opens_lead(), text("the team is at work"), text("what waits?")],
+            LEAD: [spawn("Coder", "build a.py", "c1"), text("built: at its end")],
+            # (its write as its gate opens, then its next step - halted by the team's Stop)
+            "Coder": [
+                step(write("a.py", "a\n")),
+                gate.step(step(write("b.py", "b\n", "w2"))),
+                text("x"),
+            ],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    gate.wait_partial()
+    wait_run(client, cid, run_id, LONG)
+    until_true(lambda: run_id in client.app.state.runner._answer_over)
+    stopped = client.post(f"/api/conversations/{cid}/teams/{web['id']}/stop", headers=ORIGIN)
+    assert stopped.status_code == 200, stopped.text
+    gate.release()
+    snap = until(client, cid, lambda s: statuses(s)[LEAD] not in ("running", "waiting"), LONG)
+    gone(client, run_id)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    # (the Coder, halted at its next step; its lead with it)
+    assert (statuses(snap)[LEAD], statuses(snap)["Coder"]) == ("cancelled",) * 2, statuses(snap)
+    card = card_of(client, run_id)
+    assert (card.check or {}).get("by_user") is True, card.check
+    # The next answer's list of work that waits says it, beside its tests.
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "what is left?"}, headers=ORIGIN
+    ).json()
+    wait_run(client, cid, posted["run"]["id"], LONG)
+    seen = "\n".join(str(one["content"]) for one in model.calls_of["Lead"][-1])
+    assert f"not run: stopped before its tests ran; {BY_USER_FACT}" in seen, seen[-2000:]
 
 
 def stopped_on_its_card(client, project_dir, run_id):

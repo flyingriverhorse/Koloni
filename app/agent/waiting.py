@@ -36,6 +36,9 @@ TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
 STALE = "stale: its files changed since they ran"
+# Beside its tests in the facts, where the user stopped the work's agent or its team (G38, live:
+# the Orchestrator took the half-done branch in, in the same answer): a fact, not a lock.
+BY_USER_FACT = "the user stopped it before it finished"
 HELD_KEY = re.compile(r"#[0-9a-f]{32}")  # (a held path as its card keeps it: `held_key`)
 
 
@@ -82,6 +85,13 @@ def said_as(tests: str) -> str:
 
 
 def tests_said(check: dict | None) -> str:
+    """`_tests_said`, and `BY_USER_FACT` after it where the card's check says the user stopped its
+    agent, or its team (`by_user`, `take_in_mixin._users_mark`)."""
+    said = _tests_said(check)
+    return f"{said}; {BY_USER_FACT}" if check and check.get("by_user") else said
+
+
+def _tests_said(check: dict | None) -> str:
     """`tests_of` in the facts' words (`WAITS_FACTS`, `WAITING_LINE`): its "none" split into what
     KOLONİ did - the agent changed no test file, its changed tests ran none, or KOLONİ did not run
     them and why (no test command of their part, one that cannot be narrowed: `_own_check`)."""

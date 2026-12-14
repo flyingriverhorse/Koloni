@@ -100,10 +100,10 @@ class ChatRowsMixin:
     # --- a chat team's recipe -------------------------------------------------------------
     def _row_end_told(self: "AgentRunner", lead: Ctx) -> str:
         """What the Orchestrator hears beside the report of a team lead whose row is at its end:
-        what it left (`ROW_LEFT`: findings, nothing checked, or - a row that stopped before its end -
-        why; else only the lead would say it), and `ASK_FIRST_END` where that end is drawn "Ask me,
-        then in" (`then` "in"), the lead's branch waits on its card and the chat is below Full
-        auto. "" for any other."""
+        what it left (`ROW_LEFT`: findings, nothing checked, or - a row that stopped before its
+        end - why; else only the lead would say it), and `ASK_FIRST_END` where that end is drawn
+        "Ask me, then in" (`then` "in"), the lead's branch waits on its card and the chat is below
+        Full auto. "" for any other."""
         from app.agent.take_in_mixin import _waiting
 
         with self._factory() as session:

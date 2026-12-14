@@ -61,6 +61,7 @@ from app.agent.words import (
     PAID_SWITCH,
     SECRET_IN_COPY,
     SECRET_NOT_SHOWN,
+    STOPPED_BY,
     TEAM_STOPPED,
     TURN_ANSWERED,
     UNCHECKED,
@@ -487,6 +488,9 @@ FOLDER_SKIPPED = (
     "agent works in that part alone."
 )
 
+# Whose Stop a halted agent ends "cancelled" by (`_run_child`), as `stop_agent` words them.
+WHO_STOPS = ("the user", "the Orchestrator")
+
 # Seen live: a Reviewer opened beside the Coders read the project, where their work was not yet.
 CHECK_TOO_SOON = (
     "the work of {names} is not in the project yet - each works in a copy of its "
@@ -525,7 +529,11 @@ class SpawnMixin:
             self._for_agents[ctx.agent_id] = exc.to_agent
             return "failed", str(exc)
         except ModelUnavailable as exc:
-            return "failed", self._why(ctx, exc)
+            # (G33: one a Stop of yours or the Orchestrator's halted - its team's, or the agent it
+            # works for - ended Stopped, as that agent's own Stop leaves it; never Failed)
+            stops = (TEAM_STOPPED, *(STOPPED_BY.format(who=who) for who in WHO_STOPS))
+            halted = ctx.agent_id in self._halted and self._halt_why.get(ctx.agent_id) in stops
+            return ("cancelled" if halted else "failed"), self._why(ctx, exc)
         except Exception as exc:
             # Its calls are closed, and so is any sub-agent it leaves behind at work.
             self._settle_session(ctx)
