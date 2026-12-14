@@ -1550,12 +1550,14 @@ def landed(session, run_id: str) -> str | None:
     if not changes and not merges:
         return None
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
+    buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
         waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
+        branch = merge.branch and (merge.status == "pending" or (merge.taken or {}).get("waits"))
         for one in merge.files:
             # (what went in, as its merge counts it - unless the turn's records give its net change)
             if one["state"] == "applied" and one["path"] not in recorded:
@@ -1576,13 +1578,15 @@ def landed(session, run_id: str) -> str | None:
                 and (one["path"] not in waiting)
             ):
                 waiting.append(one["path"])
+                buttons.add("Merge" if branch else "Take in")
     said = [_in_the_project(went)] if went else []
     said += sent
-    if waiting:
-        one = len(waiting) == 1
+    if waiting:  # (by the button their cards show - F636: a branch's said Take in)
+        one, it, branch = len(waiting) == 1, "them" if waiting[1:] else "it", buttons == {"Merge"}
+        card = ("on its card " if one else "on their card ") if branch else ""
         said.append(
-            f"Not in the project yet: {_named(waiting)} wait{'s' if one else ''} in "
-            f"Ready for you - Take in to apply {'it' if one else 'them'}."
+            f"Not in the project yet: {_named(waiting)} wait{'s' if one else ''} {card}in "
+            f"Ready for you - {f'Merge puts {it} in' if branch else f'Take in to apply {it}'}."
         )
     if said:
         return " ".join(said)

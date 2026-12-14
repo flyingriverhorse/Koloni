@@ -298,7 +298,7 @@ def test_a_coder_in_the_project_is_still_waited_for(
     assert said_in(model.calls_of["Lead"][-1], "A done") == 1
 
 
-def test_a_recipe_or_todo_turn_still_holds_its_agents(client):
+def test_a_recipes_step_or_a_todo_turn_still_holds_its_agents(client):
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)
@@ -311,9 +311,15 @@ def test_a_recipe_or_todo_turn_still_holds_its_agents(client):
     runner._ctxs.update({"l": lead, "c": child})
     try:
         assert runner._outlives(lead, child)
-        runner._recipe_turns.add(mine)  # (a recipe's turn: its agents are waited for, till T3)
+        runner._recipe_turns.add(mine)  # (a recipe's turn holds no agent by that alone: T3)
+        assert runner._outlives(lead, child)
+        runner._in_recipe.add("c")  # (a step's agent the Orchestrator opened is waited for)
         assert not runner._outlives(lead, child)
+        runner._leads["c"] = ()  # (the team's lead, which runs the recipe, outlives the answer)
+        assert runner._outlives(lead, child)
         runner._recipe_turns.discard(mine)
+        runner._in_recipe.discard("c")
+        runner._leads.pop("c")
         todo_lead = Ctx(
             run_id=todo, cid=cid, root=".", agent_id="t", role="Orchestrator", tools=(), depth=0
         )

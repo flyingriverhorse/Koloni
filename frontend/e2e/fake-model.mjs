@@ -490,8 +490,8 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
-  // the letter whose change is the longest 90, any other 60 - so both orders agree, whatever the letters.
-  if (/^KOLONİ asks you to (compare \d+ (candidates|plans)|score 1 candidate)/.test(String(messages[0].content))) {
+  // the letter whose change is the longest 90, any other 60 - the same first, whatever the letters.
+  if (/^KOLONİ asks you to compare \d+ (candidates|plans)/.test(String(messages[0].content))) {
     const parts = String(messages[0].content)
       .split('\n\nAnswer with one JSON')[0]
       .split(/\n\nCandidate ([A-Z])\n/)
@@ -549,9 +549,6 @@ function nextStep(all, tools = [], model = '') {
     /\bk-dosya-ac\b/.test(String(last.content))
   )
     return say('Created [sales-k.pptx](reports/sales-k.pptx): seven slides.')
-  // 0.1.12: KOLONİ's Reviewer before a pick, in a candidate's own copy (lk1's): it lets it stand.
-  if (messages.some(m => m.role === 'user' && String(m.content).startsWith('KOLONİ opened you before a pick')))
-    return say('Read it.\nVerdict: MERGE\n\nFindings: none')
   // S3: KOLONİ's Reviewer at a turn's end (a change that touches security, say): it lets it stand.
   if (
     messages.some(
@@ -680,26 +677,15 @@ function nextStep(all, tools = [], model = '') {
     return ranFirst('cqcr', NOTHING_QC)
   // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py as
   // long as its task says (0.1.12: a score that separates them, so KOLONİ picks at Full auto with no card). And the Judge
-  // on the canvas (0.1.12): two Coders write jt.py, with no measure command - the Judge picks. And the look before a pick
-  // (0.1.12): two Coders write lk.py of as many lines - past the end check's 80, so KOLONİ's Reviewer looks at the first.
-  const sized = /, (ev2|jt1|lk1)\b/.exec(String(messages[1]?.content))
+  // on the canvas (0.1.12): two Coders write jt.py, with no measure command - the Judge picks.
+  const sized = /, (ev2|jt1)\b/.exec(String(messages[1]?.content))
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && sized) {
-    const file = { ev2: 'ev2.py', jt1: 'jt.py', lk1: 'lk.py' }[sized[1]]
+    const file = { ev2: 'ev2.py', jt1: 'jt.py' }[sized[1]]
     const long = Number(/ at (\d+), /.exec(String(messages[1].content))?.[1] ?? messages.length)
-    const content =
-      sized[1] === 'lk1' ? Array.from({ length: long }, (_, at) => `v${at} = ${at}\n`).join('') : 'x'.repeat(long)
+    const content = 'x'.repeat(long)
     return last.role === 'user'
       ? toolCall(`c${sized[1]}w${messages.length}`, 'write_file', { path: file, content })
       : say(`Wrote ${file}.`)
-  }
-  if (
-    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /look it, lk1/.test(String(m.content)))
-  ) {
-    if (messages.some(m => m.tool_calls?.length)) return say('Looked.')
-    return toolCalls(
-      [90, 95].map(long => [`clk-${long}`, 'spawn_agent', { role: 'Coder', task: `Write lk.py at ${long}, lk1` }]),
-    )
   }
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&

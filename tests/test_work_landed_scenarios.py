@@ -125,6 +125,43 @@ def test_files_waiting_are_named_up_to_three_and_the_rest_counted():
     assert _named(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more"
 
 
+def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
+    """F636: the line said "Take in to apply them" of a branch's card, whose button is Merge."""
+    from types import SimpleNamespace
+
+    from app.agent.merge import landed
+
+    def card(path, branch=None, status="pending", taken=None):
+        one = {"path": path, "state": "ready", "kind": "modify"}
+        return SimpleNamespace(
+            status=status, branch=branch, taken=taken, files=[one], commit=None, kept_in="x"
+        )
+
+    class Found(list):
+        def all(self):
+            return self
+
+    def said(*merges):
+        answers = iter([Found(), Found(merges)])  # (the turn's file changes: none; its merges)
+        found = SimpleNamespace(scalars=lambda _query: next(answers), get=lambda *_: None)
+        return landed(found, "run")
+
+    branch = {"name": "koloni/coder-3f2a91"}
+    assert said(card("a.py", branch)) == (
+        "Not in the project yet: a.py waits on its card in Ready for you - Merge puts it in."
+    )
+    assert said(card("a.py", branch), card("b.py", branch)) == (
+        "Not in the project yet: a.py and b.py wait on their card in Ready for you - Merge puts "
+        "them in."
+    )
+    assert said(card("a.py")) == (
+        "Not in the project yet: a.py waits in Ready for you - Take in to apply it."
+    )
+    # (a kept branch's card shows Take in, as the page does - unless the Orchestrator's take_in waits)
+    kept = card("a.py", branch, status="interrupted")
+    assert said(kept).endswith("Take in to apply it.")
+
+
 def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     make_client, wait_run, project_dir
 ):

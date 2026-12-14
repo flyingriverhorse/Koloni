@@ -45,8 +45,8 @@ def test_none_written_none_run_and_a_runner_it_cannot_narrow_is_said(tmp_path):
     (tmp_path / "test_new.py").write_text("def test_a(): pass\n", encoding="utf-8")
     runs, said = own_tests([Run("python check.py", ".", True)], ["test_new.py"], tmp_path)
     assert runs == [] and said == [
-        ".: its test command (python check.py) cannot run just these files (its runner is not "
-        "one KOLONİ narrows) - not run"
+        "the project's test command (python check.py) cannot run just these files (its runner "
+        "is not one KOLONİ narrows) - not run"  # (F636: not ".:" - the root part's name)
     ]
     # (a test in no part that has a runner: said, never the whole suite)
     runs, said = own_tests([Run("npm test", "web", True)], ["test_new.py"], tmp_path)
@@ -204,11 +204,35 @@ def test_a_command_that_cannot_run_just_its_files_is_said_on_the_card_and_in_che
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     said = (
-        f".: its test command ({command}) cannot run just these files (its runner is not one "
-        "KOLONİ narrows) - not run"
+        f"the project's test command ({command}) cannot run just these files (its runner is not "
+        "one KOLONİ narrows) - not run"
     )
     assert merge["check"]["command"] == "" and merge["check"]["note"] == said, merge["check"]
     assert f"Take in's check of Coder's work: {said}" in texts(snap), texts(snap)
+
+
+def test_checked_says_each_reason_once_and_nothing_of_work_that_stayed_out():
+    """F636: the same reason stood in Checked once a piece of work, and for a candidate whose work
+    was never taken in."""
+    from app.agent.proof_mixin import ProofMixin
+
+    why = "the project's test command (node t.js) cannot run just these files (x) - not run"
+    found = [
+        ({"said": [why]}, [{"state": "applied"}], "Coder"),
+        ({"said": [why, NO_OWN_TESTS]}, [{"state": "applied"}], "Coder 2"),
+        ({"said": [why]}, [{"state": "ready"}], "Coder 3"),  # (a candidate left on its card)
+        ({"said": ["web: other"]}, [{"state": "rejected"}], "Coder 4"),
+    ]
+
+    class Found:
+        def execute(self, _query):
+            return self
+
+        def all(self):
+            return found
+
+    rows = ProofMixin._take_in_rows(Found(), "run")
+    assert [row["text"] for row in rows] == [f"Take in's check of Coder and Coder 2's work: {why}"]
 
 
 def test_a_part_not_run_is_said_beside_a_pass(make_client, wait_run, project_dir):

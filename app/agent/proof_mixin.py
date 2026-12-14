@@ -1228,7 +1228,7 @@ class ProofMixin:
             return
         try:
             with self._factory() as session:
-                rows = self._checked_rows(session, cid, run_id, status) + self._picked_rows(run_id)
+                rows = self._checked_rows(session, cid, run_id, status)
                 if not rows:
                     return
                 note = session.scalar(
@@ -1362,20 +1362,27 @@ class ProofMixin:
 
     @staticmethod
     def _take_in_rows(session, run_id: str) -> list[Row]:
-        """What Take in's check of each sub-agent's work could not run, and why (a
+        """What Take in's check of each sub-agent's work that went in could not run, and why (a
         part whose command cannot run just its files, one with none) - said here as on its card,
-        never left out of a pass."""
+        never left out of a pass: once for each reason, with whose work it was (F636: one row a
+        piece, a candidate's that stayed out too)."""
         found = session.execute(
-            select(Merge.check, Agent.name)
+            select(Merge.check, Merge.files, Agent.name)
             .join(Agent, Agent.id == Merge.agent_id)
             .where(Merge.run_id == run_id)
             .order_by(Merge.created_at, literal_column("merges.rowid"))
         ).all()
+        whose: dict[str, dict[str, None]] = {}
+        for check, files, name in found:
+            if any(one.get("state") == "applied" for one in files or []):
+                for said in (check or {}).get("said") or []:
+                    if said != proof_related.NO_OWN_TESTS:
+                        whose.setdefault(said, {})[title_of(name)] = None
         return [
-            proof.row("take_in", "note", f"Take in's check of {title_of(name)}'s work: {said}")
-            for check, name in found
-            for said in dict.fromkeys((check or {}).get("said") or [])
-            if said != proof_related.NO_OWN_TESTS
+            proof.row(
+                "take_in", "note", f"Take in's check of {merge._named(list(names))}'s work: {said}"
+            )
+            for said, names in whose.items()
         ]
 
     @staticmethod

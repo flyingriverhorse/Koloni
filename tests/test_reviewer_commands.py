@@ -674,3 +674,23 @@ def test_a_secret_only_the_reflog_keeps_is_said_so(repo):
     git(repo, "rm", "-q", "--cached", ".env")
     git(repo, "commit", "-q", "-m", "gone again")
     assert tracked_secret(repo) == "this repository's history holds a file named as a secret (.env)"
+
+
+def test_the_refusal_names_what_the_commit_holds_not_the_folder(repo):
+    # G36: the reflog's commit held `.env` alone; the refusal named the folder's other secret-named
+    # files too - KOLONİ's own browser profile's `Login Data` among them, in no commit.
+    from app.shell.git_looks import tracked_secret
+
+    ignored_env(repo)
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    git(repo, "add", "-f", ".env")
+    git(repo, "commit", "-q", "-m", "a secret")
+    git(repo, "reset", "-q", "--hard", "HEAD~1")
+    (repo / ".env").write_text("KEY=another\n", encoding="utf-8")
+    (repo / "id_rsa").write_text("made-up\n", encoding="utf-8")  # (never committed)
+    profile = repo / ".koloni" / "tmp" / "browser" / "profile-ab12" / "Default"
+    profile.mkdir(parents=True)
+    (profile / "Login Data").write_text("made-up\n", encoding="utf-8")
+    assert tracked_secret(repo) == (
+        "a commit git still keeps in its reflog holds a file named as a secret (.env)"
+    )

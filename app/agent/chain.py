@@ -12,8 +12,8 @@ from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
-from app.agent.words import AGENT_TERMINAL
-from app.db.models import Agent, Conversation, Merge, Run
+from app.agent.words import AGENT_TERMINAL, APPROVED
+from app.db.models import Agent, Conversation, Merge, Message, Run
 from app.teams.roles import title_of
 
 
@@ -45,6 +45,23 @@ def chain_of(session: Session, run_id: str) -> list[str]:
     if not (found.by_user or found.users_click):
         return [run_id]
     return [head, *(one for one in woke if _root(woke, one) == head)]
+
+
+def plan_work(session: Session, run_id: str) -> bool:
+    """Whether a turn counts with an approved plan's work: its chain's head is the user's click
+    (`Run.users_click`) whose message KOLONİ wrote as one (`APPROVED`, the plan after it) - not
+    Change and redo's click, nor any message that only reads like it. From the run, never from
+    a model's words (k-canli-2a review: take_in's `said` could claim it)."""
+    head = session.get(Run, chain_of(session, run_id)[0])
+    if head is None or not head.users_click:
+        return False
+    first = session.scalar(
+        select(Message.content)
+        .where(Message.run_id == head.id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    )
+    return (first or "").startswith(APPROVED)
 
 
 def _root(woke: dict[str, str], run_id: str) -> str | None:

@@ -47,9 +47,10 @@ way, and where that ends.
   page, in a chat with a project folder, is your word: that file's folder is read in that chat with
   no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
   a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
-- Since 0.1.12, at Full auto a step's candidate can go on with no card on the Judge's two readings
-  and, in a recipe, the Reviewer's MERGE before the pick: both are models reading the candidates' own
-  text - a net, not a wall ([Candidates](../use/candidates.md#what-happens)). With Plan first on, a
+- Since 0.2.0 a recipe step's pick of its candidates goes on with no card at every level, on a measured
+  score or, where none decides, the Judge's one reading: a model reading the candidates' own text - a
+  net, not a wall ([Candidates](../use/candidates.md#the-pick)). The picked work goes only into the
+  team lead's worktree; the Orchestrator decides what of it goes into the project. With Plan first on, a
   `/candidates` turn is a plan turn: its candidates may only read, and its Orchestrator only read and
   open, watch and stop them.
 - Since 0.1.14 an agent is never the witness of its own drop in tests: a whole suite that passes with
@@ -193,6 +194,15 @@ turning it off.
   a command run there, a store's name in your programs' data, ProgramData, another user's home, another
   project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and a CLI's settings stay
   cards at every level; the places above stay never opened.
+- **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
+  cookies and saved logins - in the project's `.koloni/tmp/browser/` (a branch's worktree has its
+  own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it is asked as a
+  secret file is, at every level, and a search of the whole folder counts it as one secret folder.
+  Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
+  path in one piece - a wildcard (`.koloni/tmp/b*/p*/Cookies`), a folder entered first, a short name -
+  is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
+  `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
+  one naming its `Cookies`, `Login Data`, `Local State` and the like is.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.

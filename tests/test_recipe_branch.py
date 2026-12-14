@@ -466,6 +466,87 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_work_and_their_winner_g
     assert row(snap)["status"] == "done", row(snap)
 
 
+def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pick_then_its_card(
+    make_client, wait_run, project_dir
+):
+    # T4: the pick is KOLONİ's at every level (no card of its own); the winner's copy then goes in
+    # as any agent's copy does at the chat's level - at Auto edit, on its Take in card.
+    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, approve_measures
+
+    client, _model = make_client(
+        {
+            **led(LEAD, spawn("Coder", "write a.py", "c2")),
+            "Coder": [step(write("a.py", "x" * 5, id="w2")), text("short")],
+            "Coder 2": [step(write("a.py", "y" * 30, id="w3")), text("long")],
+        }
+    )
+    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
+    patched = client.patch(
+        f"/api/projects/{pid['id']}", json={"measure_command": MEASURE}, headers=OWN
+    )
+    assert patched.status_code == 200, patched.text
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(
+        client, project_dir, (web, tries(client, "Try", "Coder")), mode="auto_edit", repo=False
+    )
+    approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
+    snap = wait_run(client, cid, run_id, LONG)
+    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
+    # (Its Take in card, as Auto edit takes one in: the winner's copy alone, applied.)
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    assert [(names[m["agent_id"]], m["status"]) for m in snap["merges"]] == [("Coder 2", "applied")]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 30
+    said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    assert "KOLONİ's pick: Coder 2, because it has the highest score" in said, said
+    assert row(snap)["status"] == "done", row(snap)
+
+
+def test_an_evolve_under_a_lead_in_a_folder_with_no_git_reads_round_2_against_the_steps_start(
+    make_client, wait_run, project_dir
+):
+    # No git, no worktree seeding them: round 2 starts from the project as round 1's winner left
+    # it. An old test round 2 weakens is flagged - the step's start is round 1's copy as made, never
+    # an empty seed (every file new since the step began, the old test the candidates' own).
+    from tests.test_candidates_evidence import TESTS, WHOLE, evidence
+    from tests.test_candidates_kept_record import FILL
+    from tests.test_recipe_evolve_rounds import rounds
+    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, TWO
+
+    weaker = TESTS.replace("== [2, 3]", "is not None")
+    client, _model = make_client(
+        {
+            **led(LEAD, TWO, TWO),
+            "Coder": [step(write("a.py", "x" * 5)), text("built"), *FILL],
+            "Coder 2": [step(write("a.py", "y" * 10, id="w2")), text("built"), *FILL],
+            "Coder 3": [
+                step(write("a.py", "z" * 30, id="w3"), write("test_a.py", weaker, id="g3")),
+                text("built"),
+                *FILL,
+            ],
+            "Coder 4": [step(write("a.py", "w" * 20, id="w4")), text("built"), *FILL],
+        }
+    )
+    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    (project_dir / "a.py").write_text("def last_two(xs):\n    return xs[-2:]\n", encoding="utf-8")
+    (project_dir / "test_a.py").write_text(TESTS, encoding="utf-8")
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
+    patched = client.patch(
+        f"/api/projects/{pid['id']}", json={"measure_command": MEASURE}, headers=OWN
+    )
+    assert patched.status_code == 200, patched.text
+    web = teams_of(client)["Web app"]
+    recipe = made(client, "Rounds", rounds(most=1))
+    cid, run_id = on_its_branch(
+        client, project_dir, (web, recipe), tests=WHOLE, mode="full_auto", repo=False
+    )
+    snap = wait_run(client, cid, run_id, LONG)
+    found = evidence(client, cid)
+    assert "changed a test file" in found["Coder 3"]["flags"], found["Coder 3"]
+    assert found["Coder 4"]["flags"] == [], found["Coder 4"]
+    assert row(snap)["status"] == "done", row(snap)
+
+
 def test_a_team_request_lead_works_on_its_own_branch(make_client, wait_run, project_dir):
     # R29: the lead KOLONİ opens for another team's request_work is a lead of the Orchestrator's
     # turn as any: its helpers write in its branch's worktree, its work waits on its own card.
@@ -509,8 +590,13 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     # The first writer's suspect, shown and fixed: the turn's one `_recipe_copy` was last-wins -
     # Web app's pick, held till Docs' candidates had started, went into the Docs lead's worktree
     # and Web app's lead had no card. The seed and the bring now go by the candidate's lead.
+    from tests.conftest import Gate
     from tests.test_parallel import until
 
+    def told(snap):
+        return " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+
+    docs = Gate()
     client, _model = make_client(
         {
             "Lead": [
@@ -521,7 +607,7 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
                 text("both ended"),
             ],
             LEAD: [spawn("Coder", "write a.py", "c"), text("web done")],
-            "Docs lead": [spawn("Docs writer", "write b.md", "d"), text("docs done")],
+            "Docs lead": [spawn("Docs writer", "write b.md", "d"), docs.step(text("docs done"))],
             "Coder": [gate.step(step(write("a.py", "x" * 5))), text("short")],
             "Coder 2": [step(write("a.py", "y" * 30, id="w2")), text("long")],
             "Docs writer": [step(write("b.md", "d" * 5, id="w3")), text("short")],
@@ -541,15 +627,14 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     ]
     cid, run_id = on_its_branch(client, project_dir, *rows, mode="full_auto")
     gate.wait_partial()  # (Web app's candidates have started)
-    until(
-        client,
-        cid,
-        lambda s: any(
-            a["name"] == "Docs lead" and a["status"] in ("completed", "failed") for a in s["agents"]
-        ),
-        timeout=120,
-    )
+    docs.wait_partial()  # (Docs' pick is made: its lead's last step, its worktree still its own)
+    # (The turn's one holdout last-wins, as when Docs' candidates were made after Web app's: no
+    # reader of Web app's pick may go by it - T4's review, nine readers of `_recipe_copy`.)
+    runner = client.app.state.runner
+    runner._recipe_copy[run_id] = agent(client, "Docs lead").id
     gate.release()
+    until(client, cid, lambda s: "KOLONİ's pick: Coder 2" in told(s), timeout=120)
+    docs.release()
     snap = wait_run(client, cid, run_id, LONG)
     held = cards(client, run_id)
     assert set(held) == {LEAD, "Docs lead"}, (set(held), [a["name"] for a in snap["agents"]])
@@ -558,6 +643,12 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     assert git(project_dir, "show", f"{docs}:b.md") == "e" * 30
     assert git(project_dir, "ls-tree", "--name-only", web, "b.md") == ""
     assert git(project_dir, "ls-tree", "--name-only", docs, "a.py") == ""
+    # (T4: every reader of the lead's worktree goes by the candidate's own lead - Web app's pick,
+    # after Docs' winner went into its lead's worktree, saw no change there under its round.)
+    said = told(snap)
+    assert "worktree changed while the candidates worked" not in said, said
+    assert "KOLONİ's pick: Coder 2, because it has the highest score" in said, said
+    assert "KOLONİ's pick: Docs writer 2, because it has the highest score" in said, said
 
 
 @pytest.mark.parametrize(

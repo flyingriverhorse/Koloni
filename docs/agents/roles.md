@@ -21,14 +21,13 @@ agent's or model's name - and it answers with a score from 0 to 100, a reason an
 missing for each. No agent opens it: not by naming it in a message, a recipe step or a team. Its
 instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
 own request, and the form of the answer stays KOLONİ's. Since 0.1.12 KOLONİ asks it at a candidates'
-pick that no score, test or flag decides: once below Full auto (its order is KOLONİ's recommendation on
-the card), twice at Full auto (the second in the opposite order; where both put the same candidate
-first, its work can go on with no card - see [Candidates](../use/candidates.md#what-happens) for when).
-It also scores an Evolve's rounds where no measure command is set, and reads the plans of
+pick that no measured fact decides - no score, a tie, or a flagged top score: once, at every level, and
+the one it scores highest goes on with no card ([Candidates](../use/candidates.md#the-judge)). It also
+reads the plans of
 `/candidates` with Plan first on. It is asked on the
 model you give the role here (its models, its own model or a tier), else your Judge model in Settings,
 else the Fast tier's first - never the strongest unless you set it so. Switch the role off and it is
-never asked: the card says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent
+never asked: the pick's line says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent
 made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
 asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
 "(built-in)" or "(built-in 2)": that ending is KOLONİ's own.

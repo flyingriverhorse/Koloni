@@ -181,14 +181,16 @@ These have a grey edge. Nothing waits on them.
   questions keep waiting for you, and its report wakes a new answer
   ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
   stays on its lead's branch, on its card.
-  A candidate's own copy that no pick brought on (one that failed, or each one after
-  **Stop** on the pick card): a later turn never takes one of them in for you, not even at Full auto
+  A recipe's candidate no pick took in keeps its copy on disk where it is, said in the chat, with
+  no card; one that stopped before its end is a kept copy here, as any agent's that stopped. A later
+  turn never takes one of them in for you, not even at Full auto
   ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under the Orchestrator's last answer of a turn that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in
-  the project yet: server.py waits in Ready for you - Take in to apply it.", or "Nothing reached the
-  project." The line is written when the turn ends, and again when its work is taken in later.
+  the project yet: server.py waits in Ready for you - Take in to apply it." (of a branch's card, "…
+  waits on its card in Ready for you - Merge puts it in."), or "Nothing reached the project." The line
+  is written when the turn ends, and again when its work is taken in later.
 - When KOLONİ starts again, work that was open is marked interrupted - an agent that worked in the
   background too, its work on its card. Nothing is ever run again by itself: a message that was still
   queued says "Not sent: KOLONİ restarted", and runs only when you press its **Send**; a report that

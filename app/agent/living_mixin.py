@@ -33,6 +33,7 @@ from app.agent.words import (
     STOP_DONE_HERE,
     STOP_DONE_NOTHING,
     STOP_DONE_UNSEEN,
+    STOPPED_BY,
     YOU_STOPPED,
     YOU_STOPPED_BRANCH,
     YOU_STOPPED_HERE,
@@ -46,7 +47,7 @@ from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
-from app.teams import team_requests
+from app.teams import recipe_run, team_requests
 from app.teams.roles import LEAD
 from app.teams.team import quoted, would_run
 from app.todo import backlog
@@ -58,6 +59,8 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger(__name__)
+# The user's own Stop of one agent (`AtWorkMixin.stop_agent`'s why, as `_stopped_one` keeps it).
+USERS_STOP = STOPPED_BY.format(who="the user")
 
 
 # What a woken answer's Orchestrator is told (`_woken_told`): measured with
@@ -191,19 +194,19 @@ class LivingMixin:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
         or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
         plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, Fix it on held work,
-        nor one on a branch of its own), not a recipe's, a candidate's nor KOLONİ's own look,
-        in a place of its own - its own copy or branch, or one that changes nothing. An agent that
-        writes in the project itself shares the place with the next answer: it is waited for - one
-        on a branch whose git holds none here too (`_in_project`)."""
+        nor one on a branch of its own) - a team's lead that runs its recipe too (T3), not a step's
+        agent the Orchestrator opened, a candidate nor KOLONİ's own look - in a place of its own:
+        its own copy or branch, or one that changes nothing. An agent that writes in the project
+        itself shares the place with the next answer: it is waited for - one on a branch whose git
+        holds none here too (`_in_project`)."""
         return (
             child is not None
             and child.depth == 1
             and not (ctx.depth or ctx.answering or ctx.discussion)
             and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
             and self._takes_in(ctx.run_id)
-            and not self._in_a_recipe(ctx)
             and child.agent_id not in self._candidates
-            and child.agent_id not in self._in_recipe
+            and (child.agent_id in self._leads or child.agent_id not in self._in_recipe)
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
             and not self._in_project(ctx, child)
         )
@@ -354,15 +357,82 @@ class LivingMixin:
                 self._chain_git.pop(next(iter(self._chain_git)))
 
         def ended(_done: asyncio.Future) -> None:
-            if not work.done():  # (its report never came: its work is still being stopped)
-                work.add_done_callback(lambda _w: ended(_done))
+            # (its report never came: its work is still being stopped - or one it opened and did
+            # not wait for still works in its place: a recipe's lead's CLI, `_line_at_work`)
+            if (left := work if not work.done() else self._line_left(child_id)) is not None:
+                left.add_done_callback(lambda _w: ended(_done))
                 return
-            stopped = self._stopped_one.pop(child_id, None)
-            self._ended_living(ctx.run_id, child_id, ctx.cid)
-            if stopped is None:  # (its report wakes an answer - not one you or KOLONİ stopped)
-                self._wake(ctx.cid, ctx.run_id)
+            task = asyncio.ensure_future(self._living_over(ctx, child_id))
+            self._run_ending.add(task)
+            task.add_done_callback(self._run_ending.discard)
 
         later.add_done_callback(ended)
+
+    async def _living_over(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
+        """`_lives`' end of `child_id`, its line back: a worktree its own end left to a helper
+        still at work (`_line_at_work`) that no helper's end took in - one stopped with it, or
+        declined - goes on its card as its own stop puts it (`_stopped_in_copy`); a recipe's row it
+        leads ends with it, and only then (`_end_runs`) - "Stopped by you" where you stopped it
+        (its Stop, its team's, Stop everything); its report wakes an answer - not one you or KOLONİ
+        stopped, nor one of a turn its limit or its canary stopped (`_over`)."""
+        if child_id in self._given_back and (known := self._ctxs.get(child_id)) is not None:
+            with contextlib.suppress(Exception):
+                await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
+        stopped = self._stopped_one.pop(child_id, None)
+        if child_id in self._leads:
+            try:
+                if stopped == USERS_STOP:
+                    self._change_rows(ctx.cid, ctx.run_id, _by_you(child_id))
+                self._end_runs(ctx, "cancelled" if stopped else "failed", child_id)
+            except Exception:  # (its row may stay at work: said, never the end's failure)
+                log.warning("agent %s: its recipe's row was not ended", child_id, exc_info=True)
+        self._ended_living(ctx.run_id, child_id, ctx.cid)
+        if stopped is None and ctx.run_id not in self._over:
+            self._wake(ctx.cid, ctx.run_id)
+
+    def _ends_with(self: "AgentRunner", state: dict, lead_id: str | None) -> bool:
+        """`_end_runs`' question of a row: at a lead's end (`lead_id`), whether it is that lead's;
+        at the answer's end, whether no agent of it outlives the answer - its lead's end ends it."""
+        agents = state["agents"]
+        return lead_id in agents if lead_id else not any(map(self._lives_on, agents))
+
+    def _shown_waiting(self: "AgentRunner", state: dict | None, run_id: str) -> bool:
+        """`_start_runs`' question of another row of the chat as a recipe starts in `run_id`:
+        whether it is shown waiting in that turn - not a row whose lead outlives an earlier answer,
+        which runs on (T3)."""
+        held = state or {}
+        return held.get("run_id") != run_id and self._ends_with({"agents": (), **held}, None)
+
+    def _left_at_end(self: "AgentRunner", agent_id: str, run_id: str, lead_id: str | None) -> bool:
+        """`_end_runs`' question of a candidate whose pick never came: whether it is the turn's,
+        and ends now - not one below a lead that outlives the answer; at a lead's end, its own."""
+        known = self._ctxs.get(agent_id)
+        return (
+            known is not None
+            and known.run_id == run_id
+            and not self._lives_on(agent_id)
+            and lead_id in (None, known.parent_id)
+        )
+
+    def _line_left(self: "AgentRunner", agent_id: str) -> asyncio.Future | None:
+        """The work of an agent below `agent_id` that its opener did not wait for (a CLI's
+        spawn, `_later_work`) and that is not over yet; None: none is."""
+
+        def below(one: str) -> bool:
+            known = self._ctxs.get(one)
+            while known is not None and known.parent_id != agent_id:
+                known = self._ctxs.get(known.parent_id or "")
+            return known is not None
+
+        return next(
+            (
+                one[3]
+                for every in self._later_work.values()
+                for one in every
+                if not one[3].done() and below(one[1])
+            ),
+            None,
+        )
 
     def _tell_done(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
         """An agent its opener did not wait for (a background one, a CLI's) is over: KOLONİ's own
@@ -625,17 +695,20 @@ class LivingMixin:
 
     async def stop_living(self: "AgentRunner", cid: str | None = None) -> None:
         """Stop everything's part: every agent that outlived its answer - of the chat `cid`, or of
-        all - stops as the turn's Stop stops an agent (its copy's work saved), and is waited for."""
+        all - stops as the turn's Stop stops an agent (its copy's work saved), and is waited for;
+        so does one below it its CLI did not wait for (a recipe lead's helper, its lead over or
+        not)."""
         ending = []
-        for run_id, living in list(self._living.items()):
+        for run_id in list(self._living):
             kept = []
             for one in self._later_work.pop(run_id, []):
-                mine = one[1] in living and (cid is None or one[2] == cid)
+                mine = self._lives_on(one[1]) and (cid is None or one[2] == cid)
                 (ending if mine else kept).append(one)
             if kept:
                 self._later_work[run_id] = kept
         for one in ending:
             if one[1] not in self._stopped_one:  # (a stop of it under way stands: one card)
+                self._stopped_one[one[1]] = USERS_STOP  # (yours: its report wakes nothing)
                 one[3].cancel()
         if ending:
             await self._stopped_later(ending)
@@ -667,9 +740,11 @@ class LivingMixin:
 
     def _over_living(self: "AgentRunner", run_id: str, why: str | int) -> None:
         """`_over_budget`'s part: the turn's limit or its canary stops its agents that outlived
-        its answer too - KOLONİ's stop, failed with why."""
+        its answer too - KOLONİ's stop, failed with why - and those below them (a recipe lead's)."""
         said = why if isinstance(why, str) else self._why_over(run_id)
-        for agent_id in list(self._living.get(run_id, ())):
+        for agent_id in [a for a, one in self._ctxs.items() if one.run_id == run_id]:
+            if not self._lives_on(agent_id):
+                continue
             work, known = self._own_work.get(agent_id), self._ctxs.get(agent_id)
             if work is not None and not work.done() and known is not None:
                 self._stopped_one[agent_id] = said  # (its report says why: `_see_through_run`)
@@ -1017,6 +1092,18 @@ class LivingMixin:
         self._over.pop(run_id, None)
         self._answer_closing.discard(run_id)
         return ended_later
+
+
+def _by_you(lead_id: str) -> Callable[..., bool]:
+    """`_change_rows`' `how` for a row still at work whose lead you stopped: Stopped by you."""
+
+    def how(_row, _team, _lead, state: dict) -> bool:
+        if lead_id not in state["agents"] or state["status"] != recipe_run.RUNNING:
+            return False
+        state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
+        return True
+
+    return how
 
 
 def _opened_by(session, agent: Agent, by: Ctx) -> bool:

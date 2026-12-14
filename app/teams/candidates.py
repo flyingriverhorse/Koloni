@@ -1,7 +1,7 @@
 """KOLONİ's evidence of each candidate of a step: what it changed in its copy since that copy was
 seeded, what its tests did there, and flags - facts code reads from the change and the runs, never
 from what an agent says. Kept with its score on the row (`state["scores"][agent]["evidence"]`) and
-said on the pick card, the strip and a round's note (`said`). Who is picked is not decided here.
+said with the pick, on the strip and in a round's note (`said`). Who is picked is not decided here.
 Pure: what reads the files and runs the tests is `CandidatesMixin._evidence`.
 
 What a later reader (the gate, the order) may trust, and what not. Trusted - KOLONİ made them, no
@@ -28,9 +28,13 @@ itself: a time-out then says nothing of anyone.
 Who may be picked, and in which order, is decided here too (`gate`, `order`, `pick`), by these
 facts and the score alone: never by a name, a path, a report or a score's `why` a candidate
 chose - its sentences are KOLONİ's constants and the candidates' names as `shown_name` says them.
-The order is a recommendation on the card; KOLONİ picks with no card only where a score separates
-a flagless candidate from every other that passed (`silent`), or - those level before the judge's
-rule (`tied`) - where the Judge's two orders agree (`candidates_judged`: its ranks, `judged`).
+The order is the one the chat's candidates are told (`chat_candidates`); a recipe's step picks by
+its own rule, with no card (`app.agent.candidates_pick`): one alone, else a score that is the
+highest, its own and flagless, else the Judge's one reading (shown every flag), else this order.
+The pick with no reader - one alone, or a flagless top score - rests on two things this module
+lists as NOT trusted: the absence of a flag (`flags_of` reads words, not meaning) and a score the
+candidate's own code printed. KOLONİ trusts them there as a plain session would trust a number it
+was shown; a flagged pick's number is kept with no score (`keep`).
 
 A Python test file that was there at the start is "changed" (`CHANGED_TEST`) unless, by its syntax
 trees, it only APPENDED tests (`_only_added`): every old top-level statement still there, its lines
@@ -59,9 +63,9 @@ old tests again as new tests of its own, after the old ones ran as they were. "A
 at the STEP's start: in an Evolve round after work was kept, a test file an earlier round wrote is
 the candidates' own, and an old one is read against its text then (`_test_changed`).
 
-What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
-right only under the test runner - an old test file's own imports run it, and an added import from
-it (`from a import first`, or `first` added to the old import line) may run its module's
+What this cannot see, and so leaves to the Judge's reading and the score: a candidate's own code
+that answers right only under the test runner - an old test file's own imports run it, and an added
+import from it (`from a import first`, or `first` added to the old import line) may run its module's
 `__getattr__`, or bring an autouse fixture pytest runs around the old tests too, or a
 `unittest.TestCase` subclass under a plain name pytest runs (`_one`) -, or a NEW test
 file that patches the code (no flag reads either; the related run of the old tests does not run a
@@ -72,10 +76,11 @@ that uses (by name, through another fixture, or autouse) a module-, package- or 
 parametrised fixture an old test uses, which pytest may run before a later old test (refusing
 shared fixtures would flag the honest test of such a project too);
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
-candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
-of these wins with no card unless its score is truly higher. A recipe's copy changed under the
-round is caught (`CandidatesMixin._at_start`): the start made of it excuses no failure; and at the
-pick it makes the card (`candidates_pick.card`) - the changed file itself is not taken out.
+candidate's copy (a flag on an honest one) - until the copies are kept apart. With no reader,
+none of these wins unless its score is the highest - and a score its own code printed is what such
+a pick trusts. A lead's worktree changed under the round is caught (`CandidatesMixin._at_start`):
+the start made of it excuses no failure; and the pick's line says so (`candidates_pick.card`) -
+the changed file itself is not taken out.
 
 The measure flag (`MEASURE_CHANGED`) fires where the measure command names the changed file
 (`evolve.names_one`): a word's name, stem or last dotted part as before 0.1.12 - an argument handed
@@ -286,7 +291,6 @@ OUT = "{name} is out: {why}"
 # apart. `{other}` is the one it went before.
 BECAUSE_HUNG = "{other}'s tests timed out in its own copy"
 BECAUSE_UNCHECKED = "{other}'s tests failed and were not checked against the start"
-BECAUSE_HELD = "the Reviewer held {other}'s work"
 BECAUSE_SCORE = "it has the highest score"
 BECAUSE_TESTS = "its tests pass and {other}'s are not known"
 BECAUSE_FLAGGED = "{other} is flagged and it is not"
@@ -1040,14 +1044,12 @@ def said(evidence: Evidence | None) -> str:
 
 class Candidate(NamedTuple):
     """One candidate of a step as the gate and the order see it: its agent's name, whether it
-    finished, its score (None: none), KOLONİ's evidence of it (None: none made) and whether the
-    Reviewer held its work before the pick (`app.agent.candidates_review`: a demotion alone)."""
+    finished, its score (None: none) and KOLONİ's evidence of it (None: none made)."""
 
     name: str
     finished: bool
     score: float | None
     evidence: Evidence | None
-    held: bool = False
 
 
 def gate(one: Candidate) -> str | None:
@@ -1106,13 +1108,11 @@ def _size(found: Evidence | None) -> float:
 
 def _key(cands: list[Candidate], ranks: list[int], at: int) -> tuple:
     """The place of the candidate at `at`, as a tuple read from the left - each part a rule, in
-    `_RULES`' order: failed-like last, then one the Reviewer held behind the rest, the highest
-    score (none lowest), tests that passed, flagless, the judge, the smaller change, the first
-    opened. By position, never by value."""
+    `_RULES`' order: failed-like last, then the highest score (none lowest), tests that passed,
+    flagless, the judge, the smaller change, the first opened. By position, never by value."""
     one = cands[at]
     return (
         _failed_like(one.evidence) is not None,
-        one.held,
         (one.score is None, -(one.score or 0)),
         not _passed(one),
         not flagless(one),
@@ -1125,7 +1125,6 @@ def _key(cands: list[Candidate], ranks: list[int], at: int) -> tuple:
 # What is said where a part of `_key` told two apart (the failed-like part: `_failed_like`).
 _RULES = (
     None,
-    BECAUSE_HELD,
     BECAUSE_SCORE,
     BECAUSE_TESTS,
     BECAUSE_FLAGGED,
@@ -1141,21 +1140,6 @@ def order(cands: list[Candidate], ranks: list[int] | None = None) -> list[int]:
     ranks = judged(cands, ranks)
     passed = [at for at, one in enumerate(cands) if gate(one) is None]
     return sorted(passed, key=lambda at: _key(cands, ranks, at))
-
-
-_JUDGE_AT = _RULES.index(BECAUSE_JUDGE)  # (the judge's part of `_key`)
-
-
-def tied(cands: list[Candidate]) -> list[int]:
-    """The positions the Judge is asked to order (`candidates_judged`): the first in the order and
-    every other that passes the gate level with it on each rule before the judge's - the same
-    score or none, its tests alike, flagless -, two at least and each flagless; else none: a score,
-    the tests or a flag tells them apart (a ranking below those rules could not move the order),
-    or a flagged one is level with the first (no judge: the card)."""
-    ranked, ranks = order(cands), judged(cands)
-    top = _key(cands, ranks, ranked[0])[:_JUDGE_AT] if ranked else ()
-    level = [at for at in ranked if _key(cands, ranks, at)[:_JUDGE_AT] == top]
-    return level if len(level) > 1 and all(flagless(cands[at]) for at in level) else []
 
 
 def _because(won: int, other: int, cands: list[Candidate], ranks: list[int] | None) -> str:
@@ -1176,15 +1160,13 @@ def _because(won: int, other: int, cands: list[Candidate], ranks: list[int] | No
 def pick(
     cands: list[Candidate], ranks: list[int] | None = None, judge: str = ""
 ) -> tuple[int, str] | None:
-    """KOLONİ's pick of `cands` (in the order opened) - its position - and its sentence
-    (`PICKED`): the first in the order that is flagless, else the first. A recommendation on the
-    card: only `silent` (or the Judge's two orders, `candidates_judged`) lets it go on with no
-    card. None: none passes the gate. The sentence is built from which rule decided, and names
-    the candidates by their names as given (`shown`); where the Judge's `ranks` decided, its
-    because is `judge` (KOLONİ's words and the Judge's numbers). Where only the size or the order
-    opened tells them apart - no evidence - there is no pick: the first in the order, said
-    `NO_PICK_SAID` (the card's options then start with those level, in the order opened:
-    `options`)."""
+    """KOLONİ's order of the chat's candidates (`chat_candidates`, told the Orchestrator, who
+    picks) - its first's position - and its sentence (`PICKED`): the first in the order that is
+    flagless, else the first. None: none passes the gate. The sentence is built from which rule
+    decided, and names the candidates by their names as given (`shown`); where the Judge's `ranks`
+    decided, its because is `judge`. Where only the size or the order opened tells them apart - no
+    evidence - there is no pick: the first in the order, said `NO_PICK_SAID`. A recipe's step picks
+    by its own rule (`app.agent.candidates_pick`)."""
     ranked = order(cands, ranks)
     if not ranked:
         return None
@@ -1204,42 +1186,6 @@ def pick(
     return won, PICKED.format(name=cands[won].name, because=because)
 
 
-def options(cands: list[Candidate], ranks: list[int] | None, chosen: tuple[int, str]) -> list[str]:
-    """The pick card's options (`pick`'s `chosen`): KOLONİ's pick first, then the rest in the
-    order (`order`). Where it has no pick (`NO_PICK_SAID`), those level with the first on every
-    rule but the size and the order opened come first, in the order opened - so that none of them
-    reads as first -, then the rest in the order: never one below them first (a lower score, a
-    flag, failed-like, held by the Reviewer - `candidates_review.after` looks at the first)."""
-    ranked = order(cands, ranks)
-    first = [chosen[0]]
-    if chosen[1] == NO_PICK_SAID:
-        held = judged(cands, ranks)
-        top = _key(cands, held, chosen[0])[:-2]
-        first = sorted(at for at in ranked if _key(cands, held, at)[:-2] == top)
-    return [cands[at].name for at in (*first, *(at for at in ranked if at not in first))]
-
-
-def listed(
-    cands: list[Candidate], ranks: list[int] | None, chosen: tuple[int, str] | None
-) -> list[str]:
-    """The names a no-pick card's text lists first, as its buttons are (`options`); none where
-    there is a pick (the text then best score first) or none passed."""
-    return options(cands, ranks, chosen) if chosen and chosen[1] == NO_PICK_SAID else []
-
-
-def silent(cands: list[Candidate], won: int) -> bool:
-    """Whether KOLONİ's pick (`won`) goes on with no card at Full auto: it is flagless and a score
-    separates it - strictly above every other candidate that passes the gate (or it alone passes,
-    with a score). Anything else - no score, equal scores, a flagged top score, a pick by tests,
-    flags, the size or the order opened - is the card, KOLONİ's pick only its recommendation."""
-    score = cands[won].score
-    return (
-        flagless(cands[won])
-        and score is not None
-        and all(_scored(cands[at]) < score for at in order(cands) if at != won)
-    )
-
-
 def _scored(one: Candidate) -> float:
     return -1.0 if one.score is None else one.score
 
@@ -1247,17 +1193,6 @@ def _scored(one: Candidate) -> float:
 def outs(cands: list[Candidate]) -> list[str]:
     """Each candidate out of the pick, and why (`OUT`)."""
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
-
-
-def fewest(cands: list[Candidate]) -> int | None:
-    """Of those that finished and changed something, the position of the one with the fewest new
-    failures - the first opened of equal ones; None: none."""
-    held = [
-        (found["counts"].get("new") or 0, at)
-        for at, one in enumerate(cands)
-        if one.finished and (found := one.evidence) is not None and not found["nothing"]
-    ]
-    return min(held)[1] if held else None
 
 
 def shown_name(name: str, at: int, words: tuple[str, ...] = ()) -> str:
@@ -1295,57 +1230,33 @@ def beats(one: dict | float | None, kept: dict | None) -> bool:
     `one` is the pick's score row (`state["scores"]`; a bare number: a measure's), `kept` that
     work's (`kept_best`). The first round's pick always goes on; a later one only with a higher
     score. A pick with no score never does. A measure's score beats kept work that has none.
-    The Judge's (`by`: `JUDGE`) never meets a number of another request or kind: a pick of the
-    Judge's beats only kept work read again in the same request (`asked`), above it in each of
-    that request's readings, one by one (`readings`: two at Full auto) - a tie keeps the work kept.
-    A measure's number never beats the Judge's, nor the Judge's a measure's."""
+    A score of the Judge's on a row kept before 0.2.0 (`by`) is never set against another."""
     one = one if isinstance(one, dict) else {"score": one}
     if kept is None:
         return True
-    if one.get("score") is None:
+    if one.get("score") is None or JUDGE in (one.get("by"), kept.get("by")):
         return False
-    if JUDGE in (one.get("by"), kept.get("by")):
-        mine, theirs = one.get("readings") or [], kept.get("readings") or []
-        return (
-            one.get("by") == kept.get("by")
-            and one.get("asked") is not None
-            and one.get("asked") == kept.get("asked")
-            and len(mine) == len(theirs) > 0
-            and all(m > t for m, t in zip(mine, theirs, strict=True))
-        )
     return kept["score"] is None or one["score"] > kept["score"]
 
 
-# What the work kept carries of a Judge's score row (`keep`), beside its agent, name and score.
-JUDGED_KEYS = ("by", "why", "readings", "asked", "line", "tail", "noted")
-
-
 def keep(state: dict, agent: str, name: str) -> None:
-    """The word at a pick's card taken: the work kept - this pick where it beats the one before
-    (as `_pick` brought it), else that one - is what goes on, and is picked. The round's lines of
-    candidates not opened (`candidates_pick.card`) are let go here, not at the card, which may be
-    built again before its word. Work kept unbeaten: one more round in a row with nothing better
-    (`no_better`), and its score as the round's request read it again stands
-    (`candidates_judged.score`: its earlier one let go)."""
+    """The pick's word taken: the work kept - this pick where it beats the one before (as `_pick`
+    brought it), else that one - is what goes on, and is picked. The round's lines of candidates
+    not opened (`candidates_pick.card`) are let go here, not at the pick, which may be built again
+    before its word. A flagged pick's number is its own code's (a measure it changed): it lowers
+    no rank and the pick goes on, but it is kept with no score - no target is reached by it, a
+    later round may beat it, and the strip shows no best of it (as the chat's `/evolve` says).
+    shortcut: a number a candidate's code prints with no flag is trusted, as a plain session
+    would trust it."""
     state.pop("unopened", None)
     top, at = state.setdefault("kept_best", {}), state["at"]
     row = state.get("scores", {}).get(agent) or {}
     if beats(row, top.get(at)):
-        judged = {key: row[key] for key in JUDGED_KEYS if key in row and row.get("by") == JUDGE}
-        top[at] = {"agent": agent, "name": name, "score": row.get("score"), **judged}
-        state.setdefault("flat", {})[at] = 0
+        flagged = bool((row.get("evidence") or {}).get("flags"))
+        score = None if flagged else row.get("score")
+        top[at] = {"agent": agent, "name": name, "score": score}
         state.setdefault("brought", []).append(agent)  # (its work went in: `picked_work`)
-    else:
-        top[at].pop("measured", None)
-        no_better(state)
     state["picked"] = top[at]["agent"]
-
-
-def no_better(state: dict) -> None:
-    """A round in which nothing beat the work kept: counted, so that so many in a row stop the
-    step (`recipe_run.FLAT_ROUNDS`)."""
-    flat = state.setdefault("flat", {})
-    flat[state["at"]] = flat.get(state["at"], 0) + 1
 
 
 def picked_work(states: list[dict], agent: str) -> bool:

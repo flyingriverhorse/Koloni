@@ -69,7 +69,6 @@ from app import memory as kept
 from app.agent import (
     candidates_pick,
     candidates_plans,
-    candidates_review,
     card_closed,
     chat_rows_mixin,
     reproduce_step,
@@ -94,10 +93,9 @@ from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_CANDIDATE_COPY as NO_CANDIDATE_COPY
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import NOT_BROUGHT as NOT_BROUGHT
-from app.agent.candidates_mixin import PICKED_UNSCORED as PICKED_UNSCORED
 from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.candidates_pick import BEST_SO_FAR as BEST_SO_FAR
-from app.agent.candidates_pick import PICK_CARD as PICK_CARD
+from app.agent.candidates_pick import PICK_LINE as PICK_LINE
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import (
     _cant_card,
@@ -453,8 +451,8 @@ ASK_ME = ["Go on", "Ask for changes", "Stop"]
 # (`_on_row`) - said to the step's opener, as nobody is asked.
 FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
 FULL_AUTO_STEP = (
-    "\n\nFull auto: no card (a failed step: tried once more, then skipped; candidates: the one a "
-    "score or the Judge puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
+    "\n\nFull auto: no card (a failed step: tried once more, then skipped). KOLONİ's word on "
+    "{card!r}: {word}."
 )
 # Its card again, where the files of its step changed after the user said Go on.
 CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "
@@ -1357,9 +1355,8 @@ class AgentRunner(
         self._looks: dict[str, set[asyncio.Future]] = {}
         # The agents opened as a step's candidates - each in a copy of its own until one
         # is picked (`_pick`); what its measure gave, till its step hears of its end; and, by run,
-        # a pick card's candidates (name -> agent id) while it waits for its word.
-        # shortcut: one pick card a run - two teams' candidate steps at once in a turn would
-        # cross; key it by row if that is ever drawn.
+        # a pick's candidates (name -> agent id) while it waits for its word - built and taken in
+        # one go (`_step_over`): two teams' picks of a turn do not cross.
         self._candidates: set[str] = set()
         self._scored: dict[str, dict] = {}
         self._pick_names: dict[str, dict[str, str]] = {}
@@ -2403,7 +2400,7 @@ class AgentRunner(
             a for a, known in self._ctxs.items() if a == owner or self._copy_owner(known) == owner
         ]
 
-    def _drop_copy(self, owner: str, became: str = "discarded") -> None:
+    def _drop_copy(self, owner: str, became: str = "discarded", leave: bool = False) -> None:
         """A working copy is done with - taken in, merged, turned down, or its turn stopped: what
         of it is still open is closed as not taken, its folder deleted (never what its links lead
         to: `copies.remove`; kept while the app closes, unless turned down), its files free.
@@ -2417,7 +2414,7 @@ class AgentRunner(
             # what is turned down: a branch holding a secret given this turn among it.
             self._keep_copy(owner, "interrupted by a restart")
             return
-        if owner in self._given_back and became == "discarded":
+        if owner in self._given_back and became == "discarded" and not leave:
             # What it had when it stopped was a card of the user's before it went on - a
             # Stop keeps it as one again, with what it did since (`_keep_given_back`, before).
             # shortcut: here only where the turn broke off in an error - looked at on the
@@ -2453,6 +2450,10 @@ class AgentRunner(
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
         for payload in changes:
             self.bus.emit(known.cid, known.run_id, "file_change.updated", payload)
+        if leave:  # (a candidate no pick took in: its folder stays, leading nowhere)
+            with contextlib.suppress(OSError, ValueError):
+                copies.unlink(self.settings.runtime_root, copy.name)
+            return self._release(owner)
         # Thrown away from here on, also where its folder cannot be deleted yet.
         copies.forget(self.settings.runtime_root, copy.name)
         ending = self.commands.ending(copy.workspace().root)  # as its commands knew it
@@ -6094,7 +6095,7 @@ class AgentRunner(
                 if s.who.models == "same"
                 else ". The recipe gives each its model: leave provider, model and tier out"
             )
-            + f". {candidates_review.at_start(self, state, s)[:-1]}"
+            + f". {candidates_pick.cost(s, graph)[:-1]}"
             for s in recipe_run.steps_of(graph, at)
             if isinstance(s.who, WhoCandidates)
         )
@@ -6186,8 +6187,8 @@ class AgentRunner(
         )
 
     def _in_a_recipe(self, ctx: Ctx) -> bool:
-        """Whether a recipe of the chat started in this turn: its answer is held till the recipe's
-        lead reports (T3 lets it go on), however the recipe stands."""
+        """Whether a recipe of the chat started in this turn, however it stands (its lead may
+        outlive the answer: `_outlives`)."""
         return ctx.run_id in self._recipe_turns
 
     def _not_in_yet(self, session, ctx: Ctx) -> list[str]:
@@ -6236,6 +6237,8 @@ class AgentRunner(
             found = self._recipe_of(session, row, team)
             if found is None or self._live_state(row, ctx.run_id):
                 continue
+            if self._held_elsewhere(session, row, team, ctx.run_id, role):  # (raises for its lead)
+                continue
             if not ctx.depth and session.get(Role, team.lead_role_id or "") is None:
                 raise ToolError(chat_rows_mixin.NO_LEAD.format(team=team.name))  # (none to run it)
             name, graph = found
@@ -6267,7 +6270,7 @@ class AgentRunner(
         if started:
             # The chat's other teams are shown waiting in this turn till they start.
             for row, team, _lead in self._rows(session, ctx.cid):
-                if (row.state or {}).get("run_id") != ctx.run_id and (
+                if self._shown_waiting(row.state, ctx.run_id) and (
                     found := self._recipe_of(session, row, team)
                 ):
                     waiting = recipe_run.begin(
@@ -6861,7 +6864,7 @@ class AgentRunner(
         elif (
             (cand := recipe_run.pick_due(state)) is not None
             and entry["step"] == cand.id
-            and (ask := self._pick_card(child.run_id, team.name, cand, state, full)) is not None
+            and (ask := self._pick_card(child.run_id, team.name, cand, state)) is not None
         ):
             pass  # (In a branch too, before the step after it opens; None: on, none picked.)
         elif not recipe_run.complete(state):
@@ -6916,8 +6919,8 @@ class AgentRunner(
         (`_elsewhere`), asked on its failure's card; `cant`: why it could not run on its provider
         (`_cant_run`), which that card says. `full` (Full auto): a card of one option, KOLONİ's word
         - a failed step's plain card Try again once, then Skip (a failed check is never skipped: no
-        card, the row left unchecked for the user); a candidates' pick card with a score the best
-        (`_failure_card`, `_pick_card`)."""
+        card, the row left unchecked for the user) - `_failure_card`; a candidates' pick is KOLONİ's
+        word at every level (`_pick_card`)."""
         out: list = ["", None]
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
@@ -7162,12 +7165,13 @@ class AgentRunner(
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
             ids: list[str] = []
             if candidates_pick.no_card(self, child.run_id, full, ask[1]):
-                # (KOLONİ's one word on a failed step or a scored pick, `_on_row` - no card.)
+                # (KOLONİ's one word on a pick, its line told; on a failed step at Full auto.)
                 word = ask[1][0]
-                went += FULL_AUTO_STEP.format(card=ask[0], word=word) if full else ""
+                said = f"\n\n{ask[0]}" if child.run_id in self._pick_names else ""
+                went += said or (FULL_AUTO_STEP.format(card=ask[0], word=word) if full else "")
             else:
                 # (Of a row's cards the Orchestrator may answer Ask me for the user while they
-                # are away; at Full auto "Who checks?" and a pick's card too.)
+                # are away; at Full auto "Who checks?" too.)
                 word = await self._ask_row(
                     ctx,
                     child,
@@ -7178,8 +7182,6 @@ class AgentRunner(
                     if ask[1] == ASK_ME
                     else "checker"
                     if ask[1][1:] and ask[1][-2].endswith((ITSELF, THEMSELVES))
-                    else "card"
-                    if child.run_id in self._pick_names
                     else None,
                 )
             changed = ""
@@ -7209,7 +7211,7 @@ class AgentRunner(
                 said, ask = self._on_row(child, again, offer, cant, full)
                 continue
 
-            went += await self._pick_taken(ctx, child, word, ask[1], ids)
+            went += await self._pick_taken(ctx, child, word, ask[1])
 
             def heard(
                 state: dict,
@@ -7234,6 +7236,7 @@ class AgentRunner(
             if one.run_id == ctx.run_id and one.agent_id in self._leads_gone
         ]:
             self._lead_ended(gone, self._leads_gone[gone.agent_id])
+            self._row_end_note(gone)
         return went + said
 
     def _users_card(
@@ -7376,20 +7379,15 @@ class AgentRunner(
         except OSError:
             return False
 
-    def _end_runs(self, ctx: Ctx, status: str) -> None:
-        """The turn is over: a row of it still at work is stopped, saying where (a recipe's row is
-        interrupted as KOLONİ closes); what its agents did stays on its lead's branch card."""
+    def _end_runs(self, ctx: Ctx, status: str, lead_id: str | None = None) -> None:
+        """The turn is over - or `lead_id`, a lead that outlived it (`_lives`): a row of it still at
+        work is stopped, saying where (a recipe's row is interrupted as KOLONİ closes); what its
+        agents did stays on its lead's branch card. A row whose lead outlives the answer is not."""
 
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            return (
-                {
-                    **state,
-                    "status": recipe_run.STOPPED,
-                    "why": "Stopped" if status == ("cancelled") else "the turn ended",
-                }
-                if state and state["status"] == recipe_run.RUNNING
-                else None
-            )
+            why = "Stopped" if status == ("cancelled") else "the turn ended"
+            on = state and state["status"] == recipe_run.RUNNING and self._ends_with(state, lead_id)
+            return {**state, "status": recipe_run.STOPPED, "why": why} if state and on else None
 
         if ctx.depth:
             return
@@ -7417,6 +7415,8 @@ class AgentRunner(
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             lost = "" if self._closing else cut(state)
+            if not self._ends_with(state, lead_id):
+                return False
             if state["status"] != recipe_run.RUNNING:
                 # (Stopped already - its lead ended with its group open: who the end cut, too.)
                 if (
@@ -7453,7 +7453,7 @@ class AgentRunner(
             for one in [
                 a
                 for a in self._candidates
-                if a in self._copies and (known := self._ctxs.get(a)) and known.run_id == ctx.run_id
+                if a in self._copies and self._left_at_end(a, ctx.run_id, lead_id)
             ]:
                 self._set_aside(one, CANDIDATE_KEPT)
 

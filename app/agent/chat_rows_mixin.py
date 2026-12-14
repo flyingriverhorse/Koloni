@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.agent import candidates_pick, candidates_review, chat_candidates
+from app.agent import candidates_pick, chat_candidates
 from app.agent.ctx import Ctx
 from app.agent.merge import _cli, keep_turn
 from app.agent.words import SAME_MESSAGE
@@ -42,6 +42,7 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import quoted
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -77,6 +78,13 @@ ROW_LEFT = (
 STEP_TO_LEAD = (
     "{role} is not yours to open: the {team} team's {recipe} recipe is run by its lead - open "
     "{lead} with spawn_agent, with the user's message and your brief, and it opens the steps' roles"
+)
+# A row holds one run of its recipe: while a lead that outlived an earlier answer still runs it,
+# a later answer is told so in place of `LEAD_RUNS_RECIPE`, and its opening of that lead is refused
+# (`_held_elsewhere`) - once that run's agents have ended, the row is free again.
+LEAD_AT_WORK = (
+    "{lead} still runs the {recipe} recipe for an earlier message: send it the new work with "
+    "message_agent, or stop it first (stop_agent)"
 )
 # A row whose team has no lead (none is made but with the team) is run by nobody (`_start_runs`).
 NO_LEAD = (
@@ -121,6 +129,33 @@ class ChatRowsMixin:
                     said += "\n\n" + ASK_FIRST_END
                 return said
         return ""
+
+    def _row_end_note(self: "AgentRunner", gone: Ctx) -> None:
+        """A lead that ended with its step's agents at work (`_lead_ended`), its row now at its end
+        as the last of them came back: what `_row_end_told` says - its report said nothing of it -
+        goes to the Orchestrator as KOLONİ's note, read at its next step or by the answer it
+        wakes."""
+        if gone.agent_id in self._leads_gone or not (said := self._row_end_told(gone)):
+            return
+        if (orchestrator := self._lead_for(gone)) is not None:
+            self._send(gone, orchestrator, said.strip(), delivered=False, koloni=True)
+
+    def _held_elsewhere(
+        self: "AgentRunner", session, row: ConversationTeam, team: Team, run_id: str, role=None
+    ) -> str:
+        """Why a row is not this turn's to take (`LEAD_AT_WORK`): its run is an earlier turn's
+        whose agents still work (its lead outlives that answer). "" where it is free. Opening
+        that row's lead (`role`) is refused with it, as `_start_runs` asks."""
+        held = row.state or {}
+        if held.get("run_id") in (None, run_id) or self._ends_with({"agents": (), **held}, None):
+            return ""
+        lead = session.get(Role, team.lead_role_id or "")
+        why = LEAD_AT_WORK.format(
+            lead=lead.name if lead else f"{team.name}'s lead", recipe=held.get("recipe") or "its"
+        )
+        if role is not None and role.id == team.lead_role_id:
+            raise ToolError(why)
+        return why
 
     def _recipe_of(
         self: "AgentRunner", session, row: ConversationTeam, team: Team
@@ -300,7 +335,13 @@ class ChatRowsMixin:
             narrowed = True
             allowed |= recipe_run.allowed(state)
             said.append(self._where(team.name, state, _cli(ctx)))
-        if len(rows) == 1 and leads:  # (one team: a lead runs only a recipe's row)
+        busy = [  # (a lead at work for an earlier answer: not one to open again, `_start_runs`)
+            why
+            for row, team, lead in rows
+            if lead and leads and (why := self._held_elsewhere(session, row, team, ctx.run_id))
+        ]
+        said += busy
+        if len(rows) == 1 and leads and not busy:  # (one team: a lead runs only a recipe's row)
             found = self._recipe_of(session, rows[0][0], rows[0][1])
             said.append(
                 LEAD_RUNS_RECIPE.format(
@@ -386,7 +427,7 @@ class ChatRowsMixin:
                     if isinstance(s.who, WhoRole | WhoCandidates) and (s.who.most or 1) > 1
                 }
                 or None,
-                # (The work kept is what goes in; before a pick, the best measured.)
+                # (The work kept is what goes in; before a pick, the best measured with no flag.)
                 "best": (
                     best := state.get("kept_best", {})
                     .get(part, {})
@@ -396,7 +437,10 @@ class ChatRowsMixin:
                             (
                                 one["score"]
                                 for one in state.get("scores", {}).values()
-                                if one["part"] == part and one["score"] is not None
+                                if one["part"] == part
+                                and one["score"] is not None
+                                # (a flagged one's number is its own code's: no best)
+                                and not (one.get("evidence") or {}).get("flags")
                             ),
                             default=None,
                         ),
@@ -423,7 +467,6 @@ class ChatRowsMixin:
             for part in recipe_run.strip(graph)
         ]
         state["judge_rounds"] = candidates_pick.on_canvas(state)
-        state["look_rounds"] = candidates_review.on_canvas(state)
         # (A new value: a JSON column sees no change made in place.)
         row.state = json.loads(json.dumps(state))
         keep_turn(row)

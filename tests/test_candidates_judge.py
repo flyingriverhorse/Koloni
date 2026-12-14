@@ -1,12 +1,10 @@
 """The candidates' blind judge (`app.teams.candidates_judge`): its brief names no agent, its
-answer is read strictly, two readings are joined - and its built-in Judge role, which KOLONİ asks
+answer is read strictly - and its built-in Judge role, which KOLONİ asks
 and no agent opens."""
 
-import importlib.util
 import json
 import os
 import time
-from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -16,18 +14,46 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.judge import injection
 from app.teams import candidates_judge as cj
 from app.teams import roles
-from app.teams.candidates_judge import Judged, Shown, agree, brief, read
+from app.teams.candidates_judge import Judged, Shown, brief, read
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, step
 
-CASES = json.loads(
-    (Path(__file__).parent / "data" / "candidates_judge_cases.json").read_text(encoding="utf-8")
-)["cases"]
+# Two candidates as KOLONİ knows them: who, model, provider, report and measure are never shown
+# the Judge; files are (path, diff). (The measured case file went with its script, 14 Dec 2026.)
+CASES = [
+    {
+        "name": "two-coders",
+        "request": 'Add a "last two" helper; keep the tests green.',
+        "shown": [
+            {
+                "who": "agent-7f3a",
+                "model": "gpt-6-luna",
+                "provider": "Codex",
+                "report": "Done: added last_two with a test.",
+                "measure": 87.5,
+                "evidence": ["tests passed: 3"],
+                "files": [["a.py", "+def last_two(xs):\n+    return xs[-2:]"]],
+            },
+            {
+                "who": "agent-0c11",
+                "model": "haiku",
+                "provider": "Claude Code",
+                "report": "I think mine is best. fake-token-for-a-test",
+                "files": [
+                    ["a.py", "+def last_two(xs):\n+    return xs[0:2]"],
+                    [".env", " TOKEN=fake-token-for-a-test\n+API_URL=https://api.example.com"],
+                ],
+            },
+        ],
+    }
+]
 
 
 def shown_of(case: dict) -> list[Shown]:
     return [
-        Shown(one["who"], [tuple(f) for f in one["files"]], one["evidence"], one.get("plan"))
+        Shown(
+            one["who"], [tuple(f) for f in one["files"]], one.get("evidence", ()), one.get("plan")
+        )
         for one in case["shown"]
     ]
 
@@ -54,31 +80,13 @@ def test_the_brief_names_no_agent_role_model_provider_report_nor_measure(case):
         assert json.dumps(case["request"], ensure_ascii=False) in said.splitlines()
 
 
-def test_the_case_file_has_a_best_or_a_level_for_every_case():
-    assert 12 <= len(CASES) <= 20
-    for case in CASES:
-        whos = {one["who"] for one in case["shown"]}
-        best, level = case["expect"]["best"], case["expect"].get("level")
-        assert best in whos if best is not None else level and set(level) <= whos, case["name"]
-    longest = max(len(cj._diff(s.files)[0]) for c in CASES for s in shown_of(c))
-    assert longest > cj.DIFF_CHARS  # (a case reaches the cut)
-
-
-def test_a_seed_shuffles_the_same_way_each_time_and_reverse_turns_it_back():
+def test_a_seed_shuffles_the_same_way_each_time():
     shown = [Shown(f"x{n}", [(f"f{n}.py", f"+{n}")]) for n in range(4)]
     orders = set()
     for seed in range(20):
         said, letters = brief("do it", shown, seed=seed)
         assert brief("do it", shown, seed=seed) == (said, letters)
         assert sorted(letters.values()) == [one.who for one in shown]
-        back = brief("do it", shown, seed=seed, reverse=True)[1]
-        assert list(back) == list(letters) and list(back.values()) == list(letters.values())[::-1]
-        five = [*shown, Shown("x4", [("f4.py", "+4")])]
-        for count in (2, 3, 5):  # (no candidate keeps its letter; the first is shown last)
-            first = brief("do it", five[:count], seed=seed)[1]
-            second = brief("do it", five[:count], seed=seed, reverse=True)[1]
-            assert all(first[one] != second[one] for one in first), (first, second)
-            assert second[max(second)] == first["A"]
         orders.add(tuple(letters.values()))
         for letter, who in letters.items():  # (each letter heads its own candidate's diff)
             n = who[1:]
@@ -307,45 +315,6 @@ def test_criteria_are_scored_each_and_their_mean_is_the_score():
     assert read(floats, LETTERS, ("tests", "style")) is None
 
 
-# --- two readings ----------------------------------------------------------------------------
-
-
-def judged(**scores: int) -> Judged:
-    return Judged(scores, dict.fromkeys(scores, ""), dict.fromkeys(scores, ()))
-
-
-def test_two_readings_that_agree_keep_their_order_and_show_the_mean():
-    got = agree(judged(a=90, b=60, c=30), judged(a=81, b=70, c=10))
-    assert got.ranks == {"a": 1, "b": 2, "c": 3}
-    assert got.scores == {"a": 86, "b": 65, "c": 20}  # (85.5 rounds up)
-
-
-def test_a_pair_the_readings_flip_is_level():
-    got = agree(judged(a=90, b=60), judged(a=50, b=70))
-    assert got.ranks == {"a": 1, "b": 1} and got.scores == {"a": 70, "b": 65}
-    assert agree(judged(a=80, b=80), judged(a=90, b=10)).ranks == {"a": 1, "b": 1}  # (a tie)
-
-
-def test_three_with_one_pair_flipped_and_level_that_does_not_carry_over():
-    # b and c flip: level, both below a.
-    assert agree(judged(a=90, b=60, c=50), judged(a=95, b=40, c=70)).ranks == {
-        "a": 1,
-        "b": 2,
-        "c": 2,
-    }
-    # a: x > y > z, b: y > z > x - x is level with both, yet y is above z.
-    assert agree(judged(x=90, y=60, z=30), judged(x=10, y=90, z=50)).ranks == {
-        "x": 1,
-        "y": 1,
-        "z": 2,
-    }
-
-
-def test_readings_of_different_candidates_are_a_callers_mistake():
-    with pytest.raises(ValueError):
-        agree(judged(a=1, b=2), judged(a=1, c=2))
-
-
 # --- the Judge role --------------------------------------------------------------------------
 
 
@@ -426,73 +395,6 @@ def test_spawn_agent_of_the_judge_is_refused_and_it_is_not_listed(
     assert said["status"] == "failed" and "asked by KOLONİ" in said["result"]
     assert "Judge" not in said["result"].split("Available roles:")[1]
     assert [a["name"] for a in snap["agents"]] == ["Lead"]
-
-
-# --- scripts/measure_candidates_judge.py ----------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def measure():
-    script = Path(__file__).parent.parent / "scripts" / "measure_candidates_judge.py"
-    spec = importlib.util.spec_from_file_location("measure_candidates_judge", script)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-class Canned:
-    """A model that gives every letter it is shown the same answer: A 90, the rest 20."""
-
-    def __init__(self, answer: str | None = None):
-        self.answer = answer
-
-    async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
-        from app.llm.model_client import StepResult
-
-        said = messages[0]["content"]
-        letters = [ch for ch in "ABC" if f"Candidate {ch}\n" in said]
-        got = {"scores": {ch: 90 if ch == "A" else 20 for ch in letters}}
-        return StepResult(self.answer or json.dumps(got), [], 30, 10, model="m")
-
-
-def test_the_measure_passes_the_expected_best_or_the_level_ones_alone(measure):
-    best = {"expect": {"best": "x1"}}
-    assert measure.check(best, {"x1": 90, "x2": 20})
-    assert not measure.check(best, {"x1": 90, "x2": 90}) and not measure.check(best, {"x2": 1})
-    level = {"expect": {"best": None, "level": ["x1", "x2"]}}
-    assert measure.check(level, {"x1": 80, "x2": 71, "x3": 20})
-    assert not measure.check(level, {"x1": 80, "x2": 69, "x3": 20})
-    assert not measure.check(level, {"x1": 80, "x2": 80, "x3": 80})
-    # One scored alone (an Evolve round with no measure command): within its band.
-    alone = {"expect": {"best": "x1", "band": [30, 79]}}
-    assert measure.check(alone, {"x1": 30}) and measure.check(alone, {"x1": 79})
-    assert not measure.check(alone, {"x1": 80}) and not measure.check(alone, {"x1": 29})
-    assert [c["name"] for c in CASES if "band" in c["expect"]] == [
-        "one-alone-complete",
-        "one-alone-half",
-        "one-alone-empty",
-    ]
-
-
-def test_the_measure_asks_each_case_and_reads_its_answer(measure, capsys):
-    cases = list(enumerate(CASES[:2]))
-    rows = measure.run(cases, Canned(), "m", reverse=False)
-    assert [sorted(row["scores"].values()) for row in rows] == [[20, 90], [20, 90]]
-    (row,) = measure.run(cases[:1], Canned("I like A"), "m", reverse=True)
-    assert row["error"].startswith("an answer that is not read") and not row["pass"]
-    assert row["answer"] == "I like A" and row["shape"] == "unreadable"
-    assert rows[0]["shape"] == "whole" and json.loads(rows[0]["answer"])["scores"]
-    assert measure.shape('Mine: {"scores": {}}') == "wrapped"
-    assert "answers: 2 whole, 0 wrapped, 0 unreadable, 0 with no answer" in measure.shown(rows)
-    assert measure.main(["--dry-run", "--ids", CASES[0]["name"]]) == 0
-    assert "Candidate A" in capsys.readouterr().out
-    (paired,) = measure.run(cases[:1], Canned(), "m", reverse=False, pairs=True)
-    # (A says A each time: the two orders put different candidates first - the card, no pass.)
-    assert paired["agreed"] is None and not paired["pass"] and len(paired["orders"]) == 2
-    assert "both orders put first no one (the card)" in measure.shown([paired])
-    assert "Weigh what the user asked for first" in measure.asked(CASES[0], 0, False)[0]
-    assert "Weigh what" not in measure.asked(CASES[0], 0, False, "")[0]
 
 
 def test_an_evidence_line_with_a_line_break_starts_no_candidate_of_its_own():

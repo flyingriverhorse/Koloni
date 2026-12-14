@@ -1184,7 +1184,7 @@ class SpawnMixin:
 
     def _not_opened(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict, why: str) -> None:
         """A step's candidate refused before it opened (its model cannot run in a
-        recipe's copy, say) is kept on its row, said on the step's pick card and in its round's
+        recipe's copy, say) is kept on its row, said with the step's pick and in its round's
         note (`_pick_card`) - not one candidate fewer, unsaid."""
         wanted = " ".join(str(args.get("role") or "").split()).casefold()
         if not wanted or not self._gives_slots(ctx):
