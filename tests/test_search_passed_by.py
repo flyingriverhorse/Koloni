@@ -217,6 +217,13 @@ ASKED_AT_FULL_AUTO = [
     "echo steer | tee -a where { $_ -notin 'x', '.github/workflows/ci.yml' }",
     "gc .koloni/rules.md | where { $_ -notin 'x', 'y' }",
     "ls | where { $_ -notin 'x', '.git/hooks/pre-commit' } > .git/hooks/pre-commit",
+    # (a line break in the shape: PowerShell's list goes on, sh's command ends - it runs the name)
+    "ls | where { $_.Name -notin 'x',\n'.git/hooks/pre-commit' }",
+    "ls | where { $_.Name -notmatch\n'.git/hooks/pre-commit' }",
+    "ls | where { $_.Name -notin\n'.koloni/rules.md' }",
+    "ls | where { $_.Name -notin 'x'\n,'.koloni/rules.md' }",
+    "ls | where { $_.Name -notin 'x',\r\n'.koloni/rules.md' }",
+    "ls | where {\n$_.Name -notin 'x', '.koloni/rules.md' }",
 ]
 
 

@@ -89,13 +89,14 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
 # G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike; G46: -notin,
 # -notcontains, a comma list of such names): the command of a stage after a pipe, not sh's `>|`
 # (k-canli-2a review: `cat -- where { … }` reads it), each pattern one quoted run of no space nor
-# `;&<>$"^%` and backtick - no path, no command. shortcut: `-and`, a `#` comment, `-Exclude`,
-# `tree -I`, `ls --ignore`, an `if (… -notin …)` in a loop's body stay cards; cmd.exe is not read
-# (as `hidden`); widen if one is met live.
+# `;&<>$"^%` and backtick - no path, no command - on one line: past a line break (PowerShell's
+# list or operator goes on, sh's command ends) sh runs the next word. shortcut: `-and`, a `#`
+# comment, `-Exclude`, `tree -I`, `ls --ignore`, an `if (… -notin …)` in a loop's body stay cards;
+# cmd.exe is not read (as `hidden`); widen if one is met live.
 _LITERAL = r"'[^'\s;&<>`$\"^%]*'"
 _FILTER = re.compile(
-    r"(?i)((?<!>)\|\s*(?:where(?:-object)?|\?)\s*\{\s*\$(?:_|psitem)(?:\.\w+)*\s+"
-    rf"-[ic]?not(?:match|like|in|contains)\s+)({_LITERAL}(?:\s*,\s*{_LITERAL})*)"
+    r"(?i)((?<!>)\|[ \t]*(?:where(?:-object)?|\?)[ \t]*\{[ \t]*\$(?:_|psitem)(?:\.\w+)*[ \t]+"
+    rf"-[ic]?not(?:match|like|in|contains)[ \t]+)({_LITERAL}(?:[ \t]*,[ \t]*{_LITERAL})*)"
 )
 
 
