@@ -2909,7 +2909,7 @@ class AgentRunner(
         the project where nobody is asked, and before the user is asked where they are, so that
         the agent is not shown at work while it waits for them.
 
-        No copy of its own, or the copy of an agent above it that is not done yet: nothing is
+        No copy, or one another agent of its line works in still (`_line_at_work`): nothing is
         taken here. A candidate's finished copy stays for its step's pick. An agent let in beside
         a recipe's step keeps its copy for the user's word. A plain copy whose agent did not
         finish (a candidate's too) is kept for the user's Take in unless it changed nothing
@@ -2922,12 +2922,8 @@ class AgentRunner(
         side the user kept (`_merge_over`)."""
         owner = self._ctxs.get(self._copy_owner(ctx) or "")
         copy = self._copies.get(owner.agent_id) if owner is not None else None
-        if owner is not None and copy is not None and owner.agent_id != ctx.agent_id:
-            # In the copy of the agent above it: taken in with that one's changes - now
-            # only if that one is done already (this was a later turn of the agent's).
-            with self._factory() as session:
-                if session.get_one(Agent, owner.agent_id).status not in AGENT_TERMINAL:
-                    copy = None
+        if owner is not None and copy is not None and self._line_at_work(owner, ctx):
+            copy = None
         if owner is None or copy is None:
             ended()  # it worked in the project - or nowhere: `_no_place_told`
             return self._no_place_told(ctx, owner)

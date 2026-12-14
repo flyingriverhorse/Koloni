@@ -257,6 +257,24 @@ class TakeInMixin:
         why = self._no_place.get(owner.agent_id) or NO_PLACE_WHY.get(state, state)
         return NO_PLACE_TOLD.format(name=ctx.name, why=why)
 
+    def _line_at_work(self: "AgentRunner", owner: Ctx, ctx: Ctx) -> bool:
+        """`_take_in`'s look: whether an agent of `owner`'s line other than `ctx` still works in
+        its copy - it is taken in at the last one's end (a lead KOLONİ stopped while its Coder
+        works: the Coder's end takes the lead's worktree in). The owner over first, the turn's end
+        keeps the copy for the user till then (`_keep_given_back`: a Stop lost it all before)."""
+        with self._factory() as session:
+            busy = any(
+                session.get_one(Agent, a).status not in AGENT_TERMINAL
+                for a in self._line_of(owner.agent_id)
+                if a != ctx.agent_id
+            )
+        if busy and owner.agent_id == ctx.agent_id:
+            self._given_back.add(owner.agent_id)
+        elif not busy and owner.agent_id != ctx.agent_id:
+            # (its way in now: a Stop on it is `_into_project`'s, a secret's branch dropped)
+            self._given_back.discard(owner.agent_id)
+        return busy
+
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
         work in (`_takes_in`), not a candidate's, its copy of the project itself - of an agent
