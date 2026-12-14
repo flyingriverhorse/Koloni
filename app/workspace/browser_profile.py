@@ -13,8 +13,10 @@ PROFILE_FILES = ("local state", "cookies", "login data", "preferences", "web dat
 
 def browser_own(parts: list[str]) -> bool:
     """Whether a path's parts (`_name`d) lead into KOLONİ's browser profile - in a worktree's own
-    scratch too: anything of `.koloni/tmp/browser/` but its screenshots (`toolbox.browser`'s)."""
+    scratch too: anything of `.koloni/tmp/browser/` but its screenshots (`toolbox.browser`'s)
+    and the diagram tool's folder (`browser/diagram`: a drawing's page, from the project alone)."""
     return any(
-        parts[at : at + 3] == [".koloni", "tmp", "browser"] and parts[at + 3] != "shots"
+        parts[at : at + 3] == [".koloni", "tmp", "browser"]
+        and parts[at + 3] not in ("shots", "diagram")
         for at in range(len(parts) - 3)
     )
