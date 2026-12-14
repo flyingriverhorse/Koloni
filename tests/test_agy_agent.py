@@ -832,15 +832,11 @@ def start(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (B-310: a Lead on agy that delegates is refused its own writes, as on Codex: "itself" here)
+    json = {"permission_mode": mode, "lead_work": lead_work}
+    json["provider_id"] = provider and provider["id"]
     client.patch(
-        f"/api/conversations/{cid}",
-        json={
-            "permission_mode": mode,
-            "provider_id": provider["id"] if provider else None,
-            "lead_work": lead_work,
-        },
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )  # a level is raised from the app's own page
+        f"/api/conversations/{cid}", json=json, headers={"Origin": "http://localhost:8790"}
+    )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()["run"]
     return cid, run["id"]
 

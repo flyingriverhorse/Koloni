@@ -1232,12 +1232,8 @@ def test_where_only_commands_are_asked_about_the_check_runs_by_itself_before_any
 
 
 def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, project_dir):
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("a.txt", "A")), text("A done")],
-        permission_mode="auto_edit",
-    )
+    coder = [step(write("AGENTS.md", "A")), text("A done")]  # (a file that steers agents: its card)
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, permission_mode="auto_edit")
     merge = card(client, cid)
     assert merge["check"] is None
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
