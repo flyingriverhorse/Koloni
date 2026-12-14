@@ -198,7 +198,7 @@ finished, nothing clashes and the tests it wrote passed. See
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
   side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
   before you choose: **Take in** runs it on what you chose first - but not on a kept card (0.1.14: every
-  card of an answer to your message), which says "The test is not run on a kept copy: its dependency folders
+  card in a chat you write to from the page), which says "The test is not run on a kept copy: its dependency folders
   are no longer linked."
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
@@ -437,7 +437,7 @@ branch:
 - If a file on a finished branch holds it, the card does not merge it or open a pull request, at any
   level, even on your click. Take the secret off the branch, or press **Discard**, which deletes the
   branch.
-- If the agent stopped first, or it was a To-do task's work, a branch that holds it is deleted whole and
+- A branch that would be left unmerged with it on (its agent stopped first, say) is deleted whole and
   the Orchestrator is told (on a **Stop**, the chat says so too). For a branch opened again, the work it
   held earlier goes with it.
 - **Keep this branch after merging** is refused when one of its agents' commits holds a secret

@@ -154,8 +154,8 @@ Click a role to open its panel. It has four tabs:
 
   **Run inside the CLI**: only when the agent that opens it runs in Claude Code or GitHub Copilot CLI run
   **Native** ([experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol
-  (1.0.114 on), where its provider is in the team guide. Cheaper, and counts toward
-  no limit of the answer's or the role's; it is not its own agent on the canvas, and stops with the agent that opened it.
+  (1.0.114 on), where its provider is in the team guide. Cheaper, and counts neither as
+  one of the answer's sub-agents nor toward a role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
   Not for the Orchestrator or a team's lead. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside
   it. It has its role's own tools only, each asked about as its agent's are (a card where your level

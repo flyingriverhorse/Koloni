@@ -282,8 +282,8 @@ secret to its commands?** card. You type the value in a hidden field.
   remembers every file it refused before: that value is gone from memory, so the file stays refused.
 - It never leaves on an agent's branch. If a file on the branch holds it, the branch is not merged and
   no pull request is opened, at any level, even on your click: take it off the branch, or **Discard**,
-  which deletes the branch. If the agent stopped first, or it was a To-do task's work, the branch is
-  deleted whole, and the Orchestrator is told; a branch opened again takes the work it held earlier
+  which deletes the branch. A branch that would be left unmerged with it on (its agent stopped first,
+  say) is deleted whole, and the Orchestrator is told; a branch opened again takes the work it held earlier
   with it. **Keep this branch after merging** is refused when one of its agents' commits holds a
   secret KOLONİ knows (one given in this work or any other it checks) or cannot be read to tell, and when what
   the branch was made from is not known. The card says which. See

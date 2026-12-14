@@ -1037,14 +1037,14 @@ keeps the card:
 
 - the branch is `main`, `master` or origin's default branch - as origin itself names it (its `HEAD`,
   asked as the push would ask it; an origin that names none is a card), and as this repository's
-  `origin/HEAD` names it now and did when the work on your message began -, or HEAD is on no branch;
+  `origin/HEAD` names it now and did when the answer began -, or HEAD is on no branch;
 - git's settings send it elsewhere or send more: no `remote.origin.url` in them (git would read origin
   from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch, its
   remote (or `remote.pushDefault`) is not `origin`, `push.default` is `matching` or `nothing`, origin has
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
-- origin's address or git's settings in any scope are not what they were when that work began - a
-  `core.hooksPath` an agent set. Work that began below Full auto has no such record: its pushes are
+- origin's address or git's settings in any scope are not what they were when the answer began - a
+  `core.hooksPath` an agent set. An answer that began below Full auto has no such record: its pushes are
   cards. An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - is itself asked
   at every level, Full auto too, so an origin changed in one answer is not the next answer's unseen;
@@ -1147,9 +1147,8 @@ What counts as your word for a push:
 - **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
   "PR aç" (a pull request needs the push). Not one that says not to push or not yet ("Do not push it.",
   "Henüz push etme."), nor one a later message of yours takes back ("Wait, don't push.").
-- **Of this message, and of the work in hand**: a "Push it." you typed in this message, or sent now into
-  its answer, covers a push of the commit its work began on, or of work made after it - also in an
-  answer its agents' reports wake; a branch switched to meanwhile that holds
+- **Of this message, and of the work in hand**: a "Push it." you typed in this message covers a push of the
+  commit its work began on, or of work made after it - also in an answer its agents' reports wake; a branch switched to meanwhile that holds
   other work needs its name ("Push feature/login too."). A "Push it." of an earlier message was said of other work: no word for this push.
 - **One sentence, one push**: a second push in the work on the same message needs a word of its own (or a standing one
   that names the branch).

@@ -410,7 +410,7 @@ messages.
       and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as
       the push would - a network request each time, and origin's own time limit. A
       push that changes git's settings (`git push -u`, a branch made to track one) makes the next push
-      of that work a card; so does work begun below Full auto, a push of more than 50 commits, an
+      of that answer a card; so does an answer begun below Full auto, a push of more than 50 commits, an
       origin that holds none of the branch, `main`, `master` or its default branch. A push on your
       word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).

@@ -49,7 +49,7 @@ Like every agent, it counts no steps. What stops it:
   many tokens**, KOLONİ's monthly budget;
 - **Stop**.
 
-An answer has no clock that ends it: you are there to press **Stop**, and the cards below ask you.
+An answer has no clock that ends it: **Stop** ends it, and the cards below ask you.
 Each agent it opens has a clock of its own, and one that works on after the answer has Settings'
 minutes and hours too (see [When an agent moves nothing](#when-an-agent-moves-nothing)).
 
@@ -258,8 +258,7 @@ stopped and nothing waits for you: the answer goes on as soon as the model speak
 role a model of its own, see [A role's model](../models/tiers.md#a-roles-model)) and send your message
 again.
 
-A sub-agent has no such line (one whose provider fails is moved to the next model of its tier), nor
-does a To-do task's work.
+A sub-agent has no such line (one whose provider fails is moved to the next model of its tier).
 
 ## A sub-agent that stops unfinished
 
