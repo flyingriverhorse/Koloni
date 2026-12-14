@@ -16,6 +16,7 @@ from app.checked import ledger
 from app.db.models import Command, ConversationTeam, Run, ToolCall
 from app.teams import candidates, evolve
 from app.teams.candidates import Change, Ran
+from tests.conftest import Gate
 from tests.test_candidates_chat import OWN
 from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
@@ -381,6 +382,15 @@ def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
             assert done.status_code == 200, done.text
 
 
+def held_open(steps):
+    """`steps` with the lead's step after the pick held until the test releases the gate: the turn -
+    and what its end clears of the runner's own (`_copies`, `_recipe_copy`) - stays while the test
+    looks. (With no pick card the turn ends right after the pick: CI on Linux ended it first.)"""
+    gate = Gate()
+    steps["Lead"][1] = gate.step(steps["Lead"][1])
+    return steps, gate
+
+
 def finish(client, cid, run_id, wait_run):
     """The turn to its end, each command card it still asks approved: the pick asks nothing (T4),
     but the work picked may run a test line on its way in, asked about as any."""
@@ -493,13 +503,15 @@ def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_o
 def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     make_client, wait_run, project_dir
 ):
-    client, _model = make_client(scripts(GOOD, BAD))
+    steps, gate = held_open(scripts(GOOD, BAD))
+    client, _model = make_client(steps)
     line = check_py(
         project_dir,
         "import a\nprint('1 passed' if a.last_two([1, 2, 3]) == [2, 3] else '1 failed')\n",
     )
     cid, run_id = started(client, project_dir, "auto_edit", test=line)
     pick, met = through_cards(client, cid)
+    gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     assert met == []
     # (check.py names no test: its failure is not checked against the start - never said new)
     assert (
@@ -509,9 +521,16 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     ), pick["question"]
     assert "Coder (Local)" in pick["question"] and "tests passed: 1;" in pick["question"]
     runner = client.app.state.runner
-    places = [project_dir, *(copy.root for copy in runner._copies.values())]
-    # (the project, and the loser's copy left on disk: the winner's went with its pick)
-    assert len(places) == 2 and not [one for one in places if (one / "out.txt").exists()]
+    try:  # (looked at while the turn is held; released whatever the looks find)
+        recipe = runner._copies[runner._recipe_copy[run_id]].root.resolve()
+        # (On disk: the lead's worktree, and the loser's copy left there - the winner's went with
+        # its pick. Neither, nor the project, holds what the candidates' test runs wrote.)
+        trees = sorted((one / "tree").resolve() for one in leftover_copies(client))
+        wrote = [one for one in [project_dir, *trees] if (one / "out.txt").exists()]
+    finally:
+        gate.release()
+    assert len(trees) == 2 and recipe in trees, (recipe, trees)
+    assert wrote == []
     snap = wait_run(client, cid, run_id, timeout=90)  # (T2: no Ready for you)
     # On the row and the turn's record, KOLONİ's own; never a file an agent could rewrite.
     assert evidence(client, cid)["Coder"]["tests"] == "passed"
@@ -876,15 +895,21 @@ def test_the_starts_copy_is_made_outside_the_recipes_and_leaves_nothing_in_it(
         f"    open({str(log)!r}, 'a', encoding='utf-8').write(os.getcwd() + '\\n')\n"
         "    assert last_two([]) == [0]\n"
     )
-    client, _model = make_client(scripts(GOOD, GOOD + "# same\n"))
+    steps, gate = held_open(scripts(GOOD, GOOD + "# same\n"))
+    client, _model = make_client(steps)
     cid, run_id = started(client, project_dir, "auto_edit", bad=known)
     pick, _met = through_cards(client, cid)
+    gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     runner = client.app.state.runner
-    recipe = runner._copies[runner._recipe_copy[run_id]].root
+    try:  # (looked at while the turn is held; released whatever the looks find)
+        recipe = runner._copies[runner._recipe_copy[run_id]].root.resolve()
+        koloni_in_it = (recipe / ".koloni").exists()
+    finally:
+        gate.release()
     folders = log.read_text(encoding="utf-8").split("\n")[:-1]
     assert len(folders) == 3, folders  # (each candidate's, and the start's once)
-    assert not [one for one in folders if Path(one).resolve().is_relative_to(recipe.resolve())]
-    assert not (recipe / ".koloni").exists()
+    assert not [one for one in folders if Path(one).resolve().is_relative_to(recipe)]
+    assert not koloni_in_it
     found = evidence(client, cid)
     assert {one["counts"]["at_start"] for one in found.values()} == {1}
     wait_run(client, cid, run_id, timeout=60)
