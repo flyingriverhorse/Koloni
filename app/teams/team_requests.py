@@ -592,7 +592,8 @@ def _lead_at_work(runner: "AgentRunner", session, ctx: "Ctx", lead: Role) -> "Ct
             Run.conversation_id == ctx.cid,
             Agent.depth == 1,
             Agent.role_name == lead.name,
-            Agent.status.in_(OPEN),
+            # (not one whose opening card waits: declined, it never reads the request)
+            Agent.status.in_([one for one in OPEN if one != "proposed"]),
         )
         .order_by(Agent.created_at.desc())
     ):
@@ -714,8 +715,11 @@ def _not_reached(
     what: str,
     why: str,
 ) -> tuple[str, str, None]:
-    """Turn a request that could not reach its team into a note for the Lead.
-    The asker is told it is not delivered. Returns ("failed", that text, None)."""
+    """Turn a request that could not reach its team into a note for the Lead - `top`, else the
+    Orchestrator whose answer ended while the asker works on (T3: `_lead_for`), whose next answer
+    the note wakes as a report does. The asker is told it is not delivered. Returns ("failed",
+    that text, None)."""
+    top = top or runner._lead_for(ctx)
     if top is not None:
         runner._send(
             ctx,
@@ -724,6 +728,8 @@ def _not_reached(
             delivered=False,
             by_koloni=True,  # (KOLONİ's frame round the asker's words: `Message.by_koloni`)
         )
+        if runner._lead_of(top.run_id) is None:  # (its answer over: as `_to_lead_later` wakes one)
+            runner._wake(ctx.cid, top.run_id)
     return "failed", NOT_DELIVERED.format(to=to, why=why), None
 
 

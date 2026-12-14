@@ -251,6 +251,22 @@ test('the chat card says who gave it to whom and who waits, then the answer', ()
   expect(requestsOf(asked())[0].contract).toBe(true)
 })
 
+test('a request handed to the lead already at work - no lead opened for it - reads so, never "refused" (G24)', () => {
+  const state = asked()
+  const handed = {
+    ...state,
+    toolCalls: state.toolCalls
+      .filter(t => t.parent_call_id !== '5')
+      .map(t =>
+        t.id === '5'
+          ? { ...t, status: 'succeeded' as const, result: 'sent to Backend / API lead, at work for Backend / API' }
+          : t,
+      ),
+  }
+  const [request] = requestsOf(handed)
+  expect([request.stands, standsLine(request)]).toEqual(['sent', "handed to Backend / API's lead at work"])
+})
+
 // K-shared-bagli (mockup Z3; cards, batch-26): a card for each team at its frame's top-right; everyone's beside the Lead.
 
 /** The two teams' turn, as they used the shared folder, the notebook and the memory. */

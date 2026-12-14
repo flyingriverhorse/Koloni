@@ -230,6 +230,60 @@ def test_a_request_to_a_team_whose_lead_is_at_work_goes_to_that_lead(
     assert agent(snap, "Backend / API lead")["report"] == "Declined: read only"
 
 
+def test_a_request_to_a_recipes_lead_at_work_past_the_answer_goes_to_that_lead(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # G24 as seen live (T3): both teams run recipes, their leads opened in the background, the
+    # Orchestrator's answer over; the Web app's Coder asks Backend / API, whose lead still works.
+    from app.agent import take_in_gates
+    from app.teams.team_requests import SENT_TO_LEAD
+    from tests.test_outlive_scenarios import until_true
+    from tests.test_recipe_branch import on_its_branch
+    from tests.test_recipe_run_scenarios import one_step
+
+    monkeypatch.setattr(take_in_gates, "ON", True)
+    gate = Gate()
+
+    async def once_at_work(_on_delta):
+        while not gate._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        return ask(wait=False)
+
+    def opens(role, id):
+        return call("spawn_agent", {"role": role, "task": "the page", "background": None}, id)
+
+    client, model = make_client(
+        {
+            "Lead": [step(opens(LEAD, "l1"), opens("Backend / API lead", "l2"))]
+            + [text("at work"), text("read"), text("read"), text("read")],
+            LEAD: [spawn("Coder", "build the page", "c1"), text("web done")],
+            "Backend / API lead": [gate.step(text("first part")), text("Declined: read only")],
+            "Coder": [once_at_work, step(call("write_file", {"path": "a.py", "content": "a\n"}))]
+            + [text("page built")],
+        }
+    )
+    teams = teams_of(client)
+    rows = [(teams[WEB], one_step(client, "Just build", "Coder"))]
+    rows.append((teams[API], one_step(client, "Just build API", "Coder")))
+    cid, run_id = on_its_branch(client, project_dir, *rows)
+    wait_run(client, cid, run_id, timeout=40)  # (the answer ends: the leads work on)
+    until_true(lambda: calls_of(now(client, cid), "request_work", "Coder"), 30)
+    (request,) = calls_of(now(client, cid), "request_work", "Coder")
+    until_true(lambda: calls_of(now(client, cid), "request_work", "Coder")[0]["result"], 30)
+    (request,) = calls_of(now(client, cid), "request_work", "Coder")
+    assert request["result"] == SENT_TO_LEAD.format(lead="Backend / API lead", team=API)
+    gate.release()
+    # (its next step reads it - a step more, where the one in flight was its last)
+    until_true(lambda: len(model.calls_of["Backend / API lead"]) >= 2, 40)
+    read = "\n".join(str(m["content"]) for m in model.calls_of["Backend / API lead"][1])
+    assert '"GET /api/items, 20 a page"' in read, read[-1500:]
+    assert not [a for a in now(client, cid)["agents"] if a["name"] == "Backend / API lead 2"]
+
+
+def now(client, cid):
+    return client.get(f"/api/conversations/{cid}").json()
+
+
 def test_a_request_opens_the_teams_lead_on_a_branch_of_its_own_where_none_is_at_work(
     make_client, wait_run, project_dir, monkeypatch
 ):
