@@ -17,6 +17,7 @@ from app.agent.take_in_texts import (
     MERGED_NOTHING,
     NOTHING_WAITS,
     ON_BRANCH,
+    STEER_WAITS,
     WAITS,
 )
 from tests.conftest import Gate, scaled
@@ -555,8 +556,8 @@ def test_red_work_on_a_branch_that_waits_for_the_user_stays_whatever_the_reason(
     model = model_of(client)
     assert result_of(model, "t") == NEEDS_WHY.format(tests="failed")
     answer = result_of(model, "t2")
-    if closed == "steering":
-        assert answer.startswith(WAITS.split("{why}")[0] + "AGENTS.md: "), answer
+    if closed == "steering":  # (no words of the user's quoted for it: a reason opens nothing)
+        assert answer == WAITS.format(why=STEER_WAITS.format(files="AGENTS.md")), answer
     else:
         why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
         assert answer == WAITS.format(why=why)
@@ -606,7 +607,9 @@ def test_a_steering_file_waits_for_take_in_but_merges_on_a_click(
     client, _cid, snap = finished(
         make_client, wait_run, project_dir, [take(id="t"), text("waits")], coder=coder
     )
-    assert result_of(model_of(client), "t").startswith(WAITS.split("{why}")[0] + "AGENTS.md: ")
+    # (no words of the user's quoted for it: it waits, and says what would open it)
+    told = WAITS.format(why=STEER_WAITS.format(files="AGENTS.md"))
+    assert result_of(model_of(client), "t") == told
     assert not (project_dir / "AGENTS.md").exists()
     (merge,) = snap["merges"]
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200

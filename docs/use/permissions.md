@@ -61,7 +61,7 @@ says it in a line of its own.
 | Reading a secret file (`.env`, keys, …) | Card | Card |
 | A command that names a secret file, or searches a folder that holds one | Card | Card |
 | Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) | Card | Card |
-| Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Card | Runs |
+| Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Card - an agent's that your message asked for goes in on the Orchestrator's `take_in` with your words ([which](#sub-agents)) | Runs |
 | Writing in the folder's `.koloni/` - or a command that names it - but in its scratch `tmp/`, and a look into `worktrees/` or `copies/` ([which](#the-folders-koloni)) | Card | Card |
 | A web search | Card, unless you allowed searching in this chat | Runs |
 | A web request that only fetches a page (a plain GET) | Card, unless you allowed that site | Runs |
@@ -511,8 +511,16 @@ get a card, at any level. You decide once, when their work comes back:
   the newest run_checks (see [A condition](#two-keys-for-a-push)): one from before the work came in
   says changes were recorded since and names the commit it ran on, not the one sent; only a later
   run_checks that passed on the commit the push sends meets your sentence.
+- An instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under `.github/` that your own
+  message asked for: the Orchestrator may take the work in, quoting your words, at both levels - as a
+  plain Claude Code session writes the `AGENTS.md` you asked for. Whether you asked for that file is its
+  reading; with no words of yours quoted, `take_in` takes nothing and the work waits for your click.
+  Such a file an agent wrote unasked waits for your click the same way, since your message did not
+  name it; so does one under `.github/hooks/`, which may run by itself, one named as a secret, and one
+  git reads the tree by (`.gitattributes`).
 - Always your card, whatever the Orchestrator reads or gives as a reason: a clash with your own
-  change, a secret, a file the card held back, a steering file or a lockfile, a pull request's
+  change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
+  `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, a pull request's
   project. (Its **Take in** of the sides you chose does not run the agent's own test on them:
   "The test is not run on a kept copy".)
 - While the work waits, each file the card offers stays held for it: an agent that
@@ -537,7 +545,9 @@ get a card, at any level. You decide once, when their work comes back:
   you approved and in the answer **Change and redo** starts - your click started them; the plan's words
   are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
 
-Files that steer agents are held for your card at every level. So, below Full auto, is a role an agent
+Files that steer agents are held for your card at every level - but an instruction file or a file
+under `.github/` your message asked for, which the Orchestrator may take in on your words (above). So,
+below Full auto, is a role an agent
 proposes (`create_role`): it waits on its **Create this role?** card, since a role is instructions later
 agents run under.
 

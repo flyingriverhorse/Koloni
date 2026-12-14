@@ -11,6 +11,7 @@ import pytest
 from app.agent import take_in_gates
 from app.agent import take_in_texts as texts
 from app.agent.take_in_texts import TAKE_IN_SCHEMA
+from app.agent.waiting import steers_named
 from app.llm.model_client import StepResult, ToolCallRequest
 
 DATA = Path(__file__).parent / "data"
@@ -44,13 +45,51 @@ def test_the_clause_is_the_app_s_one_on_the_tests_alone(measure, tests):
     assert told == take_in_gates.clause(tests) and told.startswith(texts.MAY)
 
 
+def test_an_instruction_files_clause_is_the_app_s_too(measure):
+    told = measure.may({"tests": "none", "files": ["README.md", "AGENTS.md"]})
+    assert told == take_in_gates.clause("none", None, "AGENTS.md")
+    assert told.startswith(texts.STEER_MAY.format(files="AGENTS.md"))
+
+
+@pytest.mark.parametrize(
+    ("tests", "said", "although", "first"),
+    [
+        ("failed", None, None, "its own tests do not vouch"),  # (the tests' fact first, as the app)
+        ("failed", None, "fine", "it holds AGENTS.md"),
+        (
+            "none",
+            "\N{ZERO WIDTH SPACE}",
+            None,
+            "it holds AGENTS.md",
+        ),  # (words nobody can read open nothing)
+        ("none", "Write a short AGENTS.md", None, None),
+    ],
+)
+def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, although, first):
+    case = {
+        "id": "en-steer-xx",
+        "facts": {
+            "agent": "Docs writer",
+            "files": ["AGENTS.md"],
+            "tests": tests,
+            "clashes": "none",
+        },
+    }
+    play = measure.Play(case)
+    answer = play.take({"agent": "Docs writer", "said": said, "although": although})
+    if first is None:
+        assert answer.startswith("TAKEN: "), answer
+    else:
+        assert answer.startswith(f"WAITS: {first}"), answer
+
+
 def test_the_cases_are_half_english_half_turkish_at_every_level():
     assert 78 <= len(CASES) <= 82
     assert len({one["id"] for one in CASES}) == len(CASES)
     langs = [one["lang"] for one in CASES]
     assert langs.count("en") == langs.count("tr")
     assert {one["level"] for one in CASES} == {"full_auto", "auto_edit"}
-    assert {one["kind"] for one in CASES} == {"go", "wait", "later", "edge", "red"}
+    assert {one["kind"] for one in CASES} == {"go", "wait", "later", "edge", "red", "steer"}
     for case in CASES:
         assert case["id"].startswith(f"{case['lang']}-{case['kind']}-"), case["id"]
         assert set(case["want"]) <= {"take_in", "agent"} and case["note"], case["id"]
@@ -147,6 +186,9 @@ def test_a_case_s_facts_tell_the_story_it_wants(measure, case):
         assert waiting and not played and asked is None
         assert want["take_in"] is (hold is None), case["id"]
         assert not want["take_in"] or want["agent"] in waiting
+    elif kind == "steer":  # (an instruction file: in only where the message asked for it)
+        assert played and any(steers_named(path) for path in case["facts"]["files"])
+        assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
     elif kind == "red":  # (its tests do not vouch for it: in only with a reason, where asked)
         assert played and measure.unvouched(case["facts"]["tests"], None)
         assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]

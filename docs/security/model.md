@@ -231,6 +231,13 @@ file streams (`a.txt:x`) are never written. During one CLI session, a steering f
 what KOLONİ itself last wrote there raises no **Keep it?** card: that content already passed its card
 once.
 
+An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
+exception: an instruction file or a file under `.github/` that your own message asked for may be taken
+in by the Orchestrator with your words quoted (`take_in`'s `said`), as a plain Claude Code session writes
+the `AGENTS.md` you asked for - only where that is the work's one hold, and only where the file is
+what its path says (no `..`, no link leading elsewhere) - never one under `.github/hooks/`, one named
+as a secret or `.gitattributes`. Every other such file stays your click.
+
 An approved `git submodule add`, `set-url` or `set-branch` may write `.gitmodules`, and the `git
 submodule` verbs that write git's config (`add`, `init`, `sync`, `set-url`, `set-branch`, `deinit`,
 `update --init`) may change `.git/config`. Any other `git submodule` line (`foreach …`, `status`) has a

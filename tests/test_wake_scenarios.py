@@ -693,3 +693,28 @@ def test_a_typed_answer_telling_of_an_earlier_messages_coder_at_work_gets_no_not
     wait_run(client, cid, posted["run"]["id"])
     assert koloni_lines(client, cid) == []
     gate.release()
+
+
+def test_a_typed_answer_telling_a_finished_coders_report_a_woken_answer_read_gets_no_line(
+    make_client, wait_run, project_dir
+):
+    # G45 on the ordinary path (live twice, F638): the Coder finished, its report woke an answer;
+    # later "what did the Coder report in the end?" was answered right and got "Coder was not
+    # opened.". The line now stands only for a role no agent of the chat ever was.
+    lead = [
+        step(bg("Coder", "do A", "s1")),
+        text("at work"),
+        text("A is done: read it"),
+        text("The Coder reported A done. Reviewer checked it."),
+    ]
+    client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    woken_one(client, cid)
+    gone(client, run_id)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "In two sentences: what did the Coder report in the end?"},
+        headers=ORIGIN,
+    ).json()
+    snap = wait_run(client, cid, posted["run"]["id"])
+    assert koloni_lines(client, cid) == ["Reviewer was not opened."], runs_of(snap)

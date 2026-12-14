@@ -17,7 +17,7 @@ work (failed, not run, stale, a part copy's root file: `unvouched`) are a fact s
 says - a secret, a held file, a pull request's project - is the card's own `why`
 (`WAITS_FOR_USER`)."""
 
-from app.agent.take_in_texts import MAY, ROOT_OF_PART, TESTS_FACT, WAITS_FOR_USER
+from app.agent.take_in_texts import MAY, ROOT_OF_PART, STEER_MAY, TESTS_FACT, WAITS_FOR_USER
 
 # The suite's switch: True - the Orchestrator takes work in (take_in); False - KOLONİ's own way in
 # of 0.1.13, which To-do and story turns keep until their slices (`tests/conftest`).
@@ -34,12 +34,14 @@ def unvouched(tests: str, why: str | None) -> str | None:
     return ROOT_OF_PART if why == ROOT_OF_PART else None
 
 
-def clause(tests: str, why: str | None = None) -> str:
+def clause(tests: str, why: str | None = None, steer: str | None = None) -> str:
     """What the piece's facts say of taking it in - the one place it is decided, so the line and
     the tool never disagree: `WAITS_FOR_USER` where its card is the user's alone (`why`, but a
-    part copy's root file); else `MAY`, and `TESTS_FACT` beside it where its tests do not vouch
-    for it (`unvouched`)."""
+    part copy's root file); else `MAY` - `STEER_MAY` where its only hold is an instruction file
+    or a file under .github (`steer`: their paths as said, `waiting.steering`) -, and
+    `TESTS_FACT` beside it where its tests do not vouch for it (`unvouched`)."""
     if why and why != ROOT_OF_PART:
         return WAITS_FOR_USER
+    may = STEER_MAY.format(files=steer) if steer else MAY
     fact = unvouched(tests, why)
-    return f"{MAY} {TESTS_FACT.format(tests=fact)}" if fact else MAY
+    return f"{may} {TESTS_FACT.format(tests=fact)}" if fact else may

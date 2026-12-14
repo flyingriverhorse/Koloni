@@ -19,7 +19,7 @@ from app import git
 from app.agent import asks_open
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
-from app.agent.words import AGENT_TERMINAL, UNFINISHED
+from app.agent.words import UNFINISHED
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -315,9 +315,8 @@ class RecordMixin:
 
     def _roles_not_opened(self: "AgentRunner", run_id: str, cid: str, ctx: Ctx) -> None:
         """An Orchestrator's answer that claims a role's work ("Reviewer confirmed the change",
-        "I asked Tester to run it") while no agent of that role was opened in its chain (the
-        user's turn and the answers its agents' reports woke, `chain_of`) - nor is one of the chat
-        still at work, nor did one's report or message come to this answer - gets one line of
+        "I asked Tester to run it") while no agent of that role was ever opened in the chat - in
+        this answer or any before it - gets one line of
         KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
         is not told of a check that was not made. Role names as whole words, whatever their case;
         not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
@@ -333,26 +332,20 @@ class RecordMixin:
         )
         i_had = r"\bI (?:asked|had|opened|let|got|told|sent|made)\b"
         modal = r"\b(?:could|would|can|will|may|might|should)\b"
-        from app.agent.chain import chain_of
-
         with self._factory() as session:
             message = self.last_answer(session, run_id, ctx.agent_id)
             if message is None:
                 return
-            # Its chain's agents; and an earlier message's that it may be telling of (G45, live:
-            # "The coder reported ..." got "Coder was not opened."): one of the chat still at
-            # work, or one whose report or message was handed to this answer.
-            of_chat = select(Run.id).where(Run.conversation_id == cid)
-            handed = select(Message.from_agent_id).where(Message.run_id == run_id)
+            # Every agent ever opened in the chat (G45, live: an answer telling an earlier
+            # message's agent's report - at work, finished, read by a woken answer - got "Coder
+            # was not opened."): a false line is worse than a missed one. Not one declined, nor
+            # one still waiting to be let start.
             opened = {
                 name.casefold()
                 for name in session.scalars(
                     select(Agent.role_name).where(
-                        or_(
-                            Agent.run_id.in_(chain_of(session, run_id)),
-                            and_(Agent.run_id.in_(of_chat), Agent.status.not_in(AGENT_TERMINAL)),
-                            Agent.id.in_(handed),
-                        ),
+                        Agent.run_id.in_(select(Run.id).where(Run.conversation_id == cid)),
+                        Agent.status.not_in(("rejected", "proposed")),
                         Agent.id != ctx.agent_id,
                     )
                 )
