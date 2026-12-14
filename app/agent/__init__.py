@@ -140,7 +140,6 @@ from app.agent.ctx import (
     _Hold,
     _NobodyToAsk,
     _Slow,
-    _through_all_stops,
     _through_stops,
     _Watch,
     announce_memory,
@@ -240,7 +239,7 @@ from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
 from app.agent.spawn_mixin import _said_from_here as _said_from_here
 from app.agent.story_branch_mixin import StoryBranchMixin
-from app.agent.stronger_mixin import NOT_TAKEN_KEPT, StrongerMixin, held_said
+from app.agent.stronger_mixin import StrongerMixin
 from app.agent.summary import COMPACT_FLAG as COMPACT_FLAG
 from app.agent.summary import STATE as STATE
 from app.agent.summary import THEIRS as THEIRS
@@ -1799,7 +1798,6 @@ class AgentRunner(
             ctx = self._ctxs[ctx.agent_id] = replace(ctx, part=part)
         if gone_out is not None:
             self.bus.emit(cid, None, "conversation.updated", gone_out)
-        self._resume_held(ctx)  # (Fix it - the kept work's copy is this turn's)
         return ctx, cid
 
     def _lead_tools(
@@ -1851,28 +1849,6 @@ class AgentRunner(
             with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
                 if said := self._teams_not_opened(ctx):
                     self._koloni_line(cid, run_id, said)
-        own = run_id in self._resumed  # (the Lead's own copy)
-        if own and run_id in self._held_back:  # (never merged, nor taken in)
-            self._set_aside(
-                ctx.agent_id,
-                NOT_TAKEN_KEPT.format(
-                    why=held_said(self._held_back[run_id], self._proofs.get(run_id))
-                ),
-            )
-        elif own and self._copies.get(ctx.agent_id) is not None:
-            # The turn's work, on its own branch, merges as an agent's does -
-            # on a card that waits for the user where it is not merged by itself.
-            try:
-                said = await self._take_in_checked(ctx, status)  # (as it was checked)
-            except asyncio.CancelledError:
-                # Stop while its card waits: the turn ends as Stopped, its copy gone and
-                # the branch kept where KOLONİ's commit is on it (`_into_project`). A Stop
-                # while its half work was being kept (`_take_in`): that waited for first.
-                await _through_all_stops(self._saving.pop(run_id, ()))
-                self._interrupt_open_calls(run_id, cid)
-                status, said = "interrupted" if self._closing else "cancelled", ""
-            if said and status != "completed":  # (where the branch is left: said)
-                error = f"{error or ''} {said}".strip()
         self._end_runs(ctx, status)  # (a recipe it left at work)
         return status, error
 
