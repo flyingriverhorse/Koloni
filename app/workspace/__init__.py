@@ -1176,10 +1176,10 @@ def is_secret(rel: str) -> bool:
     """Whether any part of a path is named like a secret (`.env`, a key file), read as Windows does.
     `.env.` and `.env::$DATA` are `.env`. A repo's `.git/config` counts too, whose remotes can
     hold `https://user:token@...`. A short name (`ENV~1`) is not seen: ask with the path resolved
-    too."""
+    too. (Not KOLONİ's browser profile: KOLONİ's own code reaches it by this rule - the profile
+    is the agents' to never read, `Workspace.koloni_s`, `secret_in_project`.)"""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
-    secret = parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
-    return secret or browser_own(parts)
+    return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
 
 
 # In the project a file is a secret by its own name and the folder it is in, not by any part

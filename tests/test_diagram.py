@@ -322,3 +322,27 @@ def test_the_viewer_is_as_downloaded_and_where_the_server_reads_it():
     assert hashlib.sha256((diagram.VIEWER / "viewer-static.min.js").read_bytes()).hexdigest() == (
         "21f5b0a744765eba94fdc14f4006f2e024ef01635579f421191529f4712b57b7"
     )
+
+
+def test_the_diagram_tools_own_profile_is_koloni_s_to_use_and_no_agents_to_read(tmp_path):
+    """k-canli-2a-2: the profile hold made `.koloni/tmp/browser/diagram` a secret to KOLONİ's own
+    look (`project_files._where`), and the tool said "the project's .koloni/tmp is a link". The
+    hold is on what an agent reads: KOLONİ reaches its scratch; read_file, list_dir and search
+    never reach the diagram browser's profile."""
+    from app.workspace import project_files
+
+    profile = tmp_path / ".koloni" / "tmp" / "browser" / "diagram" / "profile-ab12"
+    (profile / "Default").mkdir(parents=True)
+    (profile / "Local State").write_text("made-up KEYWORD", encoding="utf-8")
+    (profile / "Default" / "Cookies").write_text("made-up KEYWORD", encoding="utf-8")
+    where = project_files._where(tmp_path.resolve(), ".koloni/tmp/browser/diagram")
+    assert where == tmp_path.resolve() / ".koloni" / "tmp" / "browser" / "diagram"
+    ws = Workspace(tmp_path)
+    rel = ".koloni/tmp/browser/diagram/profile-ab12"
+    for path in (f"{rel}/Local State", f"{rel}/Default/Cookies"):
+        with pytest.raises(WorkspaceError, match="browser profile"):
+            ws.read_text(path)
+    with pytest.raises(WorkspaceError, match="browser profile"):
+        ws.list_dir(rel)
+    assert ws.list_dir(".koloni/tmp/browser") == []  # (diagram/ is all of it, never shown)
+    assert ws.search("KEYWORD")[0] == []

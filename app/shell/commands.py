@@ -3401,12 +3401,10 @@ PATCHES = (
 def _secret_path(piece: str) -> bool:
     """Whether a path in a command is a secret file's: in the project by its own name
     (`secret_in_project`), out of it by every part (`is_secret`) - `..` resolved first, so
-    `.venv/../.env` is the project's `.env`."""
-    return (
-        is_secret(piece)
-        if _outside(piece)
-        else secret_in_project(posixpath.normpath(piece.replace("\\", "/")))
-    )
+    `.venv/../.env` is the project's `.env` - and KOLONİ's browser profile by its full path too."""
+    if _outside(piece):
+        return is_secret(piece) or browser_own([_name(p) for p in re.split(r"[\\/]", piece)])
+    return secret_in_project(posixpath.normpath(piece.replace("\\", "/")))
 
 
 def _outside(piece: str) -> bool:
