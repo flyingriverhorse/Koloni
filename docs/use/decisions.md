@@ -83,20 +83,16 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   changed your answer to "Which database?": "Postgres" (was "SQLite"). Go on with the task." - the
   question and both answers in quotes, masked as the list shows them; never as your own message. The
   button says what it costs: "starts a new turn" (KOLONİ has no estimate of what a turn will cost, so
-  it names no figure). The turn goes on with the agent's kept work, where its copy is kept - the copy
-  the agent that asked worked in, in the turn the card was answered in (its own, or the one of the
-  agent it worked for - also where it had none of its own, a Reviewer that only read, say), or the
-  work of a turn that went on with it since: never another
-  sub-agent's copy of that turn, nor the Orchestrator's where the agent had a copy of its own,
-  another topic's of the same chat, a message of yours, nor another turn of KOLONİ's (a To-do
+  it names no figure). Its work is the copy
+  the agent that asked worked in, in the answer the card was answered in (its own, or the one of the
+  agent it worked for - also where it had none of its own, a Reviewer that only read, say): never another
+  sub-agent's copy of that answer, nor the Orchestrator's where the agent had a copy of its own,
+  another topic's of the same chat, a message of yours, nor another answer of KOLONİ's (a To-do
   story's next task, an approved plan's work, a rerun, a comparison's side); and "its work was taken
-  in" or "discarded" below speak of that work alone. Where **Fix it** or an earlier Change and redo went on in that copy since,
-  it says "its work was discarded": KOLONİ keeps no record of which copy such a turn went on in -
-  change a card of that later turn instead. The turn is a turn of that chat, its work going into the
-  project as the chat's level says: your click started it, so (0.1.14) its agents work on branches of
-  their own and their work waits on its card for the Orchestrator's `take_in`, as in a chat you write
-  to ([Sub-agents](permissions.md#sub-agents)) - where it goes on in a kept copy, as **Fix it** on held
-  work does, it keeps that way, the end check with it. In the chat of a ☾ Away job from before 0.1.14 it is refused, and
+  in" or "discarded" below speak of that work alone. That work stays on its own card: since 0.2.0 the
+  new answer does not go on in it. The new answer is a plain answer of that chat: your click started it,
+  so its agents work on branches of their own and their work waits on its card for the Orchestrator's
+  `take_in`, as in a chat you write to ([Sub-agents](permissions.md#sub-agents)). In the chat of a ☾ Away job from before 0.1.14 it is refused, and
   the row says why: "this was a ☾ Away job of an earlier version: its work is on its card or branch -
   take it in there or ask in a new message". A chat you archived comes back. It is done only from
   KOLONİ's own page, once for a decision, not while a turn of its chat is at work, nor over the month's
