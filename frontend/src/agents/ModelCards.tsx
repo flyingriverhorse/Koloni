@@ -966,7 +966,7 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           <b>Good</b>
           <ul>
             <li>cheaper</li>
-            <li>counts toward no per-answer or role limit</li>
+            <li>counts toward no sub-agent or role limit</li>
           </ul>
         </div>
         <div>
