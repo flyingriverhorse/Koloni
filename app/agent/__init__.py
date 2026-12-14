@@ -6786,8 +6786,8 @@ class AgentRunner(
                 ask = (ask[0], ["Try again" if again else "Skip"])
             else:
                 # A check (review, tests...) is never skipped by KOLONİ's word: the
-                # row ends there, unchecked, as with findings left (`advance`) - its lead's
-                # report and its branch's card say so; the Orchestrator decides.
+                # row ends there, unchecked, as with findings left (`advance`) - its lead's report
+                # and KOLONİ's line beside it say so (`_row_end_told`); the Orchestrator decides.
                 ask = None
                 state["status"], state["unchecked"] = recipe_run.DONE, True
                 state["why"] = f"{step.name} failed ({child.name}), and nothing was checked"
@@ -7549,7 +7549,7 @@ class AgentRunner(
         said = await self._step_over(ctx, child, ended)
         if child.agent_id in self._leads:
             self._lead_ended(child, ok)
-            said += self._ask_first_end(child)
+            said += self._row_end_told(child)
 
             def apart(
                 row: ConversationTeam, team: Team, lead: Role, state: dict | None

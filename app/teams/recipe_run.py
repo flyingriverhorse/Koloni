@@ -912,7 +912,7 @@ def not_checked(state: dict, why: str | None, entry: dict | None = None) -> None
     """End the run where the user declined a check's command: such a check checked nothing, and
     nothing a fixer could act on. Given `why` while the run is at work, it sets the status to
     done, `unchecked` and `why`, as a check that failed does at Full auto - its lead's report and
-    its branch's card say so. At a step with the id "reproduce" (`entry`'s) it is kept on the
+    KOLONİ's line beside it say so. At a step with the id "reproduce" (`entry`'s) it is kept on the
     entry instead: its card asks first, its next step to come."""
     if why and entry is not None and entry["step"] == "reproduce":
         entry["unshown"] = why

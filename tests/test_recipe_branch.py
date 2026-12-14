@@ -544,3 +544,28 @@ def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_firs
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
     assert ASK_FIRST_END.format(recipe="Ask first") in opened["result"], opened["result"]
     assert set(cards(client, run_id)) == {LEAD}
+
+
+def test_a_row_ended_with_findings_left_is_told_the_orchestrator_by_koloni(
+    make_client, wait_run, project_dir
+):
+    # A review with findings and no loop: the row ends done, findings left. KOLONİ's record says
+    # so to the Orchestrator beside the lead's report - not only the lead - quoted, as data.
+    from app.agent.chat_rows_mixin import ROW_LEFT
+    from app.teams.team import quoted
+
+    found = "Found one.\n\n## Findings\n- a.py has a typo | kind: code | role: Coder\n"
+    client, _model = make_client(
+        {
+            **led(LEAD, spawn("Coder", "build a.py", "c1"), spawn("Reviewer", "look", "r1")),
+            "Coder": [step(write("a.py", "Helo\n")), text("built")],
+            "Reviewer": [step(call("read_file", {"path": "a.py"}, "rd")), text(found)],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = on_its_branch(client, project_dir, (web, build_then_review(client)))
+    snap = wait_run(client, cid, run_id, LONG)
+    assert row(snap)["why"] == "findings are left after Look at it", row(snap)
+    (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
+    said = ROW_LEFT.format(why=quoted("findings are left after Look at it"))
+    assert said in opened["result"], opened["result"]
