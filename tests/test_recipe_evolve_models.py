@@ -282,8 +282,7 @@ def test_a_candidate_declined_at_its_card_is_said_on_the_rounds_pick_card(
     # card comes on a later call than c2.)
     assert any(
         "Coder 2 (Local): 13 - 1 file, +1 −0. Coder was not opened: it was declined. KOLONİ's pick: "
-        "Coder 2, because no other passed KOLONİ's gate."
-        in (t["result"] or "")
+        "Coder 2, because no other passed KOLONİ's gate." in (t["result"] or "")
         for t in snap["tool_calls"]
     ), [t["result"] for t in snap["tool_calls"]]
 
