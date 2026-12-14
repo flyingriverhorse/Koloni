@@ -24,6 +24,9 @@ from tests.test_spawn import step
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
 
 TWO = [step(write("a.txt", "A")), step(write("b.txt", "B", "w2"))]
+# Files that steer agents: a turn's copy of them waits on its card at Auto-edit (0.2.0), where
+# any other goes in by itself - the card the turn's tests below are about.
+STEERS = [step(write("AGENTS.md", "A")), step(write("CLAUDE.md", "B", "w2"))]
 
 
 def some(client, merge, *paths, **more):
@@ -37,24 +40,27 @@ def test_a_turns_card_takes_only_the_files_chosen_and_asks_on_about_the_rest(
     make_client, wait_run, project_dir
 ):
     client, _model, cid, run_id = one(
-        make_client, project_dir, [*TWO, text("A done")], permission_mode="auto_edit"
+        make_client, project_dir, [*STEERS, text("A done")], permission_mode="auto_edit"
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     (card,) = snap["merges"]
-    taken = some(client, card, "a.txt")
+    taken = some(client, card, "AGENTS.md")
     assert taken.status_code == 200, taken.text
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert not (project_dir / "b.txt").exists()
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
+    assert not (project_dir / "CLAUDE.md").exists()
     # The card is still asked about, with what is left on it.
-    card = until(client, cid, lambda s: files(s["merges"][0]).get("a.txt") == "applied")["merges"][
-        0
-    ]
-    assert card["status"] == "pending" and files(card) == {"a.txt": "applied", "b.txt": "ready"}
+    card = until(client, cid, lambda s: files(s["merges"][0]).get("AGENTS.md") == "applied")[
+        "merges"
+    ][0]
+    assert card["status"] == "pending" and files(card) == {
+        "AGENTS.md": "applied",
+        "CLAUDE.md": "ready",
+    }
     # Discard the rest: what was taken stays taken, and the card says so.
     assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["merges"][0]["status"] == "applied"
-    assert (project_dir / "a.txt").exists() and not (project_dir / "b.txt").exists()
+    assert (project_dir / "AGENTS.md").exists() and not (project_dir / "CLAUDE.md").exists()
 
 
 def test_a_kept_copy_takes_only_the_files_chosen_and_keeps_the_rest(settings_env, project_dir):
@@ -101,14 +107,14 @@ def test_a_turns_card_discarded_after_some_was_taken_offers_the_commit_of_that(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [*TWO, text("A done")],
+        [*STEERS, text("A done")],
         project={"git_commit": offered},
         permission_mode="auto_edit",
     )
-    assert some(client, card(client, cid), "a.txt").status_code == 200
-    merge = until(client, cid, lambda s: files(s["merges"][0]).get("a.txt") == "applied")["merges"][
-        0
-    ]
+    assert some(client, card(client, cid), "AGENTS.md").status_code == 200
+    merge = until(client, cid, lambda s: files(s["merges"][0]).get("AGENTS.md") == "applied")[
+        "merges"
+    ][0]
     assert merge["status"] == "pending" and merge["commit"] is None
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     (merge,) = wait_run(client, cid, run_id)["merges"]
@@ -118,7 +124,7 @@ def test_a_turns_card_discarded_after_some_was_taken_offers_the_commit_of_that(
     assert merge["commit"]["state"] == "offered", merge["commit"]
     made = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "m"}).json()
     assert made["commit"]["state"] == "committed", made
-    assert "a.txt" in made["commit"]["holds"] and "b.txt" not in made["commit"]["holds"]
+    assert "AGENTS.md" in made["commit"]["holds"] and "CLAUDE.md" not in made["commit"]["holds"]
 
 
 @needs_git

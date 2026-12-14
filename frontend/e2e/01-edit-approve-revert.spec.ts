@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { openFreshConversation } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
@@ -66,4 +66,27 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   await changes.getByRole('button', { name: 'Revert' }).click()
   await expect(changes.locator('.change-actions').getByText('Reverted', { exact: true })).toBeVisible()
   expect(hello()).toBe("print('hi')\n")
+})
+
+test('a message sent while the agent waits is queued, and rejecting lets it run', async ({ page }) => {
+  // (AGENTS.md steers agents: its change waits on its card at Auto-edit files, where any other file is written at once.)
+  const agents = path.join(PROJECT_DIR, 'AGENTS.md')
+  const before = existsSync(agents)
+  await openFreshConversation(page)
+
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, queued behind it')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
+
+  await page.getByLabel('Message', { exact: true }).fill('hello there')
+  await page.getByRole('button', { name: 'After this turn' }).click()
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByText('Queued', { exact: true })).toBeVisible()
+
+  await chat.getByRole('button', { name: 'Reject' }).click()
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
+  // The queued message runs next, on its own.
+  await expect(chat.getByText('Hello! Ask me to read or change a file.')).toBeVisible()
+  await expect(chat.getByText('Queued', { exact: true })).toHaveCount(0)
+  expect(existsSync(agents)).toBe(before)
 })

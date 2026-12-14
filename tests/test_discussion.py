@@ -266,7 +266,7 @@ def test_bad_invitations_are_tool_errors(make_client, wait_run, project_dir):
             ],
         }
     )
-    cid, run_id = begin(client, project_dir)  # ask mode: a Coder would need approval
+    cid, run_id = begin(client, project_dir, spawn_approval="always")  # (a Coder needs approval)
     snap = wait_run(client, cid, run_id)
     results = [t["result"] for t in snap["tool_calls"]]
     assert "Nobody is neither an agent of this turn nor a role" in results[0]

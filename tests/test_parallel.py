@@ -222,7 +222,7 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     client, model = make_client(
         {
             "Lead": [SPAWN_BOTH, text("done")],
-            "Coder": [write("a.txt"), text("A done")],
+            "Coder": [write("AGENTS.md"), text("A done")],
             "Tester": [step(call("run_command", {"command": "pytest"}, "c")), text("B done")],
         }
     )
@@ -244,7 +244,7 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text() == "x\n"
+    assert (project_dir / "AGENTS.md").read_text() == "x\n"
 
 
 def test_stop_ends_every_agent_at_work(make_client, wait_run, project_dir):

@@ -38,7 +38,7 @@ def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, proj
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir)
+    cid, run_id = begin(client, project_dir, spawn_approval="always")
     snap = wait_status(client, cid, "waiting_approval")
     kid = snap["agents"][1]
     assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200

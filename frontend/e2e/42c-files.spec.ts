@@ -4,7 +4,7 @@
 // remembered; one column when narrow); a page previewed by slice 39's rules or read as code; any
 // other file read as code. One Workspace button - its number what waits for you, as the Board counts it.
 // "View changes" opens it at the file. Every text at 4.5 in both themes.
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
 import { OWN, contrasts, openFreshConversation, shot } from './helpers'
@@ -37,9 +37,11 @@ async function rejectWaiting(page: Page, id: string) {
     if (change.status === 'proposed') await page.request.post(`/api/file-changes/${change.id}/reject`, { headers: OWN })
 }
 
-// The page the changes below change: as spec 39 leaves it, or one of its own when this spec runs alone.
+// The page the changes below change: as spec 39 leaves it, or one of its own when this spec runs alone. (In
+// `.github/`, which steers agents: its change waits on its card at Auto-edit files.)
 test.beforeAll(() => {
-  const page = path.join(PROJECT_DIR, 'view39.html')
+  const page = path.join(PROJECT_DIR, '.github', 'view39.html')
+  mkdirSync(path.dirname(page), { recursive: true })
   if (!existsSync(page))
     writeFileSync(page, '<!doctype html>\n<h1>A page before the agent</h1>\n<p id="said">not run</p>\n')
 })
@@ -47,7 +49,7 @@ test.beforeAll(() => {
 /** In the chat open, a change to a page waits for the user: Workspace opens by itself, on it. */
 async function aPageWaits(page: Page) {
   // (the version spec 39 leaves unwritten - or the one written above: a change whichever ran before)
-  await page.getByLabel('Message', { exact: true }).fill('change the view page')
+  await page.getByLabel('Message', { exact: true }).fill('change the view page in .github')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chatOf(page).getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
   await expect(filesOf(page)).toBeVisible()

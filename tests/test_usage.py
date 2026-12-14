@@ -532,7 +532,7 @@ def test_a_cli_that_was_stopped_before_its_end_is_on_record_as_cut(
     client, provider, default = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "n.txt", "content": "x"}},
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )

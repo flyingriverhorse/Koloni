@@ -930,8 +930,6 @@ TESTS = "python -m pytest -q"
 def test_the_reviewer_runs_a_read_and_the_approved_tests_and_nothing_else_never_on_a_card(
     make_client, wait_run, project_dir
 ):
-    from tests.test_proof_background_scenarios import approve_write
-
     runs = [
         ("cat a.py", "r1"),
         ("rm -rf .", "r2"),
@@ -950,9 +948,8 @@ def test_the_reviewer_runs_a_read_and_the_approved_tests_and_nothing_else_never_
         },
         executor=executor,
     )
-    # (At Ask: every command not covered would be a card - none of the Reviewer's is.)
+    # (Below Full auto every command not covered would be a card - none of the Reviewer's is.)
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command=TESTS)
-    approve_write(client, cid, "a.py")
     snap = wait_run(client, cid, run_id)
     assert f"Review: Reviewer ({SIGN}) - MERGE, no findings" in texts(snap), texts(snap)
     (looked,) = reviewers(snap)

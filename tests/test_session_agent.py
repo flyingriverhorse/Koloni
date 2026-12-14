@@ -169,21 +169,24 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
 
 def test_a_change_waits_for_approval_and_the_cli_waits_with_it(session_app, wait_run, project_dir):
     client, provider, _ = session_app(
-        [{"call": "write_file", "args": {"path": "n.txt", "content": "new\n"}}, {"say": "Written."}]
+        [
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "new\n"}},
+            {"say": "Written."},
+        ]
     )
     cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
-    assert change["status"] == "proposed" and not (project_dir / "n.txt").exists()
+    assert change["status"] == "proposed" and not (project_dir / "AGENTS.md").exists()
     assert snap["messages"][-1]["content"] == ""  # a call with nothing said before it
     client.post(f"/api/file-changes/{change['id']}/approve")
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "n.txt").read_bytes() == b"new\n"
-    assert session_app.record()["results"][0]["content"][0]["text"].startswith("applied: n.txt")
+    assert (project_dir / "AGENTS.md").read_bytes() == b"new\n"
+    assert session_app.record()["results"][0]["content"][0]["text"].startswith("applied: AGENTS.md")
     # (Under the answer, KOLONİ's line on where the work is: B-205.)
     assert [m["content"] for m in snap["messages"] if m["role"] != "checked"][-2:] == [
         "Written.",
-        "In the project: n.txt (+1 −0).",
+        "In the project: AGENTS.md (+1 −0).",
     ]
 
 
@@ -191,7 +194,10 @@ def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
     session_app, wait_run, project_dir
 ):
     client, provider, _ = session_app(
-        [{"call": "write_file", "args": {"path": "n.txt", "content": "x"}}, {"say": "Understood."}]
+        [
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
+            {"say": "Understood."},
+        ]
     )
     cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
@@ -199,7 +205,7 @@ def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
     snap = wait_run(client, cid, run_id)
     result = session_app.record()["results"][0]
     assert result["isError"] is True and "not a tool error" in result["content"][0]["text"]
-    assert snap["tool_calls"][0]["status"] == "denied" and not (project_dir / "n.txt").exists()
+    assert snap["tool_calls"][0]["status"] == "denied" and not (project_dir / "AGENTS.md").exists()
 
 
 def test_a_tool_outside_the_role_is_neither_listed_nor_run(session_app, wait_run, project_dir):
@@ -224,7 +230,7 @@ def test_stop_ends_the_cli_and_settles_what_was_open(session_app, wait_run, proj
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "n.txt", "content": "x"}},
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
@@ -728,7 +734,7 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     session_app, wait_run, project_dir
 ):
     client, provider, _ = session_app(
-        [{"call_then_die": "write_file", "args": {"path": "n.txt", "content": "x"}, "after": 1}]
+        [{"call_then_die": "write_file", "args": {"path": "AGENTS.md", "content": "x"}, "after": 1}]
     )
     cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
@@ -738,7 +744,7 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     assert snap["file_changes"][0]["status"] == "rejected"
     assert snap["tool_calls"][0]["status"] == "interrupted"
     assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 409
-    assert not (project_dir / "n.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
 
 
 def test_a_bug_in_a_tool_fails_the_turn_with_the_bug_and_settles_the_call(
@@ -779,7 +785,7 @@ def test_a_server_shutdown_in_the_middle_of_a_session_settles_it(session_app, pr
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "n.txt", "content": "x"}},
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
@@ -1053,7 +1059,7 @@ def test_the_turn_stops_waiting_when_the_agent_that_asked_is_gone(
         default_steps={
             "Lead": [
                 spawn("Reviewer", "Review hello.py"),
-                step(call("write_file", {"path": "n.txt", "content": "x\n"}, "w")),
+                step(call("write_file", {"path": "AGENTS.md", "content": "x\n"}, "w")),
                 gate.step(text("done")),
             ],
         },
@@ -1086,7 +1092,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
             {
                 "parallel": [
                     {"call": "spawn_agent", "args": {"role": "Coder", "task": "Fix the greeting"}},
-                    {"call": "write_file", "args": {"path": "n.txt", "content": "x\n"}},
+                    {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x\n"}},
                 ]
             },
             {"say": "All done."},
@@ -1116,7 +1122,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert snap["file_changes"][0]["status"] == "applied"
-    assert (project_dir / "n.txt").read_text() == "x\n"
+    assert (project_dir / "AGENTS.md").read_text() == "x\n"
 
 
 # --- discussions (slice 10) ---------------------------------------------------------

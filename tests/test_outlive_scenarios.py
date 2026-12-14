@@ -423,7 +423,7 @@ def test_a_living_coders_command_card_waits_after_its_answer(make_client, wait_r
             "Coder": [cmd("rm -rf build", id="k9"), text("A done")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
     coder = coder_of(until(client, cid, lambda s: statuses(s).get("Coder") == "proposed"))
     opened = client.post(f"/api/agents/{coder['id']}/approve", headers=ORIGIN)
     assert opened.status_code < 300, opened.text

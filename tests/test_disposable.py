@@ -304,13 +304,8 @@ def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project
     assert asked("t4") == (False, True, None)
     # (a turn nobody watches runs it by its trigger's leave, not as disposable)
     assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
-    # Read again as it is decided: at Ask, or with the app's switch off, the card stays.
+    # Read again as it is decided: with the app's switch off, the card stays.
     with factory() as s:
-        s.get_one(Conversation, "c").permission_mode = "auto_edit"
-        s.commit()
-    assert asked("t6", disposable=BUILD)[1]
-    with factory() as s:
-        s.get_one(Conversation, "c").permission_mode = "auto_edit"
         app_settings(s).disposable_deletes = False
         s.commit()
     assert asked("t7", disposable=BUILD) == (False, True, {**unasked, "unasked": False})

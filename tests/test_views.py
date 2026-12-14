@@ -237,9 +237,15 @@ def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
     client, _model = make_client(
         [
             step(
-                call("write_file", {"path": "page.html", "content": "<link href=Style.CSS>"}, "w1")
+                call(
+                    "write_file",
+                    {"path": ".github/page.html", "content": "<link href=Style.CSS>"},
+                    "w1",
+                )
             ),
-            step(call("write_file", {"path": "style.css", "content": "p{color:red}"}, "w2")),
+            step(
+                call("write_file", {"path": ".github/style.css", "content": "p{color:red}"}, "w2")
+            ),
             text("ok"),
         ]
     )
@@ -250,7 +256,9 @@ def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
         client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["applied", "proposed"]
     )
     line = next(
-        v for v in client.get(f"/api/conversations/{cid}/views").json() if v["path"] == "page.html"
+        v
+        for v in client.get(f"/api/conversations/{cid}/views").json()
+        if v["path"] == ".github/page.html"
     )
     beside = client.get(line["url"].rsplit("/", 1)[0] + "/Style.CSS")
     assert beside.status_code == 200 and beside.text == "p{color:red}"
@@ -263,7 +271,11 @@ def test_a_page_asked_for_under_the_address_of_its_kept_text_gets_that_and_not_a
     change had come, and got the second's text; turned down, the list gave the same address
     again and the frame kept showing what nobody kept."""
     client, _model = make_client(
-        [write("page.html", "<p>one</p>", "w1"), write("page.html", "<p>two</p>", "w2"), text("ok")]
+        [
+            write(".github/page.html", "<p>one</p>", "w1"),
+            write(".github/page.html", "<p>two</p>", "w2"),
+            text("ok"),
+        ]
     )
     cid, _run_id = start(client, project_dir)
     (first,) = wait_status(client, cid, "waiting_approval")["file_changes"]

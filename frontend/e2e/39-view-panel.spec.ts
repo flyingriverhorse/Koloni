@@ -3,7 +3,7 @@
 // reaches neither the app nor the window it is in, and is drawn anew when the agent writes it
 // again; a picture the agent shows comes up there too. Esc closes the window, back on its button;
 // it expands over the canvas.
-import { rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
 import { contrasts, level, openFreshConversation, OWN, settled, shot } from './helpers'
@@ -36,12 +36,15 @@ test('a page an agent writes is drawn beside the chat - while it waits, as it wi
   page,
 }) => {
   test.setTimeout(90_000)
-  // A page not there yet: kept by an earlier run of this test, the same write would change nothing.
-  rmSync(path.join(PROJECT_DIR, 'view39.html'), { force: true })
+  // A page not there yet: kept by an earlier run of this test, the same write would change nothing. (In `.github/`,
+  // which steers agents: its change waits on its card at Auto-edit files - the picture it names beside it there too.)
+  rmSync(path.join(PROJECT_DIR, '.github', 'view39.html'), { force: true })
+  mkdirSync(path.join(PROJECT_DIR, '.github'), { recursive: true })
+  copyFileSync(path.join(PROJECT_DIR, 'chart39.png'), path.join(PROJECT_DIR, '.github', 'chart39.png'))
   const id = await openFreshConversation(page)
   const chat = chatOf(page)
   try {
-    await page.getByLabel('Message', { exact: true }).fill('make a view page')
+    await page.getByLabel('Message', { exact: true }).fill('make a view page in .github')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     // Not kept yet: it waits for the user, and can be looked at before - Workspace opens on it, its diff first.
     await expect(chat.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
@@ -85,7 +88,7 @@ test('a page an agent writes is drawn beside the chat - while it waits, as it wi
     await chat.getByRole('button', { name: 'Approve' }).click()
     await expect(chat.getByText('The page is written.')).toBeVisible({ timeout: 20_000 })
     await expect(panel.locator('.changes-info')).toContainText('Applied')
-    await page.getByLabel('Message', { exact: true }).fill('change the view page')
+    await page.getByLabel('Message', { exact: true }).fill('change the view page in .github')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     // (run once, it runs again as written again: not asked a second time)
     await expect(frame.locator('#said')).toHaveText('ran: two', { timeout: 20_000 })
@@ -220,7 +223,7 @@ test('a page that goes elsewhere by itself once its script runs is taken off the
   const id = await openFreshConversation(page)
   const chat = chatOf(page)
   try {
-    await page.getByLabel('Message', { exact: true }).fill('make a moving page')
+    await page.getByLabel('Message', { exact: true }).fill('make a moving page in .github')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chat.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
     // (Workspace opens on it, as it waits: its diff first)
@@ -262,7 +265,7 @@ for (const theme of ['light', 'dark'] as const)
     // and with a page that waits to be run: its ask to run it too
     try {
       // (the version the first test left unwritten: a change whichever ran before)
-      await page.getByLabel('Message', { exact: true }).fill('change the view page')
+      await page.getByLabel('Message', { exact: true }).fill('change the view page in .github')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await panelOf(page).getByRole('tab', { name: 'view39.html' }).waitFor({ timeout: 20_000 })
       await panelOf(page).getByRole('button', { name: 'Preview' }).click()
@@ -286,7 +289,7 @@ for (const theme of ['light', 'dark'] as const)
     const chat = chatOf(page)
     try {
       // (the version the first test left unwritten: a change whichever ran before)
-      await page.getByLabel('Message', { exact: true }).fill('change the view page')
+      await page.getByLabel('Message', { exact: true }).fill('change the view page in .github')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
       await settled(page)

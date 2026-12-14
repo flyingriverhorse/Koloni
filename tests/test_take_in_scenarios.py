@@ -193,7 +193,8 @@ def test_where_the_user_is_asked_a_file_that_went_together_says_so(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(edit("two", "TWO-agent")), held.step(text("A done"))],
+        # (AGENTS.md steers agents: with it the copy waits on its card at Auto-edit)
+        [step(edit("two", "TWO-agent")), step(write("AGENTS.md", "A")), held.step(text("A done"))],
         permission_mode="auto_edit",
     )
     held.wait_partial()
@@ -442,7 +443,7 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), own_test("one"), text("A done")],
+        [step(write("AGENTS.md", "A")), own_test("one"), text("A done")],
         project=root_runs(),
         permission_mode="auto_edit",
     )
@@ -451,10 +452,10 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card(
     # B-355: the user's own check, in the copy, ran by itself before the card - nobody asked
     assert merge["check"]["state"] == "passed" and len(snap["commands"]) == 1
     # (slice 3b: Run the test - and its click, the page's own - is gone; nothing runs it again)
-    assert merge["status"] == "pending" and not (project_dir / "a.txt").exists()
+    assert merge["status"] == "pending" and not (project_dir / "AGENTS.md").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
-    assert (project_dir / "a.txt").exists()
+    assert (project_dir / "AGENTS.md").exists()
 
 
 # --- K-evrim review: a check the gates ask about (it deletes) -----------------------------------
@@ -535,7 +536,7 @@ def test_what_was_taken_is_committed_by_the_users_click_and_nothing_else_with_it
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), step(edit("two", "TWO-agent")), text("A done")],
+        [step(write("AGENTS.md", "A")), step(edit("two", "TWO-agent")), text("A done")],
         project={"git_commit": True},
         permission_mode="auto_edit",
     )
@@ -558,7 +559,7 @@ def test_what_was_taken_is_committed_by_the_users_click_and_nothing_else_with_it
     assert done.json()["commit"]["sha"] == git(project_dir, "rev-parse", "HEAD")
     assert git(project_dir, "log", "-1", "--format=%s|%an") == f"{said}|The User"
     assert sorted(git(project_dir, "show", "--name-only", "--format=", "HEAD").split()) == [
-        "a.txt",
+        "AGENTS.md",
         "lines.txt",
     ]
     assert git(project_dir, "diff", "--cached", "--name-only") == "other.txt"  # still theirs
@@ -586,7 +587,7 @@ def test_a_commit_that_cannot_be_made_says_why_and_leaves_the_work_in_the_projec
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],
         project={"git_commit": True},
         permission_mode="auto_edit",
     )
@@ -598,7 +599,9 @@ def test_a_commit_that_cannot_be_made_says_why_and_leaves_the_work_in_the_projec
     if stands_in_the_way == "a hook says no":
         assert "THE-HOOK-SAYS-NO" in refused.text
     assert git(project_dir, "rev-parse", "HEAD") == before
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"  # taken, and not committed
+    assert (project_dir / "AGENTS.md").read_text(
+        encoding="utf-8"
+    ) == "A"  # taken, and not committed
 
 
 @needs_git
@@ -616,7 +619,7 @@ def test_a_commit_is_offered_only_where_the_user_said_so_and_the_project_is_the_
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],
         project={"git_commit": case != "setting off"},
         permission_mode="auto_edit",
     )

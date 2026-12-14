@@ -83,7 +83,7 @@ def test_a_rejected_card_says_nothing_reached_the_project(make_client, wait_run,
     client, _model, cid, run_id = one(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],
         permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])

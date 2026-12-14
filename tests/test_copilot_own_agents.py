@@ -208,8 +208,8 @@ def test_below_full_auto_a_role_that_changes_things_opens_and_each_tool_it_is_gi
     assert ran["parent_call_id"] == sub["id"], (ran, sub)
 
 
-@pytest.mark.parametrize("answer", [None])
-def test_a_role_that_only_reads_opens_with_no_card(
+@pytest.mark.parametrize("answer", ["Deny", None])
+def test_a_role_that_only_reads_opens_with_no_card_and_one_denied_at_always_ask_never_opens(
     copilot_native,
     wait_run,
     project_dir,
@@ -777,6 +777,35 @@ def test_whether_its_role_is_asked_about_is_read_as_its_task_comes():
     assert gate(own, {}, TASK_HOOK, "t1")[0] == APPROVE_ONCE and asked == []
     level["asks"] = True
     assert gate(own, {}, TASK_HOOK, "t2")[0] == APPROVE_ONCE and asked == ["t2"]
+
+
+def test_always_ask_set_mid_turn_makes_its_role_a_card(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (A read of .env is a card at every level: while it waits the user sets Opening a
+    # sub-agent to Always ask - read as the role's task comes, not as the turn began.)
+    (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
+    client, provider = p4(
+        copilot_native,
+        [
+            {"shell": "Get-Content .env", "quiet": True, "output": "TOKEN=x"},
+            {**RUNNER_TASK, "steps": [{"say": "built"}]},
+            {"say": "Done."},
+        ],
+        RUNNER,
+    )
+    cid, run_id = start(client, project_dir, provider)  # full_auto
+    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
+    always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
+    assert always.status_code == 200, always.text
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+    question = until_question(client, cid)
+    assert "koloni-runner" in question["question"]
+    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"}, headers=ORIGIN)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 def test_below_full_auto_a_sub_agents_git_read_asks_where_its_leads_runs(

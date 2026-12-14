@@ -9,7 +9,7 @@ from app.agent.judge_mixin import JudgeMixin
 from app.memory import preference_words
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.test_background_spawn import tool_result
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claim_scenarios import ORIGIN
 from tests.test_spawn import step
 from tests.test_suggest_preference import begin, memory, suggest
@@ -172,13 +172,9 @@ def test_a_turn_that_is_not_the_users_is_refused(make_client, wait_run, project_
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (no Origin: an agent's command, say - the chat at Ask takes it, but it is not the user's)
-    run = client.post(
-        f"/api/conversations/{cid}/messages",
-        json={"content": "Always answer in short sentences."},
-        headers={"Origin": ""},
-    ).json()
-    wait_run(client, cid, run["run"]["id"])
+    # (a turn KOLONİ starts itself: its message is not the user's - one from no page is refused)
+    run_id = not_the_users(client, cid, "Always answer in short sentences.")
+    wait_run(client, cid, run_id)
     assert tool_result(model.calls_of["Lead"][1], "p1") == f"error: {NOT_THEIRS}"
     assert memory(client, pid)["suggestions"] == [] and memory(client, pid)["preferences"] is None
 

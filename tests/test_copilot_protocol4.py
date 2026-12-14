@@ -460,10 +460,40 @@ def test_a_shell_asking_to_leave_its_sandbox_at_its_hook_says_so():
         assert mapped["requestSandboxBypass"] is True
 
 
+# Files that steer agents: each asked at Auto-edit (0.2.0), where any other is written at once.
 MOVE = (
-    "*** Begin Patch\n*** Update File: hello.py\n*** Move to: moved.py\n@@\n-print('hi')\n"
+    "*** Begin Patch\n*** Update File: AGENTS.md\n*** Move to: CLAUDE.md\n@@\n-print('hi')\n"
     "+print('hello')\n*** End Patch"
 )
+
+
+@pytest.mark.parametrize("allow", [True, False])
+def test_a_patch_that_moves_a_file_closes_every_card_it_opened(
+    copilot_native,
+    wait_run,
+    project_dir,
+    allow,  # noqa: F811
+):
+    from tests.test_copilot_headless_scenarios import ORIGIN, question
+
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = p4(copilot_native, [{"patch": MOVE}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    # each file of it is asked: the one it updates, then the one it moves it to
+    for number in (1, 2) if allow else (1,):
+        asked = question(client, cid, number)
+        assert ("CLAUDE.md" if number == 2 else "AGENTS.md") in asked["question"]
+        client.post(
+            f"/api/questions/{asked['id']}/answer",
+            json={"answer": "Allow" if allow else "Deny"},
+            headers=ORIGIN,
+        )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("hook", APPROVE if allow else REJECT)]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")], snap[
+        "tool_calls"
+    ]
 
 
 def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
@@ -584,9 +614,42 @@ def test_a_shell_hook_under_the_id_of_one_of_kolonis_calls_is_judged_as_a_shell(
 
 
 MOVE_AND_ADD = (
-    "*** Begin Patch\n*** Update File: hello.py\n*** Move to: moved.py\n@@\n"
-    "-print('hi')\n+print('hello')\n*** Add File: c.txt\n+made c\n*** End Patch"
+    "*** Begin Patch\n*** Update File: AGENTS.md\n*** Move to: CLAUDE.md\n@@\n"
+    "-print('hi')\n+print('hello')\n*** Add File: GEMINI.md\n+made c\n*** End Patch"
 )
+
+
+def test_a_patch_that_moves_a_file_before_another_closes_each_card_by_the_id_it_was_asked(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    from tests.test_codex_app_server_scenarios import proposed
+    from tests.test_copilot_headless_scenarios import ORIGIN, question
+
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = p4(copilot_native, [{"patch": MOVE_AND_ADD}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    for number in (1, 2):  # AGENTS.md, then the file it moves to: asked in words
+        asked = question(client, cid, number)
+        client.post(
+            f"/api/questions/{asked['id']}/answer", json={"answer": "Allow"}, headers=ORIGIN
+        )
+    card = proposed(client, cid, "GEMINI.md")
+    client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "print('hello')\n"
+    # GEMINI.md is its card's change, closed by the id it was asked under - not found again
+    assert [(f["path"], f["status"]) for f in snap["file_changes"] if f["path"] == "GEMINI.md"] == [
+        ("GEMINI.md", "applied")
+    ]
+    assert not [
+        t
+        for t in snap["tool_calls"]
+        if "GEMINI.md" in (t["result"] or "") and "changed by the CLI" in t["result"]
+    ]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
 # --- The re-review's round --------------------------------------------------------------------

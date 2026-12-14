@@ -1136,6 +1136,19 @@ function nextStep(all, tools = [], model = '') {
         ]),
       )
     }
+    // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
+    // Auto-edit files, where any other file is written at once.
+    if (/make a view page in \.github/i.test(last.content))
+      return toolCall('c391g', 'write_file', { path: '.github/view39.html', content: viewPage('one') })
+    if (/change the view page in \.github/i.test(last.content))
+      return toolCall('c392g', 'write_file', { path: '.github/view39.html', content: viewPage('two') })
+    if (/make a moving page in \.github/i.test(last.content))
+      return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
+    if (/write the diagram note in \.github/i.test(last.content))
+      return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
+    // ...and AGENTS.md, which steers agents too: a change that waits, its file held meanwhile.
+    if (/flip the agents file/i.test(last.content))
+      return toolCall('cagents', 'write_file', { path: 'AGENTS.md', content: `${last.content}\n` })
     // Slice 39: a page written to be seen beside the chat, written again; a picture shown.
     if (/make a view page/i.test(last.content))
       return toolCall('c391', 'write_file', { path: 'view39.html', content: viewPage('one') })
@@ -1412,6 +1425,9 @@ function nextStep(all, tools = [], model = '') {
     if (result.includes('nobody is here to ask'))
       return say('I could not run python check.py: I would have asked you first.')
     return say(result.includes('2 passed') ? 'Ran it: 2 passed.' : 'It did not run as expected.')
+  }
+  if (/flip the agents file/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    return say(result.startsWith('applied') ? 'Updated AGENTS.md.' : 'Okay, I left AGENTS.md unchanged.')
   }
   if (/view page/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The page is written.' : `The page was not written: ${result}`)

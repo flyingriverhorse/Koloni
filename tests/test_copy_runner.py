@@ -979,6 +979,44 @@ def test_a_copy_whose_listing_failed_still_shows_a_conflict_as_one(
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
 
 
+def test_apply_goes_by_the_bytes_the_diff_was_made_from(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """The project's file changes right after its diff was read: the yes was not to that.
+    (AGENTS.md steers agents: a copy's change of it waits on its card at Auto-edit.)"""
+    import app.agent
+
+    real, changed = app.agent._merge_file, []
+
+    def merge_file(*given):
+        found = real(*given)
+        if not changed:
+            changed.append(True)
+            (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")
+        return found
+
+    monkeypatch.setattr(app.agent, "_merge_file", merge_file)
+    monkeypatch.setattr(app.agent.merge, "_merge_file", merge_file)
+    monkeypatch.setattr(app.agent.spawn_mixin, "_merge_file", merge_file)
+    client, model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [step(write("AGENTS.md", "A")), text("A done")],
+        permission_mode="auto_edit",
+    )
+    snap = until(client, cid, lambda s: merges(s) == ["pending"])
+    (shown,) = snap["merges"][0]["files"]
+    assert shown["state"] == "ready" and "THE USER'S OWN" not in shown["diff"]
+    said = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
+    assert said.status_code == 409
+    assert files(client.get(f"/api/conversations/{cid}").json()["merges"][0]) == {
+        "AGENTS.md": "conflict"
+    }
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
+    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id)
+
+
 def test_a_file_the_copy_no_longer_has_is_not_said_to_be_in_the_project(
     make_client, wait_run, project_dir
 ):
@@ -1097,6 +1135,45 @@ def test_a_folder_that_could_not_be_deleted_does_not_keep_the_agent_from_a_new_c
 
 def commands(snap):
     return [(c["command"], c["status"]) for c in snap["commands"]]
+
+
+def test_a_command_that_is_asked_about_gets_the_agent_its_copy_when_it_may_run(
+    make_client, wait_run, project_dir
+):
+    # (What it makes is AGENTS.md, which steers agents: its copy's card waits at Auto-edit.)
+    made = "open('AGENTS.md','w').write('m')"
+    client, model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [
+            step(python("print('no')", "c1")),
+            step(python(made, "c2")),
+            text("A done"),
+        ],
+        permission_mode="auto_edit",
+    )
+    snap = until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"])
+    assert agent(snap, "Coder")["copy"] is None  # proposed: nothing is copied
+    assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
+    snap = until(client, cid, lambda s: [st for _c, st in commands(s)] == ["rejected", "proposed"])
+    assert agent(snap, "Coder")["copy"] is None  # refused: no copy for nothing
+    assert not copies.folder(client.app.state.settings.runtime_root, project_dir).exists()
+    assert (
+        client.post(f"/api/commands/{snap['commands'][1]['id']}/approve", json={}).status_code
+        == 200
+    )
+    snap = until(client, cid, lambda s: merges(s) == ["pending"])
+    assert agent(snap, "Coder")["copy"] == {"state": "own"}
+    assert not (project_dir / "AGENTS.md").exists()
+    assert files(snap["merges"][0]) == {"AGENTS.md": "ready"}
+    # the agent is told where it is with the first thing it did there
+    said = calls(snap, "Coder", "run_command")[1][1]
+    assert (
+        said.startswith("exit code 0") and "you work in a copy of the project of your own" in said
+    )
+    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "m"
 
 
 def test_in_a_copy_with_links_a_command_that_deletes_is_asked_at_full_auto_too(

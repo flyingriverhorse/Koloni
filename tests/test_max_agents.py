@@ -89,7 +89,7 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("B done"), text("A done")],
+        [step(write("AGENTS.md", "A")), text("B done"), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="auto_edit"), talk(client, pid)
@@ -103,7 +103,7 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
     change = snap["file_changes"][0]["id"]
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 200
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text() == "A"
+    assert (project_dir / "AGENTS.md").read_text() == "A"
     assert board(client, pid)["running"] == 0
 
 
@@ -114,7 +114,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), held.step(text("B done")), text("A done")],
+        [step(write("AGENTS.md", "A")), held.step(text("B done")), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="auto_edit"), talk(client, pid)
@@ -130,7 +130,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     held.release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text() == "A"
+    assert (project_dir / "AGENTS.md").read_text() == "A"
 
 
 def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
@@ -140,7 +140,7 @@ def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
     client, model = make_client(
         {
             "Lead": [spawn("Coder"), held.step(text("B done")), text("A done")],
-            "Coder": [step(write("x.txt", "x")), text("coded")],
+            "Coder": [step(write("AGENTS.md", "x")), text("coded")],
         }
     )
     client.headers["Origin"] = ORIGIN
@@ -155,7 +155,7 @@ def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     snap = until(client, a, lambda s: s["merges"][0]["status"] == "applied")
     assert agent(snap, "Coder")["status"] == "completed"
-    assert (project_dir / "x.txt").read_text() == "x"  # taken in without a place
+    assert (project_dir / "AGENTS.md").read_text() == "x"  # taken in without a place
     snap = queued(client, a)  # its lead waits for B's place
     assert agent(snap, "Coder")["status"] == "completed"
     held.release()
