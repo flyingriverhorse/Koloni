@@ -456,17 +456,12 @@ def tries(client, name, role):
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="T4: `_recipe_copy`, T2's holdout for a recipe's Candidates step, is one key a turn "
-    "(last wins); keyed by the lead it needs `candidates_pick._moved` too - T4's file",
-)
 def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     make_client, wait_run, project_dir, gate
 ):
-    # The first writer's suspect, shown: the turn's one `_recipe_copy` is last-wins - Web app's
-    # pick, held till Docs' candidates had started, goes into the Docs lead's worktree and Web
-    # app's lead has no card.
+    # The first writer's suspect, shown and fixed: the turn's one `_recipe_copy` was last-wins -
+    # Web app's pick, held till Docs' candidates had started, went into the Docs lead's worktree
+    # and Web app's lead had no card. The seed and the bring now go by the candidate's lead.
     from tests.test_parallel import until
 
     client, _model = make_client(
