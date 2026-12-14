@@ -1,7 +1,7 @@
 # What stops an agent
 
 An agent works in steps, and no count of them stops it: since 0.1.14 KOLONİ sets no step limit, as
-Claude Code sets none. A count of steps never protected your money - a turn that came to a role's
+Claude Code sets none. A count of steps never protected your money - an answer that came to a role's
 step limit having done nothing had still sent 399 thousand tokens. What holds an agent now is what is
 measured: the tokens and money you set, the loop guard that stops an agent going round in circles,
 the clocks of work that moves nothing, and **Stop**. This page says what each does.
@@ -14,7 +14,7 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 - A CLI run **One session per agent** takes one step for each message it writes.
 - A CLI working with its own tools (**Native**) takes steps KOLONİ does not see: it sees its calls of
   KOLONİ's tools, and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
-- The Orchestrator's own tools beside its agents have limits of a turn's: `ask_advisor` 3 asks,
+- The Orchestrator's own tools beside its agents have limits for each answer: `ask_advisor` 3 asks,
   `note_decision` 10 notes; past them a call is refused and it goes on. See
   [What the Orchestrator has while its agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 - A speaker in a discussion counts no steps either: its speech ends when its model ends it, and the
@@ -24,8 +24,8 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 
 | Where | What it holds |
 |---|---|
-| Settings › Limits and money › **Stop the work on a message over this many tokens** | The whole turn: past it every agent of the turn stops, its work kept. |
-| Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new turn waits. See [Usage](../money/usage.md). |
+| Settings › Limits and money › **Stop the work on a message over this many tokens** | The whole work on a message - its answer, its agents and the answers their reports wake: past it every agent of that work stops, its work kept. |
+| Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new message asks first. See [Usage](../money/usage.md#the-monthly-budget). |
 | The role's form (Agents page) → **Safety stops for one agent** → **At most this many tokens** | One agent of the role: checked before each model step; past it the agent stops, failed with why, and its opener goes on. Near it (90%), the agent is told to finish and write its report. |
 | Settings › Limits and money › **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** | Each agent that works on after the Orchestrator's answer (below). See [Leaving work running](../automation/overnight.md#what-stops-it). |
 | The loop guard and the clocks | Below. |
@@ -36,7 +36,7 @@ steps**. They are gone; a value you had set stays in the database and is read by
 
 ### The Orchestrator: no step count
 
-The Orchestrator runs the whole turn: it opens the teams, passes messages on and writes the answer.
+The Orchestrator leads each answer: it opens the agents and teams, passes messages on and says what came of it.
 Like every agent, it counts no steps. What stops it:
 
 - its work is done;
@@ -49,9 +49,9 @@ Like every agent, it counts no steps. What stops it:
   many tokens**, KOLONİ's monthly budget;
 - **Stop**.
 
-A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
-ask you. Each sub-agent in it has a clock of its own (see
-[When an agent moves nothing](#when-an-agent-moves-nothing)).
+An answer has no clock that ends it: **Stop** ends it, and the cards below ask you.
+Each agent it opens has a clock of its own, and one that works on after the answer has Settings'
+minutes and hours too (see [When an agent moves nothing](#when-an-agent-moves-nothing)).
 
 ### When an agent goes round in circles
 
@@ -69,7 +69,7 @@ sub-agent's. It stops an agent when:
   message. "Running the tests." before a test run after each edit is no loop: each edit moves.
 
 Something moves when a file changes - for a sub-agent, a file it changed itself (another agent's
-change starts none of its counts again); for the Orchestrator, any file of its turn -, it opens an
+change starts none of its counts again); for the Orchestrator, any file of its answer -, it opens an
 agent, or it sends a message to one it had not written to among its last three.
 A command that succeeds is judged by what it said, like any call. A call with other arguments, or one
 that gets a new result (a team's report), is new; the same call made several times in one step
@@ -91,7 +91,7 @@ result - "KOLONİ: you keep repeating read_file and nothing has changed between 
 way, or write your report and end." Its counts start again and it goes on. If it goes round in
 circles again, KOLONİ stops it: it fails with the reason ("stopped going round in circles: read_file
 failed 5 times …"), and its Orchestrator is told, as of any agent that failed, and goes on - it may
-give the job another way, or do it itself. No card asks you, in a turn you watch or not, and the
+give the job another way, or do it itself. No card asks you, you there or not, and the
 chat gets no line of KOLONİ's.
 
 One that waits on its own work - a command of its that still runs, a service it started, an agent it
@@ -111,7 +111,7 @@ up where one may be picked. Last comes the rule:
 
 An agent that failed any other way - its provider, your **Stop** (also during its last step, below),
 the Orchestrator's `stop_agent`, a Stop of its team, its role's tokens - is reported as before, with
-no such line. Gone on with in a later turn, the Orchestrator
+no such line. Gone on with in a later answer, the Orchestrator
 is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
 a stronger model rather than the same task again."
 
@@ -130,20 +130,20 @@ the call that stopped it; a call it makes after that ends it, and is not run.
   message's is already reached. The message's token limit holds it as
   any step.
 - Whatever happens to the agent in it - its word, its time running out, its provider failing - it
-  ends failed, with the loop guard's reason, never finished. A Stop of the turn, or the turn's own
-  limit met in it, ends the turn as they always do.
+  ends failed, with the loop guard's reason, never finished. A **Stop**, or the message's token limit
+  met in it, ends it as they always do.
 - There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), of its
-  team, or of the turn -, a token or money limit, its provider failing, the clock below (it ends the
+  team, or of the answer that waits for it -, a token or money limit, its provider failing, the clock below (it ends the
   agent's work from outside), for a CLI working with its own tools (nothing reaches it between its
-  steps), or for the Orchestrator itself (its end is the turn's). A Stop during its last step ends it
+  steps), or for the Orchestrator itself (its end is the answer's). A Stop during its last step ends it
   as a Stop: its Orchestrator hears of your Stop, with no rule.
 
-#### A role stopped twice in a turn
+#### A role stopped twice in an answer { #a-role-stopped-twice-in-a-turn }
 
-Where KOLONİ stopped two agents of one role in a turn - going round in circles or moving nothing -
+Where KOLONİ stopped two agents of one role in one answer - going round in circles or moving nothing -
 the third time the Orchestrator opens that role (`spawn_agent`, or going on with one) the card that
 opens an agent asks you, whatever Settings' **Opening a sub-agent** says, with the reason "Coder was
-stopped twice this turn for going round in circles or moving nothing. Open it again?".
+stopped twice in this answer for going round in circles or moving nothing. Open it again?".
 
 - **Open agent** opens it, and the count of that role starts again - only a yes on this card does.
 - **Reject** turns it down, as any agent you turn down: the Orchestrator is told. Where the card also
@@ -151,7 +151,7 @@ stopped twice this turn for going round in circles or moving nothing. Open it ag
 - The Orchestrator never answers this card for you - at **Full auto** too, you there or not.
 
 Each stop counts once. The steps of a team's recipe and KOLONİ's own looks (a review, a try) are not
-counted, and the count ends with the turn.
+counted, and the count ends with the answer.
 
 #### What the Orchestrator sees before that
 
@@ -171,24 +171,24 @@ reads as before.
 
 #### When the Orchestrator goes round in circles
 
-In a turn you started, the first time it is told, in its next step, to try a different approach or
+In an answer in a chat, the first time it is told, in its next step, to try a different approach or
 to report what it did and end. Its counts start again and it goes on; you see nothing. If it goes
 round in circles again, a card under the call asks you:
 
 > The Orchestrator has no step limit, and it seems to go round in circles: its last 10 calls each
 > repeated one it had made, with the same result, with no change of this turn on record and no
 > command of its own succeeding in between. Go on lets it carry on; Stop here ends it, with what it
-> did so far. With no answer in 10 minutes its turn ends, its work kept.
+> did so far. With no answer in 10 minutes its answer ends, its work kept.
 
 - **Go on**: it carries on, and the counts start again.
-- **Stop here**: the turn ends with that reason.
-- **No answer in 10 minutes**: the turn ends by itself. What is in the project stays, and work in
+- **Stop here**: the answer ends with that reason.
+- **No answer in 10 minutes**: the answer ends by itself. What is in the project stays, and work in
   agents' copies stays behind its cards, as at **Stop**. KOLONİ's line in the chat says how many
   agents it had opened, how many files it had changed in the project, and which call it repeated.
   A message you sent meanwhile then goes on.
 
-Either way the turn ends there: nothing more is waited for, and no other card comes. Where this
-turn's work is already in the project, it ends **completed**, not red, with KOLONİ's line saying why
+Either way the answer ends there: it waits for nothing more, and no other card comes. Where this
+answer's work is already in the project, it ends **completed**, not red, with KOLONİ's line saying why
 it ended; otherwise it fails with the reason.
 
 The card waits for you at every level, **Full auto** too. As it goes up, KOLONİ tells you on the
@@ -198,8 +198,8 @@ desktop, where you switched that on (Settings › Notifications):
 ### When an agent moves nothing
 
 Since 0.1.11 each sub-agent has a clock of its own. Where nothing of its work moves for **10
-minutes** in a turn you can be asked in - one you started - or, once the answer that opened it
-is over, for Settings › Limits and money › **Stuck after this many minutes with no progress**, it is told
+minutes** while the answer that opened it runs - or, once that answer is over, for Settings ›
+Limits and money › **Stuck after this many minutes with no progress** -, it is told
 once:
 
 > KOLONİ: nothing of your work has moved for 10 minutes. Try another way, or write your report and
@@ -211,14 +211,14 @@ that failed - with the same advice as after a loop, a tier up where one may be p
 No card asks you, and the chat gets no line of KOLONİ's. Where it moves between the two, it is told
 again at its next quiet spell, not stopped. This word is the clock's own: one the loop guard told is
 still told here before it is stopped, and the other way round. Its Orchestrator is told the rule
-after its report, and the stop counts to its role's two in the turn, as a loop guard's stop does
+after its report, and the stop counts to its role's two in the answer, as a loop guard's stop does
 (see [What its Orchestrator is told](#what-its-orchestrator-is-told)); but it takes no last step:
 the clock ends its work from outside, where nothing more reaches it.
 
 What moves its work: a file it changes itself, a failing command of its that passes, an agent it
 opens, and a call that brings something new - other arguments, or a result it had not had. A call
 that repeats one it made, with the result it had, moves nothing. Opening an agent moves the opener,
-not the one opened; and the clock itself, starting again, moves nothing of the turn's.
+not the one opened; and the clock itself, starting again, moves nothing of the answer's.
 
 The clock does not run out while something of it is under way or waits for someone else: a call of
 it is open (a command, a card waiting for you, a reply it waits for), a command of it runs, its model
@@ -247,19 +247,18 @@ What neither the loop guard nor this clock sees:
 
 ### When the Orchestrator's model is slow to answer
 
-In a turn you started, when the Orchestrator's model has said nothing for 5 minutes while it was
+In an answer, when the Orchestrator's model has said nothing for 5 minutes while it was
 asked - no words, no call - KOLONİ says so once, on a line of its own in the chat:
 
-> No answer from Codex · gpt-6-astra for 5 minutes - Stop ends the turn.
+> No answer from Codex · gpt-6-astra for 5 minutes - Stop ends the answer.
 
 Time on a tool (a sub-agent, a command) or on a card that waits for you does not count. Nothing is
-stopped and nothing waits for you: the turn goes on as soon as the model answers. To end it, press
+stopped and nothing waits for you: the answer goes on as soon as the model speaks again. To end it, press
 **Stop**; to go on with another model, pick it in the chat's model picker (or give the Orchestrator
 role a model of its own, see [A role's model](../models/tiers.md#a-roles-model)) and send your message
 again.
 
-A sub-agent has no such line (one whose provider fails is moved to the next model of its tier), nor
-does a turn nobody watches.
+A sub-agent has no such line (one whose provider fails is moved to the next model of its tier).
 
 ## A sub-agent that stops unfinished
 
@@ -268,7 +267,7 @@ failed, its role's tokens ran out - and changed something in its own copy keeps 
 in the chat ("*Coder* did not finish its work: this is what it had changed"); nobody waits for it, and
 the card's buttons decide the kept work, as on any card of changes. Its opener is told why it
 stopped and what it said last, and goes on: it may hand what is left to another agent, tell it to go
-on with `message_agent`, or say in its answer what is left undone. After the turn, ask the
+on with `message_agent`, or say in its answer what is left undone. After the answer, ask the
 Orchestrator in your next message to go on with it.
 
 ## A chat from before 0.1.14
