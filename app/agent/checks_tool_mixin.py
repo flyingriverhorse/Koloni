@@ -188,7 +188,10 @@ class ChecksToolMixin(StatusToolMixin):
     async def _checks_asked(self: "AgentRunner", ctx: Ctx, held: Proof) -> str:
         """`_run_checks` while its call holds the turn's checks: a pass each call (one test run
         at a time: the slots, `SlotsMixin`); a call where nothing was due runs no pass and answers
-        not complete (`checks_now.NOTHING_TO_CHECK`)."""
+        not complete (`checks_now.NOTHING_TO_CHECK`). A new pass forgets the last one's answer
+        and its Stop: a pass cut short is never read as the earlier green (`_tests_fact`), and an
+        earlier Stop leaves this one running."""
+        held.answered = None
         ran, said = await self._proof_pass(ctx)
         if ran is None:  # (nothing was due: no pass)
             return checks_now.answer(
