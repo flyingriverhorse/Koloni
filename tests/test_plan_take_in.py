@@ -17,7 +17,7 @@ from app.shell.command_runner import REJECTED
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
 from tests.fakes import Script
-from tests.keyed import NO_ORIGIN, OWN
+from tests.keyed import OWN
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_decisions import chat as project_chat
@@ -224,62 +224,20 @@ def test_a_redo_takes_in_with_take_in(make_client, tmp_path):
 
 
 def test_a_message_that_reads_like_a_plans_work_is_no_click(make_client, wait_run, project_dir):
-    """The mark is the route's, never the words: a message from no page that starts as an approved
-    plan's work, with words it says were typed, takes nothing in."""
+    """The mark is the route's, never the words: a message that starts as an approved plan's work
+    is the user's message, never a plan's approval."""
     client, _model = make_client({"Lead": [text("ok")]})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations", headers=OWN).json()["id"]
     sent = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": APPROVED + "PLAN: take it all in.", "typed": "take it all in"},
-        headers=NO_ORIGIN,
+        headers=OWN,
     )
     assert sent.status_code in (200, 201), sent.text
     run_id = sent.json()["run"]["id"]
     wait_run(client, cid, run_id)
-    runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         run = session.get_one(Run, run_id)
-        assert (run.by_user, run.users_click) == (False, False)
+        assert (run.by_user, run.users_click) == (True, False)
         assert plan_work(session, run_id) is False  # (k-canli-2a review: no plan's work either)
-    runner._take_in_turns.pop(run_id, None)
-    assert runner._takes_in(run_id) is False
-
-
-@needs_git
-def test_a_no_page_plans_woken_answer_holds_the_level_as_its_head_does(
-    make_client, wait_run, project_dir
-):
-    """A plan drawn for a message from no page: its work holds the chat at Ask, and so does an
-    answer its agent's report wakes, while it runs."""
-    from tests.test_message_origin import chat_at, over, planned_from_no_page, raise_to
-    from tests.test_take_in_scenarios import ready
-
-    ready(project_dir)
-    coder, woken_step = Gate(), Gate()
-    client, _model = make_client(
-        {
-            "Lead": [
-                text("PLAN: 1. the Coder runs the tests."),
-                step(bg("Coder", "run the tests", "s")),
-                text("Coder is at work"),
-                woken_step.step(text("read it")),
-                text("x"),
-            ],
-            "Coder": [coder.step(text("tests ran"))],
-        }
-    )
-    cid = chat_at(client, project_dir, "ask")
-    never = {"spawn_approval": "never"}
-    assert client.patch(f"/api/conversations/{cid}", json=never, headers=OWN).status_code == 200
-    work = approve(client, planned_from_no_page(client, cid, wait_run))
-    wait_run(client, cid, work, timeout=LONG)
-    coder.release()
-    woken_step.wait_partial()
-    woken = woken_one(client, cid, 30, over=False)
-    assert woken.woken_by == work
-    assert raise_to(client, cid).status_code == 409  # (its answer runs: Ask holds)
-    woken_step.release()
-    settled(client, cid, 30)
-    over(client, woken.id)
-    assert raise_to(client, cid).status_code == 200  # (its chain is over)

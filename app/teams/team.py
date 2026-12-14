@@ -591,9 +591,9 @@ def would_run(
     whole = entries = guide(providers)
     if role is not None and role.pick_from is not None:
         entries = [entry for entry in entries if entry.provider_id in role.pick_from]
-    # By how the provider is set up (a new conversation starts at Ask); `spawn_agent`
+    # By how the provider is set up (with no chat, as at the lowest level); `spawn_agent`
     # asks the client itself, which is built from the same settings.
-    mode = conversation.permission_mode if conversation else "ask"
+    mode = conversation.permission_mode if conversation else "auto_edit"
 
     has = (role.tools if tools is None else list(tools)) if role else []
     by_id = {one.id: one for one in providers}
@@ -806,8 +806,8 @@ def _judges(would: Would) -> Would:
     """`would` as a judge is asked on it.
     What holds a provider back from an agent's pick (`cannot_pick`: a CLI whose tools of its own
     act unasked short of Full auto) is no matter for an answer with every tool off (`askable`
-    passes over one that keeps them). So Settings, which reads `would` at Ask, does not hide the
-    Native Copilot that a Full auto turn's judge asks."""
+    passes over one that keeps them). So Settings, which reads `would` at Auto-edit, does not hide
+    the Native Copilot that a Full auto turn's judge asks."""
     return replace(would, cannot_pick={})
 
 

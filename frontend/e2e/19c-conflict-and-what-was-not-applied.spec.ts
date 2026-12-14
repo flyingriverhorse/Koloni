@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, contrasts, level, openFreshConversation, repoProject, shot } from './helpers'
+import { agentFold, askBeforeOpening, branchOf, contrasts, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -17,7 +17,7 @@ async function twoCoders(page: Page) {
   const cid = await openFreshConversation(page, { root })
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
-  await level(page, 'ask')
+  await askBeforeOpening(page, root)
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
@@ -72,7 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
     const cid = await openFreshConversation(page, { root })
     const chat = page.getByRole('region', { name: 'Chat' })
     await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
-    await level(page, 'ask')
+    await askBeforeOpening(page, root)
     await page.getByLabel('Message', { exact: true }).fill('a coder on the config file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await chat.getByRole('button', { name: 'Open agent' }).click()

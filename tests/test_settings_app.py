@@ -118,7 +118,7 @@ def test_a_new_app_has_a_projects_defaults(client):
         "search_order": "cli",
         "search_agy": False,
         "notify_desktop": False,
-        "new_chat_mode": "ask",
+        "new_chat_mode": "auto_edit",
         "new_chat_plan_first": False,
         "new_chat_provider_id": None,
         "new_chat_model_id": None,

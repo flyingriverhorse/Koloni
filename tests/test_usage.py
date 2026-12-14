@@ -532,11 +532,11 @@ def test_a_cli_that_was_stopped_before_its_end_is_on_record_as_cut(
     client, provider, default = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "n.txt", "content": "x"}},
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     wait_status(client, cid, "waiting_approval")
     client.post(f"/api/runs/{run_id}/cancel")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"

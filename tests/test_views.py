@@ -93,7 +93,7 @@ def test_a_view_file_carries_only_its_own_policy_and_other_answers_keep_theirs(
 ):
     (project_dir / "a.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     client, _model = make_client([step(call("show", {"path": "a.svg"}, "v1")), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "ask")
+    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     page = client.get(line["url"])
@@ -237,9 +237,15 @@ def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
     client, _model = make_client(
         [
             step(
-                call("write_file", {"path": "page.html", "content": "<link href=Style.CSS>"}, "w1")
+                call(
+                    "write_file",
+                    {"path": ".github/page.html", "content": "<link href=Style.CSS>"},
+                    "w1",
+                )
             ),
-            step(call("write_file", {"path": "style.css", "content": "p{color:red}"}, "w2")),
+            step(
+                call("write_file", {"path": ".github/style.css", "content": "p{color:red}"}, "w2")
+            ),
             text("ok"),
         ]
     )
@@ -250,7 +256,9 @@ def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
         client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["applied", "proposed"]
     )
     line = next(
-        v for v in client.get(f"/api/conversations/{cid}/views").json() if v["path"] == "page.html"
+        v
+        for v in client.get(f"/api/conversations/{cid}/views").json()
+        if v["path"] == ".github/page.html"
     )
     beside = client.get(line["url"].rsplit("/", 1)[0] + "/Style.CSS")
     assert beside.status_code == 200 and beside.text == "p{color:red}"
@@ -263,7 +271,11 @@ def test_a_page_asked_for_under_the_address_of_its_kept_text_gets_that_and_not_a
     change had come, and got the second's text; turned down, the list gave the same address
     again and the frame kept showing what nobody kept."""
     client, _model = make_client(
-        [write("page.html", "<p>one</p>", "w1"), write("page.html", "<p>two</p>", "w2"), text("ok")]
+        [
+            write(".github/page.html", "<p>one</p>", "w1"),
+            write(".github/page.html", "<p>two</p>", "w2"),
+            text("ok"),
+        ]
     )
     cid, _run_id = start(client, project_dir)
     (first,) = wait_status(client, cid, "waiting_approval")["file_changes"]
@@ -312,7 +324,7 @@ def test_a_pdf_is_shown_and_served_for_the_browsers_viewer_by_both_ways(
     pdf = b"%PDF-1.4\n%%EOF\n"
     (project_dir / "report.pdf").write_bytes(pdf)
     client, _model = make_client([step(call("show", {"path": "report.pdf"}, "v1")), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "ask")
+    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert line["kind"] == "pdf"
@@ -337,7 +349,7 @@ def test_a_document_is_shown_and_served_as_its_own_type_under_a_views_policy(
     it is, sandboxed as any view, and only with the page's key."""
     (project_dir / "plan.docx").write_bytes(b"PK\x03\x04 a docx")
     client, _model = make_client([step(call("show", {"path": "plan.docx"}, "v1")), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "ask")
+    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert line["kind"] == "docx"

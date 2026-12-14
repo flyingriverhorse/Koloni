@@ -737,7 +737,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         to decide: each harm of the line
         one it takes (`risk_judge.judges`), where it runs a fact (`known`), in a turn the user
         watches at Full auto - not a To-do task's -, and what it names on the disk where it is
-        written (`risk_judge.on_disk`, under `root`). Ask, Auto-edit and every other turn nobody
+        written (`risk_judge.on_disk`, under `root`). Auto-edit and every other turn nobody
         watches keep the list as it is. `push`: a push's, whose line and
         repository `_push_takes` reads - the turn alone is looked at here."""
         reason, record = found

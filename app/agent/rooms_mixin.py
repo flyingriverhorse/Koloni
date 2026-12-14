@@ -248,18 +248,16 @@ class RoomsMixin:
         """Add a role an agent proposes to the user's list: ("succeeded", words), or ("denied",
         words) where the user declines. `args`: its name, description, instructions and tools - and,
         for an expert, what it knows and its sources. The user is asked on a card
-        (`_create_role_card`) at Ask, and below Full auto where the role is to read an address or
-        research a topic on the web. ToolError where the arguments are wrong, the name or the
-        expert's folder is taken, or an expert's sources need web tools the creating agent's role
-        does not make. The new role is in no team."""
+        (`_create_role_card`) below Full auto: a role is instructions later agents run under, as
+        a standing file is (`standing_asks`). ToolError where the arguments are wrong, the name or
+        the expert's folder is taken, or an expert's sources need web tools the creating agent's
+        role does not make. The new role is in no team."""
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
         name, tools, known = self._create_role_args(args)
         # An address it is to read is one more GET of this agent's, a topic to research one more
-        # search too: only one that makes them, and the user is shown it below Full auto (the
-        # card lists the sources).
-        reads_web = bool(known) and knowledge.reads_web(known)
+        # search too: only one that makes them (the card lists the sources).
         if known and (missing := knowledge.web_tools(known) - set(ctx.tools)):
             raise ToolError(
                 f"an address or a topic to learn from is a web request "
@@ -278,7 +276,7 @@ class RoomsMixin:
         if taken:
             raise ToolError(taken)
 
-        if mode == "ask" or (reads_web and mode != "full_auto"):
+        if mode != "full_auto":
             proposal = {
                 "tool_call_id": call_id,
                 "run_id": ctx.run_id,

@@ -6,7 +6,7 @@ A small web app, built by the ready **Web app** team, from the first message to 
    KOLONİ makes it a git repository as you open it, so the team can work on a branch.
 2. **Pick the team.** On the canvas, **Teams for this chat** → **Manual**, then the **Web app** team
    with its default recipe, **Feature**. Or leave **Orchestrator decides** and let it pick.
-3. **Choose a level.** Keep **Ask before changes** the first time. The team works on its lead's git
+3. **Choose a level.** Keep **Auto-edit files** the first time. The team works on its lead's git
    branch, so your folder does not change until the work is merged.
 4. **Write the message**, for example: "A one-page to-do list app in plain HTML and JavaScript, with a
    test." With **Plan first** on, you approve a plan first.

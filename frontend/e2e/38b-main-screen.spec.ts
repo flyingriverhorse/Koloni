@@ -87,7 +87,8 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
   const id = await openFreshConversation(page)
   const chat = chatOf(page)
   try {
-    await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+    // (a command's card: at Auto-edit files a file is written at once)
+    await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })
     await chat.getByRole('button', { name: 'Hide chat' }).click()
@@ -97,14 +98,14 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
     await expect(waits).toHaveCSS('color', 'rgb(146, 90, 13)')
     await chat.getByRole('button', { name: /^Chat/ }).click()
     await chat.getByRole('button', { name: 'Reject' }).click()
-    await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByText('The check is done.')).toBeVisible({ timeout: 20_000 })
     await chat.getByRole('button', { name: 'Hide chat' }).click()
     await expect(chat.getByText(/waits? for you/)).toHaveCount(0)
   } finally {
-    // Left as it was found: a change still waiting is turned down.
-    const conv = id ? await (await request.get(`/api/conversations/${id}`)).json() : { file_changes: [] }
-    for (const change of conv.file_changes ?? [])
-      if (change.status === 'proposed') await request.post(`/api/file-changes/${change.id}/reject`, { headers: OWN })
+    // Left as it was found: a command still waiting is turned down.
+    const conv = id ? await (await request.get(`/api/conversations/${id}`)).json() : { commands: [] }
+    for (const command of conv.commands ?? [])
+      if (command.status === 'proposed') await request.post(`/api/commands/${command.id}/reject`, { headers: OWN })
   }
 })
 

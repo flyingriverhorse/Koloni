@@ -49,10 +49,10 @@ def test_apply_on_a_card_that_is_only_to_discard_is_refused_and_deletes_nothing(
     unreadable_once(monkeypatch)
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"a.txt": "refused"}
+        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "refused"}
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        assert (folder / "tree" / "a.txt").read_text(encoding="utf-8") == "A"
-        assert not (project_dir / "a.txt").exists()
+        assert (folder / "tree" / "AGENTS.md").read_text(encoding="utf-8") == "A"
+        assert not (project_dir / "AGENTS.md").exists()
         assert card_of(client, cid)["status"] == "kept"
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
         assert kept_folders(settings_env) == []
@@ -65,12 +65,12 @@ def test_a_file_the_kept_copy_no_longer_changes_leaves_the_card_and_the_copy_is_
     (folder,) = kept_folders(settings_env)
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert files(card) == {"a.txt": "ready"}
-        (folder / "tree" / "a.txt").unlink()  # since the card was shown
+        assert files(card) == {"AGENTS.md": "ready"}
+        (folder / "tree" / "AGENTS.md").unlink()  # since the card was shown
         said = client.post(f"/api/merges/{card['id']}/approve")
         assert said.status_code == 200 and said.json()["files"] == []
         assert said.json()["status"] == "discarded"
-        assert not (project_dir / "a.txt").exists() and kept_folders(settings_env) == []
+        assert not (project_dir / "AGENTS.md").exists() and kept_folders(settings_env) == []
 
 
 def test_after_a_restart_a_card_apply_took_nothing_of_is_as_it_was_shown_again(
@@ -183,7 +183,7 @@ def test_a_kept_card_is_decided_once_though_two_decisions_overlap(
             go.set()
         assert first.result(5) is True
         assert card_of(client, cid)["status"] == "applied"
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
 
 
 # --- kept while the app runs -----------------------------------------------------------------
@@ -199,16 +199,19 @@ def test_a_copy_kept_by_an_error_is_shown_at_once_as_it_is_after_a_restart(
 
     monkeypatch.setattr(AgentRunner, "_record_merge", record)
     client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("AGENTS.md", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = wait_run(client, cid, run_id)
     (card,) = snap["merges"]
-    assert card["status"] == "kept" and files(card) == {"a.txt": "ready"}
+    assert card["status"] == "kept" and files(card) == {"AGENTS.md": "ready"}
     assert "+A" in card["files"][0]["diff"]
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["merges"][0]["status"] == "applied"
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
     assert [f["status"] for f in snap["file_changes"]] == ["applied"]
     assert (
         not copies.folder(client.app.state.settings.runtime_root)
@@ -311,18 +314,18 @@ def test_after_a_restart_a_kept_copy_whose_tree_became_a_link_is_only_to_discard
     (folder,) = kept_folders(settings_env)
     victim = tmp_path / "victim"
     victim.mkdir()
-    (victim / "a.txt").write_text("THE SECRET", encoding="utf-8")
+    (victim / "AGENTS.md").write_text("THE SECRET", encoding="utf-8")
     shutil.rmtree(folder / "tree")
     copies._link(folder / "tree", victim)
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"a.txt": "refused"}
+        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "refused"}
         assert "SECRET" not in json.dumps(client.get(f"/api/conversations/{cid}").json())
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
         assert kept_folders(settings_env) == []
-    assert (victim / "a.txt").read_text(encoding="utf-8") == "THE SECRET"
-    assert not (project_dir / "a.txt").exists()
+    assert (victim / "AGENTS.md").read_text(encoding="utf-8") == "THE SECRET"
+    assert not (project_dir / "AGENTS.md").exists()
 
 
 @pytest.mark.parametrize(
@@ -374,12 +377,12 @@ def test_after_a_restart_a_card_that_was_ready_is_not_once_nothing_vouches_for_i
 ):
     cid = interrupted(settings_env, project_dir)
     with again(settings_env) as client:
-        assert files(card_of(client, cid)) == {"a.txt": "ready"}
+        assert files(card_of(client, cid)) == {"AGENTS.md": "ready"}
     (folder,) = kept_folders(settings_env)
     (folder / copies.BASE_FILE).write_text("[" * 200000, encoding="utf-8")
     with again(settings_env) as client:
-        assert files(card_of(client, cid)) == {"a.txt": "conflict"}
-        assert (folder / "tree" / "a.txt").is_file()
+        assert files(card_of(client, cid)) == {"AGENTS.md": "conflict"}
+        assert (folder / "tree" / "AGENTS.md").is_file()
 
 
 def test_a_kept_file_with_no_diff_to_show_is_a_conflict_wherever_the_project_has_another(
@@ -446,14 +449,14 @@ def test_a_kept_copy_without_its_base_is_shown_against_the_project_and_apply_del
         assert card["status"] == "kept" and card["kept_in"] == str(folder / "tree")
         # what the agent is on record with is offered, never as ready; what else differs
         # may be the user's own work since, and is not (tests/test_copy_second_review.py)
-        assert files(card) == {"a.txt": "conflict", "hello.py": "left_out"}
+        assert files(card) == {"AGENTS.md": "conflict", "hello.py": "left_out"}
         assert all(one["two_way"] for one in card["files"])
         new, changed = card["files"]
         assert "+A" in new["diff"] and changed["diff"] is None
         said = client.post(f"/api/merges/{card['id']}/approve")
         assert said.status_code == 200
-        assert files(said.json()) == {"a.txt": "applied", "hello.py": "left_out"}
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert files(said.json()) == {"AGENTS.md": "applied", "hello.py": "left_out"}
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('the user')\n"
         assert (project_dir / "gone.txt").read_text(encoding="utf-8") == "the project's"
         assert not (project_dir / "dist").exists()
@@ -486,9 +489,9 @@ def test_a_copy_laid_out_as_before_there_were_trees_can_be_applied(settings_env,
     with again(settings_env) as client:
         card = card_of(client, cid)
         assert card["status"] == "kept" and card["kept_in"] == str(folder)
-        assert files(card) == {"a.txt": "conflict"} and card["files"][0]["two_way"]
+        assert files(card) == {"AGENTS.md": "conflict"} and card["files"][0]["two_way"]
         assert client.post(f"/api/merges/{card['id']}/approve").json()["status"] == "applied"
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
         assert kept_folders(settings_env) == []  # nor a base written beside the copy's folder
 
 
@@ -500,15 +503,15 @@ def test_apply_on_a_two_way_card_writes_what_it_showed_and_discard_touches_nothi
     lose_the_base(folder, None)
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert files(card) == {"a.txt": "conflict"}
-        (folder / "tree" / "a.txt").write_text("NOT WHAT WAS SHOWN", encoding="utf-8")
+        assert files(card) == {"AGENTS.md": "conflict"}
+        (folder / "tree" / "AGENTS.md").write_text("NOT WHAT WAS SHOWN", encoding="utf-8")
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
         said = card_of(client, cid)
-        assert said["status"] == "kept" and files(said) == {"a.txt": "conflict"}
+        assert said["status"] == "kept" and files(said) == {"AGENTS.md": "conflict"}
         assert "+NOT WHAT WAS SHOWN" in said["files"][0]["diff"] and said["files"][0]["two_way"]
-        assert not (project_dir / "a.txt").exists() and len(kept_folders(settings_env)) == 1
+        assert not (project_dir / "AGENTS.md").exists() and len(kept_folders(settings_env)) == 1
         assert client.post(f"/api/merges/{card['id']}/reject").json()["status"] == "rejected"
-        assert not (project_dir / "a.txt").exists() and kept_folders(settings_env) == []
+        assert not (project_dir / "AGENTS.md").exists() and kept_folders(settings_env) == []
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
 
 

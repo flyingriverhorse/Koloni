@@ -668,7 +668,7 @@ def test_with_no_model_for_your_words_main_is_its_card_at_once(
     assert not [one for one in ran if added & set(one) and "--get-url" not in one], ran
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_ask_and_auto_edit_keep_the_lists_card(judging, wait_run, pushed, mode):
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed, mode=mode)

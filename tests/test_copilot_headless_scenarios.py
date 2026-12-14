@@ -61,7 +61,7 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
         ],
         **P4,  # (below Full auto a Copilot on protocol 3 runs as its talker)
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
@@ -83,7 +83,7 @@ def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
     client, provider = copilot_native(
         [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -589,26 +589,27 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
 ):
     # (An empty newFileContents is not a deletion: what it will hold is in fileEdits.)
     client, provider = copilot_native(
-        [{"write": "notes.txt", "content": "kept\n", "contents": "", "edits": True}, {"say": "ok"}]
+        [{"write": "GEMINI.md", "content": "kept\n", "contents": "", "edits": True}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    card = proposed(client, cid, "notes.txt")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    card = proposed(client, cid, "GEMINI.md")
     assert "+kept" in card["diff"]
     client.post(f"/api/file-changes/{card['id']}/approve")
     wait_run(client, cid, run_id)
-    assert (project_dir / "notes.txt").read_text(encoding="utf-8") == "kept\n"
+    assert (project_dir / "GEMINI.md").read_text(encoding="utf-8") == "kept\n"
 
 
 @pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_deletion_is_asked_about_as_one(copilot_native, wait_run, project_dir):  # noqa: F811
-    client, provider = copilot_native([{"delete": "hello.py", "edits": True}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = copilot_native([{"delete": "AGENTS.md", "edits": True}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "hello.py" in question["question"] and "delete" in question["question"]
+    assert "AGENTS.md" in question["question"] and "delete" in question["question"]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Deny"}, headers=ORIGIN)
     wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("write", REJECT)]
-    assert hello(project_dir) == "print('hi')\n"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hi')\n"
 
 
 def test_without_file_edits_a_write_elsewhere_than_it_names_is_rejected(
@@ -944,26 +945,6 @@ def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("shell", REJECT)] and hello(project_dir) != "x"
-
-
-@pytest.mark.usefixtures("p3_below_full_auto")
-def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native(
-        [{"shell": here_string(ADD_B), "touches": {"b.py": "x"}}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    card = proposed(client, cid, "b.py")
-    assert "+print('b')" in card["diff"]
-    client.post(f"/api/file-changes/{card['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)] and not (project_dir / "b.py").exists()
-    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("b.py", "rejected")]
-    assert snap["commands"] == []
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
 # --- 11. The security review's probes (rev-r183): each stays a command ----------------------
@@ -1371,73 +1352,6 @@ def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_pr
 TWO = "*** Begin Patch\n*** Add File: a.txt\n+made a\n*** Add File: b.txt\n+made b\n*** End Patch"
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
-def test_a_one_file_apply_patch_is_its_file_card(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native(
-        [{"patch": f"*** Begin Patch\n{UPDATE_HELLO}\n*** End Patch"}, {"say": "Patched."}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    card = proposed(client, cid, "hello.py")
-    assert "+print('hello')" in card["diff"]
-    assert hello(project_dir) == "print('hi')\n"  # nothing written before the yes
-    client.post(f"/api/file-changes/{card['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("write", APPROVE)]
-    assert hello(project_dir) == "print('hello')\n"
-    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("hello.py", "applied")]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
-
-
-@pytest.mark.usefixtures("p3_below_full_auto")
-def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native([{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    for path in ("a.txt", "b.txt"):
-        card = proposed(client, cid, path)
-        assert f"+made {path[0]}" in card["diff"]
-        assert not (project_dir / "a.txt").exists()  # nothing before every file's yes
-        client.post(f"/api/file-changes/{card['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("write", APPROVE)]
-    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-        ("a.txt", "applied"),
-        ("b.txt", "applied"),
-    ]
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "made b\n"
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
-
-
-@pytest.mark.usefixtures("p3_below_full_auto")
-def test_one_refused_file_of_an_apply_patch_refuses_it_all(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native([{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'a.txt')['id']}/approve")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'b.txt')['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("write", REJECT)]
-    assert not (project_dir / "a.txt").exists() and not (project_dir / "b.txt").exists()
-    # (the one approved is closed as never made: its patch was declined)
-    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-        ("a.txt", "failed"),
-        ("b.txt", "rejected"),
-    ]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
-
-
 def test_an_apply_patch_that_ran_unasked_names_each_file(
     copilot_native,
     wait_run,
@@ -1488,3 +1402,78 @@ def test_an_unasked_patch_names_only_the_files_its_lines_say():
         text = f"*** Begin Patch\n*** Add File: a.txt\n+x{sep}*** Add File: b.txt\n*** End Patch"
         item = _written("apply_patch", "c", text, False, True)["item"]
         assert item["unasked"] == ["a.txt"] and item["parts"] == ["c:0"], sep
+
+
+# (0.2.0: at Auto-edit an ordinary file is written at once; a file that steers agents keeps its diff
+# card - so do the apply_patch cards below.)
+UPDATE_AGENTS = UPDATE_HELLO.replace("hello.py", "AGENTS.md")
+TWO_STANDING = TWO.replace("a.txt", "AGENTS.md").replace("b.txt", "CLAUDE.md")
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_a_one_file_apply_patch_is_its_file_card(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = copilot_native(
+        [{"patch": f"*** Begin Patch\n{UPDATE_AGENTS}\n*** End Patch"}, {"say": "Patched."}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    card = proposed(client, cid, "AGENTS.md")
+    assert "+print('hello')" in card["diff"]
+    written = project_dir / "AGENTS.md"
+    assert written.read_text(encoding="utf-8") == "print('hi')\n"  # nothing before the yes
+    client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("write", APPROVE)]
+    assert written.read_text(encoding="utf-8") == "print('hello')\n"
+    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("AGENTS.md", "applied")]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    for path, made in (("AGENTS.md", "a"), ("CLAUDE.md", "b")):
+        card = proposed(client, cid, path)
+        assert f"+made {made}" in card["diff"]
+        assert not (project_dir / "AGENTS.md").exists()  # nothing before every file's yes
+        client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("write", APPROVE)]
+    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
+        ("AGENTS.md", "applied"),
+        ("CLAUDE.md", "applied"),
+    ]
+    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "made b\n"
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_one_refused_file_of_an_apply_patch_refuses_it_all(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'AGENTS.md')['id']}/approve")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/reject")
+    snap = wait_run(client, cid, run_id)
+    assert answers(copilot_native) == [("write", REJECT)]
+    assert not (project_dir / "AGENTS.md").exists() and not (project_dir / "CLAUDE.md").exists()
+    # (the one approved is closed as never made: its patch was declined)
+    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
+        ("AGENTS.md", "failed"),
+        ("CLAUDE.md", "rejected"),
+    ]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]

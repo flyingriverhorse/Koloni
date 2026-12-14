@@ -894,7 +894,7 @@ def test_native_copilot_runs_at_every_level_now_that_it_asks_first(
     copilot_native, wait_run, project_dir
 ):
     client, provider = copilot_native([{"say": "hello"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     run = wait_run(client, cid, run_id)["runs"][0]
     assert run["status"] == "completed", run["error"]
 

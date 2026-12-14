@@ -3,23 +3,25 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { LevelMenu } from './LevelMenu'
 
-test('the level is three comb cells and its name; a click opens each level with a line on what it does, and Plan first', async () => {
+test('the level is two comb cells and its name; a click opens each level with a line on what it does, and Plan first', async () => {
   const onMode = vi.fn()
   const onPlanFirst = vi.fn()
   render(<LevelMenu mode="auto_edit" onMode={onMode} planFirst={false} onPlanFirst={onPlanFirst} />)
   const button = screen.getByRole('button', { name: 'Permission level: Auto-edit files' })
   expect(button).toHaveTextContent(/^Auto-edit$/)
   expect(button).toHaveAttribute('data-level', 'auto_edit')
-  // (Two of its three cells filled: drawn, not read out.)
-  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(2)
+  // (One of its two cells filled: drawn, not read out.)
+  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(1)
+  expect(button.querySelectorAll('[data-cell]')).toHaveLength(2)
   expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   await userEvent.click(button)
   expect(button).toHaveAttribute('aria-expanded', 'true')
   const menu = screen.getByRole('dialog', { name: 'Permission level' })
   expect(menu).toHaveFocus()
   expect(within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' })).toBeChecked()
-  expect(within(menu).getByRole('menuitemradio', { name: 'Ask before changes' })).toHaveAccessibleDescription(
-    'Each file change and command waits for your card',
+  expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(2)
+  expect(within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' })).toHaveAccessibleDescription(
+    'Writes files at once (revertible); commands still ask',
   )
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
     'Changes and commands run; harmful ones ask, risky ones as Settings says',
@@ -69,20 +71,20 @@ test('with Plan first on, the level says so on its button - "Auto-edit · plan",
 })
 
 test('without a conversation to set it on, the menu has no Plan first', async () => {
-  render(<LevelMenu mode="ask" onMode={vi.fn()} planFirst={false} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Ask before changes' }))
+  render(<LevelMenu mode="auto_edit" onMode={vi.fn()} planFirst={false} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
   expect(screen.queryByRole('switch', { name: 'Plan first' })).toBeNull()
 })
 
 test('the arrows move between the levels only; a level is chosen by a click, Enter or Space', async () => {
   const onMode = vi.fn()
-  render(<LevelMenu mode="ask" onMode={onMode} planFirst={false} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Ask before changes' }))
+  render(<LevelMenu mode="auto_edit" onMode={onMode} planFirst={false} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
   const menu = screen.getByRole('dialog', { name: 'Permission level' })
-  within(menu).getByRole('menuitemradio', { name: 'Ask before changes' }).focus()
+  within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' }).focus()
   await userEvent.keyboard('{ArrowUp}')
   // (No jump round to Full auto, nor any level chosen by moving.)
-  expect(within(menu).getByRole('menuitemradio', { name: 'Ask before changes' })).toHaveFocus()
+  expect(within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' })).toHaveFocus()
   await userEvent.keyboard('{ArrowDown}{ArrowDown}')
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveFocus()
   expect(onMode).not.toHaveBeenCalled()
@@ -216,8 +218,8 @@ test('at Full auto with checks off, one line says so - the switch stays free', a
 })
 
 test('a plain chat has no Test and review changes', async () => {
-  render(<LevelMenu mode="ask" onMode={vi.fn()} planFirst={false} onPlanFirst={vi.fn()} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Ask before changes' }))
+  render(<LevelMenu mode="auto_edit" onMode={vi.fn()} planFirst={false} onPlanFirst={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
   expect(screen.queryByRole('switch', { name: 'Test and review changes' })).toBeNull()
 })
 
@@ -225,7 +227,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
   const onChange = vi.fn()
   const { rerender } = render(
     <LevelMenu
-      mode="ask"
+      mode="auto_edit"
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
@@ -238,7 +240,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
   )
   rerender(
     <LevelMenu
-      mode="ask"
+      mode="auto_edit"
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}
@@ -250,7 +252,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
   )
   rerender(
     <LevelMenu
-      mode="ask"
+      mode="auto_edit"
       onMode={vi.fn()}
       planFirst={false}
       onPlanFirst={vi.fn()}

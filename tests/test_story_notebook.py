@@ -16,7 +16,7 @@ from app import agent
 from app.db.models import BacklogTask, Project, Run, Story, Topic, now
 from app.todo import backlog, stories
 from tests.conftest import scaled
-from tests.test_agent_writes import edit, wait_status
+from tests.test_agent_writes import edit
 from tests.test_backlog import night_task, run_todo, setup
 from tests.test_chat_flow import text
 from tests.test_topic_scenarios import ORIGIN, sent_to, turn
@@ -168,9 +168,7 @@ def test_a_tasks_end_writes_its_result_and_files_in_the_notebook(
     client, _model = make_client([edit(), text(answer)])
     pid, sid, tid = story_task(client, project_dir, "greeting")
     night_task(client, pid, tid)  # (a night's job's turn: only its end moves a task)
-    cid = run_todo(client, pid)["conversation_id"]
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    client.post(f"/api/file-changes/{change['id']}/approve")
+    run_todo(client, pid)  # (Auto-edit: its change is written at once)
     notes = until(lambda: notes_of(client, pid, sid))
     assert [(n["kind"], n["text"], n["by"]) for n in notes] == [
         ("result", "“greeting” — done?", "KOLONİ"),

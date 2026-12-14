@@ -1,26 +1,21 @@
 import { expect, test } from './fixtures'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { openFreshConversation } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const hello = () => readFileSync(path.join(PROJECT_DIR, 'hello.py'), 'utf8')
 
-test('ask the agent for an edit, approve it, see it on disk, then revert it', async ({ page }) => {
+test('ask the agent for an edit, see it on disk at once, then revert it', async ({ page }) => {
   // The Lead writes the file itself here: a conversation with slice 48's default switched off.
   await openFreshConversation(page)
 
   await page.getByLabel('Message', { exact: true }).fill('say hello instead of hi')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
-  // The agent reads the file, then proposes an edit and waits for a decision.
+  // The agent reads the file, then edits it: at Auto-edit files (a new chat's level) it is written at once.
   await expect(page.getByText('read_file hello.py').first()).toBeVisible()
-  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
   const changes = page.getByRole('region', { name: 'Workspace' })
-  await expect(changes.getByText("print('hello')")).toBeVisible()
-  expect(hello()).toBe("print('hi')\n")
-
-  await changes.getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByText('Updated the greeting in hello.py.')).toBeVisible()
   await expect(page.getByText('DONE', { exact: true })).toBeVisible()
   await expect(page.getByText('in 120 · out 54').first()).toBeVisible()
@@ -74,10 +69,12 @@ test('ask the agent for an edit, approve it, see it on disk, then revert it', as
 })
 
 test('a message sent while the agent waits is queued, and rejecting lets it run', async ({ page }) => {
-  const before = hello()
+  // (AGENTS.md steers agents: its change waits on its card at Auto-edit files, where any other file is written at once.)
+  const agents = path.join(PROJECT_DIR, 'AGENTS.md')
+  const before = existsSync(agents)
   await openFreshConversation(page)
 
-  await page.getByLabel('Message', { exact: true }).fill('change the greeting again')
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, queued behind it')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
 
@@ -87,9 +84,9 @@ test('a message sent while the agent waits is queued, and rejecting lets it run'
   await expect(chat.getByText('Queued', { exact: true })).toBeVisible()
 
   await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible()
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   // The queued message runs next, on its own.
   await expect(chat.getByText('Hello! Ask me to read or change a file.')).toBeVisible()
   await expect(chat.getByText('Queued', { exact: true })).toHaveCount(0)
-  expect(hello()).toBe(before)
+  expect(existsSync(agents)).toBe(before)
 })

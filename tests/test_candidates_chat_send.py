@@ -29,14 +29,14 @@ def counted(client):
 
 def test_the_wish_needs_the_apps_own_page(make_client, project_dir):
     client, _model = make_client({"Lead": [text("done")]})
-    cid = chat(client, project_dir, mode="ask")
+    cid = chat(client, project_dir, mode="auto_edit")
     before = counted(client)
     for headers in (NO_ORIGIN, {"Origin": "http://evil.example"}):
         refused = send(client, cid, wish=WISH, headers=headers)
         assert refused.status_code == 403, (headers, refused.text)
     assert counted(client) == before
-    # The same message without the wish is taken at Ask from no page (as any is).
-    assert send(client, cid, headers=NO_ORIGIN).status_code == 201
+    # (Nor is the same message without the wish: a message is the page's alone, 0.2.0.)
+    assert send(client, cid, headers=NO_ORIGIN).status_code == 403
 
 
 def test_refused_without_a_folder_with_now_or_an_orchestrator_that_opens_no_agents(

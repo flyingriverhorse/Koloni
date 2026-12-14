@@ -1,7 +1,7 @@
 """Routes for chats (conversations): listing, creating, reading a snapshot, changing a chat's
 settings, deleting archived chats, and sending a message, which starts a turn.
-Raising a chat's level and most of its settings are taken only from the app's own page; a
-message from elsewhere is taken only in a chat at Ask."""
+Raising a chat's level, most of its settings and a message are taken only from the app's own
+page."""
 
 import asyncio
 import contextlib
@@ -14,15 +14,15 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
-from app.agent.chain import busy_runs, chain_of, outlived
+from app.agent.chain import busy_runs, outlived
 from app.agent.living_mixin import LivingMixin
 from app.agent.words import AGENT_TERMINAL
 from app.api.deps import (
-    from_own_page,
     get_session,
     is_own_page,
     require_origin,
     require_own_origin,
+    require_own_page_message,
 )
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
@@ -102,23 +102,13 @@ from app.workspace import attachments, named_folders, project_map
 
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
-LEVELS = ("ask", "auto_edit", "full_auto")
+LEVELS = ("auto_edit", "full_auto")
 # Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
-LEVEL_NAMES = {
-    "ask": "Ask before changes",
-    "auto_edit": "Auto-edit files",
-    "full_auto": "Full auto",
-}
+LEVEL_NAMES = {"auto_edit": "Auto-edit files", "full_auto": "Full auto"}
 # A chat above the level the box showed as the user acted (`refuse_above_shown`).
 ABOVE_SHOWN = (
     "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
     "Look at the level under the message box, then try again."
-)
-# A level raised while what a message from no page started is open (`_no_page_turn_open`).
-NO_PAGE_TURN_OPEN = (
-    "The permission level cannot be raised yet: a message in this chat did not come from "
-    "KOLONİ's own page, and what it started is not over - its turn, the plan it wrote, or that "
-    "plan's work. Stop it, turn the plan down, or let it end; then raise the level."
 )
 
 
@@ -198,9 +188,9 @@ def _made(
     """A new chat as Settings › How agents work › A new chat starts with says (`new_chat`) - its
     level only where the request is from the app's own page: one that says nothing of where it
     is from (a command an agent runs against the app's address) is not the user's, and its chat
-    starts at Ask before changes (as `_back` and `_users_own_message`; raising a chat's level is
-    the user's alone, `patch_conversation`). What the page picked for it (`NewChatIn`) is taken
-    in place of Settings'; from elsewhere only Plan first on, which narrows."""
+    starts at Auto-edit files (raising a chat's level is the user's alone, `patch_conversation`;
+    a message, too, `post_message`). What the page picked for it (`NewChatIn`) is taken in place
+    of Settings'; from elsewhere only Plan first on, which narrows."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
@@ -839,46 +829,6 @@ async def _change_part(
             raise HTTPException(422, str(exc)) from None
 
 
-def _no_page_turn_open(
-    session: Session, request: Request, conversation: Conversation, was: str
-) -> None:
-    """A level raised from `was` waits while a turn of a message sent from no page of the app is
-    open in the chat (`post_message`), or the work of a plan such a turn wrote (`approve_plan`) -
-    or an answer that work's agents woke (`chain_of`: its head's mark holds it) -, or while that
-    plan waits to be approved: taken at Ask, it would run above Ask - the level is
-    read at each command, not when a message comes. (A turn is open only in this process: a
-    restart interrupts it, and only the user's own is sent again. A plan waits on record.)"""
-    if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
-        return
-    marks, runner = request.app.state.from_no_page, request.app.state.runner
-    mine = [run_id for run_id, chat in marks.items() if chat == conversation.id]
-    # Open: on record so, or its task in the runner not done (its row may say it is over
-    # first). Not held: the Scout's proposals after a turn's end - they only add to To-do.
-    on_record = set(
-        session.scalars(select(Run.id).where(Run.conversation_id == conversation.id, busy_runs()))
-    )
-    heads = {chain_of(session, one)[0] for one in on_record}  # (a woken answer's: its head's)
-    # shortcut: a mark goes once its chain is idle - a report that wakes an answer only later finds
-    # it gone; keep it while its head `outlived` and a report waits, if that is ever seen.
-    held = [one for one in mine if one in on_record or one in heads or runner.is_active(one)]
-    for run_id in set(mine) - set(held):
-        del marks[run_id]
-    # (Only the newest turn's plan can be approved: `approve_plan`.)
-    newest = session.scalars(
-        select(Run)
-        .where(Run.conversation_id == conversation.id)
-        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
-        .limit(1)
-    ).first()
-    waits = (
-        newest is not None
-        and not newest.by_user
-        and (newest.plan or {}).get("status") == "proposed"
-    )
-    if held or waits:
-        raise HTTPException(409, NO_PAGE_TURN_OPEN)
-
-
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationOut,
@@ -894,10 +844,8 @@ async def patch_conversation(
     From a request that does not say it is from the app's own page only the title, a lower
     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
     change is 403 from there. A level other than Full auto is 409 while an agent works with its
-    own tools; a raised level is 409 while what a message from no page of the app started is
-    open (its turn, the plan it wrote, or that plan's work)."""
+    own tools."""
     conversation = _conversation(session, conversation_id)
-    was = conversation.permission_mode
     # (put away while an agent of it works on: stop it first, as for a move or a delete)
     if body.archived and (why := outlived(session, Run.conversation_id == conversation.id)):
         raise HTTPException(409, why)
@@ -927,8 +875,6 @@ async def patch_conversation(
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
-    # After the part's scan (a message may be taken while it is awaited), before anything stops.
-    _no_page_turn_open(session, request, conversation, was)  # (no await from here to commit)
     if body.archived is not None:
         # What the user keeps in view is theirs to say, from the app's own page.
         require_own_origin(request)
@@ -1072,63 +1018,59 @@ def queue_or_start(session: Session, run: Run) -> None:
 
 
 def _users_own_message(
-    project: Project | None, conversation: Conversation, run: Run, content: str, own: bool
+    project: Project | None, conversation: Conversation, run: Run, content: str
 ) -> None:
-    # (A request that says nothing of where it is from is not taken for the user: `own`, see
-    # `from_own_page`.)
-    """For a message from the user's own page: in a chat with a folder, folders it names are read
-    in from now on; the chat is no longer archived and its turn counts as the user's."""
-    if own:
-        # A folder the user names in their own message is one this conversation reads in
-        # from here on, with no card. (What anybody else names opens nothing.) A name in a
-        # message is no leave to change files there: a write is asked as anywhere outside.
-        # shortcut: one KOLONİ never opens is left out without a word here (the agent's call
-        # says why); say so under the message if that leaves the user guessing.
-        # (Not in a plain chat: a folder named there opens nothing - a file named there is
-        # read on a card, once.)
-        if project is not None:
-            # The project itself is never one of its own: listed, a command from an
-            # agent's working copy that names it would be offered the project to write in.
-            opened = [
-                Path(project.root_path).resolve(),
-                *(
-                    Path(f)
-                    for access in ("write", "read")
-                    for f in folders_of(project, conversation, access)
-                ),
-            ]
-            named = [
-                str(folder)
-                for folder in named_folders(content)
-                if not any(folder == f or folder.is_relative_to(f) for f in opened)
-            ]
-            conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
-        # The user writes in it again, from the app's own page: it is back.
-        conversation.archived_at = None
-        # A role named here is the user's word for it, though off or out of the team.
-        run.by_user = True
+    """For a message from the user's own page (`require_own_page_message`): in a chat with a
+    folder, folders it names are read in from now on; the chat is no longer archived and its turn
+    counts as the user's."""
+    # A folder the user names in their own message is one this conversation reads in from here
+    # on, with no card. (What anybody else names opens nothing.) A name in a message is no leave
+    # to change files there: a write is asked as anywhere outside.
+    # shortcut: one KOLONİ never opens is left out without a word here (the agent's call says
+    # why); say so under the message if that leaves the user guessing.
+    # (Not in a plain chat: a folder named there opens nothing - a file named there is read on a
+    # card, once.)
+    if project is not None:
+        # The project itself is never one of its own: listed, a command from an agent's working
+        # copy that names it would be offered the project to write in.
+        opened = [
+            Path(project.root_path).resolve(),
+            *(
+                Path(f)
+                for access in ("write", "read")
+                for f in folders_of(project, conversation, access)
+            ),
+        ]
+        named = [
+            str(folder)
+            for folder in named_folders(content)
+            if not any(folder == f or folder.is_relative_to(f) for f in opened)
+        ]
+        conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
+    # The user writes in it again, from the app's own page: it is back.
+    conversation.archived_at = None
+    # A role named here is the user's word for it, though off or out of the team.
+    run.by_user = True
 
 
-def _typed(body: MessageIn, own: bool) -> str | None:
-    """What the user typed of the message (`Message.typed`): from the app's own page, the whole
-    message - or, where the page wrote it around their words (Fix it), those words alone, only a
-    part of the message as sent (the chat shows what the fix rounds read), else none (""). From no
-    page: None - not known as typed, and never quotable as their ask for a push (0.1.14,
-    `push_words`)."""
+def _typed(body: MessageIn) -> str:
+    """What the user typed of the message (`Message.typed`): the whole message - or, where the
+    page wrote it around their words (Fix it), those words alone, only a part of the message as
+    sent (the chat shows what the fix rounds read), else none ("")."""
     if body.typed is None:
-        return body.content.strip() if own else None
+        return body.content.strip()
     words = body.typed.strip()
-    return words if own and words in body.content else ""
+    return words if words in body.content else ""
 
 
-def _pasted(body: MessageIn, own: bool) -> list[list[int]] | None:
+def _pasted(body: MessageIn) -> list[list[int]] | None:
     """Which of `Message.typed` the user pasted, as the page marked it over the words it sent as
-    theirs (`typed`, else `content`; `push_ask.ranges`). None from no page, unmarked, or marked
-    so it cannot be read: for the push question all of it is pasted (`push_words`)."""
-    # shortcut: `own` - the page's key, kept in its localStorage - is the one wall between the
-    # page's own requests and anything else on the machine that can read that key (older than the
-    # gate): such a program can type as the user can, and run a card as the user can
-    if not own or body.pasted is None:
+    theirs (`typed`, else `content`; `push_ask.ranges`). None unmarked, or marked so it cannot be
+    read: for the push question all of it is pasted (`push_words`)."""
+    # shortcut: the page's key, kept in its localStorage, and its Origin are the one wall between
+    # the page's own requests and anything else on the machine that can read that key (older than
+    # the gate): such a program can type as the user can, and run a card as the user can
+    if body.pasted is None:
         return None
     return push_ask.ranges(body.content if body.typed is None else body.typed, body.pasted)
 
@@ -1277,16 +1219,15 @@ async def post_message(
     session: Session = Depends(get_session),
 ):
     """The user's message: it starts a turn (running, or queued behind one still open), with the
-    files added to it. A message that does not say it is from the app's own page is 403 in a
-    chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
-    the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+    files added to it. A message that does not say it is from the app's own page is 403 at every
+    level: nothing else may start a turn. 422 for an empty message, a topic refused, or
     a file that is not one added to this conversation's next message; 409 where the chat is
     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
     own page). With `now` (the app's own page only) it goes into the turn at work where one
     takes it."""
     conversation = _conversation(session, conversation_id)
-    own = from_own_page(request, conversation.permission_mode)
+    require_own_page_message(request)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
     _wish_refused(request, session, conversation, body)
     content = body.content.strip()
@@ -1327,12 +1268,10 @@ async def post_message(
         raise HTTPException(422, str(exc)) from None
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
-    _users_own_message(project, conversation, run, content, own)
-    message.typed, message.pasted = _typed(body, own), _pasted(body, own)
+    _users_own_message(project, conversation, run, content)
+    message.typed, message.pasted = _typed(body), _pasted(body)
     conversation.updated_at = now()
     session.commit()
-    if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
-        request.app.state.from_no_page[run.id] = conversation_id
 
     bus = request.app.state.bus
     run_payload, message_payload = run_out(run), message_out(message)

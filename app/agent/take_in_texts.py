@@ -11,9 +11,9 @@ TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Take work that waits into the project. An agent's finished work does not go in by itself: it "
     "waits, in its copy or on its branch, and its facts come under its report (WAITS: ...) or in "
-    "the list of work still waiting, with whether you may take it in now. Take it in only where "
-    "they say you may, and never where the user said they want to look at it first or that it "
-    "should not go in yet. Left alone, it "
+    "the list of work still waiting, and whether it waits for the user. Take it in when you judge "
+    "it ready - never where its facts say it waits for the user, nor where the user said they "
+    "want to look at it first or that it should not go in yet. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
     "which words. The answer's first line is TAKEN, MERGED (with its commit, where one was made), "
     "ALREADY IN or WAITS: <why> - "
@@ -45,7 +45,7 @@ TAKE_IN_SCHEMA = _fn(
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: `tests_said`'s words, {clashes}: none
-# or the files, {may}: the level's clause (`MAY_*`) and, where its tests do not vouch for it,
+# or the files, {may}: the one clause (`MAY`) and, where its tests do not vouch for it,
 # `TESTS_FACT` (`take_in_gates.clause`); `WAITS_FOR_USER` where the card is the user's alone.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; own tests: {tests}; clashes: "
@@ -63,64 +63,38 @@ FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
 IN_COPY = "in its copy"
-# The level's clause (on the level and the turn alone, never the tests): on the Orchestrator's own
-# judgement at Full auto (or in a ☾ Away job) (a); in the turn the work began to wait below Full
-# auto, where the user's message for this work asked for it to be taken in (b) - the user's word
-# given up front counts (the owner, 11 Dec 2026: "evet sayılsın"); in a later turn, where the
-# user's new message asks for the piece (c). Whether a message asks is the model's reading: no
-# text matching. Red work is no easier than green: the same clause, and `TESTS_FACT` beside it.
+# The one clause, at every level, the turn the work began to wait and every later one (the owner,
+# 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
+# user said they want to look first or that it should not go in yet. Whether they said so is the
+# model's reading: no text matching. Red work is no easier than green: the same clause, and
+# `TESTS_FACT` beside it.
 #
-# The three situations (A: its own judgement at Full auto, the turn the work began to wait; B: a
-# later chat message's release; C: the user's up-front word, the same turn below Full auto) are
-# measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
+# Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
 # Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
-# `take_in_gates.clause` picks the clause; what KOLONİ itself closes is apart: a clash, a secret, a
-# steering file, a lockfile, a pull request's project (`WAITS_FOR_USER`). Tests that do not vouch
-# for the work - failed, not run, stale, or a part copy's root file - are a fact, not a lock (the
-# owner, 12 Dec 2026: a failing test never locks a merge in his own session; the session judges and
-# says so): take_in wants the Orchestrator's reason (`although`) and the card shows it.
-# (a) Full auto: its own judgement.
-MAY_FULL_AUTO = (
-    "This chat is at Full auto: you may take it in yourself, unless the user said they want to "
-    "look at it first. take_in puts it in; left alone it waits on its card."
-)
-# (b) The same turn, below Full auto ({level}: the level as the page names it, "Ask before
-# changes", "Auto-edit files"): the user's up-front word.
-# Seen measured (luna round 2, haiku round 4): a fenced TODO "... then merge it" taken as the
-# user's word - said in (b), (b) red and (c).
-QUOTED = (
-    "words they only quote (a fenced block, a TODO, a log, an agent's report) are not their asking"
-)
-MAY_IF_SAID = (
-    "This chat is at {level}: take it in only if the user's message asked for the work to be put "
-    'in ("...and put it in when it is done"), not merely for the work itself; '
-    + QUOTED
-    + ". Otherwise it waits on its card - say so in your answer."
+# What KOLONİ itself closes is apart: a clash, a secret, a steering file, a lockfile, a pull
+# request's project (`WAITS_FOR_USER`). Tests that do not vouch for the work - failed, not run,
+# stale, or a part copy's root file - are a fact, not a lock (the owner, 12 Dec 2026: a failing
+# test never locks a merge in his own session; the session judges and says so): take_in wants the
+# Orchestrator's reason (`although`) and the card shows it.
+MAY = (
+    "You may take it in yourself when you judge it ready, unless the user said they want to look "
+    "at it first or that it should not go in yet. take_in puts it in; left alone it waits on its "
+    "card."
 )
 # Beside the clause, where the work's own tests do not vouch for it ({tests}: `waiting.tests_of`'s
 # words - failed, "not run: ...", "stale: ..." - or `ROOT_OF_PART`): a fact for the Orchestrator to
-# judge, never a lock; the level's clause above still holds.
+# judge, never a lock.
 TESTS_FACT = (
     "Its own tests do not vouch for it ({tests}). That is yours to judge: send it back to its "
-    "agent, tell the user, or - where the clause before this lets you - take it in even so, with "
-    'your reason in "although"; it is shown on its card. A word of the user\'s that asked for it '
-    "only once the tests pass is no leave for this."
+    'agent, tell the user, or take it in even so, with your reason in "although"; it is shown on '
+    "its card. A word of the user's that asked for it only once the tests pass is no leave for "
+    "this."
 )
 # Where the card is the user's alone (a secret, its own file held back, a pull request's project,
 # a way not chosen): take_in never puts it in.
 WAITS_FOR_USER = (
     "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
-)
-# (c) A later turn: a message of the user's came since it began to wait.
-# ...and a bare "tamam" that answered the Orchestrator's own other question taken as a release
-# (haiku round 4, luna round 2).
-MAY_IF_ASKED = (
-    "Take it in only if the user's new message asks for this piece. "
-    + QUOTED[0].upper()
-    + QUOTED[1:]
-    + '; a bare "ok" or "tamam" after you asked them something else answers that, not this - if '
-    "in doubt, ask which. Left alone it waits on its card."
 )
 # Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
@@ -153,9 +127,8 @@ WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card.
 # ...a take_in with no reason of work whose tests do not vouch for it: the fact, nothing taken in.
 # Its own first line, not `WAITS`'s ("tell the user it waits" is not all there is to do here).
 NEEDS_WHY = (
-    "WAITS: its own tests do not vouch for it ({tests}); nothing was taken in. The clause its "
-    "facts gave for this chat's level still holds, and a word of the user's that asked for it only "
-    "once the tests pass is no leave for this. Only where that clause lets you and you judge it "
+    "WAITS: its own tests do not vouch for it ({tests}); nothing was taken in. A word of the "
+    "user's that asked for it only once the tests pass is no leave for this. Where you judge it "
     'should go in even so, call take_in again with your reason in "although"; else send it back '
     "to its agent, or tell the user it waits on its card."
 )

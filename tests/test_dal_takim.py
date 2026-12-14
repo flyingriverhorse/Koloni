@@ -276,7 +276,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), held.step(text("A done"))],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     held.wait_partial()
     (repo / "notes.txt").write_text("mine\n")
@@ -308,7 +308,7 @@ def test_asked_the_test_runs_by_itself_before_the_card_and_the_merge_goes_in_on_
         repo,
         [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("A done")],
         project=root_runs(f"{RUNS} -s"),  # (-s: what check.py prints is in its output)
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert merge["branch"] == {
@@ -985,7 +985,10 @@ def test_stop_while_a_branchs_check_runs_before_its_card_deletes_a_branch_holdin
 
 def test_stop_while_a_card_waits_with_no_secret_keeps_the_branch(make_client, wait_run, repo):
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode="ask"
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        permission_mode="auto_edit",
     )
     card(client, cid)
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
@@ -1622,7 +1625,7 @@ RESOLVING = [
 def test_asked_an_agent_resolves_the_conflicts_on_the_card_and_the_merge_takes_its_resolution(
     make_client, wait_run, repo
 ):
-    client, cid, run_id = clashing(make_client, repo, RESOLVING, permission_mode="ask")
+    client, cid, run_id = clashing(make_client, repo, RESOLVING, permission_mode="auto_edit")
     merge = card(client, cid)
     assert merge["branch"]["conflicts"] == ["lines.txt"] and merge["branch"]["resolve"]
     assert client.post(f"/api/merges/{merge['id']}/resolve").status_code == 200
@@ -1647,7 +1650,9 @@ def test_asked_an_agent_resolves_the_conflicts_on_the_card_and_the_merge_takes_i
 def test_a_resolution_that_leaves_the_marks_is_undone_and_the_card_stays(
     make_client, wait_run, repo
 ):
-    client, cid, run_id = clashing(make_client, repo, [text("I could not")], permission_mode="ask")
+    client, cid, run_id = clashing(
+        make_client, repo, [text("I could not")], permission_mode="auto_edit"
+    )
     merge = card(client, cid)
     sha = run(repo, "rev-parse", "koloni/fix")
     assert client.post(f"/api/merges/{merge['id']}/resolve").status_code == 200
@@ -1697,7 +1702,7 @@ def test_a_clash_with_no_marked_lines_is_not_an_agents_and_the_users_deletion_st
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), held.step(text("A done")), *RESOLVING],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     held.wait_partial()
     run(repo, "rm", "-q", "lines.txt")
@@ -1721,7 +1726,10 @@ def test_a_clash_with_no_marked_lines_is_not_an_agents_and_the_users_deletion_st
 
 def test_resolve_is_refused_where_nothing_clashes(make_client, wait_run, repo):
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode="ask"
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert "resolve" not in merge["branch"]
@@ -1732,7 +1740,10 @@ def test_resolve_is_refused_where_nothing_clashes(make_client, wait_run, repo):
 
 def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode="ask"
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert (
@@ -1755,7 +1766,10 @@ def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
     # (Its agents' own commits holding a secret KOLONİ knows: `git.held_since`, below.)
     monkeypatch.setattr(git, "held_since", lambda *_args: True)
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode="ask"
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert (
@@ -2059,7 +2073,7 @@ def test_a_way_said_on_a_card_that_did_not_ask_it_pushes_nothing(
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
         project={"finish_way": "merge"},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert "ask_way" not in merge["branch"] and "way" not in merge["branch"]

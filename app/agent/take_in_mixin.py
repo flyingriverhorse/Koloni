@@ -295,7 +295,6 @@ class TakeInMixin:
         owner: Ctx,
         copy: copies.Copy,
         status: str,
-        asked: bool,
         ended,
     ) -> str | None:
         """`_into_project`'s step where a plain copy's finished work waits for the Orchestrator:
@@ -305,7 +304,7 @@ class TakeInMixin:
         (`_keep_copy`, as `_into_project` does) - the work ends on a card. A branch's: as
         `_branch_waits` keeps it. None: on its way in, as before - where it changed nothing a card
         would offer or could not be read."""
-        if asked or not self._held_for_lead(owner, copy):
+        if not self._held_for_lead(owner, copy):
             return None
         # (A branch's agent that went on from its card ends on a card again, finished or not: its
         # held files and its worktree stay - `_waiting_back`.)
@@ -377,7 +376,7 @@ class TakeInMixin:
         self.bus.emit(owner.cid, run_id, "merge.updated", payload)
         if branch:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
-        may = take_in_gates.clause(self._take_in_level(owner), True, waiting.tests_of(check), why)
+        may = take_in_gates.clause(waiting.tests_of(check), why)
         state = branch[1] if branch else {}
         return waiting.facts_line(  # (named by its card)
             named, files, state.get("name"), check, may, state.get("conflicts")
@@ -572,7 +571,7 @@ class TakeInMixin:
         pr = await self._pr_now(copy) if way == "pull_request" else None  # (outside the lock)
         # (take_in leaves a steering file to the user at every level, as `waiting.held_why` does
         # a copy's: its files are looked at as below Full auto)
-        level = "ask" if unasked else mode
+        level = "auto_edit" if unasked else mode
         sha = None
         async with self._way_in(copy.project):
             look = await self._branch_look(copy)
@@ -970,10 +969,6 @@ class TakeInMixin:
         self._shown_again(ctx, merge_id, None, state, moved)  # (moved: "not run on this tip")
         raise git.Refused(why)
 
-    def _take_in_level(self: "AgentRunner", ctx: Ctx) -> str:
-        with self._factory() as session:
-            return session.get_one(Conversation, ctx.cid).permission_mode
-
     async def _keep_given_back(self: "AgentRunner", run_id: str) -> None:
         """The turn ends with a copy given back still at work: kept for the user again, with what
         was done since, as `_keep_stopped` keeps one, before its copies go (`_release_run`).
@@ -1185,15 +1180,12 @@ class TakeInMixin:
             return ""
         if (made := self._waiting_lists.get(ctx.run_id)) is not None:
             return made
-        level = session.get_one(Conversation, ctx.cid).permission_mode
-        lines, chain = [], chain_of(session, ctx.run_id)
+        lines = []
         for merge, agent in _waiting(session, ctx.cid):
             if merge.run_id == ctx.run_id:
                 continue
-            # (an earlier answer of this message's chain: the message's clause, not a later turn's)
-            same = merge.run_id in chain
             tests, why = waiting.tests_of(merge.check), (merge.taken or {}).get("why")
-            may = take_in_gates.clause(level, same, tests, why)
+            may = take_in_gates.clause(tests, why)
             state = merge.branch or {}
             line = waiting.waiting_line(
                 _handle_of(merge, agent),

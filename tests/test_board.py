@@ -205,7 +205,10 @@ def test_an_agent_waiting_for_approval_is_not_counted_as_at_work(
             "Reviewer": [post("hello.py is fine"), text("looked")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    # (Both asked about before they open - Always ask -; the Reviewer let open first.)
+    cid, run_id = begin(client, project_dir, spawn_approval="always")
+    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "proposed")
+    assert client.post(f"/api/agents/{ids(snap)['Reviewer']}/approve").status_code == 200
     snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed")
     # the Coder is still a question to the user: nothing says it will ever take a step
     assert statuses(snap)["Coder"] == "proposed"

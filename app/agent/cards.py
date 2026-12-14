@@ -8,7 +8,7 @@ import fnmatch
 import json
 import re
 import tempfile
-from collections.abc import Collection, Iterable
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -299,12 +299,3 @@ def _sandboxed(model: object) -> bool:
 def _who(ctx: Ctx) -> str:
     """The model an agent runs on, as a file's card names it."""
     return " on ".join(filter(None, [ctx.model_name, ctx.provider])) or "its model"
-
-
-def _asked_about(approval: str, mode: str, tools: Iterable[str]) -> bool:
-    """Whether opening an agent with these tools is asked about at this approval setting and
-    permission level - before any pick of a model (`_propose`; a role run inside Copilot too,
-    `_inside_asks`)."""
-    return approval == "always" or (
-        approval == "auto" and mode == "ask" and can_change_things(tools)
-    )

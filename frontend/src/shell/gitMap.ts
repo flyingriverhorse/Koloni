@@ -63,14 +63,13 @@ export function team(state: ConvState | null, branch: string): string | null {
 const folder = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 
 /**
- * How an agent at work's copy reaches the project's branch: you take it in where the chat asks; in a chat turn you
- * started (0.1.14), it waits on its card when it finishes - the Orchestrator's take_in or your Take in puts it in;
- * a To-do task's or ☾ Away job's turn takes it in by itself when it finishes.
- * A turn where a team's recipe ran (`teams`) keeps that way too: its copy goes in by itself where the chat does not ask.
+ * How an agent at work's copy reaches the project's branch: in a chat turn you started (0.1.14), it waits on its card
+ * when it finishes - the Orchestrator's take_in or your Take in puts it in; a To-do task's or ☾ Away job's turn takes it
+ * in by itself when it finishes.
+ * A turn where a team's recipe ran (`teams`) keeps that way too: its copy goes in by itself.
  */
-function wayIn(state: ConvState, agent: Agent, asks: boolean, trunk: string) {
+function wayIn(state: ConvState, agent: Agent, trunk: string) {
   const run = state.runs.find(r => r.id === agent.run_id)
-  if (asks) return `goes into ${trunk} when you take it in`
   return run?.by_user && !run.task_id && !run.unattended && !run.teams?.length
     ? `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
     : `goes into ${trunk} when it finishes`
@@ -85,7 +84,6 @@ function wayIn(state: ConvState, agent: Agent, asks: boolean, trunk: string) {
 function copyRows(git: GitStatus, state: ConvState): Row[] {
   const trunk = git.branch || 'the project'
   const commit = git.commit ? ` · then offered for a commit on ${trunk}` : ''
-  const asks = state.conversation.permission_mode === 'ask'
   const rows: Row[] = []
   for (const agent of state.agents) {
     const [key, what, stands] = [agent.id, agent.name || agent.role_name, copyStands(state, agent)]
@@ -113,7 +111,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
     else if (stands === 'at work') {
       const n = copyFiles(state, agent)
       const how = `${where}${agent.provider_name ? ` (${agent.provider_name})` : ''}`
-      const small = line(n && `${many(n, 'file')} so far`, how, `${wayIn(state, agent, asks, trunk)}${commit}`)
+      const small = line(n && `${many(n, 'file')} so far`, how, `${wayIn(state, agent, trunk)}${commit}`)
       rows.push({
         key,
         section: 'copies',

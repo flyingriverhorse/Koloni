@@ -132,8 +132,8 @@ Claude Code session does:
   card. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
 - When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
   "after Coder's report" where your message would stand. That answer reads the report and may do only
-  what can be undone: take the work in where your message asked for it (`take_in`, with the clause and
-  test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
+  what can be undone: take the work in unless you said you want to look first (`take_in`, with the
+  clause and test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
   and say plainly what came back. It is never your word: keeping a preference or raising the permission
   level is yours alone. A push or a pull request goes in it only on the words of **your message that
   started it**, read as in your own answer - at Full auto, with a judge model measured for it, a sentence

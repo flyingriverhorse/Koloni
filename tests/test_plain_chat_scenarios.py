@@ -559,7 +559,7 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     make_client, wait_run, project_dir, tmp_path
 ):
     client, _ = make_client(
-        [step(call("write_file", {"path": "made.txt", "content": "x"}, "w")), text("done")]
+        [step(call("write_file", {"path": "AGENTS.md", "content": "x"}, "w")), text("done")]
     )
     here = folder(client, project_dir)
     other = tmp_path / "other"
@@ -571,7 +571,7 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
     done(wait_run(client, cid, run_id))
-    assert not (project_dir / "made.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
     moved = move(client, cid, there)
     assert moved.status_code == 200 and moved.json()["project_id"] == there, moved.text
 

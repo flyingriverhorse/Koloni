@@ -57,8 +57,8 @@ is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 
-Next to the message box, check the permission level. Keep **Ask before changes** for now:
-commands that do more than read wait for you, and no change reaches your folder before you say so.
+Next to the message box, check the permission level. Keep **Auto-edit files** for now:
+commands that do more than read wait for you, and each file change can be reverted on its row.
 See [Permission levels](../use/permissions.md).
 
 Write what you want done, for example "Add a README that explains how to run this project", and
@@ -86,8 +86,8 @@ Orchestrator's next answer. The first message asks you on cards in the chat:
 
 **Merge koloni/coder-… into main?** (with the sub-agent's branch) comes when the sub-agent has
 finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
-Below Full auto the Orchestrator takes the work in only where your message asked for it ("…and take it
-in"); otherwise press **Merge** to bring the changes into your project, or **Discard** to throw the
+The Orchestrator takes the work in when it judges it ready, unless you said you want to look first ("I'll
+look first"); or press **Merge** to bring the changes into your project, or **Discard** to throw the
 branch away. To have the tests run, say so: **Checked** under the answer says what passed, what failed
 and what was not run. See
 [Working copies and Take in](../use/workspace.md).

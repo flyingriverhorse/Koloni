@@ -161,8 +161,12 @@ def test_a_conversation_whose_sub_agents_changes_wait_for_the_user_says_so_on_th
     # no longer an agent at work - the board says what waits all the same.)
     from tests.test_copy_scenarios import one
 
+    # (its copy holds AGENTS.md, a file that steers agents: asked about at Auto-edit)
     client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        project_dir,
+        [step(write("AGENTS.md", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
     pid = snap["conversation"]["project_id"]

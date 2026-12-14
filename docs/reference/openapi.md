@@ -22,8 +22,8 @@ The page says where each request that changes something comes from, in its `Orig
 every request that changes something needs the page's own origin (403, "origin not allowed",
 otherwise): answering a card, raising a chat's level or choosing its model, a file for the next message,
 adding or changing a provider, a role or a project, the app's settings, teams and categories. A request
-with no `Origin` (a script, a command an agent runs) may still start a chat, send a message into a chat
-at **Ask before changes**, rename or narrow a chat, stop things, and a few more - the list is
+with no `Origin` (a script, a command an agent runs) may still start a chat (never send a message: that
+needs the page at every level), rename or narrow a chat, stop things, and a few more - the list is
 [What a request from elsewhere may still do](../security/model.md#what-a-request-from-elsewhere-may-still-do).
 
 A message, `POST /api/conversations/{id}/messages`, with no `Origin` is never taken as yours; a chat at

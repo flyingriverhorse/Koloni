@@ -122,10 +122,11 @@ def test_c_what_agents_at_work_lists_can_be_messaged(make_client, wait_run, proj
 
 def test_d_a_file_change_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
     from tests.conftest import set_settings
-    from tests.test_agent_writes import edit, read, wait_status
+    from tests.test_agent_writes import STANDING, edit, read, standing, wait_status
     from tests.test_chat_flow import start
 
-    client, _model = make_client([edit(), text("done")])
+    standing(project_dir)  # (a file that steers agents: its card at Auto-edit)
+    client, _model = make_client([edit(STANDING), text("done")])
     set_settings(client, lead_work="itself")  # (the Orchestrator writes: its card is the user's)
     cid, run_id = start(client, project_dir, "say hello instead")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
@@ -134,6 +135,6 @@ def test_d_a_file_change_closed_on_record_is_decided_once(make_client, wait_run,
         session.commit()
     late = client.post(f"/api/file-changes/{change['id']}/approve", headers=ORIGIN)
     assert late.status_code == 409, late.text
-    assert "'hi'" in read(project_dir)  # (no later yes wrote it)
+    assert "'hi'" in read(project_dir, STANDING)  # (no later yes wrote it)
     client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN)
     wait_run(client, cid, run_id)

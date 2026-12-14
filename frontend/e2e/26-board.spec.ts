@@ -23,9 +23,9 @@ async function ask(page: Page, message: string) {
 }
 
 test('two conversations of one project: the limit, and the file both want', async ({ page }) => {
-  const FIRST = 'flip the greeting, a first time'
-  const SECOND = 'flip the greeting, a second time'
-  const WANTED = `hello.py: held by Orchestrator in «${FIRST}», waited for by Orchestrator in «${SECOND}»`
+  const FIRST = 'flip the agents file, a first time'
+  const SECOND = 'flip the agents file, a second time'
+  const WANTED = `AGENTS.md: held by Orchestrator in «${FIRST}», waited for by Orchestrator in «${SECOND}»`
   const strip = page.getByRole('status', { name: 'Another conversation wants the same file' })
   const changes = page.getByRole('region', { name: 'Workspace' })
 
@@ -41,7 +41,7 @@ test('two conversations of one project: the limit, and the file both want', asyn
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await expect(settings).toHaveCount(0)
 
-  // Its lead proposes a change to hello.py.
+  // Its lead proposes a change to AGENTS.md - a file that steers agents: it waits on its card at Auto-edit.
   await ask(page, FIRST)
   await expect(changes.getByRole('button', { name: 'Approve' })).toBeVisible()
 
@@ -58,7 +58,7 @@ test('two conversations of one project: the limit, and the file both want', asyn
   await expect(strip).toHaveText(WANTED)
   await page.getByRole('button', { name: /^Workspace/ }).click()
   await changes.getByRole('button', { name: 'Reject' }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left hello.py unchanged.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   // The file is the second lead's now: nobody waits for anybody, and the strip goes by itself.
   await expect(strip).toHaveCount(0)
 
@@ -67,5 +67,5 @@ test('two conversations of one project: the limit, and the file both want', asyn
   await expect(strip).toHaveCount(0)
   await page.getByRole('button', { name: /^Workspace/ }).click()
   await changes.getByRole('button', { name: 'Reject' }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left hello.py unchanged.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 })

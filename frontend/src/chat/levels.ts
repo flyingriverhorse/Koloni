@@ -2,21 +2,21 @@ import type { AppSettings, Conversation, PermissionMode } from '../api/types'
 import { AFTER_CHANGE } from '../shell/sections/AfterChange'
 import { runsSaid } from '../shell/sections/afterChangeWords'
 
-/** Each permission level: its name, its short name on the comb's button, what it does in a line, and its comb's cells (0.1.5). */
-export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 1 | 2 | 3 }> = {
-  ask: { name: 'Ask before changes', short: 'Ask', says: 'Each file change and command waits for your card', cells: 1 },
+/** Each permission level: its name, its short name on the comb's button, what it does in a line, and its comb's cells (0.1.5;
+ *  two levels since 0.2.0). */
+export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 1 | 2 }> = {
   auto_edit: {
     name: 'Auto-edit files',
     short: 'Auto-edit',
     says: 'Writes files at once (revertible); commands still ask',
-    cells: 2,
+    cells: 1,
   },
   full_auto: {
     name: 'Full auto',
     short: 'Full auto',
     // (Risky: refused or asked, by Settings' When the judge finds a command risky - this line is shown where it is not read.)
     says: 'Changes and commands run; harmful ones ask, risky ones as Settings says',
-    cells: 3,
+    cells: 2,
   },
 }
 

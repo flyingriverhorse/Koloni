@@ -882,7 +882,7 @@ class GitToolMixin:
             call_id,
             line,
             always=bool(always or night),
-            reads=mode == "auto_edit" and action in LOCAL,
+            reads=mode != "full_auto" and action in LOCAL,
             web_off=bool(web_off),
             cwd=".",
             judgement=judged,

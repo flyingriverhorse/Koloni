@@ -469,13 +469,12 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     assert risk_judge_mixin._lock({"main": True}) is None  # (main: the day's set alone)
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_ask_and_auto_edit_never_call_the_judge(measured, wait_run, pushed, mode):
+def test_auto_edit_never_calls_the_judge(measured, wait_run, pushed):
     client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, mode=mode)
+    _, cid, run_id = go(client, pushed, mode="auto_edit")
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, mode == "ask") and asked["judged"] is None
+    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
     assert judged.calls == [] and executor.started == []
 
 

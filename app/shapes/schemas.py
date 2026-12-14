@@ -379,7 +379,7 @@ class HealthOut(BaseModel):
     shell_note: str | None
 
 
-PermissionMode = Literal["ask", "auto_edit", "full_auto"]
+PermissionMode = Literal["auto_edit", "full_auto"]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
@@ -450,7 +450,7 @@ class ConversationListed(ConversationOut):
 
 class NewChatIn(BaseModel):
     """What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-    a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+    a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
     elsewhere only what narrows is taken (`conversations._made`)."""
 
     permission_mode: PermissionMode | None = None

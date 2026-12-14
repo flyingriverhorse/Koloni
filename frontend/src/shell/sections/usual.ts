@@ -44,7 +44,7 @@ export const USUAL = {
   search_order: 'cli',
   search_agy: false,
   notify_desktop: false,
-  new_chat_mode: 'ask',
+  new_chat_mode: 'auto_edit',
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,

@@ -38,7 +38,7 @@ stand alone. A story's **Add** adds that story; **✕** drops a task; **Add
 all** adds the rest. The tasks are yours and to do, as if you had typed them. Nothing is saved until you
 add it. **Plan it in a chat** works the other way: it opens a chat in the project whose first message
 asks for the Hive keeper. The Hive keeper reads the project and adds tasks to the list, each a row of
-Decided for you. That chat starts at Ask before changes, whatever Settings say - its first message is KOLONİ's,
+Decided for you. That chat starts at Auto-edit files, whatever Settings say - its first message is KOLONİ's,
 sent for you - with Plan first and model as Settings › How agents work ›
 [A new chat starts with](../settings.md#a-new-chat-starts-with) say.
 

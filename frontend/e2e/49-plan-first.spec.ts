@@ -31,10 +31,10 @@ for (const theme of ['light', 'dark'] as const)
     await page.keyboard.press('Escape')
     await box.fill('/plan')
     await page.keyboard.press('Enter')
-    // On, the level's button says so: "Ask · plan", named "Plan first on".
+    // On, the level's button says so: "Auto-edit · plan", named "Plan first on".
     // (The e2e project's After a change is Nothing - `helpers.ts` - and S10 says so on the button: " · no checks".)
-    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes, Plan first on/ })).toHaveText(
-      /^Ask · plan · no checks$/,
+    await expect(chat.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })).toHaveText(
+      /^Auto-edit · plan · no checks$/,
     )
     await levelMenu.click()
     await expect(planFirst).toBeChecked()
@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const)
     // At 340 px the row keeps it on its one line, inside the chat.
     const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 340px !important; }' })
     await expect.poll(async () => Math.round((await chat.boundingBox())!.width)).toBe(340)
-    await expect(levelMenu).toHaveText(/^Ask · plan · no checks$/)
+    await expect(levelMenu).toHaveText(/^Auto-edit · plan · no checks$/)
     const row = await chat.locator('.composer-bar').evaluate(bar => {
       const edge = bar.getBoundingClientRect()
       return {
@@ -116,17 +116,17 @@ test.describe('A new chat starts with (Settings, 0.1.11)', () => {
     await openFreshConversation(page)
     const form = await appSettings(page, 'How agents work')
     const group = form.getByRole('group', { name: 'A new chat starts with' })
-    await group.getByLabel('Permission level', { exact: true }).selectOption('auto_edit')
+    await group.getByLabel('Permission level', { exact: true }).selectOption('full_auto')
     await group.getByRole('checkbox', { name: /^Plan first/ }).check()
     await saveSettings(page, 'How agents work')
     const chat = page.getByRole('region', { name: 'Chat' })
     // (made before: it keeps its own)
-    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes/ })).toBeVisible()
+    await expect(chat.getByRole('button', { name: /^Permission level: Auto-edit files/ })).toBeVisible()
     await newChat(page)
-    const started = chat.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })
+    const started = chat.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ })
     await expect(started).toBeVisible()
     // (a chat's own change is that chat's: the next new chat starts as Settings say)
-    await level(page, 'ask')
+    await level(page, 'auto_edit')
     await newChat(page)
     await expect(started).toBeVisible()
   })

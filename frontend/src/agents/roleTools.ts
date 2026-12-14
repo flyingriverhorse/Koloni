@@ -34,7 +34,7 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): writes, edits and a new role at Ask; a command (not on the
+  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents and a new role below Full auto; a command (not on the
    * allowed list), the web and a page off the browser's list below Full auto; a new skill and a folder outside the
    * project always. */
   asks?: true

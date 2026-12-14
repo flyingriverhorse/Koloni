@@ -42,6 +42,7 @@ from tests.test_take_in_scenarios import (
     LONG,
     ORIGIN,
     OWN,
+    STEERS,
     card,
     edit,
     lines,
@@ -53,6 +54,7 @@ from tests.test_take_in_scenarios import (
     root_runs,
     same,
     start,
+    steers,
 )
 from tests.test_take_in_scenarios import git as in_repo
 
@@ -685,34 +687,36 @@ def test_the_projects_lines_are_named_by_number_and_a_long_file_by_its_name_alon
 def test_the_lines_the_project_changed_meanwhile_are_told_as_not_the_agents(
     make_client, wait_run, project_dir, check
 ):
-    """B-59: the Lead took the user's line 6 for the Coder's, after the check too."""
+    """B-59: the Lead took the user's line 6 for the Coder's, after the check too. (Its lines
+    in `.github/`, which steers agents: at Auto-edit the copy waits on its card.)"""
     held = Gate()
+    steers(project_dir)
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
         [
-            step(edit("two", "TWO-agent")),
+            step(edit("two", "TWO-agent", path=STEERS)),
             *([own_test()] if check else []),
             held.step(text("I changed line 2")),
         ],
         project=root_runs() if check else None,
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     held.wait_partial()
-    meanwhile(project_dir, "six", "SIX-user")
+    meanwhile(project_dir, "six", "SIX-user", STEERS)
     held.release()
     merge = card(client, cid)
-    assert of(merge)["state"] == "merged"
+    assert of(merge, STEERS)["state"] == "merged"
     if check:  # (it ran by itself before the card - slice 3b: there is no click to run it)
         until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     ((_status, told),) = calls(snap, "Lead", "spawn_agent")
     assert (
-        "In lines.txt (line 6) the project's own changes made meanwhile were kept beside "
+        f"In {STEERS} (line 6) the project's own changes made meanwhile were kept beside "
         "Coder's: they are not Coder's doing."
     ) in told, told
-    assert lines(project_dir) == with_(two="TWO-agent", six="SIX-user")
+    assert lines(project_dir, STEERS) == with_(two="TWO-agent", six="SIX-user")
 
 
 @needs_git
@@ -924,8 +928,10 @@ def test_a_kept_file_that_would_now_be_put_together_another_way_is_said_not_take
 def test_two_sides_written_together_before_a_restart_are_still_one_change_to_undo(
     settings_env, project_dir
 ):
-    """The check had the two written into the copy; the app was closed before Apply."""
+    """The check had the two written into the copy; the app was closed before Apply. (Its lines
+    in `.github/`, which steers agents: at Auto-edit the copy waits on its card.)"""
     (project_dir / "lines.txt").write_bytes(LINES.encode())
+    steers(project_dir)
     held = Gate()
     app_ = create_app(
         load_settings(settings_env),
@@ -936,7 +942,7 @@ def test_two_sides_written_together_before_a_restart_are_still_one_change_to_und
                     text("done"),
                 ],
                 "Coder": [
-                    step(edit("two", "TWO-agent")),
+                    step(edit("two", "TWO-agent", path=STEERS)),
                     own_test(body="pass"),
                     held.step(text("A done")),
                 ],
@@ -951,36 +957,36 @@ def test_two_sides_written_together_before_a_restart_are_still_one_change_to_und
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never"},
+                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
             ).status_code
             == 200
         )
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
         held.wait_partial()
-        meanwhile(project_dir, "six", "SIX-user")
+        meanwhile(project_dir, "six", "SIX-user", STEERS)
         held.release()
         merge = card(client, cid)  # (its check ran by itself before it: no click - slice 3b)
         until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    before = (project_dir / "lines.txt").read_bytes()
+    before = (project_dir / STEERS).read_bytes()
     with again(settings_env) as client:
         merge = card_of(client, cid)
         # still said to be the two together, not a file of the agent's alone
-        assert merge["status"] == "kept" and of(merge)["state"] == "merged"
+        assert merge["status"] == "kept" and of(merge, STEERS)["state"] == "merged"
         done = client.post(f"/api/merges/{merge['id']}/approve")
         assert done.status_code == 200 and done.json()["status"] == "applied"
-        assert lines(project_dir) == with_(two="TWO-agent", six="SIX-user")
+        assert lines(project_dir, STEERS) == with_(two="TWO-agent", six="SIX-user")
         snap = client.get(f"/api/conversations/{cid}").json()
         # (and the Coder's own test, taken with it: 0.1.7)
         assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-            ("lines.txt", "applied"),
-            ("lines.txt", "merged"),
+            (STEERS, "applied"),
+            (STEERS, "merged"),
             (OWN, "applied"),
         ]
         (one,) = [
-            f for f in snap["file_changes"] if f["status"] == "applied" and f["path"] == "lines.txt"
+            f for f in snap["file_changes"] if f["status"] == "applied" and f["path"] == STEERS
         ]
         assert client.post(f"/api/file-changes/{one['id']}/revert").status_code == 200
-        assert (project_dir / "lines.txt").read_bytes() == before
+        assert (project_dir / STEERS).read_bytes() == before
 
 
 # --- the check -------------------------------------------------------------------------------
@@ -1014,13 +1020,15 @@ def test_the_check_sees_what_the_project_changed_meanwhile_in_files_the_agent_le
     assert (ran["status"], ran["exit_code"]) == ("exited", 0)
 
 
-@pytest.mark.parametrize("mode, ends", [("ask", "passed"), ("auto_edit", "failed")])
+@pytest.mark.parametrize("ends", ["failed", "passed"])
 def test_what_the_check_itself_writes_in_the_copy_is_neither_shown_nor_taken(
-    make_client, wait_run, project_dir, mode, ends
+    make_client, wait_run, project_dir, ends
 ):
     """A report it leaves, a file of the agent's it rewrites, a file of the project's it
     changes or deletes: none of it is the agent's work, whether the check passes or not.
-    (Below Full auto: there a failing check goes to the Lead first, K-fullauto-sorma 2.)"""
+    (Below Full auto: there a failing check goes to the Lead first, K-fullauto-sorma 2. A
+    passing one's card is AGENTS.md's, which steers agents: its own test went in by itself.)"""
+    name, own = ("a.txt", "ready") if ends == "failed" else ("AGENTS.md", "applied")
     does = (
         "open('report.xml','w').write('x')\nopen('a.txt','w').write('REWRITTEN')\n"
         "open('lines.txt','a').write('more')\nos.remove('hello.py')"
@@ -1030,24 +1038,24 @@ def test_what_the_check_itself_writes_in_the_copy_is_neither_shown_nor_taken(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), own_test(body=does), text("A done")],
+        [step(write(name, "A")), own_test(body=does), text("A done")],
         project=root_runs(),
-        permission_mode=mode,
+        permission_mode="auto_edit",
     )
     card(client, cid)  # (its check ran by itself before it - slice 3b: no click)
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == ends, timeout=LONG)
     (merge,) = snap["merges"]
     # the card asks about what it asked about before, as it was: the result is of that
-    assert {f["path"]: f["state"] for f in merge["files"]} == {"a.txt": "ready", OWN: "ready"}
-    assert "+A" in of(merge, "a.txt")["diff"] and merge["check"]["stale"] is False
+    assert {f["path"]: f["state"] for f in merge["files"]} == {name: "ready", OWN: own}
+    assert "+A" in of(merge, name)["diff"] and merge["check"]["stale"] is False
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]  # and no second card for the rest
-    assert merge["status"] == "applied" and [f["path"] for f in merge["files"]] == ["a.txt", OWN]
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    assert merge["status"] == "applied" and sorted(f["path"] for f in merge["files"]) == [name, OWN]
+    assert (project_dir / name).read_text(encoding="utf-8") == "A"
     assert not (project_dir / "report.xml").exists() and (project_dir / "hello.py").exists()
     assert lines(project_dir) == NUMBERS
-    assert sorted(f["path"] for f in snap["file_changes"]) == ["a.txt", OWN]
+    assert sorted(f["path"] for f in snap["file_changes"]) == [name, OWN]
 
 
 def test_a_check_that_does_not_end_in_time_did_not_pass(
@@ -1081,7 +1089,7 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
         make_client,
         project_dir,
         [
-            step(write("a.txt", "A")),
+            step(write("AGENTS.md", "A")),
             own_test(
                 body=f"import pathlib, time\np = pathlib.Path('{runs}')\nn = p.exists()\n"
                 "p.write_text('x')\ntime.sleep(60 * n)"
@@ -1089,15 +1097,15 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
             text("A done"),
         ],
         project=root_runs(),
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
-    (project_dir / "a.txt").write_text("THE USER'S", encoding="utf-8")
+    (project_dir / "AGENTS.md").write_text("THE USER'S", encoding="utf-8")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
     said = until(
-        client, cid, lambda s: of(s["merges"][0], "a.txt")["state"] == "conflict", timeout=LONG
+        client, cid, lambda s: of(s["merges"][0], "AGENTS.md")["state"] == "conflict", timeout=LONG
     )["merges"][0]
-    chose = {"choices": {"a.txt": "agent"}, "shown": seen(said)}
+    chose = {"choices": {"AGENTS.md": "agent"}, "shown": seen(said)}
     client.post(f"/api/merges/{merge['id']}/approve", json=chose)
     snap = until(
         client,
@@ -1115,7 +1123,7 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     assert merge["status"] == "kept"  # (6 Nov: nothing of it taken)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "THE USER'S"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S"
     assert (merge["check"]["state"], merge["check"]["exit_code"]) == ("failed", None)
     assert "cut short" in merge["check"]["note"]
     assert [c["status"] for c in snap["commands"]] == ["exited", "killed"]
@@ -1167,45 +1175,6 @@ def test_in_a_project_whose_commands_run_in_a_container_the_check_runs_there_in_
     assert (on_record["location"], on_record["image"]) == ("docker", "python:3.12")
 
 
-def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir):
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [own_test("one"), text("A done")],  # (its work is its own test - 0.1.7)
-        project=root_runs(),
-        permission_mode="ask",
-    )
-    merge = card(client, cid)  # (its check ran by itself before it)
-    snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    assert snap["merges"][0]["check"]["stale"] is False
-    # the project gets a file of that name by another hand: the card's file is not as checked
-    (project_dir / OWN).write_bytes(b"THE USER'S OWN")
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
-    said = card(client, cid)
-    assert of(said, OWN)["state"] == "conflict"
-    assert said["check"]["state"] == "passed" and said["check"]["stale"] is True
-    # (slice 3b, no button: Take in runs it again first, on what the user now chooses)
-    chose = {"choices": {OWN: "project"}, "shown": seen(said)}
-    client.post(f"/api/merges/{merge['id']}/approve", json=chose)
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            s["merges"][0]["status"] != "pending"
-            or s["merges"][0]["check"]["state"] != "running"
-            and s["merges"][0]["check"]["stale"] is False
-        ),
-        timeout=LONG,
-    )
-    if snap["merges"][0]["status"] == "pending":
-        chose["shown"] = seen(snap["merges"][0])
-        assert client.post(f"/api/merges/{merge['id']}/approve", json=chose).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)  # nothing of it is left to take
-    assert (project_dir / OWN).read_bytes() == b"THE USER'S OWN"
-    assert snap["merges"][0]["status"] == "discarded"
-    assert len([c for c in snap["commands"] if c["command"] == CHECKED]) == 2  # (run again)
-
-
 @pytest.mark.parametrize("words, passes", [("one", True), ("nine", False)])
 def test_where_only_commands_are_asked_about_the_check_runs_by_itself_before_any_card(
     make_client, wait_run, project_dir, words, passes
@@ -1232,9 +1201,8 @@ def test_where_only_commands_are_asked_about_the_check_runs_by_itself_before_any
 
 
 def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, project_dir):
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
-    )
+    coder = [step(write("AGENTS.md", "A")), text("A done")]  # (a file that steers agents: its card)
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, permission_mode="auto_edit")
     merge = card(client, cid)
     assert merge["check"] is None
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
@@ -1257,9 +1225,9 @@ def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
         content="KOLONİ: the last try of this job failed (it timed out). Try it once more.",
     )
     merge = card(client, cid)
@@ -1272,7 +1240,7 @@ def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
 
 
 def taken_in_a_repository(make_client, wait_run, project_dir, before=lambda: None):
-    """A Coder's a.txt and its change to line two are in the project, which is a
+    """A Coder's AGENTS.md and its change to line two are in the project, which is a
     repository; returns the client, the conversation's id and the merge, with its commit
     offered."""
     (project_dir / "lines.txt").write_bytes(LINES.encode())
@@ -1282,9 +1250,9 @@ def taken_in_a_repository(make_client, wait_run, project_dir, before=lambda: Non
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), step(edit("two", "TWO-agent")), text("A done")],
+        [step(write("AGENTS.md", "A")), step(edit("two", "TWO-agent")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
@@ -1312,7 +1280,7 @@ def test_the_commit_holds_the_agents_lines_alone_and_the_users_own_stay_uncommit
     done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "both"})
     assert done.status_code == 200, done.text
     assert in_repo(project_dir, "show", "HEAD:lines.txt").split("\n") == with_(two="TWO-agent")
-    assert in_repo(project_dir, "show", "HEAD:a.txt") == "A"
+    assert in_repo(project_dir, "show", "HEAD:AGENTS.md") == "A"
     assert lines(project_dir) == with_(two="TWO-agent", seven="SEVEN-user")
     assert in_repo(project_dir, "diff", "--name-only") == "lines.txt"
     assert in_repo(project_dir, "diff", "--cached", "--name-only") == "other.txt"
@@ -1344,7 +1312,7 @@ def test_the_commit_cards_summary_is_of_what_the_commit_holds(make_client, wait_
     done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take"})
     assert done.status_code == 200, done.text
     summary = done.json()["commit"]["holds"]
-    assert "lines.txt | 2 +-" in summary and "a.txt" in summary
+    assert "lines.txt | 2 +-" in summary and "AGENTS.md" in summary
     assert "2 files changed, 2 insertions(+), 1 deletion(-)" in summary
     assert in_repo(project_dir, "show", "HEAD:lines.txt").split("\n") == with_(
         two="TWO-agent", seven="SEVEN-committed"
@@ -1379,13 +1347,13 @@ def test_a_taken_file_with_nothing_kept_of_its_sides_goes_in_whole_and_the_card_
     client, _cid, merge = taken_in_a_repository(make_client, wait_run, project_dir)
     kept = client.app.state.settings.runtime_root / "commit-sides" / merge["id"]
     assert sorted(merge["commit"]) == sorted(["state", "message", "sha", "holds", "asks", "notes"])
-    assert len(list(kept.iterdir())) == 3  # lines.txt before and after; a.txt after
+    assert len(list(kept.iterdir())) == 3  # lines.txt before and after; AGENTS.md after
     shutil.rmtree(kept)
     meanwhile(project_dir, "seven", "SEVEN-user")
     done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "both"})
     assert done.status_code == 200, done.text
     assert done.json()["commit"]["notes"] == [
-        "a.txt, lines.txt went in whole, as the project has them: any edits of your own there "
+        "AGENTS.md, lines.txt went in whole, as the project has them: any edits of your own there "
         "went into this commit too"
     ]
     assert in_repo(project_dir, "show", "HEAD:lines.txt").split("\n") == with_(
@@ -1403,11 +1371,11 @@ def test_what_was_taken_back_before_the_commit_is_not_committed_and_that_is_said
     client, cid, merge = taken_in_a_repository(make_client, wait_run, project_dir)
     head = in_repo(project_dir, "rev-parse", "HEAD")
     meanwhile(project_dir, "TWO-agent", "two")  # taken back, as Revert does
-    (project_dir / "a.txt").unlink()
+    (project_dir / "AGENTS.md").unlink()
     refused = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
     assert refused.status_code == 409
     assert (
-        "a.txt was left out of the commit: the agent's change is no longer in it"
+        "AGENTS.md was left out of the commit: the agent's change is no longer in it"
         in (refused.json()["detail"])
     )
     assert "lines.txt was left out" in refused.json()["detail"]
@@ -1439,7 +1407,7 @@ def test_no_commit_is_made_into_something_that_is_under_way(
     refused = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
     assert refused.status_code == 409 and f"{under_way} is under way" in refused.json()["detail"]
     assert in_repo(project_dir, "rev-parse", "HEAD") == head
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"  # taken, not committed
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"  # taken, not committed
     # and it stays offered: the user finishes what is under way, and commits then
     assert card_of(client, cid)["commit"]["state"] == "offered"
 

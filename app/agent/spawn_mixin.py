@@ -28,7 +28,6 @@ from app.agent.candidates_mixin import MEASURED_SO_FAR as MEASURED_SO_FAR
 from app.agent.candidates_mixin import OTHER_CANDIDATE_MODEL as OTHER_CANDIDATE_MODEL
 from app.agent.candidates_mixin import RECIPE_CANDIDATE_MODEL as RECIPE_CANDIDATE_MODEL
 from app.agent.cards import (
-    _asked_about,
     _in_its_chat,
     _needs_its_tools,
     _role_asked,
@@ -2008,8 +2007,8 @@ class SpawnMixin:
         users: bool | None = None,
     ) -> tuple[Ctx, bool]:
         """The last checks between an agent and a sub-agent it asks for, then the sub-agent on
-        record as proposed: returns it, and whether its card asks - by the app's `spawn_approval`
-        and the chat's level (`_asked_about`); for a pick, or a move onto a provider paid per token
+        record as proposed: returns it, and whether its card asks - always where the app's
+        `spawn_approval` is "always"; for a pick, or a move onto a provider paid per token
         not answered in this turn, at every level unless that is "never"; and always for a third
         opening of a role KOLONİ stopped twice in the turn, but not at a recipe's step nor on a call
         of KOLONİ's own (`_third_opening`). `earlier`: it goes on from that agent of an earlier
@@ -2117,11 +2116,7 @@ class SpawnMixin:
         # about at every permission level and for every role, unless nothing ever is. The
         # user's own Run there was the yes to this very agent, and their model in the recipe the
         # yes to that model (`users`).
-        # (A Reviewer changes nothing: its run_command runs only reads and the approved
-        # tests, `_review_runs`.)
-        other = _asked_about(
-            approval, mode, () if child.agent_id in self._review_commands else tools
-        ) or (chosen and not users and approval != "never")
+        other = approval == "always" or (chosen and not users and approval != "never")
         asks = bool(third) or not yes and (other or said is None and approval != "never")
         if asks and said is None:
             # (Its word is kept for the turn - a no only where nothing else asked the card: a

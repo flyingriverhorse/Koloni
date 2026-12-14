@@ -3018,14 +3018,13 @@ class AgentRunner(
         copy: copies.Copy,
         status: str,
         ended: Callable[[], None],
-        asked: bool = False,
     ) -> str:
         """A working copy's way into the project, from its owner's work being over to the copy
-        being gone (`_take_in` says when it is): an agent's, and a recipe's at the user's Take in
-        (`asked`: their yes, given on that card); what the opener is told. A Stop on the way (its
-        card, its check, a resolve) keeps a plain copy as `_stopped_in_copy` does and deletes a
-        branch holding a secret given this turn (`_said_gone`); an error keeps it, and is raised."""
-        if (waits := await self._waits_aside(owner, copy, status, asked, ended)) is not None:
+        being gone (`_take_in` says when it is): an agent's; what the opener is told. A Stop on
+        the way (its card, its check, a resolve) keeps a plain copy as `_stopped_in_copy` does and
+        deletes a branch holding a secret given this turn (`_said_gone`); an error keeps it, and is
+        raised."""
+        if (waits := await self._waits_aside(owner, copy, status, ended)) is not None:
             return waits  # (finished work that waits for the Orchestrator's take_in)
         told: list[bool] = []
 
@@ -3038,7 +3037,7 @@ class AgentRunner(
             if copy.branch:
                 left_out = await self._merge_branch(owner, copy, status, once)
             else:
-                left_out = await self._merge(owner, copy, status, once, asked)
+                left_out = await self._merge(owner, copy, status, once)
                 if why := self._no_branch.pop(owner.agent_id, None):
                     left_out = NO_BRANCH.format(name=owner.name, why=why) + left_out
         except card_closed.Closed as closed:  # (closed as its copy ended: dropped or kept)
@@ -3752,15 +3751,13 @@ class AgentRunner(
         copy: copies.Copy,
         status: str,
         ended: Callable[[], None],
-        asked: bool = False,
     ) -> str:
         """Take a working copy into the project, file by file: a file the project still
         holds as the copy was made from is taken; one that changed in the project
         meanwhile is a conflict, and is not written over unasked.
 
-        Where the user is asked - the conversation asks before changes, the agent did not
-        finish, or the check below does not let it - one card shows all of it, and nothing is
-        taken before their yes (`asked`: given already, on a recipe's card). Otherwise what can
+        Where the user is asked - the agent did not finish, or the check below does not let
+        it - one card shows all of it, and nothing is taken before their yes. Otherwise what can
         be taken is, and a card is shown for what is left: the conflicts, a file that could not
         be written, a copy that could not be read (then nothing is taken unasked), a lockfile at
         the project root, and a file that tells later turns what they may do
@@ -3782,8 +3779,7 @@ class AgentRunner(
         first, its copy kept for it to go on (`_checked_first`, `MAX_SENT_BACK` times a turn)."""
         with self._factory() as session:
             mode = session.get_one(Conversation, ctx.cid).permission_mode
-        # (`asked`: the user said yes already, on a recipe's "Ready for you".)
-        unasked = status == "completed" and (asked or mode != "ask")
+        unasked = status == "completed"
         files: dict[str, dict] = {}
         merge_id = None
         fault = await self._copy_changes(ctx, copy, files)
@@ -5229,9 +5225,7 @@ class AgentRunner(
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             on = app_settings(session).disposable_deletes
-            mode = session.get_one(Conversation, ctx.cid).permission_mode
-        allowed = project is not None and on and mode in ("auto_edit", "full_auto")
-        return {"what": what, "allowed": allowed}
+        return {"what": what, "allowed": project is not None and on}
 
     def _own_shell(self, ctx: Ctx) -> str:
         """The shell KOLONİ's own command runs in (`executors.host.shell_argv`): PowerShell on
@@ -5340,14 +5334,15 @@ class AgentRunner(
         # The project's standing files as they are before it - in a
         # copy too: it may write the project by its full path -, once no card to keep
         # one is open there; after it what it wrote of them unnamed is put back.
-        # shortcut: taken before its card, so what the user changes there while it
-        # waits is a card to keep too; and one that keeps running (a server) is looked
-        # at once it is up. Take it at its start, and look at its end, if either is seen.
+        # What others wrote meanwhile on record - another agent's approved write while its card
+        # waits - stands (`_written_since`). shortcut: taken before its card, so what the user
+        # changes there by hand while it waits is a card to keep too; and one that keeps running (a
+        # server) is looked at once it is up. Take it at its start, and look at its end, if seen.
         held: dict[str, bytes] | None = None
-        since = time.monotonic()
+        since, at = time.monotonic(), now()
         if ctx.root:
             await self._keeps_answered(ctx)
-            since = time.monotonic()
+            since, at = time.monotonic(), now()
             held = await asyncio.to_thread(standing_files, ctx.root)
             self._git_at_start.setdefault(run_id, _git_parts(held, Path(ctx.root)))
         found, in_a_copy = await self._looked_again(
@@ -5387,8 +5382,9 @@ class AgentRunner(
             ran = True
         finally:
             if held is not None:
+                stand = self._written_since(ctx, at, since)
                 await self._own_command_looked(
-                    ctx, call_id, planned.command, held, since, ran, not unasked
+                    ctx, call_id, planned.command, held, since, ran, not unasked, stand
                 )
         output += "".join(left)
         # What it made (where it ran: its line's copy, made by this very command
@@ -7833,8 +7829,8 @@ class AgentRunner(
     async def _write(
         self, ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict
     ) -> tuple[str, str]:
-        """Record a file change, get it decided and apply it: asked in Ask before changes, and a
-        file that stands over later turns at every level but an instruction file at Full auto
+        """Record a file change, get it decided and apply it: asked where the file stands over
+        later turns, at every level but an instruction file at Full auto
         (`standing_asks`) - never in a working copy, asked when it is taken in. Returns the
         tool call's final status and the result text for the model."""
         run_id, cid = ctx.run_id, ctx.cid
@@ -7896,7 +7892,7 @@ class AgentRunner(
         # (`standing_asks`).
         # shortcut: its card is the plain diff card and does not say why it is asked at
         # Full auto (FileChange has no reason field), add one if users are puzzled by it.
-        if (mode == "ask" or self._standing_asks(run_id, standing, mode)) and copy is None:
+        if self._standing_asks(run_id, standing, mode) and copy is None:
             future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
             self._decisions[change_id] = future
             self._update_run(run_id, cid, status="waiting_approval")

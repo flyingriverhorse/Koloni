@@ -33,7 +33,7 @@ def read_then_trust(client, made):
     return trust(client, made)
 
 
-@pytest.mark.parametrize("mode, marks", [("full_auto", {}), ("ask", {"echo": "free"})])
+@pytest.mark.parametrize("mode, marks", [("full_auto", {}), ("auto_edit", {"echo": "free"})])
 def test_a_new_servers_call_is_asked_about_at_full_auto_and_when_it_runs_without_asking(
     make_client, wait_run, project_dir, tmp_path, mode, marks
 ):

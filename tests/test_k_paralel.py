@@ -843,7 +843,11 @@ def test_a_sub_agent_stopped_by_its_cli_leads_end_leaves_no_command_card_waiting
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "ask", "spawn_approval": "never", "provider_id": provider["id"]},
+        json={
+            "permission_mode": "auto_edit",
+            "spawn_approval": "never",
+            "provider_id": provider["id"],
+        },
         headers=ORIGIN,
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[

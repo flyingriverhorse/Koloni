@@ -111,7 +111,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     assert answer(client, plain, {"read_in": [str(tmp_path / "other")]})[0] == 200
     for body in (
         {"title": "named"},
-        {"permission_mode": "ask"},
+        {"permission_mode": "auto_edit"},
         {"plan_first": True},
         {"page_scripts": False},
         {"also_in": []},
@@ -139,7 +139,11 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
 ):
     folder, not_there = missing
     monkeypatch.setattr(app.state.runner, "native_active", lambda cid: True)
-    empty, moved, lowered = {"title": " \n "}, {"project_id": "nope"}, {"permission_mode": "ask"}
+    empty, moved, lowered = (
+        {"title": " \n "},
+        {"project_id": "nope"},
+        {"permission_mode": "auto_edit"},
+    )
     teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}
     # Each alone, as it is refused; then each with the next one: the first one's refusal.

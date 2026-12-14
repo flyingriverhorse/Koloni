@@ -95,7 +95,7 @@ def test_project_execution_settings(client, project_dir):
 def test_permission_levels(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     conv = client.post(f"/api/projects/{pid}/conversations").json()
-    assert conv["permission_mode"] == "ask"
+    assert conv["permission_mode"] == "auto_edit"
     at = f"/api/conversations/{conv['id']}"
 
     def now():
@@ -105,8 +105,8 @@ def test_permission_levels(client, project_dir):
     # A level raised is leave given - at full auto nothing is asked about - so only the
     # app's own page gives it: a command an agent runs against the app's address says no
     # Origin. Nothing of a request that is refused is kept.
-    before = "ask"
-    for raised in ("auto_edit", "full_auto"):
+    before = "auto_edit"
+    for raised in ("full_auto",):
         for said in ({}, {"Origin": ""}, {"Origin": "http://evil.example"}):
             refused = client.patch(
                 at, json={"permission_mode": raised, "title": "raised"}, headers=said
@@ -118,8 +118,8 @@ def test_permission_levels(client, project_dir):
         assert client.patch(at, json={"permission_mode": raised}).status_code == 200
         before = raised
     # ...and lowering it needs nothing more than any other setting
-    for lowered in ("auto_edit", "ask"):
-        assert (
-            client.patch(at, json={"permission_mode": lowered}).json()["permission_mode"] == lowered
-        )
-    assert client.patch(at, json={"permission_mode": "yolo"}).status_code == 422
+    lowered = client.patch(at, json={"permission_mode": "auto_edit"})
+    assert lowered.json()["permission_mode"] == "auto_edit"
+    # (Ask before changes is gone, 0.2.0: no level, nor read as another)
+    for gone in ("yolo", "ask"):
+        assert client.patch(at, json={"permission_mode": gone}).status_code == 422

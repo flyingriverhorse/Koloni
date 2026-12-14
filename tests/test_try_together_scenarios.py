@@ -501,17 +501,19 @@ def test_stop_while_the_tests_run_removes_the_copy(
 def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     make_client, wait_run, project_dir, settings_env
 ):
-    """At Ask, two agents opened in the background each end with their Take in card waiting: the
-    Orchestrator, at work meanwhile, tries the two together, and the cards wait on for the user.
-    Below Full auto the user's own test command, run where agents wrote programs, waits on its card
-    as any command of KOLONİ's would there (the command gate's). (An agent's note comes once its
-    card is decided: the Orchestrator meets the two cards at work - here a step held open.)"""
+    """Two agents opened in the background each end with their Take in card waiting - each wrote a
+    file that steers agents (AGENTS.md, CLAUDE.md: at Auto-edit the card's), beside a program of
+    its own, taken in by itself: the Orchestrator, at work meanwhile, tries the two together, and
+    the cards wait on for the user. Below Full auto the user's own test command, run where agents
+    wrote programs Python imports (`_planted`), waits on its card as any command of KOLONİ's would
+    there (the command gate's). (An agent's note comes once its card is decided: the Orchestrator
+    meets the two cards at work - here a step held open.)"""
     lead = Gate()
     client, model, cid, run_id = kept_two(
         make_client,
         project_dir,
-        [step(write("a.py", "A = 1\n")), text("A done")],
-        [step(write("b.py", "B = 2\n")), text("B done")],
+        [step(write("a.py", "A = 1\n")), step(write("AGENTS.md", "A", "w2")), text("A done")],
+        [step(write("b.py", "B = 2\n")), step(write("CLAUDE.md", "B", "w2")), text("B done")],
         [
             lead.step(step(call("list_dir", {}, "l"))),
             step(tried()),
@@ -519,10 +521,10 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
             text("one read"),  # (a step for each agent's note, once its card is decided)
             text("two read"),
         ],
-        mode="ask",
+        mode="auto_edit",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
-    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=10)
+    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=20)
     lead.release()
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     (card,) = snap["commands"]
@@ -533,7 +535,7 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     # (offered at the step after both cards came - not before)
     assert offered(model)[:3] == [False, False, True]
     assert [m["status"] for m in snap["merges"]] == ["pending"] * 2
-    assert not (project_dir / "a.py").exists() and temporary(settings_env) == []
+    assert not (project_dir / "AGENTS.md").exists() and temporary(settings_env) == []
     for merge in snap["merges"]:
         assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
@@ -580,7 +582,7 @@ def test_an_agent_whose_branch_waits_on_its_merge_card_is_refused(
         make_client,
         repo,
         [step(write("a.py", "A = 1\n")), text("A done")],
-        [step(write("b.py", "B = 2\n")), text("B done")],
+        [step(write(".github/b.py", "B = 2\n")), text("B done")],
         [
             lead.step(step(call("list_dir", {}, "l"))),
             step(tried()),
@@ -588,7 +590,7 @@ def test_an_agent_whose_branch_waits_on_its_merge_card_is_refused(
             text("one read"),
             text("two read"),
         ],
-        mode="ask",
+        mode="auto_edit",
         lead_first=step(call("spawn_agent", on_branch, "s1"), bg("Coder", "do B", "s2")),
         executor=ScriptedExecutor([]),
     )

@@ -235,7 +235,9 @@ def probe(make_client, project_dir, mode, step):
 
 def test_at_ask_a_look_into_koloni_worktrees_runs_with_no_card(make_client, wait_run, project_dir):
     tree_in(project_dir, "worktrees")
-    client, cid, executor = probe(make_client, project_dir, "ask", cmd("ls .koloni/worktrees"))
+    client, cid, executor = probe(
+        make_client, project_dir, "auto_edit", cmd("ls .koloni/worktrees")
+    )
     snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
     assert [(c["status"], c["danger"]) for c in snap["commands"]] == [("exited", "")]
     assert len(executor.started) == 1

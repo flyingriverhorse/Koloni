@@ -63,6 +63,16 @@ def own_test(*words, id="own", path=OWN, body=None):
     return step(write(path, f"import os, subprocess, sys\n\n\ndef test_lines():\n{inside}", id))
 
 
+# The lines in `.github/`, a folder that steers agents: a copy's change of them waits on its card
+# at Auto-edit (0.2.0), where one of `lines.txt` goes in by itself.
+STEERS = ".github/lines.txt"
+
+
+def steers(project_dir):
+    (project_dir / ".github").mkdir(exist_ok=True)
+    (project_dir / STEERS).write_bytes(LINES.encode())
+
+
 def edit(old, new, id="e", path="lines.txt"):
     return call("edit_file", {"path": path, "old_string": old, "new_string": new}, id)
 
@@ -190,21 +200,23 @@ def test_where_the_user_is_asked_a_file_that_went_together_says_so(
     make_client, wait_run, project_dir
 ):
     held = Gate()
+    steers(project_dir)  # (its lines in `.github/`, which steers agents: the card at Auto-edit)
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(edit("two", "TWO-agent")), held.step(text("A done"))],
-        permission_mode="ask",
+        [step(edit("two", "TWO-agent", path=STEERS)), held.step(text("A done"))],
+        permission_mode="auto_edit",
     )
     held.wait_partial()
-    meanwhile(project_dir, "six", "SIX-user")
+    meanwhile(project_dir, "six", "SIX-user", STEERS)
     held.release()
     merge = card(client, cid)
-    assert of(merge)["state"] == "merged" and merge["check"] is None  # no check command is set
-    assert "SIX-user" in (project_dir / "lines.txt").read_text(encoding="utf-8")
+    assert of(merge, STEERS)["state"] == "merged" and merge["check"] is None  # no check command
+    assert "SIX-user" in (project_dir / STEERS).read_text(encoding="utf-8")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
-    assert lines(project_dir)[1] == "TWO-agent" and lines(project_dir)[5] == "SIX-user"
+    done = lines(project_dir, STEERS)
+    assert done[1] == "TWO-agent" and done[5] == "SIX-user"
 
 
 # --- the same lines are asked about ---------------------------------------------------------
@@ -442,19 +454,19 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card(
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), own_test("one"), text("A done")],
+        [step(write("AGENTS.md", "A")), own_test("one"), text("A done")],
         project=root_runs(),
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     snap = client.get(f"/api/conversations/{cid}").json()
     # B-355: the user's own check, in the copy, ran by itself before the card - nobody asked
     assert merge["check"]["state"] == "passed" and len(snap["commands"]) == 1
     # (slice 3b: Run the test - and its click, the page's own - is gone; nothing runs it again)
-    assert merge["status"] == "pending" and not (project_dir / "a.txt").exists()
+    assert merge["status"] == "pending" and not (project_dir / "AGENTS.md").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
-    assert (project_dir / "a.txt").exists()
+    assert (project_dir / "AGENTS.md").exists()
 
 
 # --- K-evrim review: a check the gates ask about (it deletes) -----------------------------------
@@ -474,7 +486,7 @@ def asked_command(client, cid):
     return one, why
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_koloni_asks_before_its_own_check_that_deletes_and_declined_it_is_said(
     make_client, wait_run, project_dir, mode
 ):
@@ -535,9 +547,9 @@ def test_what_was_taken_is_committed_by_the_users_click_and_nothing_else_with_it
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), step(edit("two", "TWO-agent")), text("A done")],
+        [step(write("AGENTS.md", "A")), step(edit("two", "TWO-agent")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert merge["commit"] is None  # not before it is in the project
@@ -558,7 +570,7 @@ def test_what_was_taken_is_committed_by_the_users_click_and_nothing_else_with_it
     assert done.json()["commit"]["sha"] == git(project_dir, "rev-parse", "HEAD")
     assert git(project_dir, "log", "-1", "--format=%s|%an") == f"{said}|The User"
     assert sorted(git(project_dir, "show", "--name-only", "--format=", "HEAD").split()) == [
-        "a.txt",
+        "AGENTS.md",
         "lines.txt",
     ]
     assert git(project_dir, "diff", "--cached", "--name-only") == "other.txt"  # still theirs
@@ -586,9 +598,9 @@ def test_a_commit_that_cannot_be_made_says_why_and_leaves_the_work_in_the_projec
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],
         project={"git_commit": True},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
@@ -598,7 +610,9 @@ def test_a_commit_that_cannot_be_made_says_why_and_leaves_the_work_in_the_projec
     if stands_in_the_way == "a hook says no":
         assert "THE-HOOK-SAYS-NO" in refused.text
     assert git(project_dir, "rev-parse", "HEAD") == before
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"  # taken, and not committed
+    assert (project_dir / "AGENTS.md").read_text(
+        encoding="utf-8"
+    ) == "A"  # taken, and not committed
 
 
 @needs_git
@@ -616,9 +630,9 @@ def test_a_commit_is_offered_only_where_the_user_said_so_and_the_project_is_the_
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(write("a.txt", "A")), text("A done")],
+        [step(write("AGENTS.md", "A")), text("A done")],
         project={"git_commit": case != "setting off"},
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200

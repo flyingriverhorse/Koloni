@@ -23,7 +23,7 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 
 - **Below Full auto** an agent stops at the first command its level asks about. Its card waits for
   you; it holds that agent alone - the other agents go on, and their reports still wake the
-  Orchestrator. Work left at **Ask** or **Auto-edit** stops early: choose the level before you go.
+  Orchestrator. Work left at **Auto-edit** stops early: choose the level before you go.
 - **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
   "fine" runs it. A push and a request that sends something off the machine wait on their card, and
   so do a delete and an install in an agent's own worktree; the answer a report wakes works in the project

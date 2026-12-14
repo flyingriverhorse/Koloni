@@ -329,7 +329,7 @@ def test_the_users_own_test_command_runs_unasked_in_its_part_below_full_auto(
         two_parts(tmp_path / "repo"),
         [*(run_in(line, cwd, f"c{at}") for at, (line, cwd) in enumerate(lines)), text("done")],
         ran=2,
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     assert (
         client.put(

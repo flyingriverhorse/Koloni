@@ -742,7 +742,7 @@ def test_an_agents_server_started_before_the_server_was_changed_is_started_again
     )
     made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
 
     def asked(text_):
         for _ in range(500):
@@ -903,7 +903,7 @@ def test_arguments_have_a_size_and_a_question_shows_only_their_start(
     )
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     # the first call is refused for its size before anybody is asked; the second is asked about
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
     whole = len(json.dumps({"text": "y" * 2_000}))
@@ -1018,7 +1018,7 @@ def test_a_cli_with_tools_of_its_own_calls_a_servers_tool_through_koloni_asked_f
     )
     _made, record, plan = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = start_native(client, project_dir, provider, mode="ask")
+    cid, run_id = start_native(client, project_dir, provider, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     for shown in ("fake", "echo", "hi there"):  # KOLONİ's own card, as an API model's call
         assert shown in question["question"]

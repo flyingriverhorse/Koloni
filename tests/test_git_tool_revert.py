@@ -230,7 +230,7 @@ def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F8
         git.revert(repo, head(repo), tmp_path / "no-hooks")
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, mode):  # noqa: F811
     sha = made(repo, "c.txt", "c\n", "Add c")
     (repo / "a.txt").write_text("changed\n")
@@ -325,7 +325,7 @@ def test_a_revert_that_brings_back_a_filtered_file_is_a_card_at_full_auto(make_c
 
 def test_a_revert_refused_before_anyone_is_asked_makes_no_card(make_client, wait_run, repo):  # noqa: F811
     client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "revert", "sha": "0000000"}), permission_mode="ask"
+        make_client, repo, acts({"action": "revert", "sha": "0000000"}), permission_mode="auto_edit"
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert "is not a commit of this branch's history" in told(model, 1)

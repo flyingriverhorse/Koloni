@@ -307,9 +307,9 @@ class OwnAgents:
         """KOLONİ's own answer to a request of its parent agent's task call, or of a sub-agent's.
         None means one `_permit` judges as its parent agent's are (`held`). Each request of a
         sub-agent KOLONİ let open hangs under its task call (announced so first). A role KOLONİ's
-        own rules would ask before opening now (`asks`: as spawn_agent's,
-        `app.agent.cards._asked_about`, at the level its chat is at as the request comes) is asked
-        of `approve` first, as Claude Code's Agent is: a card at Ask, its call the sub-agent's
+        own rules would ask before opening now (`asks`: as spawn_agent's, where Settings' Opening
+        a sub-agent is Always ask, read as the request comes) is asked of `approve` first, as
+        Claude Code's Agent is: a card, its call the sub-agent's
         record once let. One task call is answered once: asked again, while its card waits too
         (`pending`), it is refused."""
         agent = self._agent(data)

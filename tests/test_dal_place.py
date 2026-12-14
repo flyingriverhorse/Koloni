@@ -298,7 +298,10 @@ def coder_of_name(client, name):
 
 SECRET_VALUE = "API_KEY=in-project-0000\n"
 ASKED = {
-    "command": ("ask", call("run_command", {"command": "python -c \"open('m.txt','w')\""}, "x")),
+    "command": (
+        "auto_edit",
+        call("run_command", {"command": "python -c \"open('m.txt','w')\""}, "x"),
+    ),
     "remove": ("full_auto", call("run_command", {"command": "Remove-Item lines.txt"}, "x")),
     "read_secret": ("full_auto", call("read_file", {"path": ".env"}, "x")),
 }

@@ -1014,7 +1014,7 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
 })
 
-test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
+test('To-do’s Plan it in a chat starts its chat at Auto-edit files whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
   const posted: [string, unknown][] = []
   vi.stubGlobal(
     'fetch',
@@ -1033,5 +1033,5 @@ test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever
   await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
   await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
   await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
-  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'ask' }])
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'auto_edit' }])
 })

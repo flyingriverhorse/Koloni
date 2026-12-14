@@ -41,11 +41,15 @@ for (const theme of ['light', 'dark'] as const) {
     const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
       t => t.name === 'Web app',
     )
-    // (Ask before changes: the command is asked about.)
+    // (Auto-edit files: the command is asked about.)
     await setProject(page, { spawn_approval: 'never' })
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
-      data: { permission_mode: 'ask', teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
+      data: {
+        permission_mode: 'auto_edit',
+        teams_mode: 'manual',
+        teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
+      },
     })
     expect(set.ok()).toBe(true)
 
@@ -86,20 +90,8 @@ for (const theme of ['light', 'dark'] as const) {
     await decisions.getByRole('button', { name: 'Run once' }).click()
 
     // T2: then no Ready for you for a recipe - here (a folder inside the checkout's repository: git holds no branch)
-    // its lead works in the project itself, so its Coder's write is a change asked about at Ask, as any agent's
-    // there; once let through, the work is in at its end and nothing waits.
-    let write = ''
-    await expect
-      .poll(
-        async () => {
-          const { file_changes } = await (await request.get(`/api/conversations/${id}`)).json()
-          write = file_changes.find((one: { status: string }) => one.status === 'proposed')?.id ?? ''
-          return write
-        },
-        { timeout: 20_000 },
-      )
-      .not.toBe('')
-    expect((await request.post(`/api/file-changes/${write}/approve`, { headers: OWN })).ok()).toBe(true)
+    // its lead works in the project itself, so its Coder's write is written at once at Auto-edit, as any agent's
+    // there; the work is in at its end and nothing waits.
     await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
     await expect(panel.getByText('Nothing waits for you.')).toBeVisible({ timeout: 20_000 })
     await expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeVisible()

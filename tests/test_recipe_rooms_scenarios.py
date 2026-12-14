@@ -315,10 +315,15 @@ def test_one_more_of_a_step_whose_agents_card_waits_is_told_to_wait_for_the_user
         cid, run_id = begin(
             client,
             project_dir,
-            mode="ask",
+            mode="auto_edit",
+            spawn_approval="always",
             teams_mode="manual",
             teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": build["id"]}],
         )
+        # (Always ask: the team's lead is opened first, on its own card.)
+        lead = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
+        (team_lead,) = [a for a in lead["agents"] if a["status"] == "proposed"]
+        assert client.post(f"/api/agents/{team_lead['id']}/approve").status_code == 200
         # (Its card is looked for until it is there, not read once: a slow runner shows it later.)
         snap = until(
             client,

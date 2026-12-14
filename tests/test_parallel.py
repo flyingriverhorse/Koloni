@@ -222,13 +222,13 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     client, model = make_client(
         {
             "Lead": [SPAWN_BOTH, text("done")],
-            "Coder": [write("a.txt"), text("A done")],
+            "Coder": [write("AGENTS.md"), text("A done")],
             "Tester": [step(call("run_command", {"command": "pytest"}, "c")), text("B done")],
         }
     )
     # sub-agents open without asking; their work asks (since slice 19b a sub-agent's
     # file changes are asked about once, when its working copy is taken into the project)
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = until(client, cid, lambda s: s["merges"] and s["commands"])
     assert snap["runs"][0]["status"] == "waiting_approval"
     card, asked = snap["merges"][0], snap["commands"][0]
@@ -243,8 +243,10 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
+    # (the Coder's AGENTS.md, taken in while the Tester's command waited, is not the command's)
+    assert snap["questions"] == [], snap["questions"]
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text() == "x\n"
+    assert (project_dir / "AGENTS.md").read_text() == "x\n"
 
 
 def test_stop_ends_every_agent_at_work(make_client, wait_run, project_dir):

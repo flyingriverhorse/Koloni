@@ -34,6 +34,14 @@ top to bottom before you upgrade from 0.1.13.
 - **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
 - **A chat you write to runs no end check by itself** and takes no agent's work in by itself, at any level.
 - **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
+- **Two permission levels**: Ask before changes is gone. A chat at it, and Settings › How agents work › A new
+  chat starts with set to it, are at **Auto-edit files** after the upgrade: a write goes at once and can be
+  reverted on its row; a file that steers agents and every command still ask
+  ([Choosing a level](../use/permissions.md#choosing-a-level)). A tab left open from before that still sends
+  the old level is refused once and keeps your words: reload it.
+- **A message from outside KOLONİ's page is refused**, at every level: "KOLONİ takes a message only from its
+  own page: send it from there." A script or an agent's command that posted into a chat at Ask before changes
+  gets a 403 now.
 - **A recipe step's pick card is gone, and the Reviewer before it**: KOLONİ picks its candidates by itself
   at every level - the highest score with no flag, else the Judge reading them once - and tells the lead.
   An Evolve with no measure command runs one round. A candidate no pick took in keeps its copy on disk,
@@ -41,8 +49,9 @@ top to bottom before you upgrade from 0.1.13.
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
-- **Back up `koloni.db` first** (the update script does): migrations 0217-0225 add columns, rewrite the Hive
-  keeper's and the Scout's instructions where still KOLONİ's own, move the search order and add **Read pages**.
+- **Back up `koloni.db` first** (the update script does): migrations 0217-0226 add columns, rewrite the Hive
+  keeper's and the Scout's instructions where still KOLONİ's own, move the search order, add **Read pages** and
+  move every chat at Ask before changes to Auto-edit files (going back does not move them back).
 
 #### How you work now
 
@@ -80,8 +89,7 @@ repository its agents work in the project itself, with no branch, until you make
 
 **The Orchestrator takes the work in.** In a chat you write to, at **Auto-edit files** and **Full auto**
 too, an agent's finished work no longer comes into the project by itself. The Orchestrator takes it in with a new tool, `take_in`:
-below Full auto where your message asked for it ("…and take it in"), at Full auto also on its own
-judgement. Say "I'll look first" and it waits. The card then says **Taken in by the Orchestrator** and the
+when it judges it ready, at every level. Say "I'll look first" or "not yet" and it waits. The card then says **Taken in by the Orchestrator** and the
 words it quoted as yours. Work whose own tests failed or did not run goes in only with the Orchestrator's
 reason, shown on the card. A secret, a clash with your own change, a steering file and a lockfile always
 wait for your click ([Sub-agents](../use/permissions.md#sub-agents)).
@@ -218,8 +226,8 @@ to another remote needs your sentence to ask for that very push - whether it doe
 reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot
 read as one it knows (`git send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub
 push`, …) is a card at every level. The git tool's push of `main` is no longer a card at every level by
-itself: at Full auto it goes the same two keys, at Ask and Auto-edit it is a card as
-before ([two keys](../use/permissions.md#two-keys-for-a-push)).
+itself: at Full auto it goes the same two keys, below it (since 0.2.0: Auto-edit files, the one
+level left there) it is a card as before ([two keys](../use/permissions.md#two-keys-for-a-push)).
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
 Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.
@@ -624,8 +632,8 @@ adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps 
   `set-branches`). Where an agent did this unasked at Full auto, it now waits on a card (see [Files that
   steer later turns](../security/model.md#files-that-steer-later-turns)).
 - **For scripts that send messages through the API:** a message with no `Origin` header is refused (403) by a
-  chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask before changes** -,
-  and while its turn waits or works the chat's level cannot be raised (409); a file for a message
+  chat at Auto-edit files or Full auto - since 0.2.0 at every level, the level it was taken at, Ask before
+  changes, being gone ([0.2.0](#020)) -, and while its turn waits or works the chat's level cannot be raised (409); a file for a message
   (`POST /api/conversations/{id}/attachments`) is refused with no `Origin` at every level (see [HTTP API](openapi.md#where-a-request-comes-from)).
 - **For scripts that set KOLONİ up through the API:** these now need the app's own `Origin` header (403
   otherwise): `POST /api/providers` and `PATCH /api/providers/{id}` (every field), `PATCH /api/roles/{id}`,

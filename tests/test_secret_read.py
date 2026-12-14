@@ -46,7 +46,7 @@ def test_the_card_says_why_and_a_folder_scope_opens_no_folder(make_client, wait_
 def test_rejected_the_agent_is_told_it_is_the_users_word(make_client, wait_run, project_dir):
     env(project_dir)
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
-    cid, run_id = converse(client, project(client, project_dir), mode="ask")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     pending = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
     said = wait_run(client, cid, run_id)["tool_calls"][0]["result"]
@@ -56,7 +56,7 @@ def test_rejected_the_agent_is_told_it_is_the_users_word(make_client, wait_run, 
 def test_search_leaves_out_a_secret_it_is_pointed_at(make_client, wait_run, project_dir):
     env(project_dir)
     client, model = make_client([tool("search", {"pattern": "OPENAI", "path": ".env"}), text("ok")])
-    cid, run_id = converse(client, project(client, project_dir), mode="ask")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     wait_run(client, cid, run_id)
     result = model.calls[1][-1]["content"]
     assert result.startswith("no matches") and "1 secret file" in result
@@ -186,7 +186,7 @@ def test_two_reads_of_a_secret_in_one_step_are_two_cards(make_client, wait_run, 
 
 def test_a_secret_that_is_not_there_is_missing_with_no_card(make_client, wait_run, project_dir):
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
-    cid, run_id = converse(client, project(client, project_dir), mode="ask")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     (missing,) = wait_run(client, cid, run_id)["tool_calls"]
     assert missing["status"] == "failed" and "does not exist" in missing["result"]
     assert missing["why_asked"] is None
@@ -254,7 +254,7 @@ def test_claude_codes_read_of_a_secret_allowed_is_allowed_once(
 ):
     env(project_dir)
     client, provider, _ = claude_app([read("PROJECT/.env"), read(".env"), {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     seen: set[str] = set()
     for _ in range(2):  # each read asks again
         asked = next_pending(client, cid, seen)

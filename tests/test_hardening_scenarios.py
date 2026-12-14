@@ -40,7 +40,7 @@ def link(outside, inside):
         pytest.skip(f"no hard links here: {exc}")
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 @pytest.mark.parametrize(
     "change",
     [write("inside.txt", "changed\n"), edit("inside.txt", "outside", "changed")],
@@ -78,10 +78,12 @@ def relinked(project_dir, tmp_path, name="hello.py"):
 def test_a_change_that_waited_is_not_applied_through_a_link_made_meanwhile(
     make_client, project_dir, tmp_path
 ):
-    client, _model = make_client([edit("hello.py", "hi", "hello"), text("done")])
-    cid, _run_id = start(client, project_dir)  # Ask: the change waits
+    # (a file that steers agents: its change waits on its card at Auto-edit)
+    (project_dir / "AGENTS.md").write_bytes(b"print('hi')\n")
+    client, _model = make_client([edit("AGENTS.md", "hi", "hello"), text("done")])
+    cid, _run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    outside, held = relinked(project_dir, tmp_path)
+    outside, held = relinked(project_dir, tmp_path, "AGENTS.md")
     answer = client.post(f"/api/file-changes/{change['id']}/approve")
     assert answer.status_code >= 400 or answer.json()["status"] != "applied"
     assert outside.read_bytes() == held == b"print('hi')\n"

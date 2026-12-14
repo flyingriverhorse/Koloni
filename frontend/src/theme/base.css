@@ -3029,11 +3029,6 @@ button.turn-name:hover {
   stroke-width: 1.2;
 }
 
-.composer-level[data-level='ask'] .comb [data-cell='on'] {
-  fill: var(--cat-blue);
-  stroke: var(--cat-blue);
-}
-
 .composer-level[data-level='auto_edit'] .comb [data-cell='on'] {
   fill: var(--accent);
   stroke: var(--accent);

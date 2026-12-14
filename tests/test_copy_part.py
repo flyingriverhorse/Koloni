@@ -359,6 +359,11 @@ def test_after_a_restart_a_forged_note_offers_no_other_parts_file_as_deleted(set
         assert {f["path"]: f["state"] for f in card["files"]} == {"core/pkg/a.py": "ready"}
 
 
+# A file of a part that steers agents (`.github/`): a copy's change of it waits on its card at
+# Auto-edit (0.2.0), where any other goes in by itself - the card these tests are about.
+STEERS = "core/.github/a.py"
+
+
 def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
     make_client, wait_run, project
 ):
@@ -377,21 +382,21 @@ def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
                 text("done"),
             ],
             "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
+                step(write(STEERS, "A = 2\n")),
                 *looping("a"),
-                step(call("read_file", {"path": "core/pkg/a.py"}, "r1")),
+                step(call("read_file", {"path": STEERS}, "r1")),
                 step(call("read_file", {"path": "web/notes.txt"}, "r2")),
                 step(
                     call(
                         "edit_file",
-                        {"path": "core/pkg/a.py", "old_string": "A = 2", "new_string": "A = 3"},
+                        {"path": STEERS, "old_string": "A = 2", "new_string": "A = 3"},
                         "e",
                     )
                 ),
                 text("done"),
             ],
         },
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = until(client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20)
     (own, other) = calls(snap, "Coder", "read_file")
@@ -399,10 +404,10 @@ def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
     assert other[0] == "failed" and 'it holds only "core/"' in other[1]
     assert sorted(m["status"] for m in snap["merges"]) == ["discarded", "pending"]
     card = next(m for m in snap["merges"] if m["status"] == "pending")
-    assert [f["path"] for f in card["files"]] == ["core/pkg/a.py"]
+    assert [f["path"] for f in card["files"]] == [STEERS]
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     wait_run(client, cid, run_id)
-    assert (project / "core" / "pkg" / "a.py").read_text(encoding="utf-8") == "A = 3\n"
+    assert (project / STEERS).read_text(encoding="utf-8") == "A = 3\n"
     assert (project / "web" / "notes.txt").read_text(encoding="utf-8") == "web notes"
 
 
@@ -430,9 +435,9 @@ def test_a_kept_part_card_keeps_its_part_when_the_agent_goes_on_in_another_copy(
                     text("done"),
                 ],
                 "Coder": [
-                    step(write("core/pkg/a.py", "A = 2\n")),
+                    step(write(STEERS, "A = 2\n")),
                     *looping("a"),
-                    step(write("web/notes.txt", "W", "w2")),
+                    step(write("web/.github/notes.txt", "W", "w2")),
                     text("done"),
                 ],
             }
@@ -445,7 +450,7 @@ def test_a_kept_part_card_keeps_its_part_when_the_agent_goes_on_in_another_copy(
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never"},
+                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
             ).status_code
             == 200
         )
@@ -460,21 +465,21 @@ def test_a_kept_part_card_keeps_its_part_when_the_agent_goes_on_in_another_copy(
             client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20
         )
         new = next(m for m in snap["merges"] if m["status"] == "pending")
-        assert [f["path"] for f in new["files"]] == ["web/notes.txt"]
+        assert [f["path"] for f in new["files"]] == ["web/.github/notes.txt"]
         assert client.post(f"/api/merges/{new['id']}/reject").status_code == 200
         kept = next(
             m
             for m in client.get(f"/api/conversations/{cid}").json()["merges"]
             if m["status"] == "kept"
         )
-        assert [f["path"] for f in kept["files"]] == ["core/pkg/a.py"]
+        assert [f["path"] for f in kept["files"]] == [STEERS]
     with again(settings_env) as client:
         card = next(
             m
             for m in client.get(f"/api/conversations/{cid}").json()["merges"]
             if m["status"] == "kept"
         )
-        assert {f["path"]: f["state"] for f in card["files"]} == {"core/pkg/a.py": "ready"}
+        assert {f["path"]: f["state"] for f in card["files"]} == {STEERS: "ready"}
         assert Path(card["kept_in"]).is_dir()
 
 

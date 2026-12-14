@@ -142,7 +142,7 @@ def test_a_chats_model_is_chosen_only_from_the_apps_own_page(make_client, projec
         {"title": "renamed"},
         {"plan_first": True},
         {"page_scripts": False},
-        {"permission_mode": "ask"},
+        {"permission_mode": "auto_edit"},
     ):
         taken = client.patch(f"/api/conversations/{cid}", json=change, headers=NO_ORIGIN)
         assert taken.status_code == 200, (change, taken.text)

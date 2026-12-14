@@ -15,7 +15,7 @@ import pytest
 from app.agent import take_in_gates, waiting
 from app.agent.take_in_texts import (
     ALREADY_IN,
-    MAY_IF_ASKED,
+    MAY,
     NEEDS_WHY,
     NOTHING_WAITS,
     ROOT_OF_PART,
@@ -27,7 +27,7 @@ from app.agent.take_in_texts import (
 )
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (fixtures)
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401
 from tests.test_copilot_agent import copilot_native  # noqa: F401
 from tests.test_native_agent import native_app  # noqa: F401
@@ -357,10 +357,7 @@ def test_tests_that_did_not_vouch_for_the_work_are_said_so_and_want_a_reason():
     assert said[2] == "not run: it was cut short before it ended"
     for tests in said:
         assert take_in_gates.unvouched(tests, None) == tests
-        for level in ("full_auto", "auto_edit", "ask"):
-            for same in (True, False):
-                clause = take_in_gates.clause(level, same, tests)
-                assert clause.endswith(TESTS_FACT.format(tests=tests))
+        assert take_in_gates.clause(tests).endswith(TESTS_FACT.format(tests=tests))
     assert (
         waiting.tests_of({"command": "", "state": "not_run", "note": "none of its own"}) == "none"
     )
@@ -373,9 +370,9 @@ def test_red_work_of_an_earlier_turn_says_its_tests_failed_and_its_row_so(
     client, cid, _snap = run(
         make_client, project_dir, wait_run, [SPAWN, text("red")], coder=coder, project=root_runs()
     )
-    red = f"{MAY_IF_ASKED} {TESTS_FACT.format(tests='failed')}"
-    assert take_in_gates.clause("full_auto", False, "failed") == red
-    assert take_in_gates.clause("ask", False, "passed") == MAY_IF_ASKED
+    red = f"{MAY} {TESTS_FACT.format(tests='failed')}"
+    assert take_in_gates.clause("failed") == red
+    assert take_in_gates.clause("passed") == MAY
     model = model_of(client)
     words = "the user said to put it in even so"
     model.by_agent["Lead"] += [take(id="t2"), take(id="t3", although=words), text("in")]
@@ -406,27 +403,21 @@ def test_a_turn_the_user_did_not_start_has_no_take_in_and_its_work_goes_as_befor
     make_client, wait_run, project_dir
 ):
     """Not from the app's own page (`Run.by_user` False - as a To-do task's, a story's or a ☾ Away
-    job's turn, a plan's work turn, Fix it): no take_in, no facts, the work's card asks as
-    0.1.13's does at Ask."""
+    job's turn, a plan's work turn, Fix it): no take_in, no facts, the work goes in as a copy's
+    does at Auto-edit, by itself where its tests pass and nothing clashes."""
     client, _pid, cid, run_id = start(
         make_client, project_dir, CODER, lead=[SPAWN, take(id="t9"), text("done")]
     )
     wait_run(client, cid, run_id, timeout=LONG)
     model = model_of(client)
     assert "take_in" in offered(model)  # (the user's own turn)
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
     model.by_agent["Coder"] = [step(edit("three", "THREE-agent")), text("done")]
     model.by_agent["Lead"] += [SPAWN, take(id="t10"), text("done")]
-    later = client.post(  # (not from the app's own page: not the user's word - `Run.by_user`)
-        f"/api/conversations/{cid}/messages",
-        json={"content": "more"},
-        headers={"Origin": ""},  # (says nothing of where it is from: allowed only at Ask)
-    ).json()
-    snap = until(client, cid, lambda s: "pending" in merges(s), timeout=LONG)
+    later = not_the_users(client, cid, "more")  # (not the user's word - `Run.by_user`)
+    snap = wait_run(client, cid, later, timeout=LONG)
     assert "take_in" not in {one["function"]["name"] for one in model.tool_args[-1] or []}
-    pending = next(m for m in snap["merges"] if m["status"] == "pending")
-    assert client.post(f"/api/merges/{pending['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, later["run"]["id"], timeout=LONG)
+    assert "pending" not in merges(snap)
     assert result_of(model, "t10").startswith("error:")  # (a call it was not offered: refused)
     assert lines(project_dir)[2] == "THREE-agent"
 

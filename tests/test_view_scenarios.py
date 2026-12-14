@@ -31,6 +31,10 @@ PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
 )
+# A file that steers agents (`.github/`): its write waits on its card at Auto-edit, where any
+# other is written at once (0.2.0) - the change that still waits, of these tests.
+WAITS = ".github/"
+WAIT_PAGE = WAITS + "page.html"
 # Where a page's own script, style, picture and font may come from: itself, or beside it.
 OWN = {"'self'", "'unsafe-inline'", "'unsafe-eval'", "data:", "blob:"}
 
@@ -77,14 +81,14 @@ def link(outside, inside):
 
 
 def test_a_page_an_agent_writes_is_listed_while_its_change_still_waits(make_client, project_dir):
-    client, _model = make_client([write("page.html", PAGE), text("Here it is.")])
-    cid, _run_id = start(client, project_dir)  # Ask: the change waits
+    client, _model = make_client([write(WAIT_PAGE, PAGE), text("Here it is.")])
+    cid, _run_id = start(client, project_dir)  # (the change waits)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     (view,) = views(client, cid)
-    assert view["path"] == "page.html" and view["kind"] == "html"
+    assert view["path"] == WAIT_PAGE and view["kind"] == "html"
     assert view["status"] == "proposed" and view["agent_id"] == change["agent_id"]
     # What is shown is the page as it will be: it is not in the project yet.
-    assert not (project_dir / "page.html").exists()
+    assert not (project_dir / WAIT_PAGE).exists()
     answer = content(client, view)
     assert answer.status_code == 200 and answer.text == PAGE
     assert answer.headers["content-type"].startswith("text/html")
@@ -92,21 +96,23 @@ def test_a_page_an_agent_writes_is_listed_while_its_change_still_waits(make_clie
 
 @pytest.mark.parametrize("path,kind", [("d.svg", "svg"), ("notes.md", "md"), ("p.htm", "html")])
 def test_drawings_and_notes_are_listed_too(make_client, project_dir, path, kind):
-    client, _model = make_client([write(path, "<svg/>" if kind == "svg" else "# hi\n"), text("ok")])
+    client, _model = make_client(
+        [write(WAITS + path, "<svg/>" if kind == "svg" else "# hi\n"), text("ok")]
+    )
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
-    assert [(v["path"], v["kind"]) for v in views(client, cid)] == [(path, kind)]
+    assert [(v["path"], v["kind"]) for v in views(client, cid)] == [(WAITS + path, kind)]
 
 
 def test_a_file_of_another_kind_is_not_listed(make_client, project_dir):
-    client, _model = make_client([write("tool.py", "print(1)\n"), text("ok")])
+    client, _model = make_client([write(WAITS + "tool.py", "print(1)\n"), text("ok")])
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     assert views(client, cid) == []
 
 
 def test_a_rejected_change_is_no_longer_listed(make_client, wait_run, project_dir):
-    client, _model = make_client([write("page.html", PAGE), text("ok")])
+    client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
     cid, run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").json()["status"] == "rejected"
@@ -205,7 +211,7 @@ def test_a_shown_file_changed_on_disk_is_served_as_it_now_is(make_client, wait_r
 def test_a_page_runs_its_script_but_reaches_neither_the_app_nor_the_outside(
     make_client, project_dir
 ):
-    client, _model = make_client([write("page.html", PAGE), text("ok")])
+    client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     said = directives(content(client, views(client, cid)[0]))
@@ -223,7 +229,7 @@ def test_a_page_runs_its_script_but_reaches_neither_the_app_nor_the_outside(
 
 
 def test_a_page_is_framed_by_the_app_alone_and_the_rest_by_nobody(make_client, project_dir):
-    client, _model = make_client([write("page.html", PAGE), text("ok")])
+    client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     page = content(client, views(client, cid)[0])
@@ -283,7 +289,7 @@ def test_nothing_outside_the_project_is_served_beside_a_page_by_any_name(
 
 
 def test_views_of_one_conversation_are_not_served_under_another(make_client, project_dir):
-    client, _model = make_client([write("page.html", PAGE), text("ok")])
+    client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     (view,) = views(client, cid)

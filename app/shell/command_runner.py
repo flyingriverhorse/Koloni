@@ -169,23 +169,16 @@ def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
     return None if stale else judgement
 
 
-def _free(ask: bool, disposable: dict | None, mode: str, allows: bool) -> bool:
+def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
     """Whether a delete found disposable goes without the level's own card: the caller found it so
     in a turn the user watches (`allowed`) and, read again as it is decided, the app allows such
-    deletes (`allows`) and the chat is at Auto-edit or Full auto. What asks at every level is
-    asked all the same."""
-    return (
-        ask
-        and disposable is not None
-        and disposable["allowed"]
-        and allows
-        and mode in ("auto_edit", "full_auto")
-    )
+    deletes (`allows`). What asks at every level is asked all the same."""
+    return ask and disposable is not None and disposable["allowed"] and allows
 
 
 def _lapsed(disposable: dict | None, free: bool) -> bool:
     """Whether a delete its caller found free (`allowed`) is no longer so as it is decided - the
-    app's switch turned off, the chat's level changed meanwhile: its caller made no ask of
+    app's switch turned off meanwhile: its caller made no ask of
     its own for it (the harm ask of a watched turn), so it is asked here, as `_gate_open`'s."""
     return disposable is not None and disposable["allowed"] and not free
 
@@ -749,7 +742,7 @@ class CommandRunner:
             # (`project_map.own_test`).
             own = project_map.own_test(project.test_commands, planned.command, planned.cwd_rel)
             # (At Full auto an instruction file alone is not asked.)
-            free = _free(ask, disposable, conversation.permission_mode, apps.disposable_deletes)
+            free = _free(ask, disposable, apps.disposable_deletes)
             covered = (
                 is_allowed(planned.command, prefixes)
                 or reads
@@ -1201,7 +1194,7 @@ class CommandRunner:
             forbidden = _refuses(judgement, gate)
             # (as `run`'s: the user's own test command in its part's folder is not asked)
             own = project_map.own_test(tests, command, cwd)
-            free = _free(ask, disposable, mode, allows)
+            free = _free(ask, disposable, allows)
             asks = ask and (
                 always
                 or names_secret(judged)

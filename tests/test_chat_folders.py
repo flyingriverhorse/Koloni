@@ -217,7 +217,7 @@ def test_the_project_itself_is_never_asked_for_and_take_in_is_said_instead(
     )
     (project_dir / "sub").mkdir()
     pid = project(client, project_dir)
-    cid, run_id = start(client, pid, mode="ask")
+    cid, run_id = start(client, pid, mode="auto_edit")
     calls = wait_run(client, cid, run_id)["tool_calls"]
     assert [t["status"] for t in calls] == ["failed", "failed"]  # nobody was asked
     assert all("you work there already" in t["result"] and "Take in" in t["result"] for t in calls)

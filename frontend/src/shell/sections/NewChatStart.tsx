@@ -91,7 +91,7 @@ function patchOf(settings: AppSettings, now: Start): AppSettingsPatch {
 }
 
 const MODE_WHY =
-  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Ask before changes. Chats made before keep theirs.'
+  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Auto-edit files. Chats made before keep theirs; one that was at Ask before changes, gone in 0.2.0, is at Auto-edit files now.'
 
 /** The level; at Full auto, that commands run unasked - and, where After a change is Nothing, what the level menu says
  *  then (`LevelMenu`'s checks row). */

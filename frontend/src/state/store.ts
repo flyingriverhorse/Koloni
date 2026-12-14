@@ -390,7 +390,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
   closeTab(tab: string): Promise<void>
   /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `picked`: what it starts
-   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Ask before changes). Answers its id. */
+   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Auto-edit files). Answers its id. */
   newConversation(projectId?: string | null, picked?: NewChat): Promise<string>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>

@@ -259,7 +259,7 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
         later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
     )
-    cid, run_id = native_start(client, project_dir, provider, mode="ask")
+    cid, run_id = native_start(client, project_dir, provider, mode="auto_edit")
     card = until(client, cid, lambda s: s["tool_calls"], timeout=30)["tool_calls"][0]
     go.touch()
     until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
@@ -565,7 +565,7 @@ def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
             {"say": "I gave up on the command."},
         ]
     )
-    cid, run_id = session_start(client, project_dir, provider, mode="ask")
+    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"], timeout=30)
     go.touch()
     snap = wait_run(client, cid, run_id)

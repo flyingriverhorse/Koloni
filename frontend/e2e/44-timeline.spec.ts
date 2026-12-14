@@ -4,7 +4,7 @@
 // click on its bar opens its window; the agent at work, the chat and its buttons stay clear of
 // the strip; it is kept open from visit to visit; and its text reads in both themes.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, openFreshConversation, repoProject, shot } from './helpers'
+import { askBeforeOpening, contrasts, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -35,6 +35,7 @@ test('the timeline says who waits for you while it waits and how long afterwards
 }) => {
   test.setTimeout(90_000)
   await openFreshConversation(page, { leadWrites: false, root })
+  await askBeforeOpening(page, root)
   const chat = page.getByRole('region', { name: 'Chat' })
   await page.getByLabel('Message', { exact: true }).fill('make farewell')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -91,6 +92,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page, { leadWrites: false, root })
+    await askBeforeOpening(page, root)
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByRole('button', { name: 'Timeline', exact: true }).click()
     const strip = stripOf(page)

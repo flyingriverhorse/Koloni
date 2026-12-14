@@ -296,8 +296,6 @@ async def approve_plan(
     plan = (body.text or "").strip() or proposed["text"]
     work, message = start_work(session, run, plan, proposed)
     session.commit()
-    if not run.by_user:  # (a plan for a message from no page: its work holds the level too)
-        request.app.state.from_no_page[work.id] = work.conversation_id
     bus = request.app.state.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))

@@ -136,7 +136,7 @@ test('a .md file with a diagram is drawn in the Workspace preview, in both theme
   await page.addInitScript(() => localStorage.setItem('koloni-theme', 'dark'))
   const id = await openFreshConversation(page)
   try {
-    await page.getByLabel('Message', { exact: true }).fill('write the diagram note')
+    await page.getByLabel('Message', { exact: true }).fill('write the diagram note in .github')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chatOf(page).getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
     const panel = page.getByRole('region', { name: 'Workspace' })
