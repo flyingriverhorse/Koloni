@@ -272,22 +272,19 @@ arrow; between teams, from its frame to the lane".
 A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
 open that round's agents in place. An **Evolve** reads top down, each round with its line - its newest
-too, over its cards -: one line from the Orchestrator into the frame (as its recipe's first step); in each round its candidates side by
-side and a line from each into the Judge under them; one line straight down from each round's Judge (or,
-folded, its line) to the next round's line; and one line from the work that went on into the Checks node.
-The work kept from an earlier round that a later Judge read has no line of its own: the Judge's card names
-it with its scores, and its card says it was picked. A round still at work has no line out of it yet.
-Where a card is too narrow for "picked by …", whose word it was is cut short, never the name: "Coder 7
-✓ picked by KOLONİ, on th…" (a screen reader reads it whole).
+too, over its cards -: one line from the Orchestrator into the frame (as its recipe's first step); in
+each round its candidates side by side, and - where KOLONİ asked the Judge in that round - a line from
+each into the Judge under them; one line straight down from each round (its Judge, else the candidate
+picked) to the next round's line. A round still at work has no line out of it yet. Where a card is too
+narrow for "picked by …", whose word it was is cut short, never the name: "Coder 7 ✓ picked by KOLONİ,
+on th…" (a screen reader reads it whole).
 
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
 under the candidates it read - centred under them where they stand side by side -, a line from each
-into it: its model, each one's scores and how many readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
-went on is joined to the Checks node. Where KOLONİ's Reviewer looked at a candidate before the pick, a
-small **Review before the pick** node stands right under that candidate, a line from it: the verdict
-in KOLONİ's words (MERGE, HOLD, or "not looked at: …" and why) and who looked - a click on a name opens
-that reviewer's window, as in the Checks box. Those reviewers are not drawn as cards of their own. See
-[Candidates](candidates.md#what-happens).
+into it: its model, each one's score and "one reading". The picked candidate's card says whose word it
+was ("picked by KOLONİ", or "by KOLONİ, on the Judge's word"). The pick is KOLONİ's, with no card, and
+no check: it draws no Checks node of its own - the team's lead is told it. See
+[Candidates](candidates.md#in-a-recipes-step).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
 the last five turns (and older ones that wait for you) to pick which turn is drawn.

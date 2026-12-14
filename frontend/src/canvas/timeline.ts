@@ -5,7 +5,6 @@ import { isKept } from '../changes/copies'
 import { TOOL_STATUS } from '../chat/ToolRow'
 import { turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
-import { lookAgents } from './lookNode'
 
 /** A stretch of the turn, in ms since the epoch. */
 export interface Span {
@@ -107,8 +106,7 @@ export function timeline(state: ConvState, runId: string, now: number, teams: Te
   // What is left at work on a turn that is over is not drawn growing.
   const runAtWork = RUN_AT_WORK.has(run.status)
 
-  const looks = lookAgents(state, runId)
-  const turn: Turn = { state, run, now, agents, calls, subs, callOf, runAtWork, here, laneOf, until, teams, looks }
+  const turn: Turn = { state, run, now, agents, calls, subs, callOf, runAtWork, here, laneOf, until, teams }
   const lanes = lanesOf(turn)
 
   const lane = new Map(lanes.map(l => [l.id, l]))
@@ -158,8 +156,6 @@ interface Turn {
   laneOf: (agentId: string, callId: string | null) => string
   until: (end: string | null, open: boolean) => number | null
   teams: Team[]
-  /** 0.1.12: a look before a pick's agents (`lookAgents`): under their candidate, named the look's. */
-  looks: Set<string>
 }
 
 /** The turn's lanes: each agent with no opener in the turn, and under it all it opened. */
@@ -214,7 +210,7 @@ function addAgent(turn: Turn, lanes: Lane[], a: Agent, parent: Pick<Lane, 'id' |
   addLane(turn, lanes, {
     id: a.id,
     agentId: a.id,
-    name: `${titleOf(a.name || a.role_name, turn.teams)}${turn.looks.has(a.id) ? ` · ${LOOK}` : ''}`,
+    name: titleOf(a.name || a.role_name, turn.teams),
     depth: parent ? parent.depth + 1 : 0,
     cli: false,
     parent: parent?.id ?? null,
@@ -227,8 +223,6 @@ function addAgent(turn: Turn, lanes: Lane[], a: Agent, parent: Pick<Lane, 'id' |
 }
 
 const you = 'you'
-/** A look before a pick's reviewer, under its candidate: the look's, not the candidate's own helper. */
-const LOOK = 'review before the pick'
 type AddWait = (
   laneId: string,
   begun: string | null | undefined,

@@ -2,8 +2,8 @@
 own way in a copy of its own seeded from the recipe's (`_candidate_copy`). KOLONİ opens those a
 reply did not (`_candidates_beside`), on the models the step's Models say (`_candidate_model`);
 measures each that finished with the project's measure command (`_measure`, asked once a run:
-`_measure_once`); and the pick's card (`_pick_card`) brings the winner's work into the recipe's
-copy (`_pick`) - `CandidatesMixin`."""
+`_measure_once`); and the pick (`_pick_card`, no card) brings the winner's work into its lead's
+worktree (`_pick`), the others' copies left on disk (`_leave_copy`) - `CandidatesMixin`."""
 
 import asyncio
 import contextlib
@@ -21,7 +21,6 @@ from app.agent import (
     candidates_judged,
     candidates_pick,
     candidates_plans,
-    candidates_review,
     chat_candidates,
     proof_mixin,
 )
@@ -59,7 +58,6 @@ from app.teams.candidates import (
     beats,
     evidence_of,
     key_of,
-    no_better,
 )
 from app.teams.roles import effective_tools, find_agent_role
 from app.teams.team import quoted, would_run
@@ -79,7 +77,7 @@ NO_CANDIDATE_COPY = (
 )
 IN_A_CANDIDATE = (
     "it is yours alone: KOLONİ measures your work there when you finish, and the "
-    "best candidate's copy goes on in the recipe - the others' are thrown away"
+    "best candidate's copy goes on in the recipe - nothing takes the others' in"
 )
 # `python -B measure.py` is not the measure command, and once was asked about.
 # shortcut: told with its first tool result (`_told_of_copy`), so a first act that is the measure
@@ -89,16 +87,13 @@ MEASURE_AS_IS = (
     "written, adding no flags: `{command}`"
 )
 NO_MEASURE = recipe_run.NO_MEASURE  # (and so one round only: `recipe_run.ONE_ROUND`)
-CANDIDATE_KEPT = "a candidate's work its turn ended before a pick"
+CANDIDATE_KEPT = "a candidate's work its turn ended before a pick"  # (`_end_runs`: `_set_aside`)
 NOT_BROUGHT = (
     "Not brought into the recipe's copy from {name}'s: {files} - changed there since "
     "the candidates began; the recipe's own are kept."
 )
 CANDIDATE_STOPPED = "stopped before its end"
-KEPT_WORK = "No one beat {score}: {name}'s work stays in the recipe's copy and goes on."
-PICKED_UNSCORED = (
-    "{name} was picked, but it has no score; the best so far, {score} ({best}'s), stays in the work"
-)
+KEPT_WORK = "No one beat {score}: {name}'s work stays in the lead's worktree and goes on."
 MEASURE_TAIL = 10  # (lines)
 # Why a candidate's test line was not run, in KOLONİ's words (said on the card, never its output).
 NOT_ALLOWED = "not allowed"
@@ -156,15 +151,6 @@ USERS_UNOPENED = (
 CANDIDATE_MODEL_KEPT = (
     "\n\nprovider, model and tier were left aside: the recipe's step says "
     "which model its candidates run on"
-)
-
-
-# An earlier turn's rows where only candidates' own copies wait (`_kept_told`): no card asks.
-KEPT_CANDIDATES = (
-    "An earlier turn's candidates no pick took in wait for the user at Ready for you, each a "
-    "kept copy of its own: {rows}. Taking one in or discarding it is the user's alone, on its "
-    "own card there - tell them so if they ask; opening its team again asks nothing about them: "
-    "its recipe starts again"
 )
 
 
@@ -229,42 +215,38 @@ class CandidatesMixin:
     one's copy, its measure, and the pick."""
 
     def _pick_card(
-        self: "AgentRunner", run_id: str, team: str, step: RecipeStep, state: dict, full: bool
+        self: "AgentRunner", run_id: str, team: str, step: RecipeStep, state: dict
     ) -> tuple[str, list[str]] | None:
-        """The card a step of candidates waits on, all of them done, and its options: KOLONİ's
-        gate, order and pick (`candidates_pick.card`); None: none passed, and the step goes on
-        unpicked. Its names are kept for the word (`_pick_names`). Built again and again to the
-        same card: it keeps nothing it reads; its one option `JUDGE_DUE` while the Judge is due
-        for the round (`_judge_now`, then built again) - or a look of the Reviewer's is due
-        before the pick (`candidates_review.after`)."""
-        made = candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
-        return candidates_review.after(self, run_id, step, state, full, made)
+        """A step of candidates, all of them done: KOLONİ's pick (`candidates_pick.card`) - its
+        line and its one word, asked of nobody; None: none passed, and the step goes on unpicked.
+        Its names are kept for the word (`_pick_names`). Built again to the same pick: its one word
+        `JUDGE_DUE` while the Judge is due for the round (`_judge_now`, then built again)."""
+        return candidates_pick.card(self, run_id, team, step, state, USERS_UNOPENED)
 
     def _picked_rows(self: "AgentRunner", run_id: str, drop: bool = False) -> list:
-        """The turn's Checked rows of a pick KOLONİ made with no card (`candidates_pick`); let go
-        with the turn (`drop`), with its Evolve bases (`candidates_judged.remember`)."""
+        """What a turn's picks kept, let go with the turn (`drop`), with its Evolve bases
+        (`candidates_judged.remember`). A pick's line is no Checked row (it is told its opener):
+        none."""
         if drop:
             candidates_judged.forget(self, run_id)
-            candidates_review.forget(self, run_id)
+            candidates_pick.forget(self, run_id)
             candidates_plans.forget(self, run_id)  # (a plan turn's candidates)
-        return candidates_pick.checked_rows(self, run_id, drop)
+        return []
 
     def _none_picked(self: "AgentRunner", child: Ctx) -> str:
-        """What a pick card with none passed left, done once its row is saved."""
+        """What a pick with none passed left, done once its row is saved."""
         return candidates_pick.settle(self, child)
 
     async def _pick(self: "AgentRunner", ctx: Ctx, winner: str, picks: dict[str, str]) -> str:
         """A step's candidate is picked: what it changed in its copy since it was seeded is
-        brought into the recipe's copy (`copies.bring`), where the rest of the recipe and its
-        Take in work - the recipe's copy stays as it is, with what the Orchestrator or another
-        team does there meanwhile; a file of theirs changed since is not written over, and that
-        is said (returned). Then every candidate's copy goes: the losers' with their records
-        closed (`_drop_copy`), the winner's by its folder alone - its records stand for its work,
-        now in the recipe's copy - and the files it held are free. A pick that does not beat
-        the work kept from a round before (`candidates.beats`) is not brought: that work is in
-        the recipe's copy already and stays; every candidate's copy goes, and that is said - but
-        a winner with no score keeps its copy, set aside for the user to take in or throw away."""
-        # (`picks`: the card's names - as KOLONİ says them, `candidates.shown_name` - by agent.)
+        brought into its lead's worktree (`copies.bring`), where the rest of the recipe works - a
+        file changed there since is not written over, and that is said (returned). The winner's
+        copy goes by its folder alone - its records stand for its work, now in the worktree - and
+        the files it held are free. Every other candidate's copy stays on disk, nothing takes it
+        in, and where it is is said (`candidates_pick.left`). A pick that does not beat the work
+        kept from a round before (`candidates.beats`) is not brought: that work is in the worktree
+        already and stays, and the winner's copy stays on disk too."""
+        # (`picks`: the names - as KOLONİ says them, `candidates.shown_name` - by agent.)
         candidates, name = list(picks.values()), {agent: one for one, agent in picks.items()}
         # The round's lessons, for the agents after it in the turn - a next round's candidates
         # too - and a later turn's lead (`_noted_for_team`): a note of KOLONİ's own.
@@ -272,30 +254,6 @@ class CandidatesMixin:
             ctx.run_id, ({}, {}, 1, "", None, {}, {}, [])
         )
         stays = None if beats(rows.get(name[winner]), top) else top
-        # (Where the Judge scored the round: what it found missing in the work kept, for the next.)
-        work = rows.get(name[winner], {}) if stays is None else stays
-        # (Where the Judge scored the round: what its scores are; and where it read the work kept in
-        # this round's request, what it found missing there - else nothing of it was read now.)
-        asked = {row["asked"] for row in rows.values() if row.get("by") == recipe_run.JUDGE}
-        judge = (
-            {
-                "readings": len(work.get("readings") or ()),
-                "missing": (work.get("tail") or []) if work.get("asked") in asked else None,
-                "noted": work.get("noted", True),  # (not known: held back)
-            }
-            if work.get("by") == recipe_run.JUDGE and asked
-            else None
-        )
-        by = {one: row.get("by") for one, row in rows.items()}
-
-        def ahead(state: dict) -> dict:
-            """The row's state as `keep` will leave it: a round that did not beat the work kept
-            counted (`no_better`) - its note says whether a next round runs."""
-            if stays is None:
-                return state
-            state = {**state, "flat": dict(state.get("flat", {}))}
-            no_better(state)
-            return state
 
         def note() -> None:
             with self._factory() as session:
@@ -314,7 +272,7 @@ class CandidatesMixin:
                     and recipe_run.entry_of(state, winner)
                 ]
                 again = any(
-                    recipe_run.goes_again(ahead(state), recipe_run.standing(state, kept))
+                    recipe_run.goes_again(state, recipe_run.standing(state, kept))
                     for state in states
                 )
             # (KOLONİ's evidence of each, as kept with its score: its words in the note too)
@@ -341,31 +299,18 @@ class CandidatesMixin:
                         unopened,
                         again,
                         evidence,
-                        by,
-                        judge,
-                        candidates_review.for_note(self, states),
                     ),
                     koloni=True,
                 )
 
-        held = recipe_run.number(stays["score"], stays.get("by")) if stays else "no score"
-        # (A pick with no score that does not go on - all of the round had none - is still the
-        # user's or the Orchestrator's word: its copy is kept for the user, not thrown away.)
-        unscored = stays is not None and scores.get(name[winner]) is None
-        for one in candidates:
-            if one != winner or (stays is not None and not unscored):
-                self._drop_copy(one)  # (while it is a candidate still: its own line's)
+        # (While each is a candidate still: its own line's records are closed.)
+        losers = {one: name[one] for one in candidates if one != winner or stays is not None}
+        left = candidates_pick.left(self, losers)
         if stays is not None:
             self._seeded.pop(winner, None)
-            unpicked = PICKED_UNSCORED.format(name=name[winner], score=held, best=stays["name"])
-            if unscored:
-                self._set_aside(winner, unpicked, await self._look_aside(winner))
             note()
-            return KEPT_WORK.format(score=held, name=stays["name"]) + (
-                f" {unpicked}: its copy is kept for the user to take in or throw away."
-                if unscored
-                else " This round's copies are gone."
-            )
+            held = recipe_run.number(stays["score"], stays.get("by"))
+            return KEPT_WORK.format(score=held, name=stays["name"]) + left
         copy = self._copies.get(winner)
         into = self._copies.get(self._lead_copy_of(winner, ctx.run_id))
         mine, was = self._seeded.pop(winner, ({}, {}))
@@ -376,19 +321,19 @@ class CandidatesMixin:
             self._candidates.discard(winner)
             left_out = await self._into_project(one, copy, "completed", lambda: None)
             note()
-            return left_out
+            return "\n\n".join(filter(None, [left_out, left.strip()]))
         if copy is None or into is None:  # (none: it never started - `_candidate_copy`)
-            return ""
+            return left.strip()
         moved = await asyncio.to_thread(copy.moved_since, mine)
-        left = await asyncio.to_thread(copies.bring, copy, into, moved, was)
+        kept_out = await asyncio.to_thread(copies.bring, copy, into, moved, was)
         self._candidates.discard(winner)  # (its line's records are the recipe's from here)
-        if left:
+        if kept_out:
             with self._factory() as session:
                 for change in session.scalars(
                     select(FileChange).where(
                         FileChange.agent_id == winner,
                         FileChange.status == "in_copy",
-                        FileChange.path.in_(left),
+                        FileChange.path.in_(kept_out),
                     )
                 ):
                     change.status, change.decided_at = "discarded", now()
@@ -400,9 +345,23 @@ class CandidatesMixin:
             copies.remove(self.settings.runtime_root, copy.name)
         self._release(winner)
         self._set_agent(ctx.cid, winner, copy={"state": "parent"})
-        candidates_review.counted(self, ctx, winner, left, was)  # (as the recipe's review)
         note()
-        return NOT_BROUGHT.format(name=name[winner], files=_few(left)) if left else ""
+        said = NOT_BROUGHT.format(name=name[winner], files=_few(kept_out)) if kept_out else ""
+        return (said + left).strip()
+
+    def _leave_copy(self: "AgentRunner", owner: str) -> str:
+        """A candidate's copy no pick took in, left on disk: closed as a dropped copy is - its
+        records "discarded", its files free - but its folder stays, its links taken out, and
+        nothing takes it in (no card). Where its files are; "" where it has no copy, or where KOLONİ
+        closes (`_drop_copy` keeps it then, as any copy, for the user).
+        shortcut: a restart's `recover_copies` finds such a folder as any copy left behind and keeps
+        it - a kept copy at Ready for you, the user's to take in or discard; mark it as left if that
+        card is not wanted."""
+        copy = self._copies.get(owner)
+        if copy is None:
+            return ""
+        self._drop_copy(owner, leave=True)
+        return "" if self._closing else str(copy.root)
 
     def _lead_copy_of(self: "AgentRunner", candidate: str, run_id: str) -> str:
         """The copy a candidate's step brings its winner into: its opener's line's - its team
@@ -616,16 +575,18 @@ class CandidatesMixin:
     def _changes_of(
         self: "AgentRunner",
         run_id: str,
+        agent: str,
         copy: copies.Copy,
         seeded: dict[str, str | None],
         moved: list[str],
         texts: dict[str, bytes] | None = None,
     ) -> list[Change]:
         """Each file of `moved` as it was when the copy was seeded and as it is: its text then is
-        the recipe's copy's file, the one the copy was made from, or `texts`' (an Evolve's base:
+        the file of the place the candidate `agent` was seeded from (its lead's worktree,
+        `_lead_copy_of`), the one the copy was made from, or `texts`' (an Evolve's base:
         `candidates_judged.remember`), where its digest is the seed's (else not known); a secret's
         is never read. Blocking: called in a thread."""
-        recipe = self._copies.get(self._recipe_copy.get(run_id, ""))
+        recipe = self._copies.get(self._lead_copy_of(agent, run_id))
 
         def read(place) -> bytes | None:
             with contextlib.suppress(OSError):
@@ -923,7 +884,7 @@ class CandidatesMixin:
         chat's candidate (`chat_candidates`) has no row: its start is its branch's, checked in the
         project (`_start_copy`), and nothing is shared."""
         round_ = self._candidates_round(child)
-        recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
+        recipe = self._copies.get(self._lead_copy_of(child.agent_id, child.run_id))
         chat = chat_candidates.of_agent(self, child.agent_id) is not None
         if not chat and (round_ is None or recipe is None):
             return {}
@@ -991,7 +952,7 @@ class CandidatesMixin:
         every file of the candidate's branch's start as that start had it (`_seeded`) - else none,
         and its failures stay not checked: a project moved since excuses nothing.
         shortcut: a file new in the project since (untracked) is not looked at."""
-        recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
+        recipe = self._copies.get(self._lead_copy_of(child.agent_id, child.run_id))
         seed = None if recipe else (self._seeded.get(child.agent_id) or (None, None))[1]
         if start.place is None and not start.name and (recipe or seed) is not None:
             start.name = f"start-{uuid.uuid4().hex[:12]}"
@@ -1050,30 +1011,24 @@ class CandidatesMixin:
         )
 
     async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
-        """The Judge asked for a pick's card that waits on it (`candidates_judged.now`), or the
-        Reviewer's look before the pick (`candidates_review.now`); whether the chat is at Full auto
-        now - read again after the wait, as the card is built again."""
+        """The Judge asked for a pick that waits on it (`candidates_judged.now`); whether the chat
+        is at Full auto now - read again after the wait, as the pick is built again."""
         await candidates_judged.now(self, ctx, child)
-        await candidates_review.now(self, ctx, child)
         return self._full_auto(ctx)
 
     async def _pick_taken(
-        self: "AgentRunner",
-        ctx: Ctx,
-        child: Ctx,
-        word: str | None,
-        options: list[str],
-        ids: list[str],
+        self: "AgentRunner", ctx: Ctx, child: Ctx, word: str | None, options: list[str]
     ) -> str:
         """The word at a row's card, where it is a pick's (`_pick_card` kept its names, kept again
         for the row's state: `candidates_pick.heard`): one of them, what `_pick` says was left
-        out. `ids`: the card's question, whose answerer the pick is kept with."""
+        out."""
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
         self.__dict__.setdefault("_picks_heard", {})[child.agent_id] = picks
         if word in picks and word in options:
+            mine = candidates_pick.mine(self, child.run_id, word)  # (before `_pick` waits)
             left = await self._pick(ctx, picks[word], picks)
-            candidates_pick.picked_row(self, child, word, left, ids)  # (no card's: Checked)
+            candidates_pick.picked(self, child, mine, left.startswith(KEPT_WORK[:12]))
             more = f"\n\n{left}" if left else ""
         elif picks and word not in (None, "Stop"):
             self._pick_names[child.run_id] = picks  # (asked again)
@@ -1275,8 +1230,7 @@ class CandidatesMixin:
     def _kept_told(self: "AgentRunner", session, kept: list[dict], asked: str) -> str:
         """What the Orchestrator is told of earlier turns' rows whose work waits as a kept copy
         (`_kept_recipes`): `asked` - the user is asked before its team is opened again - of a row
-        whose kept-work card will come (`_kept_offerable`), and `KEPT_CANDIDATES` of one where
-        only candidates' own copies wait: their cards are the user's, and nothing is asked."""
+        whose kept-work card will come (`_kept_offerable`); "" for none."""
         carded = [
             state
             for state in kept
@@ -1290,9 +1244,4 @@ class CandidatesMixin:
                 .limit(1)
             )
         ]
-        left = [state for state in kept if state not in carded]
-        return "\n\n".join(
-            said.format(rows=_rows_told(states))
-            for said, states in ((asked, carded), (KEPT_CANDIDATES, left))
-            if states
-        )
+        return asked.format(rows=_rows_told(carded)) if carded else ""

@@ -32,8 +32,8 @@ function scene(record: Held = {}): ConvState {
 function thirdRound(): ConvState {
   const state = scene({
     pick_rounds: [
-      { agent: 'c2', by: 'user', goes_on: 'c2' },
-      { agent: 'c3', by: 'user', goes_on: 'c2' },
+      { agent: 'c2', by: 'user', goes_on: 'c2', said: '' },
+      { agent: 'c3', by: 'user', goes_on: 'c2', said: '' },
     ],
   })
   const web = state.conversation.teams[0]
@@ -92,17 +92,26 @@ describe('the Judge on the canvas', () => {
   })
 
   test('once picked, the work that went on says so on its card', () => {
-    const graph = deriveGraph(scene({ pick_rounds: [{ agent: 'c4', by: 'judge', goes_on: 'c4' }] }))
+    const graph = deriveGraph(scene({ pick_rounds: [{ agent: 'c4', by: 'judge', goes_on: 'c4', said: '' }] }))
     expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe(
       "picked by KOLONİ, on the Judge's word",
     )
     expect((graph.nodes.find(n => n.id === 'agent:c3')!.data as AgentData).picked).toBeUndefined()
   })
 
+  test("since 0.2.0 the card says KOLONİ's why, the pick's own record - no Checks node", () => {
+    const pick = { agent: 'c4', by: 'koloni' as const, goes_on: 'c4', said: 'because it has the highest score' }
+    const graph = deriveGraph(scene({ pick_rounds: [pick] }))
+    expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe(
+      'picked by KOLONİ - because it has the highest score',
+    )
+    expect(graph.nodes.filter(n => n.kind === 'checks')).toEqual([])
+  })
+
   test('a round that did not beat the work kept: the work kept, of the round before, goes on', () => {
     const picks = [
-      { agent: 'c2', by: 'user' as const, goes_on: 'c2' },
-      { agent: 'c3', by: 'orchestrator' as const, goes_on: 'c2' },
+      { agent: 'c2', by: 'user' as const, goes_on: 'c2', said: '' },
+      { agent: 'c3', by: 'orchestrator' as const, goes_on: 'c2', said: '' },
     ]
     const graph = deriveGraph(scene({ pick_rounds: picks }))
     // Round 1's work line on to round 2 leaves its pick alone.
@@ -157,8 +166,8 @@ test('the Judge’s card shows a hostile name as text, cut - never markup', () =
 test('drawn: the Judge under its round, its lines behind no card - the round open or folded', async () => {
   const found: string[] = []
   const picks = [
-    { agent: 'c2', by: 'judge' as const, goes_on: 'c2' },
-    { agent: 'c4', by: 'judge' as const, goes_on: 'c4' },
+    { agent: 'c2', by: 'judge' as const, goes_on: 'c2', said: '' },
+    { agent: 'c4', by: 'judge' as const, goes_on: 'c4', said: '' },
   ]
   for (const folds of [{}, { 'round:team:r:web:build:0': true }]) {
     const drawn = await drawScene(scene({ judge_rounds: [ROUND_1, ROUND_2], pick_rounds: picks }), folds)
@@ -172,8 +181,8 @@ test('drawn: the Judge under its round, its lines behind no card - the round ope
 
 test('drawn: the work kept of a folded round goes on - its lines behind no card', async () => {
   const picks = [
-    { agent: 'c2', by: 'judge' as const, goes_on: 'c2' },
-    { agent: 'c3', by: 'user' as const, goes_on: 'c2' },
+    { agent: 'c2', by: 'judge' as const, goes_on: 'c2', said: '' },
+    { agent: 'c3', by: 'user' as const, goes_on: 'c2', said: '' },
   ]
   const drawn = await drawScene(scene({ judge_rounds: [ROUND_1, ROUND_2], pick_rounds: picks }))
   expect(underCards(drawn)).toEqual([])

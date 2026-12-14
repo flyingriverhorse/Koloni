@@ -34,6 +34,10 @@ top to bottom before you upgrade from 0.1.13.
 - **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
 - **A chat you write to runs no end check by itself** and takes no agent's work in by itself, at any level.
 - **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
+- **A recipe step's pick card is gone, and the Reviewer before it**: KOLONİ picks its candidates by itself
+  at every level - the highest score with no flag, else the Judge reading them once - and tells the lead.
+  An Evolve with no measure command runs one round. A candidate no pick took in keeps its copy on disk,
+  with no card ([Candidates](../use/candidates.md#in-a-recipes-step)).
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
@@ -406,7 +410,7 @@ programs' data too, no longer always a card.
 An Evolve with no measure command now goes round on the Judge's score - more model requests than its one
 round before; set a measure command to keep it to one round (switching the Judge role off does too,
 but also ends its tie-breaks at a pick and its reading of plans)
-([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). A recipe's step of
+([Evolve](../use/candidates.md#evolve)). A recipe's step of
 candidates has KOLONİ's Reviewer look at the one it would pick, before the pick - more model requests -
 unless a review step of the recipe's own is on every way after it, the recipe's Checks step has review
 off, or **After a change** is **Tests only**

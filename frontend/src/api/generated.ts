@@ -6426,6 +6426,11 @@ export interface components {
             by: "user" | "orchestrator" | "koloni" | "judge";
             /** Goes On */
             goes_on: string;
+            /**
+             * Said
+             * @default
+             */
+            said: string;
         };
         /**
          * CandidatesWish
@@ -6640,8 +6645,6 @@ export interface components {
             ended_ready?: boolean | null;
             /** Judge Rounds */
             judge_rounds?: components["schemas"]["JudgeRound"][];
-            /** Look Rounds */
-            look_rounds?: components["schemas"]["LookRound"][];
             /**
              * Passes
              * @default []
@@ -9067,37 +9070,6 @@ export interface components {
              * @enum {string}
              */
             state: "stopped" | "running" | "exited";
-        };
-        /**
-         * LookRound
-         * @description The Reviewer's look before a pick at one candidate (`candidates_review.on_canvas`), as KOLONİ
-         *     kept it on the row - never the Reviewer's findings (model text: the card and Checked quote
-         *     them).
-         */
-        LookRound: {
-            /** Agent */
-            agent: string;
-            /**
-             * By
-             * @default []
-             */
-            by: string[];
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /** Round */
-            round: string;
-            /**
-             * Seen
-             * @default
-             */
-            seen: string;
-            /** Verdict */
-            verdict?: ("MERGE" | "HOLD") | null;
-            /** Why */
-            why?: string | null;
         };
         /**
          * LookingIn

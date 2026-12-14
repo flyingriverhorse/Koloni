@@ -47,9 +47,10 @@ way, and where that ends.
   page, in a chat with a project folder, is your word: that file's folder is read in that chat with
   no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
   a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
-- Since 0.1.12, at Full auto a step's candidate can go on with no card on the Judge's two readings
-  and, in a recipe, the Reviewer's MERGE before the pick: both are models reading the candidates' own
-  text - a net, not a wall ([Candidates](../use/candidates.md#what-happens)). With Plan first on, a
+- Since 0.2.0 a recipe step's pick of its candidates goes on with no card at every level, on a measured
+  score or, where none decides, the Judge's one reading: a model reading the candidates' own text - a
+  net, not a wall ([Candidates](../use/candidates.md#the-pick)). The picked work goes only into the
+  team lead's worktree; the Orchestrator decides what of it goes into the project. With Plan first on, a
   `/candidates` turn is a plan turn: its candidates may only read, and its Orchestrator only read and
   open, watch and stop them.
 - Since 0.1.14 an agent is never the witness of its own drop in tests: a whole suite that passes with

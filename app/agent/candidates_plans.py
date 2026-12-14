@@ -71,12 +71,6 @@ def forget(runner: "AgentRunner", run_id: str) -> None:
     runner.__dict__.get("_plans_turns", set()).discard(run_id)
 
 
-def users_only(_runner: "AgentRunner", _run_id: str) -> bool:
-    """Whether a card is a plans' pick card: none is made since 0.2.0.
-    shortcut: kept for `candidates_pick.card`'s clause (slice T4's file); T4 drops both."""
-    return False
-
-
 def allowed(runner: "AgentRunner", ctx: "Ctx") -> tuple[str, ...] | None:
     """The tools an agent of a turn of plans' candidates may call - an allow-list, so a tool added
     to KOLONİ later is refused here until it is put on it: a candidate the plan turn's

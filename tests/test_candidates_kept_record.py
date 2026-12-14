@@ -16,12 +16,32 @@ from tests.test_candidates_chat import OWN, chat, sent, turn
 from tests.test_candidates_led_scenarios import led, plain
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_kept_candidates import LEFTOVER, Phased
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import asked
 from tests.test_spawn import step
 
 FILL = [text("ok")] * 8
+LEFTOVER = "the failed candidate's leftover"
+
+
+class Phased:
+    """A model's steps by turn: each step taken is the next of the turn that is on."""
+
+    def __init__(self, **phases):
+        self.phases, self.on = phases, next(iter(phases))
+
+    def step(self):
+        async def take(on_delta):
+            left = self.phases[self.on]
+            result = left.pop(0) if left else text("nothing more")
+            if callable(result):  # (a Gate's held step)
+                return await result(on_delta)
+            await on_delta(result.content)
+            return result
+
+        return take
+
+
 GO_ON = text(json.dumps({"answer": "Take it in and go on", "why": "the earlier work is good"}))
 KEPT = "an earlier turn's work waits as a kept copy"
 DONE = ("completed", "failed", "cancelled", "interrupted")

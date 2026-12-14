@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.agent import candidates_pick, candidates_review, chat_candidates
+from app.agent import candidates_pick, chat_candidates
 from app.agent.ctx import Ctx
 from app.agent.merge import _cli, keep_turn
 from app.agent.words import SAME_MESSAGE
@@ -386,7 +386,7 @@ class ChatRowsMixin:
                     if isinstance(s.who, WhoRole | WhoCandidates) and (s.who.most or 1) > 1
                 }
                 or None,
-                # (The work kept is what goes in; before a pick, the best measured.)
+                # (The work kept is what goes in; before a pick, the best measured with no flag.)
                 "best": (
                     best := state.get("kept_best", {})
                     .get(part, {})
@@ -396,7 +396,10 @@ class ChatRowsMixin:
                             (
                                 one["score"]
                                 for one in state.get("scores", {}).values()
-                                if one["part"] == part and one["score"] is not None
+                                if one["part"] == part
+                                and one["score"] is not None
+                                # (a flagged one's number is its own code's: no best)
+                                and not (one.get("evidence") or {}).get("flags")
                             ),
                             default=None,
                         ),
@@ -423,7 +426,6 @@ class ChatRowsMixin:
             for part in recipe_run.strip(graph)
         ]
         state["judge_rounds"] = candidates_pick.on_canvas(state)
-        state["look_rounds"] = candidates_review.on_canvas(state)
         # (A new value: a JSON column sees no change made in place.)
         row.state = json.loads(json.dumps(state))
         keep_turn(row)

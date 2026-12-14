@@ -10,7 +10,7 @@ from tests.test_candidates_chat import chat
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
+from tests.test_recipe_run_scenarios import asked
 from tests.test_spawn import call
 
 WISH = {"kind": "candidates", "most": None}
@@ -47,10 +47,3 @@ def led(client, project_dir, docs_lead=True, web_recipe=None, docs_recipe=None, 
 
 def card(client, cid, words, timeout=60):
     return asked(until(client, cid, lambda s: asked(s) and words in asked(s)["question"], timeout))
-
-
-def through(client, cid, run_id, wait_run):
-    """The pick (the first), the turn's end (T2: no Ready for you)."""
-    pick = card(client, cid, "Which candidate")
-    answer(client, pick, pick["options"][0])
-    return pick, wait_run(client, cid, run_id, timeout=90)

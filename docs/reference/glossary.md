@@ -49,13 +49,11 @@ KOLONİ's own words, as they appear on screen.
 : Attached to a recipe step (**+ Candidates**): the step's job given to 2 to 5 agents of its role at once,
   each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
   command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
-  and the best of the rest is kept - at Full auto with no card only where its score is the highest and
-  nothing flags it, or the **Judge** put it first in both orders having been shown all of their work
-  (and the Reviewer passed it (MERGE) before the pick), else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
-  (**+ Evolve**) is Candidates round after round; with no measure command the Judge scores its rounds,
-  the work kept read again beside each ([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). In a
-  recipe's step KOLONİ's Reviewer looks at the one it would pick, before the pick. Drawn left of the
-  step as a comb: one cell a candidate, one row a round.
+  and KOLONİ picks the best of the rest with no card, at every level: the highest score with no flag,
+  else the one the **Judge** scores highest, reading them once ([The pick](../use/candidates.md#the-pick)). **Evolve**
+  (**+ Evolve**) is Candidates round after round; with no measure command it is one round
+  ([Evolve](../use/candidates.md#evolve)). Drawn left of the step as a comb: one cell a candidate, one
+  row a round.
 
 **Card**
 : A box in the chat that waits for your answer, for example "Run this command?" with
@@ -120,7 +118,7 @@ KOLONİ's own words, as they appear on screen.
   with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
   each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
   **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
-  the Fast tier's first. It also scores an Evolve with no measure command. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
+  the Fast tier's first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
   and [Roles](../agents/roles.md#the-roles).
 
 **Journal**

@@ -186,7 +186,7 @@ best one goes on", "Evolve · 3 candidates a round · up to 4 rounds · target 8
 candidates; a new Evolve has 3, a target of 80 and the rounds of Settings' **Evolve rounds**
 ([Settings](../settings.md)).
 
-![The ready Evolve in the editor: its step Try it three ways with Evolve attached, drawn left of it as a comb of 3 cells across and 4 rows with its plate "Evolve, 3 candidates a round, up to 4 rounds, target 80"; the comb chosen, and its panel on the right with How many, Models, Rounds (up to 4 rounds, as in Settings), Target 80 (a measure command's number - with none, the Judge's score) and On step](../images/recipe-evolve-attached.png)
+![The ready Evolve in the editor: its step Try it three ways with Evolve attached, drawn left of it as a comb of 3 cells across and 4 rows with its plate "Evolve, 3 candidates a round, up to 4 rounds, target 80"; the comb chosen, and its panel on the right with How many, Models, Rounds (up to 4 rounds, as in Settings), Target 80 (a measure command's number - with none, one round only) and On step](../images/recipe-evolve-attached.png)
 
 Click the comb (or the step's **Attached** row) to open its panel:
 
@@ -209,35 +209,29 @@ A step cannot take one, and the tool says why, where:
 - for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
-a command whose last line of output is a number from 0 to 100 - in an Evolve with none, by the Judge
-(below). In its own copy KOLONİ also runs the test
-lines its end check would run for that change, asked about as the end check asks (your own test command
-with no card; one the Orchestrator named, on its card once a turn), one run at a time; where that needs
-no card, a failure is run again on the work the round started from, and one that fails there too is not
-held against it. A card
-then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - related tests
-passed: 2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
-passed; flags such as *deleted a test* or *changed a test file* are said beside it (see
-[Candidates from the chat](../use/candidates.md#what-happens)). **KOLONİ's gate** puts out of the pick
-a candidate that did not finish, changed nothing, or has new failures against the start; the rest are
-ordered by code - an own time-out or failures not checked against the start last, then the score, a
-whole pass with no flag, no flag, the [Judge's word](../use/candidates.md#what-happens), the smaller
-change, the first opened - and the card says KOLONİ's pick and why ("KOLONİ's pick: Coder 2, because it
-has the highest score"), a recommendation - none where only the size or the order opened tells them
-apart; its buttons are those that passed, the pick first. The built-in **Judge** role's model is asked
-where two or more with no flag are level on all the rest - no score or the same, tests alike: once below
-Full auto (its order the card's recommendation), twice at Full auto, the second in the opposite order.
-At Full auto KOLONİ's pick goes on with no card only where a score separates it - strictly the highest
-of those that passed - or the Judge put it first in both orders, and it has no flag (a changed test
-file or a changed measure script is one; new tests appended to a test file that was there are
-not); every other case is the card, which the Orchestrator answers.
-Each round of an Evolve asks the Judge on its own, at most twice - the work kept is read in the same
-request where the Judge scores the round. Where
-none passes, Evolve's next round starts (or the work kept goes on); else nothing goes in, and the one
-with the fewest new failures can be held for you. A candidate whose work was picked takes no more
-messages. A candidate's copy no pick
-brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
-[Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
+a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the
+test lines its end check would run for that change, asked about as the end check asks (your own test
+command with no card; one the Orchestrator named, on its card once a turn), one run at a time; where
+that needs no card, a failure is run again on the work the round started from, and one that fails
+there too is not held against it.
+
+Then KOLONİ picks, **with no card at any level**, as a session that tried a job several ways reads the
+results and the numbers and picks. **KOLONİ's gate** puts out of the pick a candidate that did not
+finish, changed nothing, or has new failures against the start. Of the rest, one alone goes on; else
+the one whose score is the highest - its own, and with no flag - goes on; else (no score, a tie at the
+top, or the top one flagged) the built-in **Judge** role's model reads them once, each one's flags shown
+to it as facts, and the one it scores highest goes on; where the Judge is not asked or does not count,
+KOLONİ's own order picks (the score, tests that passed, no flag, the smaller change, the first opened). A flag - *changed a test file*, *changed what the measure
+runs (measure.py)* … - keeps no candidate from the Judge: it reads the flag as a fact. The step's result tells
+the lead each candidate's score, KOLONİ's words on it and the pick: "Coder 2 (Local): 85 - related tests
+passed: 2; 1 file, +5 −1 · Coder (Local): 70 - … KOLONİ's pick: Coder 2, because it has the highest
+score." "tests not run (…)" is not known, never passed (see [Candidates from the
+chat](../use/candidates.md#in-a-recipes-step)). The picked work goes into the lead's worktree and the
+recipe goes on from it. A pick's line is no check: it is not in the turn's Checked section. Where none
+passes, Evolve's next round starts (or the work kept goes on); else nothing goes in and the recipe stops
+at the step. A candidate whose work was picked takes no more messages. Nothing on disk is deleted by
+itself: a candidate's copy no pick took in stays where it is, the line says where ("Coder's copy stays
+at …: nothing takes it in"), and nothing takes it in for you.
 
 Candidates work apart: none is given another candidate's notes, messages, report or findings - nor what a
 helper one of them opened wrote -, a message from one to another is refused, and none joins a discussion
@@ -247,86 +241,19 @@ an Evolve is given KOLONİ's round note (whose work went on, each candidate's sc
 of its report) and starts from the work kept - never the earlier round's own notes.
 
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
-only if it scores higher (on the Judge's scores it stops after two rounds in a row with nothing better
-too). Its note of each
+only if it scores higher; it runs its rounds - one that beats nothing does not stop it. Its note of each
 round, which the next round's candidates read, carries the same words: the pick's after its score, each
 other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
-their own way, for up to 4 rounds.
+their own way, for up to 4 rounds. **With no measure command an Evolve runs one round**, as Candidates
+does: nothing would tell a later round better, and the Judge reads its candidates once, at the pick
+("No measure command: one round only - …"). See
+[Candidates from the chat](../use/candidates.md#evolve).
 
-Only where no measure command is set (each candidate's line on the card says "no score (no measure
-command)", and the work kept has no measure's number), the **Judge** scores Evolve's rounds (since 0.1.12) - with a measure command
-set, Evolve works as before, a round the measure gave no number has none: each candidate that passed the gate with no flag - one alone too - gets a score from 0 to
-100, a small model's reading of the diffs against the request, not a test ("70 by the Judge"). At Full
-auto it is asked twice and a score is the lower of the two readings; below Full auto once, a
-recommendation. From round 2 on the work kept is scored again in the same go, hidden among the new
-work, every letter's change shown from the step's start, and the round's pick replaces it only where
-it scores higher in each reading of that go - scores of two requests are never compared. The
-target is reached only where every reading reaches it (with no target: 100); the rounds also stop
-after two in a row with nothing better, in a recipe once the work kept's tests pass and the
-Reviewer said MERGE of it before the pick (below), and - since 0.1.14, at Full auto where the Judge
-is a model this was measured with (Codex gpt-6-luna) - once both readings name nothing missing in
-the work kept, below a target too ("The Judge found nothing missing in the work kept in two
-readings: no more rounds."); the round note gives the
-Judge's words on what the work kept still misses, quoted, held back where they read like orders. At
-most two Judge requests a round. Where the Judge gives no score (its role off, no model to ask, a limit,
-an answer not read, the work changed after it was read, a file in the team's working folder changed
-without going through KOLONİ) the round has none: no further round runs, and its card says why. Where every candidate that
-passed has a flag, the round has no score, and a next round starts from the work kept where there is
-one and the step's stop rules allow it. A step never sets
-the Judge's numbers against a measure's. See
-[Candidates from the chat](../use/candidates.md#with-no-measure-command-the-judges-score).
-
-**The Reviewer before the pick** (since 0.1.12). In a recipe's Candidates or Evolve step - not one you
-typed in the chat with `/candidates` or `/evolve` -, unless every way on from it to the end passes a
-step of the recipe's own with the Reviewer role, and where the project's **After a change** is **Check it**, KOLONİ's read-only Reviewer looks at
-the candidate the card would pick or recommend, after the gate, the order and the Judge, **in that
-candidate's own copy**, before anything is picked. It is the end check's look, by the end check's rule:
-a small change has none ("Coder: No review: a small change (3 lines, 1 files)"), a security touch gets
-the Security reviewer too, and it reads and runs only what the end check's Reviewer may. A candidate
-with a flag, or out of the gate, is never looked at.
-
-- **MERGE**: the card says "Coder - the Reviewer: MERGE, before the pick.", and a pick that would go on
-  with no card at Full auto still may - only where the Reviewer was shown all of the change as text
-  and no candidate of the round was held. A look shown only part of it says so in the end check's
-  words ("MERGE in the part it saw (0 of 21464 characters; not shown: a.py)") and is a card. A MERGE
-  never makes a card into no card, and lifts no flag.
-- **HOLD**: the candidate goes behind every other that passed ("KOLONİ's pick: Coder 2, because the
-  Reviewer held Coder's work"), and the next is looked at once - **two looks a round at most**. A
-  round with a HOLD is always a card: a HOLD demotes and asks, it never lets another go on unasked. The
-  card says what the Reviewer found, in quotes as its words: "Coder - the Reviewer held it: "a.py:3
-  divides by zero"." Both held at Full auto: the card, which the Orchestrator answers - or, with an
-  Evolve round left, nothing of the round goes in and the next round starts, the findings in its note.
-- **Not looked at** - the look failed or was stopped, its verdict could not be read, the
-  Reviewer could not be opened (its provider works with tools of its own, a limit), two looks were had,
-  or the work changed after the look: the card says so, and nothing goes on with no card.
-- **No look at all**: "No review: the recipe has a review step after this one", "No review: After a
-  change is Tests only" - said on the card.
-
-Where the work picked was looked at and MERGE, shown whole, the recipe's copy held no change of its own
-when that candidate's copy was made from it (so nothing a step before wrote, nor the work kept an
-Evolve round started from), and what the recipe's copy holds after the pick is, byte for byte, what
-was looked at and nothing else, the end check takes the look as the recipe's own review and does not
-look again ("No review: the Reviewer looked at this work before the pick") - until anything there
-changes, the Orchestrator going on after the recipe included. In an Evolve with no measure command the
-rounds also stop once the work kept's tests passed in its copy and the Reviewer said MERGE of it ("The
-work kept's tests pass and the Reviewer said MERGE before the pick: no more rounds." - only of work
-unchanged since the look). What the Reviewer is: a model reading a candidate's work - what that
-candidate's files say is data to it, yet a Reviewer can still be talked into MERGE by what it reads,
-as at the end check; the look only ever demotes or asks, it never picks. And a
-file a sibling's code planted in the copy reads as the candidate's own, and a candidate's code may
-answer the Reviewer's test run otherwise than it answers the end check.
-
-The card and the step's start say what the step can cost at most, from the recipe's own numbers: "At
-most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 Judge requests, 6
-Reviewer looks (2 a round, each one reviewer - two where the change touches security: 12 reviewer runs)
-and each test command runs up to 9 times: once for each candidate and once on the starting code,
-every round - besides the project's approved tests a reviewer may run itself." Where no look is due -
-a review step of the recipe's own on every way after it, **After a change** is **Tests only**, or
-candidates you typed in the chat - the line counts none.
-Candidates you typed in the chat say "each time they are opened" instead (**Ask for changes** and a
-fix round open them again): "At most, each time they are opened: 2 agent runs (2 candidates × 1
-round), 2 Judge requests and each test command runs up to 3 times: once for each candidate and once
-on the starting code, every round."
+The step's start says what it can cost at most, from the recipe's own numbers: "At most, each time the
+recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 3 Judge requests and each test command runs
+up to 9 times: once for each candidate and once on the starting code, every round." No Reviewer looks
+before the pick (since 0.2.0): a recipe that wants a review draws a Reviewer step after the candidates,
+and the Orchestrator decides what of the lead's branch it takes in.
 
 A later review step whose findings send the work back to a step of candidates starts that step anew:
 its work kept from before is let go, as **Ask for changes** does (before 0.1.12 the new candidates had

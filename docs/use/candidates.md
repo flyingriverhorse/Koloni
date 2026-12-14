@@ -46,7 +46,7 @@ with the candidate's report:
 KOLONİ measured Coder 2's work on its branch: score 72; related tests passed: 4; 2 files, +18 −3.
 ```
 
-The words after the score are KOLONİ's evidence (below, [The pick card](#the-pick-card)): what its
+The words after the score are KOLONİ's evidence (below, [The pick](#the-pick)): what its
 tests did on its branch, how many files and code lines it changed, and what KOLONİ flags. A "passed"
 and the score are both printed by the candidate's own code: the flags say where it may have steered
 them.
@@ -86,65 +86,72 @@ branch is deleted only by a Discard.
 
 ## In a recipe's step
 
-A recipe's step of **Candidates** (Agents → Recipes) still runs as below: KOLONİ opens the others
-beside the one its runner opened, each in a copy of its own, and a card picks the winner.
+A recipe's step of **Candidates** (Agents → Recipes) runs under its team's lead: KOLONİ opens the
+others beside the one the lead opened, each in a copy of its own made from the lead's worktree (the
+steps before are in it), measures each as it finishes, and **picks one by itself - no card, at every
+level** - as you would after trying a job several ways: from the results and the numbers. The picked
+work goes into the lead's worktree, the recipe goes on from there, and at the recipe's end the lead's
+branch waits for the Orchestrator, as any recipe's work does ([Recipes](../agents/recipes.md)).
 
-### The pick card
+### What KOLONİ tells the lead
 
-A card lists, for each candidate, its score and KOLONİ's words on it, and asks which
-candidate's work goes on:
-`Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1 · Coder (Local):
-70 - related tests passed: 2; 1 file, +4 −0`. The words say what its tests did in its copy -
+The step's result tells the lead each candidate's score and KOLONİ's words on it, then KOLONİ's pick:
+`Web app: Try it: Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1
+· Coder (Local): 70 - related tests passed: 2; 1 file, +4 −0. Coder 2 is out: tests that pass at the
+start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate.` The words say what its tests did in its copy -
 *related tests* where only the tests related to its change ran: they say nothing of the rest of the
-suite, which the end check still runs -, how many files it changed and how many code lines it added
-and removed (tests and documents apart), how many test files it wrote or only added tests to
-(*new tests*), and what KOLONİ flags:
+suite -, how many files it changed and how many code lines it added and removed (tests and
+documents apart), how many test files it wrote or only added tests to (*new tests*), and what KOLONİ
+flags:
 *deleted a test*, *skipped a test*, *changed a test file*, *changed how the tests run (conftest.py)*
 (a runner's config, `conftest.py`, `pyproject.toml`, `package.json`, a module named like the
-runner…), *a secret file changed*, *an added line reads like instructions*. A pass is what the
-candidate's own code printed: the flags are there to say where it may have steered it. **tests not run (…)** means KOLONİ does
-not know - the suite is slow and none of its tests is related to the change, the run went past the
-end check's wait (*timed out*), or you turned its card down (*not allowed*) - never that they passed.
-A test's name is what the candidate's code printed: it is shown only where it is plain (letters,
-digits and `_ . - [ ] / :`), quoted and cut - else "(a name held back)".
+runner…), *changed what the measure runs (measure.py)*, *a secret file changed*, *an added line
+reads like instructions*. A pass is what the candidate's own code printed: the flags are there to
+say where it may have steered it. **tests not run (…)** means KOLONİ does not know - the suite is
+slow and none of its tests is related to the change, the run went past the end check's wait
+(*timed out*), or you turned its card down (*not allowed*) - never that they passed. A test's name
+is what the candidate's code printed: it is shown only where it is plain (letters, digits and
+`_ . - [ ] / :`), quoted and cut - else "(a name held back)".
 
-![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Judge not asked: no model can be asked. Which candidate's work goes on? At most, each time they are opened: 2 agent runs (2 candidates × 1 round), 2 Judge requests and each test command runs up to 3 times: once for each candidate and once on the starting code, every round." with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
+The pick's line is the lead's to read and is kept in the chat with the step's result; it is no check,
+so it is not in the turn's [Checked](checked.md) section and draws no Checks box on the Canvas. A
+pick on the Judge's word is a row of [Decided for you](decisions.md) too.
 
 #### KOLONİ's gate
 
-A candidate is *out* - never a button, never picked - where it did not finish
-(stopped or failed), changed nothing, or its tests fail where they passed at the start (*new*
-failures); the card says so: "Coder 3 is out: it changed nothing". The rest are put in an order,
-by code, from these facts and the score alone - never from anything a candidate wrote:
+A candidate is *out* - never picked - where it did not finish (stopped or failed), changed nothing,
+or its tests fail where they passed at the start (*new* failures): "Coder 3 is out: it changed
+nothing". These are facts KOLONİ measured, never anything a candidate wrote.
 
-1. a candidate whose own tests timed out in its copy (where they did not at the start - a suite
-   that times out at the start too is slow by itself, and says nothing of anyone), or whose
-   failures could not be checked against the start, goes below the others, whatever its score: a
-   hanger that finishes first leaves the others "the round's test time is used up";
-2. in a recipe's step, one the Reviewer held before the pick goes below the rest
-   ([Recipes and candidates](../agents/recipes.md#candidates); never for candidates you asked
-   for here: the end check looks at **Take in**, as before);
-3. the higher score (none lowest);
-4. tests that passed - the whole suite, not *related tests* alone - and no flag: a pass is what the
-   candidate's own code printed, so with a flag it counts as not known;
-5. no flag over a flag;
-6. the Judge's word, where it is asked (below);
-7. the smaller change (code lines, test files not counted);
-8. the one opened first.
+#### The pick
 
-The card says **KOLONİ's pick** and why, in its own words: "KOLONİ's pick: Coder 2, because Coder
-is flagged and it is not" - a recommendation. The buttons are the candidates that passed, KOLONİ's
-pick first, then **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
-Where only the size of the change or the order opened tells them apart, that is no evidence: the
-card says "KOLONİ has no pick: neither a score nor the tests tell them apart", and its buttons are
-in the order the candidates were opened among those level with each other, as its text lists
-them - none put first; one below them (a lower score, a flag, tests not known, held by the
-Reviewer) comes after them. Where a file in the team's working folder changed while the candidates worked without going
-through KOLONİ - a candidate's own code can write there behind its back, or alter a file another agent
-wrote - the card says so with the files ("The recipe's copy changed while the candidates worked
-(smuggled.py): … look before you pick"), and there is a card even where a score would have picked
-alone; the changed file is not taken out. What the Orchestrator, another team or a step beside the
-candidates wrote there through KOLONİ is on record, and changes nothing of the pick.
+Of those that passed:
+
+1. **One alone** goes on: "KOLONİ's pick: Coder 2, because no other passed KOLONİ's gate".
+2. **A score decides** where one has the highest score, no other has the same, and it has no flag:
+   "KOLONİ's pick: Coder 2, because it has the highest score".
+3. **Otherwise the Judge reads them once** - no score (no measure command), a tie at the top, or a
+   top score with a flag - and the one it scores highest goes on: "KOLONİ's pick: Coder 2, because
+   the Judge scored its work higher (88 against 61). The Judge's words on Coder 2's work: "…"" (its
+   own sentence, in quotes - its words, not KOLONİ's).
+4. Where the Judge is not asked or its answer does not count, KOLONİ's own order picks - the one
+   the chat's candidates are told: the higher score, tests that passed, no flag, the smaller change,
+   the one opened first - and the line says why: "KOLONİ's pick: Coder 2, because Coder is flagged
+   and it is not. Judge not asked: the Judge role is off."
+
+A flag does not put a candidate out, nor keep it from the Judge: a candidate that rewrote the measure
+script to print 100 has the top score *and* the flag *changed what the measure runs (measure.py)*, so
+no score decides - the Judge reads its work beside the others, the flag among KOLONİ's evidence of it,
+and decides; the flag stays on the line the lead reads. Only where no Judge's word counts does
+KOLONİ's own order put a flagged one after one with no flag.
+
+Where a file in the lead's worktree changed while the candidates worked without going through
+KOLONİ - a candidate's own code can write there behind its back, or alter a file another agent wrote -
+the line says so with the files ("The lead's worktree changed while the candidates worked
+(smuggled.py): not KOLONİ's, nor the picked candidate's."), and a failure is not checked against a
+start made of it. The changed file is not taken out. What the Orchestrator, another team or a step
+beside the candidates wrote there through KOLONİ is on record, and is no such change.
+
 Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`
 functions or `Test…` classes, and import lines for them (of the standard library, pytest, or a
 module the file already imports), after the last of the old tests. The tests that were there are
@@ -174,7 +181,7 @@ weight_class`.
     inside `if TYPE_CHECKING:` or `try:` stays a flag.
 
 In an Evolve, "there at the start" means at the start of the **step**: a test file that was not
-in the recipe's copy when the step began - one an earlier round wrote and the work kept brought,
+in the lead's worktree when the step began - one an earlier round wrote and the work kept brought,
 or one another agent of the turn wrote there between rounds - is the candidates' own: a later
 round may change it, and its line counts it among *new tests*; a test file the project had is
 read against what it held when the step began, in every round - so a later round cannot hide
@@ -194,8 +201,10 @@ the files it runs - the script, a module after `-m`, the program, or the wrapper
 (`package.json`, `pyproject.toml`, `Makefile`) - and flags a candidate that changes one. A plain
 word you hand to your script (`python measure_size.py shipping`) counts only for a file named
 exactly that, so a candidate that writes `shop/shipping.py` is not flagged. A file the measure
-script imports or reads is not named by the command and is not flagged so: the gate's other
-flags and the card still stand for it.
+script imports or reads is not named by the command and is not flagged so. Where that candidate has
+the only top score and no other flag, no reader looks at it: KOLONİ trusts the number as a plain
+session would trust a number it was shown - set a measure your candidates cannot reach, or a
+Reviewer step after them, where that matters.
 
 ??? note "How the measure command names a file"
 
@@ -211,165 +220,93 @@ flags and the card still stand for it.
     Inside `sh -c "…"` or `cmd /c` too. The cost of the last row: a script that imports what its
     argument names (`python run.py measure`, with `measure.py` changed) is not flagged so.
 
+
 #### The Judge
 
-Where two or more candidates that passed are level on every rule above it - no
-score or the same score, their tests alike, no flag on any of them - and no file in the team's
-working folder changed without going through KOLONİ during the round, KOLONİ asks the built-in **Judge** role's model to compare their work before
-the card comes. It is shown your request (the words you typed for the turn; a turn with none
-typed - a trigger's, a To-do task's: the step's task, said to be an agent's words, never called
-yours), each candidate's change as a diff and KOLONİ's evidence line, under a letter in a shuffled
-order - never an agent's, model's or provider's name, never a score. Each diff is cut where the
-judge's model's window asks (as the model catalogue gives it; unknown: 8,000 characters), and a
-file a diff would not show as it is - too long or too many files to read, not text, a new empty
-file, a line break a diff splits on but cannot show (a form feed, a lone carriage return …) - is
-named, not shown.
-Only the candidates tied with each other are shown, and its answer can only reorder them: one that is out, or
-flagged, is never brought back by it. Its answer counts only where it is one JSON object naming
-exactly the letters it was given, with one of them scored above the others; anything else is
-"not counted".
-
-- **Below Full auto** it is asked once, and its order is KOLONİ's recommendation on the card:
-  "KOLONİ's pick: Coder 2, because the Judge scored its work higher (88 against 61)", then the
-  Judge's own sentence, in quotes - its words, not KOLONİ's: "The Judge's words on Coder 2's work:
-  "…"". The card still asks you.
-- **At Full auto** it is asked twice, the second time with the candidates in the opposite order (the
-  one shown first is shown last, and none keeps its letter). Its word is enough for **no card**
-  only where all of this holds: both answers are read and put the same candidate first; it was
-  shown **all** of each tied candidate's work exactly as written (no diff cut, no file named
-  alone, no character left out or masked - so a diff holding a non-breaking space, an invisible
-  character or a secret KOLONİ masks asks you too); KOLONİ put no note of instructions on
-  anything it was shown; the work picked is still exactly what it read (KOLONİ notes exactly
-  what the files held when the Judge read them, and looks again before the card); the pick was
-  made by the Judge's word, not by another rule; in a recipe's step, the Reviewer passed it (MERGE)
-  before the pick ([Recipes](../agents/recipes.md#candidates)); and the chat is still at
-  Full auto once it answered. Then the
-  work goes on: "KOLONİ's pick: Coder 2, because the Judge scored its work higher in both orders
-  (88 against 61, then 85 against 60) - with no card, at Full auto" in
-  [Checked](checked.md#what-each-line-means), and a row of [Decided for you](decisions.md).
-  Otherwise its order is a recommendation on the card, as below Full auto, with the reason: "The
-  Judge was not shown all of Coder 2's work: its word is a recommendation", or "KOLONİ noted
-  instructions in what the Judge read: its word is a recommendation". Two orders that disagree,
-  level scores, an answer that is not read, a failure, a time-out, or the work changed after it
-  was read: "Judge not counted: …" on the card, and the card as before.
-- Where it is not asked - the Judge role is off, no model can be asked, the turn is past its token
-  limit, or its model has no room (the month's budget, the provider's limits) - the card says
-  "Judge not asked: …" and goes on as before.
+The built-in **Judge** role's model is asked once, where no measured fact decides (above). It is shown
+your request (the words you typed for the turn; a turn with none typed - a trigger's, a To-do task's:
+the step's task, said to be an agent's words, never called yours), and for each candidate that passed
+- or, in a tie at the top, each one tied - its change as a diff and KOLONİ's evidence line, flags and
+all, under a letter in a shuffled order: never an agent's, model's or provider's name, never a score.
+Each diff is cut where the judge's model's window asks (as the model catalogue gives it; unknown:
+8,000 characters), and a file a diff would not show as it is - too long or too many files to read,
+not text, a new empty file, a line break a diff splits on but cannot show (a form feed, a lone
+carriage return …) - is named, not shown. An added line that reads like orders is shown as data,
+fenced, under KOLONİ's note. Its answer counts only where it is one JSON object naming exactly the
+letters it was given, with one of them scored above the others; anything else - level scores, an
+answer not read, a failure, a time-out, or the work changed after it was read (KOLONİ notes exactly
+what the files held when the Judge read them, and looks again before the pick) - is "Judge not
+counted: …" on the line, and the next rule picks - without the candidate whose work changed: no one
+has read it as it is now, so it is out of the pick ("Coder 2's work changed after the Judge read it:
+it is out of the pick"). Where it is not asked - the Judge role is off, no model can be asked, the
+turn is past its token limit, or its model has no room (the month's budget, the provider's limits) -
+the line says "Judge not asked: …". Where it was not shown all of the picked
+work, or KOLONİ noted instructions in what it read, the line says that too ("The Judge was not shown
+all of Coder 2's work", "KOLONİ noted instructions in what the Judge read"), and so does the pick's
+own record - the picked card on the Canvas and its row of Decided for you.
 
 Whom: the model you gave the Judge role on the [Roles](../agents/roles.md) page (its models, its own
 model or a tier), where it can answer with every tool off; else your Judge model in Settings; else
 the Fast tier's first - never the strongest unless you set the role so. A model on a CLI is asked by
 a one-shot run with its tools off. Each request is KOLONİ's own, in the turn's usage and the month's
-budget: one a round below Full auto, two at Full auto - an Evolve of 6 rounds asks it 12 times at
-most - and never twice for the same round; not at all in a measured Evolve round whose level
-candidates score no higher than the work kept, which they could not beat (with no measure command
-the Judge scores every Evolve round: [Evolve](#with-no-measure-command-the-judges-score)). To stop it being asked, switch the
-**Judge** role off on
-the Roles page (Settings' switch for Full auto's judge is for commands, not this). What it gives
-is a small model's reading of the diffs - not a test, not a review: it cannot run the code, it
-reads what a candidate wrote, and a diff can still praise itself, claim things of the other one or
-forge an evidence line in a comment - a judge it persuades is persuaded in both orders. An added
-line that reads like orders is flagged (a flagged candidate is never shown to it), and where
-KOLONİ notes such words anywhere in what it shows, its word asks you. Blind is best effort.
-
-#### At Full auto
-
-There is no card only where a **score** separates them, or the Judge's two orders
-agree: KOLONİ's pick has the strictly highest score of those that passed (or passed alone, with a
-score) and no flag - or is the Judge's first in both orders (above) - and, in a recipe's step,
-KOLONİ's Reviewer looked at it before the pick and said MERGE on all of its change with no
-candidate of the round held, or no look was due ([Recipes](../agents/recipes.md#candidates);
-candidates you asked for here get no such look). Its work
-goes on, and the turn's [Checked](checked.md#what-each-line-means) section says who and why (as does
-the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
-that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
-flagged no longer goes on by itself. Every other case - no score or equal scores with no Judge's
-word that counts, a flagged top score, a pick made by the tests, the flags, the size or the order
-opened - is the card as before, KOLONİ's pick shown on it. The Orchestrator answers it with its reason only where it may
-[answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
-anything else waits for you); an Orchestrator on a CLI is not asked: that card comes to you. A candidate that only appends its test to a
-test file that was there is not flagged, so a score can still pick it with no card - nor one that
-also adds its new name to the file's import line, as above; one that puts it between the old
-tests or also edits an old test is flagged, and its step asks. What KOLONİ cannot see - the
-candidate's own code under test that answers right only under the test runner (the old test file
-already imports that module, so its code runs for the old tests too; and what a name added to
-the import line, or imported at the end, IS is known only by importing it: an autouse fixture
-pytest runs around every test of the file, the old ones as well, a fixture registered under
-another name, a `unittest.TestCase` subclass under a plain name that pytest collects and runs), a
-new test file (the related run of the old tests does
-not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
-appended test may then run first), an appended test that shares a parametrised setup with an
-old one (above), a file one
-candidate's code plants in another's copy - so wins
-with no card only where its score is truly higher, or the Judge puts it first in both orders.
+budget: one a round at most, never twice for the same round. To stop it being asked, switch the
+**Judge** role off on the Roles page (Settings' switch for Full auto's judge is for commands, not
+this). What it gives is a small model's reading of the diffs - not a test, not a review: it cannot run
+the code, it reads what a candidate wrote, and a diff can still praise itself, claim things of the
+other one or forge an evidence line in a comment. Blind is best effort; the picked work still goes
+only into the lead's worktree, and the Orchestrator still decides what of it goes into your project.
 
 Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`
-and `_`; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said
-by its place: "candidate 2".
+and `_`; any other - one that reads as KOLONİ's words or as orders - is said by its place:
+"candidate 2".
 
 #### Where none passes
 
-Then Evolve with a round left starts the next round from the work as it was (no
-card), and work kept from an earlier round goes on. Otherwise nothing goes into the project: the
-card offers **Take nothing in, hold the closest** - the one with the fewest new failures waits for
-you at [Ready for you](ready.md), the others' copies go (one that did not finish keeps its own) - or
-**Stop**; at Full auto KOLONİ says the first by itself, and Checked says so. A failure that the start
-would excuse is not excused where a file in the team's working folder changed during the round
-without going through KOLONİ ("not checked against the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
-open a new agent for more"): the work picked does not change after the pick. KOLONİ's record under
-a candidate not picked still counts the files it wrote, and says none of them is kept ("wrote 2
-("a.py", "b.py"), none kept"). A candidate that was
-not opened is said on the card - with its reason where the reason is yours (a model you chose
-cannot be had, you declined it), else only "Coder 3 was not opened". A candidate whose work
-no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
-there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
-later turn never takes one of them in for you, not even at Full auto.
+Then Evolve with a round left starts the next round from the work as the lead's worktree holds it,
+and work kept from an earlier round goes on. Otherwise nothing goes in: the recipe stops at the step
+("None passed KOLONİ's gate (…): nothing of theirs went into the work"), and the lead reports to the
+Orchestrator. A failure that the start would excuse is not excused where a file in the lead's
+worktree changed during the round without going through KOLONİ ("not checked against the start: the
+recipe's copy changed under the round"). A candidate whose work was picked takes no more messages
+("its work was picked: open a new agent for more"): the work picked does not change after the pick.
+KOLONİ's record under a candidate not picked still counts the files it wrote, and says none of them
+is kept ("wrote 2 ("a.py", "b.py"), none kept"). A candidate that was not opened is said on the line -
+with its reason where the reason is yours (a model you chose cannot be had, you declined it), else
+only "Coder 3 was not opened".
+
+#### A candidate no pick took in
+
+Nothing on disk is deleted by itself: each candidate no pick took in - the losers, one whose round did
+not beat the work kept, each one when none passed, and each one whose turn ended before its step's
+pick - keeps its copy where it is, and the line says where: "Coder's copy stays at
+C:\…\copies\…\tree: nothing takes it in." Nothing takes it in for you and no card waits for it at
+[Ready for you](ready.md); look at it there or delete the folder yourself. After a server restart
+KOLONİ finds such a folder among the copies left behind and keeps it as any of them. A candidate that
+stopped before its end is kept as any agent's that stopped - a kept copy at Ready for you, yours to
+take in or discard; a later turn never takes it in for you.
 
 #### On the Canvas
 
-Since 0.1.12, where the Judge was asked, a small **Judge** node stands in the
-recipe's frame under the candidates it read, a line from each into it - in an Evolve, in its round,
-folded with that round, and with a line from the work kept too where it was read again beside the
-round. Its card says the model asked, each one's scores by its name, one number a reading ("Coder 2:
-90 · 90, Coder: 60 · 60"; the work kept "(the work kept)"), how many readings, and KOLONİ's line
-where they did not count ("Judge not counted: it scored them level"; outside an Evolve no scores
-are kept then). It shows what the card counted: where the card let its word go ("Judge not counted:
-the work changed after it was read") it shows that line and no scores, and where the work kept was
-not shown whole it gives that no score of the round, with the card's line ("The Judge was not shown
-all of the work kept: …"). Names and words are shown as plain text and cut short. Where the Judge
-was due but not asked there is no node - the card says why. Once a pick is made, the picked
-candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or,
-where KOLONİ picked on the Judge's two orders, "by KOLONİ, on the Judge's word" (the Judge never
-picks; where a narrow card cuts the line, point at it for all of it) - and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept,
-which went on". The work line on to the next step or round leaves only the work that went on - the
-work kept of a round before from its own card -; the other candidates stay drawn.
+Where the Judge was asked, a small **Judge** node stands in the recipe's frame under the candidates it
+read, a line from each into it - in an Evolve, in its round, folded with that round. Its card says the
+model asked, each one's score by its name ("Coder 2: 90, Coder: 60"), "one reading", and KOLONİ's line
+where it did not count ("Judge not counted: it scored them level": no scores are kept then); where the
+pick let its word go ("Judge not counted: the work changed after it was read") it shows that line and
+no scores. Names and words are shown as plain text and cut short. Where the Judge was due but not
+asked there is no node - the lead's line says why. Once a pick is made, the picked candidate's card
+says whose word it was and why - "picked by KOLONİ - because it has the highest score" or, where
+the Judge's reading made it, "by KOLONİ, on the Judge's word - because …" (the Judge never picks; where a narrow card cuts the line, point at it for all of it) -
+and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept, which went
+on". The work line on to the next step or round leaves only the work that went on; the other
+candidates stay drawn.
 
-![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model, "Coder: 60 · 60, Coder 2: 90 · 90", "two readings" - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you](../images/candidates-judge.png)
+![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model and each one's scores - with a line from each candidate into it](../images/candidates-judge.png)
 
-Where KOLONİ's Reviewer looked at a candidate before the pick (in a recipe's step, see
-[Recipes and candidates](../agents/recipes.md#candidates)), a small **Review before the pick** node
-stands in the frame right under that candidate, a line from it into the node - one for each
-candidate looked at, so two where a HOLD put the first behind and the next was looked at; in an
-Evolve, in its round, folded with it. Its card names the candidate and says what came of the look
-in KOLONİ's words - **MERGE**, **HOLD**, "not looked at: …" with KOLONİ's reason (the look failed,
-its verdict could not be read, two looks a round at most …), "looking…" while it looks - and "in the
-part it saw" where it was shown only part of the change (the whole sentence under the pointer). Under
-it, who looked: the Reviewer, and the Security reviewer where it ran; a click on a name opens that
-reviewer's window, as a reviewer in the Checks box does. The Reviewer's findings are not on the
-Canvas - the pick card and [Checked](checked.md#the-review) quote them. Those reviewers are not drawn
-as cards of their own under the frame any more, nor in KOLONİ's Checks box. The Judge's node, where
-it was asked in the same round, stays under all the candidates.
+### When the step is done
 
-![The Web app frame of a recipe's turn: Coder and Coder 2, Coder 2's card saying "picked by KOLONİ"; right under Coder 2 the Review before the pick node - "Coder 2 - MERGE", "Reviewer" - with a line from Coder 2 into it; beside them the Checks · KOLONİ box saying "No review: the Reviewer looked at this work before the pick"](../images/candidates-look.png)
-
-### Teams' work is ready
-
-**Take in** puts the picked work into the project. Or let the turn end and
-decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
-sends the step back: the candidates are opened again with what you wrote - each answer so is another
-round of agent runs. KOLONİ's own end check does the same where it fails and a fix round is left: the
-candidates run again with no word of yours, as a recipe's step of candidates does - under a team's lead
-too.
+The picked work is in the lead's worktree and the recipe goes on from it. At the recipe's end the
+lead reports and its branch waits on one card: the Orchestrator reads the report and takes it in or
+sends it back ([Recipes](../agents/recipes.md)).
 
 ## Evolve
 
@@ -387,114 +324,29 @@ its own code's, so where each candidate with a score is flagged the note says so
 and does not call the target reached. It ends at the target, after its last round, where no
 candidate of a round has a score, or when a candidate is stopped with the turn - your Stop, **Stop
 everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
-measure command, `/evolve` in the chat is one round** - nothing would tell a later round better; the
-Judge does not score chat rounds. Nothing stops the Orchestrator from opening more than it was told:
-each answer is on record, and every round's work waits on its own cards.
+measure command, `/evolve` in the chat is one round** - nothing would tell a later round better.
+Nothing stops the Orchestrator from opening more than it was told: each answer is on record, and
+every round's work waits on its own cards.
 
-**In a recipe's step**, Evolve does the same round after round: each new round starts from the best work so far, and it stops
-once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better,
-in a recipe's step once the work kept's tests pass and the Reviewer said MERGE, and - since 0.1.14,
-at Full auto, with any Judge model - once both of the Judge's readings name nothing
-missing in the work kept), or
-after **Evolve rounds** rounds in all (Settings › Limits and money › **More limits**, 4 unless you change it). A later round's work
-replaces the kept one only where it scores higher. Scores come from the project's measure command;
-with none, from the Judge (below).
+**In a recipe's step**, Evolve does the same round after round: each new round starts from the best
+work so far, the pick of each round made as above, and a later round's work replaces the kept one
+only where it scores higher. It stops once the work kept reaches the step's **Target** (the ready Evolve recipe's is 80;
+with none set, its rounds all run), or after its rounds (**Evolve rounds**, Settings › Limits and money › **More
+limits**, 4 unless you change it). Scores come from the project's measure command. A round that beats
+nothing does not stop it: it runs its rounds. A flagged pick goes on, but its number - one its own
+code may have printed - is kept as no score: it reaches no target, the strip shows no best of it, and
+the next round's measured work replaces it.
 
-### With no measure command: the Judge's score
+<a id="with-no-measure-command-the-judges-score"></a>
 
-Only where **no measure command is set** - each candidate of the round says "no score (no measure
-command)" and the work kept, if any, has no measure's number - the built-in **Judge** scores the
-round (since 0.1.12). Where a measure command is set, Evolve works as before, even in a round where
-it gave no candidate a number (it failed, or printed none): that round has no score, and the Judge
-there only breaks a tie, as above. A step never sets the Judge's numbers against a measure's: set a
-measure command between rounds and the work kept by the Judge's score stays (no measured number
-beats it - the card says so); take it away and the work kept by a measure's number stays, the
-round has no score and is the step's last ("No measure command now, but the work kept was scored by
-one: …").
+### With no measure command: one round
 
-- **Who is scored.** Each candidate that passed KOLONİ's gate with no flag - one alone too: its score
-  is what the target is read against ("KOLONİ asks you to score 1 candidate"). A flagged one is not
-  shown to the Judge and has no score. From round 2 on, **the work kept is scored again in the same
-  go, hidden among the new work**: its change and KOLONİ's evidence line shown
-  as theirs are; every letter's change is shown against the step's start (the recipe's copy as round 1
-  began - what a step before the Evolve changed is part of it), so the work kept and the round's work
-  are read the same way. KOLONİ's words do not name it as the work kept - no word, no round number,
-  no place -, and in such a request each letter's evidence says only whether its tests passed or
-  were not run: nothing counted from its own start (the change's counts "1 file, +3 −1", "new tests:
-  1", failures against the start), which only the work kept's would match. Blind is best effort: the round's changes are
-  made on top of the work kept, so its lines show up in theirs too.
-- **What a score is.** A small model's reading of the diffs against your request, 0 to 100 - not a
-  test, not a measure, not a review: it cannot run the code, and a diff can still praise itself or
-  run down the work beside it - a judge it persuades is persuaded in both orders.
-  At Full auto it is asked twice (the second order backwards) and a candidate's score is **the lower
-  of its two readings**; below Full auto once, a recommendation. The card says which ("The scores are
-  the Judge's - … two readings, both shown where they differ; the lower is the score"), the scores
-  strip and the card say "70 by the Judge" - "92 · 86 by the Judge" on the card where the two
-  readings differ, as on the Canvas. "It scored them level" is said only where a reading has them
-  equal ("… level in one of its two readings" where the other does not). The work kept **keeps the
-  score it was kept with**: where the Judge reads it again beside a later round, the card says that
-  reading as one ("Best so far: 88 by the Judge, Coder's work - read again beside this round: 84 ·
-  86; it stays unless the one picked scores higher in that reading"), and the round's candidates are
-  set against that reading alone.
-- **Beating the work kept.** The round's pick replaces the work kept only where it scores above it in
-  **every reading of that same go** - one reading against one, two against two; a tie, or a
-  number of an earlier request, keeps the work kept. Scores of two requests are never compared: a 72
-  in round 1 and a 75 in round 2 mean nothing side by side. Where the work kept could not be shown
-  whole (a file named alone, a cut), it keeps its earlier score, nothing of the round beats it, and
-  the card says so ("The Judge was not shown all of the work kept: it stays, whatever this round
-  scores"). Where its readings put no one of the round first (level scores, two orders that
-  disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
-  Where **no candidate of the round beats the work kept** - each scored by the Judge, the work kept
-  read again in the same go, none above it in every reading - there is no card, at every level: the work kept goes on ("No one
-  beat 93 by the Judge: Coder's work stays in the recipe's copy and goes on"), the round's note
-  says so, and Checked has the row "… the round did not beat the work kept - … (with no card)". A
-  round with a candidate the Judge did not score (flagged, not read), or whose work kept was not
-  read again beside it (not shown whole), is still the card.
-- **Stopping.** The step stops once the work kept reaches its **Target** in every reading it was
-  kept with (at Full auto both; below it the one): only a pick newly kept with such a score meets it
-  - a later reading of the work kept beside a new round never stops the step, so at worst the rounds
-  go on to two in a row with nothing better or to the step's last; with no target, at 100; after **two rounds in a row** in which nothing
-  beat the work kept (an Evolve on a measure runs its rounds, as before); in a recipe's step, once the
-  work kept's tests pass and the Reviewer said MERGE of it before the pick; at Full auto, where
-  both of the Judge's readings of the work kept named nothing missing (its `"misses"` an empty
-  list in each - shown whole, no KOLONİ note in what it read), with any Judge model (measured on 11 December 2026: Codex gpt-6-luna
-  called nothing missing for none of 9 gapped works) - this stop can come below a **Target** you
-  set; and never after more rounds than its own. Each stop says its own reason ("Two
-  rounds in a row did not beat the work kept: no more rounds - the work kept goes on.", "The Judge
-  gave the work kept 100 and the step has no target: no more rounds.", "The Judge found nothing
-  missing in the work kept in two readings: no more rounds.").
-- **What the next round is told.** KOLONİ's round note says the scores are the Judge's and gives
-  what the Judge found missing in the work kept, each item in quotes as its words - never as
-  KOLONİ's. The Judge read the candidates' text and may echo it: where any item reads like orders,
-  or KOLONİ noted orders anywhere in what the Judge read, the note holds them all back and says so.
-  What remains: the items are the Judge's opinion handed on as quoted words - a Judge talked round
-  by a candidate's work can steer what the next round works on (never pose as KOLONİ or as you),
-  and that round's work still goes through the gate and the pick.
-- **When Full auto picks with no card.** As above: only where the Judge's two orders put one of the
-  round first, having been shown all of their work - the work kept's too -, with no KOLONİ note in
-  what it read, the work unchanged since, in a recipe's step the Reviewer's MERGE before the pick
-  (or no look due), and the chat still at Full auto. One candidate alone that
-  passed is scored, but its pick is a card: "no other passed" is no order of the Judge's.
-- **Cost.** At most two requests of the Judge's model a round - the work kept is scored in the same
-  requests - so an Evolve of N rounds asks it 2 × N times at most, each in the turn's usage. The
-  pick card ends with what the step can cost, each time it runs - **Ask for changes** and a fix
-  round open the candidates again: "At most, each time they are opened: 6 agent runs (2 candidates
-  × 3 rounds), 6 Judge requests and each test command runs up to 9 times: once for each candidate
-  and once on the starting code, every round".
-- **Where the Judge gives no score** - the Judge role off, no model to ask, a limit reached, an answer
-  not read, a request that failed, the work changed after it was read, or a file in the team's working
-  folder changed without going through KOLONİ - the round has no score: the card says "Judge not asked: …" or "Judge not
-  counted: …" where it was due, and Evolve runs no further round ("No measure command, and the Judge
-  gave the round no score: one round only - …"); work kept from an earlier round goes on. Where none
-  passed with no flag, nothing was the Judge's to score. Where candidates passed but **every one of
-  them has a flag**, the card says that is why: "Every candidate that passed has a flag, and the
-  Judge is shown only work with no flag: no score this round" - then "; a next round starts from the
-  work kept" where one does (nothing of the round beats the work kept, and the step goes on as its
-  stop rules say), or ", and no more rounds run" where none does (no work kept yet, or two rounds in
-  a row with nothing better). The card says "one round only" or "no more rounds" only where no
-  further round is opened. Where none passed the gate at all: with work kept, the next round starts,
-  as a measured Evolve's does; with none, nothing goes in, as before. Set a measure command for
-  scores a test gives.
+With no measure command set there is no score to tell a later round better, so an Evolve step runs
+**one round**, as a step of Candidates does: the Judge reads its candidates once, at the pick, and
+the line says why no round follows ("No measure command: one round only - set a measure command on
+the Project page, under Tests and git, to let the candidates try again until the target."). The same
+where the measure command is taken away between rounds: no score of the round can beat the work kept,
+which goes on. Set a measure command for scores a test gives.
 
 ## With Plan first on: the candidates write plans
 
