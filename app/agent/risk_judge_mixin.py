@@ -503,7 +503,7 @@ def _never_allowed(command: str, line: str, blind: bool = False) -> bool:
     """Whether a line may never run on the user's Allow on "Not done this turn": a push (forced
     too), a send off this machine (`harms` but no delete or overwrite: `danger`), anything asked at
     every level (`harm_class` "always"; `blind`: agy's line, split blind to quotes as its shell is
-    not measured - as `judge_mixin` reads it). The whole line, and each of its parts as harm cuts
+    not measured). The whole line, and each of its parts as harm cuts
     them (`_commands_in`: `rm -rf build && git push` pushes); a part not read is never allowed."""
     parts = _commands_in(line, at=_BLOCKS)
     if [commands.UNREAD] in parts:
@@ -637,8 +637,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> tuple[str, dict | None]:
         """Full auto's judge: why `command` (run in `cwd` of `root`, the project or the copy it
         works in) waits for the user on a card though KOLONİ found no reason of its own - asked
-        only where none was found, nor any by the check of the user's words (`found`, their
-        reason and record: given back as they are). ("", record) - it runs, its record "fine";
+        only where none was found (`found`: KOLONİ's reason, and no record - given back as it
+        is). ("", record) - it runs, its record "fine";
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
         Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's too); not judged:
@@ -701,8 +701,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if takes and not (judged[1] or {}).get("looked"):
                 return _the_lists(found, judged[1])
             # (a push it calls risky: its card, never refused, nor counted among its refusals -
-            # `_risk_refuses` - saying why as its own card does, `CARD` with its sentence masked;
-            # the one quoting the user's sentence where they asked for the push)
+            # `_risk_refuses` - saying why as its own card does, `CARD` with its sentence masked)
             if pushes and judged[0]:
                 return judged[0], found[1] or judged[1]
             # (what it names looked at again once the judge said fine - a link may have been
@@ -736,9 +735,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         shell: str | None = None,
         push: bool = False,
     ) -> bool:
-        """Whether the list's own card (`found`: its reason, and no record of the check of the
-        user's words - its run runs, its refusal refuses and its ask, a condition of theirs or
-        "ask me first", keeps the card) is Full auto's judge's to decide: each harm of the line
+        """Whether the list's own card (`found`: its reason, and no record) is Full auto's judge's
+        to decide: each harm of the line
         one it takes (`risk_judge.judges`), where it runs a fact (`known`), in a turn the user
         watches at Full auto - not a To-do task's -, and what it names on the disk where it is
         written (`risk_judge.on_disk`, under `root`). Ask, Auto-edit and every other turn nobody
@@ -774,9 +772,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         remote: bool = False,
     ) -> dict | None:
         """Whether a plain push of the branch checked out to its own origin (`push_judge.read`)
-        is Full auto's judge's to decide, in a watched turn (`_risk_takes`) - the list's card, or
-        the card's quote of the user's sentence that asked for it (the judge reads the user's
-        words too; a push it does not take keeps that card) -, run at the project's own top (not a
+        is Full auto's judge's to decide, in a watched turn (`_risk_takes`) - the list's card (the
+        judge reads the user's words too; a push it does not take keeps that card) -, run at the
+        project's own top (not a
         copy) on this machine (not in Docker: its git is another's), and its repository as
         `push_judge.refused` reads it against the turn's start (`_git_start`: none recorded, its
         card), the turn's secrets looked for in what it sends: what was looked at (the root, the
@@ -804,7 +802,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             or self._works_in(ctx)  # (a copy's, made or not yet: its first command makes it)
             or os.path.normcase(os.path.realpath(root))
             != os.path.normcase(os.path.realpath(ctx.root))
-            or (record is not None and record.get("kind") != "said")
+            or record is not None
             or not self._risk_takes(ctx, command, cwd, root, (reason, None), known, push=True)
         ):
             return None
@@ -857,8 +855,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """A push Full auto's judge called fine (`judged`) goes with no card only on a second key
         (0.1.14): a sentence of the user's own typed words that asks for this very push
         (`pushed`: what `_push_takes` looked at), as the day's question finds it (`_push_leave`) -
-        asked after the judge, never in place of it. Without one, its card, saying why - quoting
-        the user's sentence where `_said_so` found one (`found`'s record). With both, what it
+        asked after the judge, never in place of it. Without one, its card, saying why. With both,
+        what it
         sends is looked at again (`_push_takes`: the judge and the question may take seconds; it
         must be the push asked of; only now is origin asked) and for a secret by its name in what
         it brings in (`_named_in`: the git tool's last look; `tool`: its own push, which takes it
@@ -1242,7 +1240,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # shortcut: Full auto's judge reads a stopped turn's words like any other - its
             # verdict quotes none of the user's, so nothing can be told to rest on one; tell them
             # apart in its prompt once that is measured
-            said, digest, _leave = self._words_read(session, ctx, project, gate=True)
+            said, digest, _leave = self._words_read(session, ctx, project)
             full = (*key, digest) if key else None
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None
@@ -1275,7 +1273,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record = {**record, **answered}
         if got is None:
             return CARD.format(why=failed), {**record, "why": failed}
-        if got["verdict"] == "fine" and not self._words_still(ctx, digest, gate=True):
+        if got["verdict"] == "fine" and not self._words_still(ctx, digest):
             if again:  # (as a card it could not look for: "looked" False, never kept)
                 return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
             return await self._risk_asked(

@@ -198,7 +198,7 @@ desktop, where you switched that on (Settings › Notifications):
 ### When an agent moves nothing
 
 Since 0.1.11 each sub-agent has a clock of its own. Where nothing of its work moves for **10
-minutes** in a turn you can be asked in - one you started, or a To-do task's - or, once the answer that opened it
+minutes** in a turn you can be asked in - one you started - or, once the answer that opened it
 is over, for Settings › Limits and money › **Stuck after this many minutes with no progress**, it is told
 once:
 

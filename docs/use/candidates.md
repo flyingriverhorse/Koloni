@@ -48,7 +48,8 @@ KOLONİ measured Coder 2's work on its branch: score 72; related tests passed: 4
 
 The words after the score are KOLONİ's evidence (below, [The pick card](#the-pick-card)): what its
 tests did on its branch, how many files and code lines it changed, and what KOLONİ flags. A "passed"
-is printed by the candidate's own code: the flags say where it may have steered it.
+and the score are both printed by the candidate's own code: the flags say where it may have steered
+them.
 
 ### KOLONİ's order, and the Orchestrator's choice
 
@@ -60,8 +61,15 @@ change):
 ```text
 KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instructions): 1. Coder 2 (score 72;
 …); 2. Coder 3 (score 60; …). Coder is out: it changed nothing. KOLONİ's pick: Coder 2, because it has
-the highest score.
+the highest score. A "passed" and a score are said by the candidate's own code on its own branch: a
+flag weighs more than either.
 ```
+
+Every agent the Orchestrator opens on a branch in that turn is ranked as one of them: KOLONİ cannot
+tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
+is no order, and KOLONİ says so ("Only one candidate has been opened so far, and it is done: KOLONİ has
+no order to give for one. Its work waits on its card."); one opened after it still joins the round.
+Below Full auto KOLONİ's measure asks as any command does: the order waits for that card.
 
 The answer that report wakes reads them all and **takes in the one it judges best** with `take_in`,
 saying why - usually KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
@@ -376,7 +384,11 @@ tells it the rounds (**Evolve rounds**, Settings › Limits and money › **More
 Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge best, then open round 2 as you were told.
 ```
 
-It ends at the target, after its last round, or where no candidate of a round has a score. **With no
+The best is the highest score of a candidate with no flag (KOLONİ's pick): a flagged one's score is
+its own code's, so where each candidate with a score is flagged the note says so, gives "best none"
+and does not call the target reached. It ends at the target, after its last round, where no
+candidate of a round has a score, or when a candidate is stopped with the turn - your Stop, **Stop
+everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
 measure command, `/evolve` in the chat is one round** - nothing would tell a later round better; the
 Judge does not score chat rounds. Nothing stops the Orchestrator from opening more than it was told:
 each answer is on record, and every round's work waits on its own cards.
@@ -496,11 +508,19 @@ and neither is a recipe's own Candidates step: they run as above.
 - **The Orchestrator opens N agents of the role the task needs at once** and waits for them in the
   same answer. Each reads the project and answers with its own plan for the whole task. Like the
   plan turn itself, they only read: list, read and search files, look at pictures, read notes and
-  memory, and ask you. Writing, running commands, git, the web, MCP and skills are refused before
-  they run and are not offered. They get no branch and no copy, and nothing of the project, its git
-  or its `.koloni/` folder changes. A CLI whose own tools KOLONİ cannot hold to reading is not run as
-  one: its start fails, saying why. No measure command runs and no test: nothing was changed, so the
-  project need not be a git repository.
+  memory, and ask you - and, where their role has them, **Search the web** and **Read pages**, each
+  with its own cards and rules as for any agent. Writing, running commands, git, **Web requests**
+  (it can send), MCP and skills are refused before they run and are not offered. They get no branch
+  and no copy, and nothing of the project, its git or its `.koloni/` folder changes. A candidate on
+  Claude Code, Codex or GitHub Copilot CLI run Native (or agy) is opened as a read-only role is
+  there: Codex in its read-only sandbox, Copilot with its view tool only, Claude Code without its
+  write and command tools, each of its own writes and commands refused if it asks all the same.
+  Their own other tools go as for any read-only role: a tool KOLONİ does not know - one of your own
+  Claude Code setup's MCP servers among them - is refused at every level, Full auto too; KOLONİ's own
+  tools go as always. A CLI KOLONİ cannot hold so is not run as
+  one: its start fails, telling the Orchestrator to open that candidate on another provider. No
+  measure command runs and no test: nothing was changed, so the project need not be a git
+  repository.
 - **KOLONİ says the facts and nothing more:** once they are back, the chat says how many reported and
   who ("2 of 2 plan candidates reported: Coder, Coder 2"). It does not rank the plans, and it does
   not pick one.

@@ -197,10 +197,8 @@ def test_a_line_added_alone_does_not_count_where_koloni_decides(make_client, wai
     )
     with client.app.state.session_factory() as session:
         assert preference_words.confirmed(session) == "Answer briefly."  # (typed in the box)
-        loosens = JudgeMixin._users_said(session, cid, None, gate=True)[0]
-        refuses = JudgeMixin._users_words(session, cid, None)
+        loosens = JudgeMixin._users_said(session, cid, None)[0]
     assert said not in "\n".join(loosens["preferences"]) and loosens["preferences"]
-    assert said in "\n".join(refuses["preferences"])  # (the words check reads every line)
     assert memory(client, pid)["preferences"] == f"{said}\nAnswer briefly."  # (still a wish)
 
 
@@ -224,11 +222,10 @@ def test_full_preferences_refuse_the_tool_and_leave_no_record(make_client, wait_
 
 def test_what_decides_reads_only_the_preferences_the_user_confirmed():
     # (Your preferences whole: the page and every agent's instructions; what decides - the judges,
-    # the words check, the Orchestrator answering for the user - reads `confirmed`)
+    # the Orchestrator answering for the user - reads `confirmed`)
     from tests.test_judge_scenarios import where
 
     assert where(r"\b(?:kept|memory)\.preferences\b") == [
-        "agent/judge_mixin.py",  # (the check of the words: it can only refuse - every line)
         "api/memory.py",  # (the page's own reads)
         "memory/preference_words.py",  # (confirmed, unconfirmed, the writes)
     ]

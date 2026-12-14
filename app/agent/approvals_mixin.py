@@ -512,9 +512,8 @@ class ApprovalsMixin:
         working-copy, branch or shared-install rule, a folder out of the one it works in, or one to
         read in only named by its full path - or where the CLI gives one itself. A harm
         (`_harm_asks`: a delete, an overwrite, a send off this machine) is a card at every level
-        too, but not a delete the user lets go as disposable, and not where the check of the user's
-        own words (`_judged`) finds a line of theirs that lets it run - or a sentence that forbids
-        it: then it is refused. Else the permission level decides, with Full auto's judge. Its paths
+        too, but not a delete the user lets go as disposable. Else the permission level decides,
+        with Full auto's judge. Its paths
         and addresses, where the CLI reports them, are judged too. A role that may not run commands
         is refused; one started read-only is told to read with KOLONİ's tools. A no is final for
         this call, in KOLONİ's own words."""
@@ -555,17 +554,15 @@ class ApprovalsMixin:
         )
         # Where it runs when it names no cwd: the root (Claude Code's Bash tool alone, measured;
         # not its PowerShell or Monitor, nor a sub-agent of its own - `under` -, which may
-        # start elsewhere; and a Copilot command KOLONİ read to start a new shell in the project,
-        # not a copy - `new_shell`, read only where the input is KOLONİ's own, "cli", never the
-        # model's: `model_native._ShellPatches`) or not known (None: `with_cwd`). A cwd the
+        # start elsewhere; and a Copilot command KOLONİ read to start a new shell in the project -
+        # `new_shell`, read only where the input is KOLONİ's own, "cli", never the model's:
+        # `model_native._ShellPatches` - or, in its worktree too, one KOLONİ's own prefix puts at
+        # the root at its hook, `at_root`) or not known (None: `with_cwd`). A cwd the
         # model wrote (agy's) is judged as not known as well.
         kind = getattr(ctx.model, "cwd_from", "none")
         new_shell = kind == "cli" and given.get("new_shell") is True
-        unnamed = (
-            "."
-            if under is None and (kind == "root" and tool == "Bash" or (new_shell and copy is None))
-            else None
-        )
+        at_root = new_shell and (copy is None or given.get("at_root") is True)
+        unnamed = "." if under is None and (kind == "root" and tool == "Bash" or at_root) else None
         claimed = kind == "model" and isinstance(cwd, str) and bool(cwd)
         if claimed and not searched:
             searched = await asyncio.to_thread(search_reason, command, root, ".")
@@ -591,16 +588,16 @@ class ApprovalsMixin:
         # KOLONİ's own commands are.
         always = self._read_named(ctx, command) is not None or where is None
         # What of a delete is disposable, as for KOLONİ's own commands - only where its folder is
-        # known, and not by its model's word; never GitHub Copilot CLI's, which may report a
-        # folder for a shell it keeps, with no sandbox: a link a script makes after this look is
-        # followed (as a delete in the scratch from its new shell is not let go: `scratch_of`).
+        # known, and not by its model's word; nor by the folder GitHub Copilot CLI reports, which
+        # may be that of a shell it keeps, moved since - only where KOLONİ's own word put it
+        # (`unnamed`). It names no shell, as Codex: so only git's own deletes (`cli_shell`).
         cli = getattr(ctx.model, "command", "")
         found = await self._disposable(
             ctx,
             command,
             root,
             None
-            if claimed or cli == "copilot"
+            if claimed or (cli == "copilot" and bool(cwd))
             else (where if isinstance(cwd, str) and cwd else unnamed),
             copy is not None,
             disposable.cli_shell(cli, tool),
@@ -619,18 +616,11 @@ class ApprovalsMixin:
             or (self._shared_install(ctx, command, copy is not None and bool(copy.links)))
         )
         before = web_off or asked or ours
-        # Harm alone may first be checked against the user's own words (`_judged`) -
-        # not for a role that runs no command (it is refused below whatever the check says), nor
-        # where it runs is not known: no folder (`at` None), or one its model wrote (`claimed`).
-        night, judged = await self._judged(
-            ctx,
-            command,
-            at,
+        night = (
             ""
             if before or free
             else (self._harm_asks(ctx, command, at, scratch_of))
-            or (self._harm_asks(ctx, command, None) if claimed else ""),
-            asked_anyway=always or claimed or at is None or "run_command" not in ctx.tools,
+            or (self._harm_asks(ctx, command, None) if claimed else "")
         )
         # Full auto's judge: a card, or its refusal (where it runs: its copy, else the project)
         night, judged = await self._risk_judged(
@@ -638,7 +628,7 @@ class ApprovalsMixin:
             command,
             at,
             copy.root if copy is not None else root,
-            (night, judged),
+            (night, None),
             exempt=bool(before or free or always) or "run_command" not in ctx.tools,
             known=at is not None and not claimed,
             spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)

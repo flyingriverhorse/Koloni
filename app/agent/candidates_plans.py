@@ -4,12 +4,16 @@ candidates, each answering with a plan (`chat_candidates`). Nothing of the proje
 `.koloni/` changes in that turn: every agent of it may call only an allow-list (`allowed`) - a
 candidate the plan turn's tools and its own reads, the Orchestrator those and the tools that open,
 see and stop agents; every other tool is refused before it runs (`refuses`, in `_refuse_call`) and
-never offered (`offered`), a tool added later too. No MCP server; a CLI KOLONİ cannot hold to
-reading is no candidate (`held`). The Orchestrator's own answer is the turn's plan, which waits
-for the user's approval as any plan's does (`_take_plan`)."""
+never offered (`offered`), a tool added later too; a candidate may read the web too
+(`WEB_READS`). No MCP server of KOLONİ's. A CLI at work with tools of its own is held to reading as
+a read-only role is on it - its own tools asked of KOLONİ (`_approve`), not through `refuses` -,
+and one KOLONİ cannot hold so is no candidate (`held`). The Orchestrator's own answer is the
+turn's plan, which waits for the user's approval as any plan's does (`_take_plan`)."""
 
 from dataclasses import replace
 from typing import TYPE_CHECKING
+
+from app.teams.team import reads_only
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -23,9 +27,9 @@ TOLD = (
     "the risks. The Orchestrator reads each candidate's plan and proposes one to the user."
 )
 CLI_CANNOT = (
-    "{provider} cannot write a candidate's plan: it works with tools of its own, which KOLONİ "
-    "cannot hold to reading - a candidate that writes a plan runs on a model KOLONİ's own tools "
-    "hold"
+    "{provider} cannot be held to reading as a plan's candidate: its own tools neither ask KOLONİ "
+    "first nor start read-only. Open this candidate on another provider with spawn_agent's "
+    "provider - a model of KOLONİ's own tools, or Claude Code, Codex, GitHub Copilot CLI or agy"
 )
 NOT_FOR_PLAN = "{tool} is not available: a candidate that writes a plan only reads"
 NOT_IN_PLANS = (
@@ -36,18 +40,24 @@ NOT_IN_PLANS = (
 OWN_READS = ("show", "recall_output", "read_attachment")
 # Besides, for the Orchestrator: opening its candidates, seeing and stopping them.
 OPENS = ("spawn_agent", "stop_agent", "agents_at_work")
+# And for a candidate whose role has them: the web tools that only read (never http_request: it
+# can POST). Each keeps its own cards and rules, as for any agent.
+WEB_READS = ("web_search", "read_page")
 
 
 def lead_tools(runner: "AgentRunner", run_id: str, tools: list[str]) -> list[str]:
     """A plan turn's Orchestrator's tools (`_lead_tools`, as the turn begins): the plan turn's
     (`PLAN_TOOLS`) - and spawn_agent where its message asked for candidates (`chat_candidates`),
-    the one way a plan turn opens agents: such a turn is kept (`of`)."""
+    the one way a plan turn opens agents: such a turn is kept (`of`). Its web reads too
+    (`WEB_READS`), never offered it nor called (`allowed`): a candidate's tools are capped by its
+    opener's (`_caps`), so it may read the web where its role has them."""
     from app.agent import PLAN_TOOLS, chat_candidates  # (it imports this module)
 
     opens = chat_candidates.of_run(runner, run_id) is not None and "spawn_agent" in tools
     if opens:
         runner.__dict__.setdefault("_plans_turns", set()).add(run_id)
-    return [tool for tool in tools if tool in PLAN_TOOLS or (opens and tool == "spawn_agent")]
+    kept = ("spawn_agent", *WEB_READS) if opens else ()
+    return [tool for tool in tools if tool in PLAN_TOOLS or tool in kept]
 
 
 def of(runner: "AgentRunner", run_id: str) -> bool:
@@ -70,14 +80,14 @@ def users_only(_runner: "AgentRunner", _run_id: str) -> bool:
 def allowed(runner: "AgentRunner", ctx: "Ctx") -> tuple[str, ...] | None:
     """The tools an agent of a turn of plans' candidates may call - an allow-list, so a tool added
     to KOLONİ later is refused here until it is put on it: a candidate the plan turn's
-    (`PLAN_TOOLS`) and its own reads (`OWN_READS`); the Orchestrator those and `OPENS`. None: no
-    such turn."""
+    (`PLAN_TOOLS`), its own reads (`OWN_READS`) and the web's (`WEB_READS`); the Orchestrator the
+    first two and `OPENS`. None: no such turn."""
     from app.agent import PLAN_TOOLS  # (it imports this module)
 
     if not of(runner, ctx.run_id):
         return None
     reads = (*PLAN_TOOLS, *OWN_READS)
-    return (*reads, *OPENS) if ctx.depth == 0 else reads
+    return (*reads, *OPENS) if ctx.depth == 0 else (*reads, *WEB_READS)
 
 
 def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> list[dict]:
@@ -87,11 +97,31 @@ def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> list[dict
     return schemas if tools is None else [s for s in schemas if s["function"]["name"] in tools]
 
 
+def _unheld(runner: "AgentRunner", child: "Ctx", provider, tools: tuple[str, ...]) -> bool:
+    """Whether the candidate's CLI cannot be held to reading with `tools`. A CLI at work with tools
+    of its own (`_cannot_be_held`) is held as a read-only role is on it: started read-only
+    (`team.reads_only`: Codex's sandbox, Copilot's view tool, agy reading), or asking KOLONİ before
+    each tool of its own (`asks`: Claude Code, native agy) - its writes and commands then refused
+    by the role it has here (`_approve`), which writes nothing and runs nothing. Fails closed for a
+    client that is no such CLI (only its provider says so) or one that does neither."""
+    from app.agent.cards import _unasked  # (as `_native_refused` reads a CLI)
+
+    model = child.model
+    if not runner._cannot_be_held(model, provider):
+        return False
+    return not getattr(model, "native", False) or _unasked(model) and not reads_only(model, tools)
+
+
 def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
-    """A sub-agent as it starts in a turn of plans' candidates: no MCP server, the plan turn's
-    tools alone (`PLAN_TOOLS`), told it writes a plan (`TOLD`) - or why it cannot start: a CLI
-    that works with tools of its own, which KOLONİ cannot hold to reading (`_cannot_be_held`: its
-    own tools are never asked through `refuses`) - fails closed. Any other turn: as it is."""
+    """A sub-agent as it starts in a turn of plans' candidates: no MCP server of KOLONİ's, the plan
+    turn's tools alone (`PLAN_TOOLS`) and the web's that read (`WEB_READS`), where its role has
+    them, told it writes a plan (`TOLD`) - on a CLI that works with tools of its own, held to
+    reading as a read-only role is (`_unheld`). Or why it cannot start: a CLI KOLONİ cannot hold
+    so - said with where to open it instead (`CLI_CANNOT`). Any other turn: as it is.
+    Such a CLI's own tools are not asked through `refuses` but by `_approve`, as for any role that
+    may not both write and run: one KOLONİ does not know - a tool of the user's own Claude Code
+    setup's MCP servers among them, never KOLONİ's own (`koloni_tool`) - is refused in words, at
+    every level (`_approve_read`)."""
     from app.agent import PLAN_TOOLS  # (it imports this module)
     from app.db.models import Provider
 
@@ -99,9 +129,9 @@ def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
         return child, None
     with runner._factory() as session:
         provider = session.get(Provider, child.provider_id or "")
-    if runner._cannot_be_held(child.model, provider):
+    tools = tuple(tool for tool in child.tools if tool in (*PLAN_TOOLS, *WEB_READS))
+    if _unheld(runner, child, provider, tools):
         return child, CLI_CANNOT.format(provider=child.provider or "its CLI")
-    tools = tuple(tool for tool in child.tools if tool in PLAN_TOOLS)
     child = runner._ctxs[child.agent_id] = replace(child, tools=tools, mcp=())
     runner._set_agent(child.cid, child.agent_id, mcp=[])
     runner._nudge(child, TOLD)

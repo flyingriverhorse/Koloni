@@ -4,13 +4,11 @@ import type { PermissionMode } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { usePanel } from '../shell/usePanel'
-import { useJudgeMeasured } from './judgeMeasured'
 import {
   type Checks,
   checksOn,
   checksSaid,
   checksValue,
-  type JudgeWords,
   LEVELS,
   levelOf,
   NO_CHECKS_AT_FULL_AUTO,
@@ -54,8 +52,6 @@ interface Props {
   /** 0.1.9: Full auto's judge, the app's (0.1.11: every project's) - and its setter, none in a plain chat. */
   judge?: boolean
   onJudge?: (on: boolean) => void
-  /** §8: what the judge does with your words - its box off, on, or on but not until its measurement. */
-  judgeWords?: JudgeWords
   /** What it does with a command it finds risky, the app's (Settings › When you’re asked). */
   judgeRisky?: JudgeRisky
   /** S10: Check after a change for this chat; without it (a plain chat, nothing to check) no switch. */
@@ -71,11 +67,6 @@ const RISKY: Record<JudgeRisky, string> = {
   refuse: 'is refused if it looks risky',
   ask: 'waits for you if it looks risky',
 }
-const JUDGE_WORDS = '; a harmful-looking one runs without a card only where a line of yours names it'
-/** The judge's line: what it does with a risky command, its part for your words only where its box is on, and " (after
- *  its measurement)" until then. */
-const judgeSays = (words: JudgeWords, risky: JudgeRisky) =>
-  `${JUDGE}${RISKY[risky]}${words === 'off' ? '' : JUDGE_WORDS}${words === 'unmeasured' ? ' (after its measurement)' : ''}.`
 
 /** A switch row of the panel: its name and what it does. */
 function SwitchRow({
@@ -138,23 +129,15 @@ function ChecksRow({ id, mode, checks }: { id: string; mode: PermissionMode | nu
   )
 }
 
-/** Under the levels, the switch at Full auto: the judge (0.1.9; Check what I said first is its question since §8) -
- *  the app's since 0.1.11, so it says it changes every project; none without its setter (a plain chat). */
-function ProjectSwitches(p: {
-  id: string
-  judge: boolean
-  onJudge?: (on: boolean) => void
-  words: JudgeWords
-  risky: JudgeRisky
-}) {
-  // (the box on and no old choice: its words work where the Judge model was measured)
-  const measured = useJudgeMeasured(p.words === 'unmeasured' && Boolean(p.onJudge))
+/** Under the levels, the switch at Full auto: the judge (0.1.9) - the app's since 0.1.11, so it says it changes every
+ *  project; none without its setter (a plain chat). */
+function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean) => void; risky: JudgeRisky }) {
   if (!p.onJudge) return null
   return (
     <SwitchRow
       id={`${p.id}-judge`}
       name="Full auto’s judge"
-      says={`${judgeSays(measured ? 'on' : p.words, p.risky)} On or off, in every project.`}
+      says={`${JUDGE}${RISKY[p.risky]}. On or off, in every project.`}
       on={p.judge}
       onChange={p.onJudge}
     />
@@ -183,7 +166,6 @@ export function LevelMenu({
   onPlanFirst,
   judge = true,
   onJudge,
-  judgeWords = 'off',
   judgeRisky = 'ask',
   checks,
   warn,
@@ -267,7 +249,7 @@ export function LevelMenu({
             ))}
           </div>
           {warnId && <p className="level-says level-warn">{RUNS_UNASKED}</p>}
-          <ProjectSwitches id={id} judge={judge} onJudge={onJudge} words={judgeWords} risky={judgeRisky} />
+          <ProjectSwitches id={id} judge={judge} onJudge={onJudge} risky={judgeRisky} />
           {onPlanFirst && (
             <>
               <hr className="level-sep" />

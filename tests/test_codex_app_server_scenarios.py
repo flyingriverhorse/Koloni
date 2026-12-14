@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.llm import model_native, raw
+from app.llm import cli_surface, model_native, raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_native import (
     ASK_WITH_KOLONI,
@@ -687,7 +687,7 @@ def test_a_command_said_to_run_outside_the_project_is_a_card_even_at_full_auto(
 
 def card_for(client, cid, command):
     """The command `command` waiting for the user, once it is shown; fails if it ran unasked."""
-    until = time.monotonic() + scaled(10)  # (10 s fell short on CI's macOS, 27 Nov)
+    until, snap = time.monotonic() + scaled(10), {}  # (10 s fell short on CI's macOS, 27 Nov)
     while time.monotonic() < until:
         snap = client.get(f"/api/conversations/{cid}").json()
         mine = [c for c in snap["commands"] if c["command"] == command]
@@ -700,7 +700,12 @@ def card_for(client, cid, command):
             return mine[0]
         assert not mine or mine[0]["status"] in ("proposed", "approved"), mine[0]["status"]
         time.sleep(0.02)
-    raise AssertionError(f"no card for {command}")
+    # (what the run did instead, and a Copilot's version note: one that ran the old way says why)
+    runs = [(r["status"], r["error"]) for r in snap.get("runs", [])]
+    done = [(c["command"], c["status"]) for c in snap.get("commands", [])]
+    raise AssertionError(
+        f"no card for {command}: runs {runs}, commands {done}, {cli_surface._said}"
+    )
 
 
 def test_a_command_is_judged_in_the_folder_it_is_said_to_run_in_even_at_full_auto(

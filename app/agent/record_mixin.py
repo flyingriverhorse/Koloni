@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 from collections.abc import Sequence
 from pathlib import Path
@@ -179,7 +180,8 @@ class RecordMixin:
         # And a search or a request nobody decided on. One the user had said yes to
         # whose call was cut short here - its agent never got its place, or its answer
         # never came - is not left "approved", which is what one that went out is:
-        # "interrupted", as its call is.
+        # "interrupted", as its call is. Nor one nobody decided on whose call its CLI let go of (a
+        # time limit of its own): nobody rejected it - "interrupted", undecided.
         with self._factory() as session:
             undecided = session.scalars(
                 select(WebRequest)
@@ -196,7 +198,7 @@ class RecordMixin:
             ).all()
             for asked in undecided:
                 self._decided_closed(asked.id)
-                if asked.status == "approved":
+                if asked.status == "approved" or calls is not None:
                     asked.status = "interrupted"
                 else:
                     asked.status, asked.decided_at = "rejected", now()
@@ -460,11 +462,17 @@ class RecordMixin:
         clis = self._git_clis.get(run_id, {})
         cli = next(iter(clis.values())) if len(clis) == 1 else None
         reports = list(self._git_said.get(run_id, []))
-        own = self._switched_by_tool(run_id)
+        own, (trees, merged) = self._switched_by_tool(run_id), self._koloni_git(run_id)
 
         def note() -> str | None:
             after = git.where(root)
-            return None if after is None else git.turn_note(root, before, after, cli, reports, own)
+            # (its trees as git may list them: as made, and where they really are - macOS's /var)
+            koloni = ([*trees, *map(os.path.realpath, trees)], merged)
+            return (
+                None
+                if after is None
+                else git.turn_note(root, before, after, cli, reports, own, koloni)
+            )
 
         said = await asyncio.to_thread(note)
         if said is None:
@@ -475,6 +483,39 @@ class RecordMixin:
             session.commit()
             payload = message_out(message)
         self.bus.emit(cid, run_id, "message.completed", payload)
+
+    def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
+        """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
+        of its agents (`Agent.copy`'s tree) and the branches it merged - a card of the
+        conversation applied during the turn, by take_in or a click - each with its commit."""
+        try:
+            with self._factory() as session:
+                run = session.get_one(Run, run_id)
+                trees = [
+                    str(copy["tree"])
+                    for copy in session.scalars(select(Agent.copy).where(Agent.run_id == run_id))
+                    if isinstance(copy, dict) and copy.get("tree")
+                ]
+                cards = session.scalars(
+                    select(Merge)
+                    .join(Run, Run.id == Merge.run_id)
+                    .where(
+                        Run.conversation_id == run.conversation_id,
+                        Merge.status == "applied",
+                        Merge.decided_at >= run.created_at,
+                    )
+                )
+                merged = {
+                    str(card.branch["name"]): (card.commit or {}).get("sha")
+                    for card in cards
+                    if isinstance(card.branch, dict)
+                    and card.branch.get("name")
+                    and card.branch.get("way") != "pull_request"  # (sent, not merged)
+                }
+        except Exception as exc:  # (none of it then: the turn's git line is said all the same)
+            log.warning("run %s: KOLONİ's own git acts were not read: %r", run_id, exc)
+            return [], {}
+        return trees, merged
 
     def _switched_by_tool(self: "AgentRunner", run_id: str) -> set[str]:
         """The branch KOLONİ's own `git` tool last switched the project to in the turn, by its

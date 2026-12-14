@@ -31,7 +31,7 @@ import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
 import { candidatesArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
-import { type Checks, judgeWordsOf, type Start, startOf } from './levels'
+import { type Checks, type Start, startOf } from './levels'
 import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
@@ -655,7 +655,6 @@ export function ChatPanel() {
         planFirst={start.plan_first}
         onPlanFirst={on => useApp.getState().setPlanFirst(on)}
         judge={appSettings?.full_auto_judge}
-        judgeWords={judgeWordsOf(appSettings)}
         judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         checks={checksOf(conv, project, appSettings)}

@@ -6,7 +6,7 @@ import pytest
 
 import app.git
 import app.toolbox.web
-from app.shapes.schemas_settings import NOT_OWN
+from app.shapes.schemas_settings import GONE_SAID, NOT_OWN
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
@@ -267,3 +267,14 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing,
     assert answer(client, url, {**pull, **links}) == NO_PR
     assert answer(client, url, links) == LINKS
     assert answer(client, "/api/projects/nope", docker) == (404, "project not found")
+
+
+@pytest.mark.parametrize("body", [{"judge_words": True}, {"full_auto_check": "judge"}])
+def test_a_setting_gone_in_0_2_0_is_refused_by_name_never_dropped(client, chat, pid, body):
+    # (Check what I said first is gone: as Settings refuses its box, so do a project and a chat -
+    # a 422 naming it, never a 200 that wrote nothing; the page never sent it here)
+    (name,) = body
+    for url in (chat, f"/api/projects/{pid}"):
+        status, detail = answer(client, url, {**body, "title": "Kept?"})
+        assert status == 422 and f"{name}: {GONE_SAID}" in str(detail), detail
+    assert client.get(chat).json()["conversation"]["title"] != "Kept?"

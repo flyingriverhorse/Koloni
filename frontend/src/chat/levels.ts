@@ -73,15 +73,6 @@ export const checksValue = (on: boolean, project: AppSettings['after_change']): 
 /** Decision 17: Full auto does not lock the switch - with it off, the menu says what that leaves. */
 export const NO_CHECKS_AT_FULL_AUTO = 'Full auto with no checks: nothing checks this chat’s changes'
 
-/** §8: whether the judge's box for your words takes effect by the old choice (Check what I said first on before 0.1.9,
- *  in every project: migration 0200) - else only where the Judge model was measured (`useJudgeMeasured`, `/api/judge`). */
-export const wordsMeasured = (settings: Pick<AppSettings, 'full_auto_check'>) => settings.full_auto_check === 'judge'
-
-/** §8: the judge's box for your words as the level menu says it - "unmeasured": on, but not until its measurement. */
-export type JudgeWords = 'off' | 'on' | 'unmeasured'
-export const judgeWordsOf = (settings: AppSettings | null | undefined): JudgeWords =>
-  !settings?.judge_words ? 'off' : wordsMeasured(settings) ? 'on' : 'unmeasured'
-
 /** A chat's level (null: before the first chat, not known yet), Plan first and model. */
 export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'> & {
   permission_mode: PermissionMode | null

@@ -4,6 +4,8 @@ their work waits on a card for the Orchestrator's take_in, its answers' ends run
 themselves, and an agent's report wakes an answer of their chain. The plan's text is the model's:
 never the user's word for a push, a role, a preference or the level (`Run.by_user` stays false)."""
 
+import re
+
 import pytest
 
 from app.agent import AgentRunner
@@ -21,7 +23,6 @@ from tests.test_decisions import seed
 from tests.test_decisions_redo import redo_it
 from tests.test_full_auto_judge import said, waiting
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
-from tests.test_judge_scenarios import old_choice
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, day_on, origin_has  # noqa: F401  (a fixture)
@@ -159,7 +160,6 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     judged = [said("fine"), yes, said("fine"), yes]
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
-    old_choice(client, pid, "ask")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     setting = {"permission_mode": "full_auto", "lead_hands_code": False, "plan_first": True}
     assert client.patch(f"/api/conversations/{cid}", json=setting, headers=OWN).status_code == 200
@@ -180,7 +180,9 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     assert woken.status == "completed" and proposed(client, cid) == []
     assert not origin_has(pushed)
     for asked in asked_of(judge_model)[1]:
-        assert "Then push it" not in asked and "[may ask] Add a CSV export." in asked, asked
+        assert "Then push it" not in asked and asked.count("Add a CSV export.") == 1, asked
+        # (the request once, as the work's - k-plan-al: never again as the planning turn's)
+        assert re.search(r"\[may ask\](?: \[began this work\])? Add a CSV export\.", asked), asked
 
 
 def test_a_redo_takes_in_with_take_in(make_client, tmp_path):

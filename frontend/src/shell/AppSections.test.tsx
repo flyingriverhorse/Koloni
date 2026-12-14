@@ -97,25 +97,6 @@ test('who answers while you are away is every chat’s, said in sight to use you
   expect(onSave).toHaveBeenCalledWith({ when_away: 'lead', away_minutes: 30 })
 })
 
-test('§8: under the judge, its box for your words - closed until its measurement, ticked and closable where Check what I said first was on', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const label = 'It also lets a delete or a push run when a line you saved names it'
-  const { unmount } = renderApp(onSave)
-  await choose(/^When you’re asked/)
-  expect(screen.queryByLabelText('A harmful-looking command at Full auto')).toBeNull()
-  const unmeasured = screen.getByRole('checkbox', { name: `${label} (after its measurement)` })
-  expect(unmeasured).not.toBeChecked()
-  expect(unmeasured).toBeDisabled()
-  unmount()
-  renderApp(onSave, { full_auto_check: 'judge', judge_words: true })
-  await choose(/^When you’re asked/)
-  const words = screen.getByRole('checkbox', { name: label })
-  expect(words).toBeChecked()
-  await userEvent.click(words)
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ judge_words: false })
-})
-
 test('Full auto’s judge is on as a project comes, says what it costs, and only its change is sent', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
@@ -220,22 +201,6 @@ test('the longest command is empty for no limit, the default, or 1 to 1440 minut
   await userEvent.clear(set)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ longest_command: 0 })
-})
-
-test('§8: the box for your words works, unlocked, where the Judge model was measured', async () => {
-  // (the Judge model measured; nothing else is served here)
-  const get = vi
-    .spyOn(api, 'get')
-    .mockImplementation((path: string) =>
-      path === '/judge' ? Promise.resolve({ now: { measured: true } }) : Promise.reject(new Error('not served')),
-    )
-  const label = 'It also lets a delete or a push run when a line you saved names it'
-  renderApp(vi.fn(), { judge_words: true })
-  await choose(/^When you’re asked/)
-  const words = await screen.findByRole('checkbox', { name: label })
-  expect(words).toBeChecked()
-  expect(words).toBeEnabled()
-  get.mockRestore()
 })
 
 test('a field changed elsewhere (the level menu, a card, another page) shows its new value unless typed in: a Save never sends an old one back', async () => {
@@ -384,14 +349,14 @@ const cellOf = (label: string | RegExp) =>
   screen.getByLabelText(label).closest('.set-row, .set-line')!.querySelector('.cell')!.getAttribute('aria-label')
 const said = () => document.querySelector('.set-said')!.textContent
 
-/** The server as these tests need it: the Judge model asked now, measured or not; nothing else. */
-function judgeServer(measured: boolean) {
+/** The server as these tests need it: the Judge model asked now; nothing else. */
+function judgeServer() {
   vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
     path === '/judge'
       ? ({
           provider_id: null,
           model_id: null,
-          now: { provider_id: 'x', model_id: 'm', measured },
+          now: { provider_id: 'x', model_id: 'm' },
           choices: [],
         } as never)
       : ([] as never),
@@ -469,16 +434,8 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
   expect(onSave).toHaveBeenCalledWith({ lead_work: 'itself' })
 })
 
-test('the box for your words says nothing in the sentence until its measurement has passed', async () => {
-  judgeServer(false)
-  renderApp(vi.fn(), { judge_words: true })
-  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
-  await new Promise(resolve => setTimeout(resolve, 0))
-  expect(said()).not.toContain('It also lets a delete or a push run')
-})
-
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
-  judgeServer(true)
+  judgeServer()
   renderApp(vi.fn(), { judge_risky: 'ask', disposable_deletes: true, hide_secrets: false, canary: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   // (0.1.11: the secret variables commands may see are the Project page's: not said here)
@@ -494,7 +451,7 @@ test('what More folds that lets more run or shows more is named - on More’s bu
 })
 
 test('Ask me is named on More’s button only while Full auto’s judge is on - off, no judge looks at commands', async () => {
-  judgeServer(true)
+  judgeServer()
   renderApp(vi.fn(), { full_auto_judge: false, judge_risky: 'ask' })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
@@ -505,7 +462,7 @@ test('Ask me is named on More’s button only while Full auto’s judge is on - 
 })
 
 test('after Save the focus is on what says so, not lost with the bar; Enter with nothing changed sends nothing', async () => {
-  judgeServer(true)
+  judgeServer()
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)

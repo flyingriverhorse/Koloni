@@ -139,8 +139,8 @@ asked at every level, Full auto too, when it:
 - stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a
   process up and stops it (`lsof -ti:8000 | xargs kill`, `fuser -k`). By its id (`taskkill /PID`,
   `kill 1234`, `Stop-Process -Id 1234`), or one the line itself started (`kill $!`), is fine. In
-  your project, at Full auto, **Check what I said
-  first** may let a stop by name run on a line of yours, but never one that may stop KOLONİ itself
+  your project, at Full auto, [Full auto's judge](permissions.md#what-the-judge-decides-in-place-of-the-list)
+  may let a plain stop by name run, but never one that may stop KOLONİ itself
   or another agent's CLI (python, node, uvicorn, claude, codex, copilot, qodercli, agy, a
   filter, a wildcard, `kill -1` or `kill 0`, or a process looked up).
 

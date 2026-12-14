@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+import app.toolbox.web
 from app.agent import AgentRunner, asks_open
 from app.agent.words import UNFINISHED
 from app.config import load_settings
@@ -41,6 +42,7 @@ from tests.test_session_agent import FAKE as FAKE_SESSION
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import begin, role_id
+from tests.test_web_tool_scenarios import Net
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 ASKED = {"question": "Median or mean for the next rounds?", "options": ["median", "mean"]}
@@ -570,6 +572,99 @@ def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [c["status"] for c in snap["commands"]] == ["rejected"]
     assert calls(snap) == [("run_command", "interrupted")] and lines(snap) == []
+
+
+PAGE = "https://example.com/guide"
+
+
+class _Reader:
+    """A CLI that reads a page, stood in for (`web.readers`)."""
+
+    label = "Claude Code"
+
+    async def read(self, url, question):
+        return "It says: pip install it."
+
+
+@pytest.mark.parametrize(("word", "told"), [("approve", "pip install it"), ("reject", "declined")])
+def test_a_page_read_its_cli_gives_up_on_while_its_web_card_waits_is_handed_on(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    word,
+    told,
+):
+    # Live (Codex as the Orchestrator, a session, Ask before changes): it gave up on its read_page
+    # 300 s into its web card - its own limit, KOLONİ has none there - and the card read "rejected"
+    # though nobody had said no; its next call's card went the same way 1.9 s later.
+    Net(monkeypatch)
+    go, runs = tmp_path / "go", tmp_path / "runs.log"
+    client, provider, _default = session_app(
+        [
+            {"send": "read_page", "args": {"url": PAGE, "question": "How is it installed?"}},
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"call": "http_request", "args": {"method": "GET", "url": PAGE}},
+            {"say": "Waiting for the read."},
+        ],
+        later_script=[{"say": "Read it."}],
+        later_when="after your CLI had let go of it",
+        runs=str(runs),
+    )
+    # (after the app starts: it sets the readers it finds)
+    monkeypatch.setattr(app.toolbox.web, "readers", lambda: [_Reader()])
+    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
+    go.touch()
+    # Its next call is told the card still waits - no second card - and the first stays the user's.
+    assert [r["content"][0]["text"] for r in results(session_app, 1)] == [asks_open.STILL_OPEN]
+    runner = client.app.state.runner
+    until(client, cid, lambda s: runner._out.get(s["agents"][0]["id"]), timeout=30)
+    (asked,) = now_snap(client, cid)["web_requests"]
+    assert asked["status"] == "proposed" and asked["decided_at"] is None
+    decided = client.post(
+        f"/api/web-requests/{asked['id']}/{word}",
+        **({"json": {"remember": False}} if word == "approve" else {}),
+        headers=OWN,
+    )
+    assert decided.status_code == 200, decided.text
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert runs.read_text().split() == ["script", "later"]
+    assert told in session_app.record()["stdin"]
+    (asked,) = snap["web_requests"]
+    assert asked["status"] == ("approved" if word == "approve" else "rejected")
+
+
+def test_a_requests_card_whose_call_is_given_up_is_not_called_rejected(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+):
+    # A request may send: a late yes must not send it for a turn that is over, so its card goes
+    # with the call - but nobody said no to it: "interrupted", undecided, not "rejected".
+    Net(monkeypatch)
+    go = tmp_path / "go"
+    client, provider, _default = session_app(
+        [
+            {"send": "http_request", "args": {"method": "POST", "url": PAGE, "body": "x"}},
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"say": "I gave up on the request."},
+        ]
+    )
+    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
+    go.touch()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (asked,) = snap["web_requests"]
+    assert (asked["status"], asked["decided_at"]) == ("interrupted", None), asked
+    assert calls(snap) == [("http_request", "interrupted")]
 
 
 def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(

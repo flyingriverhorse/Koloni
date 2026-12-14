@@ -3,7 +3,7 @@
 KOLONİ's words, each in two or three sentences, with a link to the page that goes deeper. The map shows
 how they hang together.
 
-[![Concept map: project, chat, turn, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug), ☾ Away and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
+[![Concept map: project, chat, turn, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together.*
 
@@ -34,8 +34,10 @@ how they hang together.
   changes the files**). Behind the scenes its role is named Lead. See [Roles](../agents/roles.md).
 
 **Sub-agent**
-: An agent that the Orchestrator, or another agent, opens for one part of the work. It changes files
-  in its own working copy, not in your folder. Opening one can ask you first (Settings › When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
+: An agent that the Orchestrator, or another agent, opens for one part of the work. One the
+  Orchestrator opens changes files on a git branch of its own (`koloni/coder-3f2a91`), not in your folder;
+  where git can hold no branch it works in the project itself, and the Orchestrator waits for it. The Orchestrator's answer can end while
+  the agent works: you go on writing, and the agent's report wakes the Orchestrator's next answer. Opening one can ask you first (Settings › When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
@@ -67,11 +69,19 @@ how they hang together.
 
 ## Your say
 
-**Working copy and Take in**
-: A sub-agent changes files in a copy of your project (outside your folder, or in its `.koloni/copies/`
-  where it has no git), so your folder does not change until you say so. Its work comes back on a card: **Take in** or **Discard**. A team's recipe keeps
+**Branch and Take in**
+: A sub-agent's work is committed on its branch, so your folder does not change until the work is taken
+  in. It waits on a card, **Merge koloni/coder-3f2a91 into main?**, with each file's diff. The Orchestrator
+  takes it in with `take_in` where your message asked for it (at Full auto, also on its own judgement), or
+  you press **Merge**; **Discard** throws the branch away. Say "take that back" and the Orchestrator
+  reverts the merge's commit with git. A team's recipe keeps
   its work in one copy until you press **Take in**. See
   [Working copies and Take in](../use/workspace.md).
+
+**Checked**
+: Under an answer, what was checked and what came of it, from KOLONİ's record: tests passed, failed or
+  not run. KOLONİ states the facts; the Orchestrator decides what to do with them - in a chat it runs
+  your tests with `run_checks` once the work is together. See [What KOLONİ checked](../use/checked.md).
 
 **Ready for you (cards)**
 : A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything
@@ -99,7 +109,7 @@ how they hang together.
   learned; knowledge is reading you hand to agents - both on the Memory page, its two parts, and one
   tool, **Recall**, looks in both. See [Sources to look things up in](../knowledge.md).
 
-## Work that starts by itself
+## Work over time
 
 **To-do**
 : A project's tasks, in your order, on the **Work** page's **To-do** tab, beside **Ready for you**: a story holds tasks
@@ -108,7 +118,7 @@ how they hang together.
   See [To-do](../automation/todo.md).
 
 **Leaving work running**
-: There is no away mode: tell the Orchestrator what to do and go. Its agents work on in the background,
+: Tell the Orchestrator what to do and go. Its agents work on in the background, each on its branch;
   each report wakes its next answer, and the same permission rules hold whether you are there or not. See
   [Leaving work running](../automation/overnight.md).
 

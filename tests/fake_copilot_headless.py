@@ -14,7 +14,7 @@ KOLONİ runs), else its "version". Its ping and `status.get` say the plan's "pro
 "handshake": "version" makes only the ping say 2). Asked `models.list`, at any point, it answers the plan's
 "models" (none: []) and its "auto" (Auto's tiers, as 1.0.114 said them on 24 Nov 2026: test_copilot_offers.MEASURED_AUTO;
 none: no "auto"), "models_error" refusing it, "models_hang" never answering it. Given no "koloni" MCP server in session.create, it opens no bridge. A
-shell step's "{cwd}" in its output is the folder it works in. Asked `account.getQuota`, at any point, it answers
+step's "{cwd}" (in a shell's output, a path, a patch) is the folder it works in. Asked `account.getQuota`, at any point, it answers
 the plan's "quota" ("quota_hang": never); asked `auth.getStatus`, signed in by gh unless "signed_in" is false; asked
 `sandbox.getHostSupport`, the plan's "sandbox" (a shell step's "sandboxed": it ran in it). Its session
 made on auto (or fusion), "picked" is the model it picks, said with "picked_why" before its first step. Steps:
@@ -639,6 +639,8 @@ skipped = None  # (a task refused: its steps, to its end, never run)
 after_idle: list[dict] = []  # (C2: the user.message of a send it takes after its idle)
 for number, action in enumerate(flat(plan.get("script", []))):
     call = f"call_{number}"
+    if "{cwd}" in (said := json.dumps(action)):  # (else as it is: a task's steps are by identity)
+        action = json.loads(said.replace("{cwd}", json.dumps(str(cwd))[1:-1]))
     if skipped is not None:
         skipped = None if action.get("task_end") is skipped else skipped
         continue

@@ -44,7 +44,6 @@ export const GUIDE = {
   prices: 'money/usage/#where-the-money-comes-from',
   checked: 'use/checked/',
   fullAutoJudge: 'use/permissions/#full-autos-judge',
-  checkWhatISaid: 'use/permissions/#check-what-i-said-first',
 } as const
 
 export type GuidePlace = (typeof GUIDE)[keyof typeof GUIDE]

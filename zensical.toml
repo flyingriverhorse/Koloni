@@ -64,7 +64,7 @@ nav = [
     { "What the project knows" = "memory.md" },
     { "Sources to look things up in" = "knowledge.md" },
   ] },
-  { "Automation" = [
+  { "Work over time" = [
     { "To-do" = "automation/todo.md" },
     { "Leaving work running" = "automation/overnight.md" },
     { "Answering for you" = "automation/answering-for-you.md" },
@@ -78,7 +78,7 @@ nav = [
   { "Troubleshooting and FAQ" = "troubleshooting.md" },
   { "Examples" = [
     { "A web app with a team" = "examples/team-web-app.md" },
-    { "Leaving work for the night" = "examples/overnight-job.md" },
+    { "Leaving a long job running" = "examples/long-job.md" },
     { "Picking the best of several candidates" = "examples/candidates.md" },
     { "Adding an MCP server safely" = "examples/mcp-safely.md" },
     { "Teaching an expert" = "examples/teach-an-expert.md" },

@@ -991,8 +991,6 @@ class LivingMixin:
         self._lead_spent.pop(run_id, None)
         self._lead_said.pop(run_id, None)
         self._asked_again.pop(run_id, None)
-        self._judge_cache.pop(run_id, None)
-        self._judge_refused.pop(run_id, None)
         self._risk_cache.pop(run_id, None)
         self._check_rounds.pop(run_id, None)
         if (timer := self._away_timers.pop(run_id, None)) is not None:

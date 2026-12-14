@@ -374,8 +374,8 @@ def _heredoc_patch(command: str, cwd: str, powershell: bool = False) -> list[dic
 def _tool_patch(text: str, cwd: str) -> list[dict] | None:
     """The changes of Copilot's own apply_patch (its arguments are the patch's text).
     They are read as `_heredoc_patch` reads a patch's lines. None where it is anything more, holds a
-    control character (CR too: its grammar ends lines with LF) or names a path that is no plain one
-    in the folder it works in (`_odd_path`)."""
+    control character (CR too: its grammar ends lines with LF) or names a path its file tools'
+    would not be (`_tool_path`: a whole one is judged where it leads, `_approve`'s `inside`)."""
     lines = text.split("\n")
     if lines[-1] == "":
         lines.pop()  # (its grammar's last LF is its own)
@@ -385,10 +385,10 @@ def _tool_patch(text: str, cwd: str) -> list[dict] | None:
         or (lines[0], lines[-1]) != ("*** Begin Patch", "*** End Patch")
     ):
         return None
-    return _patch_lines(lines[1:-1], cwd)
+    return _patch_lines(lines[1:-1], cwd, lambda path: _tool_path(path, Path(cwd)) is None)
 
 
-def _patch_lines(lines: list[str], cwd: str) -> list[dict] | None:
+def _patch_lines(lines: list[str], cwd: str, odd: Callable[[str], bool] = _odd_path) -> list | None:
     """The changes a patch's lines say (between its Begin and End), as Codex says a patch's
     (`_files` reads them), its paths taken from `cwd`; None where a line is no patch's."""
     changes: list[dict] = []
@@ -401,7 +401,7 @@ def _patch_lines(lines: list[str], cwd: str) -> list[dict] | None:
         )
         text = header[2] if header else line[13:] if moved else ""
         named = Path(text.strip(" \t"))
-        if (header or moved) and _odd_path(text):
+        if (header or moved) and odd(text):
             return None  # (a path out of the folder it runs in stays a command's)
         if header:
             changes.append(
@@ -4384,7 +4384,7 @@ class CopilotNativeClient(CodexNativeClient):
     asks = True
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
-    own_copy = True  # (measured 13 Dec 2026, real CLI; own file tool outside: stand-in only)
+    own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
     commands_held = False  # (until its own session says it has a sandbox, `talk`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
@@ -5557,9 +5557,9 @@ class CopilotNativeClient(CodexNativeClient):
                             for one in request.get("commands") or []
                         ),
                         "urls": urls,
-                        # (KOLONİ's own word, last: nothing it was sent can be it.
-                        # `_approve_command`; Codex's `_decide` sends none.)
+                        # (KOLONİ's own words, last: none it was sent. `_approve_command`)
                         "new_shell": new_shell and not where,
+                        "at_root": kind == "hook" and new_shell and not where,
                     },
                 )
         elif named and what == "write":

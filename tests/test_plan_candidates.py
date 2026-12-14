@@ -21,8 +21,9 @@ WISH = {"kind": "candidates", "most": 2}
 PLAN = "I take Coder 2's plan, the fuller one:\n1. Validate the form.\n2. Show the error."
 REPORTED = "2 of 2 plan candidates reported: Coder, Coder 2."
 APPROVED = "Go ahead: carry out the approved plan below."
-# A plan candidate's own reads beside the plan turn's tools (`candidates_plans.OWN_READS`).
-READS = {*PLAN_TOOLS, "show", "recall_output", "read_attachment"}
+# A plan candidate's own reads beside the plan turn's tools (`candidates_plans.OWN_READS`), and
+# the web's that only read (`WEB_READS`).
+READS = {*PLAN_TOOLS, "show", "recall_output", "read_attachment", "web_search", "read_page"}
 
 
 def opens_two():
@@ -311,15 +312,17 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
     )
     own_reads = ("show", "recall_output", "read_attachment")
     opens = ("spawn_agent", "stop_agent", "agents_at_work")
-    assert (plan_tools, own_reads, opens) == (
+    web = ("web_search", "read_page")  # (never http_request: it can POST)
+    assert (plan_tools, own_reads, opens, web) == (
         PLAN_TOOLS,
         candidates_plans.OWN_READS,
         candidates_plans.OPENS,
+        candidates_plans.WEB_READS,
     )
     reads = {*plan_tools, *own_reads}
     walked = registry()
     assert len(walked) >= 63 and {"git", "write_shared", "write_file", "run_command"} <= walked
-    for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads)):
+    for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads | set(web))):
         assert set(candidates_plans.allowed(runner, ctx)) == allowed, ctx.role
         for tool in walked - allowed:
             assert candidates_plans.refuses(runner, ctx, tool), (ctx.role, tool)
@@ -379,7 +382,7 @@ def test_a_cli_koloni_cannot_hold_to_reading_is_no_plan_candidate(
     run_id = asked(client, cid)
     snap = wait_run(client, cid, run_id, 60)
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert len(said) == 2 and all("cannot hold to reading" in one for one in said), said
+    assert len(said) == 2 and all("cannot be held to reading" in one for one in said), said
     lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
     assert (
         "None of the 2 plan candidates reported. Coder, Coder 2 ended before its plan was done."

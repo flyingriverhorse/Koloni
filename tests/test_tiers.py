@@ -255,6 +255,22 @@ def test_a_tier_within_the_rule_is_not_asked_about(team, wait_run, project_dir):
     assert ("Fast", "deep") in team.asked
 
 
+def test_a_tier_given_without_why_opens_the_agent_and_its_row_says_no_reason(
+    team, wait_run, project_dir
+):  # noqa: F811
+    # Seen live: "error: give why with tier: ..." cost the model a round trip for a line of record.
+    client, default, fast = team([step(spawn("Coder", "balanced")), text("done")], [text("ok")])
+    tiered(team, client)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    coder = snap["agents"][1]
+    assert (coder["status"], coder["tier"], coder["chosen_why"]) == (
+        "completed",
+        "balanced",
+        "no reason given",
+    ), [one["result"] for one in snap["tool_calls"]]
+
+
 def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run, project_dir):  # noqa: F811
     client, default, fast = team([step(spawn("Coder", "fast", WHY)), text("done")], [text("ok")])
     local, _fast_id = tiered(team, client)

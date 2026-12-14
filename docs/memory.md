@@ -10,9 +10,9 @@ The Memory page has two parts, as two tabs near its top: **What the project know
 in it: "1 waits for your word" (a fact an agent put forward), "2 may be old" (a source whose guide may be
 out of date).
 
-Memory is one of the two places KOLONİ keeps notes. The other is a job's
-[notebook](automation/todo.md#the-storys-notebook): what a To-do story's or task's turns
-note for the turns after them, for as long as the job runs. Memory is what stays true of the
+Memory is one of the two places KOLONİ keeps notes. The other is a To-do story's
+[notebook](automation/todo.md#the-storys-notebook), in its panel on To-do: notes kept on that
+piece of work, such as the Hive keeper's as it drafts the story. Memory is what stays true of the
 project.
 
 KOLONİ never shows a memory as surer than it is. A fact rests on lines of a file, and KOLONİ
@@ -72,8 +72,8 @@ range of lines. The core holds at most 4 000 characters of facts; **Facts** show
 The rules you save here are also written to the folder's `.koloni/rules.md`. When that file says
 something else (a `git pull` or a script changed it), **Your words** say so - "The folder's
 rules.md differs from what you saved here; Full auto's check goes by what you saved." - and shows the
-folder's text, with **Use the folder's rules here** to take it into the box. Full auto's
-[Check what I said first](use/permissions.md#check-what-i-said-first) reads the rules saved here.
+folder's text, with **Use the folder's rules here** to take it into the box.
+[Full auto's judge](use/permissions.md#full-autos-judge) reads the rules saved here.
 
 The Orchestrator may also suggest a preference, from your own words, where it does not add them at
 once ([how](#who-writes-what)). A suggestion shows
@@ -91,7 +91,7 @@ worded (one at **Ask me first**, or KOLONİ's summariser's from before 0.1.14) m
 The **Project notes** box under **This project's rules**, in **Your words**, holds what is worth
 knowing about the project, a line each (`- <line>`). Write, correct or take out a line, then press **Save
 Project notes**. The Orchestrator is given them every turn, each line in quotes, as notes: they are not
-your instructions. They are not written to `.koloni/rules.md`, and Full auto's check of your words does
+your instructions. They are not written to `.koloni/rules.md`, and Full auto's judge does
 not read them. They hold at most 4 000 characters.
 
 Until 0.1.14 a card at the end of a turn, **Add to Project notes?**, offered the findings the turn fixed
@@ -256,8 +256,7 @@ your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the 
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
 a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
-mine**. Where a line can only stop something (the check of your words, a push held back),
-every line counts, so a "never" added by itself still holds. The mark is kept with the line itself:
+mine**. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
@@ -278,8 +277,7 @@ way a line is masked, one that reads like orders to an agent is refused, a
 line you have or that waits already is not kept twice, and at most 3 are kept in a turn; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
-project or every project), what KOLONİ did and your answer. A line of Your preferences never lets Full auto run
-a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).
+project or every project), what KOLONİ did and your answer.
 
 Until 0.1.14 a setting, **Note what the work found, by itself**, had a fast model write at most three
 notes after each message's work - one more model request after every message - and suggest preferences
@@ -356,14 +354,10 @@ What each agent is given:
 - On any other model the Orchestrator is sent the topic's history each turn, and KOLONİ summarises its older part
   past **Summarise a long context at (%)** of the window (75 by default; see
   [Going on from the last turn](models/setup-cli.md#going-on-from-the-last-turn)).
-- **A To-do story** goes on in a topic of its own, so in one session; its next task starts a new topic of
-  the story after a task of it ended badly, or a day later - told the story so far - never for a session's size.
-  Every turn of the story is given its [notebook](automation/todo.md#the-storys-notebook), as data.
-  The other topics' names come with how a story's or a To-do task's stands: (done), (done?) or (stuck).
 
-[![Who remembers what: one chat's two topics with the line New topic draws between them, and where the turns before are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last turn; Codex, Native on its own sign-in, does too; and a To-do story's tasks going on in a topic of its own, a new topic of the story after a task that ended badly or a day later, its notebook given at every turn](diagrams/topics.svg)](diagrams/topics.svg)
+[![Who remembers what: one chat's two topics with the line New topic draws between them, and where the turns before are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last turn; Codex, Native on its own sign-in, does too](diagrams/topics.svg)](diagrams/topics.svg)
 
-*Who remembers what, by topic and by kind of model - and a To-do story in its own topic.*
+*Who remembers what, by topic and by kind of model.*
 
 **When to press New topic**: when the next message is about other work. The Orchestrator then starts
 with a short history - cheaper, and nothing of the other work leads it astray - and Claude Code,

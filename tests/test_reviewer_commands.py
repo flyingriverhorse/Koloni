@@ -6,6 +6,7 @@ a file, it is an agent that writes, as any (`_runs_held`).
 Live, such a Reviewer had no run_command and walked `.git/` file by file to find the Coder's work."""
 
 import json
+import sys
 
 import pytest
 
@@ -414,3 +415,262 @@ def test_a_clean_ignored_secret_still_lets_git_read(repo):
     ignored_env(repo)
     (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
     assert all(reads_here(line, repo, True) for line in ["git log -p", "git log -p --all"])
+
+
+# --- k-kayit-3: what a Reviewer was refused live, though it only reads ---------------------------
+
+# The Coder's same lines ran: an rg search of a named file, a read piped into what only picks.
+PIPED = [
+    'rg -n -C 8 "TWO" lines.txt',
+    f"git show {BRANCH}:lines.txt | Select-Object -First 175",
+    f"git show {BRANCH}:lines.txt | head -n 50",
+    f"git show {BRANCH}:lines.txt | Select-String TWO",
+    f"git log {BRANCH} | wc -l",
+    "cat lines.txt | head -n 1",
+    "Get-Content lines.txt | Select-Object -First 1",
+    'rg "one|TWO" lines.txt',
+]
+# ...and their siblings that write, run what they are handed, reach past the folder or into .git.
+PIPED_REFUSED = [
+    "git log | sh",
+    "git log | iex",
+    "git log | Invoke-Expression",
+    "git log | xargs cat",
+    "git log | ForEach-Object { $_ }",
+    "git log | Out-File x.txt",
+    "git log | Set-Content x.txt",
+    "git log | tee x.txt",
+    "git log > x.txt",
+    "git log | head -n 5 > x.txt",
+    "git log | grep -r KEY",
+    "git log | Select-String KEY -Path *",
+    "git log | Select-String KEY lines.txt",
+    "git log | head ../x",
+    "git log; rm x",
+    "git log || rm x",
+    "git log && rm x",
+    "cat lines.txt | sort -o x.txt",
+    "rg -r KEY .env",
+    "rg KEY .",
+    "rg url .git",
+    "rg -uuu url .",
+    "rg x ..",
+    "rg -z x lines.txt",
+    "grep -rn url .",
+    "grep -r url .git",
+    "git log | Format-Hex lines.txt",  # (it opens a file: not every Format-* only lays out)
+    "rg url lines.txt .g*",  # (sh makes `.g*` `.git`)
+    "rg url lines.txt ~/x",
+    "tree",
+    # (a review ran these: a lister's file objects or names into a filter that opens each)
+    "ls .git | sls url",
+    "gci .git -Filter config | Select-String url",
+    "ls | sls url",
+    "dir | Select-String url",
+    "Get-ChildItem | Select-Object -First 5 | sls url",
+    "ls | grep url",
+    "ls | findstr url",
+    "pwd | sls url",
+    "git log | grep url .git/config",
+    # (a stage's program by its path, its extension or quoted: a file of the folder's own)
+    "cat lines.txt | .\\Select-Object.ps1",
+    "cat lines.txt | ./ft",
+    "cat lines.txt | C:\\x\\select.exe",
+    "cat lines.txt | head.exe -n 1",
+    'cat lines.txt | "head" -n 1',
+    "cat.exe lines.txt | head",
+    ".\\cat lines.txt | head",
+    # (quotes the shells read otherwise than the rule: sh's `\"`, PowerShell's curly quotes)
+    'cat lines.txt | select-object -first \\" ; touch pwned ; echo \\"',
+    'cat lines.txt | Select-Object -First "1\u201d ; ni pwned ; echo \u201cb"',
+    "cat lines.txt x\\| head",
+    'cat lines.txt | Select-String "a;b"',
+    "cat lines.txt | Select-String 'a&b'",
+    'cat lines.txt | grep -E "a|b"',
+    'cat lines.txt | grep "foo("',
+    'cat lines.txt | Select-String "a$b"',
+    # (a word that goes on past its quote: PowerShell's two words - `rg url .git` -, sh's one)
+    'rg "url".git lines.txt',
+    'rg "url"src lines.txt',
+    'git log | sls "url".git\\config',
+    'rg "a""b" lines.txt',
+    # (a control character Python splits at and the shell does not: rg gets no path, the folder)
+    'rg -uuu u"rl|x"\x1clines.txt',
+    'rg -uuu u"rl|x"\x0clines.txt',
+    'rg -uuu u"rl|x"\x1flines.txt',
+    "rg\tTWO lines.txt",
+    "rg TWO\x00 lines.txt",
+    # (rg's folder spelt so the rule did not see it; a pattern given by an option: no pattern word)
+    'rg url lines.txt s"rc"',
+    "rg -uuu url lines.txt s\\rc/..",
+    "rg url lines.txt src/..",
+    "rg url lines.txt '.g'*",
+    "rg -e url src lines.txt",
+    "rg --regexp=url src lines.txt",
+    "rg -f lines.txt src",
+    "rg url lines.txt nothing.txt",
+    # (findstr's options that reach files; sort's and uniq's that write)
+    "git log | findstr /S url",
+    "git log | findstr /G:lines.txt",
+    "git log | findstr url lines.txt",
+    "git log | uniq lines.txt x.txt",
+    "git log | measure -Line",
+]
+# What the slice was meant to admit, and the over-asks a review named that are inert everywhere.
+PIPED_TOO = [
+    f"git diff main...{BRANCH} | Select-String TWO",
+    "cat lines.txt | head -n 50",
+    "rg -n TWO lines.txt | wc -l",
+    "git log --oneline | tail -5",
+    "rg tests lines.txt",  # (rg's first word is its pattern: a folder's name is no folder there)
+    "rg -n -C 8 src lines.txt",
+    'rg "\\[tool" lines.txt',
+    "ls .git",  # (a bare listing: names only, as before; piped on, a filter could open them)
+    "Get-ChildItem | Select-Object -First 5",
+    "git log | sort",
+    "git log | sort | uniq",
+    "git log | measure",
+    "git log | findstr /I /N TWO",
+    'git log | findstr /R /C:"the coder"',
+]
+
+
+@pytest.mark.parametrize("line", PIPED + PIPED_TOO)
+def test_a_search_of_a_named_file_and_a_pipe_into_what_only_picks_are_reads(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    folders(repo)
+    assert reviewer_reads(line, repo), line
+
+
+@pytest.mark.parametrize("line", PIPED_REFUSED)
+def test_their_siblings_that_write_run_or_reach_further_are_not(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    folders(repo)
+    assert not reviewer_reads(line, repo), line
+
+
+def folders(repo):
+    """Folders named as a search's pattern or reached by a spelling the rule must see through."""
+    for name in ("src", "tests"):
+        (repo / name).mkdir(exist_ok=True)
+        (repo / name / "a.py").write_text("url = 1\n", encoding="utf-8")
+
+
+@pytest.mark.usefixtures("_this_python_first")
+def test_a_reviewer_runs_the_coders_reads_and_the_test_run_checks_ran(make_client, wait_run, repo):
+    # Seen live: a Reviewer's `rg -n -C 8 ... app/index.html`, `git show x:f | Select-Object -First
+    # 175` and the test run_checks ran (`node --test ...`, no approved one set) were refused.
+    secret_in(repo, "ignored")  # (a secret on disk: the shield as every agent's)
+    checks = {"tests": [{"command": TESTS, "folder": "."}]}
+    # (a test line never run, and the one that ran with an option added: refused)
+    lines = [*PIPED, TESTS, "grep -rn KEY .", "rg KEY .", "git log | Out-File x.txt"]
+    lines += ["python other_check.py", f"{TESTS} --all"]
+    runs = [call("run_command", {"command": line}, f"p{i}") for i, line in enumerate(lines)]
+    task = f"Review the Coder's work on branch {BRANCH}."
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("run_checks", {"tests": checks["tests"]}, "k1")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": task}, "s")),
+                text("done"),
+            ],
+            "Reviewer": [step(*runs), text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    snap = wait_run(client, cid, run_id, 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    ran = len(PIPED) + 1
+    for i in range(ran):
+        checks_said = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+        assert said[f"p{i}"][1] == "succeeded", (lines[i], said[f"p{i}"], checks_said)
+    # (PowerShell's lines print only there: sh has no Select-Object)
+    assert "TWO-agent" in said["p1" if sys.platform == "win32" else "p2"][2], said
+    assert "checked two" in said[f"p{ran - 1}"][2], said
+    for i in range(ran, len(lines)):
+        assert said[f"p{i}"][1] == "failed", (lines[i], said[f"p{i}"])
+        assert "KEY=1" not in said[f"p{i}"][2]
+    assert not (repo / "x.txt").exists()
+    assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
+
+
+def test_a_reviewer_refused_git_beside_a_secret_reads_the_waiting_branch_where_it_is_told(
+    make_client, wait_run, project_dir
+):
+    # G19, seen live: "... history holds a file named as a secret (.env) - git would print its
+    # lines. Read the changed files with read_file instead." - but a Reviewer's read_file reads
+    # the project's tree, where waiting work is not: it reviewed a quote the Coder sent it. The
+    # refusal names the worktree the branch's files wait in; read_file reads them there, no git.
+    from tests.conftest import set_settings
+    from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, edit
+
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    (project_dir / "check.py").write_bytes(CHECK.encode())
+    repository(project_dir)
+    untracked_since(project_dir)  # (history holds .env: git reads are refused)
+    held: dict = {}
+
+    async def read_there(_on_delta):
+        told = json.dumps(held["model"].calls_of["Reviewer"][-1], ensure_ascii=False)
+        folder = told.split("read them with read_file under ", 1)[1].split("/.", 1)[0]
+        return step(call("read_file", {"path": f"{folder}/lines.txt"}, "rf"))
+
+    spawn = {"role": "Coder", "task": "two", "on_branch": "two"}
+    review = {"role": "Reviewer", "task": "Review the Coder's work on branch koloni/two."}
+    diff = call("run_command", {"command": "git diff main...koloni/two"}, "r0")
+    client, held["model"] = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", spawn, "s")),
+                step(call("spawn_agent", review, "v")),
+                text("done"),
+            ],
+            "Coder": [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")],
+            "Reviewer": [step(diff), read_there, text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    set_settings(client, pid, finish_way="merge")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
+    snap = wait_run(client, cid, run_id, 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    assert said["r0"][1] == "failed" and "reflog" not in said["r0"][2], said
+    assert "history holds a file named as a secret (.env)" in said["r0"][2], said
+    assert (
+        "koloni/two's files are in its worktree: read them with read_file under " in said["r0"][2]
+    )
+    assert said["rf"][1] == "succeeded" and "TWO-agent" in said["rf"][2], said
+    assert "KEY=1" not in json.dumps(said)
+    assert not [
+        c for c in snap["commands"] if c["agent_id"] == agent["id"] and c["status"] == "exited"
+    ]
+
+
+def test_a_secret_only_the_reflog_keeps_is_said_so(repo):
+    # G19 (c): no ref holds it - a commit reset away - so "history holds" sent the user looking in
+    # vain; `git reflog` shows it.
+    from app.shell.git_looks import tracked_secret
+
+    ignored_env(repo)
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    git(repo, "add", "-f", ".env")
+    git(repo, "commit", "-q", "-m", "a secret")
+    git(repo, "reset", "-q", "--hard", "HEAD~1")
+    (repo / ".env").write_text("KEY=another\n", encoding="utf-8")  # (ignored, on disk again)
+    said = tracked_secret(repo)
+    assert said == "a commit git still keeps in its reflog holds a file named as a secret (.env)"
+    git(repo, "add", "-f", ".env")  # (now a ref's commit holds one too)
+    git(repo, "commit", "-q", "-m", "a secret again")
+    git(repo, "rm", "-q", "--cached", ".env")
+    git(repo, "commit", "-q", "-m", "gone again")
+    assert tracked_secret(repo) == "this repository's history holds a file named as a secret (.env)"

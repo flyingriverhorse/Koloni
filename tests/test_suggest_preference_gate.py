@@ -100,14 +100,13 @@ def added_alone(make_client, wait_run, project_dir, said, quote):
     return client, pid, cid
 
 
-def test_what_refuses_reads_every_line_what_loosens_only_the_confirmed(
-    make_client, wait_run, project_dir
-):
+def test_a_line_added_by_itself_is_read_by_no_judge(make_client, wait_run, project_dir):
+    """(0.2.0: the check of the user's words, which read every line, is gone - a judge reads
+    the preferences the user confirmed only.)"""
     no = "Never delete the data folder."
     client, _pid, cid = added_alone(make_client, wait_run, project_dir, no, "never delete the data")
     with client.app.state.session_factory() as session:
-        assert JudgeMixin._users_said(session, cid, None)[0]["preferences"] == [no]
-        assert JudgeMixin._users_said(session, cid, None, gate=True)[0]["preferences"] == []
+        assert JudgeMixin._users_said(session, cid, None)[0]["preferences"] == []
 
 
 def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user(

@@ -296,7 +296,8 @@ REVIEW_TESTS_WHERE = (
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
     "call it done. It may run commands that only read (git diff, git log) and the approved tests: "
-    "name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
+    "name the branch the work is on in its task - where git may not read it, the Reviewer is told "
+    "the folder that branch's files wait in, which read_file reads. " + REVIEW_TESTS_WHERE
 )
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.

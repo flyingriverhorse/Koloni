@@ -34,7 +34,7 @@ package: `app/shell/commands.py` is imported as `from app.shell import commands`
 |---|---|---|
 | `llm/` | Talking to models and CLIs. The API clients, the CLI drivers, which provider runs a role, the catalogue of models and what a plan has left. | `model_client.py` (OpenAI-compatible), `model_anthropic.py` (the Anthropic Messages API), `model_cli.py` (a CLI as one step per model step), `model_session.py` (a CLI session whose only tools are KOLONİ's, over MCP), `model_native.py` (a CLI with its own tools), `model_agy.py` (agy), `providers.py` (which one runs a role), `cli_surface.py` (the version and protocol of each CLI KOLONİ runs, and whether it was measured), `mcp_bridge.py` (the small program a CLI starts as its MCP server, which relays to KOLONİ's own tools), `limits.py` |
 | `shell/` | Shell commands: which ones ask, why a card is asked, running one, and the checks on deletes and secrets. | `commands.py`, `command_runner.py`, `cards.py`, `disposable.py` (whether a delete is disposable) |
-| `judge/` | Full auto's judges and what goes on record of your words. The package itself is the check of your words (Check what I said first). | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
+| `judge/` | Full auto's judges and what goes on record of your words. The package itself holds what of your words a judge reads (`said`, `sections`) and which judge models are measured for which question. | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
 | `checked/` | The checked finish: the changed files' kinds, the tests, code style, CI and coverage, and the agents' `run_checks` and `wait_for_ci`. | `proof.py`, `proof_kinds.py`, `ledger.py`, `ci_commands.py`, `ci_checks.py` |
 | `nights/` | Decided for you (`decisions.py`), Change and redo (`redo.py`), Not done this turn (`not_done.py`) - the parts of ☾ Away's package that were never the night. Its runner, rules, parked cards and clock went in 0.1.14; an older night's rows (`away_runs`, `parked`) stay as a record nothing reads. | `decisions.py`, `redo.py`, `not_done.py` |
 | `todo/` | To-do: the tasks the user and the Orchestrator edit (nothing runs from it); stories and their notebook. | `backlog.py`, `stories.py`, `topics.py` |
@@ -82,7 +82,7 @@ a turn has agents, and an agent has messages, tool calls, file changes, commands
 Memory, knowledge and to-do tasks belong to a project; providers, roles, teams and recipes are
 the same for every project. Working copies are folders, not rows.
 
-[![The data model: project, chat, turn, agent, message, tool call, file change, command and merge; discussions; memory, knowledge, to-do tasks and the nights while you're away; providers, roles, teams and recipes](../diagrams/data-model.svg)](../diagrams/data-model.svg)
+[![The data model: project, chat, turn, agent, message, tool call, file change, command and merge; discussions; memory, knowledge, to-do tasks and an older night's record; providers, roles, teams and recipes](../diagrams/data-model.svg)](../diagrams/data-model.svg)
 
 *The main tables, their keys and how they link. ([full size](../diagrams/data-model.svg))*
 
@@ -93,6 +93,6 @@ loops: in step mode KOLONİ builds the history (compacting it when it is too lon
 runs each tool call it asks for. A CLI in session or native mode keeps the loop itself. Limits, slots,
 observing, recording and the rest work around every step.
 
-[![Inside the agent runner: a turn starts, tiers pick the model, the loop runs context, compaction, the model step and the tool calls; tool calls go to files, commands, outside, spawn, discussions, questions and talk; limits, slots, observe, record, claims, memory, merge and away work around every step](../diagrams/runner.svg)](../diagrams/runner.svg)
+[![Inside the agent runner: a turn starts, tiers pick the model, the loop runs context, compaction, the model step and the tool calls; tool calls go to files, commands, outside, spawn, discussions, questions and talk; limits, slots, observe, record, claims, memory and merge work around every step](../diagrams/runner.svg)](../diagrams/runner.svg)
 
 *The agent runner's parts and how a step flows through them. ([full size](../diagrams/runner.svg))*

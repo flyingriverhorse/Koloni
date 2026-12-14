@@ -497,8 +497,8 @@ class Command(Base):
     web_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The first address on this machine it printed, KOLONİ's and model servers' ports aside.
     preview_url: Mapped[str | None] = mapped_column(Text, default=None)
-    # What the check of the user's words said of it (`schemas.Judged`); None: not
-    # checked. Set by KOLONİ, never from a CLI's own words.
+    # What Full auto's judge said of it (`schemas.Judged`); None: not judged. Set by KOLONİ,
+    # never from a CLI's own words.
     judged: Mapped[dict | None] = mapped_column(JSON, default=None)
     # What of it KOLONİ found disposable, {"what", "unasked"} (`schemas.
     # DisposableOut`); None: nothing. Set by KOLONİ, never from a CLI's own words.

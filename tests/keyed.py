@@ -20,7 +20,6 @@ APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_ha
 APP_SETTINGS = {
     "lead_work",
     "full_auto_judge",
-    "judge_words",
     "judge_risky",
     "when_away",
     "away_minutes",

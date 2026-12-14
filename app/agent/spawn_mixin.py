@@ -351,11 +351,9 @@ WHY_NEEDED = (
     "give why: say in one sentence why this job needs another model than the {role} "
     "role's own - the user reads it. Or leave provider and model out."
 )
-# A tier is the opener's choice for the job: it says why, and the user reads it.
-TIER_WHY_NEEDED = (
-    "give why with tier: say in one short line why this job needs the {tier} tier - the "
-    "user reads it. Or leave tier out."
-)
+# A tier is the opener's choice for the job: it says why, and the user reads it - given none,
+# the agent opens all the same and its row says so (a refusal cost the model a round trip).
+NO_REASON = "no reason given"
 # What the opener of a sub-agent is told last where it gave a tier and no model of it could
 # be had. Not after the user's no: no agent was opened.
 TIER_FOUND_NOTHING = (
@@ -1313,6 +1311,7 @@ class SpawnMixin:
         # (Named wrong, no agent is opened.)
         handed_files = self._named_files(ctx, args.get("attachments"))
         picked, picked_model, why, source, tier, asked = _spawn_args(args)
+        why = NO_REASON if tier is not None and why is None else why
         # (`why` stays the opener's: the on_branch check once rebound it to None.)
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut = False, None, None
@@ -1343,7 +1342,7 @@ class SpawnMixin:
             # refused, with no fit why or by the role's rule (0083: a team's lead's is the
             # chat's model): its start is on record at once, and the refused lead would leave its
             # team's recipe started and skipped (the why check comes after the role's rules).
-            if not (tier is not None and (why is None or len(why) > MAX_WHY or untiered)) and (
+            if not (tier is not None and (len(why or "") > MAX_WHY or untiered)) and (
                 call_id not in self._read_only_calls
             ):  # (KOLONİ's own Reviewer starts no recipe)
                 self._start_runs(session, ctx, role)
@@ -1473,10 +1472,6 @@ class SpawnMixin:
             raise ToolError(f"unknown role: {wanted}{was_named(wanted)}. Available roles: {known}")
         if shut:
             raise ToolError(f"{shut}. Available roles: {known}")
-        # After the role's own rules: a tier it may not be given is said first, so "give why"
-        # and then "leave tier out" do not cost two rounds.
-        if tier is not None and why is None:
-            raise ToolError(TIER_WHY_NEEDED.format(tier=tier))
         if tier is not None and len(why or "") > MAX_WHY:
             raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
         if not isinstance(task, str) or not task.strip():
@@ -2258,7 +2253,7 @@ class SpawnMixin:
             except asyncio.CancelledError:
                 # (A candidate of the user's /candidates cancelled before it was measured - the
                 # turn's Stop, Stop everything: its round's order is still said, without it.)
-                chat_candidates.after(self, child, False)
+                chat_candidates.after(self, child, False, stopped=True)
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)

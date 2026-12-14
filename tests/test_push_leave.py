@@ -41,7 +41,7 @@ from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_full_auto_judge_classes import FORCE, measured  # noqa: F401  (a fixture)
-from tests.test_judge_scenarios import begin, judging, verdict_line  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
     bare,
@@ -506,8 +506,8 @@ def test_with_a_judge_model_not_measured_every_push_is_its_card(measured, wait_r
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
     assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
-    # (the one-click card still quotes your sentence, as before the judge)
-    assert (asked["judged"]["kind"], asked["judged"]["quote"]) == ("said", "Push it."), asked
+    # (0.2.0: the plain card - your sentence is no longer quoted on it)
+    assert asked["judged"] is None, asked
     assert [len(one) for one in asked_of(judged)] == [1, 0] and executor.started == []
 
 
@@ -564,7 +564,7 @@ def test_the_git_tool_s_push_goes_out_only_on_your_word(measured, day_on, wait_r
     assert [len(one) for one in asked_of(judged)] == [1, 1]
 
 
-# --- the older "Check what I said first" choice: the same door for a push ------------------------
+# --- a push your sentence names: the door every push at Full auto goes -----------------------------
 
 
 @pytest.mark.parametrize(
@@ -574,7 +574,7 @@ def test_the_git_tool_s_push_goes_out_only_on_your_word(measured, day_on, wait_r
         ("main", "git push origin main", "Push main to origin now."),
     ],
 )
-def test_the_older_check_of_your_words_runs_no_push_on_its_own(
+def test_a_push_your_sentence_names_runs_on_no_one_key(
     judging,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
@@ -582,26 +582,23 @@ def test_the_older_check_of_your_words_runs_no_push_on_its_own(
     line,
     words,
 ):
-    # (where the project keeps the older choice "judge" of Check what I said first: its "run" on a
-    # sentence naming a push no longer lets it go alone - the push goes the door every push at Full
-    # auto goes, `_push_goes`; with no model measured for the day's question, its card)
+    # (the push goes the door every push at Full auto goes, `_push_goes`; with no model measured
+    # for the day's question, its card - 0.2.0: Check what I said first, which once read it, is gone)
     git(pushed, "switch", "-q", onto)
-    client, _lead, judge_model, executor = judging(
-        [cmd(line), text("left")], [verdict_line("run", words), said("fine")], []
-    )
+    client, _lead, judge_model, executor = judging([cmd(line), text("left")], [said("fine")], [])
     _, cid, run_id = begin(client, pushed, words)
     asked = card(client, cid)
     wait_run(client, cid, run_id, 30)
     assert asked["command"] == line and executor.started == [], asked
-    assert (asked["judged"] or {}).get("kind") != "words", asked
+    assert (asked["judged"] or {}).get("kind") in (None, "risk"), asked
 
 
-def test_the_older_check_s_push_goes_on_both_keys(measured, day_on, wait_run, pushed):  # noqa: F811
+def test_a_push_your_sentence_names_goes_on_both_keys(measured, day_on, wait_run, pushed):  # noqa: F811
     words = f"Push {BRANCH} to origin now."
     line = f"git push origin {BRANCH}"
     client, _lead, judged, executor = measured(
         [cmd(line), text("pushed")],
-        [verdict_line("run", words), said("fine"), day("yes", words)],
+        [said("fine"), day("yes", words)],
         [Script([])],
     )
     pid, cid, run_id = begin(client, pushed, words)
@@ -613,14 +610,15 @@ def test_the_older_check_s_push_goes_on_both_keys(measured, day_on, wait_run, pu
     assert row.what == f"Pushed {BRANCH} to origin - on your word: '{words}'" + NOT_RUN, row
 
 
-def test_the_older_check_still_runs_a_command_that_is_no_push(judging, wait_run, pushed):  # noqa: F811
+def test_a_command_that_is_no_push_goes_to_full_autos_judge_alone(judging, wait_run, pushed):  # noqa: F811
+    # (0.2.0: the check of your words is gone - a delete is the judge's, its "fine" runs it)
     words = "Delete the build folder now."
     client, _lead, judge_model, executor = judging(
-        [cmd("rm -rf build"), text("done")], [verdict_line("run", words)], [Script([])]
+        [cmd("rm -rf build"), text("done")], [said("fine")], [Script([])]
     )
     _, cid, run_id = begin(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and ran["judged"]["kind"] == "words", ran
+    assert ran["status"] == "exited" and ran["judged"]["kind"] == "risk", ran
     assert len(judge_model.calls) == 1
 
 

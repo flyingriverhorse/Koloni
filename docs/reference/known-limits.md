@@ -50,6 +50,11 @@ messages.
   a page, as it cannot be held to one tool. Where the address read sits in Codex's stream (`action.url`)
   is taken from the measurement of 13 Dec 2026; a Codex that writes it elsewhere has its reads fetched by
   KOLONİ instead.
+- Why Codex as a session gave up on a `read_page` 300 s into its card is not measured: KOLONİ gives its
+  MCP calls a day (`tool_timeout_sec`) and has no 300 s limit of its own there; that Codex sent MCP's
+  cancel at 300 s is read from what KOLONİ saw, not measured. The card stays and your answer reaches the
+  agent later; the agent's CLI turn may have ended meanwhile. A web read still at work as Codex ends its
+  turn is now let go of with the turn (as a file read is), where the turn used to wait for it.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
@@ -71,6 +76,9 @@ messages.
   goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
   is asked about, but a script that writes `~/.claude/settings.json` is not. Such a file in the project
   is put back, and you are asked whether to keep it; one outside the project is not.
+- A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
+  with its own instruction files off (`--no-custom-instructions`), so that only what KOLONİ gives it
+  steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. A write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at
@@ -95,14 +103,15 @@ messages.
   `.koloni/tmp/` by Claude Code's PowerShell tool is still asked. A command of its that
   itself names a folder to run in is asked at every level: KOLONİ cannot check it.
 - GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
-  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the project folder itself
-  (a `Set-Location` into it before each, through its hook: where it cannot go there, the command
-  does not run) and judges it there, so a
+  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
+  project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
+  go there, the command does not run) and judges it there, so a
   `cd` into `.koloni/tmp/` runs without a card at Full auto; a delete inside `.koloni/tmp/` is still a
   card. Bash (Linux, macOS) gets no such prefix: there the `cd` is asked as before. On the older
   protocol, a Copilot version measured with KOLONİ - 1.0.105 so far, by the version Copilot itself
   reports - starts a command that names no shell of its own in a new shell in the project folder, with
-  the same result; once a command has named a shell, the `cd` is asked as before. Any other version of
+  the same result (in a worktree that was not measured: there it is asked as before); once a command
+  has named a shell, the `cd` is asked as before. Any other version of
   the older protocol, and a Copilot that does not say its version, runs the old way (One session per
   agent), and its Models card says so. Copilot
   updates itself when you run it yourself, and that update reaches KOLONİ too: what KOLONİ judges is
@@ -166,7 +175,7 @@ messages.
   **Native** (`session.send` with mode "immediate"; 1.0.114) - each measured on 27 Nov 2026. agy
   takes it only after its turn (1.5.18): an agy agent's box sends your word to the Orchestrator, and
   an agy Orchestrator reads it in one more run of the same turn. A CLI run as a session reads it at
-  its next run too. Where a CLI Orchestrator waits for its agents (a recipe's step, a To-do task, an
+  its next run too. Where a CLI Orchestrator waits for its agents (a recipe's step, an
   agent that works in the project itself) it reads their reports once all are back; in a chat whose agents
   outlive its answer each report wakes a new run of its CLI - not agy's: a woken agy run is not measured
   (reading only, it has no hook), so an agy Orchestrator waits for its agents.
@@ -346,8 +355,8 @@ messages.
       no answer in time or none it could read, its program changed while it looked - is never kept: a
       Run on its card runs it once, and its card has no box. With no model to ask at all, every command
       it would look at is such a card (it fails closed): pick a Judge model, or turn the judge off.
-    - Where every judge's provider refuses it for want of room (since 0.1.13) - a quota or a rate limit,
-      likely late at night - the commands only the judge would look at run as with its switch off -
+    - Where every judge's provider refuses it for want of room (since 0.1.13) - a quota or a rate limit -
+      the commands only the judge would look at run as with its switch off -
       unlooked-at - until one has room again, you there or not. An agent can bring that about by using
       up that room, by working or on purpose. The turn lists them once (one line in the chat, one row
       under Decided for you); a Judge model on a provider your agents do not use keeps the judge
@@ -395,7 +404,7 @@ messages.
       to its origin: a "fine" pushes with no card. Its words since 0.1.11 ("D2") count such a push as
       ordinary work, and pushes were among the cases [measured on 28 Nov
       2026](../use/permissions.md#full-autos-judge); a push it calls risky waits on its card (never
-      refused: one you asked for quotes you). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
+      refused). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
       switch of the project's branch by your own hand in that moment is not seen. The judge is not
       told the branch's name, only the line and what the agent did before it. Before it is asked,
       and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as
@@ -409,8 +418,8 @@ messages.
       git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
       asked about.
 - The words of a turn you stopped, that failed or that a restart cut off are shown to the judge as
-  any of yours - a "don't" there holds back -, but since 0.1.11 no run or push rests on them alone
-  (Check what I said first gives its card). Full auto's judge reads a stopped
+  any of yours - a "don't" there holds back -, but since 0.1.11 no push rests on them alone.
+  Full auto's judge reads a stopped
   turn's words like any other: its answer quotes none of yours, so KOLONİ cannot tell whether it
   rested on them, and a "fine" may. A turn ends "failed" without your doing too (a provider's error,
   a budget reached): its words are no leave all the same - say them again. [More](../use/permissions.md#a-turn-you-stopped).
@@ -430,6 +439,8 @@ messages.
   tests: its Checked section says "No test command" and its checks are "not complete" until the
   Orchestrator names one (it is asked once at a turn's end) or you write one on the project map. A
   command the Orchestrator named is what it read in the project, and may be wrong.
+- A test line you approved once on a card for `run_checks` can be run again by a Reviewer in that
+  chat, unasked: it is the same line, to the letter.
 - In Docker on Linux and macOS, commands run as your user, not as root. A command that needs root in
   the container, such as `apt-get install`, fails. On Linux, files an older version of KOLONİ made as
   root in the project may no longer be writable; see
@@ -479,11 +490,12 @@ a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 
 ## Leaving work running { #work-while-youre-away }
 
-Since 0.1.14 there is no away mode: work you leave running is held by the same rules as when you are
-there - the chat's permission level, the command gate, Full auto's judge
-([Leaving work running](../automation/overnight.md)). The night's own tightenings went with ☾ Away,
-and what each held is now held by those rules alone - pinned, by running each case, in
-`tests/test_unattended_rules.py`:
+<a id="away-on-a-branch"></a>
+
+Work you leave running is held by the same rules as when you are there - the chat's permission
+level, the command gate, Full auto's judge ([Leaving work running](../automation/overnight.md)).
+Nothing is stricter because nobody watches. What that means for each kind of line is pinned, by
+running each case, in `tests/test_unattended_rules.py`:
 
 - **With Full auto's judge switched off** in Settings (your own choice), Full auto runs what the
   command list does not hold - you there or not, nothing asks: a line that runs another program
@@ -491,9 +503,9 @@ and what each held is now held by those rules alone - pinned, by running each ca
   into the project (`npm install`, `pip install` in an answer a report wakes, which works in the
   project itself) and an edit of an instruction file (`echo … >> AGENTS.md`, `CLAUDE.md`). What the
   list holds stays a card: a push, a POST it reads (`curl -X POST`), KOLONİ's own files (`.koloni/`),
-  git's hooks, a delete or an install in an agent's copy.
+  git's hooks, a delete or an install in an agent's own worktree.
 - **With the judge on**, each of those lines goes to it, and only its "fine" runs it - for an agent
-  working on after its answer and for an answer a report wakes alike; the night always parked them.
+  working on after its answer and for an answer a report wakes alike.
   The judge reads the line, not what the program it starts will do: one that sends something off
   the machine inside the program's own code (`python -c "…urlopen(…)"`) is the judge's alone, one in
   words the gate reads (`bash -c 'curl -X POST …'`) is still a card. **With the judge on and out of
@@ -504,11 +516,12 @@ and what each held is now held by those rules alone - pinned, by running each ca
   "Not run: … waits for the user - nobody is here to say yes to it now, and nothing was sent or changed.
   Say in your answer what waits for them, and go on with what does not need it."; it goes on with the
   rest, and you ask for the line again in your next message. File changes, web requests, its own questions and a check's test line still wait for you, and the answer with them.
-- **An install**: in an agent's own copy it waits on its card at Full auto too; in the project
-  itself - an answer the report wakes works there, as any answer - it is the judge's, as above.
-- **A CLI agent's own shell** (Claude Code's Bash is not held to its copy): at Full auto its line goes
-  to the judge like any other and runs on its "fine" - one that writes outside the copy without naming
-  a path (`cd ~ && …`) included; the night refused such an agent outright. Below Full auto it is a card.
+- **An install**: in an agent's own worktree, whose dependency folders are the project's own, linked
+  in, it waits on its card at Full auto too; in the project itself - an answer the report wakes works
+  there, as any answer - it is the judge's, as above.
+- **A CLI agent's own shell** (Claude Code's Bash is not held to its worktree): at Full auto its line goes
+  to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
+  a path (`cd ~ && …`) included. Below Full auto it is a card.
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - but for an Orchestrator that delegates the work (the default): a
   tool of its own that may write is a card at every level; its web fetch and web search, which
@@ -521,7 +534,7 @@ and what each held is now held by those rules alone - pinned, by running each ca
   web fetch and web search among them, go at the chat's level as in any answer. A server of yours
   named exactly `koloni`, or `koloni__` and more, is not told apart from KOLONİ's own (whose tools
   of the servers on its Tools page are named so): which Claude Code keeps is not measured.
-- **A disposable delete** (`rm -rf build`): in an agent's own copy a card at Full auto too; in the
+- **A disposable delete** (`rm -rf build`): in an agent's own worktree a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
 - **The time limits** (Settings › Limits and money: stuck minutes, turn hours) reach only an agent
   that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
@@ -529,34 +542,23 @@ and what each held is now held by those rules alone - pinned, by running each ca
   tokens and its provider alone. An agent a limit stops keeps its work on a card, and its report says
   why it stopped.
 
-The night stopped more than that, and nothing stops it now - read from the code, not pinned in that
-file:
+Nothing stricter holds these either, you there or not - read from the code, not pinned in that file:
 
 - **The browser**: at Full auto an agent's browser opens any site that carries no **Ask first** mark,
-  unasked - an agent working on after its answer and an answer a report wakes alike; the night refused
-  every site. A site marked Ask first, and an action on a page that sends a form, signs in or pays,
+  unasked - an agent working on after its answer and an answer a report wakes alike. A site marked Ask first, and an action on a page that sends a form, signs in or pays,
   still wait on their card. Below Full auto a site not allowed for the project is a card.
 - **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
   held at the level of the chat they are in - no stricter level holds because nobody is there.
 - **A narrow Always run rule** of the chat lets its very line by with no judge, at the project's root,
-  as when you are there; the night's jobs had no such rule.
+  as when you are there.
 - **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: neither key of a push
   is asked for it. At Full auto it is the judge's like any line - with the judge off, or out of room,
   it runs -; below Full auto it is a card.
 - **With [disposable deletes](../use/permissions.md#disposable-deletes) allowed** (Settings › When
   you're asked › More › **Agents may delete what is disposable without asking**), a delete KOLONİ finds
-  disposable (`rm -rf build`) runs with no card and no judge, at Auto-edit too - in an agent's own copy
+  disposable (`rm -rf build`) runs with no card and no judge, at Auto-edit too - in an agent's own worktree
   and in the project, you there or not. The **disposable delete** bullet above holds only with that
   setting off (its default).
-- **With the older Full auto choice [Check what I said first](../use/permissions.md#check-what-i-said-first)**,
-  the check of your words can let a delete or a send run on a sentence of yours - in an agent working
-  on after its answer and in an answer a report wakes too: it reads your words, not whether you are
-  there.
-
-### Away on a branch
-
-A night's job on its own branch is gone with ☾ Away (0.1.14). Branches and worktrees an earlier night
-left stay in git, untouched: take them in from their card, or with plain git.
 
 ## Recipes
 

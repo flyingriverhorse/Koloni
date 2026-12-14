@@ -297,13 +297,30 @@ def test_a_package_json_the_copy_changed_runs_none_of_its_scripts(tmp_path):
 
 
 def test_test_files_of_more_languages_are_its_own_tests(tmp_path):
-    from app.checked.proof_related import is_test_file
+    from app.checked.proof import is_test
 
     for one in ("src/FooTest.java", "FooTests.cs", "tests/it.rs", "a_spec.rb", "b_test.rb"):
-        assert is_test_file(one), one
-    assert not is_test_file("src/Foo.java") and not is_test_file("src/lib.rs")
+        assert is_test(one), one
+    assert not is_test("src/Foo.java") and not is_test("src/lib.rs")
     owns, said = own_tests([Run("mvn test", ".", True)], ["src/FooTest.java"], tmp_path)
     assert owns == [] and "cannot run just these files" in said[0]  # (never "no tests of its own")
+
+
+def test_one_rule_says_what_a_test_file_is_for_take_ins_facts_and_checked(tmp_path):
+    # G20, seen live: the facts said "it changed no file named like a test" for work whose files
+    # were app/index.html and tests/integration-check.cjs, while the same answer's Checked row said
+    # "New tests: tests/integration-check.cjs" - two rules. Now one (`proof.is_test`).
+    from app.agent import waiting
+    from app.checked import proof, proof_before
+
+    work = ["app/index.html", "tests/integration-check.cjs"]
+    owns, said = own_tests([Run("node --test", ".", True)], work, tmp_path)
+    assert said != [NO_OWN_TESTS] and owns == [], said  # (a test of its own, not narrowed)
+    assert proof_before.new_tests(work) == ["tests/integration-check.cjs"]
+    assert [path for path in work if proof.is_test(path)] == ["tests/integration-check.cjs"]
+    check = {"command": None, "state": "not_run", "note": said[0]}
+    assert waiting.tests_said(check).startswith("KOLONİ did not run its changed tests"), said
+    assert waiting.tests_said(None) == "it changed no test file"
 
 
 def test_a_test_file_pytest_is_named_runs_whatever_a_parent_testpaths_says(tmp_path):
