@@ -246,8 +246,9 @@ def briefed(
     it showed (`Seen`). The letters follow a shuffle fixed by `seed` (the caller draws one per ask:
     with a fixed one a candidate could know its letter from its place). `criteria`: things scored
     apart (none: one score a letter). `guidance`: the Judge role's words, in one marked place
-    after KOLONİ's rules - the answer's form stays KOLONİ's. `task`: `request` is no one's typed request but the step's
-    task an agent wrote - said so, fenced as data, and never called the user's. `chars`: where
+    after KOLONİ's rules - the answer's form stays KOLONİ's. `task`: `request` is no one's typed
+    request but the step's task an agent wrote - said so, fenced as data, and never called the
+    user's. `chars`: where
     each diff and plan is cut (smaller, to fit the judge's window: `longest`); the request and the
     guidance are cut at `DIFF_CHARS`, so a brief is never longer than `longest(len(shown),
     chars)`. `plans`: the candidates wrote plans only (`ASK_PLANS`) - under each letter its plan
