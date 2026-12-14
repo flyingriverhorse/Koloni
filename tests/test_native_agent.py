@@ -1621,17 +1621,21 @@ def test_r188_a_codex_lead_in_native_mode_that_opens_the_teams_role_runs_its_rec
     from tests.test_recipe_run_scenarios import made, row
     from tests.test_recipes_scenarios import SMALL
 
+    # (T1: the team's lead runs the recipe - the Orchestrator opens it, it opens the Coder; both
+    # on the local model, in that order)
     client, provider, _ = native_app(
         [
-            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "build it"}},
+            {"koloni": "spawn_agent", "args": {"role": "Web app lead", "task": "build it"}},
             {"say": "Started."},
         ],
-        default_steps=[text("built")],
+        default_steps=[spawn("Coder", "build it", "c1"), text("built"), text("its lead reports")],
         later_script=[{"say": "Done."}],
-        later_when="Message from Coder",
+        later_when="Message from Web app lead",
     )
     local = client.get("/api/providers").json()[0]
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    lead = teams_of(client)["Web app"]["lead"]["id"]
+    client.patch(f"/api/roles/{lead}", json={"provider_id": local["id"]})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
