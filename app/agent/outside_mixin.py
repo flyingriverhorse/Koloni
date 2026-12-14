@@ -83,7 +83,7 @@ READ_KEY = "\x00outside read"
 # shortcut: one number for every turn; let a user set it if 20 is felt.
 MOST_JUDGED_READS = 20
 MANY_READS = (
-    f"Full auto's judge let {MOST_JUDGED_READS} reads outside the project through in this turn: "
+    f"Full auto's judge let {MOST_JUDGED_READS} reads outside the project through in this answer: "
     "no more is read in it."
 )
 # What an agent is told of a read outside at Full auto, in a turn the user watches, that is not
