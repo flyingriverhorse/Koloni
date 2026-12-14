@@ -87,8 +87,7 @@ KOLONİ's own words, as they appear on screen.
   use [Candidates](../use/candidates.md) to try a task several ways.
 
 **Coordinator**
-: A team's own lead, shown as "*Team* coordinator". It runs its team's stages and reports to the
-  Orchestrator.
+: Before 0.1.14, the page's word for a team's lead ("*Team* coordinator"). See **Lead (a team's)**.
 
 **Core**
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
@@ -139,6 +138,10 @@ KOLONİ's own words, as they appear on screen.
 : The Memory page's second part, **Sources to look things up in**: expert topics, each read once from
   web pages or project files into pages and a guide. Roles that know a topic use it while they work,
   and an agent's **Recall** looks in its role's. See [Sources](../knowledge.md).
+
+**Lead (a team's)**
+: A team's own lead, shown as "*Team* lead". It runs its team's stages and reports to the
+  Orchestrator. See [Teams](../agents/teams.md#leads).
 
 **Loop guard**
 : KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same

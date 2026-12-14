@@ -21,7 +21,7 @@ interface Props {
   /** Where on the canvas it opens (saidSide.ts), till the user moves it. */
   position: PanelPosition
   style?: CSSProperties
-  /** Who to whom: "Web app coordinator ↔ Data coordinator", or whose talk it is. */
+  /** Who to whom: "Web app lead ↔ Data lead", or whose talk it is. */
   title: string
   said: ChannelMessage[]
   /** Who said it, by their agent's id. */

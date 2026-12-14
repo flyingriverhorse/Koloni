@@ -4,14 +4,14 @@ import type { Agent, Team } from '../api/types'
 export const ORCHESTRATOR = 'Orchestrator'
 
 /**
- * What the screen calls an agent or role by its name: the Lead is the Orchestrator, a team's lead (given `teams`) its
- * team's coordinator, anyone else its name.
+ * What the screen calls an agent or role by its name: the Lead is the Orchestrator, a team's lead (given `teams`)
+ * "<Team> lead" - as KOLONİ's own lines say it (G44) -, anyone else its name.
  * shortcut: without `teams` a team's lead keeps its name ("Docs lead"); pass the store's teams where that is seen.
  */
 export function titleOf(name: string, teams: Pick<Team, 'name' | 'lead'>[] = []): string {
   if (name === 'Lead') return ORCHESTRATOR
   const team = teams.find(team => team.lead.name === name)
-  return team ? `${team.name} coordinator` : name
+  return team ? `${team.name} lead` : name
 }
 
 /** What waits for the user's word, wherever it is said: an agent, a command, a turn, a conversation. */

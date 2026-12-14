@@ -1059,7 +1059,7 @@ export function CanvasView({
         : [byId.get(id)?.agentId ?? ''],
     )
   const said = saidOn(state, talkEdge, shown, endsOf)
-  // (As its node calls it: the Lead the Orchestrator, a team's lead its coordinator.)
+  // (As its node calls it: the Lead the Orchestrator, a team's lead "<Team> lead".)
   const nameOf = (agentId: string) => {
     const agent = state?.agents.find(a => a.id === agentId)
     return agent ? titleOf(agent.name || agent.role_name, teams) : 'an agent'

@@ -88,7 +88,7 @@ export function took(ms: number | null): string {
  * One turn as time: its agents as lanes (each sub-agent under the one that opened it), their
  * bars, the calls in them, what they waited for and what happened to them; and the turn's
  * totals. All of it from the records the conversation already has; `now` ends what is at work. `teams`: to call a
- * team's lead its coordinator, as the canvas does.
+ * team's lead "<Team> lead", as the canvas does.
  */
 export function timeline(state: ConvState, runId: string, now: number, teams: Team[] = []): Timeline | null {
   const run = state.runs.find(r => r.id === runId)

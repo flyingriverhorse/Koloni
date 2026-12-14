@@ -426,7 +426,7 @@ test('B-316: an agent waiting on the agents it opened says whom it waits for; on
   ])
 })
 
-test('the timeline calls the Lead the Orchestrator and a team’s lead its coordinator, as the canvas does', () => {
+test('the timeline calls the Lead the Orchestrator and a team’s lead “<Team> lead”, as the canvas does', () => {
   const docs = { id: 'docs', name: 'Docs', roles: [], lead: { name: 'Docs lead' }, lead_on: true } as unknown as Team
   const state = convState({
     runs: [run('r', 'running', { started_at: T(0) })],
@@ -452,10 +452,6 @@ test('the timeline calls the Lead the Orchestrator and a team’s lead its coord
     ],
   })
   const [lead, dl, co] = timeline(state, 'r', ms(90), [docs])!.lanes
-  expect([lead.name, dl.name, lead.status[0]]).toEqual([
-    'Orchestrator',
-    'Docs coordinator',
-    'waits for Docs coordinator, Coder',
-  ])
+  expect([lead.name, dl.name, lead.status[0]]).toEqual(['Orchestrator', 'Docs lead', 'waits for Docs lead, Coder'])
   expect(co.waits.map(w => w.who)).toContain('Orchestrator')
 })

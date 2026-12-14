@@ -653,7 +653,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
-  // (Each agent called as its node calls it: the Lead the Orchestrator, a team's lead its coordinator.)
+  // (Each agent called as its node calls it: the Lead the Orchestrator, a team's lead "<Team> lead".)
   const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown', teams)
   // The approved plan over a work turn's Lead (`planned:<plan's turn>`) opens as the plan turn's own node does.
   const [kind, refId] = selectedId ? selectedId.replace(/^planned:/, 'plan:').split(/:(.*)/s) : []

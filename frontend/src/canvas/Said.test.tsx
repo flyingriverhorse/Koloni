@@ -23,7 +23,7 @@ test('the user’s (5 Nov): who said what reads as a conversation - a bubble eac
     <ReactFlowProvider>
       <SaidBox
         position="top-left"
-        title="Web app coordinator ↔ Data coordinator"
+        title="Web app lead ↔ Data lead"
         said={[
           said('1', 'wl', 'message', 'Which table?'),
           said('2', 'dl', 'reply', long),
@@ -34,7 +34,7 @@ test('the user’s (5 Nov): who said what reads as a conversation - a bubble eac
             '- no index on items | kind: code | role: Coder\n- slow join | kind: code | role: Coder',
           ),
         ]}
-        nameOf={id => ({ wl: 'Web app coordinator', dl: 'Data coordinator' })[id] ?? id}
+        nameOf={id => ({ wl: 'Web app lead', dl: 'Data lead' })[id] ?? id}
         colourOf={() => 'hsl(200 65% 48%)'}
         right={m => m.from_agent_id === 'dl'}
         onClose={onClose}
@@ -42,7 +42,7 @@ test('the user’s (5 Nov): who said what reads as a conversation - a bubble eac
     </ReactFlowProvider>,
   )
   const box = screen.getByRole('region', { name: 'What was said' })
-  expect(within(box).getByText('Web app coordinator ↔ Data coordinator')).toBeInTheDocument()
+  expect(within(box).getByText('Web app lead ↔ Data lead')).toBeInTheDocument()
   const bubbles = within(box)
     .getAllByRole('listitem')
     .filter(li => li.classList.contains('said-bubble'))
@@ -53,9 +53,9 @@ test('the user’s (5 Nov): who said what reads as a conversation - a bubble eac
       b.querySelector('.tag')?.textContent ?? null,
     ]),
   ).toEqual([
-    ['Web app coordinator', false, null],
-    ['Data coordinator', true, 'reply'],
-    ['Data coordinator', true, 'findings'],
+    ['Web app lead', false, null],
+    ['Data lead', true, 'reply'],
+    ['Data lead', true, 'findings'],
   ])
   // findings a list; a long message cut, and whole on "more"
   expect(
