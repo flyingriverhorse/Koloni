@@ -178,6 +178,16 @@ ASKED_AT_FULL_AUTO = [
     "sort \\-o.koloni/rules.md a.txt",
     "sort \\-o.git/hooks/pre-commit a.txt",
     "sort -o.g\\it/hooks/pre-commit a.txt",
+    # (second review 6: a `|` in quotes the blind split cuts - the door must not open on its piece)
+    "echo 'x | grep -v y' .koloni/rules.md",
+    "echo 'x | grep -v y .koloni/rules.md'; cat .koloni/rules.md",
+    "cat .koloni/rules.md 'a | grep -v y'",
+    "grep -v 'y | grep -v z' .koloni/rules.md",
+    'grep -v "y | grep -v z" .koloni/rules.md',
+    "grep -v 'a|' .koloni/rules.md",
+    "ls | grep -v x'|'y .koloni/rules.md",
+    "ls | grep -v 'x|' '|y' .git/hooks/pre-commit",
+    'ls | grep -v "a|" ~/.ssh/id_rsa',
 ]
 
 
