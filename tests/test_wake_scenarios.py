@@ -677,6 +677,7 @@ def test_a_typed_answer_telling_an_earlier_messages_coders_report_gets_no_not_op
     until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     hold.release()
     snap = wait_run(client, cid, posted["run"]["id"])
+    assert woken_runs(client, cid) == [], runs_of(snap)  # (it went into your answer)
     # (the true claim still gets its line: no Reviewer anywhere in the chat)
     assert koloni_lines(client, cid) == ["Reviewer was not opened."], runs_of(snap)
 
