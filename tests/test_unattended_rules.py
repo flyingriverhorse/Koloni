@@ -5,8 +5,8 @@ do there for the lines the night alone held (plan §4: N1 a hidden program, N2 a
 push, N19b a disposable delete, N5 an MCP tool, N4 a CLI's own shell, N3 an instruction file): a
 card, the judge, or - with the judge switched off in Settings, the user's own choice - neither.
 The judge on and out of room goes as with it off (`JudgeRoomMixin._as_off`). A card of a living
-agent holds that agent alone; one of a woken answer's own step is closed at once and said to wait
-for the user (`LivingMixin._waits_you`)."""
+agent holds that agent alone; one of a woken answer's own step waits for the user as in any answer
+(the owner, 14 Dec 2026)."""
 
 import json
 
@@ -14,9 +14,7 @@ import pytest
 
 from app.agent import take_in_gates
 from app.agent.judge_room_mixin import UNASKED
-from app.agent.living_mixin import WAITS_YOU
 from app.llm.model_client import ModelUnavailable
-from app.teams.team import quoted
 from tests.conftest import Gate, scaled
 from tests.fakes import Script
 from tests.keyed import OWN
@@ -107,7 +105,7 @@ def woken_answer_runs(judging, project_dir, line, mode, judge="on"):  # noqa: F8
 
 
 # What each line is today, by running it - "card": the user's (a living agent's waits, holding it
-# alone; a woken answer's own is closed at once, said to wait), "judge": Full auto's judge is asked
+# alone; a woken answer's own holds that answer, as in any answer), "judge": Full auto's judge is asked
 # (its "fine" ran it), the judge on and with room.
 LINES = {
     "N1 a shell's line": ("bash -c 'echo hi'", "judge", "judge"),
@@ -133,7 +131,7 @@ def outcome(client, judge, cid):
     status, output = first_command(client, cid)
     if status == "exited" and len(judge.calls) == 1:
         return "judge"
-    if status == "proposed" or (status == "refused" and output.startswith("Not run:")):
+    if status == "proposed":
         return "card" if not judge.calls else ("card after the judge", judge.calls)
     return (status, output, len(judge.calls))
 
@@ -236,13 +234,10 @@ IN_A_COPY = {"an install": "npm install left-pad", "a disposable delete": "rm -r
 
 def state(client, model, cid):
     """What became of the chat's first command: "ran" (no judge asked), "card" (it waits on its
-    card), "waits" (a woken answer's: closed at once, said to wait for the user) - and how many
-    requests the judge's model got."""
+    card) - and how many requests the judge's model got."""
     status, output = first_command(client, cid, 20)
     if status == "exited":
         return "ran", len(model.calls)
-    if status == "refused" and output.startswith("Not run:"):
-        return "waits", len(model.calls)
     return ("card" if status == "proposed" else (status, output)), len(model.calls)
 
 
@@ -275,7 +270,7 @@ def test_with_the_judge_off_a_woken_answer_runs_what_the_list_does_not_hold(
 ):
     line = {**WOKEN_HELD, **ALWAYS}[name]
     client, model, cid = woken_answer_runs(judging, project_dir, line, "full_auto", "off")
-    assert state(client, model, cid) == (("waits", 0) if name in ALWAYS else ("ran", 0))
+    assert state(client, model, cid) == (("card", 0) if name in ALWAYS else ("ran", 0))
 
 
 # With the judge ON but every judge's provider refusing it for want of room - a quota or a rate
@@ -299,7 +294,7 @@ ROOM_LIVING = {
 }
 ROOM_WOKEN = {
     **{name: ("ran", 1) for name in WOKEN_HELD},
-    **{name: ("waits", 0) for name in ALWAYS},
+    **{name: ("card", 0) for name in ALWAYS},
 }
 
 
@@ -325,8 +320,8 @@ def test_out_of_room_a_woken_answers_line_goes_as_with_the_judge_off(judging, pr
     assert (kind, asked) == ROOM_WOKEN[name], (row, record)
     if kind == "ran":
         assert (record["verdict"], record["why"]) == ("unasked", UNASKED.format(names="Fast"))
-    else:  # (the list's own card: closed at once, said to wait for the user)
-        assert row["output"] == WAITS_YOU.format(what=quoted(line))
+    else:  # (the list's own card: it waits for the user, as in any answer)
+        assert row["status"] == "proposed", row
 
 
 @pytest.mark.parametrize("name", list(HELD))

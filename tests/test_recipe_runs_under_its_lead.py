@@ -162,7 +162,7 @@ def test_stop_on_the_team_stops_its_lead_and_its_step(make_client, wait_run, pro
     snap = wait_run(client, cid, run_id)
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you")
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
-    assert coder["status"] == "failed" and "stopped" in coder["error"].lower()
+    assert coder["status"] == "cancelled" and "stopped" in coder["error"].lower()  # (G33: Stopped)
     # (No git here: its lead works in the project itself, T2 - the held write may land before the
     # Stop reaches it, released as it is; before, a recipe's copy hid that.)
     # After the Stop it is not told to open its lead: the recipe has ended in this turn, the chat's

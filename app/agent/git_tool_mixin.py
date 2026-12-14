@@ -887,11 +887,10 @@ class GitToolMixin:
             cwd=".",
             judgement=judged,
             why=night or "",
-            park=self._waits_you(ctx),
         )
         if allowed:
             return True, command_id, ""
-        said = self._waits_said.pop((ctx.run_id, command_id), "") or (
+        said = (
             refused_by_rule(judged) if judged and judged["verdict"] == "refuse" else rejected(line)
         )
         return False, command_id, said

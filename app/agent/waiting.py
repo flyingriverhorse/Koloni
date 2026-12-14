@@ -1,11 +1,14 @@
 """An agent's work that waits for the Orchestrator's take_in (0.1.14), said as the measured texts
 say it (`take_in_texts`): the facts under its report (`facts_line`), each later turn's list of
 work still waiting (`waiting_line`), and why take_in leaves a piece on its card (`held_why`).
-Plain data in, text out: the records are read where they are kept (`take_in_mixin`)."""
+Plain data in, text out: the records are read where they are kept (`take_in_mixin`) - but for what a
+take_in of a name nothing waits under is told (`nothing_in`)."""
 
 import hashlib
 import re
 import unicodedata
+
+from sqlalchemy import or_, select
 
 from app.agent.merge import _few
 from app.agent.not_applied import MEANWHILE
@@ -17,6 +20,7 @@ from app.agent.take_in_texts import (
     NO_TEST_CHANGED,
     NONE_RAN,
     NOT_RUN_HERE,
+    NOTHING_WAITS,
     ON_BRANCH,
     RED_SAID,
     STOPPED_BEFORE_TESTS,
@@ -25,8 +29,16 @@ from app.agent.take_in_texts import (
     WAITING_LINE,
     WAITS_FACTS,
 )
-from app.agent.words import CHECK_CUT_SHORT, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.agent.words import (
+    AGENT_TERMINAL,
+    CHECK_CUT_SHORT,
+    SECRET_IN_COPY,
+    SECRET_NOT_SHOWN,
+    STOPPED_BY,
+    TEAM_STOPPED,
+)
 from app.checked.proof_related import NO_OWN_TESTS
+from app.db.models import Agent, Merge, Run
 from app.judge import masking
 from app.workspace import copies
 
@@ -36,6 +48,20 @@ TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
 STALE = "stale: its files changed since they ran"
+# Beside its tests in the facts, where the user stopped the work's agent or its team (G38, live:
+# the Orchestrator took the half-done branch in, in the same answer): a fact, not a lock.
+BY_USER_FACT = "the user stopped it before it finished"
+# take_in of a name no waiting card bears (G25, live: "WAITS: nothing named ... Nothing was taken
+# in: tell the user it waits on its card" five times - no reason, and a card it named had been
+# withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
+NOTHING_NAMED = "WAITS: {why}, so nothing was taken in. {now}"
+WENT_ON = (
+    "{name}'s card was withdrawn when its agent went on with new work (message_agent): its work "
+    "waits under a new handle - listed below once it waits"
+)
+STILL_AT_WORK = "{name} is still at work: its work waits once it is done."
+WAITS_NOW = "What waits now, each by the name take_in wants: {handles}."
+NONE_WAITS = "No work waits to be taken in now."
 HELD_KEY = re.compile(r"#[0-9a-f]{32}")  # (a held path as its card keeps it: `held_key`)
 
 
@@ -81,7 +107,56 @@ def said_as(tests: str) -> str:
     return NO_TEST_CHANGED if tests == "none" else tests
 
 
+def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) -> str:
+    """`nothing_named` from the records of chat `cid`: `name` (as named, casefolded, its handle or
+    None) - its handle's card withdrawn as its agent went on (a go-on's: no files, no folder,
+    `_waiting_back`) - and the agents of that name at work in `at` (the turn's chain, the chat's
+    agents past their answer)."""
+    named, key, handle = name
+    olds = select(Merge).join(Run, Run.id == Merge.run_id).where(Run.conversation_id == cid)
+    went = handle is not None and any(
+        old.status == "discarded" and not (old.files or old.kept_in)
+        for old in session.scalars(olds.where(Merge.id.startswith(handle)))
+        if (old.taken or {}).get("waits")
+    )
+    busy = session.scalars(
+        select(Agent.name).where(
+            or_(Agent.run_id.in_(at[0]), Agent.id.in_(at[1])),
+            Agent.depth > 0,
+            Agent.status.not_in(AGENT_TERMINAL),
+        )
+    )
+    busy = [one for one in dict.fromkeys(busy) if one.casefold() == key]
+    return nothing_named(named, went, busy, handles)
+
+
+def nothing_named(named: str, went: bool, busy: list[str], handles: list[str]) -> str:
+    """`NOTHING_NAMED`: `named`'s card was withdrawn as its agent went on (`went`), or none bears
+    it; the agents of that name still at work (`busy`); the `handles` of what waits."""
+    why = (WENT_ON if went else NOTHING_WAITS).format(name=named)
+    now = [STILL_AT_WORK.format(name=one) for one in busy]
+    now.append(WAITS_NOW.format(handles=", ".join(handles)) if handles else NONE_WAITS)
+    return NOTHING_NAMED.format(why=why, now=" ".join(now))
+
+
+def users_mark(check: dict | None, finished: bool, why: tuple) -> dict | None:
+    """A stopped branch's check, marked `by_user` where `why` - its agent's own stop, its halt's -
+    says the user stopped it or its team (its own Stop, its team's, Stop everything), never KOLONİ,
+    the Orchestrator or a limit: its facts say so beside its tests (`tests_said`), on its card."""
+    users = STOPPED_BY.format(who="the user")
+    if check is not None and not finished and (why[0] == users or why[1] in (users, TEAM_STOPPED)):
+        check["by_user"] = True
+    return check
+
+
 def tests_said(check: dict | None) -> str:
+    """`_tests_said`, and `BY_USER_FACT` after it where the card's check says the user stopped its
+    agent, or its team (`by_user`, `users_mark`)."""
+    said = _tests_said(check)
+    return f"{said}; {BY_USER_FACT}" if check and check.get("by_user") else said
+
+
+def _tests_said(check: dict | None) -> str:
     """`tests_of` in the facts' words (`WAITS_FACTS`, `WAITING_LINE`): its "none" split into what
     KOLONİ did - the agent changed no test file, its changed tests ran none, or KOLONİ did not run
     them and why (no test command of their part, one that cannot be narrowed: `_own_check`)."""

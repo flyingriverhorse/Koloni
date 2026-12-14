@@ -366,7 +366,10 @@ def test_the_leads_picks_are_no_fence_for_a_built_in_role(make_client, wait_run,
     by = {t["provider_call_id"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
     architect, forager, translator = by["s1"], by["s2"], by["s3"]
     assert architect[0] == "succeeded", architect
-    assert forager[0] == "failed" and "none of this chat's teams (Web app)" in forager[1], forager
+    assert (
+        forager[0] == "failed"
+        and "nor the lead of any of this chat's teams (Web app)" in forager[1]
+    )
     assert translator[0] == "failed" and "may not pick (Docs)" in translator[1], translator
     assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Architect"]
 

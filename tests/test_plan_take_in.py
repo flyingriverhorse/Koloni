@@ -13,6 +13,7 @@ from app.agent.chain import plan_work
 from app.agent.spawn_mixin import SpawnMixin
 from app.api.runs import APPROVED
 from app.db.models import Conversation, Question, Run
+from app.shell.command_runner import REJECTED
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
 from tests.fakes import Script
@@ -191,10 +192,14 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     card = waiting(client, cid, LONG)
     assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
     gate.release()
-    woken = woken_one(client, cid, 30)
+    # (the woken answer's push: its card waits for the user's click, as in any answer)
+    card = waiting(client, cid, LONG)
+    assert not origin_has(pushed)
+    assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
     (result,) = told(lead_model, "g2")
-    assert result.startswith("Not run: ") and "waits for the user" in result, result
+    assert result.startswith(REJECTED), result
     settled(client, cid, 30)
+    woken = woken_one(client, cid, 30)
     assert woken.status == "completed" and proposed(client, cid) == []
     assert not origin_has(pushed)
     for asked in asked_of(judge_model)[1]:

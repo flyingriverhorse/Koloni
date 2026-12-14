@@ -145,16 +145,16 @@ Claude Code session does:
   decision log then says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
-- **Nothing that waits for you holds a woken answer.** A push or pull request your message did not ask
-  for, or a command its level would ask you about, is not run and not left to run later: the answer is
-  told at once - *Not run: "git push -u origin feature/x" waits for the user …* - says in its answer
-  what waits for you, and goes on; the next report still wakes an answer. **Decided for you** lists it
-  too: *A push waits for you: "git push -u origin feature/x" - not sent (in an answer nobody typed for)*
-  (or *A command waits for you: …*). There is no button: ask for it in your next message. Each push asked
-  this way is still put to the judge model - two small requests - and only the token limit bounds how
-  often. (Not yet: a file change, a web request, a question of the Orchestrator's own and a card on your
-  own test line still wait on their card and hold the woken answer; an agent's own card holds that agent
-  alone.)
+- **A woken answer's card waits for you, as in any answer.** A command its level would ask you about -
+  running the tests at Auto-edit, say -, a push or pull request your message did not ask for, a tool of
+  your own MCP servers, a file change, a web request: each is a card, and the answer
+  waits on it as an answer you started does, however long. **Approve** runs it and the answer goes on;
+  **Reject** is the ordinary no. A push card is still never run unasked: only your click, or the words of
+  your message that started the chain (above), send it. A report that comes while the answer waits is not
+  lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into
+  the waiting answer as into any answer. Each push asked in a woken answer is still put to the judge model
+  - two small requests - and only the token limit bounds how often. An agent's own card holds that agent
+  alone.
 - An answer at work reads a report at its next step; reports that come together wake one answer; your own
   message goes first and reads the report itself.
 - An agent that works on can write to the Orchestrator ("give me the diff") as it would to any agent.
@@ -172,6 +172,8 @@ Claude Code session does:
   once you write there again), or where the chat's Orchestrator is a CLI whose plan last said its limit is
   reached ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
   nothing wakes by itself: the line over the message box says how many reports wait for your next message.
+  A command a woken answer was waiting on when KOLONİ closed reads "rejected" after the restart and its
+  **Approve** is refused - nothing of it runs by itself: ask for it again in your next message.
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
   session per agent, the default; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
@@ -182,8 +184,8 @@ Claude Code session does:
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
-  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are not run:
-  the CLI is told it waits for you, and **Decided for you** lists it ("A tool waits for you: …"). Its
+  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are asked
+  exactly as in an answer you typed for - where that answer would ask, a card the woken answer waits on. Its
   built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
   run at Full auto - with the Orchestrator delegating the work, the default, too, as they write
   nothing - and are a card below it. KOLONİ's own tools go as always. That holds for
@@ -210,7 +212,11 @@ Claude Code session does:
   answer ends, the lead runs the steps on its own branch, and its report wakes an answer that reads its
   card's facts and may take the branch in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
   **Stop** on the answer leaves the recipe running; the team's **Stop** ends it as your Stop on one agent
-  does - its lead's branch on its card, no answer woken. A recipe's drawn **Ask me** card holds its lead
+  does - its lead's branch on its card, no answer woken, its agents marked Stopped (not Failed). The
+  branch's facts, as the Orchestrator reads them, say *the user stopped it before it finished* beside
+  its tests: it decides what to do with half-done work knowing that. An agent the team's Stop halted
+  before it had a branch of its own cannot be gone on with later - as with your Stop on one agent: the
+  Orchestrator opens a new one. A recipe's drawn **Ask me** card holds its lead
   alone, and while the lead runs, a later answer sends it new work rather than opening it again.
 - What still waits for its agents: a plan turn (its candidates, with `/candidates`,
   are waited for in its answer; the work of the plan you approve is not), **Fix it** on work held in its copy, an agy
@@ -272,7 +278,8 @@ its node on the canvas and in its window's head:
   in the project."* (or *"…; KOLONİ's record shows no file written by it."*). One with a copy of its
   own: *"… Its work so far is kept for your Take in; nothing of it is in the project."* The
   Orchestrator's own `stop_agent` is answered the same way. The Orchestrator is told, as KOLONİ's word, not to
-  open it again unless you ask; the rest of the turn goes on. The Orchestrator has its own
+  open it again unless you ask, and the facts of the work it left on its card say *the user stopped it
+  before it finished* - a fact beside its tests, no lock; the rest of the turn goes on. The Orchestrator has its own
   `stop_agent` for one it opened.
 - **Stop** on an answer stops that answer, not the agents it opened in the background: they work on,
   and when one ends, its report starts a new answer. The stopped answer says so - *"Coder still works -

@@ -52,7 +52,6 @@ from app.agent.take_in_texts import (
     NO_FILE,
     NOT_ALONE,
     NOT_ON_THIS_TIP,
-    NOTHING_WAITS,
     PR_THEIRS,
     ROOT_OF_PART,
     SECRET_CARD,
@@ -416,13 +415,15 @@ class TakeInMixin:
                 ended()
             return ready
         files, state, why = ready
-        check = _stopped_check()
+        stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
+        check = waiting.users_mark(_stopped_check(), finished, stops)
         try:
             owns, check = await self._own_check(owner, copy, None) if finished else ([], check)
             if check and owns:
                 await self._check(owner, copy, {}, check, {}, None, owns)
         except asyncio.CancelledError:  # (Stop: kept as it stands, its check cut short)
             ended()
+            check = waiting.users_mark(check, False, stops)
             self._kept_for_lead(owner, copy, _of_commit(check), why, (files, state))
             raise
         except Exception as exc:
@@ -1023,7 +1024,6 @@ class TakeInMixin:
         match = HANDLE.match(named)
         name, handle = (match.group(1), match.group(2)) if match else (named, None)
         key = name.casefold()
-        nothing = None, WAITS.format(why=NOTHING_WAITS.format(name=named))
         with self._factory() as session:
             chain = chain_of(session, ctx.run_id)
             cards = [(m, a) for m, a in _waiting(session, ctx.cid) if _is(a, key)]
@@ -1031,8 +1031,9 @@ class TakeInMixin:
                 one = [m.id for m, _a in cards if m.id[:HANDLE_LEN] == handle]
                 if len(one) == 1:
                     return one[0], ""
-                went = _went_in(session, chain, key, handle)
-                return (None, ALREADY_IN.format(name=named)) if went else nothing
+                if _went_in(session, chain, key, handle):
+                    return None, ALREADY_IN.format(name=named)
+                return None, self._nothing_named(session, ctx, named, key, handle, chain)
             mine = [
                 a
                 for a in session.scalars(
@@ -1048,7 +1049,13 @@ class TakeInMixin:
             if cards:
                 listed = ", ".join(_handle_of(m, a) for m, a in cards)
                 return None, WAITS.format(why=NAMES_MORE.format(name=named, handles=listed))
-        return nothing
+            return None, self._nothing_named(session, ctx, named, key, None, chain)
+
+    def _nothing_named(self: "AgentRunner", session, ctx: Ctx, named, key, handle, chain) -> str:
+        """`waiting.nothing_in` (G25), with the chat's agents past their answer and what waits."""
+        handles = [_handle_of(m, a) for m, a in _waiting(session, ctx.cid)]
+        at = (chain, self._living_in(ctx.cid))
+        return waiting.nothing_in(session, ctx.cid, (named, key, handle), at, handles)
 
     async def _take_kept(
         self: "AgentRunner", ctx: Ctx, merge_id: str, said: str | None, although: str | None

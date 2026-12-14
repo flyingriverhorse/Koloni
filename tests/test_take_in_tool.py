@@ -257,7 +257,9 @@ def test_an_unknown_agent_and_work_already_in_get_a_plain_answer(
         [SPAWN, take(agent="Tester", id="t0"), take(id="t1"), take(id="t2"), text("done")],
     )
     model = model_of(client)
-    assert result_of(model, "t0") == WAITS.format(why=NOTHING_WAITS.format(name="Tester"))
+    said = result_of(model, "t0")  # (and what does wait, by its handle: G25)
+    assert said.startswith(f"WAITS: {NOTHING_WAITS.format(name='Tester')}, so nothing"), said
+    assert "What waits now, each by the name take_in wants: Coder #" in said, said
     assert plain(result_of(model, "t1")) == taken()
     assert result_of(model, "t2") == ALREADY_IN.format(name="Coder")
 

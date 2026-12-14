@@ -35,10 +35,9 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
   does not hold, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
   the project, an edit of `AGENTS.md`. Leave it on when you leave work running
   ([Known limits](../reference/known-limits.md#work-while-youre-away)).
-- A card holds only the agent that asked. In an answer a report wakes nobody is there to say yes, so
-  a card of a command it runs (a push, a pull request, a line its level or the judge asks about) is
-  closed at once - not run - and the Orchestrator is told it waits for you; it goes on with the rest and
-  says so. Ask for that line again in your next message. File changes, web requests, its own questions and a check's test line still wait for you, and the answer with them.
+- A card holds only the agent that asked. In an answer a report wakes, a card of its own (a command,
+  a push, a pull request, a file change, a web request) waits for you as in an answer you started, and
+  the answer waits on it until you answer it; a report that comes meanwhile is read once it goes on.
 - A **push or a pull request** goes only where your own message asked for it by name, through the
   same measured check as when you are there; otherwise it waits on its card
   ([Permissions](../use/permissions.md)).

@@ -277,15 +277,35 @@ def test_go_on_then_take_in_nothing_waits_while_it_works_and_the_next_card_merge
         held.step(step(edit("four", "FOUR-agent", id="e3"))),
         text("done again"),
     ]
+    from app.agent.waiting import NONE_WAITS, NOTHING_NAMED, STILL_AT_WORK, WENT_ON
+    from app.db.models import Merge
+
+    made = []
+
+    async def stale(_on_delta):
+        # (G25, live: the card's old handle, from before the go-on that withdrew it)
+        with made[0].app.state.session_factory() as session:
+            (old,) = session.query(Merge).filter(Merge.status == "discarded").all()
+        return take(agent=f"Coder #{old.id[:6]}", id="t0")
+
     leave = step(call("message_agent", {"to": "Coder", "message": "three, four", "how": "leave"}))
-    lead = [leave, after(held, take(id="t")), text("it works on")]
+    lead = [leave, after(held, take(id="t")), stale, text("it works on")]
     client, _pid, cid, run_id = branched(make_client, project_dir, lead, coder=coder)
+    made.append(client)
     assert held._partial_seen.wait(scaled(60))
     until(
-        client, cid, lambda s: any(t["name"] == "take_in" and t["result"] for t in s["tool_calls"])
+        client,
+        cid,
+        lambda s: len([t for t in s["tool_calls"] if t["name"] == "take_in" and t["result"]]) == 2,
     )
+    # G25: why nothing waits - it works on - and what does wait (nothing yet), never "it waits".
+    busy = f"{STILL_AT_WORK.format(name='Coder')} {NONE_WAITS}"
     answer = result_of(model_of(client), "t")
-    assert answer == WAITS.format(why=NOTHING_WAITS.format(name="Coder"))
+    assert answer == NOTHING_NAMED.format(why=NOTHING_WAITS.format(name="Coder"), now=busy)
+    gone = result_of(model_of(client), "t0")
+    old = gone.removeprefix("WAITS: ").split("'s card")[0]
+    assert old.startswith("Coder #"), gone
+    assert gone == NOTHING_NAMED.format(why=WENT_ON.format(name=old), now=busy), gone
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert line(project_dir) == "two"

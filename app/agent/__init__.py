@@ -1462,11 +1462,12 @@ class AgentRunner(
         # ...and those of them KOLONİ opened, each with the call opening it (None: not yet
         # on record, or ended) and how that call ended (None: not yet).
         self._beside: dict[str, dict[str, tuple[str | None, str | None]]] = {}
-        # `app.teams.team_requests`: a turn -> its requests between teams being
-        # answered, (asking team, asked team); an agent -> those it asked and did not wait for,
-        # and the answers of those it was handed to read in a step more; a turn -> those whose
-        # asker ended first (the Lead's at its end).
+        # `app.teams.team_requests`: a turn -> its requests between teams being answered, (asking
+        # team, asked team); an agent -> those it asked and did not wait for, and the answers of
+        # those it was handed to read in a step more (a turn -> those whose asker ended first, the
+        # Lead's at its end); a lead -> the requests handed to it at work (`_to_lead_at_work`).
         self._asks_open: dict[str, list[tuple[str, str]]] = {}
+        self._asked_at_work: dict[str, list[tuple]] = {}
         self._answers_out: dict[str, list[asyncio.Future]] = {}
         # A CLI's spawn_agent over MCP -> what it is answered at once (`_run_from_cli`); a
         # turn -> its openers and the work of each such call, stopped with them (`_end_later`).
@@ -4137,7 +4138,7 @@ class AgentRunner(
                 call_id,
                 gated="ask",
                 cwd=run.cwd,
-                judged=(judged[0] or held, judged[1], judged[2]),
+                judged=(judged[0] or held, judged[1]),
             )
             if ended in NOT_RAN:  # (the judge's "refuse": not run - never a failure)
                 raise _GateRefused(said.partition("\n")[0].removeprefix("error: ") or ended)
@@ -4290,7 +4291,7 @@ class AgentRunner(
         env: Mapping[str, str] | None = None,
         over: Callable[[], bool] | None = None,
         keep_running: bool = False,
-        judged: tuple[str, dict | None, Callable[[str], Awaitable[str]] | None] = ("", None, None),
+        judged: tuple[str, dict | None] = ("", None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, without the level's card -
@@ -4314,8 +4315,7 @@ class AgentRunner(
         (it went on after the answer) - what it wrote of standing files is then taken back with
         no card, the finished turn untouched; and, given at all, what recorded changes wrote
         there since it started stands (`_written_since`): never theirs to take back. `judged`:
-        `_tests_judged`'s reason (a card at every level), record and what a woken answer's card
-        does in place of waiting (`_waits_you`). Its exit code (None but
+        `_tests_judged`'s reason (a card at every level) and record. Its exit code (None but
         where it ran to its end), what it wrote, what the run said of it, and how its record ended
         (None: no record - it never started). A ToolError, or Stop, reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
@@ -4360,7 +4360,6 @@ class AgentRunner(
                 where=(lambda: where(args)) if where else None,
                 env=env,
                 judgement=judged[1],
-                park=judged[2],
             )
             ran = True
         finally:
@@ -5383,7 +5382,6 @@ class AgentRunner(
                     once=once,
                     judgement=judged,
                     disposable=found,
-                    park=self._waits_you(ctx),
                     seen=made.root if made else None,  # (the copy the judge looked at, made)
                 )
             ran = True
@@ -6202,8 +6200,8 @@ class AgentRunner(
         one; where the Orchestrator works in a copy (`_works_in`: a recipe's, a side's, a branch's,
         a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
         (Opened together in one reply, none has changed anything yet: they work at once.)
-        shortcut: a check opened beside a helper that still works waits too, though it may only
-        write tests; let a Tester in if that is felt."""
+        A check opened meanwhile is told them, and where a finished one's work is read
+        (`spawn_mixin.CHECK_BESIDE`, G41): no refusal."""
         if ctx.depth or self._works_in(ctx) is not None:
             return []
         return [

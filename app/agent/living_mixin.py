@@ -13,7 +13,7 @@ answer (`_wake`).
 import asyncio
 import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -41,7 +41,7 @@ from app.agent.words import (
     YOU_STOPPED_UNSEEN,
 )
 from app.checked.ledger import changed_nothing
-from app.db.models import Agent, Command, Conversation, Merge, Message, Role, Run, now
+from app.db.models import Agent, Conversation, Merge, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.limits import at_limit
 from app.llm.providers import CLI_KINDS
@@ -49,7 +49,7 @@ from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import recipe_run, team_requests
 from app.teams.roles import LEAD
-from app.teams.team import quoted, would_run
+from app.teams.team import would_run
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import CAN, who_line
@@ -74,20 +74,15 @@ WOKEN = (
     "in where their message asked for it (take_in), send an agent on with new instructions "
     "(message_agent), open the next agent, run the checks. A push or a pull request the user's "
     "message asked for: ask for it in the normal way - it goes where KOLONİ finds their own words "
-    "asking for it, else it waits for them. Nothing that waits for the user holds you: KOLONİ "
-    "says so at once - go on with the rest. Decide yourself what can be taken back, and note each "
+    "asking for it, else it waits for them. A command that needs the user's yes waits on its card "
+    "until they answer it, as in any answer: say in your answer what waits for them. Decide "
+    "yourself what can be taken back, and note each "
     "such decision with note_decision; ask the user nothing you can decide, and do not do another "
     "way what was refused. Keeping a preference or raising the permission level is theirs alone. "
     "Say plainly what came back and what waits for the user."
 )
 # How many chains' starts are kept for their woken answers' pushes (`_chain_git`).
 KEPT_CHAINS = 64
-# What a woken answer is told of a card of its own step, at once - not waited on: nobody is there
-# to say yes now (`_waits_you`).
-WAITS_YOU = (
-    "Not run: {what} waits for the user - nobody is here to say yes to it now, and nothing was "
-    "sent or changed. Say in your answer what waits for them, and go on with what does not need it."
-)
 # An answer the user stopped while agents of it work on (`_stopped_says`).
 STOPPED_WORKS_ON = (
     "{who} still works - its report will start a new answer; Stop everything ends that."
@@ -141,10 +136,15 @@ DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "sto
 # One told to go on whose branch git will not open again (gone, checked out elsewhere) goes on on a
 # new branch of its own (`_branch_refused`): its opener is told with its report, and it is told.
 NOT_REOPENED_TOLD = (
-    "{name} could not go on on its branch {branch} ({why}): it went on on a new branch of its "
-    "own, {new}, from the project as it is now - its earlier work is not on it."
+    "{name} could not go on on its branch {branch} ({why}): it went on on {new}, from the "
+    "project as it is now - its earlier work is not on it."
 )
-NOT_REOPENED_SAID = "{branch} could not be opened again ({why}); you are on a new branch, {new}"
+NOT_REOPENED_SAID = "{branch} could not be opened again ({why}); you are on {new}"
+# {new} there: the new branch - or, where it bears the gone one's name (the same agent: its name
+# and id), that it was made anew (G31, live: "there is no branch X any more ... a new branch, X").
+NEW_BRANCH = "a new branch of its own, {new}"
+SAID_NEW = "a new branch, {new}"
+MADE_ANEW = "{new}, made anew"
 NOT_REOPENED_HERE = (
     "{branch} could not be opened again ({why}), and git holds no branch for you here ({no}): "
     "you work in the project itself, your changes are in it as you write them"
@@ -181,8 +181,6 @@ class LivingMixin:
         # A chain's head -> the secrets given in it, kept past its turns' end for a wake still
         # to come (`_keep_chain_secrets`).
         self._chain_secrets: dict[str, dict[str, str]] = {}
-        # (a turn, a command) -> what a woken answer was told of its card at once (`_waits_you`).
-        self._waits_said: dict[tuple[str, str], str] = {}
         # A chain's head -> the repository as its message's turn began (`_git_at`'s), kept for
         # the pushes its woken answers rest on its words (`JudgeMixin._push_turn`).
         # shortcut: the newest `KEPT_CHAINS` heads; an older chain's woken push waits for the user.
@@ -243,10 +241,18 @@ class LivingMixin:
             except (git.Refused, copies.TooBig) as exc:
                 no = str(exc).partition(": ")[0] or NO_PLACE_WHY["too_big"]
             else:
-                said = {"branch": left["branch"], "why": gone, "new": made.branch}
-                self._new_branch[owner] = NOT_REOPENED_TOLD.format(name=known.name, **said)
+                anew = made.branch == left["branch"]
+                said = {"branch": left["branch"], "why": gone}
+                told = (MADE_ANEW if anew else NEW_BRANCH).format(new=made.branch)
+                self._new_branch[owner] = NOT_REOPENED_TOLD.format(
+                    name=known.name, new=told, **said
+                )
+                own = (MADE_ANEW if anew else SAID_NEW).format(new=made.branch)
                 self._nudges.setdefault(owner, []).append(
-                    (left["at"], NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(**said)))
+                    (
+                        left["at"],
+                        NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(new=own, **said)),
+                    )
                 )
                 left.clear()
                 return made
@@ -592,37 +598,6 @@ class LivingMixin:
                 earlier.index_run(session, run_id)
                 session.commit()
         return False
-
-    def _waits_you(self: "AgentRunner", ctx: Ctx) -> Callable[[str], Awaitable[str]] | None:
-        """In a woken answer's own step (the Orchestrator's, nobody typed for it), what a card of a
-        command - a push, a pull request, a line its level asks about, a tool of the user's own MCP
-        servers on a native Claude Code (`_approve`; the CLI's built-in tools are not held) - does
-        in place of being waited on: closed on record at once, not run ("refused", its words in its
-        output), and the model told it waits for the user (`WAITS_YOU`) - so it goes on, and the
-        next report still wakes an answer. None anywhere else: the card is the user's, waited on.
-        shortcut: not run later by a Run of the user's - its row in Decided for you is a record
-        (`decisions._waited_rows`); they ask for it in their next message. Still waited on in a
-        woken answer: file changes, web requests and the Orchestrator's own questions (step 8), and
-        a card on the user's own test line (`run_checks` runs it with no `park`; it would take that
-        hook on its `commands.run`). Each push that waits is still put to the judge model (two
-        requests), bounded by the token limit alone."""
-        if ctx.depth:
-            return None
-        with self._factory() as session:
-            run = session.get(Run, ctx.run_id)
-            if run is None or not run.woken or run.by_user:
-                return None
-
-        async def waits(command_id: str) -> str:
-            with self._factory() as session:
-                line = session.get_one(Command, command_id).command
-            said = WAITS_YOU.format(what=quoted(line))
-            # (on record: not run, KOLONİ's own words its output - a row of Decided for you)
-            self.commands._set(ctx.cid, command_id, status="refused", output=said, ended_at=now())
-            self._waits_said[(ctx.run_id, command_id)] = said
-            return said
-
-        return waits
 
     def _stopped_says(self: "AgentRunner", run_id: str) -> None:
         """An answer the user stopped while agents of it work on: the chat says that its Stop
@@ -1046,7 +1021,6 @@ class LivingMixin:
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
         self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
-        self._waits_said = {key: said for key, said in self._waits_said.items() if key[0] != run_id}
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:

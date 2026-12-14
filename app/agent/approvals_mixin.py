@@ -16,7 +16,6 @@ from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.chain import branch_held
 from app.agent.ctx import UNSEEN_SUB, Ctx, _NobodyToAsk, _Transcript, _Watch
-from app.agent.living_mixin import WAITS_YOU
 from app.agent.merge import _planned_edit
 from app.agent.words import (
     ANSWER_PREFIX,
@@ -267,8 +266,7 @@ class ApprovalsMixin:
         A command goes to `_approve_command`, a write to `_approve_write`, any other tool first to
         `_approve_read`, which refuses some and asks the user about a path outside the project or a
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
-        allowed where the role runs commands. A tool of the user's own MCP servers in a woken
-        answer is not run (`_waits_you`). What is left, where the CLI gives no reason of its
+        allowed where the role runs commands. What is left, where the CLI gives no reason of its
         own, is allowed with no further question if it is a read of the CLI's own or the level is
         Full auto (not for an Orchestrator that hands code on); else the user is asked in words
         (`_ask_leave`)."""
@@ -454,16 +452,9 @@ class ApprovalsMixin:
         ) is not None:
             return refused
         shown = json.dumps(given, ensure_ascii=False)
-        # In an answer nobody typed for (`_waits_you`: a woken one) a tool of the user's own MCP
-        # servers (Use my own Claude Code setup), which may act off this machine, is not run, at
-        # any level: the model is told it waits for the user, as a command is. Claude Code names
-        # each `mcp__<server>__<tool>` - a server cannot give a bare built-in's name -; "mcp__"
-        # anywhere in a name is read as one. The CLI's own tools go on as in any answer.
-        if "mcp__" in tool.casefold() and self._waits_you(ctx) is not None:
-            said = WAITS_YOU.format(what=quoted(f"{tool} {shown}"))
-            name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]
-            self._note(ctx, transcript, name, given, "denied", said, parent=under)
-            return deny(said)
+        # (A woken answer's - one an agent's report started -, a tool of the user's own MCP servers
+        # too: asked exactly as in the answer the user typed, its card waited on; the owner, 14 Dec
+        # 2026.)
         # Full auto is the conversation's level. Why it asks (native agy: a tool KOLONİ does not
         # know) makes it a card at every level - a read too (Copilot's, to go outside its
         # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
@@ -692,10 +683,9 @@ class ApprovalsMixin:
             judgement=judged,
             disposable=found,
             why=why or "",
-            park=self._waits_you(ctx),
         )
         if not allowed:
-            said = self._waits_said.pop((ctx.run_id, command_id), "") or (
+            said = (
                 refused_by_rule(judged)
                 if judged and judged["verdict"] == "refuse"
                 else rejected(command)

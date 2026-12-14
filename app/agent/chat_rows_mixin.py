@@ -100,9 +100,10 @@ class ChatRowsMixin:
     # --- a chat team's recipe -------------------------------------------------------------
     def _row_end_told(self: "AgentRunner", lead: Ctx) -> str:
         """What the Orchestrator hears beside the report of a team lead whose row is at its end:
-        what it left (`ROW_LEFT`: findings, nothing checked - else only the lead would say it), and
-        `ASK_FIRST_END` where that end is drawn "Ask me, then in" (`then` "in"), the lead's branch
-        waits on its card and the chat is below Full auto. "" for any other."""
+        what it left (`ROW_LEFT`: findings, nothing checked, or - a row that stopped before its
+        end - why; else only the lead would say it), and `ASK_FIRST_END` where that end is drawn
+        "Ask me, then in" (`then` "in"), the lead's branch waits on its card and the chat is below
+        Full auto. "" for any other."""
         from app.agent.take_in_mixin import _waiting
 
         with self._factory() as session:
@@ -111,15 +112,15 @@ class ChatRowsMixin:
                 if (
                     state is None
                     or lead.agent_id not in state["agents"]
-                    or state["status"] != recipe_run.DONE
+                    or state["status"] not in (recipe_run.DONE, recipe_run.STOPPED)
                 ):
                     continue
-                said = (
-                    "\n\n" + ROW_LEFT.format(why=quoted(state["why"])) if state.get("why") else ""
-                )
+                why = state.get("why")
+                said = "\n\n" + ROW_LEFT.format(why=quoted(recipe_run.told(why))) if why else ""
                 ends = {end.id: end.then for end in recipe_run.graph_of(state).ends}
                 if (
-                    ends.get(state["at"]) == "in"
+                    state["status"] == recipe_run.DONE
+                    and ends.get(state["at"]) == "in"
                     and not self._full_auto(lead)
                     and any(
                         merge.agent_id == lead.agent_id and (merge.branch or {}).get("name")

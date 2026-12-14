@@ -207,7 +207,7 @@ def test_go_away_is_gone(make_client, project_dir):
 
 def test_a_parked_command_holds_no_older_turn_on_the_first_page(make_client, project_dir):
     # (nothing answers a "parked" command - Approve is 409, recovery skips it: an older night's, or
-    # one a crash left as `_waits_you` closed a woken answer's card - so its turn is no turn that
+    # one a crash left as a woken answer's card was closed, before 0.1.14 - so its turn is no turn that
     # still waits; a "proposed" one's is)
     client, _model = make_client([])
     client.headers.update(OWN)
