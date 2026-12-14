@@ -301,6 +301,20 @@ def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
     assert "quoting words it gave as yours" in row["what"]
 
 
+def test_an_approved_plans_message_quoted_is_said_as_the_plan_not_your_words(
+    make_client, wait_run, project_dir
+):
+    # (F636: Decided for you quoted "Go ahead: carry out the approved plan below." as yours)
+    said = "Go ahead: carry out the approved plan below. The approved plan: 1. two"
+    client, _cid, snap = run(
+        make_client, project_dir, wait_run, [SPAWN, take(said=said), text("in")]
+    )
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (row,) = [one for one in rows if one["kind"] == "take_in"]
+    assert row["what"].endswith("- on the plan you approved") and row["quote"] is None, row
+
+
 def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model(
     make_client, wait_run, project_dir
 ):
@@ -819,3 +833,14 @@ def test_a_parts_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in
     assert (
         row["undo_reason"] == "not committed: each change's own Revert under Changes takes it back"
     )
+
+
+def test_an_approved_plans_own_message_is_never_kept_as_the_users_words():
+    """F636: take_in quoted the work turn's message - "Go ahead: carry out the approved plan
+    below." is KOLONİ's, not the user's - and Decided for you showed it as theirs."""
+    from app.agent.waiting import said_kept
+    from app.api.runs import APPROVED
+
+    assert said_kept(f"{APPROVED}1. Split lib/split.js") == "the plan you approved"
+    assert said_kept("Go ahead: carry out the approved plan below.") == "the plan you approved"
+    assert said_kept("ship it when green") == "ship it when green"

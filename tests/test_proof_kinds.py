@@ -61,6 +61,18 @@ def test_sections_asked_are_a_note_not_a_failure(tmp_path):
     assert not [one for one in rows if one[0] == "failed"]
 
 
+def test_an_approved_plans_tasks_are_no_sections(tmp_path):
+    # (F636: "Sections you listed and no heading names: 1. **Implementation sub-agent - ...**" -
+    # the work turn's message is KOLONİ's, the plan's numbered tasks after it)
+    from app.api.runs import APPROVED
+
+    rel = put(tmp_path, "README.md", "# Split\n\n## Usage\n")
+    asked = f"{APPROVED}1. **Implementation sub-agent - `lib/split.js`**\n2. Tests\n"
+    rows = said(check_docs(tmp_path, [rel], asked))
+    assert not [one for one in rows if one[1].startswith("Sections you listed")], rows
+    assert ("note", "Spelling: not checked") in rows
+
+
 def test_a_path_outside_the_root_is_never_read(tmp_path):
     root = tmp_path / "proj"
     root.mkdir()

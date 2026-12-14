@@ -520,6 +520,20 @@ SCRIPT_CHANGED = (
     "{part}: the sub-agent changed package.json's test scripts or .npmrc - its tests are not run "
     "before it is added"
 )
+# ...of the project's own root part, whose name "." read as noise (F636).
+ROOT_PART = {
+    NOT_NARROWED: "the project's test command ({command}) cannot run just these files ({why}) - "
+    "not run",
+    SCRIPT_CHANGED: "the sub-agent changed the project's package.json test scripts or .npmrc - "
+    "its tests are not run before it is added",
+}
+
+
+def _of_part(said: str, part: str, **values: str) -> str:
+    """One of the sentences above, of `part`: the root's in its own words (`ROOT_PART`)."""
+    return ROOT_PART[said].format(**values) if part == "." else said.format(part=part, **values)
+
+
 NPM_TESTS = (["npm", "test"], ["npm", "t"], ["npm", "run", "test"])
 
 
@@ -562,10 +576,10 @@ def own_tests(
     for run, mine in by_run.items():
         top = "" if run.cwd == "." else f"{run.cwd.rstrip('/')}/"
         if run.command.split() in NPM_TESTS and _scripts_moved(root, project, f"{top}package.json"):
-            said.append(SCRIPT_CHANGED.format(part=run.cwd))
+            said.append(_of_part(SCRIPT_CHANGED, run.cwd))
         elif (one := related(run, mine, root, anywhere=True)) is None:
             why = _why_not(run, mine, root)
-            said.append(NOT_NARROWED.format(part=run.cwd, command=run.command, why=why))
+            said.append(_of_part(NOT_NARROWED, run.cwd, command=run.command, why=why))
         else:
             owns.append(Own(run, one))
     return owns, said

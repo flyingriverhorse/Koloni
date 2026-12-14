@@ -26,12 +26,14 @@ from app.agent.take_in_texts import (
     WAITS_FACTS,
 )
 from app.agent.words import CHECK_CUT_SHORT, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.checked.proof_kinds import PLAN_GO
 from app.checked.proof_related import NO_OWN_TESTS
 from app.judge import masking
 from app.workspace import copies
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
+PLAN_YOURS = "the plan you approved"  # (`said_kept`)
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
@@ -204,10 +206,14 @@ def held_why(files: list[dict]) -> str | None:
 
 
 def said_kept(said: str | None) -> str | None:
-    """The user's words take_in relied on, as kept: masked, on one line, cut - model text."""
+    """The user's words take_in relied on, as kept: masked, on one line, cut - model text. An
+    approved plan's work turn's own message (`PLAN_GO`) is KOLONİ's, not theirs: "the plan you
+    approved" (F636)."""
     if not said or not said.strip():
         return None
     line = masking.masked(" ".join(said.split()))
+    if line.startswith(PLAN_GO):
+        return PLAN_YOURS
     return line if len(line) <= SAID_MOST else line[: SAID_MOST - 1] + "…"
 
 

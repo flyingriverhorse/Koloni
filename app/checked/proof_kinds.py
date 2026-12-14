@@ -327,9 +327,17 @@ def _markdown(ws: Workspace, data: bytes, rel: str) -> list[Row]:
     return [*head, *failed, *notes]
 
 
+# What the work turn of an approved plan opens with, the plan after it (`api.runs.APPROVED`):
+# KOLONİ's words, never the user's.
+PLAN_GO = "Go ahead: carry out the approved plan below."
+
+
 def _sections(asked: str, texts: list[str]) -> list[Row]:
     """The short list items of the user's message no changed document's heading names - a note,
-    never a fix round: a list item may be an instruction."""
+    never a fix round: a list item may be an instruction. None in an approved plan's work turn
+    (`PLAN_GO`): its message is KOLONİ's, the plan's tasks no sections (F636)."""
+    if asked.startswith(PLAN_GO):
+        return []
     headings = [
         set(_WORD.findall(title.casefold())) for text in texts for _level, title in _headings(text)
     ]

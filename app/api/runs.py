@@ -17,6 +17,7 @@ from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands, proof_before
+from app.checked.proof_kinds import PLAN_GO
 from app.db.models import Agent, Conversation, Message, Run, now, project_of
 from app.shapes.schemas import (
     BoardPostIn,
@@ -231,7 +232,7 @@ async def write_note(
 
 
 # What the work turn of an approved plan is told; the plan follows it, word for word.
-APPROVED = "Go ahead: carry out the approved plan below.\n\nThe approved plan:\n"
+APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 
 
 def later_turn(session: Session, run: Run) -> bool:

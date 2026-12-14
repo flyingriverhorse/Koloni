@@ -974,6 +974,8 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     tests = TESTS_SAID.get(said_of := waiting.tests_of(merge.check), f"tests {said_of}")
     words = taken.get("said")
     how = "quoting words it gave as yours" if words else "on its own judgement"
+    if words == waiting.PLAN_YOURS:  # (no words of yours: KOLONİ's own message, F636)
+        how, words = "on the plan you approved", None
     n = f"{files} file{'' if files == 1 else 's'}"
     red = waiting.red_said(taken) if taken.get("tests") else None
     return Decision(
