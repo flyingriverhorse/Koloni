@@ -103,7 +103,7 @@ Click a role to open its panel. It has four tabs:
   Whatever the choice, an agent KOLONİ starts runs on a model you allowed for agents; where a
   provider has no list, on its Default. Where it has a list, that is a row with **Agents may use**
   on, the provider's **Default model** too only where it is such a row. Also when the Orchestrator
-  goes on with an agent in a later turn: it runs on the model it ran on before if that model is
+  goes on with an agent in a later answer: it runs on the model it ran on before if that model is
   still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
   **Try first** passes over a model off the list. With no model named, it takes the list's model of
   its tier, else the allowed Default, else the list's first allowed model. Where nothing allowed is
@@ -144,8 +144,8 @@ Click a role to open its panel. It has four tabs:
   **How much it reads** (the context window) says the window found for its model, and where from. Past the
   % set in **Settings › How agents work** ("Summarise a long context at (%)", under More) KOLONİ summarizes the older part, unless its CLI
   keeps its own session: Claude Code compacts its own; Copilot's and Codex's start anew past that % of
-  their bound ([Going on from the last turn](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
-  nothing is summarized early - but a CLI lead that starts each turn anew, which is summarized after its turn
+  their bound ([Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
+  nothing is summarized early - but a CLI lead that starts each answer anew, which is summarized after its answer
   against the catalogue's window for its model where there is one, which only a very long chat reaches
   ([Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn)). **Set by hand** takes a window of your own.
 
@@ -155,7 +155,7 @@ Click a role to open its panel. It has four tabs:
   **Run inside the CLI**: only when the agent that opens it runs in Claude Code or GitHub Copilot CLI run
   **Native** ([experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol
   (1.0.114 on), where its provider is in the team guide. Cheaper, and counts toward
-  no turn or role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
+  no limit of the answer's or the role's; it is not its own agent on the canvas, and stops with the agent that opened it.
   Not for the Orchestrator or a team's lead. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside
   it. It has its role's own tools only, each asked about as its agent's are (a card where your level
@@ -164,7 +164,7 @@ Click a role to open its panel. It has four tabs:
   opens one only while it waits for it - one it asks to open in the background, by another name, or
   with a model, level or anything else of its own choosing, is refused. Where Settings › How agents
   work › **Opening a sub-agent** is **Always ask**, Copilot is given none of these roles: each opens as an
-  agent of KOLONİ's, on its card (set while a turn is at work, below Full auto its role is a card first).
+  agent of KOLONİ's, on its card (set while an answer is at work, below Full auto its role is a card first).
 - **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web** (search, requests, read
   pages), or
   **Pick tools one by one**.
