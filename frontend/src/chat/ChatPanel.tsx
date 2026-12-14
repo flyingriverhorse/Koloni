@@ -53,7 +53,6 @@ function checksOf(conv: ConvState | null, project: Project | null, settings: App
     chat: conv.conversation.after_change,
     project: settings.after_change,
     command: testsRun(project, false),
-    rounds: settings.fix_rounds,
     onChange: value => void useApp.getState().setAfterChange(value),
   }
 }

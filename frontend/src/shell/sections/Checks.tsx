@@ -19,8 +19,8 @@ const COMMIT_REST =
   'Always your click: never made by itself. It commits only the files taken in from the sub-agent, edited ones too, with your repository’s own name and hooks. Nothing is pushed.'
 
 /**
- * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what KOLONİ checks after
- * a turn that changed code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full
+ * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what run_checks checks
+ * when the Orchestrator calls it, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full
  * auto), and whether the work is offered as a git commit; under More, the checks by kind of work and how many of
  * KOLONİ's test runs go at once (The app's Agents before 0.1.11). `project`: the open chat's, whose test commands the
  * words name. (The test command KOLONİ found, the measure command and how a team's finished branch reaches yours are
@@ -43,14 +43,14 @@ export function useChecks(settings: AppSettings, rows: AppRows, project: Project
     true,
     <>
       <Said title="When the work is done">{doneSaid(now)}</Said>
-      <h3>After a turn that changed code</h3>
+      <h3>When the Orchestrator checks the work</h3>
       {after.view}
       <h3>When a sub-agent’s work is added</h3>
       {/* (0.1.7: no field - the test files the sub-agent wrote run, each part's runner narrowed to them) */}
       <p className="choice-note" id="own-tests-note">
         Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those, with
         each part’s test command from the project map narrowed to them; none written: no test before adding, and the
-        card says so. KOLONİ’s check at the turn’s end still runs every test. Those tests are the sub-agent’s own code,
+        card says so. Every test runs when the Orchestrator calls run_checks. Those tests are the sub-agent’s own code,
         run as every test line is: your command (set on the map) and your CI’s approved lines at every level; one the
         Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only
         where it is ordinary work - where one is held, the card says why.

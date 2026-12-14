@@ -61,7 +61,7 @@ const toolCalls = calls => [
 // 0.1.14: an agent's finished work waits ("WAITS: Coder's work is not in the project"); where a flow wants
 // it in the project, the Orchestrator takes it in - one take_in a step, the first of this turn still waiting
 // (said under a report: a spawn's answer, or the note of an agent opened in the background). Null: none waits.
-const NOT_THE_USERS = /^(Message from |Not the end yet|KOLONİ)/
+const NOT_THE_USERS = /^(Message from |KOLONİ)/
 const takeInWaiting = everything => {
   const messages = everything.slice(
     everything.findLastIndex(m => m.role === 'user' && !NOT_THE_USERS.test(String(m.content))),
@@ -250,95 +250,6 @@ sequenceDiagram
 \`\`\`
 `
 
-/**
- * tuval-kontrol-dongusu, the guide's pictures - the approved sketch's turn: the Orchestrator opens three Coders at once; KOLONİ's
- * Reviewer lets the change stand twice and holds it the third time, its Security reviewer (auth_check.py touches security) holds
- * it every time; after each "Not the end yet" the Orchestrator opens a Coder to fix the findings - two Fix rounds, and the turn
- * ends on hold. KOLONİ's ask for a test is answered with why none fits. (Each look counted, a role's own, from the turn's start.)
- */
-const LOOPED = { looks: new Map(), fixes: 0 }
-const LOOPED_WORK = {
-  'the runner': ['runner.py', 'runner_cli.py', 'runner_log.py', 'runner_conf.py', 'runner_util.py'],
-  'the auth check': ['auth_check.py', 'auth_rules.py', 'auth_util.py'],
-  netcheck: ['netcheck.py', 'netcheck_cli.py', 'netcheck_util.py'],
-}
-const LOOPED_FIXES = [
-  ['runner.py', 'netcheck.py', 'auth_check.py'],
-  ['runner.py', 'netcheck.py', 'auth_check.py', 'auth_rules.py'],
-]
-const LOOPED_FOUND = {
-  Reviewer: [[], [], ['netcheck.py:9 retries forever on a refused connection']],
-  'Security reviewer': [
-    [
-      'runner.py:17 uses Popen with shell=True',
-      'auth_check.py:4 compares the token with ==',
-      'netcheck.py:3 trusts any certificate',
-    ],
-    [
-      'runner.py:21 passes the user’s path to the shell',
-      'auth_check.py:8 logs the token',
-      'netcheck.py:5 follows any redirect',
-    ],
-    ['netcheck.fetch allows any URL (SSRF)', 'auth_rules.py:2 lets an empty role in'],
-  ],
-}
-
-function loopedLook(messages) {
-  const role =
-    /Look it over as the (Security reviewer|Reviewer)/.exec(messages.map(m => String(m.content)).join('\n'))?.[1] ??
-    'Reviewer'
-  const n = LOOPED.looks.get(role) ?? 0
-  LOOPED.looks.set(role, n + 1)
-  const found = LOOPED_FOUND[role][Math.min(n, 2)]
-  if (!found.length) return say('Read it.\nVerdict: MERGE\n\nFindings: none')
-  const lines = found.map(
-    what => `- ${what} | kind: ${role === 'Reviewer' ? 'code' : 'security'} | role: Orchestrator | blocking`,
-  )
-  return say(`Read it.\nVerdict: HOLD\n\n## Findings\n${lines.join('\n')}`)
-}
-
-function loopedStep(messages, last) {
-  if (
-    messages.some(
-      m => m.role === 'user' && String(m.content).startsWith('KOLONİ opened you at the end of a turn to look over'),
-    )
-  )
-    return loopedLook(messages)
-  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content))) {
-    const task = String(messages[1]?.content)
-    const fix = /Fix the findings \((\d)\), k-dongu/.exec(task)
-    const files = fix
-      ? LOOPED_FIXES[Number(fix[1]) - 1]
-      : (LOOPED_WORK[/Write (.+), k-dongu/.exec(task)?.[1]] ?? ['dongu.py'])
-    if (last.role !== 'user') return say(`Wrote ${files.length} files.`)
-    return toolCalls(
-      files.map((path, n) => [`cdg${messages.length}${n}`, 'write_file', { path, content: `x = ${Date.now()}\n` }]),
-    )
-  }
-  if (last.role === 'user') {
-    const said = String(last.content)
-    if (/looped change, k-dongu/.test(said)) {
-      Object.assign(LOOPED, { looks: new Map(), fixes: 0 })
-      return toolCalls(
-        Object.keys(LOOPED_WORK).map((what, n) => [
-          `cdg0${n}`,
-          'spawn_agent',
-          { role: 'Coder', task: `Write ${what}, k-dongu` },
-        ]),
-      )
-    }
-    if (/Not the end yet: the .* looked over/.test(said)) {
-      LOOPED.fixes += 1
-      return toolCall(`cdgx${messages.length}`, 'spawn_agent', {
-        role: 'Coder',
-        task: `Fix the findings (${LOOPED.fixes}), k-dongu`,
-      })
-    }
-    if (/changed and no test did/.test(said)) return say('No test fits it: each file holds one constant.')
-  }
-  return say(LOOPED.fixes ? 'Fixed the findings.' : 'Wrote the three modules.')
-}
-
 // 0.1.11 (92): talking to the Orchestrator while its agents work - it opens the Coder in the background and says so;
 // your word sent now it answers while the Coder works (whose step this server holds: `HELD_92`); told you stopped the
 // Coder, it says it will not open it again.
@@ -516,13 +427,6 @@ function nextStep(all, tools = [], model = '') {
   // carries the titles of its conversations, which the branches below would take for what is asked.
   if (String(messages[0].content).startsWith("You are given a software project's day"))
     return say('A day of one change. Nothing failed.')
-  // tuval-kontrol-dongusu (the guide's pictures): a change KOLONİ's Reviewer holds every time (`loopedStep`).
-  // (Not a question asked of the side - a summary: those are answered below as for any turn.)
-  if (
-    !String(messages[0].content).startsWith('You are asked one thing') &&
-    messages.some(m => m.role === 'user' && /\bk-dongu\b/.test(String(m.content)))
-  )
-    return loopedStep(messages, last)
   // k-use-it (0.1.11; 0.1.14 S2): the Lead writes useit.py, then runs the project's main check itself - KOLONİ runs
   // nothing at a chat answer's end. In its first message it names `python check.py` by run_checks (KOLONİ knows none)
   // - whose card asks "Use it?"; in the next it calls run_checks with no name.
@@ -549,13 +453,6 @@ function nextStep(all, tools = [], model = '') {
     /\bk-dosya-ac\b/.test(String(last.content))
   )
     return say('Created [sales-k.pptx](reports/sales-k.pptx): seven slides.')
-  // S3: KOLONİ's Reviewer at a turn's end (a change that touches security, say): it lets it stand.
-  if (
-    messages.some(
-      m => m.role === 'user' && String(m.content).startsWith('KOLONİ opened you at the end of a turn to look over'),
-    )
-  )
-    return say('Read it.\nVerdict: MERGE\n\nFindings: none')
   if (
     String(messages[0].content).includes('Coder sub-agent') &&
     /Fix the cart handler, 85b/.test(String(messages[1]?.content))
@@ -1109,19 +1006,9 @@ function nextStep(all, tools = [], model = '') {
     // ...and a change alone, the green run a drop in tests is measured against.
     if (/write the counted file, k-sayi/i.test(last.content))
       return toolCall('csayi', 'write_file', { path: 'sayi.py', content: 'x = 1\n' })
-    // Kanıtlı bitiş: a code change, whose turn KOLONİ checks at its end.
+    // Kanıtlı bitiş: a code change, then the Orchestrator's own run_checks.
     if (/write the checked file, k-kanit/i.test(last.content))
       return toolCall('ckanit', 'write_file', { path: 'kanit.py', content: 'x = 1\n' })
-    // The guide's pictures (0.1.6): a change of four files - big enough for KOLONİ's Reviewer to look it over at the turn's end.
-    if (/write the reviewed change, k-rehber/i.test(last.content)) {
-      return toolCalls(
-        ['a', 'b', 'c', 'd'].map(name => [
-          `crb${name}`,
-          'write_file',
-          { path: `rehber_${name}.py`, content: `${name} = 1\n` },
-        ]),
-      )
-    }
     // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
     // Auto-edit files, where any other file is written at once.
     if (/make a view page in \.github/i.test(last.content))
@@ -1391,8 +1278,6 @@ function nextStep(all, tools = [], model = '') {
     return say('Wrote sayi.py.')
   if (/write three files, k-dosya-grubu/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote three files.')
-  if (/write the reviewed change, k-rehber/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
-    return say('Wrote the change.')
   if (
     /from now on, (tests live under|answers stay short|answers stay plain)/i.test(
       String(messages.findLast(m => m.role === 'user')?.content),

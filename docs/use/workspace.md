@@ -204,8 +204,8 @@ finished, nothing clashes and the tests it wrote passed. See
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
   level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it. Where one is held, the card says why ("not run:
   declined on its card - …"); there is no button to run it (since 0.1.11). One that wrote no test has none
-  to run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
-  test." See [Checked](checked.md#when-the-tests-fail).
+  to run: "No tests of its own to run before it is added - every test runs when the Orchestrator calls
+  run_checks." See [Checked](checked.md#when-the-tests-fail).
 - **Part of it taken**: a card can take some of its files and keep the rest - a file that changed since you
   looked is shown again, not taken, and the API's Take in may name the files it takes (`files`). Those taken
   say they are in the project; the rest wait on the same card for **Take in** or **Discard**, the agent's

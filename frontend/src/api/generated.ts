@@ -4782,9 +4782,9 @@ export interface paths {
         /**
          * Approve Ci
          * @description "Run these": the CI lines this turn's row showed are approved - exactly
-         *     those, the user's own approval from the app's page; the end check runs them from the next
-         *     change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
-         *     on this turn's row, be the project's offer still, and its workflow files be as they are now -
+         *     those, the user's own approval from the app's page; run_checks runs them from then on. The
+         *     offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
+         *     row, be the project's offer still, and its workflow files be as they are now -
          *     else 409, offered again after the next change (another turn may have offered other lines).
          */
         post: operations["approve_ci_api_runs__run_id__ci_approve_post"];
@@ -4813,28 +4813,6 @@ export interface paths {
          *     anyway), a row the count has moved past, a command kept under more than one folder.
          */
         post: operations["keep_count_api_runs__run_id__green_keep_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/held/fix": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fix Held
-         * @description Fix it on a "Not taken in" row: the user's answer to its question starts
-         *     a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
-         *     decided since - Take in anyway, then Fix it).
-         */
-        post: operations["fix_held_api_runs__run_id__held_fix_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5740,8 +5718,6 @@ export interface components {
             disposable_deletes: boolean;
             /** Evolve Rounds */
             evolve_rounds: number;
-            /** Fix Rounds */
-            fix_rounds: number | null;
             /** Full Auto Judge */
             full_auto_judge: boolean;
             /** Git Commit */
@@ -5777,16 +5753,6 @@ export interface components {
             new_chat_provider_id: string | null;
             /** Notify Desktop */
             notify_desktop: boolean;
-            /**
-             * Review Files
-             * @default 3
-             */
-            review_files: number;
-            /**
-             * Review Lines
-             * @default 80
-             */
-            review_lines: number;
             /** Search Agy */
             search_agy: boolean;
             /**
@@ -5818,7 +5784,7 @@ export interface components {
         /**
          * AppSettingsPatch
          * @description Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-         *     budget, the search address; fix rounds: until it passes) and is refused
+         *     budget, the search address) and is refused
          *     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
          *     not have is refused (422).
          */
@@ -5841,8 +5807,6 @@ export interface components {
             disposable_deletes?: boolean | null;
             /** Evolve Rounds */
             evolve_rounds?: number | null;
-            /** Fix Rounds */
-            fix_rounds?: number | "until" | null;
             /** Full Auto Judge */
             full_auto_judge?: boolean | null;
             /** Git Commit */
@@ -8370,18 +8334,6 @@ export interface components {
             shell_note: string | null;
             /** Tools Supported */
             tools_supported: boolean | null;
-        };
-        /**
-         * HeldFixIn
-         * @description The user's answer (`reply`) to a "Not taken in" row's question, for its kept copy.
-         */
-        HeldFixIn: {
-            /** Merge Id */
-            merge_id: string;
-            /** Reply */
-            reply: string;
-            /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /**
          * HistoryCount
@@ -20789,41 +20741,6 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    fix_held_api_runs__run_id__held_fix_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HeldFixIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
                 headers: {
                     [name: string]: unknown;
                 };

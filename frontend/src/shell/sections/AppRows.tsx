@@ -106,7 +106,7 @@ const WHOLES = {
     id: 'test-runs',
     label: 'KOLONİ’s test runs at once',
     short: 'Test runs at once',
-    why: 'For every project: how many of the test runs KOLONİ makes at a turn’s end go at the same time; the rest wait their turn. More finishes sooner and loads the machine more. Agents’ own commands are not counted.',
+    why: 'For every project: how many of the test runs KOLONİ makes for run_checks go at the same time; the rest wait. More finishes sooner and loads the machine more. Agents’ own commands are not counted.',
     doc: GUIDE.settingsTestRuns,
   },
   testWorkers: {

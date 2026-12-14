@@ -265,7 +265,7 @@ test('with no test of its own the card says none runs before it is added', () =>
   render(<MergeCard merge={merge()} name="Coder" onDecide={vi.fn()} />)
   expect(
     screen.getByText(
-      'No tests of its own to run before it is added - KOLONİ’s check at the turn’s end runs every test.',
+      'No tests of its own to run before it is added - every test runs when the Orchestrator calls run_checks.',
     ),
   ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
@@ -283,7 +283,9 @@ test('tests it wrote that no part can run alone: why, and no button that would r
     />,
   )
   const block = screen.getByRole('group', { name: 'Test' })
-  expect(within(block).getByText(`${said} - KOLONİ’s check at the turn’s end runs every test.`)).toBeInTheDocument()
+  expect(
+    within(block).getByText(`${said} - every test runs when the Orchestrator calls run_checks.`),
+  ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
 })
 
