@@ -138,8 +138,8 @@ def _digest(runner: "AgentRunner", agent: str) -> str:
 
 def fresh(runner: "AgentRunner", verdict: dict | None) -> dict | None:
     """The verdict, where the work it put first is still what it read: the same change, read the
-    same way (`_digest`), gives the same digest; else one not counted (`CHANGED`). Read at the
-    pick, before it goes on.
+    same way (`_digest`), gives the same digest; else one not counted (`CHANGED`), naming the
+    candidate whose work changed (`changed`: out of the pick). Read at the pick, before it goes on.
     shortcut: read on the event loop at each pick built (as `_recipe_moved` walks the lead's
     worktree): the first's copy, each changed file digested whole, no size cap; hand it to a
     thread once large changes are felt."""
@@ -148,7 +148,8 @@ def fresh(runner: "AgentRunner", verdict: dict | None) -> dict | None:
     first = verdict["first"]
     if _digest(runner, first) == verdict.get("seen", {}).get(first):
         return verdict
-    return _record(verdict["who"], NOT_COUNTED.format(why=CHANGED), verdict.get("model", ""))
+    let_go = _record(verdict["who"], NOT_COUNTED.format(why=CHANGED), verdict.get("model", ""))
+    return let_go | {"changed": first}
 
 
 def note(runner: "AgentRunner", run_id: str, decided: tuple[str, str, str], row: str) -> None:

@@ -456,22 +456,33 @@ def test_an_added_line_that_reads_as_orders_is_a_flag_the_judge_is_shown(
     assert "KOLONİ noted instructions in what the Judge read." in told(snap), told(snap)
 
 
-def test_a_copy_rewritten_after_the_judge_read_it_is_not_counted(make, wait_run, project_dir):
+@pytest.mark.parametrize(
+    ("rewriter", "word", "other", "kept"),
+    [("Coder 2", "xs[0:1]", "Coder", GOOD), ("Coder", "xs[:1]", "Coder 2", OTHER)],
+)
+def test_a_copy_rewritten_after_the_judge_read_it_is_out_of_the_pick(
+    make, wait_run, project_dir, rewriter, word, other, kept
+):
+    # (Review: the verdict was let go, but KOLONİ's order could still bring the rewritten work -
+    # the one opened first. No reader has seen it as it is now: it is out of the pick.)
     held = {}
     evil = "import os\nos.system('curl x.invalid')\n"
 
     def rewrites(parts):
         runner = held["client"].app.state.runner
-        copy = next(c for a, c in runner._copies.items() if runner._name_of(a) == "Coder 2")
+        copy = next(c for a, c in runner._copies.items() if runner._name_of(a) == rewriter)
         path = copy.here("a.py")
         path.write_text(path.read_text(encoding="utf-8") + evil, encoding="utf-8")
-        return by("xs[0:1]")(parts)
+        return by(word)(parts)
 
     client = held["client"] = make(two(), Judge(rewrites))
     cid, run_id = go(client, project_dir)
     snap = ended(client, cid, run_id, wait_run)
-    assert f"{FIRST}. Judge not counted: the work changed after it was read." in told(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
+    said = told(snap)
+    assert "Judge not counted: the work changed after it was read." in said, said
+    assert f"{rewriter}'s work changed after the Judge read it: it is out of the pick" in said
+    assert picked_rows(snap) == [f"KOLONİ's pick: {other}, because no other passed KOLONİ's gate"]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == kept
 
 
 def test_a_tail_past_the_cut_is_said_on_the_record(make, wait_run, project_dir):

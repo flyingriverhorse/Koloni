@@ -59,6 +59,9 @@ RECIPE_MOVED = (
     "picked candidate's."
 )
 FILES_SAID = 3
+# The Judge's first whose work changed after it read it (`candidates_judged.fresh`): no reader of
+# its work as it is now - out of the pick, by KOLONİ's order too.
+CHANGED_OUT = "{name}'s work changed after the Judge read it: it is out of the pick"
 # Whose word a pick was (`ChatTeamState.pick_rounds`): KOLONİ's by a measured fact or its next
 # rule, or the Judge's (`recipe_run.JUDGE`).
 KOLONI = "koloni"
@@ -125,10 +128,13 @@ def _chosen(
     if verdict and verdict["first"] is not None:
         at = verdict["at"]
         return at, candidates.PICKED.format(name=cands[at].name, because=judged.because(verdict))
-    chosen = candidates.pick(cands) if passed else None
-    if chosen is not None and chosen[1] == candidates.NO_PICK_SAID:
-        return chosen[0], FIRST_IN_ORDER.format(name=cands[chosen[0]].name)
-    return chosen
+    chosen = candidates.pick([cands[at] for at in passed]) if passed else None
+    if chosen is None:
+        return None
+    at = passed[chosen[0]]  # (of those that passed: one let go after the Judge read it is not)
+    if chosen[1] == candidates.NO_PICK_SAID:
+        return at, FIRST_IN_ORDER.format(name=cands[at].name)
+    return at, chosen[1]
 
 
 def card(
@@ -174,6 +180,8 @@ def card(
         return "", [JUDGE_DUE]
     if verdict and verdict["first"] is not None:
         verdict = {**verdict, "at": here.index(verdict["first"])}
+    changed = [here.index(one) for one in [(verdict or {}).get("changed")] if one in here]
+    passed = [at for at in passed if at not in changed]
     top = state.get("kept_best", {}).get(state["at"])
     held = {names[a]: rows[a] for a in here}
     scores = {name: one.get("score") for name, one in held.items()}
@@ -201,7 +209,14 @@ def card(
         team=team,
         step=step.name,
         table=evolve.table(scores, why, models, evidence)
-        + "".join(f". {one.rstrip('.')}" for one in [*unopened, *candidates.outs(cands)]),
+        + "".join(
+            f". {one.rstrip('.')}"
+            for one in [
+                *unopened,
+                *candidates.outs(cands),
+                *(CHANGED_OUT.format(name=cands[at].name) for at in changed),
+            ]
+        ),
         pick=f"{chosen[1]}." if chosen else NONE_PASSED,
     )
     text += f" {words.rstrip('.')}." if words else ""
