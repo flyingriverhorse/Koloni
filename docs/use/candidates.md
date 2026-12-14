@@ -236,11 +236,14 @@ fenced, under KOLONİ's note. Its answer counts only where it is one JSON object
 letters it was given, with one of them scored above the others; anything else - level scores, an
 answer not read, a failure, a time-out, or the work changed after it was read (KOLONİ notes exactly
 what the files held when the Judge read them, and looks again before the pick) - is "Judge not
-counted: …" on the line, and the next rule picks. Where it is not asked - the Judge role is off, no
-model can be asked, the turn is past its token limit, or its model has no room (the month's budget,
-the provider's limits) - the line says "Judge not asked: …". Where it was not shown all of the picked
+counted: …" on the line, and the next rule picks - without the candidate whose work changed: no one
+has read it as it is now, so it is out of the pick ("Coder 2's work changed after the Judge read it:
+it is out of the pick"). Where it is not asked - the Judge role is off, no model can be asked, the
+turn is past its token limit, or its model has no room (the month's budget, the provider's limits) -
+the line says "Judge not asked: …". Where it was not shown all of the picked
 work, or KOLONİ noted instructions in what it read, the line says that too ("The Judge was not shown
-all of Coder 2's work", "KOLONİ noted instructions in what the Judge read").
+all of Coder 2's work", "KOLONİ noted instructions in what the Judge read"), and so does the pick's
+own record - the picked card on the Canvas and its row of Decided for you.
 
 Whom: the model you gave the Judge role on the [Roles](../agents/roles.md) page (its models, its own
 model or a tier), where it can answer with every tool off; else your Judge model in Settings; else
@@ -330,7 +333,9 @@ work so far, the pick of each round made as above, and a later round's work repl
 only where it scores higher. It stops once the work kept reaches the step's **Target** (the ready Evolve recipe's is 80;
 with none set, its rounds all run), or after its rounds (**Evolve rounds**, Settings › Limits and money › **More
 limits**, 4 unless you change it). Scores come from the project's measure command. A round that beats
-nothing does not stop it: it runs its rounds.
+nothing does not stop it: it runs its rounds. A flagged pick goes on, but its number - one its own
+code may have printed - is kept as no score: it reaches no target, the strip shows no best of it, and
+the next round's measured work replaces it.
 
 <a id="with-no-measure-command-the-judges-score"></a>
 
