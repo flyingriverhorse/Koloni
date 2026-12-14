@@ -356,3 +356,31 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
     snap = wait_run(client, cid, run_id)
     assert snap["questions"] == [], snap["questions"]
     assert (project_dir / AGENTS).read_text(encoding="utf-8") == "x\n"
+
+
+def test_a_steering_file_koloni_writes_after_a_commands_look_began_stands_whatever_its_record(
+    tmp_path,
+):
+    """A command's look (`merge._put_back`) runs in a thread; another agent's approved write of
+    AGENTS.md - its record made long before, its seen write logged after an await - can land on
+    disk between the look's snapshot and its reading. What KOLONİ itself wrote there stands, by
+    the bytes; an agent's own write after it is still put back."""
+    import time
+
+    from app.agent.merge import _put_back
+    from app.workspace import write_bytes
+    from app.workspace.project_view import standing as standing_files
+
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / AGENTS).write_bytes(b"old\n")
+    before, since = standing_files(root), time.monotonic()
+    write_bytes(root / AGENTS, b"approved\n")  # (KOLONİ's write, inside the gap)
+    taken, let = _put_back(root, before, set(), since=since, keep_in=tmp_path / "kept")
+    assert (taken, AGENTS in let) == ([], True)
+    assert (root / AGENTS).read_bytes() == b"approved\n"
+    before, since = standing_files(root), time.monotonic()
+    (root / AGENTS).write_bytes(b"the command's\n")  # (no write of KOLONİ's)
+    taken, _let = _put_back(root, before, set(), since=since, keep_in=tmp_path / "kept")
+    assert [one[0] for one in taken] == [AGENTS]
+    assert (root / AGENTS).read_bytes() == b"approved\n"

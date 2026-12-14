@@ -71,6 +71,7 @@ from app.workspace import (
     for_change,
     in_scratch,
     koloni,
+    koloni_wrote,
     project_view,
     secret_in_project,
     sha256_text,
@@ -1076,6 +1077,7 @@ def _put_back(
             or ("*.pth" in names and rel.endswith(".pth") and "/site-packages/" in rel.casefold())
             or (wrote is not None and wrote[1] >= since and wrote[0] == theirs)
             or (_left_there(stand, rel, theirs))
+            or koloni_wrote(root / rel, theirs, since)
         ):
             let.add(rel)
             failed: str | None = "named"
