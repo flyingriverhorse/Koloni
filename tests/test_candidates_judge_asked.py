@@ -45,7 +45,16 @@ from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import MEASURE, TWO
 from tests.test_recipe_evolve_scenarios import started as plain_started
 from tests.test_recipe_run_scenarios import answer, asked, row
-from tests.test_spawn import step
+from tests.test_spawn import led_by, step, under
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
 
@@ -110,6 +119,8 @@ def make(settings_env):
 
     def build(steps, judge, strong=None):
         clients = {"Fast": judge, **({"Strong": strong} if strong else {})}
+        if "Lead" in steps and LEAD_OF_WEB not in steps:  # (its team's lead runs the row: T1, T2)
+            steps = under(LEAD_OF_WEB, steps)
         app = create_app(load_settings(settings_env), model=ScriptedModel(steps), clients=clients)
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
@@ -257,7 +268,7 @@ def test_full_auto_two_orders_agree_the_pick_goes_on_with_no_card_and_is_on_reco
     client = make(two(), judge)
     cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert not [q for q in snap["questions"] if QUESTION in q["question"]]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == OTHER
     said = (
@@ -513,7 +524,7 @@ def test_evolve_asks_the_judge_once_a_round_and_each_round_on_its_own(make, wait
     )
     cid, run_id = go(client, project_dir, drawn=rounds(most=1), measure=MEASURE)
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "w" * 20
     assert len(judge.briefs) == 4 and len(own_requests(client)) == 4  # (2 a round, 2 rounds)
     rows_ = picked_rows(snap)
@@ -667,7 +678,7 @@ def test_one_out_of_the_pick_is_never_shown_to_the_judge(make, wait_run, project
     client = make(plan, judge)
     cid, run_id = go(client, project_dir, drawn=three)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert all(
         brief.startswith("KOLONİ asks you to compare 2 candidates") for brief in judge.briefs
     )

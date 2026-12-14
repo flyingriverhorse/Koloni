@@ -30,7 +30,16 @@ from tests.test_evolve_judged import scored
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import TWO
 from tests.test_recipe_run_scenarios import made, row
-from tests.test_spawn import begin, step
+from tests.test_spawn import begin, led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
 
@@ -187,7 +196,7 @@ def test_a_judges_evolve_shows_round_2_the_candidates_that_changed_round_1s_test
     )
     cid, run_id = judged_begun(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=240)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == a_py("w" * 20)
     assert (project_dir / "test_g.py").read_text(encoding="utf-8") == BETTER + NEW
     # Round 2's request: three letters - both candidates and the work kept.
@@ -216,7 +225,7 @@ def test_a_measured_evolve_picks_with_no_card_where_round_2_changed_round_1s_tes
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn_=rounds(most=1), test=WHOLE)
     snap = wait_run(client, cid, run_id, timeout=240)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == a_py("z" * 30)
     found = evidence(client, cid)
     assert found["Coder 3"]["flags"] == [] and found["Coder 4"]["flags"] == [], found

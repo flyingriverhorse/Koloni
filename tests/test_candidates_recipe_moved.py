@@ -5,6 +5,8 @@ the start. A change on record by another step's agent (a branch beside the candi
 `tests/test_recipe_branches.py::test_a_candidates_step_in_a_branch_picks_and_the_other_branchs_file
 _survives` runs it unchanged, and `test_candidates_gate.py` the change on no record (smuggled.py)."""
 
+import pytest
+
 from tests.conftest import Gate
 from tests.test_candidates_evidence import BAD as FAILS
 from tests.test_candidates_evidence import (
@@ -22,7 +24,16 @@ from tests.test_recipe_branches import spawns
 from tests.test_recipe_run_scenarios import answer, asked, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import step
+from tests.test_spawn import led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 # Candidates beside a Docs writer's step, in one group: the Docs writer writes docs.md in the
 # recipe's copy through KOLONİ (on record) while the candidates work.
@@ -87,7 +98,7 @@ def test_a_recorded_change_beside_the_candidates_is_no_reason_for_a_card(
     # record changes nothing; the pick a score separates goes on with no card.)
     client, cid, run_id = run(make_client, project_dir, GOOD)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     assert "The recipe's copy changed" not in results(snap)
     assert picked_rows(snap) == [
@@ -121,5 +132,5 @@ def test_a_failure_is_checked_against_a_start_with_a_recorded_change_beside_it(
     found = evidence(client, cid)["Coder"]
     assert found["counts"]["new"] == 1 and not found["counts"]["unknown"], found
     assert found["start_unknown"] is None, found
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == HONEST

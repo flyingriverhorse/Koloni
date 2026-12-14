@@ -15,8 +15,17 @@ from tests.test_recipe_evolve_models import ORIGIN, WHY, coder, drawn
 from tests.test_recipe_evolve_rounds import picked, rounds, writes
 from tests.test_recipe_evolve_scenarios import ONE, TWO, approve_measures, scripts, started
 from tests.test_recipe_run_scenarios import answer, asked, row, run_of
-from tests.test_spawn import call, step
+from tests.test_spawn import call, led_by, step, under
 from tests.test_team import team  # noqa: F401  (a fixture)
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 # What the model is told when it asks for one candidate too many - none of it is the user's.
 REFUSAL = ("was not opened", "message_agent", "do not open", "draws 2 agents")
@@ -109,7 +118,7 @@ def test_a_call_for_one_candidate_too_many_is_not_on_the_card_nor_in_the_note(
         f"{ROUND_RESULT}1 of Tries: Coder 2 on Local went on (3); the recipe goes on from its work."
     ), note
     assert "a next round" not in note and not [one for one in REFUSAL if one in note], note
-    assert row(wait_run(client, cid, run_id, timeout=30))["status"] == "in"
+    assert row(wait_run(client, cid, run_id, timeout=30))["status"] == "done"
 
 
 def test_one_too_many_is_not_said_where_a_candidate_declined_after_it_is(
@@ -119,17 +128,20 @@ def test_one_too_many_is_not_said_where_a_candidate_declined_after_it_is(
     # last refused; then the user says no to the paid one. Its loss is said, the refusal not.
     paid = {"provider": "Fast", "model": "deep", "why": WHY}
     client, _local, fast_model = team(
-        {
-            "Lead": [
-                step(
-                    call("spawn_agent", {"role": "Coder", "task": "write a.py", **paid}, "c1"),
-                    call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c2"),
-                    call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c3"),
-                ),
-                text("done"),
-            ],
-            "Coder 2": coder("a longer one\n", "w2"),
-        }
+        under(
+            LEAD_OF_WEB,
+            {
+                "Lead": [
+                    step(
+                        call("spawn_agent", {"role": "Coder", "task": "write a.py", **paid}, "c1"),
+                        call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c2"),
+                        call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c3"),
+                    ),
+                    text("done"),
+                ],
+                "Coder 2": coder("a longer one\n", "w2"),
+            },
+        )
     )
     client.headers.update(ORIGIN)
     cid, run_id = started(client, project_dir, "full_auto", approval="auto", drawn=drawn("auto"))
@@ -161,7 +173,7 @@ def test_an_evolves_note_says_a_next_round_while_one_is_left_and_not_after_its_l
     client, _model = make_client({**writes(40, 10, 30, 5), "Lead": [TWO, TWO, text("done")]})
     cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 40
     said = notes(client)
     assert said["1"].startswith(
@@ -218,7 +230,7 @@ def test_a_refusal_before_the_step_filled_is_not_on_the_card_once_it_did(
     )
     cid, run_id = started(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     (refused,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "b2"]
     assert "tier is one of" in (refused or ""), refused
     cards = [

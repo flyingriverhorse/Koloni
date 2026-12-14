@@ -63,6 +63,19 @@ def under(lead, script):
     return {**script, "Lead": opens(lead), lead: script["Lead"]}
 
 
+def led_by(make_client, *leads):
+    """`make_client` whose scripts (steps by agent name) are moved `under` the first of `leads` -
+    a module's recipes run by a team's lead (T1, T2) - but where a script names one of them
+    itself."""
+
+    def made(script, *args, **more):
+        if isinstance(script, dict) and "Lead" in script and not set(leads) & set(script):
+            script = under(leads[0], script)
+        return make_client(script, *args, **more)
+
+    return made
+
+
 def led(lead, *steps):
     """A scripted chat of one recipe row run by its lead (`under`): the lead opens `steps` (each a
     spawn step) in order, then reports."""

@@ -40,7 +40,16 @@ from tests.test_parallel import until
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import MEASURE, TWO
 from tests.test_recipe_run_scenarios import answer, asked, row, run_of
-from tests.test_spawn import step
+from tests.test_spawn import led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
 
@@ -499,7 +508,7 @@ def test_full_auto_the_judge_scores_each_round_and_the_kept_work_is_read_again_b
     client = make({**lead(2), **coders("x" * 10, "y" * 10, "z" * 20, "w" * 20)}, judge)
     cid, run_id = go(client, project_dir, drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert brought(project_dir) == "w" * 20  # (90 above the kept 70 in both readings)
     # (g) two requests a round, each on record; the work kept rode in round 2's.
     assert len(judge.briefs) == 4 and len(own_requests(client)) == 4
@@ -590,7 +599,7 @@ def test_f_a_target_one_reading_reaches_is_not_reached_and_both_stop_the_step(
     client = make({**lead(3), **coders("x" * 10, "y" * 10, "z" * 20, "w" * 20)}, judge)
     cid, run_id = go(client, project_dir, drawn=rounds(target=80, most=2))
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert brought(project_dir) == "w" * 20 and len(judge.briefs) == 4
     assert row(snap)["steps"][0]["best"] == 85 and row(snap)["steps"][0]["missed"] is None
 
@@ -602,7 +611,7 @@ def test_g_two_rounds_with_nothing_better_stop_the_step(make, wait_run, project_
     )
     cid, run_id = go(client, project_dir, drawn=rounds(most=3))
     snap = wait_run(client, cid, run_id, timeout=240)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert brought(project_dir) == "y" * 10
     assert len(judge.briefs) == 6 and len(own_requests(client)) == 6  # (3 rounds, not 4)
     assert state_of(client)["flat"] == {"build": 2}
@@ -756,7 +765,7 @@ def test_a_step_before_the_evolve_is_part_of_the_start_every_letter_is_shown_fro
     )
     cid, run_id = go(client, project_dir, drawn=two_steps)
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert brought(project_dir) == "w" * 20 and len(judge.briefs) == 4
     for brief in judge.briefs[2:]:  # (round 2: three letters, each from the prepared start)
         parts = list(blocks(brief).values())
@@ -915,7 +924,7 @@ def test_a_measured_evolve_with_two_flat_rounds_goes_on_to_its_next_round(
     )
     cid, run_id = go(client, project_dir, drawn=rounds(most=3), measure=MEASURE)
     snap = wait_run(client, cid, run_id, timeout=240)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 8  # (round 4 ran)
     assert brought(project_dir) == "y" * 20
 
@@ -946,7 +955,7 @@ def test_round_one_broken_by_all_each_note_s_next_round_comes(make, wait_run, pr
     said = sorted(notes(client))
     promised = sum("a next round starts" in one for one in said)
     assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 2 * (promised + 1), said
-    assert promised == 2 and row(snap)["status"] == "in", (said, row(snap))
+    assert promised == 2 and row(snap)["status"] == "done", (said, row(snap))
     assert len(judge.briefs) == 1  # (round 1's tie alone; no score of the Judge's)
 
 

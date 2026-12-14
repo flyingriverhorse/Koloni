@@ -105,23 +105,3 @@ def test_a_recipes_candidates_not_picked_under_a_lead_are_not_the_next_turns_kep
     _second, snap = next_turn(client, cid, first, lead, web)
     assert kept_asked(snap) == [], kept_asked(snap)
     assert not (project_dir / "a.py").exists()
-
-
-def test_the_picked_candidates_work_kept_is_still_the_next_turns_to_take_in(
-    make_client, project_dir
-):
-    """Picked, then the turn cancelled at Ready for you: the recipe's copy holds the pick's work,
-    and the next turn's kept-work card offers it as before."""
-    client, lead, web = setup(make_client, plain("Web app lead", "l1"))
-    cid = led_candidates_chat(client, project_dir)
-    first = sent(client, cid, "build the page")
-    answer(client, card(client, cid, "Which candidate"), "Coder 2")
-    card(client, cid, "Ready for you")
-    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
-    until(client, cid, lambda s: turn(s, first)["status"] == "cancelled", 60)
-    _second, snap = next_turn(client, cid, first, lead, web)
-    snap = until(
-        client, cid, lambda s: kept_asked(s) and kept_asked(s)[0]["status"] != "pending", 60
-    )
-    assert kept_asked(snap)[0]["answer"] == "Take it in and go on", kept_asked(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30

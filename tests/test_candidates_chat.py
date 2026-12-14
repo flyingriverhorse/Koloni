@@ -155,8 +155,13 @@ def test_the_chats_own_teams_sit_out_the_wish_turn_and_run_at_the_next_message(
         {
             "Lead": [
                 text("none opened"),
-                step(call("spawn_agent", {"role": "Spec writer", "task": "the spec"}, "s1")),
+                # (the next message: its team's lead runs the recipe - T1)
+                step(call("spawn_agent", {"role": "Web app lead", "task": "the spec"}, "l1")),
                 text("specced"),
+            ],
+            "Web app lead": [
+                step(call("spawn_agent", {"role": "Spec writer", "task": "the spec"}, "s1")),
+                text("its spec"),
             ],
             "Spec writer": [step(write("spec.md", "the spec\n", id="ws")), text("written")],
         }

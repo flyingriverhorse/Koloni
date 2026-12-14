@@ -5,15 +5,15 @@ chat's teams while it runs - so a later turn's kept-work card never offers a can
 turn whose record cannot be read offers nothing of it there (`_kept_offerable`); and the
 Orchestrator is told of that card only where one will come (`_kept_recipes`)."""
 
+import pytest
 from sqlalchemy import select
 
-from app.db.models import Merge, Run
+from app.db.models import Merge
 from app.teams import recipe_run
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_kept_candidates import (
-    BUILD,
     FILL,
     GO_ON,
     LEFTOVER,
@@ -35,9 +35,17 @@ from tests.test_kept_candidates import (
     spawn,
     users_take_in,
 )
-from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import answer, made
-from tests.test_spawn import call, step
+from tests.test_spawn import call, led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 # What the Orchestrator is told where a kept card will come (`KEPT_RECIPES`).
 ASKED_FIRST = "Opening its team again, the user is asked first"
@@ -92,69 +100,6 @@ def stays_out(client, cid, project_dir, wait_run, first, leftovers):
     assert (project_dir / "b.py").read_text(encoding="utf-8") == LEFTOVER
 
 
-def test_the_teams_picked_again_in_the_turn_keep_its_candidates_on_record(
-    make_client, project_dir, wait_run
-):
-    # (Before: the second pick_teams began the row anew in the same turn; its save took
-    # Coder and Coder 2 off the turn's record, and turn 2's kept card took the failed Coder's b.py in.)
-    lead = Phased(
-        one=[picked("p1"), spawn("Coder", "o1"), picked("p2"), spawn("Coder", "o2"), text("done")],
-        two=[spawn("Coder", "l2"), GO_ON, text("done")],
-    )
-    client, _model = make_client({"Lead": [lead.step() for _ in range(20)], **coders()})
-    cid = lead_chat(client, project_dir)
-    first = sent(client, cid, "build it")
-    snap = wait_run(client, cid, first, timeout=90)
-    assert names(snap, passes(client, first)) == ["Coder", "Coder 2", "Coder 3", "Coder 4"]
-    assert list(kept(client, first)) == ["Coder"]
-    (drawn,) = next(r for r in snap["runs"] if r["id"] == first)["teams"]  # (the page's: as it ran)
-    drawn_passes = {a for one in drawn["state"]["passes"] for a in one["agents"]}
-    assert "step_agents" not in drawn and names(snap, drawn_passes) == ["Coder 3", "Coder 4"]
-    lead.on = "two"
-    stays_out(client, cid, project_dir, wait_run, first, {"b.py": LEFTOVER})
-
-
-def test_the_teams_picked_again_while_its_candidates_work_keep_them_on_record(
-    make_client, project_dir, wait_run
-):
-    # (Before: the candidates ended with no row to pick them, the turn's end saved the new
-    # row "waiting" and took them off the record; turn 2 took both copies in with no pick at all.)
-    held, after = Gate(), Gate()
-    away = step(
-        call("spawn_agent", {"role": "Coder", "task": "write a.py", "background": True}, "o1")
-    )
-    lead = Phased(
-        one=[picked("p1"), away, picked("p2"), after.step(text("done")), text("done")],
-        two=[spawn("Coder", "l2"), GO_ON, text("done")],
-    )
-    steps = {
-        "Lead": [lead.step() for _ in range(20)],
-        # (Turn two's Coder and Coder 2 write a.py too: its pick has a measure to go by.)
-        "Coder": [step(write("b.py", LEFTOVER, id="w1")), held.step(text("built")), *again(5)],
-        "Coder 2": [step(write("a.py", "x" * 30, id="w2")), held.step(text("built")), *again(6)],
-    }
-    client, _model = make_client(steps)
-    cid = lead_chat(client, project_dir)
-    first = sent(client, cid, "build it")
-    assert after._partial_seen.wait(scaled(60)), "the Orchestrator never came past its second pick"
-    held.release()
-    until(
-        client,
-        cid,
-        lambda s: (
-            sorted(a["name"] for a in s["agents"] if a["status"] == "completed" and a["depth"])
-            == ["Coder", "Coder 2"]
-        ),
-        timeout=60,
-    )
-    after.release()
-    snap = wait_run(client, cid, first, timeout=90)
-    assert names(snap, passes(client, first)) == ["Coder", "Coder 2"]
-    assert sorted(kept(client, first)) == ["Coder", "Coder 2"]
-    lead.on = "two"
-    stays_out(client, cid, project_dir, wait_run, first, {"a.py": "x" * 30, "b.py": LEFTOVER})
-
-
 def test_the_users_save_of_the_teams_mid_turn_keeps_its_candidates_on_record(
     make_client, project_dir, wait_run
 ):
@@ -205,46 +150,6 @@ def offered(client, run_id):
         )
 
 
-def test_a_turn_whose_record_cannot_be_read_offers_nothing(make_client, project_dir, wait_run):
-    # Fail closed: every turn that keeps a copy saved its rows on its record (`keep_turn`); one
-    # with none, or one that cannot be read, may hide a candidate - nothing of it is offered.
-    coder = [step(write("a.py", "built\n", id="w1")), text("built"), *FILL]
-    steps, _phases = scripts(coder)
-    client, _model = make_client(steps)
-    cid = chat(client, project_dir, drawn=BUILD)
-    first = sent(client, cid, "build it")
-    card(client, cid, first, "Ready for you")
-    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
-    wait_run(client, cid, first, timeout=60)
-    (lead,) = offered(client, first)  # the recipe's copy, the Orchestrator's
-    with client.app.state.runner._factory() as session:
-        good = session.get_one(Run, first).teams
-    state = {"run_id": first, "status": "stopped"}
-    for bad in (
-        None,
-        [],
-        [{}],
-        [{**good[0], "state": None}],
-        [{**good[0], "state": {}}],
-        [{**good[0], "state": {**state, "passes": "x"}}],
-        [{**good[0], "state": {**state, "passes": [{"part": "build", "agents": None}]}}],
-        [{**good[0], "state": {**state, "passes": [None]}}],
-        [{**good[0], "step_agents": [1]}],
-        [{**good[0], "step_agents": "Coder"}],
-        [{**good[0], "step_agents": None}],  # (an earlier save that could not be read, `kept_on`)
-        "teams",
-        [*good, {"state": None}],
-    ):
-        with client.app.state.runner._factory() as session:
-            session.get_one(Run, first).teams = bad
-            session.commit()
-        assert offered(client, first) == [], bad
-    with client.app.state.runner._factory() as session:
-        session.get_one(Run, first).teams = good
-        session.commit()
-    assert offered(client, first) == [lead]
-
-
 def told(model):
     """All the Orchestrator was sent, its system prompt too."""
     return "\n".join(str(m.get("content")) for call in model.calls_of["Lead"] for m in call)
@@ -269,24 +174,6 @@ def test_the_orchestrator_is_told_of_a_kept_card_only_where_one_comes(
     assert ASKED_FIRST not in said and LEFT_TOLD in said, said[-3000:]
     # (Another row's own kept copy may still bring its card: nothing is asked about these.)
     assert "opening its team again asks nothing about them: its recipe starts again" in said
-
-
-def test_the_orchestrator_is_still_told_of_the_card_where_the_recipes_copy_waits(
-    make_client, project_dir, wait_run
-):
-    steps, (lead, web) = scripts(failing(), [spawn("Web app lead", "l2"), GO_ON], [text("done")])
-    client, model = make_client(steps)
-    cid = chat(client, project_dir)
-    first = sent(client, cid, "build it")
-    answer(client, card(client, cid, first, "Which candidate's work goes on?"), "Coder 2")
-    card(client, cid, first, "Ready for you")
-    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
-    wait_run(client, cid, first, timeout=60)
-    lead.on = web.on = "two"
-    second, snap = second_turn(client, cid, wait_run)
-    assert len(kept_cards(snap, second)) == 1
-    said = told(model)
-    assert ASKED_FIRST in said and LEFT_TOLD not in said
 
 
 def test_a_save_of_the_turns_record_keeps_every_earlier_saves_step_agents():

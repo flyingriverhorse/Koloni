@@ -1,7 +1,7 @@
 """K-evrim slice 3: rounds of candidates. A step of candidates may loop to itself (no other step
 may): it goes round again while the picked one's score is below its target - every round its
 loop has, with no target - each round's candidates starting from the picked one's copy and given
-KOLONİ's round note. Ask for changes at Ready for you reaches the next candidates. Stopped
+KOLONİ's round note. Stopped
 mid-round, the candidates' copies are kept for the user, the would-be winner's too."""
 
 import pytest
@@ -23,7 +23,15 @@ from tests.test_recipe_evolve_scenarios import TWO, approve_measures, scripts, s
 from tests.test_recipe_run_scenarios import answer, asked, row, run_of, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, step
+from tests.test_spawn import call, led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
 
 
 def rounds(target=None, most=1):
@@ -190,7 +198,7 @@ def test_a_later_round_that_scores_lower_leaves_the_best_work_and_is_told_what_i
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(most=2))
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 55
     assert strip(row(snap))[0] == ("build", "done", 2) and row(snap)["steps"][0]["best"] == 55.0
     with client.app.state.runner._factory() as session:
@@ -244,8 +252,6 @@ def test_at_auto_edit_the_measure_is_asked_once_a_run(make_client, wait_run, pro
             )
         )
         answer(client, card, best)
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Take in")
     snap = wait_run(client, cid, run_id, timeout=30)
     measured = [c for c in snap["commands"] if c["command"] == "python measure.py"]
     assert [c["status"] for c in measured] == ["exited"] * 6
@@ -432,8 +438,6 @@ def test_a_pick_with_no_score_under_a_kept_best_is_kept_for_the_user_not_thrown_
     card = asked(until(client, cid, lambda s: asked(s) and "Coder 4" in asked(s)["question"], 30))
     assert "Best so far: 4, Coder's work" in card["question"]
     answer(client, card, "Coder 4")
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Take in")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "xxxx"
     names = {a["id"]: a["name"] for a in snap["agents"]}
@@ -466,7 +470,7 @@ def test_two_rounds_the_second_starts_from_the_firsts_pick_and_the_best_goes_in(
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "a longer one\nand more\n"
     assert strip(row(snap))[0] == ("build", "done", 1)
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
@@ -489,47 +493,6 @@ def test_two_rounds_the_second_starts_from_the_firsts_pick_and_the_best_goes_in(
         for call_ in model.calls_of["Coder 3"]
         for m in call_
     )
-
-
-def test_ask_for_changes_at_ready_for_you_reaches_the_next_candidates(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            **scripts("x", "ab\n"),
-            "Lead": [TWO, TWO, text("done")],
-            "Coder 3": [step(write("a.py", "longer\n", id="w3")), text("built")],
-            "Coder 4": [step(write("a.py", "y", id="w4")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "auto_edit", drawn=rounds(target=0))
-    approve_measures(client, cid, 1)  # (once a run: R169)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    answer(client, card, "Coder 2")  # (0 reached: no round again)
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Ask for changes: make it longer")
-    card = asked(
-        until(
-            client,
-            cid,
-            lambda s: (
-                asked(s) and "Which" in asked(s)["question"] and "Coder 3" in asked(s)["question"]
-            ),
-            30,
-        )
-    )
-    for name in ("Coder 3", "Coder 4"):
-        assert any(
-            "The user's words at the card" in str(m["content"])
-            and "make it longer" in str(m["content"])
-            for call_ in model.calls_of[name]
-            for m in call_
-        )
-    answer(client, card, "Coder 3")
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Take in")
-    wait_run(client, cid, run_id, timeout=30)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "longer\n"
 
 
 def test_stopped_mid_round_each_candidates_copy_is_kept_for_the_user(

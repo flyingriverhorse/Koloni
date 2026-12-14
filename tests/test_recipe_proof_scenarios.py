@@ -21,7 +21,7 @@ from tests.test_recipe_conditions import FAILING
 from tests.test_recipe_run_scenarios import NONE, asked, by_call, made, recipe_named, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step, under
+from tests.test_spawn import begin, call, led_by, spawn, step, under
 
 PYTEST = "python -m pytest -q"
 BACKEND, WEB = "Backend / API lead", "Web app lead"
@@ -31,13 +31,7 @@ BACKEND, WEB = "Backend / API lead", "Web app lead"
 def make_client(make_client):
     """The suite's `make_client`, its "Lead" steps moved to the team's lead (`BACKEND`: its Bugfix;
     a scenario of Web app's names `WEB` itself)."""
-
-    def made(script, *args, **more):
-        if isinstance(script, dict) and not {BACKEND, WEB} & set(script):
-            script = under(BACKEND, script)
-        return make_client(script, *args, **more)
-
-    return made
+    return led_by(make_client, BACKEND, WEB)
 
 
 FAILED = Script(["1 failed, 3 passed\n"], exit_code=1)

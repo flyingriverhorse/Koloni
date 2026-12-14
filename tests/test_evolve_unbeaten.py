@@ -23,6 +23,16 @@ from tests.test_evolve_judged import brought, coders, evolve_state, lead, read, 
 from tests.test_parallel import until
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_run_scenarios import answer
+from tests.test_spawn import led_by
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po
 

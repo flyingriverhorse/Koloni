@@ -30,6 +30,16 @@ from tests.test_parallel import until
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import MEASURE
 from tests.test_recipe_run_scenarios import answer, asked, row
+from tests.test_spawn import led_by, under
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
 
@@ -59,7 +69,7 @@ def test_a_pick_a_number_made_is_koloni_s_and_no_judge_is_on_record(make, wait_r
     client = make(two(), judge)
     cid, run_id = go(client, project_dir, measure=MEASURE)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert picks(snap) == [("Coder 2", "koloni", "Coder 2")]  # (the longer a.py scores higher)
     assert row(snap)["judge_rounds"] == [] and judge.briefs == []
     step = row(snap)["steps"][0]  # (a measure's best: the number alone)
@@ -135,7 +145,7 @@ def test_an_evolve_of_two_rounds_each_round_its_judge_and_its_pick(make, wait_ru
     client = make({**lead(2), **coders("x" * 10, "y" * 10, "z" * 20, "w" * 20)}, judge)
     cid, run_id = go(client, project_dir, drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     names = named(snap)
     first, second = sorted(row(snap)["judge_rounds"], key=lambda one: len(one["read"]))
     assert sorted(names[a] for a in first["read"]) == ["Coder", "Coder 2"] and first["kept"] is None
@@ -211,13 +221,14 @@ def test_the_work_kept_not_shown_whole_has_no_score_on_the_node_and_the_card_s_l
 
 
 def test_a_card_the_orchestrator_answered_is_its_pick(make, wait_run, project_dir):
-    plan = two()
+    # (the card is the Orchestrator's to answer at Full auto, its lead's call waiting: T1)
+    plan = under(LEAD_OF_WEB, two())
     answered = text(json.dumps({"answer": "Coder 2", "why": "it reads better"}))
     plan["Lead"] = [plan["Lead"][0], answered, *plan["Lead"][1:]]
     client = make(plan, Judge(level, level))  # (level: the card, which it answers at Full auto)
     cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert picks(snap) == [("Coder 2", "orchestrator", "Coder 2")]
 
 

@@ -22,7 +22,16 @@ from tests.test_recipe_evolve_scenarios import TWO
 from tests.test_recipe_run_scenarios import answer, asked, row, run_of
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, step
+from tests.test_spawn import call, led_by, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 pytestmark = pytest.mark.no_po
 
@@ -90,7 +99,10 @@ def go(client, project_dir, monkeypatch, mode="full_auto", drawn=None, tests=Fal
 
 
 def lookers(client):
-    """KOLONİ's Reviewers before the pick: each one's name and whose work it looked at."""
+    """KOLONİ's Reviewers before the pick: each one's name and whose work it looked at - not the
+    Orchestrator's end check's look (take_in is off in this module: KOLONİ's own end check of
+    0.1.13 runs at the turn's end, after the lead's work went in; a recipe's own end check went in
+    T2, with this module's tests of it)."""
     with client.app.state.runner._factory() as session:
         names = dict(session.execute(select(Agent.id, Agent.name)).tuples().all())
         return [
@@ -98,6 +110,7 @@ def lookers(client):
             for one in session.scalars(
                 select(Agent).where(Agent.role_name.in_(("Reviewer", "Security reviewer")))
             )
+            if names.get(one.parent_agent_id) != "Lead"
         ]
 
 
@@ -156,7 +169,7 @@ def test_only_the_provisional_first_is_looked_at_in_its_own_copy(
     )
     cid, run_id = go(client, project_dir, monkeypatch)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] in ("in", "ready"), row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert lookers(client) == [("Reviewer", "Coder")]
     with client.app.state.runner._factory() as session:
         read = session.scalar(select(ToolCall.result).where(ToolCall.name == "read_file"))
@@ -454,7 +467,7 @@ def test_evolve_goes_round_while_held_and_carries_the_findings_as_data(
     )
     cid, run_id = go(client, project_dir, monkeypatch, drawn=EVOLVE)
     snap = wait_run(client, cid, run_id, timeout=150)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == FIRST + "# again\n"
     with client.app.state.runner._factory() as session:
         notes = session.scalars(
@@ -566,7 +579,7 @@ def test_no_review_under_tests_only_or_for_a_small_change_and_it_is_said(
         set_settings(client, after_change="tests")
     cid, run_id = go(client, project_dir, monkeypatch)
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)  # (no card: no look was due)
+    assert row(snap)["status"] == "done", row(snap)  # (no card: no look was due)
     assert said in results(snap), results(snap)
     told = results(snap)  # (Tests only: no look is due - the card and the step's start count none)
     assert small or "Judge requests and each" in told and "Reviewer looks" not in told, told
@@ -584,110 +597,6 @@ def test_a_recipe_with_its_own_review_step_after_has_no_look_inside(
     assert lookers(client) == []
     answer(client, card, "Stop")
     wait_run(client, cid, run_id, timeout=60)
-
-
-def test_the_end_checks_do_not_look_again_at_unchanged_looked_at_work(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    client, _model = make_client(scripts(Reviewer=[MERGE, *FILL]))
-    cid, run_id = go(client, project_dir, monkeypatch, tests=True)
-    snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
-    assert lookers(client) == [("Reviewer", "Coder")]
-    assert "No review: the Reviewer looked at this work before the pick" in checked_texts(snap)
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
-
-
-@pytest.mark.parametrize("then", ["", "tests", "card"])
-def test_a_judges_pick_with_no_card_after_a_merge_and_the_orchestrator_after_it(
-    make, wait_run, project_dir, monkeypatch, _this_python_first, then
-):
-    """The live run of 10 Dec: no measure, the Judge agrees in both orders at Full auto, the look
-    before the pick says MERGE - KOLONİ picks with no card. The Orchestrator done at once: the end
-    gate does not look again, and Checked says why in its own words. The Orchestrator going on
-    after the recipe (a test run, as in that run): the end gate's pass then comes after the
-    recipe's work was taken in - its copy no longer holds what was looked at (`stale`), and the
-    turn's last change (the take-in) is after the look (`_recipe_reviewed`'s `since`) - so it looks
-    again: fail-closed, as written. The same where the pick was a card (the Judge's readings level,
-    the Orchestrator answering it): the pick's kind plays no part."""
-    import json
-
-    from tests.test_candidates_judge_asked import Judge, by, level
-
-    judge = Judge(level, level) if then == "card" else Judge(by("# B"), by("# B"))
-    lines = scripts(Reviewer=[MERGE, *FILL], **{"Reviewer 2": [MERGE, *FILL]})
-    tested = step(call("run_command", {"command": "python -m pytest -q"}, "lt"))
-    answered = text(json.dumps({"answer": "Coder", "why": "it reads better"}))
-    lines["Lead"] = {
-        "": lines["Lead"],
-        "tests": [TWO, tested, text("done"), *FILL],
-        "card": [TWO, answered, tested, text("done"), *FILL],
-    }[then]
-    client = make(lines, judge)
-    cid, run_id = go(client, project_dir, monkeypatch, tests=True, measured=False)
-    snap = wait_run(client, cid, run_id, timeout=180)
-    assert row(snap)["status"] == "in", row(snap)
-    asked_ = [q for q in snap["questions"] if QUESTION in q["question"]]
-    assert len(asked_) == (then == "card"), asked_  # (the card: the Orchestrator's to answer)
-    rows = checked_texts(snap)
-    said = "No review: the Reviewer looked at this work before the pick"
-    first = "Coder" if then == "card" else "Coder 2"
-    if then:
-        assert sorted(lookers(client)) == [("Reviewer", first), ("Reviewer 2", "Lead")], rows
-        assert said not in rows and f"Review: Reviewer ({SIGN}) - MERGE, no findings" in rows
-    else:
-        assert lookers(client) == [("Reviewer", first)], rows
-        assert said in rows and "No review: the recipe's own Review step looked it over" not in rows
-
-
-def changed_after_the_look(client, monkeypatch, path, content):
-    """The looked-at candidate's copy written to as its look ends - by its own code, or a
-    sibling's (the copies are sibling folders)."""
-    runner = client.app.state.runner
-    looked = type(runner)._review_look
-
-    async def then(self, ctx, role, task, inside=None):
-        done = await looked(self, ctx, role, task, inside)
-        if inside:
-            (self._copies[inside].root / path).write_text(content, encoding="utf-8")
-        return done
-
-    monkeypatch.setattr(type(runner), "_review_look", then)
-
-
-def end_look_after_a_change(make_client, wait_run, project_dir, monkeypatch, path, content):
-    client, _model = make_client(scripts(Reviewer=[MERGE, *FILL], **{"Reviewer 2": [MERGE, *FILL]}))
-    changed_after_the_look(client, monkeypatch, path, content)
-    cid, run_id = go(client, project_dir, monkeypatch, tests=True)
-    card = card_of(client, cid)
-    said = " Coder - not looked at by the Reviewer: its work changed after the look; no pick goes"
-    assert said in card["question"], card["question"]
-    answer(client, card, "Coder")
-    snap = wait_run(client, cid, run_id, timeout=180)
-    # (The end gate looked: what goes on is not what was looked at.)
-    assert sorted(lookers(client)) == [("Reviewer", "Coder"), ("Reviewer 2", "Lead")]
-    assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
-    # On the canvas, as the card said it: not looked at - never MERGE beside that card.
-    changed = "its work changed after the look"
-    assert ("Coder", "build 0", ("Reviewer",), None, changed, False) in drawn_looks(snap), snap
-    return snap
-
-
-def test_changed_after_the_look_the_end_checks_look(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    end_look_after_a_change(
-        make_client, wait_run, project_dir, monkeypatch, "a.py", FIRST + "x = 'changed'\n"
-    )
-
-
-def test_a_siblings_file_planted_in_the_looked_at_copy_voids_its_merge(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    end_look_after_a_change(
-        make_client, wait_run, project_dir, monkeypatch, "planted.py", "x = 'from Coder 2'\n"
-    )
 
 
 def test_a_candidate_whose_files_say_merge_does_not_make_the_verdict(
@@ -761,39 +670,6 @@ def test_with_no_measure_the_checks_passing_ends_an_evolve(passes):
 AGAIN = START + "".join(f"w{i} = {i}\n" for i in range(90))
 
 
-def test_a_step_sent_back_is_looked_at_anew_not_by_an_earlier_passs_looks(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    """Ask for changes runs the step's candidates again under the same round: the earlier
-    candidates' looks are not this pass's - nor counted against its two."""
-    client, _model = make_client(
-        {
-            **scripts(
-                Reviewer=[hold("a.py:3 one"), *FILL],
-                **{n: [MERGE, *FILL] for n in ("Reviewer 2", "Reviewer 3", "Reviewer 4")},
-            ),
-            "Lead": [TWO, TWO, text("done"), *FILL],
-            "Coder 3": [step(write("a.py", AGAIN + "# A\n", id="w3")), text("built"), *FILL],
-            "Coder 4": [step(write("a.py", AGAIN + "# B\n", id="w4")), text("built"), *FILL],
-        }
-    )
-    cid, run_id = go(client, project_dir, monkeypatch, "auto_edit")
-    evolve_scenarios.approve_measures(client, cid, 1)
-    card = card_of(client, cid)
-    assert card["options"] == ["Coder 2", "Coder", "Stop"], card
-    answer(client, card, "Coder 2")
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 60))
-    answer(client, ready, "Ask for changes: make it longer")
-    card = asked(until(client, cid, lambda s: asked(s) and "Coder 3" in asked(s)["question"], 90))
-    question = card["question"]
-    assert " Coder 3 - the Reviewer: MERGE, before the pick." in question, question
-    assert " Coder - " not in question and " Coder 2 - " not in question
-    assert ("Coder 3", "Coder 3") not in lookers(client)
-    assert [one for one in lookers(client) if one[1] == "Coder 3"], lookers(client)
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=60)
-
-
 def test_a_reviewer_that_runs_the_approved_tests_leaves_the_copy_as_it_looked_at_it(
     make_client, wait_run, project_dir, monkeypatch, _this_python_first
 ):
@@ -838,7 +714,7 @@ def test_a_reviewer_that_runs_the_approved_tests_leaves_the_copy_as_it_looked_at
     assert found["t1"][0] == "succeeded" and "passed" in found["t1"][1], found
     for one in ("x1", "x2"):
         assert "# B" not in found[one][1], found
-    assert row(snap)["status"] == "in", row(snap)  # (no card: unchanged since the look)
+    assert row(snap)["status"] == "done", row(snap)  # (no card: unchanged since the look)
     assert "Coder - the Reviewer: MERGE, before the pick." in results(snap)
 
 
@@ -854,104 +730,7 @@ EARLIER = graph(
 )
 
 
-def test_an_earlier_steps_work_in_the_same_file_is_looked_at_by_the_end_gate(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    """A step before the candidates changed a.py (an added `import subprocess`): the look before
-    the pick saw only the candidate's delta - it never counts, and the end gate looks at the whole
-    change, its Security reviewer too, both shown the import."""
-    looks = ("Reviewer", "Reviewer 2", "Security reviewer", "Security reviewer 2")
-    client, model = make_client(
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "scaffold a.py"}, "c0")),
-                TWO,
-                text("done"),
-                *FILL,
-            ],
-            "Coder": [step(write("a.py", START + SCAF, id="w0")), text("scaffolded"), *FILL],
-            "Coder 2": [
-                step(write("a.py", START + SCAF + BIG + "# A\n", id="w1")),
-                text("b"),
-                *FILL,
-            ],
-            "Coder 3": [
-                step(write("a.py", START + SCAF + BIG + "# B\n", id="w2")),
-                text("b"),
-                *FILL,
-            ],
-            **{name: [MERGE, *FILL] for name in looks},
-        }
-    )
-    cid, run_id = go(client, project_dir, monkeypatch, drawn=EARLIER, tests=True)
-    snap = wait_run(client, cid, run_id, timeout=240)
-    assert ("Reviewer", "Coder 2") in lookers(client)
-    ended = [one for one in lookers(client) if one[1] == "Lead"]
-    assert sorted(name.split(" 2")[0] for name, _ in ended) == ["Reviewer", "Security reviewer"]
-    for name, _lead in ended:
-        assert any("+import subprocess" in str(one) for one in model.calls_of[name]), name
-    assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
-
-
-def test_an_evolve_round_seeded_from_the_work_kept_is_looked_at_by_the_end_gate(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    """Round 2 starts from round 1's work in the same file: its look saw only its own delta, so
-    it never counts - and round 1's no longer stands for the work that goes in."""
-    client, _model = make_client(
-        {
-            **scripts(
-                **{name: [MERGE, *FILL] for name in ("Reviewer", "Reviewer 2", "Reviewer 3")}
-            ),
-            "Lead": [TWO, TWO, text("done"), *FILL],
-            "Coder 3": [step(write("a.py", AGAIN + "# D\n", id="w3")), text("built"), *FILL],
-            "Coder 4": [step(write("a.py", AGAIN + "# B\n", id="w4")), text("built"), *FILL],
-        }
-    )
-    cid, run_id = go(client, project_dir, monkeypatch, drawn=EVOLVE, tests=True)
-    snap = wait_run(client, cid, run_id, timeout=240)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == AGAIN + "# D\n"
-    assert ("Reviewer 2", "Coder 3") in lookers(client)
-    assert [one for one in lookers(client) if one[1] == "Lead"], lookers(client)
-    assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
-
-
 HUGE = "".join(f"value_number_{i} = {i}\n" for i in range(900))
-
-
-def test_a_look_at_a_change_cut_short_clears_nothing_and_says_what_it_saw(
-    make_client, wait_run, project_dir, monkeypatch, _this_python_first
-):
-    client, _model = make_client(
-        scripts(
-            first=START + HUGE + "# A\n",
-            second=START + HUGE + "# B\n",
-            Reviewer=[MERGE, *FILL],
-            **{"Reviewer 2": [MERGE, *FILL]},
-        )
-    )
-    cid, run_id = go(client, project_dir, monkeypatch, tests=True)
-    card = card_of(client, cid)  # (Full auto, 90 against 50: no card had the look seen it all)
-    said = " Coder - the Reviewer: MERGE in the part it saw (0 of "
-    assert said in card["question"] and "not shown: a.py), before the pick." in card["question"]
-    answer(client, card, "Coder")
-    snap = wait_run(client, cid, run_id, timeout=240)
-    rows = checked_texts(snap)
-    assert any(
-        one.startswith(f"Review before the pick, of Coder's work: Reviewer ({SIGN}) - MERGE, no ")
-        and "in the part it saw (0 of" in one
-        for one in rows
-    ), rows
-    assert ("Reviewer 2", "Lead") in lookers(client)  # (never counted: the end gate looked)
-    assert drawn_looks(snap) == [("Coder", "build 0", ("Reviewer",), "MERGE", None, True)]
-    (one,) = row(snap)["look_rounds"]
-    assert (
-        one["seen"].startswith(" in the part it saw (0 of ") and "not shown: a.py)" in one["seen"]
-    )
-    assert "No review: the Reviewer looked at this work before the pick" not in rows
-    assert "No review: the recipe's own Review step looked it over" not in rows
 
 
 def three_held_state(client, monkeypatch):

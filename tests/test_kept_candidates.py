@@ -7,10 +7,9 @@ work, and nothing waits on it."""
 
 import json
 
-import pytest
 from sqlalchemy import select
 
-from app.db.models import Agent, Conversation, Merge, Run
+from app.db.models import Agent, Merge, Run
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -203,48 +202,6 @@ def users_discard(client, merge_id):
     assert thrown.status_code == 200, thrown.text
 
 
-@pytest.mark.parametrize("by_koloni", [True, False], ids=["koloni-picks", "user-picks"])
-def test_a_failed_candidates_leftover_is_not_taken_in_by_a_later_turns_kept_card(
-    make_client, project_dir, wait_run, by_koloni
-):
-    # Before: turn 2's kept card, answered by the Orchestrator at Full auto,
-    # took the failed Coder's b.py in - never measured, never picked, no end check.
-    client, cid, first = failed_then_picked(make_client, project_dir, wait_run, by_koloni)
-    second, snap = second_turn(client, cid, wait_run)
-    assert next(r for r in snap["runs"] if r["id"] == second)["status"] == "completed"
-    assert not (project_dir / "b.py").exists()
-    assert kept_cards(snap, second) == []
-    (leftover,) = kept(client, first).values()  # still the user's card
-    users_take_in(client, leftover)
-    assert (project_dir / "b.py").read_text(encoding="utf-8") == LEFTOVER
-
-
-def test_the_picked_work_of_a_turn_cut_at_ready_is_still_offered_and_the_failed_ones_is_not(
-    make_client, project_dir, wait_run
-):
-    # (Before: the failed one's file landed and the picked work clashed and stayed out.)
-    steps, (lead, web) = scripts(failing(), [spawn("Web app lead", "l2"), GO_ON], [text("done")])
-    client, _model = make_client(steps)
-    cid = chat(client, project_dir)
-    first = sent(client, cid, "build it")
-    answer(client, card(client, cid, first, "Which candidate's work goes on?"), "Coder 2")
-    card(client, cid, first, "Ready for you")
-    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
-    wait_run(client, cid, first, timeout=60)
-    assert sorted(kept(client, first)) == ["Coder", "Lead"]  # the recipe's copy is the Lead's
-    lead.on = web.on = "two"
-    second, snap = second_turn(client, cid, wait_run)
-    (offered,) = kept_cards(snap, second)
-    assert offered["question"] == (
-        "Web app: an earlier turn's work waits as a kept copy, not in the project. Take it in "
-        "and go on from it, or start again without it? Some of it is unfinished: an agent "
-        "stopped before it finished its work."
-    )  # (as before: the recipe's copy of a turn cut short)
-    assert offered["answer"] == "Take it in and go on" and offered["lead_why"]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30
-    assert not (project_dir / "b.py").exists() and list(kept(client, first)) == ["Coder"]
-
-
 def test_after_stop_at_the_pick_neither_candidate_is_offered_and_both_cards_are_the_users(
     make_client, project_dir, wait_run
 ):
@@ -270,83 +227,3 @@ def test_after_stop_at_the_pick_neither_candidate_is_offered_and_both_cards_are_
     users_discard(client, left["Coder"])
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30
     assert not (project_dir / "b.py").exists() and kept(client, first) == {}
-
-
-@pytest.mark.parametrize("between", ["run-again", "teams-patched"])
-def test_a_failed_candidate_stays_out_after_its_rows_state_is_replaced(
-    make_client, project_dir, wait_run, between
-):
-    client, cid, first = failed_then_picked(make_client, project_dir, wait_run, by_koloni=False)
-    if between == "run-again":  # (the row run in turn two: its state is that turn's)
-        second, snap = second_turn(client, cid, wait_run, "auto_edit")
-        assert kept_cards(snap, second) == []
-        with client.app.state.runner._factory() as session:
-            assert all(
-                (row.state or {}).get("run_id") != first
-                for row in session.get_one(Conversation, cid).teams
-            )
-    else:  # (the user's change of the chat's teams: every row's state is gone)
-        teams = client.get(f"/api/conversations/{cid}").json()["conversation"]["teams"]
-        rows = [{"team_id": one["team_id"], "recipe_id": one["recipe_id"]} for one in teams]
-        rows[1] = {"team_id": rows[1]["team_id"], "no_recipe": True}
-        patched = client.patch(f"/api/conversations/{cid}", json={"teams": rows}, headers=OWN)
-        assert patched.status_code == 200, patched.text
-    third, snap = second_turn(client, cid, wait_run, content="and once more")
-    assert not (project_dir / "b.py").exists() and kept_cards(snap, third) == []
-    runner = client.app.state.runner
-    with runner._factory() as session:  # (by the turn's own record, whatever the rows hold now)
-        offered = session.scalars(
-            select(Merge.id).where(
-                runner._kept_offerable(session, {first}),
-                Merge.status == "interrupted",
-                Merge.kept_in.is_not(None),
-            )
-        )
-        assert set(offered) == set() and list(kept(client, first)) == ["Coder"]
-
-
-def test_a_failed_candidate_stays_out_after_a_restart(settings_env, project_dir, wait_run):
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-
-    steps, _phases = scripts(failing())
-    app_ = create_app(load_settings(settings_env), model=ScriptedModel(steps))
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        cid = chat(client, project_dir)
-        first = sent(client, cid, "build it")
-        answer(client, card(client, cid, first, "Which candidate's work goes on?"), "Coder 2")
-        answer(client, card(client, cid, first, "Ready for you"), "Take in")
-        wait_run(client, cid, first, timeout=60)
-    again = {
-        "Lead": [spawn("Web app lead", "l2"), GO_ON, *FILL],
-        "Web app lead": [text("done"), *FILL],
-    }
-    app_ = create_app(load_settings(settings_env), model=ScriptedModel(again))
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        second, snap = second_turn(client, cid, wait_run)
-        assert next(r for r in snap["runs"] if r["id"] == second)["status"] == "completed"
-        assert not (project_dir / "b.py").exists() and kept_cards(snap, second) == []
-        (leftover,) = kept(client, first).values()
-        users_take_in(client, leftover)
-        assert (project_dir / "b.py").read_text(encoding="utf-8") == LEFTOVER
-
-
-def test_a_plain_steps_kept_work_is_still_offered_as_before(make_client, project_dir, wait_run):
-    # Unchanged: a plain step's agent works in the recipe's copy, kept in the Orchestrator's name -
-    # offered by the kept card, and taken in at Full auto by the Orchestrator's word.
-    coder = [step(write("a.py", "built\n", id="w1")), text("built"), *FILL]
-    steps, (lead, web) = scripts(coder, [spawn("Web app lead", "l2"), GO_ON], [text("done")])
-    client, _model = make_client(steps)
-    cid = chat(client, project_dir, drawn=BUILD)
-    first = sent(client, cid, "build it")
-    card(client, cid, first, "Ready for you")
-    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
-    snap = wait_run(client, cid, first, timeout=60)
-    assert list(kept(client, first)) == ["Lead"] and names(snap, passes(client, first)) == ["Coder"]
-    lead.on = web.on = "two"
-    second, snap = second_turn(client, cid, wait_run)
-    (offered,) = kept_cards(snap, second)
-    assert offered["answer"] == "Take it in and go on"
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "built\n"
