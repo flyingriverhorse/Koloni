@@ -28,16 +28,16 @@ in one line, and runs your tests with `run_checks` once the work is in. With **T
 **"Add a password reset page, with review and tests."**
 A team with the **Feature** recipe: in **Teams for this chat** choose **Manual**, then the **Web app**
 team, whose default recipe is Feature. A Spec writer writes the spec for you to approve, a Coder builds
-it, then a UI designer looks at its screens; findings go back to the Coder, at most twice. Then KOLONİ
-runs the tests, and has a big or security-touching change looked at by its own Reviewer and Security
-reviewer: 3 to 7 agents as its recipe counts them, KOLONİ's own reviewers on top. You take the work in on the **Teams' work is
-ready** card. See [A web app with a team](../examples/team-web-app.md).
+it, then a UI designer looks at its screens; findings go back to the Coder, at most twice: 3 to 7 agents
+as its recipe counts them, the team's lead on top. The work is on the lead's git branch; at the end it
+waits on the lead's card, and the Orchestrator asks you before it takes it in with `take_in` - or you
+press **Merge** on the card yourself. See [A web app with a team](../examples/team-web-app.md).
 
 **"Fix this crash, and make sure it stays fixed."**
 The **Bugfix** recipe: in **Teams for this chat** choose **Manual**, then a team - the **Web app** team,
 say - and **Bugfix** as its recipe. A Debugger reproduces the crash with a test that fails, a Coder fixes
-it, then KOLONİ runs the tests - and has a big or security-touching change reviewed; a test that still
-fails goes back to the Coder. Cheaper than Feature: two agents, no spec and no review of a small fix.
+it and runs that test, and the work waits on the lead's card; once the Orchestrator takes it in, it runs
+your tests with `run_checks`. Cheaper than Feature: two agents, no spec and no review step.
 
 **"The backend and frontend teams must agree the API first."**
 Two teams. Ask the Orchestrator for both: each team's coordinator writes the contract into the shared

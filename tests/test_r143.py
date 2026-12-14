@@ -303,12 +303,24 @@ def test_a_recipes_work_at_auto_edit_runs_the_check_first_and_a_failing_one_is_a
         ).status_code
         == 200
     )
-    cid, run_id = manual(
-        client, project_dir, (teams["Web app"], one_step(client, "Just build", "Coder"))
-    )
-    # (0.1.7: the root part's test command, which Take in's check narrows to the Coder's test -
-    # after `manual`, which sets one of its own)
+    # (0.1.7: the root part's test command, which Take in's check narrows to the Coder's test - set
+    # before the turn starts: set after it, as `manual`'s own was replaced, the lead's check could
+    # run first, on `manual`'s `git version` - "not run", the work applied, no card. Seen on macOS
+    # CI; on Windows under load about once in 50 runs, before T2's review round too.)
     root_test(client, pid, RUNS)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="auto_edit",
+        spawn_approval="never",
+        teams_mode="manual",
+        teams=[
+            {
+                "team_id": teams["Web app"]["id"],
+                "recipe_id": one_step(client, "Just build", "Coder")["id"],
+            }
+        ],
+    )
     snap = until(
         client,
         cid,

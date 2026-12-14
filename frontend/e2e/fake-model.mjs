@@ -714,12 +714,14 @@ function nextStep(all, tools = [], model = '') {
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     messages.some(m => m.role === 'user' && /evolve it, ev2/.test(String(m.content)))
   ) {
+    // (Run by the team's lead since T1: KOLONİ's results say "Round 2 of 4 …: open Coder ×2 again" while rounds are left -
+    // its round notes on the notebook, which come to the lead as messages, are no word to go again.)
     const rounds = messages.filter(m => m.tool_calls?.length).length
     const again =
-      last.role === 'user' ||
+      rounds === 0 ||
       messages
         .slice(messages.findLastIndex(m => m.tool_calls?.length))
-        .some(m => m.role === 'tool' && /again/.test(String(m.content)))
+        .some(m => m.role === 'tool' && /: open \w+ ×\d+ again\b/.test(String(m.content)))
     if (!again) return say('Evolved.')
     // (The owner's pictures of 11 Dec - `k-evolve-canvas`: the first Coder of a round the longer, so the left one is
     // picked; round 3's both shorter than round 2's pick, so the work kept goes on.)

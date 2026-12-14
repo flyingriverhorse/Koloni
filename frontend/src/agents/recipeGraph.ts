@@ -289,7 +289,7 @@ export function changeAttached(
   }
 }
 
-/** The attached thing's own pseudo part id, as `CHECKS` is one; and back to its step. */
+/** The attached thing's own pseudo part id; and back to its step. */
 export const combId = (stepId: string) => `comb:${stepId}`
 export const combStep = (id: string | null) => (id?.startsWith('comb:') ? id.slice(5) : null)
 
@@ -533,7 +533,7 @@ export function tidy(graph: RecipeGraph): RecipeGraph {
 }
 
 /** Where each part is drawn: where the user dragged it, else by rows from the start (`pos` set wins; the start is the board's). */
-export function layout(graph: RecipeGraph, checks = false): Record<string, Place> {
+export function layout(graph: RecipeGraph): Record<string, Place> {
   const depth: Record<string, number> = { [START]: 0 }
   const walk = (todo: string[]) => {
     while (todo.length) {
@@ -561,12 +561,10 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   const below = Math.max(0, ...Object.values(depth)) + 1
   for (const id of firsts) depth[id] = below
   walk(firsts)
-  if (checks) checksBeforeEnds(graph, depth, tops)
   // (Arrows that go round with no first part, as a model may draw them, and ends not joined yet: in a row at the bottom.)
   const last = Math.max(0, ...Object.values(depth)) + 1
   const rows: string[][] = []
-  for (const id of [START, ...tops, ...(depth[CHECKS] === undefined ? [] : [CHECKS])])
-    (rows[depth[id] ?? last] ??= []).push(id)
+  for (const id of [START, ...tops]) (rows[depth[id] ?? last] ??= []).push(id)
   // shortcut: a group's branches all in one row, so one of many makes the board zoom out (four: 0.77 in a 1024 px window); wrap
   // its columns if a wide group is too small to read.
   const inGroups = Object.fromEntries(graph.groups.map(group => [group.id, branches(graph, group.id)]))
@@ -590,7 +588,7 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
         h: GROUP_HEAD + 2 * FAN + down * STEP_H + (down - 1) * LINK,
       }
     }
-    return kind === 'step' || id === CHECKS ? { w: lead(id) + STEP_W, h: STEP_H } : { w: 160, h: 40 }
+    return kind === 'step' ? { w: lead(id) + STEP_W, h: STEP_H } : { w: 160, h: 40 }
   }
   const places: Record<string, Place> = {}
   let y = 0
@@ -635,7 +633,6 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   for (const one of [...graph.steps, ...graph.groups, ...graph.ends])
     if (one.pos && places[one.id]) places[one.id] = { ...places[one.id], ...roomy(graph, one.id, one.pos) }
   placeCombs(graph, places)
-  if (places[CHECKS]) checksOverEnds(graph, places)
   return places
 }
 
@@ -664,132 +661,13 @@ function placeCombs(graph: RecipeGraph, places: Record<string, Place>) {
   }
 }
 
-/**
- * k-sira-016: the Checks step's row is the ends' - they go one row down - so the drawing reads last step(s) → Checks → end(s).
- * Derived as it is drawn: a recipe saved before (its ends where they were laid, or dragged) is drawn so too, nothing stored.
- * With no end joined, what is not joined yet (an end, steps that go round) has the bottom row: the Checks step the row over it.
- */
-function checksBeforeEnds(graph: RecipeGraph, depth: Record<string, number>, tops: string[]) {
-  const ends = graph.ends.filter(end => depth[end.id] !== undefined)
-  // k-tahta-ust-uste: under its last part(s) (`checksPlace`) it was drawn on that bottom row.
-  if (!ends.length && tops.some(id => depth[id] === undefined)) depth[CHECKS] = Math.max(...Object.values(depth)) + 1
-  if (!ends.length) return
-  depth[CHECKS] = Math.min(...ends.map(end => depth[end.id]))
-  for (const end of ends) depth[end.id] += 1
-}
-
-/** Where an end was dragged (its place kept, `pos`), the Checks step goes over the ends, in the middle of them. */
-function checksOverEnds(graph: RecipeGraph, places: Record<string, Place>) {
-  if (!graph.ends.some(end => end.pos)) return
-  const ends = graph.ends.map(end => places[end.id]).filter(Boolean)
-  const [left, right] = [Math.min(...ends.map(one => one.x)), Math.max(...ends.map(one => one.x + one.w))]
-  places[CHECKS] = {
-    x: (left + right) / 2 - STEP_W / 2,
-    y: Math.min(...ends.map(one => one.y)) - STEP_H - 28,
-    w: STEP_W,
-    h: STEP_H,
-  }
-}
-
-export type Checks = NonNullable<RecipeGraph['checks']>
-/** S5c (plan decision 16): the recipe's locked Checks step - no part of the graph, drawn between its last step(s) and its end(s) (k-sira-016: KOLONİ checks before Ready for you), never removed. Its choice is the graph's `checks`. */
-export const CHECKS = 'checks:end'
-/** What the Checks step may check, each with what it means, in the panel's order. */
-export const CHECK_PARTS: [part: Exclude<keyof Checks, 'fix_rounds'>, name: string, said: string][] = [
-  ['tests', 'Tests', 'the project’s tests on the work'],
-  ['review', 'Review', 'a Reviewer reads a big or security-touching change'],
-  ['docs', 'Docs', 'links, headings, the sections you asked for'],
-  ['ui', 'Pages', 'a changed page at phone, tablet and desktop widths, in KOLONİ’s browser'],
-  ['config', 'Config', 'JSON, YAML and TOML parse; package.json, pyproject.toml, workflows, Compose'],
-  ['scripts', 'Scripts', 'shell and PowerShell scripts parse - read, never run'],
-  ['style', 'Code style and types', 'the project’s own ruff, eslint, tsc, mypy - asked before one runs unasked'],
-]
-/** "Set for this recipe" as it starts: Settings' usual Test and review for code. */
-export const ownChecks = (): Checks => ({
-  tests: true,
-  review: true,
-  docs: false,
-  ui: false,
-  config: true,
-  scripts: true,
-  style: true,
-  fix_rounds: null,
-})
-
-/** The Checks step's choice: set for the recipe, or - null - following Settings (no `checks` kept, as the server keeps it). */
-export function setChecks(graph: RecipeGraph, checks: Checks | null): RecipeGraph {
-  if (checks) return { ...graph, checks }
-  const rest = { ...graph }
-  delete rest.checks
-  return rest
-}
-
-/** The Checks step's line: "follows Settings", or what it checks and its rounds ("Docs · Review · rounds 2", "nothing · check only"). */
-export function checksLine(checks: Checks | null | undefined): string {
-  if (!checks) return 'follows Settings'
-  const on = CHECK_PARTS.filter(([part]) => checks[part]).map(([, name]) => name)
-  return `${on.join(' · ') || 'nothing'} · ${ROUNDS_SAID[String(checks.fix_rounds)] ?? `rounds ${checks.fix_rounds}`}`
-}
-
-/** The Checks step's Fix rounds, said: Settings' (null), until it passes (k-canli-016), check only (0); else "rounds N". */
-const ROUNDS_SAID: Record<string, string> = {
-  null: 'Settings’ rounds',
-  undefined: 'Settings’ rounds',
-  until: 'until it passes',
-  0: 'check only',
-}
-
-/** The recipe panel's Fix rounds as chosen: "" Settings' (null), "until", else a number. */
-export const roundsChosen = (value: string): Checks['fix_rounds'] =>
-  value === '' ? null : value === 'until' ? 'until' : Number(value)
-
-/** The parts the Checks step is joined to: each an arrow leads from to an end; with none yet, each no arrow leaves (the start, on an empty board). */
-export function lastParts(graph: RecipeGraph): string[] {
-  const ends = new Set(graph.ends.map(end => end.id))
-  const toEnd = [...new Set(graph.arrows.filter(arrow => ends.has(arrow.to)).map(arrow => arrow.from))]
-  if (toEnd.length) return toEnd
-  const tops = [...graph.steps.filter(step => !step.group).map(step => step.id), ...graph.groups.map(group => group.id)]
-  const tails = tops.filter(id => !graph.arrows.some(arrow => arrow.from === id))
-  return tails.length ? tails : [START]
-}
-
-/**
- * The board's places with the Checks step: before the recipe's end(s) - its own row, the ends under it (`layout`'s `checks`) - or,
- * with no end and nothing not joined yet, under its last part(s).
- */
-export function boardPlaces(graph: RecipeGraph): Record<string, Place> {
-  const laid = layout(graph, true)
-  return laid[CHECKS] ? laid : { ...laid, [CHECKS]: checksPlace(graph, laid) }
-}
-
-/** The ends the Checks step leads to: each an arrow reaches (one not joined yet is drawn alone). */
-export const checkedEnds = (graph: RecipeGraph): string[] =>
-  graph.ends.filter(end => graph.arrows.some(arrow => arrow.to === end.id)).map(end => end.id)
-
-/** Where the Checks step is drawn with no end and nothing not joined on the board: under its last part(s), below every part. */
-export function checksPlace(graph: RecipeGraph, places: Record<string, Place>): Place {
-  const last = lastParts(graph)
-    .map(id => places[id])
-    .filter(Boolean)
-  const x = last.length ? Math.min(...last.map(one => one.x)) : 0
-  // k-tahta-ust-uste: under its last part(s) alone, it was drawn on a part lower than them (a side branch on to one).
-  const parts = [
-    START,
-    ...graph.steps.filter(step => !step.group).map(step => step.id),
-    ...graph.groups.map(group => group.id),
-  ]
-  const y = Math.max(...parts.map(id => places[id].y + places[id].h)) + 28
-  return { x, y, w: STEP_W, h: STEP_H }
-}
-
-/** What the board keeps in view: every part, the Checks step and each comb outside a group (a group's are inside it). */
+/** What the board keeps in view: every part and each comb outside a group (a group's are inside it). */
 export function boardBounds(graph: RecipeGraph, places: Record<string, Place>) {
   const ids = [
     START,
     ...graph.steps.filter(step => !step.group).map(step => step.id),
     ...graph.groups.map(group => group.id),
     ...graph.ends.map(end => end.id),
-    CHECKS,
     ...graph.steps.filter(step => !step.group && places[combId(step.id)]).map(step => combId(step.id)),
   ].filter(id => places[id])
   return {

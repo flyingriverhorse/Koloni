@@ -1123,16 +1123,6 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(checked, 'checked-ci-offer')
   })
 
-  test('the recipe editor: every recipe ends in its locked Checks step', async ({ page }) => {
-    await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await page.getByRole('tab', { name: 'Recipes' }).click()
-    await page.getByRole('button', { name: /^Bugfix/ }).click()
-    await page.locator('.recipe-flow .react-flow__node[data-id="checks:end"]').getByRole('button').click()
-    await expect(page.getByRole('complementary', { name: 'Recipe part Checks' })).toBeVisible()
-    await picture(page, 'recipe-checks-step')
-  })
-
   test('the recipe editor: Evolve attached to a step - its comb chosen, its panel open', async ({ page }) => {
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
@@ -1179,14 +1169,10 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await picture(page, 'candidates-order')
   })
 
-  test('the Judge on the canvas: asked at a pick no number separates, its pick alone into Checks', async ({
-    page,
-    request,
-  }) => {
+  test('the Judge on the canvas: asked at a pick no number separates', async ({ page, request }) => {
     test.setTimeout(120_000)
     const putBack = await judgedTurn(page, request)
     try {
-      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
       await page.getByRole('button', { name: 'Hide chat' }).click()
       await settled(page)
       for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
@@ -1204,7 +1190,6 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     test.setTimeout(150_000)
     const putBack = await lookedTurn(page, request)
     try {
-      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
       await expect(page.locator('.react-flow__node-look')).toContainText('MERGE')
       await page.getByRole('button', { name: 'Hide chat' }).click()
       await settled(page)

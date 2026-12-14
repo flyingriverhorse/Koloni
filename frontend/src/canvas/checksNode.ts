@@ -18,8 +18,6 @@ export const ASIDE_CALL = `${PROOF_CALL}aside_`
  * chat). One of a project whose After a change is Nothing has neither: its standing choice, which the Checked section already says.
  */
 export const OFF_FOR_CHAT = 'not checked · off for this chat'
-/** S5c: a recipe's turn whose Checks step checks nothing: no node either, the strip says so. */
-export const OFF_IN_RECIPE = 'not checked · off in the recipe’s Checks step'
 
 /**
  * 0.1.12: the candidates the turn's rows record a look before a pick at (`look_rounds`) - KOLONİ's own call opens that look's
@@ -43,8 +41,6 @@ export interface ChecksData extends Record<string, unknown> {
   stoppable: boolean
   /** Fix rounds sent back so far. */
   rounds: number
-  /** In a recipe's turn: the recipe's end. */
-  recipe: boolean
   /** k-canli-016: what failed is a look's hold (a Reviewer's, a Tester's), every check passed: "on hold", not "still failing". */
   held?: boolean
   /** tuval-kontrol-dongusu: the agents its checks opened, and the rounds - drawn in the box (`checksLoop.settleChecks`); null: none. */
@@ -239,12 +235,11 @@ export function checksNode(state: ConvState, run: Run, nodes: GraphNode[], edges
     lines,
     stoppable: Boolean(at) || lines.some(line => line.state === 'running'),
     rounds,
-    recipe: Boolean(run.teams?.length),
     held: heldOnly(checked),
   }
   const id = `checks:${run.id}`
-  const { team, from } = recipeEnd(run, nodes, lead.id)
-  nodes.push({ id, kind: 'checks', runId: run.id, refId: run.id, data, ...(team && { team }) })
+  const from = `agent:${lead.id}`
+  nodes.push({ id, kind: 'checks', runId: run.id, refId: run.id, data })
   edges.push({ id: `${from}>${id}`, source: from, target: id, active: Boolean(at), plan: true, po: true })
   // (The Orchestrator's strip says it too.)
   const leadNode = nodes.find(node => node.id === `agent:${lead.id}`)
@@ -252,28 +247,10 @@ export function checksNode(state: ConvState, run: Run, nodes: GraphNode[], edges
   return data
 }
 
-/**
- * S5c: in a recipe's turn the Checks node is the recipe's last step - inside its frame (the turn's last), joined from its last
- * pass's agent, under which the layout puts it; else after the Orchestrator.
- */
-function recipeEnd(run: Run, nodes: GraphNode[], leadId: string): { team?: string; from: string } {
-  const frame = nodes.filter(node => node.kind === 'team' && node.runId === run.id).at(-1)
-  if (!frame) return { from: `agent:${leadId}` }
-  const last = run.teams
-    ?.find(row => row.team_id === frame.refId)
-    ?.state?.passes.at(-1)
-    ?.agents.at(-1)
-  return {
-    team: frame.id,
-    from: last && nodes.some(node => node.id === `agent:${last}`) ? `agent:${last}` : `agent:${leadId}`,
-  }
-}
-
 /** The Checked rows that say nothing was checked, each with the strip's words (none at Nothing: the project's standing choice). */
 const OFF_STRIPS: Record<string, string | null> = {
   chat_off: OFF_FOR_CHAT,
   not_checked: null,
-  recipe_off: OFF_IN_RECIPE,
 }
 
 /** Off for this chat, or set to Nothing: no Checks node is drawn - the Orchestrator's strip says it, so nobody takes the turn as checked. */

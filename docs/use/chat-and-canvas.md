@@ -59,10 +59,10 @@ unread and how many things wait for you.
   starts by itself: no agent's report wakes an answer. It asks first, saying
   what runs and what will be held. Then the button reads **Held · Resume**; its panel lists the chats it
   stopped and what is held, with **Resume**. Your own messages still run while it holds.
-- On **Stop** or **Stop everything**, an agent on a branch of its own keeps its work committed there, and
-  a team's recipe keeps its copy for **Take in**. A sub-agent's plain working copy with changes is kept on a
-  card for **Take in** or **Discard**. See
-  [Working copies and Take in](workspace.md#when-an-agent-stops).
+- On **Stop** or **Stop everything**, an agent on a branch of its own keeps its work committed there, on
+  its card, and a team's recipe keeps its work on its lead's branch and card. A sub-agent's plain working
+  copy with changes is kept on a card for **Take in** or **Discard**. See
+  [Branches and Take in](workspace.md#when-an-agent-stops).
 - Pasted code becomes a code block by itself, with **Paste as plain text** to undo that.
 - **New topic** starts a new topic with the next message: the Orchestrator is then sent that topic's turns
   only, and the earlier ones by name. See [Topics](../memory.md#topics).
@@ -126,7 +126,7 @@ unread and how many things wait for you.
   **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its turn one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
   options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the turn.
-- **A finished agent's work** waits on its card in the chat, and as a **Take in** row in
+- **A finished agent's work** waits on its card in the chat, and as a **Ready to take in** row in
   [Ready for you](ready.md): **Merge koloni/coder-3f2a91 into main?** with the files it changed, each with
   its diff, and "Coder made these on branch koloni/coder-3f2a91, in a worktree of its own, where KOLONİ
   committed them." **Merge** brings what the branch holds then into your branch as one commit by KOLONİ
@@ -147,8 +147,10 @@ unread and how many things wait for you.
   A path elsewhere on your machine, or one whose `..` leads out of the project, is plain text and never a
   link; a web address opens in a tab of its own, as before.
 - While a turn runs with agents at work, a plan of the Orchestrator's or something that waits for you,
-  one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". A
-  click opens **At work in this turn**, each agent with **Stop** and **Message**. See
+  one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". It
+  stays while agents work on after the answer has ended ("1 agent at work"). A click opens **At work in
+  this turn** (with no answer running, **At work in this chat**), each agent with **Stop** and
+  **Message**. See
   [Talking while agents work](talk-while-agents-work.md#the-line-over-the-chat).
 - At the foot of a turn that did something, once it is over, one line sums it up at the right, such as "2
   agents · 3 files changed", with what is left open. **details ▸** shows the files, sub-agents, tokens and
@@ -350,4 +352,4 @@ shows the **Text tried to give orders** card: a server's log holds what any requ
 What a server whose line names a secret file prints (`node --env-file=.env server.js`, asked about on
 its card at every level) is not read again later, as with any output read on your word for that once.
 
-See [Working copies and Take in](workspace.md).
+See [Branches and Take in](workspace.md).

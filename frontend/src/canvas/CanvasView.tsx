@@ -29,18 +29,7 @@ import { checksInWays } from './checksWays'
 import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
-import {
-  type Folds,
-  agentOf,
-  foldAll,
-  foldGraph,
-  isGroup,
-  nodeOf,
-  noOut,
-  readFolds,
-  unfold,
-  writeFolds,
-} from './foldGraph'
+import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
 import {
   AT_ONCE_HEAD,
   AT_ONCE_PAD,
@@ -51,7 +40,6 @@ import {
   NODE_H,
   NODE_W,
   arcWay,
-  checksOutWays,
   crossTalk,
   footOf,
   frameLine,
@@ -74,7 +62,6 @@ import {
   DiscussionNode,
   FilesNode,
   PlanNode,
-  ReadyNode,
   RequestNode,
   RoundNode,
   TeamNode,
@@ -118,7 +105,6 @@ const nodeTypes = {
   judge: JudgeNode,
   look: LookNode,
   team: TeamNode,
-  ready: ReadyNode,
   attachment: AttachmentNode,
   files: FilesNode,
   shared: SharedNode,
@@ -143,8 +129,6 @@ interface Props {
   over?: string | null
   /** Where the button that opens the turn list is drawn: a place in the top bar; none, no list. */
   turnsIn?: HTMLElement | null
-  /** Open Ready for you's panel (tek-ev §1): the Ready for you node's way there. */
-  onOpenList?: () => void
   /** Stop one of the chat's teams (slice 84b-2). */
   onStopTeam?: (teamId: string) => Promise<void>
   /** Finish now on a team's looped recipe (batch-17). */
@@ -247,7 +231,6 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
     if (points) round[e.id] = { source, target, points, turned }
   }
   for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id], round)) round[way.id] = way
-  for (const way of checksOutWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
   return round
 }
 
@@ -477,7 +460,6 @@ export function CanvasView({
   onRenameTopic,
   over = null,
   turnsIn = null,
-  onOpenList,
   onStopTeam,
   onFinishTeam,
   teams = NO_TEAMS,
@@ -587,7 +569,7 @@ export function CanvasView({
   }, [])
 
   // Till when the view is on its way to a fit: read on the way, it is neither kept nor moved from (84b2 - the follow of the
-  // nodes at work read a zoom half way and kept it, the Ready for you it fitted off the stage). A settle asked for meanwhile
+  // nodes at work read a zoom half way and kept it). A settle asked for meanwhile
   // is made once it is there (`later`).
   const fitting = useRef(0)
   const later = useRef(0)
@@ -616,13 +598,11 @@ export function CanvasView({
       if (!bounds) return void (tries++ < 30 && requestAnimationFrame(narrowed))
       const part = roomIn(around)
       // (As wide as that part would be on the stage at its full width.)
-      const ready = instance.getNodes().find(node => node.type === 'ready')
       const view = fitNarrowed(
         bounds,
         part,
         part.width + full.current - around.width,
         rectOf(selectedNode.current) ?? running(),
-        rectOf(ready?.id ?? null),
       )
       fitting.current = performance.now() + FIT_MS
       void instance.setViewport(view, { duration: FIT_MS })
@@ -650,8 +630,8 @@ export function CanvasView({
       const node = rectOf(selectedNode.current)
       const bounds = node || onlySelected || userMoved.current ? null : turnBounds()
       const centred = bounds ? centredOn(bounds, roomIn(stage), view.zoom) : view
-      // B-149: with the nodes at work, those always worth seeing - Ready for you - stay in view.
-      const kept = instance.getNodes().filter(one => (atWork(one.data) || one.type === 'ready') && one.measured?.width)
+      // B-149: the nodes at work stay in view.
+      const kept = instance.getNodes().filter(one => atWork(one.data) && one.measured?.width)
       const next = keepWork(
         centred,
         stage,
@@ -717,13 +697,13 @@ export function CanvasView({
 
   const nodeCount = graph.nodes.length
   // How far the turn reaches, as laid out: it grows with no node added too - a team's frame widening round its agents
-  // pushes "Ready for you" right (slice 84b-2).
+  // (slice 84b-2).
   const reach = useMemo(() => {
     const inside = new Set(graph.nodes.filter(n => n.parent).map(n => n.id))
     return (
       Object.entries(auto.positions)
         .filter(([id]) => !inside.has(id))
-        // (As measured where the layout does not size it: Ready for you grows wide once its teams are at their end.)
+        // (As measured where the layout does not size it.)
         .reduce((far, [id, at]) => Math.max(far, at.x + (auto.sizes[id]?.width ?? sizes[id]?.width ?? NODE_W)), 0)
     )
   }, [graph.nodes, auto, sizes])
@@ -882,7 +862,6 @@ export function CanvasView({
   )
   const actions = useMemo<Actions>(
     () => ({
-      openList: () => onOpenList?.(),
       stopTeam: async teamId => onStopTeam?.(teamId),
       finishTeam: async teamId => onFinishTeam?.(teamId),
       showTalk: line => setTalk({ line, under: selectedNow.current }),
@@ -893,7 +872,7 @@ export function CanvasView({
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
     }),
-    [onOpenNode, onOpenList, onStopTeam, onFinishTeam, chips, gate],
+    [onOpenNode, onStopTeam, onFinishTeam, chips, gate],
   )
   const selectHere = useCallback(
     (id: string) => {
@@ -911,8 +890,7 @@ export function CanvasView({
     ...(auto.positions[id] ?? { x: 0, y: 0 }),
     ...(auto.sizes[id] ?? { width: NODE_W, height: NODE_H }),
   })
-  // The discussions' lane, where it stands; and a height above the whole turn, for a line from an agent with no frame.
-  const lane = Math.min(...graph.edges.filter(e => e.member).map(e => rect(e.target).x))
+  // A height above the whole turn, for a line from an agent with no frame.
   const above =
     Math.min(...graph.nodes.filter(n => !n.parent && auto.positions[n.id]).map(n => rect(n.id).y)) - DOOR_PAD / 2
   /**
@@ -1010,10 +988,6 @@ export function CanvasView({
     // they can read as the Orchestrator's; give them a door of their own if that is seen.
     if (byId.get(e.target)?.kind === 'team')
       return { type: 'lane', targetHandle: 'door-in', data: { ...data, findings: e.findings } }
-    // A frame's line to Ready for you - or its Checks box's: up or down on a bus right of every frame, not over another frame -
-    // left of the discussions' lane where there is one, then over it into Ready (layout.ts); round the frame's card: `round`.
-    if (byId.get(e.target)?.kind === 'ready')
-      return { type: 'lane', data: { bus: lane < Infinity ? lane - DOOR_PAD / 2 : undefined } }
     return insideLine(e, s, t, data)
   }
   // What is lit: the talk line whose words are shown, or the agent selected and its lines; the rest fades (W).
@@ -1051,7 +1025,7 @@ export function CanvasView({
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
   // (A frame with its boxes of steps at once and whether a line leaves it; the Checks box with its dots no line uses.)
   const dataOf = (n: GraphNode) => {
-    if (n.kind === 'team') return { ...n.data, boxes: atOnce(n), noOut: noOut(graph, n.id) }
+    if (n.kind === 'team') return { ...n.data, boxes: atOnce(n) }
     if (n.kind === 'checks') return { ...n.data, unused: checksDots(n.id, graph.edges, id => round[id]?.points) }
     return { ...n.data }
   }

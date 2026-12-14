@@ -78,11 +78,8 @@ for (const theme of ['light', 'dark'] as const) {
     mkdirSync(SHOTS, { recursive: true })
     await panel.screenshot({ path: path.join(SHOTS, `question-${theme}.png`) })
     expect((await panel.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    // The canvas's Ready for you says the same, in one line, and only points to the list (mockup Y, option 1).
-    const node = page.locator('.ready-node')
-    await expect(node).toContainText('1 question')
-    await expect(node.locator('.tag')).toHaveText('1')
-    await expect(node.getByRole('button', { name: 'Take in' })).toHaveCount(0)
+    // (0.2.0: the canvas has no node of Ready for you in a recipe's turn - the list is the one place.)
+    await expect(page.locator('.ready-node')).toHaveCount(0)
     await questions.getByRole('button', { name: 'plain' }).click()
 
     // Then a decision: the command, run from here.
@@ -94,7 +91,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     // T2: then no Ready for you for a recipe - here (a folder inside the checkout's repository: git holds no branch)
     // its lead works in the project itself, so its Coder's write is written at once at Auto-edit, as any agent's
-    // there; the work is in at its end and nothing waits. (The canvas's node for it: T2b.)
+    // there; the work is in at its end and nothing waits.
     await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
     await expect(panel.getByText('Nothing waits for you.')).toBeVisible({ timeout: 20_000 })
     await expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeVisible()

@@ -1051,7 +1051,6 @@ export function App() {
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)
             if (kind === 'memory') setView('memory')
           }}
-          onOpenList={() => useApp.getState().showReady(true)}
           onStopTeam={useApp.getState().stopTeam}
           onFinishTeam={useApp.getState().finishTeam}
           teams={teams}

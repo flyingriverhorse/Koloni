@@ -72,11 +72,10 @@ how they hang together.
 **Branch and Take in**
 : A sub-agent's work is committed on its branch, so your folder does not change until the work is taken
   in. It waits on a card, **Merge koloni/coder-3f2a91 into main?**, with each file's diff. The Orchestrator
-  takes it in with `take_in` where your message asked for it (at Full auto, also on its own judgement), or
-  you press **Merge**; **Discard** throws the branch away. Say "take that back" and the Orchestrator
-  reverts the merge's commit with git. A team's recipe keeps
-  its work in one copy until you press **Take in**. See
-  [Working copies and Take in](../use/workspace.md).
+  takes it in with `take_in` when it judges it ready, unless you said you want to look first or that it
+  should not go in yet, or you press **Merge**; **Discard** throws the branch away. Say "take that back"
+  and the Orchestrator reverts the merge's commit with git. A team's recipe works the same way: its work
+  is its lead's branch, on the lead's card. See [Working copies and Take in](../use/workspace.md).
 
 **Checked**
 : Under an answer, what was checked and what came of it, from KOLONİ's record: tests passed, failed or

@@ -3,9 +3,9 @@ import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, ChatTeam, ChatTeamState, Run, SharedFile, Team, View } from '../api/types'
 import { type TeamRequest, askerOf, lineLabel, requestsOf, shortWhat, standsLine } from '../agents/teamRequests'
-import { chatColours, isReadyCard, endedEarly, filesOf, rowTokens, tokensLine, turnTeams } from '../agents/teamRun'
+import { chatColours, filesOf, rowTokens, tokensLine, turnTeams } from '../agents/teamRun'
 import { talkOf } from '../chat/TalkRow'
-import { isKept, pendingMerge } from '../changes/copies'
+import { pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { toolSummary } from '../chat/toolSummary'
@@ -14,10 +14,9 @@ import { plannedBy } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
 import { turnOf } from './turns'
 import { shown } from '../chat/attachments'
-import { decidedOf, waitingOf, waitingSummary } from '../chat/waiting'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
-import { readyLines, settleChecks } from './checksLoop'
+import { settleChecks } from './checksLoop'
 import { type ChecksData, checksNode } from './checksNode'
 import { evolveSpine, roundsOf } from './evolveSpine'
 import { type JudgeData, judgeNodes } from './judgeNode'
@@ -34,9 +33,8 @@ export type NodeKind =
   | 'shared'
   // A plan turn's plan (slice 49): a small node after its request.
   | 'plan'
-  // A chat team's recipe in the turn (slice 84b-2): a frame around its agents, and "Ready for you" where the teams meet.
+  // A chat team's recipe in the turn (slice 84b-2): a frame around its agents.
   | 'team'
-  | 'ready'
   // A file the user attached to the turn's message (slice 85b), beside its request; past FOLD_FILES of them, a box of them.
   | 'attachment'
   | 'files'
@@ -166,8 +164,6 @@ export interface TeamData extends GroupData {
   byRoles?: boolean
   /** Those dashed boxes, from its corner, as the canvas laid them out; set where it is drawn. */
   boxes?: { left: number; top: number; width: number; height: number }[]
-  /** No line to Ready for you leaves by its own dot: KOLONİ's Checks carry it, or will once checked; set where it is drawn. */
-  noOut?: boolean
 }
 
 /**
@@ -182,34 +178,6 @@ export interface RoundData extends GroupData {
   evolve?: boolean
   /** An Evolve's newest round: its line over its cards, where the spine comes in - it folds nothing. */
   newest?: boolean
-}
-
-/** Where a turn's teams meet (slice 84b-2): what each did, the checks its agents reported, and the user's word. */
-export interface ReadyData {
-  /** `kept`: B-101 - a team with no recipe beside one: its own kept copy, Take in or Discard on its row; null: none. */
-  rows: { team: string; recipe: string; colour: string; line: string; done: boolean; kept: string | null }[]
-  /** "Take in also takes in what Web app left before it stopped." - the one copy goes in whole (B-84); "" for none. */
-  alsoTakes: string
-  /** Only what agents reported: "Reviewer: no findings"; never a check nobody ran. */
-  checks: { text: string; passed: boolean }[]
-  /** Who it waits for ("Web app: Build it", "Quality: not started yet"); null once every team is at its end. */
-  waits: string | null
-  /** The teams whose work is in the project, by name: what was taken in, team by team. */
-  inProject: string[]
-  /** The picked teams that did not start in the turn (B-84). */
-  notStarted: string[]
-  /** The pending "Ready for you" card, answered here; null while none is asked. */
-  questionId: string | null
-  /** Every team that had something to take in is in the project. */
-  taken: boolean
-  /** Why a team's work is not (all) in the project - Take in left files out, it stopped; null: none such. */
-  left: string | null
-  /** What waits for you in the whole chat, as its Ready for you list counts it and says it in one line (K-bekleyenler). */
-  /** `mine`: of them, this turn's to take in - a Take in's clash, a kept copy (B-142): what makes the node need you. */
-  /** `decided`: what the Lead decided for you while you were away, to look at - not waiting (K-vekil-karar). */
-  waiting: { count: number; summary: string; mine: number; decided: number }
-  /** B-67: the recipe's copy its turn ended with, kept for Take in or Discard (the kept copy's card); null: none. */
-  kept: string | null
 }
 
 export interface GraphNode {
@@ -239,7 +207,6 @@ export interface GraphNode {
     | JudgeData
     | LookData
     | TeamData
-    | ReadyData
     | RoundData
     | AttachmentData
     | GroupData
@@ -508,7 +475,7 @@ const atEnd = ({ status, why }: ChatTeamState) => AT_END.has(status) && !(status
 /**
  * B-101: a chat whose teams have no recipe has no row of a turn's (nothing runs them on the server): its turn's agents
  * are framed by the teams their roles are in - each by the first of the chat's teams it is in, a helper with the agent
- * that opened it. On the canvas only: no Ready for you, nothing to stop or take in.
+ * that opened it. On the canvas only: nothing to stop or take in.
  */
 function byRoles(state: ConvState, run: Run, teams: Team[]): RanRow[] {
   if (state.conversation.teams_mode === 'none') return []
@@ -644,95 +611,6 @@ function teamData(state: ConvState, row: RanRow, colour: string, parentId: strin
   }
 }
 
-function readyData(state: ConvState, run: Run, all: RanRow[]): ReadyData {
-  const runId = run.id
-  const asked = state.questions.find(q => q.run_id === runId && q.status === 'pending' && isReadyCard(q))
-  // B-84: a picked team that did not start (yet) is listed too, and is waited for while the turn runs.
-  const notStarted = all.filter(row => row.state.status === 'waiting')
-  const rows = all.filter(row => row.state.status !== 'waiting')
-  const line = (row: RanRow) => {
-    const { status, why, steps } = row.state
-    const at = steps.findIndex(step => step.state === 'now')
-    if (status === 'waiting') return run.status === 'running' ? 'not started yet' : 'did not start'
-    // (A team with no recipe has no steps: at work.)
-    if (status === 'running')
-      return steps.length ? `step ${at + 1} of ${steps.length} · ${steps[at]?.name ?? ''}` : 'at work'
-    if (atEnd(row.state))
-      return doneLine(state, row) + (status === 'in' ? ` · in the project${why ? ` · ${why}` : ''}` : '')
-    return `${status}${why ? ': ' + why : ''}`
-  }
-  // What each review role said last: a check that ran, or the findings it left. Nothing for one that said nothing.
-  const checks = rows.flatMap(row => {
-    const said = new Map<string, Agent>()
-    for (const agent of state.agents.filter(a => row.state.agents.includes(a.id) && a.findings))
-      said.set(agent.role_name, agent)
-    // B-192: a suggestion is the user's to read, never "left" - it sent no work back.
-    return [...said.values()].map(agent => {
-      const left = agent.findings!.filter(f => f.blocking !== false).length
-      const ideas = agent.findings!.length - left
-      const parts = [
-        ...(left ? [`${plural(left, 'finding')} left`] : []),
-        ...(ideas ? [plural(ideas, 'suggestion')] : []),
-      ]
-      return { text: `${agent.role_name}: ${parts.join(', ') || 'no findings'}`, passed: left === 0 }
-    })
-  })
-  const waiting = [
-    ...rows
-      .filter(row => row.state.status === 'running')
-      .map(row => `${row.state.team}: ${row.state.steps.find(s => s.state === 'now')?.name ?? 'at work'}`),
-    ...(run.status === 'running' ? notStarted.map(row => `${row.state.team}: not started yet`) : []),
-  ]
-  const lead = state.agents.find(a => a.run_id === runId && a.depth === 0)?.id
-  const keptOf = (agents: string[]) =>
-    state.merges.find(m => m.run_id === runId && isKept(m) && agents.includes(m.agent_id))?.id ?? null
-  // B-110: an agent kept beside the recipe (a role named, the Planner) - its copy its own, in no team's row.
-  const rowed = new Set(all.flatMap(row => row.state.agents))
-  const beside = state.agents.filter(a => a.run_id === runId && a.id !== lead && !rowed.has(a.id) && keptOf([a.id]))
-  const colours = chatColours(
-    state,
-    beside.map(agent => agent.id),
-  )
-  const now = waitingOf(state).filter(row => row.current)
-  return {
-    rows: [
-      ...all.map(row => ({
-        team: row.state.team,
-        recipe: row.state.recipe || 'no recipe',
-        colour: colours.get(row.team_id)!,
-        line: line(row),
-        done: atEnd(row.state),
-        // (A team with no recipe beside one: its copy is its own, kept in its lead's name.)
-        kept: row.state.recipe ? null : keptOf(row.state.agents),
-      })),
-      ...beside.map(agent => ({
-        team: agent.name,
-        recipe: 'beside the recipe',
-        colour: colours.get(agent.id)!,
-        line: 'its own kept copy',
-        done: false,
-        kept: keptOf([agent.id]),
-      })),
-    ],
-    alsoTakes: endedEarly(all, state.fileChanges, runId).left,
-    checks,
-    waits: waiting.length ? waiting.join('; ') : null,
-    inProject: rows.filter(row => row.state.status === 'in').map(row => row.state.team),
-    notStarted: notStarted.map(row => row.state.team),
-    questionId: asked?.id ?? null,
-    taken: rows.some(row => row.state.status === 'in') && rows.every(row => AT_END.has(row.state.status)),
-    left: rows.find(row => !AT_END.has(row.state.status) && row.state.status !== 'running')?.state.why ?? null,
-    waiting: {
-      count: now.length,
-      summary: waitingSummary(now),
-      mine: now.filter(row => row.what === 'merge' && row.item.run_id === runId).length,
-      decided: decidedOf(state).length,
-    },
-    // (The recipe's copy is kept in its turn's lead's name.)
-    kept: state.merges.find(m => m.run_id === runId && isKept(m) && m.agent_id === lead)?.id ?? null,
-  }
-}
-
 /**
  * `teams`: every team there is, by its roles - a chat whose teams have no recipe has its turns' agents framed by them
  * (B-101), on the canvas only.
@@ -802,9 +680,6 @@ export function deriveGraph(
 
     handedLines(attached, nodes, edges)
 
-    // Where the turn's teams meet: one node for all of them, each team's line drawn to it.
-    readyNode(state, run, ran, nodes, edges, link)
-
     // K-shared-bagli: what the turn's teams (or agents) shared, noted and remembered - one column right of them.
     const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes, edges, shared)
     nodes.push(...column.nodes)
@@ -852,7 +727,7 @@ function teamFrames(
 ): RanRow[] {
   const colours = chatColours(state)
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
-  // (A team not started has no agents to frame: Ready for you names it.)
+  // (A team not started has no agents to frame.)
   const frames = [
     ...ran.filter(one => one.state.status !== 'waiting'),
     ...(ran.length ? [] : byRoles(state, run, teams)),
@@ -874,17 +749,6 @@ function handedLines(attached: ConvState['attachments'], nodes: GraphNode[], edg
       if (nodes.some(n => n.id === target))
         edges.push({ id: `handed:${source}>${target}`, source, target, active: false, handed: true })
     }
-  }
-}
-
-function readyNode(state: ConvState, run: Run, ran: RanRow[], nodes: GraphNode[], edges: GraphEdge[], link: Link) {
-  if (ran.length > 0) {
-    const id = `ready:${run.id}`
-    nodes.push({ id, kind: 'ready', runId: run.id, refId: run.id, data: readyData(state, run, ran) })
-    const frames = ran
-      .filter(one => one.state.status !== 'waiting')
-      .map(row => ({ id: `team:${run.id}:${row.team_id}`, active: row.state.status === 'ready' }))
-    for (const { from, active } of readyLines(state, run, frames, nodes, edges)) link(from, id, active)
   }
 }
 
@@ -1369,10 +1233,9 @@ function framed(nodes: GraphNode[], edges: GraphEdge[]): GraphEdge[] {
   }
   for (const e of edges) {
     const [from, to] = [frameOf(e.source), frameOf(e.target)]
-    // (A lane discussion's member keeps its agent, to light it; CanvasView draws it from its frame. A frame's Checks keeps its
-    // line to Ready for you: the work's way out of the frame.)
+    // (A lane discussion's member keeps its agent, to light it; CanvasView draws it from its frame.)
     const ends = [byId.get(e.source)?.kind, byId.get(e.target)?.kind]
-    if (from === to || e.member || ends.includes('team') || ends[1] === 'ready') keep(e)
+    if (from === to || e.member || ends.includes('team')) keep(e)
     else if (e.messages && from && to) keep({ ...e, cross: true })
     else doorLine(e, from ?? e.source, to ?? e.target, ways, keep)
   }

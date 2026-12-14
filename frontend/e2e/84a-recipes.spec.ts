@@ -75,7 +75,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await recipesTab(page)
     // The ready ones first; Feature on the board, read-only: its UI review, at most two rounds back (T3: no other review
-    // of its own - KOLONİ's Checks run the tests and look at a big change).
+    // of its own).
     await expect(page.getByRole('button', { name: /^Feature/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: /^Bugfix/ })).toContainText('ready')
     await expect(page.getByRole('button', { name: /^UI review/ })).toBeVisible()
@@ -131,17 +131,16 @@ for (const theme of ['light', 'dark'] as const) {
     await part(page).getByLabel('Name').fill('Build it')
     await part(page).getByLabel('Who').selectOption('role:Coder')
     await page.getByRole('button', { name: '+ Ask me' }).click()
-    // Every arrow drawn as it is made, and still drawn once saved (B-85: they were gone till the recipe was opened again).
-    // (The drawing's own arrows: not the Checks step's, S5c - k-sira-016: the arrow to the end goes through it, last step →
-    // Checks → end, two.)
-    const arrows = page.locator('.recipe-flow .react-flow__edge:not(.recipe-checks-edge)')
-    await expect(arrows).toHaveCount(1)
-    await expect(page.locator('.recipe-flow .react-flow__edge.recipe-checks-edge')).toHaveCount(2)
+    // Every arrow drawn as it is made, and still drawn once saved (B-85: they were gone till the recipe was opened again):
+    // your message → Build it → the end (0.2.0: no Checks step between).
+    const arrows = page.locator('.recipe-flow .react-flow__edge')
+    await expect(arrows).toHaveCount(2)
+    await expect(page.locator('.recipe-flow .react-flow__node[data-id="checks:end"]')).toHaveCount(0)
     const gone = await arrowsTakenAway(page)
     await page.getByRole('button', { name: 'Save recipe' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
     await expect(page.locator('.recipe-said')).toHaveCount(0)
-    await expect(arrows).toHaveCount(1)
+    await expect(arrows).toHaveCount(2)
     expect(await gone()).toBe(0)
     await shot(page, `84a-recipes-${theme}`)
     expect(await lowContrast(page)).toEqual([])
@@ -225,7 +224,7 @@ test('an arrow is dragged from a part’s bottom to anywhere on another, a loop 
   await page.getByRole('button', { name: '+ Step' }).click()
   await page.getByRole('button', { name: '+ Step' }).click()
   const node = (id: string) => page.locator(`.recipe-flow .react-flow__node[data-id="${id}"]`)
-  const arrows = page.locator('.recipe-flow .react-flow__edge:not(.recipe-checks-edge)')
+  const arrows = page.locator('.recipe-flow .react-flow__edge')
   await expect(arrows).toHaveCount(1)
   // Let go on the part, not on its handle: the arrow is drawn all the same.
   await drag(page, node('start').locator('[data-handleid="out"]'), node('s1'))

@@ -111,11 +111,11 @@ function spine({ nodes, edges }: Drawn) {
   return { found, kinds, lines: ours.filter(e => !e.source.startsWith('checks:')).length }
 }
 
-test('an Evolve of four rounds opened (the owner’s, 11 Dec): its door, its brackets, its spine, one line into Checks - nothing else', async () => {
+test('an Evolve of four rounds opened (the owner’s, 11 Dec): its door, its brackets, its spine - nothing else', async () => {
   const { found, kinds, lines } = spine(await drawScene(rounds(4), opened(4)))
   expect(found).toEqual([])
-  expect(kinds).toEqual({ door: 1, brackets: 8, spine: 3, checks: 1 })
-  expect(lines).toBe(1 + 8 + 3 + 1)
+  expect(kinds).toEqual({ door: 1, brackets: 8, spine: 3, checks: 0 })
+  expect(lines).toBe(1 + 8 + 3)
 })
 
 test('an Evolve folded, at work, of one round or of eleven: nothing in its gutter, nothing through a card, its spine straight', async () => {

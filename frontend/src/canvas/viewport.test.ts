@@ -106,19 +106,6 @@ test('a fit on a stage a panel has narrowed is no further out than the fit at th
   expect(drawn(selected, coder).right).toBeLessThanOrEqual(narrow.width)
 })
 
-test('84b2: Ready for you is never left out of the fit - where it would be, the whole turn is fitted in what is left', () => {
-  // (Ready at the turn's right end: centred at the full width's zoom, it runs off the narrowed stage.)
-  const ready = { x: turn.x + turn.width - 200, y: turn.y, width: 200, height: 120 }
-  const cut = drawn(fitNarrowed(turn, narrow, full.width, null), ready)
-  expect(cut.right).toBeGreaterThan(narrow.width)
-  const view = fitNarrowed(turn, narrow, full.width, null, ready)
-  expect(view).toEqual(fitted(turn, narrow))
-  expect(drawn(view, ready).right).toBeLessThanOrEqual(narrow.width)
-  // in view at that zoom anyway: the zoom is kept, as ever
-  const inView = { ...ready, x: turn.x + turn.width / 2 - 100 }
-  expect(fitNarrowed(turn, narrow, full.width, null, inView).zoom).toBe(fitted(turn, full).zoom)
-})
-
 test('a turn that fits the narrowed stage at that zoom anyway is fitted to it as ever', () => {
   const small = { x: 0, y: 0, width: 400, height: 200 }
   expect(fitNarrowed(small, narrow, full.width, null)).toEqual(fitted(small, narrow))

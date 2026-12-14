@@ -47,6 +47,10 @@ hand. A file KOLONİ cannot read is listed with the reason.
 - **ends** (at most 10): `id`, `then` (`in`: take the work in; `report`: say what was found).
 - **arrows** (at most 200): `{"from", "to"}`.
 - **loops** (at most 20): `{"from", "to", "rounds"}`, going back, 1 to 5 rounds.
+- **checks** (before 0.2.0, optional): what a recipe's Checks step set - `tests`, `review`, `docs`, `ui`,
+  `config`, `scripts`, `style` (true or false) and `fix_rounds`. KOLONİ still reads it and saves it back
+  as it was, but nothing uses it: since 0.2.0 KOLONİ runs no check at a recipe's end and the editor draws
+  no Checks step.
 
 A recipe must start from `start`, reach an end on every path, and loop only backwards with a round limit (an
 Evolve's loop goes to its own step).

@@ -50,6 +50,12 @@ runs it." The Orchestrator then opens the lead with your message, and the lead o
 steps one after another. Switched off, the Orchestrator runs the team itself only where it has **No
 recipe**; a recipe still runs under its lead.
 
+The lead works on a git branch of its own, and the steps' agents write in its worktree. When the recipe
+ends, the lead reports and the whole team's work waits on one card, the lead's
+(**Merge koloni/… into main?**): the Orchestrator takes it in with `take_in`, sends it back to the lead,
+or asks you - a recipe that ends **Ask me, then in** tells it to ask you first. Two teams are two
+branches and two cards. See [How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends).
+
 ## Teams for a chat
 
 On the canvas, **Teams for this chat** chooses how the chat uses teams:
@@ -93,8 +99,8 @@ In every mode:
 In **Manual**, a turn that did work may open some of the teams you gave the chat and not others. The
 Orchestrator is first told once to open the missing team or say why not. If it still does not, a line
 at the turn's end says so, just above the Orchestrator's answer: "Quality was not opened in this
-turn." (or "… were not opened in this turn." for several). It is not on the **Teams' work is ready** card. A
-turn that opened none of them, because the Orchestrator answered itself, gets no such line.
+turn." (or "… were not opened in this turn." for several). A turn that opened none of them, because the
+Orchestrator answered itself, gets no such line.
 
 ## Waiting for another team
 
@@ -121,7 +127,8 @@ A coordinator counts no steps, as no agent does since 0.1.14: see [What stops an
 
 ![The canvas with a team: You, the Orchestrator, the Web app team's frame with its recipe's step strip and its Coder, and the Ready for you node saying it needs you](../images/team-canvas.png)
 
-*The Web app team at work: its frame holds the recipe's steps and the Coder, and **Ready for you** waits at the end.*
+*The Web app team at work: its frame holds the recipe's steps and the Coder. (The picture and the video are
+older than 0.2.0: a recipe's frame no longer ends on a **Ready for you** node - its work waits on its lead's card.)*
 
 Only recipes kept in KOLONİ are offered here, not a folder's own recipes.
 

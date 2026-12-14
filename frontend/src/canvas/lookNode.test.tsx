@@ -9,7 +9,7 @@ import type { ChecksData } from './checksNode'
 import { deriveGraph, type TeamData } from './deriveGraph'
 import { type LookData, lookData } from './lookNode'
 import { LookNode } from './nodes'
-import { drawScene, evolved, underCards } from './scenes.fixtures'
+import { drawScene, evolved, underCards, withChecks } from './scenes.fixtures'
 import { timeline } from './timeline'
 
 afterEach(() => {
@@ -48,12 +48,13 @@ function reviewer(id: string, candidate: string, name = 'Reviewer', status: Agen
   return { call, opened }
 }
 
-/** The Evolve scene (two rounds of two Coders: c1 c2, then c3 c4), with the row's record and the looks' agents. */
+/** The Evolve scene (two rounds of two Coders: c1 c2, then c3 c4), with the row's record and the looks' agents - the
+ * Orchestrator's main check after it. */
 function scene(
   record: Pick<ChatTeamState, 'look_rounds' | 'judge_rounds'> = {},
   ...looks: ReturnType<typeof reviewer>[]
 ) {
-  const state = evolved()
+  const state = withChecks(evolved())
   const web = structuredClone(state.conversation.teams[0])
   Object.assign(web.state!, record)
   return {

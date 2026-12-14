@@ -1,15 +1,14 @@
-import { rmSync } from 'node:fs'
-import path from 'node:path'
 import { expect, type Locator, type Page, test } from './fixtures'
-import { OWN, openFreshConversation, putAppBack, setProject, shot } from './helpers'
+import { OWN, openFreshConversation, putAppBack, repoProject, setProject, shot } from './helpers'
 import { judgeOnFast } from './judge-turn'
-import { PROJECT_DIR } from './paths.mjs'
 
 // The owner's pictures of 11 Dec: an Evolve of four rounds of two Coders on the canvas - lines ran down the frame's left from
 // every pick to every later Coder and from the work kept to every later Judge, too many to read ("oklar hâlâ çok karışık").
 // Now one spine: one line into the frame, each round's bracket into its Judge, one line straight down from each Judge to the
-// next round's line, one line into Checks. Played by the fake model: no measure command, so the Judge (the Fast tier's fake model) reads each round, the
-// work kept of the round before too; KOLONİ picks on its word at Full auto.
+// next round's line. Played by the fake model: no measure command, so the Judge (the Fast tier's fake model) reads each round, the
+// work kept of the round before too; KOLONİ picks on its word at Full auto. (0.2.0: the team's lead runs the Evolve on its
+// own git branch - the project a git repository of its own, so the lead has a branch and the candidates copies of it; no
+// Checks box at the recipe's end.)
 const RECIPE = 'Evolve 4 passes, canvas'
 // Pictures taken on request (KOLONI_SHOTS=1): runtime/shots/k-evolve-canvas-*.png.
 const snap = async (target: Locator, name: string) => {
@@ -104,7 +103,7 @@ const spine = (page: Page) =>
       .filter(line => cards.some(c => c.id === line.source || c.id === line.target) || line.target === frame.dataset.id)
       .filter(line => !line.source.startsWith('checks:'))
     const found: string[] = []
-    // T2b redraws this: the frame→lead line runs in the gutter today
+    // (The frame's line to its lead runs in the gutter.)
     const toLead = (line: { source: string; target: string }) =>
       line.source === frame.dataset.id && cards.some(c => c.lead && c.id === line.target)
     for (const line of lines) {
@@ -135,13 +134,9 @@ const spine = (page: Page) =>
   })
 
 async function evolve(page: Page, request: Parameters<typeof judgeOnFast>[0], word: string) {
-  const id = await openFreshConversation(page, { leadWrites: false })
-  await setProject(page, {
-    spawn_approval: 'never',
-    measure_command: '',
-    check_command: 'python check.py',
-    after_change: 'check',
-  })
+  const root = repoProject('evolve')
+  const id = await openFreshConversation(page, { leadWrites: false, root })
+  await setProject(page, { spawn_approval: 'never', measure_command: '' }, root)
   const graph = {
     version: 1,
     steps: [{ id: 'build', name: 'Make it better', who: { candidates: 'Coder', most: 2 } }],
@@ -168,11 +163,9 @@ async function evolve(page: Page, request: Parameters<typeof judgeOnFast>[0], wo
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
-/** What the spec changed, put back: the models, the project's commands, ev2.py, the recipe. */
-async function putBack(page: Page, request: Parameters<typeof judgeOnFast>[0], models: () => Promise<void>) {
+/** What the spec changed, put back: the models, the recipe. */
+async function putBack(request: Parameters<typeof judgeOnFast>[0], models: () => Promise<void>) {
   await models()
-  await setProject(page, { check_command: '', after_change: 'nothing' })
-  rmSync(path.join(PROJECT_DIR, 'ev2.py'), { force: true })
   const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: { id: string; name: string }[] }
   for (const one of recipes.filter(r => r.name === RECIPE))
     expect((await request.delete(`/api/recipes/${one.id}`, { headers: OWN })).ok()).toBe(true)
@@ -182,14 +175,10 @@ const evolved = (page: Page) =>
   expect(page.getByRole('region', { name: 'Chat' }).getByText('Evolved.').last()).toBeVisible({ timeout: 90_000 })
 
 for (const theme of ['dark', 'light'] as const)
-  test(`an Evolve of four rounds (${theme}): one line in, a bracket into each Judge, one straight down to each next round, one into Checks - nothing in its gutter`, async ({
+  test(`an Evolve of four rounds (${theme}): one line in, a bracket into each Judge, one straight down to each next round - nothing in its gutter`, async ({
     page,
     request,
   }) => {
-    test.fixme(
-      true,
-      "T2b: Evolve's canvas under its lead - its fake-model script still plays the Orchestrator running the row, and no 'Evolved.' comes",
-    )
     test.setTimeout(180_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1600, height: 1900 })
@@ -199,7 +188,8 @@ for (const theme of ['dark', 'light'] as const)
       const rounds = page.locator('.react-flow__node-round')
       const frame = page.locator('.react-flow__node-team')
       await evolved(page)
-      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
+      // (The turn's last thing drawn: KOLONİ's Checks node of the picks, after the Orchestrator.)
+      await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
       await expect(rounds).toHaveCount(4)
       // Its rounds folded (as a finished turn is drawn): one line down from each round's line to the next.
       const unfolded = rounds.locator('button[aria-expanded="true"]')
@@ -209,27 +199,20 @@ for (const theme of ['dark', 'light'] as const)
       if (theme === 'dark') await snap(frame, 'folded-dark')
       const folded = await spine(page)
       expect(folded.found).toEqual([])
-      expect(folded.kinds).toMatchObject({ door: 1, spine: 3, checks: 1 })
+      expect(folded.kinds).toMatchObject({ door: 1, spine: 3, checks: 0 })
       await page.getByRole('button', { name: 'Expand all' }).click()
       await expect(page.locator('.react-flow__node-judge')).toHaveCount(4)
       await still(page)
       await snap(frame, theme)
       const open = await spine(page)
       expect(open.found).toEqual([])
-      expect(open.kinds).toEqual({ door: 1, lead: 1, fromLead: 2, brackets: 8, spine: 3, checks: 1, all: 16 })
+      expect(open.kinds).toEqual({ door: 1, lead: 1, fromLead: 2, brackets: 8, spine: 3, checks: 0, all: 15 })
     } finally {
-      await putBack(page, request, models)
+      await putBack(request, models)
     }
   })
 
-test('an Evolve stopped after its first round: one line in, its bracket, one line into Checks', async ({
-  page,
-  request,
-}) => {
-  test.fixme(
-    true,
-    "T2b: Evolve's canvas under its lead - its fake-model script still plays the Orchestrator running the row, and no 'Evolved.' comes",
-  )
+test('an Evolve stopped after its first round: one line in, its bracket', async ({ page, request }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1600, height: 1900 })
   const models = await judgeOnFast(request)
@@ -244,8 +227,8 @@ test('an Evolve stopped after its first round: one line in, its bracket, one lin
     await snap(page.locator('.react-flow__node-team'), 'one-round')
     const one = await spine(page)
     expect(one.found).toEqual([])
-    expect(one.kinds).toEqual({ door: 1, lead: 1, fromLead: 2, brackets: 2, spine: 0, checks: 1, all: 7 })
+    expect(one.kinds).toEqual({ door: 1, lead: 1, fromLead: 2, brackets: 2, spine: 0, checks: 0, all: 6 })
   } finally {
-    await putBack(page, request, models)
+    await putBack(request, models)
   }
 })

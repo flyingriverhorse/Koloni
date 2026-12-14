@@ -369,6 +369,14 @@ class CandidatesMixin:
         copy = self._copies.get(winner)
         into = self._copies.get(self._lead_copy_of(winner, ctx.run_id))
         mine, was = self._seeded.pop(winner, ({}, {}))
+        one = self._ctxs.get(winner)
+        if copy is not None and into is None and one is not None and self._lead_in_project(one):
+            # Its lead works in the project: the winner's copy goes in as any agent's copy does,
+            # by the chat's level (`_into_project`) - where its lead and its helpers write.
+            self._candidates.discard(winner)
+            left_out = await self._into_project(one, copy, "completed", lambda: None)
+            note()
+            return left_out
         if copy is None or into is None:  # (none: it never started - `_candidate_copy`)
             return ""
         moved = await asyncio.to_thread(copy.moved_since, mine)
@@ -425,7 +433,8 @@ class CandidatesMixin:
             if copy is None or source is None
             else await asyncio.to_thread(copies.seed, copy, source)
         )
-        if copy is None or source is None or failed:
+        # (Its lead in the project itself: its copy, made of it now, holds the steps before.)
+        if copy is None or (source is None and not self._lead_in_project(child)) or failed:
             self._drop_copy(child.agent_id)
             return NO_CANDIDATE_COPY.format(
                 why=f"{_few(failed)} could not be copied into it"
@@ -433,9 +442,19 @@ class CandidatesMixin:
                 else "the project could not be copied"
             )
         self._seeded[child.agent_id] = await asyncio.to_thread(
-            lambda: (copy.snapshot()[0], source.snapshot()[0])
+            lambda: (copy.snapshot()[0], source.snapshot()[0] if source else {})
         )
         return None
+
+    def _lead_in_project(self: "AgentRunner", candidate: Ctx) -> bool:
+        """Whether a candidate's opener - its team lead - works in the project itself, git holding
+        no branch for it there (`_works_in`): a folder with no git, a detached HEAD, no commit."""
+        opener = self._ctxs.get(candidate.parent_id or "")
+        return (
+            opener is not None
+            and self._copy_owner(opener) is not None
+            and self._works_in(opener) is None
+        )
 
     async def _measure(self: "AgentRunner", child: Ctx) -> dict:
         """A candidate that finished, scored: the project's measure command run in its own copy

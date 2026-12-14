@@ -29,7 +29,6 @@ import {
   type DiscussionData,
   type GroupData,
   type PlanData,
-  type ReadyData,
   type RequestData,
   type RoundData,
   type TeamData,
@@ -281,7 +280,7 @@ export function ChecksNode({ data, selected }: NodeProps<Node<ChecksData>>) {
           <ListChecks size={13} />
         </span>
         <span className="node-title">Checks</span>
-        <span className="node-label mono">{data.recipe ? 'KOLONİ · end of the recipe' : 'KOLONİ'}</span>
+        <span className="node-label mono">KOLONİ</span>
         <ChecksMenu runId={data.runId} leadId={data.leadId} stoppable={data.stoppable} />
       </div>
       <div className="node-body">
@@ -744,9 +743,6 @@ const stepEnd = (step: TeamData['steps'][number]) => (
   </>
 )
 
-/** A frame's dot for its line to Ready for you: hidden where none leaves by it (a frame of roles, one whose Checks carry it). */
-const outDot = (data: TeamData) => (data.byRoles || data.noOut ? 'team-out found-handle' : 'team-out')
-
 /**
  * A chat team's recipe in the turn (slice 84b-2): a frame in its colour, drawn behind its agents' boxes. Its header
  * says the team, the recipe and its steps (done ticked, the one now filled), what its agents reported they used, and
@@ -779,7 +775,7 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
           Stop
         </button>
       )}
-      {/* (A recipe's team: its steps are drawn. Finish now takes its work to Ready for you as it stands.) */}
+      {/* (A recipe's team: its steps are drawn. Finish now takes its work to its end as it stands.) */}
       {atWork && !data.byRoles && data.steps.length > 0 && (
         <button
           type="button"
@@ -851,105 +847,14 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
           {error}
         </p>
       )}
-      {/* (Its line to Ready for you: low, under its card - canvas.css. A frame of roles has none, nor one whose Checks carry
-          it: its dot hidden, kept for a member's line and a line moved onto it, folded.) */}
-      <Handle type="source" position={Position.Right} isConnectable={false} className={outDot(data)} />
+      {/* (Its dot hidden: no line leaves by it of its own - kept for a member's line and a line moved onto it, folded.) */}
+      <Handle type="source" position={Position.Right} isConnectable={false} className="team-out found-handle" />
       {/* Findings handed out of it, from under it (only the line shows). After team-out: a line that names no dot leaves
           by the first. */}
       <Handle type="source" id="found-out" position={Position.Bottom} isConnectable={false} className="found-handle" />
       {/* Its door, by its header: the Lead's line comes in there, and the work line inside starts there. */}
       <Handle type="target" id="door-in" position={Position.Left} isConnectable={false} className="team-door" />
       <Handle type="source" id="door-out" position={Position.Left} isConnectable={false} className="team-door" />
-    </div>
-  )
-}
-
-/** Where Ready for you stands: the question it asks, the recipe's copy kept, whether it needs you, and its word for it. */
-function readyStands(data: ReadyData) {
-  const asked = data.questionId
-  // B-67: its turn ended before Take in - the recipe's copy is kept, Take in or Discard is still yours.
-  const kept = asked === null ? data.kept : null
-  // (B-142: a Take in's clash waits in the list too - not "Nothing waits to be taken in.")
-  const needs = asked !== null || kept !== null || data.rows.some(row => row.kept) || data.waiting.mine > 0
-  return { asked, kept, needs, label: needs ? 'NEEDS YOU' : data.taken ? 'IN' : data.waits ? 'WAITS' : 'DONE' }
-}
-
-/** What Ready for you says of the work: kept, waited for, at its end, in the project or not all of it. */
-function readySaid(data: ReadyData, kept: string | null, needs: boolean): string {
-  // B-84: what is in the project is said team by team - one taken in before is not "nothing".
-  const inSoFar = data.inProject.length
-    ? `In the project: ${data.inProject.join(', ')}.`
-    : 'Nothing is in the project yet.'
-  return kept
-    ? `The work ended before Take in${data.left ? ` (${data.left})` : ''}: the work is kept in the recipe’s copy, not in the project.`
-    : data.waits
-      ? `Waits for ${data.waits}.`
-      : needs
-        ? `${data.notStarted.length ? `${data.notStarted.join(', ')} did not start.` : 'Every team is at its end.'} ${inSoFar}`
-        : data.taken
-          ? 'In the project ✓'
-          : data.left
-            ? `Not all of it is in the project: ${data.left}`
-            : data.notStarted.length
-              ? `${data.notStarted.join(', ')} did not start.`
-              : 'Nothing waits to be taken in.'
-}
-
-/**
- * Where the turn's teams meet (slice 84b-2): dashed while it waits, saying for whom; "NEEDS YOU" once every team is at
- * its end, with each team's line and the checks its agents reported (never one nobody reported); "In the project ✓"
- * after Take in. What waits for you is answered in one place, the chat's Ready for you (K-bekleyenler): here, its count,
- * what it holds in one line, and the way there.
- */
-export function ReadyNode({ data, selected }: NodeProps<Node<ReadyData & Record<string, unknown>>>) {
-  const { openList } = useContext(NodeActions)
-  const { asked, kept, needs, label } = readyStands(data)
-  const said = readySaid(data, kept, needs)
-  return (
-    <div
-      className={`node ready-node ${needs ? 'ready-needs' : data.taken ? 'ready-in' : 'ready-waits'}${selected ? ' node-selected' : ''}`}
-    >
-      <Handle type="target" position={Position.Left} isConnectable={false} className="ready-door" />
-      <div className="node-head">
-        <span className="node-icon">
-          <ListChecks size={13} />
-        </span>
-        <span className="node-title">Ready for you</span>
-        {data.waiting.count > 0 && <span className="tag tag-warn">{data.waiting.count}</span>}
-        {data.waiting.decided > 0 && <span className="mono muted">{data.waiting.decided} decided</span>}
-        <span className="node-label mono">{label}</span>
-      </div>
-      <div className="node-body">
-        <div className="node-said">{said}</div>
-        {data.rows.map(row => (
-          <div key={row.team} className="ready-row" style={{ '--team': row.colour } as CSSProperties}>
-            <b>{row.team}</b> · {row.recipe} {row.done && <span className="ready-ok">✓</span>}
-            <div className="muted">{row.line}</div>
-          </div>
-        ))}
-        {(asked || kept) && data.alsoTakes && <div className="muted">{data.alsoTakes}</div>}
-        {asked && (
-          <div className="ready-checks">
-            {data.checks.length > 0 ? (
-              data.checks.map(check => (
-                <span key={check.text} className={`ready-check${check.passed ? '' : ' ready-check-left'}`}>
-                  {check.text}
-                </span>
-              ))
-            ) : (
-              <span className="ready-check ready-check-none">no check reported by its agents</span>
-            )}
-          </div>
-        )}
-        {data.waiting.count + data.waiting.decided > 0 && (
-          <div className="ready-list">
-            <div>{data.waiting.summary}</div>
-            <button type="button" className="link-btn nodrag" onClick={() => openList?.()}>
-              Open the list →
-            </button>
-          </div>
-        )}
-      </div>
     </div>
   )
 }

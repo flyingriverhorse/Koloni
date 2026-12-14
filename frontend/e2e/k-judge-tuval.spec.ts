@@ -6,9 +6,9 @@ import { judgedTurn } from './judge-turn'
 test.afterAll(async ({ request }) => putAppBack(request))
 
 // The Judge on the canvas (0.1.12): two candidates no number separates, the Judge asked twice at Full auto, its pick going
-// on with no card - a Judge node under the two in the recipe's frame, a line from each into it, and the Checks line from
-// the picked one alone (before: from every candidate that changed files).
-test('the Judge on the canvas: under the candidates it read, their lines into it, the picked one alone into Checks', async ({
+// on with no card - a Judge node under the two in the recipe's frame, a line from each into it. (0.2.0: no Checks box at the
+// recipe's end.)
+test('the Judge on the canvas: under the candidates it read, their lines into it, the picked one said', async ({
   page,
   request,
 }) => {
@@ -22,21 +22,19 @@ test('the Judge on the canvas: under the candidates it read, their lines into it
     await expect(judge).toContainText('Coder 2: 90 · 90')
     await expect(judge).toContainText('Coder: 60 · 60')
     await expect(judge).toContainText('two readings')
-    const checks = page.locator('.react-flow__node-checks')
-    await expect(checks).toContainText('✓ check.py', { timeout: 30_000 })
+    // (The turn's last thing drawn: KOLONİ's Checks node of the pick, after the Orchestrator.)
+    await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
     await settled(page)
     const card = (name: string) =>
       page
         .locator('.react-flow__node-agent')
         .filter({ has: page.locator('.node-title, .node-chip-name', { hasText: new RegExp(`^${name}$`) }) })
     const idOf = async (one: Locator) => (await one.getAttribute('data-id'))!
-    const [box, read] = [await idOf(checks), await idOf(judge)]
+    const read = await idOf(judge)
     const into = (id: string) => page.locator(`.react-flow__edge[data-testid$=">${id}"]`)
     for (const name of ['Coder', 'Coder 2'])
       await expect(page.getByTestId(`rf__edge-${await idOf(card(name))}>${read}`), name).toHaveCount(1)
     await expect(into(read)).toHaveCount(2)
-    await expect(page.getByTestId(`rf__edge-${await idOf(card('Coder 2'))}>${box}`)).toHaveCount(1)
-    await expect(into(box)).toHaveCount(1)
     await expect(card('Coder 2')).toContainText("picked by KOLONİ, on the Judge's word")
     await expect(card('Coder')).not.toContainText('picked')
     // In the frame, under the two; no line behind a card.

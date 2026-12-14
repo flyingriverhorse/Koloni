@@ -19,13 +19,11 @@ import {
   toolCall,
   userMessage,
 } from '../test-fixtures'
-import type { ChecksData } from './checksNode'
 import { type AgentData, type RoundData, type TeamData, deriveGraph } from './deriveGraph'
 import { foldAll, foldGraph, unfold } from './foldGraph'
 import {
   ARC_ROOM,
   ARC_STEP,
-  COL_GAP,
   DOOR_PAD,
   IN_GAP,
   NODE_H,
@@ -386,16 +384,10 @@ test('discussions between teams stand in one lane left of Ready for you, in the 
   expect(g.edges.filter(e => e.target.startsWith('discussion:')).every(e => e.member)).toBe(true)
   const { positions, sizes } = layoutGraph(g.nodes, g.edges)
   const box = (id: string) => ({ ...positions[id], ...(sizes[id] ?? { width: NODE_W, height: NODE_H }) })
-  const [first, second, ready] = [
-    box('discussion:d'),
-    box('discussion:late'),
-    box(g.nodes.find(n => n.kind === 'ready')!.id),
-  ]
+  const [first, second] = [box('discussion:d'), box('discussion:late')]
   expect(second).toEqual({ ...first, y: first.y + NODE_H + ROW_GAP })
-  // Left of Ready, under the height its lines come in at; right of the rest - the frames and their cards.
-  expect(first.x + first.width).toBeLessThan(ready.x)
-  expect(first.y).toBeGreaterThan(ready.y + 24)
-  const rest = g.nodes.filter(n => !n.parent && n.kind !== 'discussion' && n.kind !== 'ready')
+  // Right of the rest - the frames and their cards.
+  const rest = g.nodes.filter(n => !n.parent && n.kind !== 'discussion')
   for (const n of rest) expect(box(n.id).x + box(n.id).width).toBeLessThan(first.x - DOOR_PAD)
   // The lines: from a frame's right edge (the Lead's, out of its right and over the turn), down the gap, in at the
   // discussion's left dot - over no box (`memberLines`).
@@ -607,15 +599,14 @@ test('B-101: a chat whose teams have no recipe has its agents framed by their te
   ])
   const web = g.nodes.find(n => n.id === 'team:r:web')!.data as TeamData
   expect([web.team, web.recipe, web.stands, web.byRoles]).toEqual(['Web app', 'no recipe', 'done', true])
-  expect(g.nodes.some(n => n.kind === 'ready')).toBe(false)
   // Its Lead comes in at the door; nothing else is made up.
   expect(ways(g, e => e.door)).toEqual(['agent:r>team:r:web', 'agent:r>team:r:api'])
-  // Checked: KOLONİ's box in the last frame, no pass of a recipe to join it from - only the other frame lined to it.
+  // Checked: KOLONİ's box after the Orchestrator, in no frame.
   const proof = toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest"}', {
     provider_call_id: 'koloni_proof_p',
   })
   const checked = deriveGraph({ ...state, toolCalls: [proof] }, teams)
-  expect(ways(checked, e => e.target === 'checks:r')).toEqual(['team:r:web>checks:r'])
+  expect(checked.nodes.find(n => n.id === 'checks:r')?.team).toBeUndefined()
   // No teams: none.
   expect(
     deriveGraph({ ...state, conversation: { ...state.conversation, teams_mode: 'none' } }, teams).nodes.some(
@@ -1068,18 +1059,8 @@ test('5 Nov: no line of a frame runs under a card or over its header - nor under
     2,
     ['c5', 'c6'],
   )
-  // (And with KOLONİ's Checks box, the frame's last part: each candidate of the last round, each of a step at once, into it.)
-  const checked = (state: ReturnType<typeof convState>) => ({
-    ...state,
-    toolCalls: [
-      ...state.toolCalls,
-      toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest"}', { provider_call_id: 'koloni_proof_p' }),
-    ],
-    messages: [...state.messages, { ...assistantMessage('k', 'r', ''), role: 'checked' as const, agent_id: null }],
-  })
-  for (const state of [three, two, atOnce(), checked(three), checked(atOnce())]) {
+  for (const state of [three, two, atOnce()]) {
     const turn = drawn(state)
-    if (state.messages.length) expect(turn.g.edges.filter(e => e.target === 'checks:r').length).toBeGreaterThan(1)
     const lines = frameLegs(turn)
     expect(lines.length).toBeGreaterThan(2)
     for (const { e, legs } of lines) for (const leg of legs) expect(turn.hit(leg), e.id).toEqual([])
@@ -1221,10 +1202,9 @@ function crossing(turn: ReturnType<typeof drawn>) {
 test('21 Nov: the Orchestrator’s line into a frame goes straight to its door, bent half way - the lines of two teams share that trunk', () => {
   // (The Orchestrator's dot is about 21 px from an open frame's door: React Flow's 20 px stubs crossed and stepped back.)
   expect(bendOf(514, 535)).toEqual({ centerX: 524.5, offset: 0 })
-  // Farther - a door's line into its first column, a work line, a line to Ready for you - on the bus or just left of the
-  // column it goes to, as before; and so a line drawn leftward (talk with no team, a dragged card), never under the cards.
+  // Farther - a door's line into its first column, a work line - just left of the column it goes to, as before; and so a
+  // line drawn leftward (talk with no team, a dragged card), never under the cards.
   expect(bendOf(500, 545)).toEqual({ centerX: 525 })
-  expect(bendOf(800, 1000, 900)).toEqual({ centerX: 900 })
   expect(bendOf(600, 300)).toEqual({ centerX: 280 })
 })
 
@@ -1254,136 +1234,6 @@ test('5 Nov: Evolve with its earlier rounds opened: no line of it runs under a c
       .map(() => e.id),
   )
   expect(out).toEqual([])
-})
-
-test('S5c: in a recipe’s turn the Checks node is the frame’s last part - inside it, right of the recipe’s own steps, its arrow from its last pass’s agent', () => {
-  const rows = [
-    {
-      kind: 'tests',
-      state: 'passed' as const,
-      text: 'Tests passed: pytest -q - 4 passed',
-      command: 'pytest -q',
-      started_at: null,
-      counts: null,
-    },
-  ]
-  const checked = {
-    id: 'k',
-    conversation_id: 'c',
-    run_id: 'r',
-    agent_id: null,
-    role: 'checked' as const,
-    content: '',
-    created_at: at,
-    checked: rows,
-  }
-  const state = web({
-    runs: [{ ...run('r', 'completed'), teams: [row('web', 'Web app', AGENTS, PASSES, STEPS)] }],
-    messages: [checked],
-  } as Parameters<typeof web>[0])
-  const g = foldGraph(deriveGraph(state), OPENED)
-  const checks = g.nodes.find(node => node.kind === 'checks')
-  expect(checks?.team).toBe('team:r:web')
-  expect(checks?.data).toMatchObject({ recipe: true })
-  // (Joined from the last pass's agent - Reviews again, rev2 - not from the Orchestrator across the frame.)
-  expect(g.edges.filter(e => e.target === checks?.id).map(e => e.source)).toEqual(['agent:rev2'])
-  const { positions, sizes } = layoutGraph(g.nodes, g.edges)
-  const frame = { ...positions['team:r:web'], ...sizes['team:r:web'] }
-  const box = { ...positions[checks?.id ?? ''], width: NODE_W, height: NODE_H }
-  const agents = AGENTS.map(id => ({ ...positions[`agent:${id}`], ...sizes[`agent:${id}`] }))
-  // Right of every step, a column's gap past the last; inside the frame, clear of its edges.
-  expect(box.x).toBe(Math.max(...agents.map(one => one.x + one.width)) + COL_GAP)
-  expect(box.x + box.width).toBeLessThan(frame.x + frame.width)
-  expect(box.y).toBeGreaterThan(frame.y)
-  expect(box.y + box.height).toBeLessThan(frame.y + frame.height)
-  for (const one of agents)
-    expect(one.x + one.width <= box.x || box.y + box.height <= one.y || one.y + one.height <= box.y).toBe(true)
-  // Folded, the frame holds it: not drawn, its lines go to the frame.
-  const folded = foldGraph(deriveGraph(state), { 'team:r:web': false })
-  expect(folded.nodes.some(node => node.kind === 'checks')).toBe(false)
-})
-
-test('tuval-kontrol-dongusu: in a recipe’s turn the loop of KOLONİ’s looks is the frame’s last part - inside it, over none of its agents', () => {
-  const rows = [
-    {
-      kind: 'tests',
-      state: 'passed' as const,
-      text: 'Tests passed: pytest -q - 4 passed',
-      command: 'pytest -q',
-      started_at: null,
-      counts: null,
-    },
-    {
-      kind: 'rounds',
-      state: 'note' as const,
-      text: 'Sent back to fix: 1 of 2 rounds (1 blocking finding)',
-      command: null,
-      started_at: null,
-      counts: null,
-    },
-  ]
-  // (Its passes as KOLONİ wrote them: the Reviewer held, the recipe's own roles fixed it - none opened by the send-back -, then let it stand.)
-  const pass = (n: number, look: string, verdict: string, sent: 'fix' | null) => ({
-    n,
-    kind: 'check' as const,
-    tests: 'passed' as const,
-    looks: [{ agent_id: look, role: 'Reviewer', verdict }],
-    why: sent && '1 blocking finding',
-    sent,
-    fixers: [],
-  })
-  const checked = {
-    id: 'k',
-    conversation_id: 'c',
-    run_id: 'r',
-    agent_id: null,
-    role: 'checked' as const,
-    content: '',
-    created_at: at,
-    checked: rows,
-    passes: [pass(1, 'look1', 'HOLD', 'fix'), pass(2, 'look2', 'MERGE', null)],
-  }
-  // KOLONİ's Reviewer twice - its calls after the recipe's agents; the recipe's own roles fixed in between, in the frame.
-  const looks = ['look1', 'look2'].map((id, n) => ({
-    ...sub(id, 'Reviewer'),
-    name: n ? 'Reviewer 2' : 'Reviewer',
-    tool_call_id: `s${id}`,
-  }))
-  const calls = looks.map((one, n) =>
-    toolCall(`s${one.id}`, 'r', 'spawn_agent', 'succeeded', '{}', {
-      seq: 50 + n,
-      provider_call_id: `koloni_proof_review_${n}`,
-    }),
-  )
-  const base = web()
-  const state = {
-    ...base,
-    runs: [{ ...run('r', 'completed'), teams: [row('web', 'Web app', AGENTS, PASSES, STEPS)] }],
-    agents: [...base.agents, ...looks],
-    toolCalls: calls,
-    messages: [checked],
-  } as typeof base
-  const g = foldGraph(deriveGraph(state), OPENED)
-  const checks = g.nodes.find(node => node.kind === 'checks')!
-  expect(checks.team).toBe('team:r:web')
-  expect((checks.data as ChecksData).loop).toMatchObject({
-    loop: true,
-    looks: [{ name: 'Reviewer', count: 2 }],
-    fixes: [],
-  })
-  expect(g.nodes.some(node => node.id === 'agent:look1' || node.id === 'agent:look2')).toBe(false)
-  const { positions, sizes } = layoutGraph(g.nodes, g.edges)
-  const frame = { ...positions['team:r:web'], ...sizes['team:r:web'] }
-  const box = { ...positions[checks.id], ...sizes[checks.id] }
-  expect(box.width).toBeGreaterThan(NODE_W)
-  // In the frame, the frame grown round it; under all of its agents, over none.
-  expect(box.x).toBeGreaterThan(frame.x)
-  expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width)
-  expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height)
-  for (const id of AGENTS) {
-    const one = { ...positions[`agent:${id}`], ...sizes[`agent:${id}`] }
-    expect(one.y + one.height <= box.y || box.x + box.width <= one.x || one.x + one.width <= box.x, id).toBe(true)
-  }
 })
 
 test('the Checks node stands a row’s gap under the Orchestrator, below its checked strip; its arrow straight down from it', () => {
