@@ -1,8 +1,10 @@
-"""Working copies for sub-agents that are a CLI with tools of its own (slice 19c, completed):
-native Claude Code and native Codex opened with spawn_agent are started in a copy of the
-project, what they change is found there, and it is taken into the project when their work
-is over - like any other sub-agent's. The lead stays in the project. Native agy too (slice
-20b), tried with its stand-in only.
+"""Working folders for sub-agents that are a CLI with tools of its own (slice 19c, completed):
+native Claude Code and native Codex opened with spawn_agent are started in their own branch's
+worktree (K3a: in a git project, as the app runs), what they change is found there, and it waits
+on their card for the Orchestrator's take_in or the user's Merge - like any other sub-agent's.
+The lead stays in the project. Native agy too (slice 20b), tried with its stand-in only. What
+pins a plain copy's own layout, or what a native CLI is given of git in a worktree (an open
+question), is in tests/test_native_copies_old_order.py.
 
 Whole turns, with the stand-ins for the CLIs.
 """
@@ -11,7 +13,9 @@ import json
 import os
 from pathlib import Path
 
-from app.agent import LINKED_IN, NOT_LINKED_IN
+import pytest
+
+from app.agent import LINKED_IN, NOT_LINKED_IN, take_in_gates
 from app.config import load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
@@ -20,15 +24,38 @@ from app.workspace import copies
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, waits
+from tests.test_claim_scenarios import agent, git_project, waits
 from tests.test_claims import edit
 from tests.test_claude_native import claude_app, hello  # noqa: F401  (a fixture)
+from tests.test_copy_runner import taken, tree_of, worktrees
 from tests.test_copy_scenarios import files
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_spawn import call, reported, role_id, spawn, step
+from tests.test_take_in_scenarios import git as git_run
 
 ORIGIN = "http://127.0.0.1:8790"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+# Tests of what holds between agents in the project itself: their project has no git.
+IN_THE_PROJECT = {"test_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file"}
+
+
+@pytest.fixture
+def project_dir(project_dir, monkeypatch, request):
+    """K3a, as the app runs: the project a git repository of one commit (node_modules/ ignored, as
+    a project has it: a worktree links it in) - a native CLI sub-agent the Orchestrator opens works
+    on a branch of its own, in a worktree, and its work waits on its card for a take_in or the
+    user's Merge. Where git holds none it works in the project itself (`IN_THE_PROJECT`)."""
+    if request.node.originalname in IN_THE_PROJECT:
+        return project_dir
+    return git_project(project_dir, monkeypatch, ignore="node_modules/\n")
+
 
 # Claude Code names its files by absolute paths: "CWD" is the folder it was started in.
 WRITE = {
@@ -75,12 +102,14 @@ def copies_left(settings_env):
 # --- Claude Code --------------------------------------------------------------------------
 
 
-def test_a_native_claude_sub_agent_works_in_its_copy_and_its_changes_are_taken_at_the_end(
+def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_for_a_merge(
     claude_app,
     wait_run,
     project_dir,
     settings_env,  # noqa: F811
 ):
+    """(What it is given and told of git there is an open question: the plain copy's ceiling, no
+    hooks and "git does not work" stay in tests/test_native_copies_old_order.py.)"""
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
     client, provider, default = claude_app(
@@ -90,26 +119,20 @@ def test_a_native_claude_sub_agent_works_in_its_copy_and_its_changes_are_taken_a
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     coder = agent(snap, "Coder")
-    assert coder["copy"] == {"state": "own"} and agent(snap, "Lead")["copy"] is None
+    assert coder["copy"]["state"] == "own" and agent(snap, "Lead")["copy"] is None
     seen = claude_app.record()
-    # started in its copy, under the runtime root - not in the project
-    tree = copies.folder(load_settings(settings_env).runtime_root, project_dir) / coder["id"]
-    tree = tree / copies.TREE
-    assert Path(seen["cwd"]) == tree
-    # git there looks no higher than the copies folder: never into a repository above it
-    assert seen["git_ceiling"] == str(tree.parent.parent)
-    # ... and runs no hook of the one it finds: its hooks folder is an empty one beside the tree
-    assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
+    # started in its branch's worktree - not in the project
+    tree = tree_of(client, snap)
+    assert Path(seen["cwd"]) == tree and worktrees(project_dir) == [tree.parent]
     argv = seen["argv"]
-    # the folders the copy shares with the project, by where they really are
+    # the folders the worktree shares with the project, by where they really are
     assert [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"] == [
         str((project_dir / "node_modules").resolve())
     ]
     assert f'The project folder is "{tree}"' in seen["stdin"]
-    assert "a copy of the project of your own" in seen["stdin"]
-    assert "git does not work in the copy" in seen["stdin"]
+    assert "your own branch's worktree" in seen["stdin"]
     assert LINKED_IN in seen["stdin"] and NOT_LINKED_IN not in seen["stdin"]
-    # the write in the copy was allowed as asked, nobody having been asked
+    # the write in the worktree was allowed as asked, nobody having been asked
     assert seen["asked"] == [
         {
             "behavior": "allow",
@@ -119,12 +142,17 @@ def test_a_native_claude_sub_agent_works_in_its_copy_and_its_changes_are_taken_a
             },
         }
     ]
-    assert hello(project_dir) == "print('hello')\n"  # taken when its work was over
-    assert changes(snap) == [("hello.py", "applied", "cli")]
+    # its work waits on its card: nothing of it in the project yet
+    assert hello(project_dir) == "print('hi')\n"
+    assert changes(snap) == [("hello.py", "in_copy", "cli")]
     assert snap["file_changes"][0]["agent_id"] == coder["id"]
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    assert copies_left(settings_env) == [] and snap["claims"] == []
-    assert reported(default.calls[1][-1]["content"]) == "Coder finished.\n\nFixed."
+    assert [m["status"] for m in snap["merges"]] == ["kept"] and snap["claims"] == []
+    assert reported(default.calls[1][-1]["content"]).startswith("Coder finished.\n\nFixed.")
+    assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert hello(project_dir) == "print('hello')\n"
+    assert changes(snap) == [("hello.py", "merged", "cli")]
+    assert worktrees(project_dir) == []
 
 
 def test_what_a_native_sub_agent_asks_for_outside_its_copy_is_refused(
@@ -158,6 +186,7 @@ def test_what_a_native_sub_agent_asks_for_outside_its_copy_is_refused(
     cid, run_id = begin(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     wrote, read, shared, left_out, linked = claude_app.record()["asked"]
     assert wrote["behavior"] == "deny" and "outside your working copy" in wrote["message"]
     assert read["behavior"] == "deny" and "outside your working copy" in read["message"]
@@ -190,6 +219,7 @@ def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
     cid, run_id = begin(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     up, full, own = claude_app.record()["asked"]
     assert up["behavior"] == "deny" and "outside your working copy" in up["message"]
     assert full["behavior"] == "deny" and "outside your working copy" in full["message"]
@@ -206,6 +236,8 @@ def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_
     under that name in the copy would be dropped without a word. A file named like such a
     folder is a file like any other; and Windows drops the dot at the end of `dist.`."""
     (project_dir / "build").write_text("old\n", encoding="utf-8")
+    git_run(project_dir, "add", "build")
+    git_run(project_dir, "commit", "-qm", "build")  # (the project's file, on its branch too)
 
     def write(path):
         return {"tool": "Write", "input": {"file_path": path, "content": "x"}, "write": [path, "x"]}
@@ -228,8 +260,11 @@ def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_
     assert deeper["behavior"] == "deny" and "shares with the project" in deeper["message"]
     assert dotted["behavior"] == "deny" and "not part of a working copy" in dotted["message"]
     assert a_file["behavior"] == "allow"
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    assert changes(snap) == [("build", "in_copy", "cli")]
+    assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
     assert (project_dir / "build").read_text(encoding="utf-8") == "x"
-    assert changes(snap) == [("build", "applied", "cli")]
+    assert changes(client.get(f"/api/conversations/{cid}").json()) == [("build", "merged", "cli")]
     assert not (project_dir / "node_modules").exists() and not (project_dir / "dist").exists()
 
 
@@ -255,6 +290,7 @@ def test_in_its_copy_with_links_a_native_sub_agents_command_that_deletes_is_aske
     )
     assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=20)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     (asked,) = claude_app.record()["asked"]
     assert asked["behavior"] == "deny"
     said = json.loads(
@@ -292,7 +328,7 @@ def test_a_native_sub_agent_that_may_only_read_gets_no_copy(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Reader")["copy"] is None and snap["merges"] == []
     assert claude_app.record()["cwd"] == str(project_dir)
-    assert copies_left(settings_env) == []
+    assert copies_left(settings_env) == [] and worktrees(project_dir) == []
 
 
 def test_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file(
@@ -337,6 +373,9 @@ def test_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file(
         "run"
     ]["id"]
     snap = until(client, second, lambda s: waits(s, "Coder") is not None, timeout=20)
+    # (no git here: it works in the project itself, where the Lead's claim holds the file - a Coder
+    # on a branch writes in its worktree, and the two meet at the merge)
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}
     assert waits(snap, "Coder") == ("Lead", "hello.py")
     assert agent(snap, "Coder")["status"] == "blocked"
     gate.release()
@@ -382,7 +421,7 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
     )
     cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
     # (Since slice 89b its Agent tool reaches KOLONİ through its hook: below Full auto, a card. Its
-    # copy then goes in by itself at Auto-edit - its card was Ask before changes', gone in 0.2.0.)
+    # branch then waits on its card, as any agent's.)
     (asked,) = until(client, cid, lambda s: s["questions"], timeout=20)["questions"]
     assert "Agent" in asked["question"]
     client.post(
@@ -390,10 +429,11 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
     )
     snap = wait_run(client, cid, run_id, timeout=20)
     assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     coder = agent(snap, "Coder")["id"]
     assert [(c["path"], c["status"], c["agent_id"]) for c in snap["file_changes"]] == [
-        ("sub.txt", "applied", coder),
-        ("hello.py", "applied", coder),
+        ("sub.txt", "in_copy", coder),
+        ("hello.py", "in_copy", coder),
     ]
     sub = next(t for t in snap["tool_calls"] if t["name"] == "claude__Agent")
     wrote = next(
@@ -401,7 +441,14 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
     )
     assert wrote["parent_call_id"] == sub["id"]
     (card,) = snap["merges"]
-    assert files(card) == {"hello.py": "applied", "sub.txt": "applied"}, card
+    assert card["status"] == "kept" and files(card) == {"hello.py": "ready", "sub.txt": "ready"}
+    assert not (project_dir / "sub.txt").exists()
+    assert files(taken(client, cid)) == {"hello.py": "applied", "sub.txt": "applied"}
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [
+        ("sub.txt", "merged"),
+        ("hello.py", "merged"),
+    ]
     assert (project_dir / "sub.txt").read_text(encoding="utf-8") == "by its helper\n"
     assert hello(project_dir) == "print('hello')\n"
 
@@ -419,6 +466,7 @@ def test_stop_keeps_a_native_sub_agents_copy_for_the_user(
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "cancelled"
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     (kept,) = snap["merges"]
     assert kept["status"] == "kept" and files(kept) == {"hello.py": "ready"}
     assert hello(project_dir) == "print('hi')\n"
@@ -466,13 +514,17 @@ def test_a_native_lead_works_in_the_project_as_before(
 # --- Codex --------------------------------------------------------------------------------
 
 
-def test_what_a_native_codex_sub_agent_changes_is_found_in_its_copy_and_taken_at_the_end(
+def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_waits_for_a_merge(
     native_app,
     wait_run,
     project_dir,
     settings_env,  # noqa: F811
 ):
+    """(What it is given and told of git there is an open question: the plain copy's ceiling and
+    no hooks stay in tests/test_native_copies_old_order.py.)"""
     (project_dir / "old.txt").write_text("old\n", encoding="utf-8")
+    git_run(project_dir, "add", "old.txt")
+    git_run(project_dir, "commit", "-qm", "old")
     client, provider, default = native_app(
         [
             {"write": "hello.py", "content": "print('hello')\n"},
@@ -494,15 +546,12 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_copy_and_taken_at
     assert hello(project_dir) == "print('hi')\n" and (project_dir / "old.txt").is_file()
     assert not (project_dir / "made.txt").exists()
     coder = agent(snap, "Coder")
-    assert coder["copy"] == {"state": "own"}
+    assert coder["copy"]["state"] == "own"
     seen = native_app.record()
-    tree = copies.folder(load_settings(settings_env).runtime_root, project_dir) / coder["id"]
-    tree = tree / copies.TREE
-    assert Path(seen["cwd"]) == tree
+    tree = tree_of(client, snap)
+    assert Path(seen["cwd"]) == tree and worktrees(project_dir) == [tree.parent]
     assert seen["thread"]["cwd"] == str(tree)
-    assert seen["git_ceiling"] == str(tree.parent.parent)
-    assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
-    assert "a copy of the project of your own" in seen["stdin"]
+    assert "your own branch's worktree" in seen["stdin"]
     question = snap["questions"][0]
     assert (
         client.post(f"/api/questions/{question['id']}/answer", json={"answer": "yes"}).status_code
@@ -510,47 +559,57 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_copy_and_taken_at
     )
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # its work waits on its card: still nothing in the project
+    assert hello(project_dir) == "print('hi')\n" and (project_dir / "old.txt").is_file()
+    assert [m["status"] for m in snap["merges"]] == ["kept"]
+    # (The answer to the Coder's question follows it, told the Lead as the user's own - B-145.)
+    assert reported(default.calls[-1][-2]["content"]).startswith(
+        "Coder finished.\n\nChanged the greeting."
+    )
+    assert default.calls[-1][-1]["content"].startswith("The user answered Coder's question")
+    assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert hello(project_dir) == "print('hello')\n"
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command\n"
     assert not (project_dir / "old.txt").exists()
     assert sorted(changes(snap)) == [
-        ("hello.py", "applied", "cli"),
-        ("made.txt", "applied", "cli"),
-        ("old.txt", "applied", "cli"),
+        ("hello.py", "merged", "cli"),
+        ("made.txt", "merged", "cli"),
+        ("old.txt", "merged", "cli"),
     ]
     assert all(c["agent_id"] == coder["id"] for c in snap["file_changes"])
-    assert copies_left(settings_env) == []
-    # (The answer to the Coder's question follows it, told the Lead as the user's own - B-145.)
-    assert reported(default.calls[-1][-2]["content"]) == "Coder finished.\n\nChanged the greeting."
-    assert default.calls[-1][-1]["content"].startswith("The user answered Coder's question")
+    assert worktrees(project_dir) == []
 
 
-def test_a_file_that_changed_in_the_project_meanwhile_is_a_conflict_for_a_native_sub_agent_too(
+def test_a_file_that_changed_in_the_project_meanwhile_is_in_the_way_of_a_native_sub_agent_too(
     native_app,
     wait_run,
     project_dir,
     settings_env,  # noqa: F811
 ):
+    """The user's own change of a file its branch changes, not committed: the Merge refuses
+    and says why; nothing written over it; Discard leaves it as it is."""
     client, provider, _ = native_app(
         [
             {"write": "hello.py", "content": "print('codex')\n"},
             {"koloni": "ask_user", "args": {"question": "Go on?"}},
             {"say": "Done."},
         ],
-        default_steps=LEAD,
+        default_steps=[LEAD[0], text("Not for me to say."), LEAD[1]],
     )
     cid, run_id = begin(client, project_dir, provider)
     snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     (project_dir / "hello.py").write_text("print('the user')\n", encoding="utf-8")
     client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
-    snap = until(
-        client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=20
-    )
-    assert files(snap["merges"][0]) == {"hello.py": "conflict"}
-    assert hello(project_dir) == "print('the user')\n"  # not written over unasked
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert hello(project_dir) == "print('the user')\n" and copies_left(settings_env) == []
+    (card,) = snap["merges"]
+    assert card["status"] == "kept" and card["branch"]["dirty"] == ["hello.py"], card["branch"]
+    went = client.post(f"/api/merges/{card['id']}/approve")
+    assert went.status_code == 409 and "uncommitted changes are in the way" in went.text, went.text
+    assert hello(project_dir) == "print('the user')\n"  # not written over unasked
+    assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
+    assert hello(project_dir) == "print('the user')\n" and worktrees(project_dir) == []
 
 
 def test_in_a_project_too_big_to_copy_a_native_sub_agent_works_in_the_project_as_before(
@@ -576,15 +635,17 @@ def test_in_a_project_too_big_to_copy_a_native_sub_agent_works_in_the_project_as
     assert hello(project_dir) == "print('hello')\n" and copies_left(settings_env) == []
 
 
-def test_a_native_sub_agent_that_cannot_be_started_gets_no_copy_of_the_project(
+def test_a_native_sub_agent_that_cannot_be_started_leaves_no_branch_nor_card(
     native_app,
     wait_run,
     project_dir,
     settings_env,
     tmp_path,  # noqa: F811
 ):
-    """A skill of the user's that cannot be switched off: Codex is not started - and the
-    project was copied first, for nothing."""
+    """A skill of the user's that cannot be switched off: Codex is not started, and nothing of
+    its branch is left. (Its worktree is made before it starts, then goes: whether that may be
+    is not decided - findings3b; the plain copy's "not copied for nothing" stays in
+    tests/test_native_copies_old_order.py.)"""
     skill = tmp_path / "codex-home" / "skills" / "it's"
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
@@ -593,7 +654,8 @@ def test_a_native_sub_agent_that_cannot_be_started_gets_no_copy_of_the_project(
     snap = wait_run(client, cid, run_id, timeout=20)
     coder = agent(snap, "Coder")
     assert coder["status"] == "failed" and "cannot be switched off" in coder["error"]
-    assert coder["copy"] is None and copies_left(settings_env) == [] and snap["merges"] == []
+    assert snap["merges"] == [] and worktrees(project_dir) == []
+    assert git_run(project_dir, "branch", "--list", "koloni/*") == ""
     assert not (tmp_path / "record.json").exists()
     # and a check of the provider says the same, rather than that all is well
     said = client.post(f"/api/providers/{provider['id']}/test").json()
@@ -614,48 +676,19 @@ def test_a_native_sub_agent_that_fails_leaves_a_card_with_what_it_had_changed(
     # B-322: the lead hears at once, and the card waits for the user after the turn
     snap = wait_run(client, cid, run_id, timeout=20)
     assert agent(snap, "Coder")["status"] == "failed"
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     assert snap["merges"][0]["status"] == "kept"
     assert files(snap["merges"][0]) == {"hello.py": "ready"}
     assert changes(snap) == [("hello.py", "in_copy", "cli")]
     assert hello(project_dir) == "print('hi')\n"
     told = default.calls[1][-1]["content"]
-    assert told.startswith("Coder failed: Codex exited with code 3") and "(hello.py)" in told
+    assert told.startswith("Coder failed: Codex exited with code 3")
+    assert 'wrote 1 ("hello.py")' in told and "\n\nWAITS: " in told  # (what waits for it)
     assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
     snap = client.get(f"/api/conversations/{cid}").json()
     assert hello(project_dir) == "print('half')\n"
-    assert changes(snap) == [("hello.py", "applied", "cli")]
-    assert copies_left(settings_env) == []
-
-
-def test_what_another_agents_merge_puts_in_a_native_agents_copy_is_not_put_down_to_it(
-    native_app,
-    wait_run,
-    project_dir,
-    settings_env,  # noqa: F811
-):
-    """The project's file changed and the copy, which had not changed it, got the new one:
-    that is not something the CLI did."""
-    client, provider, _ = native_app(
-        [
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
-            {"write": "mine.txt", "content": "mine\n"},
-            {"say": "Done."},
-        ],
-        default_steps=LEAD,
-    )
-    cid, run_id = begin(client, project_dir, provider, "auto_edit")
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
-    runner = client.app.state.runner
-    (copy,) = [c for c in runner._copies.values() if c is not None]
-    (project_dir / "hello.py").write_text("print('taken in')\n", encoding="utf-8")
-    assert copy.refresh("hello.py")  # as another agent's merge does
-    lead = next(ctx for ctx in runner._ctxs.values() if ctx.depth == 0)
-    client.portal.call(runner._seen_by_watchers, lead, {"hello.py"})  # and tells the watches
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert changes(snap) == [("mine.txt", "applied", "cli")]
-    assert hello(project_dir) == "print('taken in')\n"
+    assert changes(snap) == [("hello.py", "merged", "cli")]
+    assert worktrees(project_dir) == []
 
 
 def test_an_agent_a_native_sub_agent_opens_works_in_its_copy_and_goes_in_with_it(
@@ -695,17 +728,22 @@ def test_an_agent_a_native_sub_agent_opens_works_in_its_copy_and_goes_in_with_it
         (c["path"], c["status"], c["origin"], by[c["agent_id"]]) for c in snap["file_changes"]
     ) == [("hello.py", "in_copy", "cli", "Coder"), ("made.txt", "in_copy", "koloni", "Writer")]
     assert agent(snap, "Writer")["copy"] == {"state": "parent"}
-    assert not (project_dir / "made.txt").exists() and len(copies_left(settings_env)) == 1
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its branch's worktree)
+    assert not (project_dir / "made.txt").exists() and len(worktrees(project_dir)) == 1
     client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [m["status"] for m in snap["merges"]] == ["kept"]  # (one card: the Coder's branch)
+    assert not (project_dir / "made.txt").exists()
+    assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "new\n"
     assert hello(project_dir) == "print('hello')\n"
     assert sorted(changes(snap)) == [
-        ("hello.py", "applied", "cli"),
-        ("made.txt", "applied", "koloni"),
+        ("hello.py", "merged", "cli"),
+        ("made.txt", "merged", "koloni"),
     ]
-    assert copies_left(settings_env) == []
+    assert worktrees(project_dir) == []
 
 
 def test_a_native_lead_that_opens_a_native_sub_agent_stays_in_the_project(
@@ -728,17 +766,30 @@ def test_a_native_lead_that_opens_a_native_sub_agent_stays_in_the_project(
     cid, run_id = begin(client, project_dir, provider, lead=provider)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (its Coder goes on past the Lead's answer: its report wakes the Lead's next one)
+    snap = until(
+        client,
+        cid,
+        lambda s: (
+            "Coder 2" in {a["name"] for a in s["agents"]}
+            and all(a["status"] in ("completed", "failed") for a in s["agents"])
+            and all(r["status"] not in ("running", "queued") for r in s["runs"])
+        ),
+        timeout=60,
+    )
     by = {a["name"]: a for a in snap["agents"]}
     assert {name: (a["copy"] or {}).get("state") for name, a in by.items()} == {
         "Lead": None,
         "Coder": "own",
         "Coder 2": "parent",
-    }
+    }, [(t["name"], t["status"], (t["result"] or "")[:300]) for t in snap["tool_calls"]]
+    first = next(a for a in snap["agents"] if a["name"] == "Lead")  # (its first answer's)
     assert hello(project_dir) == "print('hello')\n" and copies_left(settings_env) == []
     # the lead's was written in the project; the others' had nothing left to change
     assert [(c["path"], c["status"], c["agent_id"]) for c in snap["file_changes"]] == [
-        ("hello.py", "applied", by["Lead"]["id"])
+        ("hello.py", "applied", first["id"])
     ]
+    assert snap["merges"] == [] and worktrees(project_dir) == []  # (nothing waits)
 
 
 # --- how each CLI is started --------------------------------------------------------------
@@ -767,12 +818,14 @@ def test_the_arguments_a_native_cli_is_started_with_in_a_copy(tmp_path):
 # --- agy, native (with the stand-in only: the real CLI was not run with the flag) ---------
 
 
-def test_a_native_agy_sub_agent_works_in_its_copy_and_its_change_is_taken_at_the_end(
+def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a_merge(
     agy_app,
     wait_run,
     project_dir,
     settings_env,  # noqa: F811
 ):
+    """(What it is given of git there is an open question: the plain copy's ceiling and no hooks
+    stay in tests/test_native_copies_old_order.py.)"""
     client, provider, default = agy_app(
         [
             {
@@ -791,25 +844,27 @@ def test_a_native_agy_sub_agent_works_in_its_copy_and_its_change_is_taken_at_the
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     coder = agent(snap, "Coder")
-    assert coder["copy"] == {"state": "own"} and agent(snap, "Lead")["copy"] is None
+    assert coder["copy"]["state"] == "own" and agent(snap, "Lead")["copy"] is None
     seen = agy_app.record()
-    tree = copies.folder(load_settings(settings_env).runtime_root, project_dir) / coder["id"]
-    tree = tree / copies.TREE
+    tree = tree_of(client, snap)
     assert Path(seen["cwd"]) == tree and SKIP in seen["argv"]
-    assert seen["env"]["GIT_CEILING_DIRECTORIES"] == str(tree.parent.parent)
-    assert (
-        f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["env"]["GIT_CONFIG_PARAMETERS"]
-    )
+    assert worktrees(project_dir) == [tree.parent]
     told = json.loads(seen["stdin"])["message"]["content"]
     assert f'The project folder is "{tree}"' in told
-    assert "a copy of the project of your own" in told
-    # its copy has none of the project's dependency folders, and it is not told it has
+    assert "your own branch's worktree" in told
+    # its worktree has none of the project's dependency folders, and it is not told it has
     assert NOT_LINKED_IN in told and "shared with it" not in told
-    assert hello(project_dir) == "print('hello')\n"  # taken when its work was over
-    assert changes(snap) == [("hello.py", "applied", "cli")]
+    # its work waits on its card: nothing of it in the project yet
+    assert hello(project_dir) == "print('hi')\n"
+    assert changes(snap) == [("hello.py", "in_copy", "cli")]
     assert snap["file_changes"][0]["agent_id"] == coder["id"]
-    assert copies_left(settings_env) == [] and snap["claims"] == []
-    assert reported(default.calls[1][-1]["content"]) == "Coder finished.\n\nFixed."
+    assert [m["status"] for m in snap["merges"]] == ["kept"] and snap["claims"] == []
+    assert reported(default.calls[1][-1]["content"]).startswith("Coder finished.\n\nFixed.")
+    assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
+    assert hello(project_dir) == "print('hello')\n"
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert changes(snap) == [("hello.py", "merged", "cli")]
+    assert worktrees(project_dir) == []
 
 
 def test_two_native_agy_sub_agents_each_in_a_copy_still_take_turns(
@@ -842,12 +897,14 @@ def test_two_native_agy_sub_agents_each_in_a_copy_still_take_turns(
         },
     )
     cid, run_id = begin(client, project_dir, provider)
-    until(
+    snap = until(
         client,
         cid,
         lambda s: sorted(a["status"] for a in s["agents"][1:]) == ["queued", "running"],
         timeout=20,
     )
+    # (each on a branch of its own: its worktree is made before it starts)
+    assert [a["copy"]["state"] for a in snap["agents"][1:]] == ["own", "own"]
     go.write_text("")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -888,12 +945,13 @@ def test_two_native_agy_reviewers_work_at_the_same_time(
         headers={"Origin": ORIGIN},
     )
     cid, run_id = begin(client, project_dir, provider)
-    until(
+    snap = until(
         client,
         cid,
         lambda s: [a["status"] for a in s["agents"][1:]] == ["running", "running"],
         timeout=20,
     )
+    assert [a["copy"] for a in snap["agents"][1:]] == [None, None]  # (they read the project)
     # (What changes beside them meanwhile is not put down to either: neither writes.)
     (project_dir / "beside.txt").write_text("someone else's\n", encoding="utf-8")
     go.write_text("")
