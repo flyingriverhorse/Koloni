@@ -3,6 +3,7 @@ and died at its step limit, with no card): a team waits for another with wait_fo
 no steps. (The step limit itself is gone since 0.1.14.)"""
 
 import asyncio
+import os
 from datetime import datetime
 
 from app.agent.words import TEAM_STOPPED
@@ -213,4 +214,7 @@ def test_a_wait_that_closes_a_ring_of_waits_is_told_at_once(make_client, wait_ru
         runner._waiting_on.pop("third-lead", None)
     (ring,) = calls_of(snap, "wait_for_team", "Web app lead")
     assert ring["result"] == team_requests.BOTH_WAIT.format(team=API), ring["result"]
-    assert spent(ring) < 5
+    # (Not waited: the fault waited out WAIT_SECONDS, 600 s, each time - CI's loaded machines take
+    # seconds for the call itself.)
+    limit = 60 if os.environ.get("CI") else 5
+    assert spent(ring) < limit
