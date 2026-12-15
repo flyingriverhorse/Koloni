@@ -13,8 +13,9 @@ export const PROOF_CALL = 'koloni_proof_'
  */
 export const ASIDE_CALL = `${PROOF_CALL}aside_`
 /**
- * S10: a turn of a chat whose Check after a change was off - no node, only the Orchestrator's strip says so (a choice made for this
- * chat). One of a project whose After a change is Nothing has neither: its standing choice, which the Checked section already says.
+ * S10: an answer, before 0.2.0, of a chat whose Check after a change was off - no node, only the Orchestrator's strip says so (a
+ * choice made for this chat). One of a project whose After a change was Nothing has neither: the Checked section says it. (Both
+ * gone in 0.2.0 - whether to run the checks is the Orchestrator's; kept for the answers made before.)
  */
 export const OFF_FOR_CHAT = 'not checked · off for this chat'
 
@@ -206,7 +207,7 @@ export function checksNode(state: ConvState, run: Run, nodes: GraphNode[], edges
   const checked = state.messages.find(m => m.run_id === run.id && m.role === 'checked')
   // (N1: a turn that changed nothing, its turn before's failing lines said again - no check ran in it: no node.)
   if (!lead || (!ran && !checked) || checked?.checked?.[0]?.kind === 'unchanged') return null
-  // (Off for this chat, or After a change at Nothing: KOLONİ checked nothing - no node, as no check ran.)
+  // (Nothing checked - run_checks not called; before 0.2.0 also off for this chat or After a change at Nothing - no node.)
   const off = checked?.checked?.find(row => row.kind in OFF_STRIPS)
   if (off) return notChecked(nodes, lead.id, OFF_STRIPS[off.kind])
   const said = roundsSaid(checked)
@@ -232,13 +233,13 @@ export function checksNode(state: ConvState, run: Run, nodes: GraphNode[], edges
   return data
 }
 
-/** The Checked rows that say nothing was checked, each with the strip's words (none at Nothing: the project's standing choice). */
+/** The Checked rows that say nothing was checked, each with the strip's words (an answer's own "not_checked" none; "chat_off", before 0.2.0). */
 const OFF_STRIPS: Record<string, string | null> = {
   chat_off: OFF_FOR_CHAT,
   not_checked: null,
 }
 
-/** Off for this chat, or set to Nothing: no Checks node is drawn - the Orchestrator's strip says it, so nobody takes the turn as checked. */
+/** Nothing checked: no Checks node is drawn - where it was off for the chat (before 0.2.0), the Orchestrator's strip says it, so nobody takes the turn as checked. */
 function notChecked(nodes: GraphNode[], leadId: string, said: string | null): null {
   const leadNode = nodes.find(node => node.id === `agent:${leadId}`)
   if (leadNode && said) (leadNode.data as AgentData).checked = said

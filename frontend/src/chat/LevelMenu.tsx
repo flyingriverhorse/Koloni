@@ -1,20 +1,8 @@
 import { Check, Warning } from '@phosphor-icons/react'
 import { type KeyboardEvent, useId } from 'react'
 import type { PermissionMode } from '../api/types'
-import { GUIDE } from '../shell/guide'
-import { Hint } from '../shell/Hint'
 import { usePanel } from '../shell/usePanel'
-import {
-  type Checks,
-  checksOn,
-  checksSaid,
-  checksValue,
-  LEVELS,
-  levelOf,
-  NO_CHECKS_AT_FULL_AUTO,
-  PLAN_FIRST,
-  RUNS_UNASKED,
-} from './levels'
+import { LEVELS, levelOf, PLAN_FIRST, RUNS_UNASKED } from './levels'
 
 const MODES = Object.keys(LEVELS) as PermissionMode[]
 
@@ -54,8 +42,6 @@ interface Props {
   onJudge?: (on: boolean) => void
   /** What it does with a command it finds risky, the app's (Settings › When you’re asked). */
   judgeRisky?: JudgeRisky
-  /** S10: Check after a change for this chat; without it (a plain chat, nothing to check) no switch. */
-  checks?: Checks
   /** Full auto on this machine (not in Docker): commands run here without asking - a mark on the control, and said in
    *  its title, to a screen reader, and in its menu (0.1.11; it was a line of its own over the message box). */
   warn?: boolean
@@ -105,30 +91,6 @@ function SwitchRow({
   )
 }
 
-/** Behind the switch's ⓘ: the guide's Checked page says the rest. */
-const CHECKS_WHY =
-  'What run_checks tests and reviews when the Orchestrator calls it, and what each line under the answer means.'
-
-/** S10: Test and review changes, beside Plan first - its ⓘ the guide's Checked page; at Full auto with it off, one line on what that leaves (never locked). */
-function ChecksRow({ id, mode, checks }: { id: string; mode: PermissionMode | null; checks: Checks }) {
-  const on = checksOn(checks)
-  return (
-    <>
-      <div className="level-row-hint">
-        <SwitchRow
-          id={`${id}-checks`}
-          name="Test and review changes"
-          says={checksSaid(checks)}
-          on={on}
-          onChange={next => checks.onChange(checksValue(next, checks.project))}
-        />
-        <Hint doc={GUIDE.checked}>{CHECKS_WHY}</Hint>
-      </div>
-      {mode === 'full_auto' && !on && <p className="level-says level-warn">{NO_CHECKS_AT_FULL_AUTO}</p>}
-    </>
-  )
-}
-
 /** Under the levels, the switch at Full auto: the judge (0.1.9) - the app's since 0.1.11, so it says it changes every
  *  project; none without its setter (a plain chat). */
 function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean) => void; risky: JudgeRisky }) {
@@ -145,19 +107,19 @@ function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean
 }
 
 /** The control's name: its level, and what is on beside it. */
-const nameOf = (mode: PermissionMode | null, planFirst: boolean, unchecked: boolean) =>
-  `Permission level: ${levelOf(mode).name}${planFirst ? ', Plan first on' : ''}${unchecked ? ', no checks' : ''}`
+const nameOf = (mode: PermissionMode | null, planFirst: boolean) =>
+  `Permission level: ${levelOf(mode).name}${planFirst ? ', Plan first on' : ''}`
 
-/** The control's title: that commands run unasked first, where they do; then its level, Plan first, no checks. */
-const titleOf = (mode: PermissionMode | null, planFirst: boolean, unchecked: boolean, warn?: boolean) =>
-  `${warn ? `${RUNS_UNASKED} ` : ''}${levelOf(mode).name}: ${levelOf(mode).says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}${unchecked ? '. No checks: KOLONİ does not check this chat’s changes' : ''}`
+/** The control's title: that commands run unasked first, where they do; then its level and Plan first. */
+const titleOf = (mode: PermissionMode | null, planFirst: boolean, warn?: boolean) =>
+  `${warn ? `${RUNS_UNASKED} ` : ''}${levelOf(mode).name}: ${levelOf(mode).says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}`
 
 /**
  * The permission level in the message box's row (0.1.5): its comb and its short name - with Plan first on, " · plan"
- * after it, and " · no checks" where this chat's changes are not checked -; a click opens each level with a line on what
- * it does, Plan first and Check after a change. Esc closes it, the focus back on its button. Where commands run on this
- * machine without asking (`warn`), a warning mark stands on it, and the sentence is its title, its description and a
- * line of its menu.
+ * after it -; a click opens each level with a line on what it does, and Plan first (0.2.0: the chat's own Test and review
+ * changes is gone - whether to run the checks is the Orchestrator's). Esc closes it, the focus back on its button. Where
+ * commands run on this machine without asking (`warn`), a warning mark stands on it, and the sentence is its title, its
+ * description and a line of its menu.
  */
 export function LevelMenu({
   mode,
@@ -167,13 +129,11 @@ export function LevelMenu({
   judge = true,
   onJudge,
   judgeRisky = 'ask',
-  checks,
   warn,
 }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const id = useId()
   const level = levelOf(mode)
-  const unchecked = checks !== undefined && !checksOn(checks)
   const warnId = warn ? `${id}-warn` : undefined
   return (
     <div className="allow-list composer-level-menu">
@@ -188,11 +148,11 @@ export function LevelMenu({
         type="button"
         className="btn btn-small composer-level"
         data-level={mode ?? undefined}
-        aria-label={nameOf(mode, planFirst, unchecked)}
+        aria-label={nameOf(mode, planFirst)}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-describedby={warnId}
-        title={titleOf(mode, planFirst, unchecked, warn)}
+        title={titleOf(mode, planFirst, warn)}
         onClick={() => (open ? close() : setOpen(true))}
       >
         <Comb cells={level.cells} />
@@ -202,12 +162,6 @@ export function LevelMenu({
           <>
             {' '}
             <span className="composer-level-plan">· plan</span>
-          </>
-        )}
-        {unchecked && (
-          <>
-            {' '}
-            <span className="composer-level-plan">· no checks</span>
           </>
         )}
       </button>
@@ -256,7 +210,6 @@ export function LevelMenu({
               <SwitchRow id={`${id}-plan`} name="Plan first" says={PLAN_FIRST} on={planFirst} onChange={onPlanFirst} />
             </>
           )}
-          {checks && <ChecksRow id={id} mode={mode} checks={checks} />}
         </div>
       )}
     </div>

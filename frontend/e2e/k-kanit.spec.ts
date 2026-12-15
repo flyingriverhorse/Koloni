@@ -16,7 +16,7 @@ const END_WAIT = 120_000
 
 test.afterEach(async ({ page }) => {
   rmSync(path.join(PROJECT_DIR, 'kanit.py'), { force: true })
-  await setProject(page, { check_command: '', after_change: 'nothing' })
+  await setProject(page, { check_command: '' })
 })
 
 for (const theme of ['light', 'dark'] as const)
@@ -24,7 +24,7 @@ for (const theme of ['light', 'dark'] as const)
     test.setTimeout(END_WAIT + 30_000)
     await page.addInitScript(given => localStorage.setItem('koloni-theme', given), theme)
     await openFreshConversation(page)
-    await setProject(page, { check_command: CHECK, after_change: 'check' })
+    await setProject(page, { check_command: CHECK })
     await level(page, 'auto_edit') // (the write is applied; the user's own command runs unasked)
     await page.getByLabel('Message', { exact: true }).fill('write the checked file, k-kanit')
     await page.getByRole('button', { name: 'Send', exact: true }).click()

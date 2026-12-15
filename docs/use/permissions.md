@@ -4,9 +4,9 @@ The permission level decides what agents may do without asking you first. It sta
 row as two comb cells and its name (**Auto-edit** one cell, **Full auto** two): a click lists the two
 levels, each with a line on what it does - Auto-edit files: "Writes files at once (revertible); commands still
 ask"; Full auto: "Changes
-and commands run; harmful ones ask, risky ones as Settings says" - **Plan first**, and in a project's chat **Test and
-review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
-level says "· no checks"). Each chat has its own level. A chat you start begins at the level Settings › How agents
+and commands run; harmful ones ask, risky ones as Settings says" - and **Plan first**. (Its **Test and review
+changes** switch is gone since 0.2.0: when to run the checks is the Orchestrator's - [Checked](checked.md#what-run_checks-runs).)
+Each chat has its own level. A chat you start begins at the level Settings › How agents
 work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Auto-edit files unless you change it;
 one KOLONİ opens itself (**Plan it in a chat**), or one asked for by a request that does
 not come from KOLONİ's own page, starts at Auto-edit files. KOLONİ takes a message only from its own page: one sent

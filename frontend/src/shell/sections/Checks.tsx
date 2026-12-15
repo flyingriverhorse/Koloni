@@ -5,10 +5,8 @@ import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { ProjectMap } from '../ProjectMap'
-import { useAfterChange, useForget } from './AfterChange'
-import { type AppRows, WholeRow } from './AppRows'
-import { useCheckKinds } from './CheckKinds'
-import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
+import { useForget } from './FoundTests'
+import { fromOf, Legend, Marked, part, Row, Said, useField } from './part'
 import { doneSaid } from './said'
 import { USUAL } from './usual'
 
@@ -19,32 +17,20 @@ const COMMIT_REST =
   'Always your click: never made by itself. It commits only the files taken in from the sub-agent, edited ones too, with your repository’s own name and hooks. Nothing is pushed.'
 
 /**
- * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what run_checks checks
- * when the Orchestrator calls it, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full
- * auto), and whether the work is offered as a git commit; under More, the checks by kind of work and how many of
- * KOLONİ's test runs go at once (The app's Agents before 0.1.11). `project`: the open chat's, whose test commands the
- * words name. (The test command KOLONİ found, the measure command and how a team's finished branch reaches yours are
- * the Project page's: `useTestsAndGit`.)
+ * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what runs on a
+ * sub-agent's work before it is added (in sight: it runs by itself in Full auto), and whether the work is offered as a
+ * git commit. (0.2.0: After a change is gone - whether to run the checks is the Orchestrator's; Check by kind of work is
+ * under How agents work › More, KOLONİ's test runs under Limits and money › More limits. The test command KOLONİ found,
+ * the measure command and how a team's finished branch reaches yours are the Project page's: `useTestsAndGit`.)
  */
-export function useChecks(settings: AppSettings, rows: AppRows, project: Project | null) {
+export function useChecks(settings: AppSettings) {
   const [gitCommit, setGitCommit] = useField(settings.git_commit)
-  const after = useAfterChange(settings, project)
-  const kinds = useCheckKinds(settings)
-  const patch: AppSettingsPatch = {
-    ...after.patch,
-    ...kinds.patch,
-    ...(gitCommit !== settings.git_commit && { git_commit: gitCommit }),
-  }
-  const now = { ...after.now, git_commit: gitCommit }
-  const { testRuns, testWorkers } = rows
-  const yours = [kinds.set ? 'Check by kind of work' : null, testRuns.set, testWorkers.set]
+  const patch: AppSettingsPatch = gitCommit !== settings.git_commit ? { git_commit: gitCommit } : {}
   return part(
     patch,
     true,
     <>
-      <Said title="When the work is done">{doneSaid(now)}</Said>
-      <h3>When the Orchestrator checks the work</h3>
-      {after.view}
+      <Said title="When the work is done">{doneSaid({ git_commit: gitCommit })}</Said>
       <h3>When a sub-agent’s work is added</h3>
       {/* (0.1.7: no field - the test files the sub-agent wrote run, each part's runner narrowed to them) */}
       <p className="choice-note" id="own-tests-note">
@@ -73,14 +59,8 @@ export function useChecks(settings: AppSettings, rows: AppRows, project: Project
           </span>
         </label>
       </Marked>
-      <More count={3} set={yours.filter(one => one !== null)} bad={testRuns.bad || testWorkers.bad}>
-        {kinds.view}
-        <WholeRow setting={testRuns} />
-        <WholeRow setting={testWorkers} />
-      </More>
       <Legend />
     </>,
-    { others: [testRuns.other, testWorkers.other] },
   )
 }
 

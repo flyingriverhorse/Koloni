@@ -256,8 +256,8 @@ there before is no longer shown; **Try it** still asks it anything ([Knowledge](
 **Four of Checked's own checks are gone** (the owner's rule: a mechanism the main way of working
 does not have, and nobody misses there):
 
-- **Slides, Diagrams and Data** in Settings › When the work is done › More › **Check by kind of
-  work** (and a recipe's Checks step), and the check that a Word file opens: such a file is said
+- **Slides, Diagrams and Data** in **Check by kind of work** (Settings › How agents work › More since
+  0.2.0) and a recipe's Checks step, and the check that a Word file opens: such a file is said
   "not checked: only Markdown and plain text are read" with the documents, never sent back. Have
   your project's own check read them - its test command, or a CI line under **Run these**
   ([Documents, config files and scripts](../use/checked.md#documents-config-files-and-scripts)).
@@ -299,6 +299,31 @@ plain answer, and that work stays on its own card. An older chat opens as before
 end check ("Sent back to fix: …", "Still failing after 2 fix rounds …", "Not taken in: …") read as
 history with no button, and work held in a copy waits on its own card under **Ready to take in**, with
 **Take in** and **Discard** ([Checked](../use/checked.md)).
+
+**After a change and a chat's Test and review changes are gone.** Settings › When the work is done › **After a
+change** (Test and review, Tests only, Nothing), the **Test and review changes** switch in a chat's permission level
+menu and the Checks node's **Off for this chat** are removed: whether to call `run_checks`, and whether a change is
+worth a review, is the Orchestrator's judgement, as it is a session's in Claude Code. In every answer in a project
+the Orchestrator is told it may run the project's tests with `run_checks` - where the change's tests are worth
+running, and not where you said not to - and have a big or security-touching change read by a Reviewer of its own,
+and each agent that writes code is told to run the tests near its change. Where you had chosen **Nothing** or
+**Tests only**, or switched a chat's checks off, that choice stays in the database and is read by nothing:
+
+- The Orchestrator is told the same as in every project, and `run_checks`, when it calls it, runs the tests and the
+  checks by kind of work that are on. The checks only measure: nothing lands by itself.
+- An answer whose change no check ran after now reads "Not checked: no check ran after this answer's change
+  (run_checks was not called)", where it read "Not checked: After a change is set to Nothing" or "off for this chat".
+- The Orchestrator may now open a Reviewer for a big or security-touching change: that is more model requests, so
+  more spend on your plan or your provider.
+- A candidate's test lines (`/candidates`, `/evolve`) now run for you too, where they ran none.
+
+To skip the tests or the review, say so in the chat. A script that sends `after_change` to `PATCH /api/settings`, or
+to a project's or a chat's PATCH, is refused (422, naming it). So is a KOLONİ page left open from before the upgrade,
+but only where it sends that field - choosing After a change, the level menu's **Test and review changes**, or the
+Checks node's **Off for this chat**; its other saves go through. Reload it. **Check by kind of work** moved to
+Settings › How agents work › **More**, and **KOLONİ's test runs at once** and **Test processes per run** to Settings ›
+Limits and money › **More limits**; what you saved in them is kept ([What run_checks
+runs](../use/checked.md#what-run_checks-runs)).
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose

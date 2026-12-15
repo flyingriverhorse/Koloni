@@ -1,6 +1,4 @@
 import type { AppSettings, Conversation, PermissionMode } from '../api/types'
-import { AFTER_CHANGE } from '../shell/sections/AfterChange'
-import { runsSaid } from '../shell/sections/afterChangeWords'
 
 /** Each permission level: its name, its short name on the comb's button, what it does in a line, and its comb's cells (0.1.5;
  *  two levels since 0.2.0). */
@@ -36,40 +34,6 @@ export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 
 /** What Plan first does (slice 49). */
 export const PLAN_FIRST = 'Each new message gets a plan to approve before anything changes'
-
-/** S10 (plan decision 17): Test and review changes, for one chat - this chat's word (null: Settings'), Settings' After a
- *  change (`project`: what the chat's project follows - the app's since 0.1.11) and the command run_checks runs. */
-export interface Checks {
-  chat: Conversation['after_change']
-  project: AppSettings['after_change']
-  /** What runs (`testsRun`): the project's command, or that the Orchestrator names one. */
-  command: string
-  onChange: (value: Conversation['after_change']) => void
-}
-
-/** Whether this chat's changes are checked: its own word, else Settings' (anything but Nothing). */
-export const checksOn = ({ chat, project }: Pick<Checks, 'chat' | 'project'>) =>
-  chat ? chat === 'on' : project !== 'nothing'
-
-const NONE_HERE = 'nothing is tested or reviewed; each answer says “Not checked”.'
-
-/** The switch's line: what this chat's changes get - as Settings say, off, or on against it - with the command run_checks runs. */
-export function checksSaid({ chat, project, command }: Omit<Checks, 'onChange'>): string {
-  const theirs = AFTER_CHANGE.find(([value]) => value === project)?.[1] ?? project
-  // (On in a project at Nothing is Test and review for this chat: a review too.)
-  const runs = runsSaid(command, project !== 'tests')
-  if (chat === 'off') return `Off for this chat: ${NONE_HERE}`
-  if (chat === 'on')
-    return project === 'nothing' ? `On for this chat · Settings say ${theirs}: ${runs}` : `On for this chat: ${runs}`
-  return `As Settings: ${project === 'nothing' ? NONE_HERE : runs}`
-}
-
-/** What turning it on or off saves: Settings' (null) where that already says so, else this chat's own word. */
-export const checksValue = (on: boolean, project: AppSettings['after_change']): Conversation['after_change'] =>
-  on === (project !== 'nothing') ? null : on ? 'on' : 'off'
-
-/** Decision 17: Full auto does not lock the switch - with it off, the menu says what that leaves. */
-export const NO_CHECKS_AT_FULL_AUTO = 'Full auto with no checks: nothing checks this chat’s changes'
 
 /** A chat's level (null: before the first chat, not known yet), Plan first and model. */
 export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'> & {

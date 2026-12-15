@@ -1,7 +1,6 @@
-"""Kanıtlı bitiş S5a in run_checks' pass (0.2.0: no answer's end runs one): under Test and review,
-what the work wrote of documents is checked with no model (`KindsMixin._proof_kinds`), after the
-tests; a sure problem is said in run_checks' answer; a kind switched off, or Tests only, checks
-nothing of it."""
+"""Kanıtlı bitiş S5a in run_checks' pass (0.2.0: no answer's end runs one): what the work wrote of
+documents is checked with no model (`KindsMixin._proof_kinds`), after the tests; a sure problem is
+said in run_checks' answer; a kind switched off checks nothing of it."""
 
 import pytest
 
@@ -118,15 +117,20 @@ def test_mixed_code_and_docs_turn_has_both_lines(make_client, wait_run, guide):
     assert "README.md: 1 links, all found" in said
 
 
-def test_tests_only_checks_no_kind(make_client, wait_run, guide):
+def test_an_old_tests_only_checks_the_kinds_too(make_client, wait_run, guide):
+    # (Tests only, gone in 0.2.0 with After a change: a row saved so is read by nothing - the
+    # documents are checked as in every project.)
+    from app.db.settings_models import app_settings
+
     client, model = make_client(
         [write("README.md", BROKEN), asked("k506"), text("done")], executor=ScriptedExecutor([])
     )
-    cid, run_id = begin(client, guide, after_change="tests")
-    snap = wait_run(client, cid, run_id)
-    assert told(model) == 0 and texts(snap) == [
-        "No tests: only documents, slides, diagrams or data changed"
-    ]
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = "tests"
+        session.commit()
+    cid, run_id = begin(client, guide)
+    said = texts(wait_run(client, cid, run_id))
+    assert "README.md: link to docs/gone.md not found" in said, said
 
 
 def test_a_link_broken_before_the_turn_is_said_and_not_sent_back(make_client, wait_run, guide):

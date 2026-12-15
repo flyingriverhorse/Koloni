@@ -15,7 +15,7 @@ const TURNED = 'Tests not run: you turned down python check.py on its card'
 
 test.afterEach(async ({ page }) => {
   rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
-  await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
+  await setProject(page, { check_command: '', forget_tests_found: true })
 })
 
 async function send(page: Page, text: string) {
@@ -27,7 +27,7 @@ async function send(page: Page, text: string) {
  *  run_checks, naming `python check.py` - and its card asks "Use it?". */
 async function theCard(page: Page) {
   await openFreshConversation(page)
-  await setProject(page, { check_command: '', after_change: 'check', forget_tests_found: true })
+  await setProject(page, { check_command: '', forget_tests_found: true })
   await level(page, 'auto_edit')
   await send(page, 'write the file, k-use-it')
   const card = page.getByRole('region', { name: 'Chat' }).locator('.cmd-approval').filter({ hasText: 'Use it?' })

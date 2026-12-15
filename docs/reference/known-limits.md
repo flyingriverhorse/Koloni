@@ -464,8 +464,8 @@ opened, or the network), or never ends, for being slow or silent - a command at 
 - **A sub-agent** whose command hangs is not stopped as idle; the limits above apply to one that works on
   after its answer.
 - **KOLONİ's own test run for `run_checks`** runs until it ends, you press **Stop this check**, or **Stop
-  everything**. Meanwhile it holds one of **KOLONİ's test runs at once** (Settings › When the work is done ›
-  More, 1 by default): another waits for the machine until it is free.
+  everything**. Meanwhile it holds one of **KOLONİ's test runs at once** (Settings › Limits and money ›
+  More limits, 1 by default): another waits for the machine until it is free.
 - **Codex run Native**: one of its own commands that hangs holds its answer (above).
 - With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
   long command.

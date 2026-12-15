@@ -207,17 +207,21 @@ def test_the_output_cannot_say_green(make_client, wait_run, project_dir):
     assert out.splitlines()[0] == "CHECKS: red", out
 
 
-def test_with_its_checks_off_nothing_runs(make_client, wait_run, project_dir):
-    # (0.2.0: with nothing changed and its checks on, run_checks runs the whole suite - the main
-    # check; After a change Nothing: none)
-    executor = ScriptedExecutor([])
+def test_where_settings_once_said_nothing_the_whole_suite_runs(make_client, wait_run, project_dir):
+    # (0.2.0: with nothing changed run_checks runs the whole suite - the main check; After a change
+    # at Nothing, gone with 0.2.0 and read by nothing, answered "not complete: its checks are off")
+    from app.db.settings_models import app_settings
+
+    executor = ScriptedExecutor([PASS])
     client, _model = make_client([asked(), text("nothing to commit")], executor=executor)
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", after_change="nothing"
-    )
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = "nothing"
+        session.commit()
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
-    assert answers(snap) == [f"CHECKS: not complete\n{NOTHING_TO_CHECK}"]
-    assert executor.started == [] and checked(snap) is None
+    (said,) = answers(snap)
+    assert said.startswith("CHECKS: green\n") and NOTHING_TO_CHECK not in said, said
+    assert executor.started == [("python check.py", str(project_dir))]
 
 
 def test_documents_only_are_not_complete(make_client, wait_run, project_dir):
@@ -434,20 +438,6 @@ def test_no_ready_for_you_pass_starts_inside_an_asked_one_nor_is_one_asked_besid
     first, second = [one for one in snap["tool_calls"] if one["name"] == "run_checks"]
     assert first["result"].startswith("CHECKS: green\n") and inside[:2] == [True, False]
     assert second["status"] == "failed" and READYING in second["result"]
-
-
-def test_asked_with_the_checks_off_leaves_the_end_saying_so(make_client, wait_run, project_dir):
-    # (nothing checked on asking leaves no trace: the end says why nothing was checked)
-    executor = ScriptedExecutor([])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", after_change="nothing"
-    )
-    snap = wait_run(client, cid, run_id)
-    assert answers(snap) == [f"CHECKS: not complete\n{NOTHING_TO_CHECK}"]
-    assert texts(snap) == ["Not checked: After a change is set to Nothing"] and not executor.started
 
 
 def test_stop_during_an_asked_pass_ends_the_turn(make_client, wait_run, project_dir, gate):

@@ -4943,7 +4943,7 @@ export interface paths {
          * Patch Settings
          * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
          *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
-         *     your secrets commands see, what is checked after a change, the budget and the limits, the
+         *     your secrets commands see, which kinds of work run_checks checks, the budget and the limits, the
          *     search and the notifications, what a new chat starts with - in every project and chat: the
          *     user's to say from the app's own page, never a command's that an agent runs against the app's
          *     address. Every open chat is told.
@@ -5692,13 +5692,6 @@ export interface components {
          *     starts with.
          */
         AppSettingsOut: {
-            /**
-             * After Change
-             * @enum {string}
-             */
-            after_change: "check" | "tests" | "nothing";
-            /** After Change From Off */
-            after_change_from_off: boolean;
             /** Away Minutes */
             away_minutes: number;
             /** Canary */
@@ -5789,8 +5782,6 @@ export interface components {
          *     not have is refused (422).
          */
         AppSettingsPatch: {
-            /** After Change */
-            after_change?: ("check" | "tests" | "nothing") | null;
             /** Away Minutes */
             away_minutes?: number | null;
             /** Canary */
@@ -6905,8 +6896,6 @@ export interface components {
          * @description A conversation as the project's list shows it.
          */
         ConversationListed: {
-            /** After Change */
-            after_change: ("off" | "on") | null;
             /** Also In */
             also_in: string[];
             /** Archived At */
@@ -6966,8 +6955,6 @@ export interface components {
         };
         /** ConversationOut */
         ConversationOut: {
-            /** After Change */
-            after_change: ("off" | "on") | null;
             /** Also In */
             also_in: string[];
             /** Archived At */
@@ -7018,12 +7005,10 @@ export interface components {
         /**
          * ConversationPatch
          * @description A chat's changes (a field left out is kept). An app setting (`PATCH /api/settings`) sent here
-         *     is refused, not dropped unsaid - all but `after_change`, which a chat keeps of its own - and so
-         *     is the old `lead_hands_code`.
+         *     is refused, not dropped unsaid - and so are the old `lead_hands_code` and a setting gone
+         *     (`after_change`, a chat's own Test and review changes until 0.2.0).
          */
         ConversationPatch: {
-            /** After Change */
-            after_change?: ("off" | "on") | null;
             /** Also In */
             also_in?: string[] | null;
             /** Archived */

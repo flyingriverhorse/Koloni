@@ -49,7 +49,7 @@ CHECKED = f"{RUNS} {OWN}"
 def root_runs(runs=RUNS, **more):
     """A project whose root part runs `runs`, and no end check: these are Take in's tests - the
     end check would run the Coder's test again, in the project, and count among the commands."""
-    return {"check_command": runs, "after_change": "nothing", **more}
+    return {"check_command": runs, **more}
 
 
 def own_test(*words, id="own", path=OWN, body=None):

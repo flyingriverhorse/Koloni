@@ -248,16 +248,17 @@ RUN_TO_PASS = (
     "This check passes only on a command you run yourself that KOLONİ records - the "
     "tests, or the check itself; a report of what you read, or a listing, is no pass."
 )
-# What the Orchestrator is told where After a change is not Nothing for the turn
+# What the Orchestrator is told in every project answer (0.2.0: After a change is gone)
 # (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs
 # nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the main
 # test runs last, as we do here; the model has to know that").
 CHECKS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. When the work is together - taken in, nothing at work - call run_checks once on the "
-    "whole project before you say it is done. Say plainly what ran, what failed and what was not "
-    "run; a test that fails is yours to judge: fix it, send it back, or tell the user. KOLONİ runs "
-    "nothing at your answer's end."
+    "counts. When the work is together - taken in, nothing at work - and the change is one whose "
+    "tests are worth running, call run_checks once on the whole project before you say it is "
+    "done; where the user said not to run tests, do not. Say plainly what ran, what failed and "
+    "what was not run; a test that fails is yours to judge: fix it, send it back, or tell the "
+    "user. KOLONİ runs nothing at your answer's end."
 )
 # ...where it has no run_checks (no run_command): the same, without it.
 CHECKS_NO_TOOL = (
@@ -279,7 +280,7 @@ REVIEW_TESTS_WHERE = (
     "their result says nothing about work that is not taken in - read that work with git diff or "
     "git show."
 )
-# ...under Test and review (S4, 0.1.14: run_checks has no Reviewer of KOLONİ's in it), that a
+# ...(S4, 0.1.14: run_checks has no Reviewer of KOLONİ's in it), that a
 # review is an agent it opens itself where it judges one is worth it - as the owner's own session
 # decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (

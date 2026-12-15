@@ -4,6 +4,7 @@ import { GUIDE } from '../guide'
 import { OwnCommands } from '../OwnCommands'
 import { useAdvisorModel } from './AdvisorModel'
 import { type AppRows, useExperimental, WholeRow } from './AppRows'
+import { useCheckKinds } from './CheckKinds'
 import { useFromWords } from './FromWords'
 import { useNewChatStart } from './NewChatStart'
 import { fromOf, Legend, More, noSubmit, part, Row, Said, useField } from './part'
@@ -41,8 +42,8 @@ export const OPENING: [value: AppSettings['spawn_approval'], label: string][] = 
  * Settings › How agents work (0.1.11: every project's and chat's; This project's in 0.1.10, Answer in and the rest of
  * its More The app's Agents): who changes the files, the language agents write in, what a new chat starts with
  * (`useNewChatStart`);
- * under More, when a long context is summarised, the Advisor model, preferences from your words, experimental features
- * and your slash commands - where the open chat has a folder (a command is kept for it, or for every project). `rows`:
+ * under More, when a long context is summarised, which kinds of work run_checks checks (When the work is done › More
+ * before 0.2.0), the Advisor model, preferences from your words, experimental features and your slash commands - where the open chat has a folder (a command is kept for it, or for every project). `rows`:
  * the page's rows kept by their own endpoints (`useAppRows`). `more`: asked open (Ctrl+K's "Slash commands"), each time
  * with a new count.
  */
@@ -53,14 +54,22 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
   const fromWords = useFromWords()
   const experimental = useExperimental()
   const start = useNewChatStart(settings)
+  const kinds = useCheckKinds(settings)
   // (Yours: what is saved - this project's own commands, not every project's.)
   const commands = useApp(s => s.ownCommands).filter(one => one.project_id === projectId).length
   const patch: AppSettingsPatch = {
     ...(leadWork !== settings.lead_work && { lead_work: leadWork }),
     ...start.patch,
+    ...kinds.patch,
   }
   const now = { lead_work: leadWork, answer_in: answerIn.now }
-  const yours = [compaction.set, advisor.set, fromWords.set, experimental.set]
+  const yours = [
+    compaction.set,
+    kinds.set ? 'Check by kind of work' : null,
+    advisor.set,
+    fromWords.set,
+    experimental.set,
+  ]
   if (projectId && commands) yours.push(times(commands, 'slash command'))
   return part(
     patch,
@@ -95,12 +104,13 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
       {answerIn.row}
       {start.view}
       <More
-        count={projectId ? 5 : 4}
+        count={projectId ? 6 : 5}
         set={yours.filter((one): one is string => one !== null)}
         bad={compaction.bad}
         asked={more}
       >
         <WholeRow setting={compaction} />
+        {kinds.view}
         {/* (Each kept as it is changed, or saved command by command: Enter in their fields sends nothing of the
             section's Save. shortcut: a slash command half written there is dropped when another section is chosen (no
             "not saved" mark); keep it mounted if that bites.) */}

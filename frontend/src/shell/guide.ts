@@ -10,7 +10,7 @@ export const GUIDE = {
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
   settingsChecks: 'settings/#checks-and-git',
-  settingsTestRuns: 'settings/#when-the-work-is-done-more',
+  settingsTestRuns: 'settings/#test-runs',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
   projectCommands: 'use/project-page/#commands',

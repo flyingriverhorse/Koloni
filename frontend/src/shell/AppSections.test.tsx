@@ -230,9 +230,10 @@ test('a field changed elsewhere (the level menu, a card, another page) shows its
 test('the sections say they are every chat’s; a plain chat lists no slash commands, a project’s chat does', async () => {
   const { unmount } = renderApp(vi.fn(), {}, null)
   await choose(/^How agents work/)
-  // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for)
+  // (its More: the four rows that were The app's Agents' and Check by kind of work - and no slash commands, with no folder
+  // to keep them for)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 4 settings, all at their defaults',
+    'More · 5 settings, all at their defaults',
   )
   expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
@@ -242,7 +243,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  expect(screen.getByRole('button', { name: /^More · 5 settings/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^More · 6 settings/ })).toBeInTheDocument()
 })
 
 test('a field of the four sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
@@ -250,15 +251,14 @@ test('a field of the four sections that were This project’s, changed elsewhere
   renderApp(onSave)
   const elsewhere = (over: Partial<AppSettings>) =>
     act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, ...over } }))
-  // When the work is done: typed in After a change; the commit and Pages are changed elsewhere.
+  // When the work is done: typed in the commit; changed back elsewhere, it stays as typed.
   await choose(/^When the work is done/)
-  await userEvent.selectOptions(screen.getByLabelText('After a change'), 'tests')
-  elsewhere({ git_commit: true, after_change: 'nothing', check_kinds: { ui: true } })
-  expect(screen.getByLabelText('After a change')).toHaveValue('tests')
-  expect(screen.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })).toBeChecked()
-  expect(screen.getByRole('checkbox', { name: 'Pages' })).toBeChecked()
+  const commit = () => screen.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })
+  await userEvent.click(commit())
+  elsewhere({ git_commit: false, check_kinds: { ui: true } })
+  expect(commit()).toBeChecked()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ after_change: 'tests' })
+  expect(onSave).toHaveBeenLastCalledWith({ git_commit: true })
   // Limits and money: typed in the budget; the token limit and the agents at work changed elsewhere.
   await choose(/^Limits and money/)
   await userEvent.type(screen.getByLabelText('Monthly budget'), '50')
@@ -285,7 +285,8 @@ test('a field of the four sections that were This project’s, changed elsewhere
 test('Check by kind of work follows what is saved box by box: one ticked here stays, another changed elsewhere is taken and never sent back; ticked back, it follows again', async () => {
   const onSave = vi.fn()
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  // (How agents work › More since 0.2.0, which `choose` opens; When the work is done › More before)
+  await choose(/^How agents work/)
   const box = (name: string) => screen.getByRole('checkbox', { name })
   const elsewhere = (kinds: Record<string, boolean>) =>
     act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, check_kinds: kinds } }))

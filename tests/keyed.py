@@ -8,7 +8,7 @@ from fastapi import testclient
 CHAT = re.compile(r"^(?:https?://[^/]+)?/api/conversations/([0-9a-f]+)$")
 PROJECT = re.compile(r"^(?:https?://[^/]+)?/api/projects/([0-9a-f]+)$")
 # What no chat sets itself (Settings in one place, slices 2 and 3): the app's (`PATCH
-# /api/settings`) - an explicit list: a chat has a word of its own on `after_change` ("on" / "off").
+# /api/settings`) - an explicit list.
 APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"} | {
     "spawn_max_depth",
     "spawn_max_agents",
@@ -31,7 +31,6 @@ APP_SETTINGS = {
 }
 # Slice 3's, which the tests of before set through a project's PATCH: sent where Settings sends them.
 FROM_PROJECT = {
-    "after_change",
     "fix_rounds",
     "git_commit",
     "check_kinds",

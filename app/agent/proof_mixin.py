@@ -29,11 +29,9 @@ from app.checked.proof import Change, Row, TestRun
 from app.db.models import (
     Agent,
     Command,
-    Conversation,
     FileChange,
     Merge,
     Message,
-    Run,
     ToolCall,
     now,
 )
@@ -96,8 +94,8 @@ class Proof:
     # ...where each is an action of KOLONİ's own `git` tool (a revert): on record in git (G22).
     git_tool_only: bool = False
     gone_tests: list[str] = field(default_factory=list)
-    # What this pass checks (`proof.checks_of`: After a change's parts).
-    checks: proof.Checks = proof.Checks(frozenset(proof.PARTS), "check")
+    # What this pass checks (`proof.checks_of`: its parts).
+    checks: frozenset[str] = frozenset(proof.PARTS)
     changes: list[Change] = field(default_factory=list)
     # When the newest change its last pass saw was made: one made later was not tested.
     seen: datetime | None = None
@@ -141,19 +139,17 @@ class ProofMixin:
 
     async def _proof_pass(self: "AgentRunner", ctx: Ctx) -> tuple[Proof | None, str | None]:
         """One pass of run_checks' steps, and what failed (None: nothing): only for an
-        Orchestrator's own work in a project (not an answer, a discussion) with something to
-        check (`proof.checks_of`: After a change not Nothing nor off for this chat) - the
-        answer's changes, a command's change on no record, or else the whole suite; (None, None)
-        where no pass is due. No review: a review is an agent the Orchestrator opens - the
-        Checked line says who looked (`_asked_review`)."""
+        Orchestrator's own work in a project (not an answer, a discussion), its parts
+        (`proof.checks_of`) - the answer's changes, a command's change on no record, or else the
+        whole suite; (None, None) where no pass is due. No review: a review is an agent the
+        Orchestrator opens - the Checked line says who looked (`_asked_review`)."""
         if ctx.depth or ctx.answering or ctx.discussion or ctx.root is None:
             return None, None
         with self._factory() as session:
             project = self._project(session, ctx.cid)
-            conversation = session.get_one(Conversation, ctx.cid)
-            checks = proof.checks_of(session, conversation, session.get(Run, ctx.run_id))
-            if project is None or not checks.on:
+            if project is None:
                 return None, None
+            checks = proof.checks_of(session)
             also = self._checked_scope(session, ctx.run_id)
             found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx), also)
             # (A change a command made is on no record - the pass opens for it.)
@@ -187,8 +183,8 @@ class ProofMixin:
             if said is not None:
                 self._pass_ended(held)
                 return held, said
-        if "review" in held.checks.on:  # (who of the Orchestrator's Reviewers looked)
-            self._asked_review(ctx, held, self._lead_opened(ctx.run_id, ctx.agent_id))
+        # (who of the Orchestrator's Reviewers looked)
+        self._asked_review(ctx, held, self._lead_opened(ctx.run_id, ctx.agent_id))
         self._pass_ended(held)
         return held, None
 
@@ -837,21 +833,6 @@ class ProofMixin:
         if self._living.get(run_id):  # (its agents still at work: their work is not in yet)
             return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK)]
         waiting = self._waiting_rows(session, found)
-        checks = (
-            held.checks
-            if held is not None
-            else proof.checks_of(
-                session, session.get_one(Conversation, cid), session.get(Run, run_id)
-            )
-        )
-        if not checks.on:
-            # (Off for this chat: its own kind - the canvas draws no Checks node for it.)
-            said = (
-                proof.row("chat_off", "note", proof.OFF_FOR_CHAT)
-                if checks.setting == "off"
-                else proof.row("not_checked", "note", proof.NOT_CHECKED)
-            )
-            return [said, *self._last_run_rows(session, run_id), *waiting]
         if held is None or not held.rows:  # (run_checks was not called: Take in's own checks said)
             said = proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED)
             return [said, *self._take_in_rows(session, run_id), *waiting]
@@ -863,7 +844,7 @@ class ProofMixin:
         )
         tested = [
             *self._test_rows(session, run_id, lead.agent_id if lead else None, found, held),
-            *self._kinds_left(session, run_id, cid, found, held),
+            *self._kinds_left(session, run_id, found, held),
             *self._take_in_rows(session, run_id),
         ]
         # (Said where the command is why it was tested - no recorded change, or
@@ -920,52 +901,4 @@ class ProofMixin:
         return [
             proof.row("waiting", "note", proof.WAITING.format(name=names.get(one, "an agent")))
             for one in waiting
-        ]
-
-    @staticmethod
-    def _last_run_rows(session, run_id: str) -> list[Row]:
-        """Under Nothing: the last test run an agent made in the turn, said as it is on record."""
-        last = next(
-            (
-                one
-                for one in session.scalars(
-                    select(Command)
-                    .where(
-                        Command.run_id == run_id, Command.status == "exited", ledger.on_the_work()
-                    )
-                    .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
-                )
-                if ledger.read_test(one.command)
-            ),
-            None,
-        )
-        if last is None:
-            return []
-        made = proof.tests_row(
-            TestRun(last.command, last.cwd or ".", True),
-            last.exit_code,
-            last.output,
-            last.status,
-            "",
-            last.timeout_seconds,
-            last.timeout_seconds,
-        )
-        since = proof.last_change(session, run_id)
-        # ("passed", "failed"; else its row's own word: "gave no verdict", "ran none"...)
-        how = (
-            made["state"]
-            if made["state"] in ("passed", "failed")
-            else (made["text"].partition(": ")[0].removeprefix("Tests "))
-        )
-        return [
-            proof.row(
-                "tests",
-                "note",
-                proof.LAST_RUN.format(
-                    command=last.command,
-                    when="after" if since is None or last.ended_at > since else "before",
-                    how="no exit code reported" if last.exit_code is None else how,
-                ),
-                last.command,
-            )
         ]

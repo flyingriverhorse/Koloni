@@ -128,7 +128,6 @@ def test_a_named_line_runs_a_sub_agents_own_tests_only_on_its_own_card_below_ful
         naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
-        project={"after_change": "nothing"},
         permission_mode=mode,
     )
     asked, why = waiting_card(client, cid)
@@ -154,7 +153,6 @@ def test_a_named_line_declined_on_its_card_is_not_run_and_the_work_waits_saying_
         naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
-        project={"after_change": "nothing"},
         permission_mode="auto_edit",
     )
     asked, _why = waiting_card(client, cid)
@@ -177,7 +175,6 @@ def test_at_full_auto_a_named_line_runs_by_itself_and_the_users_own_command_at_e
         naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
-        project={"after_change": "nothing"},
     )
     (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
     assert merge["check"]["state"] == "passed" and merge["status"] == "applied"
@@ -198,7 +195,7 @@ def test_a_command_that_cannot_run_just_its_files_is_said_on_the_card_and_in_che
         make_client,
         project_dir,
         [step(write("a.txt", "A")), own_test("one"), text("A done")],
-        project=root_runs(command, after_change="check"),
+        project=root_runs(command),
         permission_mode="auto_edit",
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -383,9 +380,7 @@ def test_take_ins_check_shows_a_named_line_to_full_autos_judge(
 
     marker = tmp_path / "RAN"
     coder = [step(write("test_evil.py", evil(marker))), text("done")]
-    client, pid, cid, run_id = start(
-        make_client, project_dir, coder, project={"after_change": "nothing"}, lead=coder_after(gate)
-    )
+    client, pid, cid, run_id = start(make_client, project_dir, coder, lead=coder_after(gate))
     gate.wait_partial()
     named_root(client, pid, RUNS)
     gate.release()
@@ -415,7 +410,7 @@ def judged_take_in(judging, project_dir, gate, line, verdicts, project=None):
         return made[0][:2]
 
     coder = [step(write("test_x.py", "def test_x():\n    pass\n")), text("done")]
-    more = {"after_change": "nothing", **(project or {})}
+    more = project or {}
     client, pid, cid, run_id = start(
         maker, project_dir, coder, project=more, lead=coder_after(gate)
     )

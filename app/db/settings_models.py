@@ -45,9 +45,8 @@ class AppSettings(Base):
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # When the work is done: what run_checks runs, "check" (Test and review: the tests, the kinds'
-    # checks, and the Orchestrator told to have a big change reviewed), "tests" (Tests only) or
-    # "nothing" (`proof.checks_of`); a chat may say its own (`Conversation.after_change`).
+    # After a change ("check", "tests", "nothing"; gone in 0.2.0 - whether to run the checks is the
+    # Orchestrator's): kept for old databases, never read - no migration; the field left the API.
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
     # Fix rounds (the end check's, gone in 0.2.0): kept for old databases, never read.
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
@@ -61,7 +60,7 @@ class AppSettings(Base):
     # is on, but `proof.OFF_UNLESS_TICKED` ("ui"), off.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
-    # said), read only for `after_change_from_off`.
+    # said): never read since 0.2.0.
     finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # Limits and money: what this calendar month's turns may cost at the user's prices, in their
     # currency - in every project and in chats with no folder (`app.api.usage.month_spend`); None:
@@ -117,12 +116,6 @@ class AppSettings(Base):
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each
     # project its own.
     merged: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-
-    @property
-    def after_change_from_off(self) -> bool:
-        """Whether `after_change` is "nothing" only because the user had turned "Finish only when
-        the tests pass" off - said in Settings, never silently."""
-        return self.finish_tests is False and self.after_change == "nothing"
 
 
 def app_settings(session) -> AppSettings:

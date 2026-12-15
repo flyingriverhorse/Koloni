@@ -135,7 +135,7 @@ test('a part saved empty is no test; Remove gives it back to the Orchestrator', 
   )
 })
 
-test('a saved test command reads the project again: Settings › After a change names it', async () => {
+test('a saved test command reads the project again: the page holds the commands the server now runs', async () => {
   const read = { ...project, test_commands: { 'frontend/': 'npm test' } }
   useApp.setState({ projects: [project] })
   const get = vi.spyOn(api, 'get').mockImplementation(async path => (path === '/projects/p' ? read : map) as never)
