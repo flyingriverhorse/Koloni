@@ -85,6 +85,9 @@ def test_a_sub_agents_plain_delete_in_its_copy_runs_on_the_judges_fine(judging, 
     assert ran["status"] == "exited" and (ran["judged"]["verdict"]) == "fine", ran
     assert [line for line, _cwd in executor.started] == ["rm src/app.py"]
     assert in_a_copy(executor, project_dir) and (project_dir / "src" / "app.py").exists()
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
     assert len(asked_of(judge)) == 1
 
 
