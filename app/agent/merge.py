@@ -834,8 +834,10 @@ def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
 def _as_branch(copy: copies.Copy, record: dict | None) -> copies.Copy:
     """A kept copy loaded from disk (`copies.kept`) as the branch copy it is (`_kept_branch`;
     None: as it is): its files merge line by line from what the branch was made of
-    (`Copy.started_from`)."""
+    (`Copy.started_from`) - and its git is held to its project's (`git.vouch`: both of KOLONİ's
+    records, never the worktree's), wherever the worktree is."""
     if record is not None:
+        git.vouch(copy.root, copy.project)
         copy.branch, copy.start, copy.snapshot_sha = (
             record["branch"],
             record["start"],
