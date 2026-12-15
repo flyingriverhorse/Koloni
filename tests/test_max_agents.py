@@ -4,13 +4,23 @@ given back however its work ends or waits; a provider's own limit; who may set a
 import asyncio
 import threading
 
+import pytest
+
+from app.agent import take_in_gates
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_spawn import spawn, step
+from tests.test_spawn import call, spawn, step
+from tests.test_take_in_scenarios import needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def queued(client, cid):
@@ -133,34 +143,40 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     assert (project_dir / "AGENTS.md").read_text() == "A"
 
 
+@needs_git
 def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
-    make_client, wait_run, project_dir
+    make_client, wait_run, repo
 ):
+    # (0.1.14: its work waits on its branch's kept card after its turn; the user takes it in while
+    # another chat holds the project's one place - and it takes none)
+    from tests.test_take_in_scenarios import LONG
+
     held = Gate()
+    waited = step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))
     client, model = make_client(
         {
-            "Lead": [spawn("Coder"), held.step(text("B done")), text("A done")],
-            "Coder": [step(write("AGENTS.md", "x")), text("coded")],
+            "Lead": [waited, text("A done"), held.step(text("B done"))],
+            "Coder": [step(write("notes.txt", "x")), text("coded")],
         }
     )
     client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200
     a = talk(client, pid, permission_mode="auto_edit", spawn_approval="never")
     b = talk(client, pid)
-    run_a = go(client, a)
-    card = until(client, a, lambda s: s["merges"])["merges"][0]  # the Coder is done; you are asked
+    assert wait_run(client, a, go(client, a), timeout=LONG)["runs"][0]["status"] == "completed"
+    (card,) = client.get(f"/api/conversations/{a}").json()["merges"]
+    assert card["status"] == "kept"  # the Coder is done; its work waits for you, on its branch
+    assert card["branch"]["name"].startswith("koloni/coder-"), card["branch"]
     run_b = go(client, b)
     held.wait_partial()  # B's lead has the one place now
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     snap = until(client, a, lambda s: s["merges"][0]["status"] == "applied")
     assert agent(snap, "Coder")["status"] == "completed"
-    assert (project_dir / "AGENTS.md").read_text() == "x"  # taken in without a place
-    snap = queued(client, a)  # its lead waits for B's place
-    assert agent(snap, "Coder")["status"] == "completed"
+    assert (repo / "notes.txt").read_text() == "x"  # taken in without a place
+    assert board(client, pid)["running"] == 1  # (B's lead alone)
     held.release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
-    assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
 
 
 def test_a_sub_agent_counts_and_its_waiting_lead_does_not(make_client, wait_run, project_dir):
