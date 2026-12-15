@@ -8,7 +8,7 @@ import asyncio
 
 import pytest
 
-from app.workspace import copies
+from app.agent import take_in_gates
 from tests.conftest import Gate
 from tests.test_board_scenarios import ORIGIN, go, talk
 from tests.test_chat_flow import text
@@ -33,19 +33,21 @@ from tests.test_copilot_headless_scenarios import (  # noqa: F401  (a fixture)
     here_string,
     p3_below_full_auto,
 )
-from tests.test_copy_runner import commands, merges, python
-from tests.test_copy_scenarios import files, one, seen
+from tests.test_copy_scenarios import one
 from tests.test_parallel import until
 from tests.test_places import _at_once
 from tests.test_spawn import step
-from tests.test_take_in_scenarios import CHECKED, LONG, OWN, card, of, own_test, root_runs
-from tests.test_take_in_scenarios import start as take_start
 from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
 
 # AGENTS.md steers agents: a change of it waits on its card at Auto-edit, where any other file's is
 # written at once - the change a holder's work waits on in the claims tests.
 AGENTS = "AGENTS.md"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
@@ -73,21 +75,24 @@ def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     run_id = claims_start(client, cid, permission_mode="auto_edit")
 
+    # (0.1.14: no git here - both work in the project itself, each change of AGENTS.md asked on
+    # its own card while its agent holds the file, as before slice 19b)
     def asked(s):
-        return [m for m in s["merges"] if m["status"] == "pending"]
+        return [c for c in s["file_changes"] if c["status"] == "proposed"]
 
     snap = until(client, cid, asked)
     (held_card,) = asked(snap)
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}
     second.release()
     until(client, cid, lambda s: waits(s, "Coder 2") is not None)
-    assert client.post(f"/api/merges/{held_card['id']}/reject").status_code == 200
+    assert client.post(f"/api/file-changes/{held_card['id']}/reject").status_code == 200
     # the Coder's are turned down; the file is as Coder 2 read it: its own change is
     # made, and is what the user is asked about now
     snap = until(client, cid, asked)
     (card,) = asked(snap)
     assert card["agent_id"] == agent(snap, "Coder 2")["id"]
     assert snap["claims"] == [{"path": AGENTS, "agent_id": agent(snap, "Coder 2")["id"]}]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    assert client.post(f"/api/file-changes/{card['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert [said_first(one) for one in calls(snap, "Coder 2", "edit_file")] == [
         ("succeeded", f"applied: {AGENTS} (+1 -1)")
@@ -115,15 +120,18 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
     snap = wait_run(client, first, claims_start(client, first))
     change = snap["file_changes"][0]
     assert change["status"] == "applied" and snap["claims"] == []
-    # another agent now holds the file: its own change waits for the user (since slice
-    # 19b in its working copy, asked about once its work is over), nothing is written
-    # to the project yet - so nothing but the claim stands in the way of the revert
+    # another agent now holds the file: its own change waits for the user (0.1.14: no git
+    # here, it works in the project itself and its change is asked on its own card), nothing
+    # is written to the project yet - so nothing but the claim stands in the way of the revert
     other = claims_start(client, second, permission_mode="auto_edit")
-    snap = until(client, second, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
+    snap = until(client, second, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+    assert agent(snap, "Writer")["copy"] == {"state": "no_branch"}
     refused = client.post(f"/api/file-changes/{change['id']}/revert")
     assert refused.status_code == 409 and f"Writer is changing {AGENTS}" in refused.text
     assert (project_dir / AGENTS).read_text(encoding="utf-8") == "one"
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
+    assert (
+        client.post(f"/api/file-changes/{snap['file_changes'][0]['id']}/reject").status_code == 200
+    )
     wait_run(client, second, other)
     # when it is done the change is reverted as ever
     assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
@@ -176,64 +184,26 @@ def test_apply_goes_by_the_bytes_the_diff_was_made_from(make_client, wait_run, p
     steers agents: a copy's change of it waits on its card at Auto-edit. Before 0.2.0 the change
     came inside the read, `_merge_file`; at Auto-edit one made there already showed on the card as
     a conflict (seen, not traced) - so it comes between the card and the click.)"""
+    # (0.1.14: no git here - the Coder works in the project itself and its write of AGENTS.md
+    # is asked on the change's own card: the yes is to the bytes that card's diff was made from)
     client, model, cid, run_id = one(
         make_client,
         project_dir,
         [step(write("AGENTS.md", "A")), text("A done")],
         permission_mode="auto_edit",
     )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    (shown,) = snap["merges"][0]["files"]
-    assert shown["state"] == "ready"
+    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"} and snap["merges"] == []
+    (shown,) = snap["file_changes"]
     (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")
     assert "THE USER'S OWN" not in shown["diff"]
-    said = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
-    assert said.status_code == 409
-    assert files(client.get(f"/api/conversations/{cid}").json()["merges"][0]) == {
-        "AGENTS.md": "conflict"
-    }
+    said = client.post(f"/api/file-changes/{shown['id']}/approve")
+    # (the change is not made over the user's file: its card ends a conflict)
+    assert said.status_code == 200 and said.json()["status"] == "conflict", said.text
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-
-
-def test_a_command_that_is_asked_about_gets_the_agent_its_copy_when_it_may_run(
-    make_client, wait_run, project_dir
-):
-    # (What it makes is AGENTS.md, which steers agents: its copy's card waits at Auto-edit.)
-    made = "open('AGENTS.md','w').write('m')"
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(python("print('no')", "c1")),
-            step(python(made, "c2")),
-            text("A done"),
-        ],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"])
-    assert agent(snap, "Coder")["copy"] is None  # proposed: nothing is copied
-    assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
-    snap = until(client, cid, lambda s: [st for _c, st in commands(s)] == ["rejected", "proposed"])
-    assert agent(snap, "Coder")["copy"] is None  # refused: no copy for nothing
-    assert not copies.folder(client.app.state.settings.runtime_root, project_dir).exists()
-    assert (
-        client.post(f"/api/commands/{snap['commands'][1]['id']}/approve", json={}).status_code
-        == 200
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    assert agent(snap, "Coder")["copy"] == {"state": "own"}
-    assert not (project_dir / "AGENTS.md").exists()
-    assert files(snap["merges"][0]) == {"AGENTS.md": "ready"}
-    # the agent is told where it is with the first thing it did there
-    said = calls(snap, "Coder", "run_command")[1][1]
-    assert (
-        said.startswith("exit code 0") and "you work in a copy of the project of your own" in said
-    )
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "m"
+    assert [c["status"] for c in snap["file_changes"]] == ["conflict"]
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
 
 
 @pytest.mark.usefixtures("p3_below_full_auto")
@@ -285,47 +255,6 @@ def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
     assert snap["runs"][0]["status"] == "completed"
 
 
-def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir):
-    # (Its work is its own test - 0.1.7 - and AGENTS.md, which steers agents: at Auto-edit that
-    # waits on the card, its test taken by itself once the check passed.)
-    client, _pid, cid, run_id = take_start(
-        make_client,
-        project_dir,
-        [own_test("one"), step(write("AGENTS.md", "A", "w9")), text("A done")],
-        project=root_runs(),
-        permission_mode="auto_edit",
-    )
-    merge = card(client, cid)  # (its check ran by itself before it)
-    snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    assert snap["merges"][0]["check"]["stale"] is False
-    # the project gets a file of that name by another hand: the card's file is not as checked
-    (project_dir / "AGENTS.md").write_bytes(b"THE USER'S OWN")
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
-    said = card(client, cid)
-    assert of(said, "AGENTS.md")["state"] == "conflict"
-    assert said["check"]["state"] == "passed" and said["check"]["stale"] is True
-    # (slice 3b, no button: Take in runs it again first, on what the user now chooses)
-    chose = {"choices": {"AGENTS.md": "project"}, "shown": seen(said)}
-    client.post(f"/api/merges/{merge['id']}/approve", json=chose)
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            s["merges"][0]["status"] != "pending"
-            or s["merges"][0]["check"]["state"] != "running"
-            and s["merges"][0]["check"]["stale"] is False
-        ),
-        timeout=LONG,
-    )
-    if snap["merges"][0]["status"] == "pending":
-        chose["shown"] = seen(snap["merges"][0])
-        assert client.post(f"/api/merges/{merge['id']}/approve", json=chose).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert (project_dir / "AGENTS.md").read_bytes() == b"THE USER'S OWN"
-    assert files(snap["merges"][0]) == {"AGENTS.md": "refused", OWN: "applied"}
-    assert len([c for c in snap["commands"] if c["command"] == CHECKED]) == 2  # (run again)
-
-
 @pytest.mark.parametrize("command", ["reject", "approve"])
 def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the_commands(
     make_client, wait_run, project_dir, command
@@ -346,10 +275,14 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
         executor=ScriptedExecutor([Script(["1 passed\n"])]),
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
-    snap = until(client, cid, lambda s: s["merges"] and s["commands"])
-    card, asked = snap["merges"][0], snap["commands"][0]
+    # (0.1.14: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
+    # change's own card)
+    snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])
+    card, asked = snap["file_changes"][0], snap["commands"][0]
+    assert card["status"] == "proposed" and snap["merges"] == []
+    assert agent(snap, "Coder")["copy"] == agent(snap, "Tester")["copy"] == {"state": "no_branch"}
     client.headers["Origin"] = ORIGIN
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    assert client.post(f"/api/file-changes/{card['id']}/approve").status_code == 200
     until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     said = client.post(f"/api/commands/{asked['id']}/{command}", json={})
     assert said.status_code == 200, said.text
