@@ -216,50 +216,12 @@ def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
     ).json()["merges"]
 
 
-def kept_at_close(settings_env, project_dir):
-    """A git project's turn whose Coder's finished work waits on its kept card - on its branch,
-    for take_in (0.1.14) - when the app is closed: notes.txt written there; the conversation's
-    id. (`test_copy_later_scenarios.interrupted` waits for a pending card, which no answer makes
-    now.)"""
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-    from tests.test_spawn import call
-
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [
-                    step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
-                    text("done"),
-                ],
-                "Coder": [step(write("notes.txt", "A")), text("A done")],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers["Origin"] = ORIGIN
-        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        assert (
-            client.patch(
-                f"/api/conversations/{cid}",
-                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
-            ).status_code
-            == 200
-        )
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-        until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
-    return cid
-
-
 @needs_git
 def test_a_kept_copy_to_take_in_waits_on_the_board_as_in_its_chat(settings_env, repo):
     # (A copy a restart kept counts as one kept unfinished; one that holds no file, none.)
     from app.db.models import Merge
     from tests.test_copy_later_scenarios import again
+    from tests.test_yeni_duzen import kept_at_close
 
     cid = kept_at_close(settings_env, repo)
     with again(settings_env) as client:

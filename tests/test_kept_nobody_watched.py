@@ -89,4 +89,8 @@ def test_a_copy_a_turn_nobody_watched_kept_is_taken_with_no_commit_offered(setti
         assert made["message"].startswith("Merge koloni/coder-"), made
     # (the branch's merge is the one commit on top of the agent's: none other made or offered)
     assert in_repo(project_dir, "log", "-1", "--format=%H") == made["sha"]
+    # (a squash on one parent - the user's own last commit - holding the agent's file)
+    assert in_repo(project_dir, "log", "-1", "--format=%P").count(" ") == 0
+    assert in_repo(project_dir, "log", "-1", "--format=%s", "HEAD^1") == "as it was"
+    assert in_repo(project_dir, "show", "HEAD:a.txt") == "A"
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"

@@ -2,8 +2,9 @@
 was: a sub-agent's first command before its plain copy is made keeps the list's card. Under take_in
 an agent the Orchestrator opens has its branch's worktree before its first step; a lazily made plain
 copy is still made by the routes `_merge` serves (a candidate's, a refused named branch's), and
-nothing else pins this (K3a). It goes, or moves, with that path. (`coder` makes its project a git
-repository now: its git is told nothing of the machine's settings, `own_git`.)"""
+nothing else pins this (K3a). It goes, or moves, with that path. Not an unchanged copy: `coder`
+makes its project a git repository now (a plain copy of a git project, as 0.1.13 made one), its git
+told nothing of the machine's settings (`own_git`)."""
 
 import pytest
 

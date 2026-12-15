@@ -95,7 +95,7 @@ def test_a_sub_agents_work_is_not_taken_in_through_a_link_made_meanwhile(
     assert result_of(model_of(client), "t").startswith("MERGED ")
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert outside.read_bytes() == LINES.encode()
-    assert lines(project_dir)[1] == "TWO-agent"
+    assert lines(project_dir) == LINES.replace("two", "TWO-agent").split("\n")[:-1]
     assert os.stat(project_dir / "lines.txt").st_nlink == 1
 
 
