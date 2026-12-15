@@ -57,12 +57,13 @@ def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
     if meanwhile is not None:
         meanwhile(repo)
     went = client.post(f"/api/merges/{merge['id']}/approve")
+    (shown,) = client.get(f"/api/conversations/{cid}").json()["merges"]  # (as its Merge left it)
     if meanwhile is not None:
         assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     else:
         assert went.status_code == 200, went.text
     wait_run(client, cid, run_id)
-    return went, (repo / "notes.txt").read_bytes()
+    return went, (repo / "notes.txt").read_bytes(), shown
 
 
 @pytest.mark.parametrize(
@@ -73,7 +74,7 @@ def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
 def test_line_ends_alone_are_no_change_of_the_projects_and_merge_keeps_them(
     make_client, wait_run, repo, autocrlf, held
 ):
-    went, after = merged(make_client, wait_run, repo, autocrlf, held)
+    went, after, _shown = merged(make_client, wait_run, repo, autocrlf, held)
     merge = went.json()
     assert merge["status"] == "applied" and merge["branch"]["dirty"] == [], merge
     # (one line changed: never the whole file's line ends, in the card or in git's commit)
@@ -89,11 +90,12 @@ def test_line_ends_alone_are_no_change_of_the_projects_and_merge_keeps_them(
 
 def test_a_real_change_of_the_projects_is_still_in_the_way(make_client, wait_run, repo):
     mine = LF.replace(b"five", b"five-mine")
-    went, after = merged(
+    went, after, shown = merged(
         make_client, wait_run, repo, "true", LF, lambda repo: (repo / "notes.txt").write_bytes(mine)
     )
-    # (its Merge is refused while yours is in the way, and says so)
+    # (its Merge is refused while yours is in the way, says so, and the card shows it)
     assert went.status_code == 409 and "(notes.txt)" in went.json()["detail"], went.text
+    assert shown["status"] == "kept" and shown["branch"]["dirty"] == ["notes.txt"], shown
     assert after == mine  # (nothing merged over yours)
 
 
