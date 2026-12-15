@@ -122,6 +122,9 @@ def test_a_sub_agent_in_a_copy_naming_a_project_file_in_full_is_told_to_use_its_
     (named,) = [t for t in snap["tool_calls"] if "hello.py" in t["arguments"]]
     assert named["status"] == "failed" and "relative to your working copy" in named["result"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
 
 
 # --- I4 and M7: what "Allow this folder" opens is on the card -------------------------------
