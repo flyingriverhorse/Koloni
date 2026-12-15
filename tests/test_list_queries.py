@@ -194,13 +194,22 @@ def test_each_chats_count_is_what_waiting_notes_finds(client, tmp_path):
         # A plain chat's, by the user's click (an approved plan's work).
         chat, turn, lead, sub = _chat(session, None, by_user=False, users_click=True)
         _report(session, chat, turn, lead, sub)
+        # In chat A, of a turn of chat B: neither A's nor B's (the turn is the message's chat's).
+        a, _turn, _lead, _sub = _chat(session, one)
+        _b, turn, lead, sub = _chat(session, two)
+        _report(session, a, turn, lead, sub)
+        # Not an agent's message (a line of KOLONİ's in an agent's name): none.
+        chat, turn, lead, sub = _chat(session, one)
+        _report(session, chat, turn, lead, sub)
+        session.flush()
+        session.query(Message).filter(Message.conversation_id == chat.id).update({"role": "koloni"})
         session.commit()
 
         ids = list(session.scalars(select(Conversation.id)))
         counts = reports_waiting(session, ids)
         each = {cid: len(LivingMixin._waiting_notes(session, cid, None)) for cid in ids}
         assert {cid: counts.get(cid, 0) for cid in ids} == each
-        assert sorted(each.values()) == [0] * 8 + [1, 1, 1, 3], each
+        assert sorted(each.values()) == [0] * 11 + [1, 1, 1, 3], each
         # (`None`: no turn left out - an answer at work leaves its own reports out, `_adopt_notes`)
         assert len(LivingMixin._waiting_notes(session, both, later.id)) == 2
 

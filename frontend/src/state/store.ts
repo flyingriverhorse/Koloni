@@ -575,6 +575,11 @@ export const useApp = create<AppStore>()((set, get) => {
     return conversations
   }
 
+  /** A chat made since the list was read (a new one, the backlog's, another window's): the list read again, unwaited. */
+  function listOnce(id: string) {
+    if (!get().conversations.some(c => c.id === id)) void refreshConversations().catch(() => {})
+  }
+
   /** The open chat's folder is now this one: another folder's board, memory and backlog are not shown for it. */
   function follow(projectId: string | null) {
     if (projectId === get().projectId) return
@@ -1529,7 +1534,8 @@ export const useApp = create<AppStore>()((set, get) => {
       } finally {
         if (mine === generation) opening = null
       }
-      if (mine !== generation) return
+      // (Another chat opened meanwhile: this one - a new chat - is in the list all the same.)
+      if (mine !== generation) return listOnce(id)
       clearTimeout(retryTimer)
       closeEvents?.()
       closeEvents = null
@@ -1560,7 +1566,7 @@ export const useApp = create<AppStore>()((set, get) => {
       remember(tabs)
       rememberChat(tab, id)
       // (One made since the list was read - by the backlog, another window - has its tab once the list has it.)
-      if (!get().conversations.some(c => c.id === id)) void refreshConversations().catch(() => {})
+      listOnce(id)
       closeEvents = openEvents(
         id,
         snapshot.last_event_id,

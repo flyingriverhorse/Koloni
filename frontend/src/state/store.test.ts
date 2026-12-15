@@ -460,6 +460,37 @@ test('a new chat reads the list of chats once, and has it there; a chat the list
   expect(lists).toHaveLength(2)
 })
 
+test('a new chat left for another before it opened is in the list all the same, read once', async () => {
+  const lists: string[] = []
+  let listed = ['a']
+  let snapshotOfC9 = () => {}
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url)
+    if (init?.method === 'POST') {
+      listed = [...listed, 'c9']
+      return new Response(JSON.stringify({ ...conversation, id: 'c9' }), { status: 201 })
+    }
+    if (path === '/api/conversations') {
+      lists.push(path)
+      return new Response(JSON.stringify(listed.map(id => ({ ...conversation, id }))), { status: 200 })
+    }
+    const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(path)?.[1]
+    if (id === 'c9') await new Promise<void>(go => (snapshotOfC9 = go))
+    return new Response(id ? JSON.stringify(snapshot(id)) : '[]', { status: 200 })
+  })
+  await useApp.getState().loadConversations()
+  lists.length = 0
+  const made = useApp.getState().newConversation()
+  await vi.advanceTimersByTimeAsync(0) // (made; its snapshot asked, held)
+  await useApp.getState().openConversation('a') // (clicked while the new chat's snapshot is on its way)
+  snapshotOfC9()
+  await made
+  await vi.advanceTimersByTimeAsync(0)
+  expect(useApp.getState().conv?.conversation.id).toBe('a')
+  expect(lists).toHaveLength(1)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['a', 'c9'])
+})
+
 test('the store follows the open chat’s folder: another folder’s board, memory and backlog go; the budget, KOLONİ’s, stays', async () => {
   const asked: string[] = []
   const of = (id: string, project_id: string | null) => ({
