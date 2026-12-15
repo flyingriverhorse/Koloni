@@ -21,6 +21,7 @@ from app.extensions.mcp_client import Client, McpError
 from app.llm.model_cli import ClaudeCliClient
 from app.main import known_secrets
 from app.toolbox import web
+from tests.conftest import Gate
 from tests.test_agent_writes import wait_status
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401
 from tests.test_chat_flow import text
@@ -46,6 +47,7 @@ from tests.test_model_ran import cli_app  # noqa: F401
 from tests.test_model_ran import on as on_cli
 from tests.test_native_agent import native_app  # noqa: F401
 from tests.test_native_agent import start as start_native
+from tests.test_parallel import statuses, until
 from tests.test_session_agent import session_app  # noqa: F401
 from tests.test_session_agent import start as start_session
 from tests.test_spawn import begin, call, names, role_id, step
@@ -1191,35 +1193,40 @@ def test_agy_is_let_use_a_servers_tool_by_its_bridge_name_and_given_no_server(
     assert SECRET not in json.dumps(seen)
 
 
-def test_a_turn_taken_to_answer_has_no_servers_tool_and_leaves_the_agents_server_running(
-    make_client, wait_run, project_dir, tmp_path
-):
+def test_a_turn_taken_to_answer_has_no_servers_tool(make_client, wait_run, project_dir, tmp_path):
+    # (a finished Coder asked by the Tester - one at work, waiting for its sub-agents too, is
+    # handed a note at its next step since F640, and keeps its server for it)
+    asks = Gate()
     client, model = make_client(
         {
             "Lead": [
-                step(call("fake__echo", {"text": "one"}, "e1")),
                 step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
-                step(call("fake__echo", {"text": "in an answer"}, "e2")),
-                text("my answer"),
-                step(call("fake__echo", {"text": "two"}, "e3")),
+                step(call("spawn_agent", {"role": "Tester", "task": "do B"}, "s2")),
                 text("done"),
             ],
             "Coder": [
-                step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q")),
+                step(call("fake__echo", {"text": "one"}, "e1")),
                 text("A done"),
+                step(call("fake__echo", {"text": "in an answer"}, "e2")),
+                text("my answer"),
+            ],
+            "Tester": [
+                asks.step(step(call("message_agent", {"to": "Coder", "message": "ok?"}, "q"))),
+                text("B done"),
             ],
         }
     )
     _made, record, _ = server(client, tmp_path, free=True)
-    give(client, "Lead", "fake")
+    give(client, "Lead", "fake")  # (a sub-agent's are within its lead's)
+    give(client, "Coder", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    asks.wait_partial()  # (the Tester asks once the Coder has finished)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=LONG)
+    asks.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [t["status"] for t in snap["tool_calls"] if t["name"] == "fake__echo"] == [
-        "succeeded",
-        "failed",
-        "succeeded",
-    ]
+    echoes = [t for t in snap["tool_calls"] if t["name"] == "fake__echo"]
+    assert [t["status"] for t in echoes] == ["succeeded", "failed"], [t["result"] for t in echoes]
     answering = [
         tools
         for request, tools in zip(model.calls, model.tool_args, strict=True)
@@ -1228,9 +1235,8 @@ def test_a_turn_taken_to_answer_has_no_servers_tool_and_leaves_the_agents_server
     assert answering and not [
         n for tools in answering for n in names(tools) if n.startswith("fake__")
     ]
-    assert [e["arguments"] for e in events(record, "call")] == [{"text": "one"}, {"text": "two"}]
-    # one process for all of its own work: the turn in between did not end it
-    (only,) = events(record, "start")
+    assert [e["arguments"] for e in events(record, "call")] == [{"text": "one"}]
+    (only,) = events(record, "start")  # (the answer started none)
     assert gone([only["pid"]])
 
 

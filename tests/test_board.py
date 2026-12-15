@@ -474,6 +474,7 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
 ):
     # (a finished Coder asked by the Tester: an answer turn - one at work, waiting for its
     # sub-agents too, is handed a note at its next step since F640)
+    asks = Gate()
     client, model = make_client(
         {
             "Lead": [
@@ -491,12 +492,15 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
             ],
             "Tester": [
                 post("the tester's note"),
-                step(call("message_agent", {"to": "Coder", "message": "ok?"}, "q")),
+                asks.step(step(call("message_agent", {"to": "Coder", "message": "ok?"}, "q"))),
                 text("B done"),
             ],
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
+    asks.wait_partial()  # (the Tester asks once the Coder has finished)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed")
+    asks.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
     tried = [calls_named(snap, "post_note")[1], calls_named(snap, "read_notes")[0]]
