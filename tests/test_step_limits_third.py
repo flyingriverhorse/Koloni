@@ -44,9 +44,10 @@ def proposed(snap):
 
 
 def asked(name):
-    """Whether `name`'s spawn waits on its card: every agent is "proposed" for a moment while its
-    place is decided (0.1.14, take_in on) - the first Coder's too, before it starts."""
-    return lambda snap: [a for a in proposed(snap) if a["name"] == name]
+    """Whether `name`'s spawn waits on its card, its why on it: every agent is "proposed" for a
+    moment while its place is decided (0.1.14, take_in on) - the first Coder's too, before it
+    starts, with no why."""
+    return lambda snap: [a for a in proposed(snap) if a["name"] == name and a["chosen_why"]]
 
 
 def test_the_third_opening_is_asked_on_its_card_and_a_yes_starts_the_count_again(
