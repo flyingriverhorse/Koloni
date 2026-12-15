@@ -10,10 +10,10 @@ import pytest
 
 import app.toolbox.web
 import app.workspace.copies
-from app.agent import AgentRunner, reproduce_step, take_in_gates
+from app.agent import AgentRunner, branch_rows, reproduce_step, take_in_gates
 from app.checked import ledger, proof
 from app.config import load_settings
-from app.db.models import Agent
+from app.db.models import Agent, FileChange
 from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import scaled
@@ -232,7 +232,7 @@ def worktree_folders(settings_env):
 
 
 @needs_git
-@pytest.mark.parametrize("left", ["nothing", "a file"])
+@pytest.mark.parametrize("left", ["nothing", "a file", "a commit of a detached HEAD"])
 def test_a_decided_branch_worktree_left_on_disk_goes_at_the_next_start(
     settings_env,
     repo,  # noqa: F811
@@ -241,7 +241,8 @@ def test_a_decided_branch_worktree_left_on_disk_goes_at_the_next_start(
 ):
     """F7: its card turned down while the folder could not be deleted (a file held open): at the
     next start it goes - as a plain copy's did - where git says the worktree holds nothing but
-    commits (its branch keeps them). One that holds a file git does not have stays."""
+    commits (its branch keeps them). One that holds a file git does not have stays, and so does one
+    whose HEAD is on no branch, its own commit named by nothing else."""
     cid = kept_at_close(settings_env, repo)
     with again(settings_env) as client:
         (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
@@ -255,11 +256,17 @@ def test_a_decided_branch_worktree_left_on_disk_goes_at_the_next_start(
     # (Its branch is not deleted under the worktree left: that left the tree on no branch, every
     # file of it "not saved" to git - kept at every start.)
     assert git(repo, "branch", "--list", "koloni/*")
+    tree = folder / app.workspace.copies.TREE
     if left == "a file":
-        (folder / app.workspace.copies.TREE / "later.txt").write_text("written after")
+        (tree / "later.txt").write_text("written after")
+    if left.endswith("detached HEAD"):  # (clean, its commit named by no branch: kept)
+        git(tree, "checkout", "-q", "--detach")
+        (tree / "later.txt").write_text("committed after")
+        git(tree, "add", "later.txt")
+        git(tree, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "later")
     with again(settings_env) as client:
         assert client.get(f"/api/conversations/{cid}").json()["merges"][0]["status"] == "rejected"
-    assert folder.exists() == (left == "a file")
+    assert folder.exists() == (left != "nothing")
 
 
 @needs_git
@@ -490,3 +497,49 @@ def test_a_worktree_a_stop_left_with_no_card_goes_at_the_next_start(
     with again(settings_env) as client:
         assert client.get(f"/api/conversations/{cid}").json()["merges"] == []
     assert worktree_folders(settings_env) == []
+
+
+@needs_git
+def test_the_records_of_a_merge_that_cannot_be_written_never_fail_it(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """They are bookkeeping: git's or the database's error writing them is said in the log - the
+    merge stands, its card closes, the turn goes on."""
+
+    def broken(*given):
+        raise OSError("git could not be started")
+
+    monkeypatch.setattr(branch_rows, "_sides", broken)
+    coder = [cmd("python make.py", "k"), text("made it")]
+    executor = ScriptedExecutor([Script(["ok\n"], writes={"side.txt": "x\n"})])
+    client, cid, run_id = begin(
+        make_client, repo, {"Lead": [SPAWN, take(), text("in")], "Coder": coder}, executor
+    )
+    snap = ended(client, cid, run_id, wait_run)
+    assert [m["status"] for m in snap["merges"]] == ["applied"]
+    assert (repo / "side.txt").read_text() == "x\n" and snap["file_changes"] == []
+
+
+@needs_git
+def test_a_file_of_the_merge_named_as_a_secret_gets_no_record(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    """Its text is never on record: as its card names it, never shows it (`secret_in_branch`)."""
+    client, cid, run_id = begin(make_client, repo, {"Lead": [text("hi")]})
+    snap = ended(client, cid, run_id, wait_run)
+    (repo / ".env").write_bytes(b"TOKEN=x\n")
+    (repo / "notes.txt").write_bytes(b"n\n")
+    git(repo, "add", "-f", ".env", "notes.txt")
+    git(repo, "commit", "-q", "-m", "an agent's own")
+    sha = git(repo, "rev-parse", "HEAD")
+    ctx = SimpleNamespace(agent_id=snap["agents"][0]["id"], run_id=run_id)
+    runner = client.app.state.runner
+    client.portal.call(branch_rows.written, runner, ctx, repo, sha, {".env": "A", "notes.txt": "A"})
+    with client.app.state.session_factory() as session:
+        rows = {row.path: row.after_content for row in session.query(FileChange).all()}
+    assert rows == {"notes.txt": "n\n"}

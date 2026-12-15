@@ -4,6 +4,7 @@ wrote one for it (B-324). The chat's Changes, `run_checks`' "what changed this t
 command's check of what an agent planted go by these records."""
 
 import asyncio
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -12,12 +13,14 @@ from sqlalchemy import select
 from app import git
 from app.agent.merge import MOST_BRANCH_DIFFS, _line_on_record
 from app.db.models import Agent, FileChange
-from app.workspace import MAX_WRITE_BYTES, sha256_text
+from app.workspace import MAX_WRITE_BYTES, secret_in_branch, sha256_text
 from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
+
+log = logging.getLogger(__name__)
 
 
 def _text(data: bytes | None) -> tuple[bool, str | None]:
@@ -47,11 +50,25 @@ def _sides(project: Path, sha: str, path: str, letter: str) -> tuple[str | None,
 async def written(
     runner: "AgentRunner", ctx: "Ctx", project: Path, sha: str, letters: dict[str, str]
 ) -> None:
+    """`_written`, which never fails the merge it follows: the merge commit is made and on its card,
+    the records are bookkeeping - one that cannot be written is said in the log, no more."""
+    try:
+        await _written(runner, ctx, project, sha, letters)
+    except Exception:
+        log.warning(
+            "agent %s: the records of its merge %s not written", ctx.agent_id, sha, exc_info=True
+        )
+
+
+async def _written(
+    runner: "AgentRunner", ctx: "Ctx", project: Path, sha: str, letters: dict[str, str]
+) -> None:
     """A record, as its line's own are before they are closed ("in_copy"), of each file the merge
     commit `sha` changed (`letters`: path -> git's letter) that none of the line's open records
-    names. shortcut: one a record cannot hold (not text, too big) stays on none, as at Take in;
-    and only the first `MOST_BRANCH_DIFFS` of them are read (two git calls each), as the card's
-    diffs are - read more if a branch's commands are seen to make more."""
+    names - never of one named as a secret (`secret_in_branch`, as its card names them): its text
+    is never on record. shortcut: one a record cannot hold (not text, too big) stays on none, as
+    at Take in; and only the first `MOST_BRANCH_DIFFS` of them are read (two git calls each), as
+    the card's diffs are - read more if a branch's commands are seen to make more."""
     with runner._factory() as session:
         line = _line_on_record(session, ctx.agent_id)
         named = set(
@@ -62,9 +79,11 @@ async def written(
             )
         )
     missing = dict(
-        [(path, letter) for path, letter in letters.items() if path not in named][
-            :MOST_BRANCH_DIFFS
-        ]
+        [
+            (path, one)
+            for path, one in letters.items()
+            if path not in named and not secret_in_branch(path)
+        ][:MOST_BRANCH_DIFFS]
     )
     found = {
         path: await asyncio.to_thread(_sides, project, sha, path, letter)

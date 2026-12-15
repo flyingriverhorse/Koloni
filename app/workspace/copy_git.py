@@ -100,11 +100,15 @@ def may_hold_work(folder: Path, tree: str) -> bool:
     a worktree whose note is gone (`copies.unread_worktree`) - unless git says its `tree` holds
     nothing but commits, which its branch keeps: a decided card's note goes first
     (`copies.forget`), and its folder, left by a removal that failed, goes at the next start.
-    "git did not say" keeps it."""
+    Nor one whose HEAD is on no branch (detached): its own commits would lose their only name - on
+    a branch, HEAD is that branch's tip. "git did not say" keeps it."""
     from app import git  # (here: copies imports this; git's executors import commands)
     from app.workspace import copies  # (here: copies imports this; git's executors import commands)
 
-    return copies.unread_worktree(folder) and git.unsaved(folder / tree) is not None
+    if not copies.unread_worktree(folder):
+        return False
+    seen = git.where(folder / tree)  # (None: git did not say)
+    return git.unsaved(folder / tree) is not None or not (seen and seen["branch"])
 
 
 def drop_project(project: Path, runtime_root: Path) -> None:
