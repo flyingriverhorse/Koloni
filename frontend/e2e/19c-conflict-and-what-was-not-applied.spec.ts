@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { agentFold, askBeforeOpening, branchOf, contrasts, openFreshConversation, repoProject, shot } from './helpers'
 
@@ -45,12 +45,23 @@ async function inTheWay(page: Page) {
   return { chat, why }
 }
 
+/**
+ * Discard the card, and wait until it is gone. The turn's DONE was there before the click: waiting for it let the test
+ * end with the discard still under way, and the next test makes this repository anew - the card's branch gone, a card
+ * left waiting that nothing can discard later (k-disa-aktar's clean-up was refused for it: "git does not say what
+ * koloni/coder-… holds now").
+ */
+async function discarded(chat: Locator) {
+  await chat.getByRole('button', { name: 'Discard' }).click()
+  await expect(chat.getByRole('button', { name: 'Discard' })).toHaveCount(0, { timeout: 15_000 })
+}
+
 test('a file of yours where the branch makes one is not written over: Merge says so, and Discard leaves yours', async ({
   page,
 }) => {
   const { chat } = await inTheWay(page)
   await shot(page, '19c-card-with-a-conflict')
-  await chat.getByRole('button', { name: 'Discard' }).click()
+  await discarded(chat)
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
   expect(readFileSync(path.join(root, 'alpha.txt'), 'utf8')).toBe('mine\n')
 })
@@ -60,9 +71,10 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    const { why } = await inTheWay(page)
+    const { chat, why } = await inTheWay(page)
     expect((await why.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `19c-changed-since-you-looked-${theme}`)
+    await discarded(chat)
   })
 
   test(`K-dikkat-satiri (${theme}): a config file the agent wrote is worth a look - the card says why and which file, no score`, async ({
@@ -83,7 +95,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(look).toHaveText('Worth a look config or env: config/app.yaml')
     expect((await look.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `19c-worth-a-look-${theme}`)
-    await chat.getByRole('button', { name: 'Discard' }).click()
+    await discarded(chat)
     await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
   })
 }
