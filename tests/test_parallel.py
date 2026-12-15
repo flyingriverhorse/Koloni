@@ -8,9 +8,9 @@ import pytest
 from alembic import command
 
 from app.agent import take_in_gates
-from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate, scaled
+from tests.test_agent_talk import in_project  # (`project_dir` holds no git: said after a report)
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -20,13 +20,6 @@ from tests.test_spawn import begin, call, reported, step
 @pytest.fixture(autouse=True)
 def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
-
-
-# `project_dir` is no git repository: each agent the Orchestrator opens works in the project itself,
-# and its opener is told so after its report (0.1.14).
-def in_project(name):
-    why = "the project folder is not the top folder of a git repository"
-    return "\n\n" + NO_PLACE_TOLD.format(why=why, name=name)
 
 
 SPAWN_BOTH = step(
