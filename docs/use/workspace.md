@@ -360,8 +360,9 @@ branch, in a file or in its name: KOLONİ's own commit leaves such a file out an
 a branch an agent committed one on itself is neither merged nor pushed ("take it off the branch
 first"). The rest of the work goes on; an ordinary value (`production`, a path) stops nothing. A
 file named as a secret (`.env.local`, `token.json`, a data file in a `secrets` folder -
-[which names](../reference/known-limits.md#git)) goes up with a pull request only on your click, at
-Full auto too: its card says "token.json: named as a secret - it goes to GitHub only on your click". A
+[which names](../reference/known-limits.md#git)) - or code named like one, `credentials.py` - goes up
+with a pull request only on your second click, at Full auto too: your first opens none, and its card
+says "credentials.py: named as a secret - it goes to GitHub only on your click". A
 task's name goes up in KOLONİ's commit on the branch (above) and as the pull request's title, mentioning nobody and closing
 no issue, a token by its shape (`ghp_…`, a password in an address) masked: a zero-width joiner follows each `@` and comes before the number a closing keyword names
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's

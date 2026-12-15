@@ -244,6 +244,12 @@ NAMED_CARD = (
     "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
     "into your branch's history."
 )
+# ...beside its facts, where the branch began from the last commit, not the user's folder (the
+# card's `FROM_HEAD`, said to the Orchestrator: what take_in would bring is without their changes).
+FROM_HEAD_FACT = (
+    "{branch} began from the project's last commit, not the user's folder as it was ({why}): the "
+    "user's uncommitted changes are not in it."
+)
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # ...and where its project's work goes as a pull request, or which way is not chosen yet: never
