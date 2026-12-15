@@ -16,7 +16,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import literal_column, or_, select, update
 
 from app.agent import candidates_plans, chat_candidates
 from app.agent.chain import chain_of
@@ -149,6 +149,7 @@ class AtWorkMixin:
         self._word: dict[str, asyncio.Event] = {}
         self._door_shut: set[str] = set()
         self._listening: set[str] = set()
+        self._listened: set[str] = set()  # (of those, the ones whose answering step came back)
         self._seen_by: dict[str, list[str]] = {}
         # The user's words steered into its CLI's turn and taken there, or that may have been
         # (`_word_went`), by chat - what a session it goes on in has (`_steered_marks`).
@@ -795,15 +796,30 @@ class AtWorkMixin:
         the step comes back (`_heard`). Never its answer's or its speech's, beside its work."""
         if not (ctx.depth or ctx.answering or ctx.discussion):
             self._seen_by[ctx.agent_id] = list(self._unheard.get(ctx.run_id, ()))
+            if ctx.agent_id in self._listened:  # (the step that answered the word is behind it)
+                self._listened.discard(ctx.agent_id)
+                self._listening.discard(ctx.agent_id)
 
     def _heard(self: "AgentRunner", ctx: Ctx) -> None:
         """The Orchestrator's step came back: the words it was sent are heard (`_hearing`) -
-        those steered into its CLI's turn, as its CLI showed them taken (`_word_went`)."""
+        those steered into its CLI's turn, as its CLI showed them taken (`_word_went`). A step
+        that answered the word has had it: its calls are held (LISTEN), the next step is not."""
         if not (ctx.depth or ctx.answering or ctx.discussion):
             self._drop_heard(ctx.run_id, self._seen_by.pop(ctx.agent_id, []))
+            if ctx.agent_id in self._listening:
+                self._listened.add(ctx.agent_id)
 
     def _drop_heard(self: "AgentRunner", run_id: str, ids: list[str]) -> None:
-        """Take `ids` off the turn's words that no step of its Orchestrator read yet."""
+        """Take `ids` off the turn's words that no step of its Orchestrator read yet - handed now,
+        on record so (`delivered_at`)."""
+        if ids:
+            with self._factory() as session:
+                session.execute(
+                    update(Message)
+                    .where(Message.id.in_(ids), Message.delivered_at.is_(None))
+                    .values(delivered_at=now())
+                )
+                session.commit()
         left = [one for one in self._unheard.get(run_id, ()) if one not in ids]
         if left:
             self._unheard[run_id] = left
@@ -829,16 +845,20 @@ class AtWorkMixin:
         calls = self._calls_of(ctx)
         status, error = await self._steps(ctx, info)
         self._listening.discard(ctx.agent_id)
+        self._listened.discard(ctx.agent_id)
         if status != "completed" or self._calls_of(ctx) == calls:
             return status, error
         return await self._loop_steps(ctx, info, (status, error))
 
     def _listen_refuses(self: "AgentRunner", ctx: Ctx, name: str) -> str | None:
-        """Why a call is refused in a step that answers the user's word during the turn (LISTEN):
-        it writes nothing - no file, command, skill script, web request, git or MCP tool - and
-        new work goes to an agent; None for any other call or step.
-        shortcut: a CLI's own tools are only told so (its word); hold them in its hook too if a
-        CLI Orchestrator is seen writing as it answers."""
+        """Why a call is refused in the one step that answers the user's word during the turn
+        (LISTEN): it writes nothing - no file, command, skill script, web request, git or MCP tool
+        - and new work goes to an agent; None for any other call or step - the steps after it are
+        its work again (`_hearing`). A CLI's run is no step KOLONİ sees: there it is told, never
+        held - its own tools as KOLONİ's (G53, live: a Codex Orchestrator's read-only commands
+        were refused 21 and 26 minutes after the word, all through its run)."""
+        if getattr(ctx.model, "session", False) or getattr(ctx.model, "native", False):
+            return None
         if ctx.agent_id in self._listening and (
             name in HANDED  # (write_file, edit_file, diagram_image)
             or name in ("run_command", "run_skill_script", "http_request", "read_page", "git")
@@ -871,6 +891,7 @@ class AtWorkMixin:
                 if known.run_id == run_id and not self._lives_on(one)
             }
             self._listening -= mine
+            self._listened -= mine
             for agent_id in mine:
                 for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
                     kept.pop(agent_id, None)
