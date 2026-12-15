@@ -6,6 +6,9 @@ import asyncio
 from collections import Counter
 from types import SimpleNamespace
 
+import pytest
+
+from app.agent import take_in_gates
 from app.agent.limits_mixin import THIRD_ASKED
 from app.db import models
 from app.toolbox import signs
@@ -22,6 +25,11 @@ from tests.test_team_requests_scenarios import agent
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
 
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
 def circling():  # (stopped by the loop guard, then its last step)
     return [*fails(2 * signs.STOP_AT), text("read_file kept failing on gone.py")]
 
@@ -33,6 +41,12 @@ def spawned(snap, call_id):
 
 def proposed(snap):
     return [a for a in snap["agents"] if a["status"] == "proposed"]
+
+
+def asked(name):
+    """Whether `name`'s spawn waits on its card: every agent is "proposed" for a moment while its
+    place is decided (0.1.14, take_in on) - the first Coder's too, before it starts."""
+    return lambda snap: [a for a in proposed(snap) if a["name"] == name]
 
 
 def test_the_third_opening_is_asked_on_its_card_and_a_yes_starts_the_count_again(
@@ -94,7 +108,7 @@ def test_its_card_keeps_the_reason_it_has_besides(make_client, wait_run, project
 
     runner._paid_for = paid_for
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-    snap = until(client, cid, proposed, timeout=30)
+    snap = until(client, cid, asked("Coder 3"), timeout=30)
     (card,) = proposed(snap)
     assert card["chosen_why"] == f"{THIRD_ASKED.format(role='Coder')} {paid}"
     assert client.post(f"/api/agents/{card['id']}/approve", headers=OWN).status_code == 200
@@ -165,7 +179,7 @@ def test_a_no_to_the_third_opening_is_no_no_to_its_paid_provider(
 
     runner._paid_for = paid_for
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-    (card,) = proposed(until(client, cid, proposed, timeout=30))
+    (card,) = proposed(until(client, cid, asked("Coder 3"), timeout=30))
     assert card["chosen_why"] == f"{THIRD_ASKED.format(role='Coder')} {PAID}"
     assert client.post(f"/api/agents/{card['id']}/reject", headers=OWN).status_code == 200
     last.wait_partial()  # (the Lead heard the no; the turn goes on)
@@ -232,7 +246,7 @@ def test_an_agent_messaged_on_and_stopped_again_counts_again(make_client, wait_r
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    (card,) = proposed(until(client, cid, proposed, timeout=30))
+    (card,) = proposed(until(client, cid, asked("Coder 2"), timeout=30))
     assert card["chosen_why"] == THIRD_ASKED.format(role="Coder"), card
     assert client.post(f"/api/agents/{card['id']}/reject", headers=OWN).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=30)
