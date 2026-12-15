@@ -5491,8 +5491,6 @@ class AgentRunner(
             raise ToolError(f"{request.name} is not available")
         if request.name in HANDED and self._hands_code(ctx):
             raise ToolError(HANDS_CODE_REFUSED.format(tool=request.name))
-        if refused := self._listen_refuses(ctx, request.name):
-            raise ToolError(refused)
         return args
 
     async def _call_where(

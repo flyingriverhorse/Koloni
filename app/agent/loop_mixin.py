@@ -696,7 +696,6 @@ class LoopMixin:
             status, error = taken or await self._steps(ctx, info)
             taken = None
             self._listening.discard(ctx.agent_id)  # (its answer to the word is given)
-            self._listened.discard(ctx.agent_id)
             # Its loop guard ended it - the turn's end: no team, answer or step
             # left is waited for or told.
             if ctx.agent_id in self._guard_ended:

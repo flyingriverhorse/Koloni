@@ -5,13 +5,15 @@ reads it may do. Stand-in CLIs and models only. Run with take_in on."""
 import pytest
 
 from app.agent import take_in_gates
-from app.agent.words import LISTEN
 from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_send_now import now
 from tests.test_send_now_cli import WORD, started
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
+
+# (G53: what the step that read the user's word was refused with, until the rule went)
+REFUSED = "not while you answer the user"
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +57,7 @@ def test_a_cli_orchestrator_that_reads_the_word_in_a_run_more_works_with_its_too
 ):  # noqa: F811
     # G53 (live): "not while you answer the user during the turn" refused the Orchestrator's
     # read-only commands 21 and 26 minutes after the word - its whole run more was held to
-    # reading. KOLONİ sees no step inside a CLI's run: there the rule is told, not held.
+    # reading. No step is held to reading now: the word's run has every tool.
     go = tmp_path / "go"
     client, provider, _default = session_app(
         [{"wait_for": str(go)}, {"say": "first answer"}],
@@ -72,14 +74,12 @@ def test_a_cli_orchestrator_that_reads_the_word_in_a_run_more_works_with_its_too
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     ((status, said),) = results(snap, "run_command")
-    assert LISTEN not in said, said
+    assert status == "succeeded" and REFUSED not in said, said
 
 
-def test_an_api_orchestrator_answering_the_word_is_held_to_that_one_step(
-    make_client, wait_run, project_dir
-):
-    # G53: the step that reads the word writes nothing (LISTEN); the steps after it are its own
-    # work again, with every tool - not held for as long as it keeps working.
+def test_an_api_orchestrator_answering_the_word_keeps_its_tools(make_client, wait_run, project_dir):
+    # G53, the main session's decision: the step that reads the word runs what it calls - a
+    # read-only command here - as any step of its work; what it does about it is its judgement.
     from tests.conftest import Gate
     from tests.test_background_spawn import bg
     from tests.test_claim_scenarios import setup
@@ -94,7 +94,6 @@ def test_an_api_orchestrator_answering_the_word_is_held_to_that_one_step(
                 step(bg("Coder", "do A", "s1")),
                 text("asked"),
                 step(call("run_command", {"command": "git status"}, "r1")),  # (reads the word)
-                step(call("run_command", {"command": "git log -1"}, "r2")),  # (its next step)
                 text("told the user"),
                 text("Coder is done"),
             ],
@@ -103,11 +102,9 @@ def test_an_api_orchestrator_answering_the_word_is_held_to_that_one_step(
     )
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert now(client, cid, "how is it going?").status_code == 201
-    until(client, cid, lambda s: any(t["name"] == "run_command" for t in s["tool_calls"]))
     until(client, cid, lambda s: [m["content"] for m in s["messages"]][-1:] == ["told the user"])
     coder_end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    first, second = results(snap, "run_command")
-    assert LISTEN in first[1], first
-    assert LISTEN not in second[1], second
+    ((status, said),) = results(snap, "run_command")
+    assert status == "succeeded" and REFUSED not in said, said
