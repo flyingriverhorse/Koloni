@@ -272,6 +272,9 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
     snap = wait_status(client, cid, "waiting_approval")
     assert [(c["command"], c["status"]) for c in snap["commands"]] == [(named, "proposed")]
     assert snap["questions"] == []
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
     # Its card says why it is asked (B-99's Test-Path card said nothing).
     (asked,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
     assert asked["status"] == "running" and asked["why_asked"].startswith(
