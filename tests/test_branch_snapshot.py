@@ -10,9 +10,12 @@ import time
 import pytest
 
 from app import git
-from app.agent import BRANCH_ON_YOURS, BRANCH_OVER_YOURS, FROM_HEAD, PR_SNAPSHOT, TAKEN_IN_FIRST
-from app.db.models import Merge
-from app.shapes.schemas import COMMIT_GONE_ON_CARD
+from app.agent import (
+    BRANCH_ON_YOURS,
+    FROM_HEAD,
+    PR_SNAPSHOT,
+    take_in_gates,
+)
 from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate
@@ -21,6 +24,7 @@ from tests.test_claim_scenarios import ORIGIN, calls, write
 from tests.test_dal_takim import (
     GO_ON,
     STOP_ON_BRANCH,
+    gh_calls,
     on_branch,
     pr_run,
     pushed_main,
@@ -30,14 +34,19 @@ from tests.test_dal_takim import (
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import (
-    CHECK,
-    LINES,
     LONG,
     card,
     edit,
     lines,
     needs_git,
 )
+from tests.test_take_in_tool import model_of, result_of, take
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 pytestmark = needs_git
 repo, runtime, github = test_dal_takim.repo, test_dal_takim.runtime, test_dal_takim.github
@@ -437,6 +446,20 @@ def said_yes(client, cid):
     assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
 
 
+def held_at_first_click(client, cid, log, said):
+    """0.1.14: a pull-request project's branch waits on its kept card; the user's first Merge is held
+    with what to check first (`_pr_held`: `said`, the note itself or a test of it) - the card shows
+    it, nothing goes up - and a second click goes on. Returns the card as the first click left it."""
+    merge = card(client, cid, "kept")
+    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    note = first.json()["detail"]
+    assert first.status_code == 409 and (said(note) if callable(said) else note == said), first.text
+    shown = card(client, cid, "kept")
+    assert shown["branch"]["note"] == note, shown["branch"]
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    return shown
+
+
 def landed(repo):
     """The files the project's last commit changed."""
     return run(repo, "show", "--name-only", "--format=", "HEAD").split()
@@ -454,10 +477,12 @@ def test_an_agent_on_a_branch_sees_your_uncommitted_work_and_the_merge_brings_it
             step(edit("two", "TWO-agent")),
             text("A done"),
         ],
+        then=[take()],  # (its Orchestrator takes the work in: 0.1.14)
         wip=MINE,
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert result_of(model_of(client), "t").startswith("MERGED ")
     (read,) = calls(snap, "Coder", "read_file")
     assert read[0] == "succeeded" and "the user's own" in read[1]
     (merge,) = snap["merges"]
@@ -478,17 +503,22 @@ def test_the_agent_changed_your_uncommitted_file_so_nothing_is_merged_until_you_
         [step(edit("two", "TWO-agent", path="a.txt")), text("A done")],
         wip=ON_YOURS,
     )
-    merge = card(client, cid)  # (at Full auto too: the user's word)
+    merge = card(client, cid, "kept")  # (at Full auto too: the user's word)
     assert merge["branch"]["dirty"] == ["a.txt"] and merge["branch"]["conflicts"] == []
     assert merge["branch"]["note"] == BRANCH_ON_YOURS.format(files="a.txt")
     assert "resolve" not in merge["branch"]  # (no agent puts the user's lines together)
     head = run(repo, "rev-parse", "HEAD")
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    merge = card(client, cid)
+    # (the kept card's Merge is refused with why, 0.1.14: nothing merged, the card stays)
+    said = client.post(f"/api/merges/{merge['id']}/approve")
+    assert said.status_code == 409 and said.json()["detail"] == BRANCH_ON_YOURS.format(
+        files="a.txt"
+    ), said.text
+    merge = card(client, cid, "kept")
     assert run(repo, "rev-parse", "HEAD") == head
     assert (repo / "a.txt").read_text() == ON_YOURS["a.txt"]
     run(repo, "commit", "-qam", "mine")
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    said = client.post(f"/api/merges/{merge['id']}/approve")
+    assert said.status_code == 200, said.text
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert (repo / "a.txt").read_text() == "one\nTWO-agent-mine\n" and landed(repo) == ["a.txt"]
@@ -496,11 +526,14 @@ def test_the_agent_changed_your_uncommitted_file_so_nothing_is_merged_until_you_
 
 @needs_merge_base
 def test_a_pull_request_never_carries_your_uncommitted_files(make_client, wait_run, repo, github):
-    bare, _log = github
+    bare, log = github
     client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo), wip=MINE)
-    said_yes(client, cid)  # (a branch from uncommitted work: asked, at Full auto too)
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
+    wait_run(client, cid, run_id, timeout=LONG)
+    # (a branch from uncommitted work: said at the first click, at Full auto too)
+    merge = held_at_first_click(client, cid, log, PR_SNAPSHOT)
+    done = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert done.status_code == 200, done.text
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
     assert merge["commit"]["state"] == "pull_request", merge["branch"]
     pushed = run(bare, "rev-parse", "refs/heads/koloni/fix")
     assert run(bare, "log", "-1", "--format=%P", pushed) == run(repo, "rev-parse", "HEAD")
@@ -513,9 +546,9 @@ def test_a_pull_request_never_carries_your_uncommitted_files(make_client, wait_r
 def test_a_pull_request_over_your_uncommitted_lines_pushes_nothing(
     make_client, wait_run, repo, github
 ):
-    bare, _log = github
+    bare, log = github
     held = Gate()
-    client, cid, _run_id = on_branch(
+    client, cid, run_id = on_branch(
         make_client,
         repo,
         [step(edit("two", "TWO-agent", path="a.txt")), held.step(text("A done"))],
@@ -525,16 +558,14 @@ def test_a_pull_request_over_your_uncommitted_lines_pushes_nothing(
     held.wait_partial()
     pushed_main(repo)
     held.release()
-    said_yes(client, cid)
-    merge = until(
-        client,
-        cid,
-        lambda s: (
-            "no pull request" in (((s["merges"] or [{}])[0].get("branch") or {}).get("note") or "")
-        ),
-        timeout=LONG,
-    )["merges"][0]
-    assert BRANCH_ON_YOURS.format(files="a.txt") in merge["branch"]["note"]
+    wait_run(client, cid, run_id, timeout=LONG)
+    merge = held_at_first_click(client, cid, log, PR_SNAPSHOT)
+    again = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    said = again.json()["detail"]  # (the second: refused - the agent's lines over yours)
+    assert again.status_code == 409 and said.startswith("no pull request"), again.text
+    assert BRANCH_ON_YOURS.format(files="a.txt") in said
+    assert BRANCH_ON_YOURS.format(files="a.txt") in card(client, cid, "kept")["branch"]["note"]
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
 
 
@@ -546,11 +577,14 @@ def test_an_agent_gone_on_with_on_its_branch_is_measured_from_the_snapshot_it_be
         make_client,
         repo,
         [*STOP_ON_BRANCH, step(edit("TWO-agent", "TWO-again", "e2")), text("done")],
-        then=[GO_ON],
+        then=[GO_ON, take()],  # (its Orchestrator takes the work in: 0.1.14)
         wip=MINE,
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    # (withdrawn as it went on, then taken in as it ended - 0.1.14)
+    withdrawn, merge = snap["merges"]
+    assert (withdrawn["status"], withdrawn["files"]) == ("discarded", [])
     assert merge["status"] == "applied" and [f["path"] for f in merge["files"]] == ["lines.txt"]
     assert landed(repo) == ["lines.txt"] and lines(repo)[1] == "TWO-again"
     assert porcelain(repo) == [" M a.txt", "?? notes.txt"]
@@ -569,91 +603,22 @@ def test_a_branch_whose_agent_changed_nothing_goes_with_its_snapshot(make_client
     assert porcelain(repo) == [" M a.txt", "?? notes.txt"]
 
 
-@needs_merge_base
-def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after_its_commit(
-    make_client, wait_run, repo
-):
-    (repo / "lines.txt").write_bytes(LINES.encode())
-    (repo / "check.py").write_bytes(CHECK.encode())
-    run(repo, "add", "-A")
-    run(repo, "commit", "-qm", "lines")
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "seven"}, "s1")),
-                step(
-                    call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "fix"}, "s2")
-                ),
-                text("done"),
-            ],
-            "Coder": [step(edit("seven", "SEVEN-a", "e1")), text("A done")],
-            "Coder 2": [step(edit("two", "TWO-b", "e2")), text("B done")],
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
-    # (0.2.0: no commit of what was taken in is offered on its card - the card says to make one.)
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
-        ).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    snap = until(
-        client,
-        cid,
-        lambda s: [m["status"] for m in s["merges"]] == ["applied", "pending"],
-        timeout=LONG,
-    )
-    taken, merge = snap["merges"]
-    name = next(a["name"] for a in snap["agents"] if a["id"] == taken["agent_id"])
-    # (Its work changes what the snapshot held of the Take in, not committed: said, and asked.)
-    assert merge["branch"]["dirty"] == ["lines.txt"]
-    assert merge["branch"]["note"] == BRANCH_OVER_YOURS.format(files="lines.txt")
-    said = TAKEN_IN_FIRST.format(files="lines.txt", name=name)
-    assert merge["branch"]["taken_in"] == said and "commit it with git first" in said
-    # (An old card - from before 0.2.0 - whose commit was offered and never made: read as not offered,
-    # with why; its commit refused; the branch behind it told the same true sentence.)
-    with client.app.state.session_factory() as session:
-        old = session.get_one(Merge, taken["id"])
-        old.commit = {"state": "offered", "message": "Coder: seven", "sha": None}
-        session.commit()
-    (shown,) = [
-        m
-        for m in client.get(f"/api/conversations/{cid}").json()["merges"]
-        if m["id"] == taken["id"]
-    ]
-    assert shown["commit"]["state"] == "not_offered", shown["commit"]
-    assert shown["commit"]["message"] == COMMIT_GONE_ON_CARD
-    refused = client.post(f"/api/merges/{taken['id']}/commit", json={"message": "take it"})
-    assert refused.status_code == 409, refused.text
-    assert client.app.state.runner._taken_in(pid, ["lines.txt"]) == said
-    run(repo, "commit", "-qam", "the Take in")
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert [m["status"] for m in snap["merges"]] == ["applied", "applied"]
-    assert lines(repo)[1] == "TWO-b" and lines(repo)[6] == "SEVEN-a"
-
-
-def test_a_branch_from_your_last_commit_says_so_on_its_card(
+def test_a_branch_from_your_last_commit_says_so_on_its_kept_card(
     make_client, wait_run, repo, monkeypatch
 ):
+    # (0.1.14, before any Merge: the card says it. What the merged card keeps of it waits for the
+    # fix of `_as_branch` - test_branch_snapshot_old_order.)
     monkeypatch.setattr(git, "merge_base_known", lambda _git: False)
     client, cid, run_id = on_branch(
         make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], wip=MINE
     )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
+    wait_run(client, cid, run_id, timeout=LONG)
+    merge = card(client, cid, "kept")
     version = run(repo, "--version").removeprefix("git version ").split()[0]
     assert merge["branch"]["started"] == FROM_HEAD.format(
         branch="koloni/fix", why=git.OLD_GIT.format(version=version)
     )
-    assert merge["status"] == "applied" and merge["branch"]["note"] is None
+    assert merge["branch"]["note"] is None
     assert porcelain(repo) == [" M a.txt", "?? notes.txt"]
 
 

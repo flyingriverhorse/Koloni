@@ -21,8 +21,9 @@ from app.agent import asks_open
 from app.agent.cards import _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
+from app.agent.questions_mixin import USER_TOLD
 from app.agent.summary import _size, compact_at
-from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER
+from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED
 from app.checked import ledger
 from app.db.models import (
     Agent,
@@ -909,6 +910,28 @@ class LoopMixin:
         if (known := self._ctxs.get(ctx.agent_id)) is not None:
             self._ctxs[ctx.agent_id] = replace(known, model=model)
 
+    def _word_on_result(self: "AgentRunner", ctx: Ctx) -> list[str]:
+        """G54 (live: a word was read 12 minutes late, in a run more): the user's words no step of
+        a session CLI Orchestrator read, handed with its next KOLONİ result, as a note rides
+        there - heard then, on record so (`_drop_heard`)."""
+        seen = self._seen_by.get(ctx.agent_id, [])  # (its run's input had those)
+        ids = [one for one in self._unheard.get(ctx.run_id, ()) if one not in seen]
+        if ctx.depth or ctx.answering or ctx.discussion or not ids:
+            return []
+        with self._factory() as session:
+            said = dict(
+                session.execute(
+                    select(Message.id, Message.content).where(Message.id.in_(ids))
+                ).all()
+            )
+        self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them now)
+        self._drop_heard(ctx.run_id, ids)
+        return [
+            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}"
+            for one in ids
+            if one in said
+        ]
+
     async def _session_loop(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo
     ) -> tuple[str, str | None]:
@@ -944,6 +967,7 @@ class LoopMixin:
                 self._deliver(ctx)
                 + self._no_longer_given(ctx)
                 + self._heard_later.pop(ctx.agent_id, [])
+                + self._word_on_result(ctx)  # (the user's word sent now: G54)
             )
             # Told near its limit to report, each wording once (`_near_a_limit`); not with
             # its last step's word. Its tokens are known only at its end: that repeats.

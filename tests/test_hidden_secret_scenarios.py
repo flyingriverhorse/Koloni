@@ -10,9 +10,11 @@ model. What the commands print is hidden. Design: `tasarim/specs/
 import asyncio
 import json
 import logging
+import subprocess
 
 import pytest
 
+from app.agent import take_in_gates
 from app.executors import docker
 from app.executors.docker import DockerExecutor, docker_argv
 from tests.fakes import Script, ScriptedExecutor
@@ -20,9 +22,17 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claim_scenarios import setup as copy_setup
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_host_executor import py
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git
 from tests.turn_helpers import everything_kept, until
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 NAME = "STRIPE_API_KEY"
 # Long enough to be looked for, and no token's shape: only knowing it hides it.
@@ -261,13 +271,16 @@ def test_the_value_is_nowhere_but_in_the_commands_environment(
 # --- the review's round: every other way out --------------------------------------------------
 
 
+@needs_git
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-16-le"])
 def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
-    make_client, wait_run, project_dir, encoding
+    make_client, wait_run, repo, encoding
 ):
     """A sub-agent's command writes the key into a file of its copy: at take-in the file is
     refused - no diff, no change on record - and stays in the copy. Also in UTF-16 with no BOM,
-    which reads as UTF-8 text with a NUL between the value's letters."""
+    which reads as UTF-8 text with a NUL between the value's letters. (A git project: its copy
+    is its branch's worktree, 0.1.14.)"""
+    project_dir = repo
     writes = (
         "import os; open('env91.txt', 'wb')"
         f".write(('K=' + os.environ['{NAME}']).encode('{encoding}'))"
@@ -298,6 +311,15 @@ def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
     client.__exit__(None, None, None)
     kept = everything_kept(client)
     assert SECRET.encode() not in kept and SECRET.encode("utf-16-le")[:-1] not in kept
+    # (nor in any object of the project's git, whatever reaches it: its branch's commits never
+    # hold the file - the Coder worked in its branch's worktree)
+    coder = next(one for one in snap["agents"] if one["name"] == "Coder")
+    assert coder["copy"]["state"] == "own", coder["copy"]
+    every = subprocess.run(
+        ["git", "cat-file", "--batch-all-objects", "--batch"], cwd=project_dir, capture_output=True
+    ).stdout
+    assert every and SECRET.encode() not in every
+    assert SECRET.encode("utf-16-le")[:-1] not in every
 
 
 def test_what_hides_secrets_everywhere_knows_a_given_one_at_once(

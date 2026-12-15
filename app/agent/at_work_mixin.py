@@ -16,7 +16,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import literal_column, or_, select, update
 
 from app.agent import candidates_plans, chat_candidates
 from app.agent.chain import chain_of
@@ -32,8 +32,6 @@ from app.agent.words import (
     COMMAND_QUIET,
     COMMAND_STOPPED,
     COMMANDS_FULL,
-    HANDED,
-    LISTEN,
     NOT_HEARD,
     STEERED,
     STILL_AT_WORK,
@@ -144,7 +142,8 @@ class AtWorkMixin:
         self._quiet: dict[str, asyncio.Task] = {}
         # The user's words sent into a turn that no step of its Orchestrator read yet (by
         # the turn), what wakes its waits for them, the turns whose door is shut, the
-        # Orchestrators that answer one now (no writes), and what each was sent at its step.
+        # Orchestrators woken to answer one now (no place waited for: `_back_to_listen`), and what
+        # each was sent at its step.
         self._unheard: dict[str, list[str]] = {}
         self._word: dict[str, asyncio.Event] = {}
         self._door_shut: set[str] = set()
@@ -803,7 +802,16 @@ class AtWorkMixin:
             self._drop_heard(ctx.run_id, self._seen_by.pop(ctx.agent_id, []))
 
     def _drop_heard(self: "AgentRunner", run_id: str, ids: list[str]) -> None:
-        """Take `ids` off the turn's words that no step of its Orchestrator read yet."""
+        """Take `ids` off the turn's words that no step of its Orchestrator read yet - handed now,
+        on record so (`delivered_at`)."""
+        if ids:
+            with self._factory() as session:
+                session.execute(
+                    update(Message)
+                    .where(Message.id.in_(ids), Message.delivered_at.is_(None))
+                    .values(delivered_at=now())
+                )
+                session.commit()
         left = [one for one in self._unheard.get(run_id, ()) if one not in ids]
         if left:
             self._unheard[run_id] = left
@@ -832,20 +840,6 @@ class AtWorkMixin:
         if status != "completed" or self._calls_of(ctx) == calls:
             return status, error
         return await self._loop_steps(ctx, info, (status, error))
-
-    def _listen_refuses(self: "AgentRunner", ctx: Ctx, name: str) -> str | None:
-        """Why a call is refused in a step that answers the user's word during the turn (LISTEN):
-        it writes nothing - no file, command, skill script, web request, git or MCP tool - and
-        new work goes to an agent; None for any other call or step.
-        shortcut: a CLI's own tools are only told so (its word); hold them in its hook too if a
-        CLI Orchestrator is seen writing as it answers."""
-        if ctx.agent_id in self._listening and (
-            name in HANDED  # (write_file, edit_file, diagram_image)
-            or name in ("run_command", "run_skill_script", "http_request", "read_page", "git")
-            or "__" in name  # (an MCP server's tool: what it does is the server's)
-        ):
-            return LISTEN
-        return None  # (remember and the To-do's tools go on: they ask or wait for the user's OK)
 
     def _shut_door(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """`execute`'s end, however the turn ended (the turn is on record as over by now): the

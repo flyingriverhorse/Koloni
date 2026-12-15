@@ -40,13 +40,12 @@ ends before the Orchestrator read it - you pressed Stop, or the answer failed - 
 in an answer of its own, queued, so it is never lost. One already written into a CLI Orchestrator's
 answer is not sent again: what came of it is said instead ([below](#what-came-of-a-word-sent-into-a-clis-turn)).
 
-When it answers your message, the Orchestrator changes nothing itself: its steps until that answer
-are refused Write files, Edit files, Diagram pictures, Run commands, a skill's script, Web requests,
-Read pages, the git tool and any MCP server's tool. It hands new work to an agent (opens one, messages
-one, stops one) or says it in its answer; it may still read, look things up, **Remember** and use the
-To-do tools. A CLI Orchestrator's own tools are only told so. Its own work goes on as before once it has
-answered. While it answers it waits for no place among the agents at work: its agents keep theirs, and
-it answers you at once (Settings › Limits and money › More limits).
+The Orchestrator that reads your message keeps every tool, in that step too: whether it answers you in
+words, hands the change to an agent, or does it itself is its own judgement - as it is for a session
+you work with in a terminal. Woken by your message while its agents work, it is told that your word
+may change the work under way and what is still at work. While it answers it waits for no place
+among the agents at work: its agents keep theirs, and it answers you at once (Settings › Limits and
+money › More limits).
 
 Only you can send now: the message must come from KOLONİ's own page. What you write is your own
 word, as any message of yours is - Full auto's judge reads it as yours.
@@ -56,7 +55,7 @@ word, as any message of yours is - Full auto's judge reads it as yours.
 | CLI | Send now |
 |---|---|
 | Claude Code, Codex, Copilot run **Native** | goes into its current answer at once (measured 27 Nov 2026: Claude Code 2.1.332, Codex 0.172, Copilot 1.0.114) |
-| agy, and any CLI run **One session per agent** | read when its current run ends, in one more run of the same answer |
+| agy, and any CLI run **One session per agent** | handed with the next result of a KOLONİ tool it calls in its current run; if it calls none, read when that run ends, in one more run of the same answer |
 
 A word to the Orchestrator about an agy agent (its window's box) wakes the Orchestrator as your own
 word does, while it waits for its agents.

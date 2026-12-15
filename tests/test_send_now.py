@@ -9,7 +9,7 @@ import threading
 import time
 from dataclasses import replace
 
-from app.agent.words import LISTEN, STILL_AT_WORK
+from app.agent.words import STILL_AT_WORK
 from app.db.models import Message, Run
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
@@ -331,7 +331,9 @@ def test_never_two_lead_steps_at_once(make_client, wait_run, project_dir):
     assert [r["status"] for r in snap["runs"]] == ["completed"]
 
 
-def test_a_listen_step_writes_nothing(make_client, wait_run, project_dir):
+def test_a_step_that_reads_the_word_keeps_its_tools(make_client, wait_run, project_dir):
+    # (G53, the main session's decision: no step of the Orchestrator's is held to reading for
+    # the user's word - what it does about it is its judgement, as for the session here)
     a = Gate()
     client, model, cid, run_id = setup(
         make_client,
@@ -352,9 +354,9 @@ def test_a_listen_step_writes_nothing(make_client, wait_run, project_dir):
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert now(client, cid, "also write lead.txt").status_code == 201
     snap = until(client, cid, lambda s: said(s, "I asked Coder"))
-    refused = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "w1")
-    assert refused["result"] == f"error: {LISTEN}"
-    assert not (project_dir / "lead.txt").exists()
+    answering = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "w1")
+    assert answering["status"] == "succeeded", answering["result"]
+    assert (project_dir / "lead.txt").read_text(encoding="utf-8") == "L"
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

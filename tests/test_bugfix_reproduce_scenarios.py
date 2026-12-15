@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import reproduce_step
+from app.agent import reproduce_step, take_in_gates
 from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
 from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
@@ -28,6 +28,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_cost_scenarios import THIN, fixed
 from tests.test_recipe_proof_scenarios import (
@@ -43,6 +44,13 @@ from tests.test_recipe_proof_scenarios import (
 )
 from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
+from tests.test_take_in_scenarios import needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -369,7 +377,56 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # (Review of 45938d42: the scan held the whole app still - `Copy.changes` reads every file.
-    # A write as the very next call of the same answer lands after the set is taken.)
+    # A write as the very next call of the same answer lands after the set is taken. Since 0.1.14
+    # the Debugger here works in the project itself - no git branch in this folder - whose test
+    # files `tests_of` reads with `copies._scan`, as walked here.)
+    import asyncio
+    import sys
+
+    from app.workspace import copies
+
+    on_loop, scan = [], copies._scan
+
+    def walked(*args, **kwargs):
+        if sys._getframe(1).f_code.co_name == "tests_of":  # (ours; others are no business here)
+            try:
+                asyncio.get_running_loop()
+                on_loop.append(True)
+            except RuntimeError:
+                on_loop.append(False)
+        return scan(*args, **kwargs)
+
+    monkeypatch.setattr(copies, "_scan", walked)
+    red_then_gut = step(
+        call("run_command", {"command": RUN}, "kr"),
+        call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
+    )
+    client, cid, run_id = bugfix(
+        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+    )
+    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
+    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    from app.db.models import ConversationTeam
+
+    with client.app.state.session_factory() as session:
+        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
+    (kept,) = state["reds"].values()
+    assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
+    assert on_loop and not any(on_loop), on_loop
+    # (where it worked: in the project itself, no copy of its own - its gutted test is there)
+    debugger = next(one for one in snap["agents"] if one["role_name"] == "Debugger")
+    assert debugger["copy"] is None, debugger["copy"]
+    assert (project_dir / TEST).read_text(encoding="utf-8") == "def test_calc(): pass\n"
+    answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id)
+
+
+@needs_git
+def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
+    make_client, wait_run, repo, monkeypatch
+):
+    # (The same on a git project, as production meets it: the Debugger works in its lead's
+    # branch's worktree, a copy whose `Copy.changes` `tests_of` reads - off the event loop.)
     import asyncio
     import sys
 
@@ -392,17 +449,17 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
         call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
     )
     client, cid, run_id = bugfix(
-        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+        make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
     )
     snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
-    from app.db.models import ConversationTeam
-
-    with client.app.state.session_factory() as session:
-        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
-    (kept,) = state["reds"].values()
-    assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
     assert on_loop and not any(on_loop), on_loop
+    # (where it worked: its lead's branch's worktree - its gutted test is not in the project)
+    states = {one["name"]: (one["copy"] or {}).get("state") for one in snap["agents"]}
+    assert states[LEAD] == "own", states
+    assert not (repo / TEST).exists() or (repo / TEST).read_text(encoding="utf-8") != (
+        "def test_calc(): pass\n"
+    )
     answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 

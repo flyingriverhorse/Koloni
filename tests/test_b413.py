@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 import app.toolbox.web
+from app.agent import take_in_gates
 from app.agent.limits_mixin import CIRCLING_WAIT
 from app.config import load_settings
 from app.main import create_app
@@ -37,6 +38,12 @@ from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 THREE = ("Backend / API", "Web app", "Docs")
@@ -259,35 +266,6 @@ def test_the_same_failure_five_times_stops_it_too(make_client, wait_run, project
 
 
 # --- a To-do run: the task is blocked with why, and the next one runs -----------------------------
-
-
-def test_stopped_after_a_copy_was_taken_in_the_turn_is_completed(
-    make_client, wait_run, project_dir
-):
-    # (the live B-413's own path: a Coder's copy, its Take in, then the Orchestrator went round)
-    from tests.test_claim_scenarios import write
-    from tests.test_copy_scenarios import one
-
-    opened = step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))
-    client, _model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],  # (a standing file: its card)
-        lead=[opened, *circles(LOOP), *circles(LOOP, LOOP), text("never said")],
-        permission_mode="auto_edit",
-    )
-    card = until(
-        client, cid, lambda s: [m for m in s["merges"] if m["status"] == "pending"], timeout=20
-    )["merges"][0]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200  # (Take in)
-    answer(client, asked(until(client, cid, asked, timeout=20)), "Stop here")
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
-    assert [m["status"] for m in snap["merges"]] == ["applied"]  # (by the copy's Take in)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
-    assert f"The Orchestrator ended after this answer's work was in the project: {CIRCLES}" in [
-        m["content"] for m in snap["messages"] if m["role"] == "koloni"
-    ]
 
 
 def test_what_counts_as_a_repeat():

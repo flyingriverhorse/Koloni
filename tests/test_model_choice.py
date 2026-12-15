@@ -8,17 +8,24 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-from app.agent import TRIMMED, _taken_from, _trim_to_budget
+from app.agent import TRIMMED, _taken_from, _trim_to_budget, take_in_gates
 from app.config import load_settings
 from app.llm.model_client import ModelUnavailable
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, TestClient
+from tests.test_agent_talk import in_project
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_session_agent import session_app, start  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, reported, role_id, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 # (What agents may pick is the user's to change, from the app's own page: slice 81a.)
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -437,10 +444,11 @@ def test_a_stop_at_the_roles_limit_brings_no_advice_about_other_providers(
     ((status, said),) = results(snap)
     # (and KOLONİ's record line, K-kanit - as under a report)
     assert status == "failed" and reported(said) == (
-        "Coder failed: stopped at its role's limit of 5 tokens: it used 7"
+        "Coder failed: stopped at its role's limit of 5 tokens: it used 7" + in_project()
     )
     assert said.endswith(
         "\n\nWhat it did, from KOLONİ's record: read 0 files, wrote 0, ran 0 commands, 0 web."
+        + in_project()
     )
     assert snap["agents"][1]["failure"] is None  # KOLONİ's own rule, not its model's failure
 
@@ -575,9 +583,12 @@ def test_a_cli_session_is_held_by_tokens_before_it_starts_again(
     # what it used was not known until it ended: its first run went through
     assert by_name["spawn_agent"][0] == "succeeded" and coder["input_tokens"] == 50
     # asked to go on, it is over its role's tokens: not started a second time
+    # (KOLONİ's line on where it works comes with the reply, as a line on what a copy left out
+    # always did: with no reply, under "What it said last")
     assert by_name["message_agent"] == (
         "failed",
-        "Coder could not reply: stopped at its role's limit of 10 tokens: it used 55",
+        "Coder could not reply: stopped at its role's limit of 10 tokens: it used 55\n\n"
+        "What it said last:" + in_project("Coder", "\n"),
     )
     assert cli.started == 1 and snap["runs"][0]["status"] == "completed"
 

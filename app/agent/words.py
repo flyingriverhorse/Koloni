@@ -405,15 +405,13 @@ LEAD_TOLD_ABOUT = (
 WHY_ENDING = "the answer was ending"
 WHY_NOT = "this answer takes no message now ({what})"
 WHY_TOPIC = "it is for another topic"
-# What a step that answers the word may not do, and what the Orchestrator is told when the word
-# wakes it while its agents work.
-LISTEN = (
-    "not while you answer the user during the turn: hand new work to an agent "
-    "(spawn_agent / message_agent), or say it in your answer."
-)
+# What the Orchestrator is told when the word wakes it while its agents work. It keeps every tool
+# then: whether to answer in words, hand the change to an agent or act itself is its judgement
+# (G53: a step held to reading refused its read-only commands, live).
 STILL_AT_WORK = (
-    "KOLONİ: the user wrote while your agents work ({what}). Answer them now; say what is still "
-    "at work, never what it found before it reports - you are woken again when it is back."
+    "KOLONİ: the user wrote while your agents work ({what}); their word may change the work "
+    "under way. Answer them now; say what is still at work, never what it found before it "
+    "reports - you are woken again when it is back."
 )
 
 # run_command in the background - its answer at once, the note at its end, and
