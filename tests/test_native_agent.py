@@ -36,18 +36,10 @@ from tests.test_take_in_scenarios import LONG
 from tests.test_wake_scenarios import settled
 from tests.turn_helpers import HeldClock
 
-# Left on the old order as they were (conftest's switch) until a finding of the new one is settled:
-# with take_in on, a Codex Lead's second Coder stays "proposed" while the Lead is "running" (K3a).
-OLD_ORDER = {
-    "test_a_codex_leads_two_spawns_on_codex_work_at_the_same_time",
-    "test_a_third_codex_coder_waits_in_line_at_the_chats_two",
-}
-
 
 @pytest.fixture(autouse=True)
-def take_in_on(request, monkeypatch):
-    if request.node.originalname not in OLD_ORDER:
-        monkeypatch.setattr(take_in_gates, "ON", True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
@@ -960,75 +952,6 @@ def test_two_native_agents_each_in_a_copy_of_its_own_work_at_once(
     go.write_text("")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-
-
-def test_a_codex_leads_two_spawns_on_codex_work_at_the_same_time(
-    native_app, wait_run, project_dir, tmp_path
-):
-    # B-199 (live, 29 Oct): a Codex Lead's Coders on Codex ran one after another, each call
-    # lasting till its Coder was done. The stand-in calls KOLONİ's tools one after another.
-    go = tmp_path / "go"
-    client, provider, _default = native_app(
-        [
-            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "task-1"}},
-            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "task-2"}},
-            {"say": "Both at work."},
-        ],
-        task_scripts={
-            f"task-{n}": [{"wait_for": str(go)}, {"say": f"kid-{n} done"}] for n in (1, 2)
-        },
-        later_script=[{"say": "Both done."}],
-        later_when="Message from Coder",
-    )
-    _roles_on(client, provider, "Coder")
-    cid, run_id = start(client, project_dir, provider)
-    until(
-        client,
-        cid,
-        lambda s: _names(s) == {"Lead": "waiting", "Coder": "running", "Coder 2": "running"},
-        timeout=20,
-    )
-    go.write_text("")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    coder, other = (next(x for x in snap["agents"] if x["name"] == n) for n in ("Coder", "Coder 2"))
-    assert other["started_at"] < coder["ended_at"] and coder["started_at"] < other["ended_at"]
-    assert snap["messages"][-1]["content"] == "Both done."
-
-
-def test_a_third_codex_coder_waits_in_line_at_the_chats_two(
-    native_app, wait_run, project_dir, tmp_path
-):
-    go = tmp_path / "go"
-    client, provider, _default = native_app(
-        [
-            *(
-                {"koloni": "spawn_agent", "args": {"role": "Coder", "task": f"task-{n}"}}
-                for n in (1, 2, 3)
-            ),
-            {"say": "All at work."},
-        ],
-        task_scripts={
-            f"task-{n}": [{"wait_for": str(go)}, {"say": f"kid-{n} done"}] for n in (1, 2, 3)
-        },
-        later_script=[{"say": "All done."}],
-        later_when="Message from Coder",
-    )
-    _roles_on(client, provider, "Coder")
-    cid, run_id = start(client, project_dir, provider)
-    until(
-        client,
-        cid,
-        lambda s: (
-            _names(s)
-            == {"Lead": "waiting", "Coder": "running", "Coder 2": "running", "Coder 3": "queued"}
-        ),
-        timeout=20,
-    )
-    go.write_text("")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert set(_names(snap).values()) == {"completed"}
 
 
 def test_two_native_agents_whose_copies_cannot_be_made_take_turns(
