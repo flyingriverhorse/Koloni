@@ -255,10 +255,10 @@ export function App() {
   }
 
   // The first steps are of the open conversation's provider, the top bar of all it would run on: asked again when it is
-  // another conversation, or the same on another provider.
+  // another conversation, or the same on another provider (one read already is not asked again: the poll reads it).
   const providerOpen = conv?.conversation.provider_id
   const convOpen = conv?.conversation.id
-  useEffect(() => void useApp.getState().loadHealth(), [convOpen, providerOpen])
+  useEffect(() => void useApp.getState().loadHealth(false), [convOpen, providerOpen])
   useEffect(() => {
     const { loadProjects, loadHealth } = useApp.getState()
     void loadProjects()

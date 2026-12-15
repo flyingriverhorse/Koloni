@@ -248,7 +248,7 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
     async (url: string) =>
       new Response(
         JSON.stringify(
-          url.endsWith('/conversations/x?turns=40')
+          url.endsWith('/conversations/x?turns=1')
             ? {
                 conversation: other.conversation,
                 messages: [],
@@ -291,8 +291,8 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
     expect.arrayContaining([
       expect.stringContaining('/api/commands/cmd/approve'),
-      // (its newest page, not the whole chat: an older turn that still waits comes with it)
-      expect.stringContaining('/api/conversations/x?turns=40'),
+      // (its newest turn, not the whole chat: every older turn that still waits comes with it)
+      expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
   )
   await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'chat: “Fix the login”' })).toBeNull())
@@ -346,7 +346,7 @@ test('a chat answered here that asks again with the same Board row is read again
     'fetch',
     vi.fn(async (url: string) => {
       if (url.includes('/approve')) asking = { ...asking, status: 'approved' }
-      return new Response(JSON.stringify(url.endsWith('/conversations/x?turns=40') ? snapshot() : {}), { status: 200 })
+      return new Response(JSON.stringify(url.endsWith('/conversations/x?turns=1') ? snapshot() : {}), { status: 200 })
     }),
   )
   // (The Board's row says "x" waits - before the decision, and the same again once it asks anew.)
@@ -383,6 +383,66 @@ test('a chat answered here that asks again with the same Board row is read again
   asking = command('cmd2', 'rx', { status: 'proposed', command: 'python check.py' })
   await act(() => useApp.getState().loadReadyChats())
   expect(ready).toHaveAccessibleDescription('1 waiting')
+})
+
+test('opening with 6 waiting chats asks no 40 turns of any but the one whose agent waits to be opened; the badge counts each card', async () => {
+  const asked: string[] = []
+  // (Each chat's newest turn alone: its older turn that still waits comes with it, as the server sends it.)
+  const page = (id: string) => ({
+    conversation: { ...conversation, id, title: `chat ${id}` },
+    messages: [],
+    runs: [
+      run(`old-${id}`, 'completed', { conversation_id: id }),
+      run(`new-${id}`, 'completed', { conversation_id: id }),
+    ],
+    tool_calls: [],
+    file_changes: [],
+    commands: [command(`cmd-${id}`, `old-${id}`, { status: 'proposed', command: 'python check.py' })],
+    allowed_commands: [],
+    agents: id === 'w5' ? [agent(`sp-${id}`, 'proposed', { run_id: `new-${id}` })] : [],
+    channel_messages: [],
+    pending_roles: [],
+    questions: [],
+    discussions: [],
+    discussion_posts: [],
+    board_posts: [],
+    last_event_id: 1,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      asked.push(url)
+      const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(url)?.[1]
+      return new Response(JSON.stringify(id ? page(id) : {}), { status: 200 })
+    }),
+  )
+  const row = (id: string) => ({
+    conversation_id: id,
+    title: `chat ${id}`,
+    merges_pending: id === 'w5' ? 0 : 1,
+    turn: null,
+    project_id: 'p',
+    agents: id === 'w5' ? [{ id: `sp-${id}`, status: 'proposed', changes_to_approve: 0, questions: 0 }] : [],
+  })
+  const ids = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5']
+  useApp.setState({
+    conv: null,
+    readyChats: {},
+    backlog: [],
+    memory: null,
+    everywhere: { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: ids.map(row) } as never,
+  })
+  await act(() => useApp.getState().loadReadyChats())
+  expect(asked.filter(url => url.includes('?turns=40'))).toEqual(['/api/conversations/w5?turns=40'])
+  expect(asked.filter(url => url.includes('?turns=1')).sort()).toEqual(
+    ids.slice(0, 5).map(id => `/api/conversations/${id}?turns=1`),
+  )
+  function Badge() {
+    return <span data-testid="count">{useReady().length}</span>
+  }
+  render(<Badge />)
+  // (each chat's proposed command, and w5's agent to open: what the 40 turns drew before)
+  expect(screen.getByTestId('count')).toHaveTextContent('7')
 })
 
 test('Approve all approves only what is shown: no button under a filter that shows no new task', async () => {

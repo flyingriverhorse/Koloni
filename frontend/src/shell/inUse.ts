@@ -73,10 +73,12 @@ export function inUseBy(chat: Conversation | null, rows: RoleModel[], { roles, t
 export const readHealth = (id: string | null) =>
   api.get<Health>(id ? `/health?provider_id=${encodeURIComponent(id)}` : '/health')
 
-/** The top bar's: what /health says of each provider the open chat would run on, and the roles of it that cannot run (`inUseBy`). */
+/** The top bar's: what /health says of each provider the open chat would run on, and the roles of it that cannot run
+ *  (`inUseBy`). Not `fresh` (another chat opened): a provider read before is not asked again. */
 export async function inUseNow(
   get: () => AppStore,
   health: Health | null,
+  fresh = true,
 ): Promise<{ readings: Health[]; cannot: Cannot[] }> {
   const chat = get().conv?.conversation ?? null
   try {
@@ -93,7 +95,8 @@ export async function inUseNow(
     // A reading that fails keeps the last one: one glitch neither quiets the bar nor shows it again after a dismissal.
     // (A provider never read before is left out until it is.)
     const last = (id: string) => get().inUse?.readings.find(one => one.provider_id === id) ?? null
-    const read = (id: string) => (id === health?.provider_id ? health : readHealth(id).catch(() => last(id)))
+    const read = (id: string) =>
+      id === health?.provider_id ? health : (!fresh && last(id)) || readHealth(id).catch(() => last(id))
     return { readings: (await Promise.all(ids.map(read))).filter(one => one !== null), cannot }
   } catch {
     // (No provider at all, or the roles not read: the one reading there is, as before.)
