@@ -37,7 +37,7 @@ from app.workspace import (
 )
 from app.workspace.copy_git import NO_HOOKS as NO_HOOKS
 from app.workspace.copy_git import ceiling as ceiling
-from app.workspace.copy_git import exclude
+from app.workspace.copy_git import exclude, may_hold_work
 from app.workspace.copy_git import git_env as git_env
 
 # More than this is not copied: the agent works in the project, as before.
@@ -1190,8 +1190,9 @@ def make_branch(
                 project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
             )
         files, _links, _size = _scan(root, stop=True)
-        listed = _git_listed(project)
-        links = _scan(project, avoid=held.resolve(), held=listed)[1] if listed is not None else []
+        listed, out = _git_listed(project), []  # (`out`: what git ignores, by its top names)
+        avoid = held.resolve()
+        links = _scan(project, avoid=avoid, held=listed, left=out)[1] if listed is not None else []
         copy = Copy(
             project,
             root,
@@ -1199,6 +1200,7 @@ def make_branch(
             {},
             {},
             git=True,
+            left=tuple(sorted(out)),
             branch=branch,
             start=(into, sha),
             snapshot_sha=snapshot,
@@ -1479,7 +1481,7 @@ def clear(runtime_root: Path, keep: Callable[[str], bool] = lambda name: False) 
         for entry in _entries(held):
             with contextlib.suppress(OSError, ValueError):
                 path = Path(entry.path)
-                if _is_link(path) or not keep(entry.name) and not unread_worktree(path):
+                if _is_link(path) or not keep(entry.name) and not may_hold_work(path, TREE):
                     _remove(path)
                 else:
                     _unlink_links(path)

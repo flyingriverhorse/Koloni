@@ -95,6 +95,22 @@ def exclude(project: Path, lines: Sequence[str]) -> None:
         raise git.Refused(f"{path} could not be written: {exc}") from None
 
 
+def may_hold_work(folder: Path, tree: str) -> bool:
+    """Whether a copy's folder left over at a start may hold work no card keeps (`copies.clear`):
+    a worktree whose note is gone (`copies.unread_worktree`) - unless git says its `tree` holds
+    nothing but commits, which its branch keeps: a decided card's note goes first
+    (`copies.forget`), and its folder, left by a removal that failed, goes at the next start.
+    Nor one whose HEAD is on no branch (detached): its own commits would lose their only name - on
+    a branch, HEAD is that branch's tip. "git did not say" keeps it."""
+    from app import git  # (here: copies imports this; git's executors import commands)
+    from app.workspace import copies  # (here: copies imports this; git's executors import commands)
+
+    if not copies.unread_worktree(folder):
+        return False
+    seen = git.where(folder / tree)  # (None: git did not say)
+    return git.unsaved(folder / tree) is not None or not (seen and seen["branch"])
+
+
 def drop_project(project: Path, runtime_root: Path) -> None:
     """Take a project's worktrees and copies away once its record is gone.
     Its delete waited for no work of it to be left. This runtime root's worktrees and copies in

@@ -48,6 +48,7 @@ from app.agent.summary import (
     _lines_written_out,
     _path_in_text,
 )
+from app.agent.take_in_mixin import NO_PLACE_WHY
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
@@ -2286,11 +2287,14 @@ class SpawnMixin:
         """A sub-agent whose role writes that finished with no file changed on
         record (`ledger.changed_nothing`), nothing of it left out either, is marked so on its card,
         and its report goes to its opener after KOLONİ's word of it (`ledger.NO_CHANGE`). A role
-        that only reads is never marked."""
-        if left_out or not WRITE_TOOLS & set(child.tools):
+        that only reads is never marked. One that worked in the project itself, git holding no
+        branch for it, left nothing out: what it is told besides is only where it worked."""
+        if not WRITE_TOOLS & set(child.tools):
             return report
         with self._factory() as session:
-            if not ledger.changed_nothing(session, child.agent_id):
+            copy = session.get_one(Agent, child.agent_id).copy or {}
+            in_project = copy.get("state") in ("no_branch", *NO_PLACE_WHY)
+            if left_out and not in_project or not ledger.changed_nothing(session, child.agent_id):
                 return report
         self._set_agent(ctx.cid, child.agent_id, changed_nothing=True)
         return f"{ledger.NO_CHANGE}\n\n{report or '(it ended without a report)'}"
