@@ -4,6 +4,7 @@ only where git would make it cleanly. Every repository here is made by the test,
 
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -13,8 +14,18 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent import BRANCH_NOT_KEPT
-from app.db.models import Agent
+from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL, take_in_gates
+from app.agent.merge import ROOT_LOCK_ASKED
+from app.agent.take_in_texts import (
+    CLICK_ONLY,
+    CONFLICTED,
+    HELD_CARD,
+    HELD_THEIRS,
+    STOPPED_BEFORE_TESTS,
+    STORED_WORD,
+    WAITS,
+    WAY_THEIRS,
+)
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from app.workspace import copies
@@ -42,8 +53,18 @@ from tests.test_take_in_scenarios import (
     root_runs,
     start,
 )
+from tests.test_take_in_tool import model_of, result_of, started, take
 
 pytestmark = needs_git
+WAITS_TAIL = WAITS.split("{why}")[1]
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    """K3a, as the app runs: a branch's finished work waits on its kept card for the Orchestrator's
+    take_in or the user's Merge (KOLONİ's own merge at the turn's end is in
+    tests/test_dal_takim_old_order.py, where it is pinned nowhere else)."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture
@@ -240,17 +261,19 @@ def on_branch(make_client, repo, coder, then=(), wip=None, **conversation):
     return client, cid, run_id
 
 
-def test_at_full_auto_a_branch_whose_check_passes_is_merged_and_nothing_is_left(
+def test_at_full_auto_a_branch_whose_check_passes_is_taken_in_and_nothing_is_left(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("A done")],
+        then=[take(id="t")],
         project=root_runs(),
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["check"]["state"] == "passed"
     assert [(f["path"], f["state"]) for f in merge["files"]] == [
@@ -278,23 +301,26 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
         [step(edit("two", "TWO-agent")), held.step(text("A done"))],
         permission_mode="auto_edit",
     )
+    started(held)
     held.wait_partial()
     (repo / "notes.txt").write_text("mine\n")
     run(repo, "add", "notes.txt")  # (staged: git merges nothing over it)
     held.release()
-    merge = card(client, cid)
+    wait_run(client, cid, run_id, timeout=LONG)  # (the turn ends: its card waits)
+    merge = card(client, cid, "kept")
     assert merge["branch"]["dirty"] == ["notes.txt"] and merge["branch"]["conflicts"] == []
     assert [(f["path"], f["kind"], f["state"]) for f in merge["files"]] == [
         ("lines.txt", "changed", "ready")
     ]
     assert "+TWO-agent" in merge["files"][0]["diff"]
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    merge = card(client, cid)  # (still asked: nothing merged over the user's)
+    went = client.post(f"/api/merges/{merge['id']}/approve")
+    assert went.status_code == 409 and "uncommitted changes are in the way" in went.text, went.text
+    merge = card(client, cid, "kept")  # (still waits: nothing merged over the user's)
     assert lines(repo)[1] == "two" and run(repo, "branch", "--list", "koloni/*").endswith(
         "koloni/fix"
     )
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert [m["status"] for m in snap["merges"]] == ["rejected"]
     assert lines(repo)[1] == "two" and run(repo, "branch", "--list", "koloni/*") == ""
     assert len(worktrees(repo)) == 1 and (repo / "notes.txt").read_text() == "mine\n"
@@ -310,24 +336,23 @@ def test_asked_the_test_runs_by_itself_before_the_card_and_the_merge_goes_in_on_
         project=root_runs(f"{RUNS} -s"),  # (-s: what check.py prints is in its output)
         permission_mode="auto_edit",
     )
-    merge = card(client, cid)
-    assert merge["branch"] == {
-        "name": "koloni/fix",
-        "into": "main",
-        "conflicts": [],
-        "dirty": [],
-        "note": None,
-    }
+    wait_run(client, cid, run_id, timeout=LONG)  # (the turn ends: its card waits)
+    merge = card(client, cid, "kept")
+    branch = merge["branch"]
+    assert (branch["name"], branch["into"], branch["conflicts"], branch["dirty"]) == (
+        "koloni/fix",
+        "main",
+        [],
+        [],
+    )
+    assert branch["note"] is None, branch
     # (slice 3b: your own command runs the branch's check by itself before its card at every
     # level - below Full auto it waited for the card's Run the test)
     assert lines(repo)[1] == "two"
-    merge = until(
-        client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG
-    )["merges"][0]
-    assert merge["status"] == "pending" and not merge["check"]["stale"]
+    assert merge["check"]["state"] == "passed" and not merge["check"]["stale"]
     assert "CWD=" in merge["check"]["output"] and "koloni" not in lines(repo)[1]
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert lines(repo)[1] == "TWO-agent" and run(repo, "branch", "--list", "koloni/*") == ""
 
@@ -349,12 +374,10 @@ def test_on_branch_names_the_branch_of_a_lead_that_runs_a_recipe(
 ):
     # B-367 (live) was a refusal "on_branch is not for a recipe's turn"; since T2 a recipe's work
     # is its lead's branch, and the name the Orchestrator gives is that branch's.
-    from app.agent import take_in_gates
     from app.db.models import Merge
     from tests.test_recipe_ends_scenarios import SCRIPTS, rows_of
     from tests.test_recipe_run_scenarios import manual
 
-    monkeypatch.setattr(take_in_gates, "ON", True)
     lead = step(
         call("spawn_agent", {"role": "Web app lead", "task": "the page", "on_branch": "web"}, "l1")
     )
@@ -433,13 +456,19 @@ def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
         make_client,
         repo,
         [step(write("uv.lock", "x\n")), step(edit("two", "TWO-agent", "e2")), text("A done")],
+        then=[take(id="t")],
     )
-    merge = card(client, cid)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
     head = run(repo, "rev-parse", "HEAD")
+    assert merge["status"] == "kept"
     assert "a lockfile at the project root" in of(merge, "uv.lock")["note"]
+    answer = result_of(model_of(client), "t")  # (no take_in takes it: the user's click alone)
+    said = ROOT_LOCK_ASKED.format(path="uv.lock").replace(STORED_WORD, CLICK_ONLY)
+    assert answer.startswith("WAITS: uv.lock: ") and answer.endswith(said + WAITS_TAIL), answer
     assert lines(repo)[1] == "two" and not (repo / "uv.lock").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert run(repo, "rev-parse", "HEAD~1") == head and (repo / "uv.lock").exists()
 
@@ -498,12 +527,21 @@ def test_a_new_file_where_the_project_has_its_own_is_not_committed(make_client, 
             own_test("TWO-agent"),
             text("A done"),
         ],
+        then=[take(id="t")],
         project=root_runs(),
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and of(merge, "local.cfg")["state"] == "refused"
+    assert merge["status"] == "kept" and of(merge, "local.cfg")["state"] == "refused"
     assert "the project has its own file there" in of(merge, "local.cfg")["note"]
+    # (a card that held a file back is the user's: take_in leaves it to them)
+    assert result_of(model_of(client), "t") == WAITS.format(why=HELD_THEIRS.format(n=1))
+    assert (repo / "local.cfg").read_text() == "the user's\n" and lines(repo)[1] == "two"
+    first = client.post(f"/api/merges/{merge['id']}/approve")  # (said once on the card)
+    assert first.status_code == 409 and HELD_CARD.format(n=1) in first.text, first.text
+    went = client.post(f"/api/merges/{merge['id']}/approve")
+    assert went.status_code == 200, went.text
+    assert of(went.json(), "local.cfg")["state"] == "refused"
     assert (repo / "local.cfg").read_text() == "the user's\n" and lines(repo)[1] == "TWO-agent"
 
 
@@ -643,11 +681,13 @@ def test_no_hook_of_the_repository_runs_for_an_agents_own_commit_on_its_branch(
             step(call("run_command", {"command": "git commit -qam mine"}, "c")),
             text("A done"),
         ],
+        then=[take(id="t")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (ran,) = [one for one in snap["commands"] if one["command"] == "git commit -qam mine"]
     assert (ran["status"], ran["exit_code"]) == ("exited", 0), ran["output"]
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     assert lines(repo)[1] == "TWO-agent" and not marker.exists()
 
 
@@ -877,74 +917,11 @@ def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_waits_for_the_user(make_
     assert run(repo, "stash", "list") != ""  # (still the user's)
 
 
-def test_a_secret_the_agent_committed_itself_is_never_merged_not_even_on_a_click(
-    make_client, repo, monkeypatch
-):
-    """Finding 4."""
-    from app.agent import AgentRunner
-
-    monkeypatch.setattr(AgentRunner, "given_spellings", lambda self, run_id=None: ["s3cr3t-value"])
-    client, cid, _run_id = on_branch(
-        make_client,
-        repo,
-        [
-            step(write("token.txt", "s3cr3t-value\n")),
-            step(
-                call("run_command", {"command": "git add token.txt && git commit -q -m mine"}, "c")
-            ),
-            text("A done"),
-        ],
-    )
-    merge = card(client, cid)
-    assert "holds a secret KOLONİ knows" in merge["branch"]["note"]
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    merge = card(client, cid)  # (still asked: nothing merged)
-    assert not (repo / "token.txt").exists()
-
-
-@pytest.mark.parametrize("how", ["stop", "restart"])
-def test_stop_while_a_card_waits_on_a_secret_deletes_the_branch_and_says_so(
-    make_client, wait_run, repo, monkeypatch, how
-):
-    """Fact-check (6 Nov): Stop, or a restart, with the card blocked by a secret left the branch
-    - `git branch -d` keeps an unmerged one - though no branch holding such a secret is kept."""
-    from app.agent import AgentRunner
-
-    monkeypatch.setattr(AgentRunner, "given_spellings", lambda self, run_id=None: ["s3cr3t-value"])
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [
-            step(write("token.txt", "s3cr3t-value\n")),
-            step(
-                call("run_command", {"command": "git add token.txt && git commit -q -m mine"}, "c")
-            ),
-            text("A done"),
-        ],
-    )
-    assert "holds a secret KOLONİ knows" in card(client, cid)["branch"]["note"]
-    if how == "stop":
-        assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
-        snap = wait_run(client, cid, run_id, timeout=LONG)
-    else:
-        client.__exit__(None, None, None)  # (the app closes: `shutdown`)
-        client, _model = make_client({})
-        snap = client.get(f"/api/conversations/{cid}").json()
-    assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
-    assert any(
-        "its branch koloni/fix was deleted" in m["content"]
-        for m in snap["messages"]
-        if m["role"] == "koloni"
-    )
-    assert not (repo / "token.txt").exists()
-
-
-def test_stop_while_a_branchs_check_runs_before_its_card_deletes_a_branch_holding_a_secret(
+def test_a_branch_whose_own_commit_holds_a_secret_given_this_turn_is_deleted_at_its_finish(
     make_client, wait_run, repo, monkeypatch
 ):
-    """Review M1: Stop in any wait of a branch's way in - here its check, before the card (slice
-    3b: no click runs it on the card any more) - drops a branch holding a secret given this turn,
-    not only Stop at the card."""
+    """Finding 4: never merged - with take_in, never on a card at all. (The click's refusal of a
+    kept card whose branch holds a known secret: test_branch_secrets, 409 SECRET_CARD.)"""
     from app.agent import AgentRunner
 
     monkeypatch.setattr(AgentRunner, "given_spellings", lambda self, run_id=None: ["s3cr3t-value"])
@@ -956,37 +933,16 @@ def test_stop_while_a_branchs_check_runs_before_its_card_deletes_a_branch_holdin
             step(
                 call("run_command", {"command": "git add token.txt && git commit -q -m mine"}, "c")
             ),
-            own_test(body="import time\ntime.sleep(60)"),
             text("A done"),
         ],
-        project=root_runs(),
     )
-    until(  # (its check - not the Coder's own commit, which runs first)
-        client,
-        cid,
-        lambda s: any(c["status"] == "running" and "test_" in c["command"] for c in s["commands"]),
-        timeout=LONG,
-    )
-    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    # (Its commit holds a secret given this turn: at its finish the branch is deleted - no card a
+    # click could take, and its opener is told; KOLONİ's own commit's case: test_take_in_branch.)
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
-    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert any("its branch koloni/fix was deleted" in one for one in said), said
-
-
-def test_stop_while_a_card_waits_with_no_secret_keeps_the_branch(make_client, wait_run, repo):
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
-    )
-    card(client, cid)
-    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
-    wait_run(client, cid, run_id, timeout=LONG)
-    assert run(repo, "branch", "--list", "koloni/*").strip() == "koloni/fix"
-    assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
-    assert lines(repo)[1] == "two"
+    assert snap["merges"] == [] and run(repo, "branch", "--list", "koloni/*") == ""
+    said = result_of(model_of(client), "s")
+    assert "deleted: it held a secret given while it worked, which no branch keeps" in said, said
+    assert not (repo / "token.txt").exists() and len(worktrees(repo)) == 1
 
 
 # --- the re-review's round: a squash, and what else git would write over -------------------------
@@ -1089,13 +1045,24 @@ def test_a_link_a_submodule_or_gits_own_files_on_the_branch_are_said_and_a_link_
     assert not (repo / "lnk").is_symlink() and (repo / "lnk").read_text() == "../../out"
 
 
-def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(make_client, repo):
-    client, cid, _run_id = on_branch(
-        make_client, repo, [step(write(".gitignore", ".venv/\n!.env\n")), text("A done")]
+def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(
+    make_client, wait_run, repo
+):
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(write(".gitignore", ".venv/\n!.env\n")), text("A done")],
+        then=[take(id="t")],
     )
-    merge = card(client, cid)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept"
     assert "changes how git reads the project" in merge["branch"]["note"]
+    answer = result_of(model_of(client), "t")
+    assert answer == WAITS.format(why=BRANCH_SPECIAL.format(files=".gitignore")), answer
     assert (repo / ".gitignore").read_text() == ".venv/\n"
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200  # (the user's)
+    assert (repo / ".gitignore").read_text() == ".venv/\n!.env\n"
 
 
 @pytest.mark.parametrize(
@@ -1137,8 +1104,10 @@ def test_what_an_agent_committed_and_took_back_is_not_what_is_merged(make_client
             step(write("b.txt", "b", "w2")),
             text("A done"),
         ],
+        then=[take(id="t")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert lines(repo)[1] == "two" and (repo / "b.txt").exists()
     assert "S3CR3T" not in run(repo, "log", "-p", "main")
@@ -1392,9 +1361,11 @@ def test_a_secret_given_this_turn_goes_into_no_commit_message(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("A done")],
+        then=[take(id="t")],
         project=root_runs(),
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert run(repo, "log", "-1", "--format=%s") == "Merge koloni/fix: fix ***"
 
@@ -1596,6 +1567,7 @@ def clashing(make_client, repo, resolve, tests=(), **conversation):
         [step(edit("two", "TWO-agent")), *tests, held.step(text("A done")), *resolve],
         **conversation,
     )
+    started(held)  # (after its worktree is made: git's own time)
     held.wait_partial()
     (repo / "lines.txt").write_bytes(LINES.replace("two", "TWO-user").encode())
     (repo / "theirs.txt").write_bytes(b"the user's new file")  # (no file of the line's)
@@ -1613,120 +1585,14 @@ RESOLVING = [
 ]
 
 
-def test_asked_an_agent_resolves_the_conflicts_on_the_card_and_the_merge_takes_its_resolution(
-    make_client, wait_run, repo
-):
-    client, cid, run_id = clashing(make_client, repo, RESOLVING, permission_mode="auto_edit")
-    merge = card(client, cid)
-    assert merge["branch"]["conflicts"] == ["lines.txt"] and merge["branch"]["resolve"]
-    assert client.post(f"/api/merges/{merge['id']}/resolve").status_code == 200
-    merge = until(
-        client,
-        cid,
-        lambda s: (
-            s["merges"][0]["branch"]["conflicts"] == [] and s["merges"][0]["status"] == "pending"
-        ),
-        timeout=LONG,
-    )["merges"][0]
-    assert merge["branch"]["note"] is None and "resolve" not in merge["branch"]
-    assert [(f["path"], f["state"]) for f in merge["files"]] == [("lines.txt", "ready")]
-    assert lines(repo)[1] == "TWO-user"  # (nothing merged before the user's yes)
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    assert lines(repo)[1] == "TWO-both" and run(repo, "branch", "--list", "koloni/*") == ""
-    assert " " not in run(repo, "log", "-1", "--format=%P")  # (still one commit: a squash)
-
-
-def test_a_resolution_that_leaves_the_marks_is_undone_and_the_card_stays(
-    make_client, wait_run, repo
-):
-    client, cid, run_id = clashing(
-        make_client, repo, [text("I could not")], permission_mode="auto_edit"
-    )
-    merge = card(client, cid)
-    sha = run(repo, "rev-parse", "koloni/fix")
-    assert client.post(f"/api/merges/{merge['id']}/resolve").status_code == 200
-    merge = until(
-        client,
-        cid,
-        lambda s: (s["merges"][0]["branch"]["note"] or "").startswith("Coder"),
-        timeout=LONG,
-    )["merges"][0]
-    assert "could not put the conflicts together" in merge["branch"]["note"]
-    assert merge["status"] == "pending" and merge["branch"]["conflicts"] == ["lines.txt"]
-    assert run(repo, "rev-parse", "koloni/fix") == sha  # (back where it was)
-    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+def kept(client, cid, wait_run, run_id):
+    """The turn's end, and its branch's one card as it waits on it (kept) for the Orchestrator's
+    take_in or the user's Merge."""
     wait_run(client, cid, run_id, timeout=LONG)
-    assert lines(repo)[1] == "TWO-user"
-
-
-def test_at_full_auto_an_agent_resolves_the_conflicts_by_itself_and_the_user_sees_it_first(
-    make_client, wait_run, repo
-):
-    client, cid, run_id = clashing(
-        make_client, repo, RESOLVING, tests=[own_test("TWO")], project=root_runs()
+    snap = until(
+        client, cid, lambda s: [m["status"] for m in s["merges"]].count("kept") == 1, timeout=LONG
     )
-    # (A resolution may drop lines of the user's own commit: a card, even where the check passed.)
-    merge = until(
-        client,
-        cid,
-        lambda s: (
-            [m["status"] for m in s["merges"]] == ["pending"]
-            and s["merges"][0]["branch"]["conflicts"] == []
-        ),
-        timeout=LONG,
-    )["merges"][0]
-    assert merge["check"]["state"] == "passed" and lines(repo)[1] == "TWO-user"
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"]["state"] == "passed"
-    assert lines(repo)[1] == "TWO-both" and run(repo, "branch", "--list", "koloni/*") == ""
-
-
-def test_a_clash_with_no_marked_lines_is_not_an_agents_and_the_users_deletion_stands(
-    make_client, wait_run, repo
-):
-    held = Gate()
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [step(edit("two", "TWO-agent")), held.step(text("A done")), *RESOLVING],
-        permission_mode="auto_edit",
-    )
-    held.wait_partial()
-    run(repo, "rm", "-q", "lines.txt")
-    run(repo, "commit", "-qm", "user deletes it")
-    held.release()
-    merge = card(client, cid)
-    assert merge["branch"]["conflicts"] == ["lines.txt"] and merge["branch"]["resolve"]
-    sha = run(repo, "rev-parse", "koloni/fix")
-    assert client.post(f"/api/merges/{merge['id']}/resolve").status_code == 200
-    merge = until(
-        client,
-        cid,
-        lambda s: "no text lines" in (s["merges"][0]["branch"]["note"] or ""),
-        timeout=LONG,
-    )["merges"][0]
-    assert merge["status"] == "pending" and run(repo, "rev-parse", "koloni/fix") == sha
-    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id, timeout=LONG)
-    assert not (repo / "lines.txt").exists()
-
-
-def test_resolve_is_refused_where_nothing_clashes(make_client, wait_run, repo):
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
-    )
-    merge = card(client, cid)
-    assert "resolve" not in merge["branch"]
-    assert client.post(f"/api/merges/{merge['id']}/resolve").status_code == 409
-    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id, timeout=LONG)
+    return next(m for m in snap["merges"] if m["status"] == "kept")
 
 
 def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
@@ -1736,14 +1602,14 @@ def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
         [step(edit("two", "TWO-agent")), text("A done")],
         permission_mode="auto_edit",
     )
-    merge = card(client, cid)
+    merge = kept(client, cid, wait_run, run_id)
     assert (
         client.post(
             f"/api/merges/{merge['id']}/approve", json={"keep_branch": True, "shown": {}}
         ).status_code
         == 200
     )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    snap = client.get(f"/api/conversations/{cid}").json()
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and lines(repo)[1] == "TWO-agent"
     assert merge["commit"]["notes"] == ["The branch koloni/fix is kept, as you asked"]
@@ -1762,14 +1628,14 @@ def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
         [step(edit("two", "TWO-agent")), text("A done")],
         permission_mode="auto_edit",
     )
-    merge = card(client, cid)
+    merge = kept(client, cid, wait_run, run_id)
     assert (
         client.post(
             f"/api/merges/{merge['id']}/approve", json={"keep_branch": True, "shown": {}}
         ).status_code
         == 200
     )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["merges"][0]["commit"]["notes"] == [BRANCH_NOT_KEPT.format(branch="koloni/fix")]
     assert run(repo, "branch", "--list", "koloni/*") == ""
 
@@ -1849,19 +1715,18 @@ def test_the_first_finished_branch_on_github_asks_which_way_and_a_pull_request_i
 ):
     bare, log = github
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
+        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], then=[take(id="t")]
     )
-    merge = card(client, cid)  # (at Full auto too: the way is the user's to choose)
+    merge = kept(client, cid, wait_run, run_id)  # (at Full auto too: the way is the user's)
     assert merge["branch"]["ask_way"] and "pr_off" not in merge["branch"]
+    assert result_of(model_of(client), "t") == WAITS.format(why=WAY_THEIRS)
     pushed_main(repo)
     main = run(repo, "rev-parse", "HEAD")
-    assert (
-        client.post(
-            f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
-        ).status_code
-        == 200
+    went = client.post(
+        f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
     )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert went.status_code == 200, went.text
+    snap = client.get(f"/api/conversations/{cid}").json()
     (merge,) = snap["merges"]
     assert merge["commit"]["state"] == "pull_request"
     assert merge["commit"]["url"] == "https://github.com/owner/repo/pull/7"
@@ -1899,58 +1764,11 @@ def pr_run(make_client, repo, meanwhile, wip=None, tests=(), **conversation):
         project=root_runs(finish_way="pull_request"),
         **conversation,
     )
+    started(held)  # (after its worktree is made: git's own time)
     held.wait_partial()
     meanwhile()
     held.release()
     return client, cid, run_id
-
-
-def test_with_pull_requests_set_full_auto_opens_one_unasked_and_never_merges(
-    make_client, wait_run, repo, github
-):
-    bare, log = github
-    client, cid, run_id = pr_run(
-        make_client, repo, lambda: pushed_main(repo), tests=[own_test("TWO-agent")]
-    )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["commit"]["state"] == "pull_request" and merge["check"]["state"] == "passed"
-    assert lines(repo)[1] == "two" and run(bare, "rev-parse", "refs/heads/koloni/fix")
-    assert [m["content"] for m in snap["messages"] if m["role"] == "landed"] == [
-        "Sent as a pull request: https://github.com/owner/repo/pull/7."
-    ]  # (B-205)
-
-
-def test_the_users_own_commits_not_on_origin_never_go_up_with_a_pull_request(
-    make_client, wait_run, repo, github
-):
-    bare, log = github
-    client, cid, run_id = pr_run(make_client, repo, lambda: None)  # (main not pushed)
-    # (At Full auto too, asked first: the user's commits not on origin - its push address here.)
-    merge = until(
-        client,
-        cid,
-        lambda s: (
-            "not on origin yet" in ((s["merges"] or [{}])[0].get("branch") or {}).get("note", "")
-            or ""
-        ),
-        timeout=LONG,
-    )["merges"][0]
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    merge = until(
-        client,
-        cid,
-        lambda s: (
-            "push main first" in ((s["merges"] or [{}])[0].get("branch") or {}).get("note", "")
-            or ""
-        ),
-        timeout=LONG,
-    )["merges"][0]
-    assert run(bare, "for-each-ref") == ""
-    pushed_main(repo)
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["merges"][0]["commit"]["state"] == "pull_request"
 
 
 def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
@@ -1963,30 +1781,17 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
         run(repo, "config", "core.sshCommand", "ssh -o SendEnv=X")
 
     client, cid, run_id = pr_run(make_client, repo, meanwhile)
-    merge = card(client, cid)
-    assert ".git/config changed since this work began" in merge["branch"]["note"]
+    merge = kept(client, cid, wait_run, run_id)
+    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert first.status_code == 409, first.text
+    assert ".git/config changed since this work began" in first.text
+    assert (
+        ".git/config changed since this work began" in card(client, cid, "kept")["branch"]["note"]
+    )
     assert run(bare, "branch", "--list", "koloni/*") == ""
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["merges"][0]["commit"]["state"] == "pull_request"
-
-
-def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
-    make_client, wait_run, repo, github, tmp_path, monkeypatch
-):
-    bare, log = github
-    once = tmp_path / "fail-once"
-    once.write_text("x")
-    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
-    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
-    merge = card(client, cid)
-    assert "was pushed to origin, but gh pr create failed" in merge["branch"]["note"]
-    sha = run(bare, "rev-parse", "refs/heads/koloni/fix")
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["commit"]["state"] == "pull_request" and merge["commit"]["sha"] == sha
-    assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
+    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert went.status_code == 200, went.text
+    assert went.json()["commit"]["state"] == "pull_request"
 
 
 def test_a_push_carries_no_tag_nor_unpushed_commit_and_runs_gits_own_receive_pack(
@@ -2066,15 +1871,15 @@ def test_a_way_said_on_a_card_that_did_not_ask_it_pushes_nothing(
         project={"finish_way": "merge"},
         permission_mode="auto_edit",
     )
-    merge = card(client, cid)
-    assert "ask_way" not in merge["branch"] and "way" not in merge["branch"]
+    merge = kept(client, cid, wait_run, run_id)
+    assert not merge["branch"].get("ask_way") and not merge["branch"].get("way")
     assert (
         client.post(
             f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
         ).status_code
         == 200
     )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["merges"][0]["commit"]["state"] == "committed" and lines(repo)[1] == "TWO-agent"
     assert run(bare, "for-each-ref") == "" and gh_calls(log) == []
 
@@ -2172,19 +1977,59 @@ def test_a_config_changed_between_the_look_and_the_push_pushes_nothing(
     make_client, wait_run, repo, github, monkeypatch
 ):
     bare, log = github
-    looked = git.holding
+    looked, times, armed = git.holding, iter(range(1, 100)), [True]
 
     def holding(*args):  # (inside the merge lock: after git's config was read, before the push)
-        run(repo, "config", "koloni.meanwhile", "1")
+        if armed:
+            run(repo, "config", "koloni.meanwhile", str(next(times)))
         return looked(*args)
 
     monkeypatch.setattr(git, "holding", holding)
     client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
-    merge = card(client, cid)
-    assert "changed just now" in merge["branch"]["note"]
+    merge = kept(client, cid, wait_run, run_id)
+    # (its look at the turn's end changed the config since the turn began: said at the first click)
+    armed.clear()
+    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert first.status_code == 409 and "changed since this work began" in first.text, first.text
+    armed.append(True)  # (and the next click's look changes it again, after it was read)
+    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert went.status_code == 409 and "changed just now" in went.text, went.text
+    assert "changed just now" in card(client, cid, "kept")["branch"]["note"]
     assert run(bare, "branch", "--list", "koloni/*") == ""
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id, timeout=LONG)
+
+
+def test_a_clash_with_the_users_deletion_brought_up_to_date_on_its_branch(
+    make_client, wait_run, repo
+):
+    """The user deletes lines.txt, which the Coder changed on its branch: take_in says it does
+    not merge cleanly; told to bring its branch up to date, the agent does - and a modify/delete
+    clash leaves no conflict marks to catch it putting the user's deleted file back."""
+    held = Gate()
+    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), held.step(text("A done")), text("brought up to date")],
+        then=[take(id="t"), up, take(id="t2")],
+    )
+    started(held)  # (after its worktree is made: git's own time)
+    held.wait_partial()
+    run(repo, "rm", "-q", "lines.txt")
+    run(repo, "commit", "-qm", "user deletes it")
+    held.release()
+    head = run(repo, "rev-parse", "HEAD")
+    snap = wait_run(client, cid, run_id, timeout=2 * LONG)  # (a ceiling: two of its turns, git's)
+    model = model_of(client)
+    clash = WAITS.format(why=CONFLICTED.format(files="lines.txt", name="Coder", into="main"))
+    assert result_of(model, "t") == clash
+    # (brought up to date, it still does not merge cleanly: nothing is taken in over the deletion)
+    assert result_of(model, "t2") == clash
+    assert not (repo / "lines.txt").exists() and run(repo, "rev-parse", "HEAD") == head
+    (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert card["branch"]["conflicts"] == ["lines.txt"]
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409  # (nor a click)
+    assert not (repo / "lines.txt").exists() and run(repo, "rev-parse", "HEAD") == head
 
 
 # --- an agent that stopped on a branch goes on there ------------------------------------------
@@ -2304,15 +2149,19 @@ def test_told_to_go_on_an_agent_that_stopped_on_a_branch_goes_on_on_that_branch(
         make_client,
         repo,
         [*STOP_ON_BRANCH, step(edit("TWO-agent", "TWO-again", "e2")), text("done")],
-        then=[GO_ON],
+        then=[GO_ON, take(id="t")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     ((_status, stopped),) = calls(snap, "Lead", "spawn_agent")
-    assert "committed on branch koloni/fix" in stopped
+    # (stopped, its work waits on its branch: its card, its worktree kept)
+    assert (
+        stopped.startswith("Coder failed: model server unreachable") and "on koloni/fix" in stopped
+    )
     # (Its earlier edit is there: in a copy of the project, "TWO-agent" would not be found.)
     assert calls(snap, "Coder", "edit_file")[-1][0] == "succeeded"
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["branch"]["name"] == "koloni/fix"
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
+    (merge,) = [m for m in snap["merges"] if m["status"] == "applied"]
+    assert merge["branch"]["name"] == "koloni/fix", snap["merges"]
     assert lines(repo)[1] == "TWO-again"
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
 
@@ -2324,16 +2173,19 @@ def test_gone_on_with_in_a_later_turn_an_agent_that_stopped_on_a_branch_goes_on_
         make_client,
         repo,
         [*STOP_ON_BRANCH, step(edit("TWO-agent", "TWO-again", "e2")), text("done")],
-        then=[text("stopped"), GO_ON],
+        then=[text("stopped"), GO_ON, take(id="t")],
     )
     wait_run(client, cid, first, timeout=LONG)
-    assert run(repo, "branch", "--list", "koloni/*").strip() == "koloni/fix"
+    # (its stopped work waits on its card: the branch, checked out in its kept worktree)
+    assert kept(client, cid, wait_run, first)["branch"]["name"] == "koloni/fix"
+    assert run(repo, "branch", "--list", "koloni/*").strip() == "+ koloni/fix"
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"
     ]["id"]
     snap = wait_run(client, cid, second, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["branch"]["name"] == "koloni/fix"
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
+    (merge,) = [m for m in snap["merges"] if m["status"] == "applied"]
+    assert merge["branch"]["name"] == "koloni/fix", snap["merges"]
     assert lines(repo)[1] == "TWO-again"
 
 
@@ -2352,28 +2204,29 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
             step(edit("TWO-agent", "TWO-again", "e2")),
             text("done"),
         ],
-        then=[GO_ON],
+        then=[GO_ON, take(id="t")],
     )
+    started(gate)  # (after its worktree is made: git's own time)
     gate.wait_partial()  # (its edit made, in its worktree; the next step held)
     assert client.post("/api/hold").json()["held"] is True
     snap = wait_run(client, cid, first, timeout=LONG)
     assert snap["runs"][0]["status"] in ("cancelled", "interrupted")
-    assert run(repo, "branch", "--list", "koloni/*").strip() == "koloni/fix"
+    # (its work committed on its branch and kept, with its worktree, on its card)
+    assert kept(client, cid, wait_run, first)["branch"]["name"] == "koloni/fix"
+    assert run(repo, "branch", "--list", "koloni/*").strip() == "+ koloni/fix"
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
-    assert len(worktrees(repo)) == 1 and lines(repo)[1] == "two"
-    assert any(
-        "committed on branch koloni/fix" in m["content"]
-        for m in snap["messages"]
-        if m["role"] == "koloni"
-    )
+    assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
+    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert any("1 file on koloni/fix" in one and STOPPED_BEFORE_TESTS in one for one in said), said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"
     ]["id"]
     snap = wait_run(client, cid, second, timeout=LONG)
     assert calls(snap, "Coder", "edit_file")[-1][0] == "succeeded"  # (on its branch: found)
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["branch"]["name"] == "koloni/fix"
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
+    (merge,) = [m for m in snap["merges"] if m["status"] == "applied"]
+    assert merge["branch"]["name"] == "koloni/fix", snap["merges"]
     assert lines(repo)[1] == "TWO-again"
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
 
@@ -2394,15 +2247,15 @@ def test_a_second_stop_while_the_branch_work_is_saved_does_not_lose_it(
     client, cid, first = on_branch(
         make_client, repo, [step(edit("two", "TWO-agent")), gate.step(text("never"))]
     )
+    started(gate)  # (after its worktree is made: git's own time)
     gate.wait_partial()
     assert client.post(f"/api/runs/{first}/cancel").status_code == 202
     assert committing.wait(LONG)
     assert client.post(f"/api/runs/{first}/cancel").status_code in (202, 409)
     wait_run(client, cid, first, timeout=LONG)
-    deadline = time.monotonic() + LONG  # (the turn is on record as over before its copies go)
-    while len(worktrees(repo)) > 1 and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert len(worktrees(repo)) == 1
+    # (kept on its card, its worktree with it: nothing deleted under the commit)
+    assert kept(client, cid, wait_run, first)["branch"]["name"] == "koloni/fix"
+    assert len(worktrees(repo)) == 2
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     gate.release()
 
@@ -2508,17 +2361,35 @@ def test_gone_on_with_after_the_project_switched_branch_the_merge_waits_for_the_
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"
     ]["id"]
-    merge = card(client, cid)
-    assert merge["branch"]["name"] == "koloni/fix" and merge["branch"]["into"] == "feature"
+    merge = kept(client, cid, wait_run, second)
+    # (its card is made for main, where it began: never merged into feature)
+    assert merge["branch"]["name"] == "koloni/fix" and merge["branch"]["into"] == "main"
     assert merge["branch"]["note"] == "made from main, the project is on feature now"
+    went = client.post(f"/api/merges/{merge['id']}/approve")
+    assert went.status_code == 409 and went.json()["detail"] == (
+        "made from main, the project is on feature now"
+    ), went.text
     assert lines(repo)[1] == "two"
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
-    wait_run(client, cid, second, timeout=LONG)
+
+
+def worktree_gone(client, repo, merge):
+    """A kept branch card's worktree deleted by hand - its links taken out first, each as a link,
+    then git's own `worktree remove`: the branch is free again, its work on it."""
+    tree = Path(merge["kept_in"])
+    for one in tree.iterdir():
+        if one.is_symlink() or one.is_junction():
+            os.rmdir(one) if os.name == "nt" and one.is_dir() else one.unlink()
+    run(repo, "worktree", "remove", "-f", "-f", str(tree))  # (KOLONİ's lock on it too)
+    assert run(repo, "branch", "--list", "koloni/*").strip() == "koloni/fix"
+    assert (repo / ".venv" / "marker").read_text() == "the project's own"
 
 
 def test_gone_on_with_where_its_branch_is_gone_the_agent_is_told_before_its_first_step(
     make_client, wait_run, repo
 ):
+    """(Its stopped work waits on its card in its worktree: here that folder is deleted, then the
+    branch, by hand.)"""
     models: list = []
     client, cid, first = on_branch(
         keeping(make_client, models),
@@ -2526,31 +2397,34 @@ def test_gone_on_with_where_its_branch_is_gone_the_agent_is_told_before_its_firs
         [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
         then=[text("stopped"), GO_ON],
     )
-    wait_run(client, cid, first, timeout=LONG)
+    worktree_gone(client, repo, kept(client, cid, wait_run, first))
     run(repo, "branch", "-D", "koloni/fix")
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"
     ]["id"]
     snap = wait_run(client, cid, second, timeout=LONG)
-    assert snap["merges"][-1]["status"] == "applied" and lines(repo)[1] == "TWO-fresh"
-    words = (
-        "You are not going on on your branch: there is no branch koloni/fix any more: merged "
-        "or deleted. You work from the project as it is now: read each file "
-        "again before you change it."
-    )
-    assert told(models[0])[-2:] == [[words]] * 2
+    assert calls(snap, "Coder", "edit_file")[-1][0] == "succeeded"  # (from the project's "two")
+    # (git refuses it again: it goes on on a branch of its own, and is told so)
+    ((words,), again) = told(models[0])[-2:]
+    assert again == [words] and re.fullmatch(
+        r"You are not going on on your branch: koloni/fix could not be opened again \(there is no "
+        r"branch koloni/fix any more\); you are on a new branch, koloni/coder-[0-9a-f]{6}\. You "
+        r"work from the project as it is now: read each file again before you change it\.",
+        words,
+    ), words
     # (Where it stopped, before the go-on - not moved to the end at each step.)
     said = [str(m.get("content")) for m in models[0].calls_of["Coder"][-1]]
-    assert said[said.index(words) + 1].endswith("go on")
+    assert any(one.endswith("go on") for one in said[said.index(words) + 1 :]), said
 
 
 def test_a_go_on_turned_down_on_its_card_leaves_no_branch_waiting_for_it(
     make_client, wait_run, repo
 ):
+    """(Its worktree deleted by hand: the go-on opens its branch again at its tip.)"""
     client, cid, first = on_branch(
         make_client, repo, [*STOP_ON_BRANCH], then=[text("stopped"), GO_ON]
     )
-    wait_run(client, cid, first, timeout=LONG)
+    worktree_gone(client, repo, kept(client, cid, wait_run, first))
     assert (
         client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"}).status_code
         == 200
@@ -2569,9 +2443,12 @@ def test_a_go_on_turned_down_on_its_card_leaves_no_branch_waiting_for_it(
     assert child["id"] not in runner._on_branch and child["id"] not in runner._left_on
 
 
-def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_copy_and_says_why(
+def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_new_branch_and_is_told_why(
     make_client, wait_run, repo
 ):
+    """(Its new branch itself: test_take_in_branch::
+    test_told_to_go_on_after_its_branch_was_merged_it_goes_on_on_a_new_branch. Here: what the
+    agent is told, before each step of its go-on.)"""
     models: list = []
     client, cid, run_id = on_branch(
         keeping(make_client, models),
@@ -2582,14 +2459,13 @@ def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_copy_and_says
             step(edit("TWO-agent", "TWO-again", "e2")),
             text("again"),
         ],
-        then=[GO_ON],
+        then=[take(id="t"), GO_ON, take(id="t2")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(models[0], "t").startswith("MERGED "), result_of(models[0], "t")
     ((_status, said),) = calls(snap, "Lead", "message_agent")
-    assert (
-        "not on a branch: its branch koloni/fix was merged, or sent as a pull request, already"
-        in said
-    )
+    assert " on koloni/coder-" in said, said  # (a branch of its own again, not koloni/fix)
+    assert result_of(models[0], "t2").startswith("MERGED "), result_of(models[0], "t2")
     assert [m["status"] for m in snap["merges"]] == ["applied", "applied"]
     assert lines(repo)[1] == "TWO-again"
     assert (
@@ -2602,55 +2478,6 @@ def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_copy_and_says
             ]
         ]
         * 2
-    )
-
-
-def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_an_agent_gets_a_copy(
-    make_client, wait_run, repo, tmp_path
-):
-    held = Gate()
-    models: list = []
-    client, cid, run_id = on_branch(
-        keeping(make_client, models),
-        repo,
-        [
-            *STOP_ON_BRANCH,
-            step(edit("two", "TWO-fresh", "e2")),
-            text("done"),
-            step(edit("TWO-fresh", "TWO-third", "e3")),
-            text("third"),
-        ],
-        then=[held.step(GO_ON), text("first"), GO_ON],
-    )
-    held.wait_partial()
-    run(repo, "worktree", "add", str(tmp_path / "elsewhere"), "koloni/fix")
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    ((_status, said),) = calls(snap, "Lead", "message_agent")
-    assert "its branch koloni/fix could not be opened again" in said
-    assert lines(repo)[1] == "TWO-fresh"
-    # (The branch keeps its work: KOLONİ never deletes a branch it could not open.)
-    assert run(repo, "show", "koloni/fix:lines.txt").splitlines()[1] == "TWO-agent"
-    assert "its branch koloni/fix could not be opened again" in told(models[0])[-2][0]
-    # (On record apart from `on_branch`, which the git map reads as the team on it.)
-    coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
-    assert "on_branch" not in coder["copy"]
-    with client.app.state.session_factory() as session:
-        record = session.get_one(Agent, coder["id"]).copy
-    assert record["left_on"] == "koloni/fix" and record["start"][0] == "main" and record["tip"]
-    # Its work went in from that copy: a later go-on, the branch free again, does not open the old
-    # half-done branch over it - the agent is told, and goes on from the project.
-    run(repo, "worktree", "remove", "--force", str(tmp_path / "elsewhere"))
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, second, timeout=LONG)
-    assert [m["status"] for m in snap["merges"]] == ["applied", "applied"]
-    assert lines(repo)[1] == "TWO-third"
-    assert told(models[0])[-1][-1] == (
-        "You are not going on on your branch: its work went in from a copy since, not from its "
-        "branch koloni/fix. You work from the project as it is now: read each file "
-        "again before you change it."
     )
 
 
