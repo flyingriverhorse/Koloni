@@ -793,7 +793,9 @@ def test_each_value_of_the_facts_own_tests_says_what_koloni_did():
     ]
     assert said == [
         NO_TEST_CHANGED,
-        take_in_texts.NOT_RUN_HERE.format(why=NO_PART.format(path=OWN_FILE)),
+        take_in_texts.NOT_RUN_HERE.format(
+            why=NO_PART.format(path=OWN_FILE).replace(" - not run", "")
+        ),
         take_in_texts.NONE_RAN,
         TESTS_RAN.format(state="passed"),
     ]
@@ -820,7 +822,9 @@ def test_a_changed_existing_test_file_is_its_own_test_in_the_facts(
     tests = (
         TESTS_RAN.format(state="passed")
         if runs
-        else take_in_texts.NOT_RUN_HERE.format(why=NO_PART.format(path=OWN_FILE))
+        else take_in_texts.NOT_RUN_HERE.format(
+            why=NO_PART.format(path=OWN_FILE).replace(" - not run", "")
+        )
     )
     assert f"own tests: {tests};" in told, told
 

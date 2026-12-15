@@ -396,15 +396,15 @@ def test_the_tool_offers_nothing_it_refuses():
     assert "the recipe" not in said and "this turn" not in said and "PULL REQUEST" not in said
 
 
-# --- 4: take_in is a plain chat turn's the user started -----------------------------------
+# --- 4: take_in in every turn but a plan's (K1) --------------------------------------------
 
 
-def test_a_turn_the_user_did_not_start_has_no_take_in_and_its_work_goes_as_before(
+def test_a_turn_the_user_did_not_start_has_take_in_too_and_nothing_goes_in_by_itself(
     make_client, wait_run, project_dir
 ):
-    """Not from the app's own page (`Run.by_user` False - as a To-do task's, a story's or a ☾ Away
-    job's turn, a plan's work turn, Fix it): no take_in, no facts, the work goes in as a copy's
-    does at Auto-edit, by itself where its tests pass and nothing clashes."""
+    """Not from the app's own page (`Run.by_user` False): take_in all the same (K1, 15 Dec 2026 -
+    no answer takes work in by itself): its Coder works on a branch of its own, and the
+    Orchestrator's take_in merges it - never KOLONİ by itself."""
     client, _pid, cid, run_id = start(
         make_client, project_dir, CODER, lead=[SPAWN, take(id="t9"), text("done")]
     )
@@ -416,10 +416,12 @@ def test_a_turn_the_user_did_not_start_has_no_take_in_and_its_work_goes_as_befor
     model.by_agent["Lead"] += [SPAWN, take(id="t10"), text("done")]
     later = not_the_users(client, cid, "more")  # (not the user's word - `Run.by_user`)
     snap = wait_run(client, cid, later, timeout=LONG)
-    assert "take_in" not in {one["function"]["name"] for one in model.tool_args[-1] or []}
+    assert "take_in" in {one["function"]["name"] for one in model.tool_args[-1] or []}
     assert "pending" not in merges(snap)
-    assert result_of(model, "t10").startswith("error:")  # (a call it was not offered: refused)
+    assert result_of(model, "t10").startswith("MERGED ")  # (its branch, by take_in)
     assert lines(project_dir)[2] == "THREE-agent"
+    (merge,) = [one for one in snap["merges"] if one["run_id"] == later]
+    assert merge["taken"]["by"] == "orchestrator" and merge["branch"]["name"].startswith("koloni/")
 
 
 # --- E: every Orchestrator kind is offered take_in; no sub-agent is ------------------------

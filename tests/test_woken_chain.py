@@ -138,20 +138,23 @@ def test_a_woken_answer_and_a_later_message_list_an_earlier_piece_with_the_one_c
         _waiting_piece(session, a)
         b, w3 = _turns(session, cid, ["you", "woken"])
         session.commit()
-        assert runner._takes_in(w2) is True
-        assert runner._takes_in(todo) is False
+        assert runner._takes_in(w2) is True and runner._users_chain(w2) is True
+        # (an old To-do task's turn takes in too - K1 - its agents waited for)
+        assert runner._takes_in(todo) is True and runner._users_chain(todo) is False
         for run_id in (w2, b, w3):
             listed = runner._waiting_told(session, _lead(run_id, cid))
             assert MAY in listed, listed
 
 
-def test_a_woken_answer_with_no_message_before_it_takes_nothing_in(client):
+def test_a_woken_answer_with_no_message_before_it_takes_in_and_waits_for_its_agents(client):
+    """K1: no answer takes work in by itself - this one with take_in too; nothing of the user's
+    message is its, so no agent of its outlives it (`_users_chain`)."""
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)
         (lone,) = _turns(session, cid, ["woken"])
         session.commit()
-    assert runner._takes_in(lone) is False
+    assert runner._takes_in(lone) is True and runner._users_chain(lone) is False
 
 
 def test_send_now_enters_a_woken_answer(client):
@@ -220,7 +223,7 @@ def test_a_todo_turn_is_its_own_chain(client):
         assert chain_of(session, todo) == [todo]
         assert chain_of(session, a) == [a, w1]
         session.commit()
-    assert runner._takes_in(todo) is False
+    assert runner._users_chain(todo) is False  # (its agents waited for: its own chain)
 
 
 def test_named_role_opens_from_the_chains_message(client):

@@ -10,6 +10,7 @@ agent's approved AGENTS.md back and asked about it as the command's). Nothing un
 import contextlib
 import hashlib
 import math
+import re
 import time
 from collections.abc import Generator
 from pathlib import Path
@@ -20,7 +21,8 @@ UNWALKED = ("worktrees", "copies")
 
 
 def _unwalked(key: str) -> bool:
-    parts = [one.casefold() for one in Path(key).parts]
+    # (by its parts - either separator, on every platform - never a substring)
+    parts = re.split(r"[\\/]", key.casefold())
     return any(
         one == ".koloni" and after in UNWALKED for one, after in zip(parts, parts[1:], strict=False)
     )
