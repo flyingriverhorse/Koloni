@@ -428,10 +428,14 @@ def _unsaved_names(tree: Path) -> list[str]:
 def unsaved_work(copy: copies.Copy) -> str | None:
     """`git.unsaved` of a branch's worktree, KOLONİ's own links in it (`Copy.links`: the project's
     `.venv`, `node_modules`) not counted: git on POSIX sees a link as a file, which a folder's
-    pattern (`.venv/`) does not ignore - no work of an agent's. For a thread.
+    pattern (`.venv/`) does not ignore - no work of an agent's. None only where git lists names and
+    every one is such a link, still a link on disk (a file an agent put in its place is work); an
+    answer with no list (a merge under way, git did not say) stands. For a thread.
     shortcut: where something else is unsaved too, git's count names the links with it."""
     said = git.unsaved(copy.root)
     if said is None or not copy.links:
         return said
-    own = set(copy.links)
-    return said if [one for one in _unsaved_names(copy.root) if one not in own] else None
+    names = _unsaved_names(copy.root)
+    own = {path for path in copy.links if copies._is_link(copy.root / path)}
+    counted = said.split(" ", 1)[0] == str(len(names))  # (git's count of these very names)
+    return None if counted and names and set(names) <= own else said

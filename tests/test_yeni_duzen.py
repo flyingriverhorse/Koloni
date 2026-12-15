@@ -10,7 +10,7 @@ import pytest
 
 import app.toolbox.web
 import app.workspace.copies
-from app.agent import AgentRunner, branch_rows, reproduce_step, take_in_gates
+from app.agent import AgentRunner, branch_rows, reproduce_step, take_in_gates, waiting
 from app.checked import ledger, proof
 from app.config import load_settings
 from app.db.models import Agent, FileChange
@@ -607,3 +607,56 @@ def test_a_file_of_the_merge_named_as_a_secret_gets_no_record(
     with client.app.state.session_factory() as session:
         rows = {row.path: row.after_content for row in session.query(FileChange).all()}
     assert rows == {"notes.txt": "n\n"}
+
+
+# --- the start's sweep asks keep() whatever its links do; a link's name is no excuse for a file -----
+
+
+@needs_git
+def test_a_kept_cards_folder_whose_links_cannot_be_taken_away_is_still_kept_at_the_start(
+    settings_env,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """Its links taken away first (`copies.clear`) - where that fails, `keep()` is asked all the
+    same: the card stays kept and its records stay open, the folder with them. (Before, one walk
+    that raised skipped `keep()`, and the start closed the card as "gone".)"""
+    cid = kept_at_close(settings_env, repo)
+
+    def cannot(_folder):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(app.workspace.copies, "_unlink_links", cannot)
+    with again(settings_env) as client:
+        snap = client.get(f"/api/conversations/{cid}").json()
+    assert [m["status"] for m in snap["merges"]] == ["kept"], said_of(snap)
+    assert [f["status"] for f in snap["file_changes"]] == ["in_copy"]
+    (folder,) = worktree_folders(settings_env)
+    assert (folder / app.workspace.copies.TREE / "notes.txt").read_text() == "A"
+
+
+@needs_git
+def test_a_file_an_agent_put_where_the_link_was_is_its_work(repo, tmp_path):  # noqa: F811
+    """`waiting.unsaved_work` leaves out KOLONİ's own link of `.venv` only while it is one: a
+    file put in its place is work - its card and worktree stay."""
+    copy = app.workspace.copies.make_branch(repo, tmp_path / "runtime", "a1", "coder")
+    assert ".venv" in copy.links
+    assert waiting.unsaved_work(copy) is None  # (the link alone: no work)
+    app.workspace.copies._unlink(copy.root / ".venv")
+    (copy.root / ".venv").write_text("an agent's own file")
+    assert (
+        waiting.unsaved_work(copy) == "1 file changed, not saved in git — commit or set aside first"
+    )
+
+
+def test_an_answer_of_git_with_no_list_of_files_stands(monkeypatch, tmp_path):
+    """A merge under way (or git not saying) is no count of the copy's links: it stands."""
+    (tmp_path / ".venv").mkdir()
+    copy = SimpleNamespace(root=tmp_path, links={".venv": tmp_path})
+    monkeypatch.setattr(app.workspace.copies, "_is_link", lambda path: path.name == ".venv")
+    monkeypatch.setattr(waiting, "_unsaved_names", lambda _tree: [".venv"])
+    under_way = "a merge is under way in the repository — finish or abort it first"
+    monkeypatch.setattr(waiting.git, "unsaved", lambda _tree: under_way)
+    assert waiting.unsaved_work(copy) == under_way
+    monkeypatch.setattr(waiting.git, "unsaved", lambda _tree: "1 file changed, not saved")
+    assert waiting.unsaved_work(copy) is None  # (git's count of the link alone)
