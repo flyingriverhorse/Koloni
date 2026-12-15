@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git
-from app.agent.merge import _line_on_record
+from app.agent.merge import MOST_BRANCH_DIFFS, _line_on_record
 from app.db.models import Agent, FileChange
 from app.workspace import MAX_WRITE_BYTES, sha256_text
 from app.workspace.changes import DELETED_SHA
@@ -49,7 +49,9 @@ async def written(
 ) -> None:
     """A record, as its line's own are before they are closed ("in_copy"), of each file the merge
     commit `sha` changed (`letters`: path -> git's letter) that none of the line's open records
-    names. shortcut: one a record cannot hold (not text, too big) stays on none, as at Take in."""
+    names. shortcut: one a record cannot hold (not text, too big) stays on none, as at Take in;
+    and only the first `MOST_BRANCH_DIFFS` of them are read (two git calls each), as the card's
+    diffs are - read more if a branch's commands are seen to make more."""
     with runner._factory() as session:
         line = _line_on_record(session, ctx.agent_id)
         named = set(
@@ -59,7 +61,11 @@ async def written(
                 )
             )
         )
-    missing = {path: letter for path, letter in letters.items() if path not in named}
+    missing = dict(
+        [(path, letter) for path, letter in letters.items() if path not in named][
+            :MOST_BRANCH_DIFFS
+        ]
+    )
     found = {
         path: await asyncio.to_thread(_sides, project, sha, path, letter)
         for path, letter in missing.items()

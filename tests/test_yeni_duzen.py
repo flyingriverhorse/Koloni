@@ -16,6 +16,7 @@ from app.config import load_settings
 from app.db.models import Agent
 from app.main import create_app
 from app.toolbox import signs
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
@@ -28,6 +29,7 @@ from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LONG, git, needs_git
 from tests.test_take_in_tool import take
+from tests.turn_helpers import until as until_true
 
 ORIGIN = "http://127.0.0.1:8790"
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))
@@ -40,11 +42,15 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
-def begin(make_client, project_dir, scripts, executor=None, mode="full_auto"):
+def begin(make_client, project_dir, scripts, executor=None, mode="full_auto", notices=False):
     """A chat of the project on `scripts`' model, its message sent: (client, cid, run id)."""
     client, _model = make_client(scripts, **({"executor": executor} if executor else {}))
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    if notices:  # (as `test_done_notice.begin` turns them on)
+        assert (
+            client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).status_code == 200
+        )
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {"permission_mode": mode, "spawn_approval": "never"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
@@ -248,6 +254,21 @@ def test_a_decided_branch_worktree_left_on_disk_goes_at_the_next_start(
     assert folder.exists() == (left == "a file")
 
 
+@needs_git
+def test_a_waiting_cards_worktree_whose_note_git_clean_took_stays(
+    settings_env,
+    repo,  # noqa: F811
+):
+    """Not decided: its note gone (`git clean -fdx` takes it, not the tree) - it stays at the
+    next start, as it did, whatever git says of the tree."""
+    cid = kept_at_close(settings_env, repo)
+    (folder,) = worktree_folders(settings_env)
+    (folder / app.workspace.copies.BASE_FILE).unlink()
+    with again(settings_env) as client:
+        merges = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert folder.is_dir() and [m["status"] for m in merges] == ["kept"], merges
+
+
 # --- 6. a waited-for spawn on a git project gets no desktop notice -------------------------------
 
 
@@ -264,14 +285,17 @@ def test_a_spawn_waited_for_on_a_git_project_gets_no_notice(
     said: list = []
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, words: said.append(words))
-    spawn = {"role": "Coder", "task": "do A", "background": False}
-    client, cid, run_id = begin(
-        make_client,
-        repo,
-        {"Lead": [step(call("spawn_agent", spawn, "s1")), text("x")], "Coder": [text("A done")]},
-    )
-    ended(client, cid, run_id, wait_run)
-    assert said == [] and not client.app.state.runner._telling
+    for background, told in ((False, []), (True, ["Coder finished"])):  # (and the control)
+        spawn = {"role": "Coder", "task": "do A", "background": background}
+        lead = [step(call("spawn_agent", spawn, "s1")), text("x"), text("read")]
+        client, cid, run_id = begin(
+            make_client, repo, {"Lead": lead, "Coder": [text("A done")]}, notices=True
+        )
+        ended(client, cid, run_id, wait_run)
+        over = client.app.state.runner
+        until_true(lambda r=over: not r._ctxs and not r._telling, "all over", scaled(3 * LONG))
+        assert said == told
+        said.clear()
 
 
 # --- 7. a branch agent lists and searches a top folder its worktree holds only part of ------------
@@ -299,16 +323,25 @@ def test_a_branch_agent_lists_and_searches_what_git_ignores_in_a_folder_it_holds
         step(call("list_dir", {"path": data}, "l")),
         step(call("search", {"pattern": "train-row", "path": data}, "f")),
         step(call("read_file", {"path": str(repo / "data" / ".env")}, "e")),
+        step(call("search", {"pattern": "TOKEN", "path": data}, "t")),
         text("looked"),
     ]
-    client, cid, run_id = begin(make_client, repo, {"Lead": [SPAWN, text("ok")], "Coder": coder})
+    # (The Orchestrator's own search of the project's data/, beside it: the limit it is held to.)
+    lead = [SPAWN, step(call("search", {"pattern": "TOKEN", "path": "data"}, "lt")), text("ok")]
+    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder})
     snap = ended(client, cid, run_id, wait_run)
     ((listed, shown),) = calls_of(snap, "list_dir")
-    ((searched, found),) = calls_of(snap, "search")
+    (searched, found), (_, token) = sorted(
+        calls_of(snap, "search"), key=lambda one: "TOKEN" in one[1]
+    )
+    lead_id = next(a["id"] for a in snap["agents"] if not a["depth"])
+    (own,) = [t for t in snap["tool_calls"] if t["agent_id"] == lead_id and t["name"] == "search"]
     ((read, secret),) = calls_of(snap, "read_file")
     assert listed == "succeeded" and "train.csv" in shown, shown
     assert searched == "succeeded" and "train-row" in found, found
     assert read != "succeeded" and "TOKEN" not in secret, secret
+    # (A secret's name is never searched in: as the Orchestrator's own search of data/ finds it.)
+    assert "TOKEN=x" not in token and "TOKEN=x" not in (own["result"] or ""), (token, own)
 
 
 # --- 8. Reproduce: no record at an agent's second end is never its first end's ------------------

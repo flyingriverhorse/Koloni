@@ -112,7 +112,7 @@ class StoryBranchMixin:
         failed): a branch deleted under it leaves the worktree on no branch, all its files "not
         saved" to git - and so kept at every start. Both stay; the folder goes at the next start
         (`copy_git.may_hold_work`), the branch as unmerged work does."""
-        if on_branch is None or (held / copies.TREE).exists():
+        if on_branch is None:
             return
         # (Deleted only at the commit its card shows - "shown", in one step: a commit made since
         # keeps it. A card with none on record - written before it was kept - never deletes it,
@@ -120,6 +120,8 @@ class StoryBranchMixin:
         shown = on_branch.get("shown")
         keep = on_branch["branch"] in self._keep_branches or not shown
         self._keep_branches.discard(on_branch["branch"])
+        if (held / copies.TREE).exists():
+            return
         force = decision in ("reject", "merged") or bool(on_branch.get("card"))
         force = force or not on_branch["tip"]  # (all taken in, no go-on on record: 0.1.13's)
         try:
