@@ -24,6 +24,7 @@ from app.agent.take_in_texts import (
     WAITS,
     WAITS_FACTS,
 )
+from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
@@ -39,6 +40,7 @@ from tests.test_take_in_scenarios import (
     start,
 )
 from tests.test_take_in_scenarios import OWN as OWN_FILE
+from tests.turn_helpers import until
 
 # Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
 start = partial(start, repo=True)
@@ -50,6 +52,13 @@ LONG = 20.0
 # The texts are pinned by name, never copied: they change where a measurement says so.
 FACTS_OF = WAITS_FACTS.split(" - ")[0].format(name="Coder")  # "WAITS: Coder's work is not ..."
 TAIL_OF = WAITS_FACTS.split("{name}")[1].split(" - ")[0]  # "'s work is not in the project"
+
+
+def started(held) -> None:
+    """A held step that comes after the Coder's worktree is made - git's work first, seconds on a busy
+    Windows machine (measured 15 Dec: 3.6 s and 7.2 s at 93% load; `Gate.wait_partial`'s 5 s ran
+    out in 3 of 5 runs alone - no race: the step always came)."""
+    until(held._partial_seen.is_set, "the held model step", scaled(LONG))
 
 
 def plain(said: str) -> str:
@@ -222,7 +231,7 @@ def test_a_clash_with_the_users_own_change_waits_with_its_reason(
         [step(edit("two", "TWO-agent")), held.step(text("A done"))],
         lead=[SPAWN, take(), text("it waits")],
     )
-    held.wait_partial()
+    started(held)
     meanwhile(project_dir, "two", "TWO-user")
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -585,7 +594,7 @@ def test_a_stop_while_work_waits_keeps_it_on_its_card(make_client, wait_run, pro
     client, _pid, cid, run_id = start(
         make_client, project_dir, CODER, lead=[SPAWN, held.step(text("still thinking"))]
     )
-    held.wait_partial()
+    started(held)
     client.post(f"/api/runs/{run_id}/cancel")
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)

@@ -184,7 +184,14 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             return
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)
         if os.path.lexists(Path(ctx.root) / ".git"):
-            self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
+            # Once more where the look gave up: past LOOK_SECONDS on a busy machine (5.03 s,
+            # measured 15 Dec) a repository read as none costs the turn its git - its agents
+            # waited for, no git tool, no end compared. The top bar's look stays one.
+            # shortcut: two looks, each in its time; give the turn's a longer one if still seen.
+            for _again in range(2):
+                self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
+                if self._git_at[ctx.run_id] is not None:
+                    break
         if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
             self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         # shortcut: at Full auto alone (a few git calls a turn); a turn moved to Full auto later
