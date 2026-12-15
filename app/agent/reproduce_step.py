@@ -26,7 +26,9 @@ def tests_of(place: "Copy | Path") -> dict[str, str]:
     shortcut: `Copy.changes` reads every file of the copy, as Ready for you does, and the project's
     are all listed (the files a copy of it would hold) - here at a reproduce step's failing test run
     and at its end, each in a thread (`ran`, `at_end`). In the project a test another chat's agent
-    changes meanwhile counts as changed: the card asks; keep such a one apart if that is met."""
+    changes meanwhile counts as changed: the card asks; keep such a one apart if that is met. And
+    the project's every test file is kept with each red run (`state["reds"]`), not only those it
+    changed: keep only the red's own if a big suite's row is seen to grow."""
     if isinstance(place, Path):
         files, _links, _size = copies._scan(place)
         return {path: copies.digest(place / path) or "" for path in files if proof.is_test(path)}
