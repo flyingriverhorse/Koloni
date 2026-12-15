@@ -18,6 +18,7 @@ from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL, take_in_gates
 from app.agent.merge import ROOT_LOCK_ASKED
 from app.agent.take_in_texts import (
     CLICK_ONLY,
+    CONFLICTED,
     HELD_CARD,
     HELD_THEIRS,
     STOPPED_BEFORE_TESTS,
@@ -916,10 +917,11 @@ def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_waits_for_the_user(make_
     assert run(repo, "stash", "list") != ""  # (still the user's)
 
 
-def test_a_secret_the_agent_committed_itself_is_never_merged_not_even_on_a_click(
+def test_a_branch_whose_own_commit_holds_a_secret_given_this_turn_is_deleted_at_its_finish(
     make_client, wait_run, repo, monkeypatch
 ):
-    """Finding 4."""
+    """Finding 4: never merged - with take_in, never on a card at all. (The click's refusal of a
+    kept card whose branch holds a known secret: test_branch_secrets, 409 SECRET_CARD.)"""
     from app.agent import AgentRunner
 
     monkeypatch.setattr(AgentRunner, "given_spellings", lambda self, run_id=None: ["s3cr3t-value"])
@@ -1997,6 +1999,39 @@ def test_a_config_changed_between_the_look_and_the_push_pushes_nothing(
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
 
 
+def test_a_clash_with_the_users_deletion_brought_up_to_date_on_its_branch(
+    make_client, wait_run, repo
+):
+    """The user deletes lines.txt, which the Coder changed on its branch: take_in says it does
+    not merge cleanly; told to bring its branch up to date, the agent does - and a modify/delete
+    clash leaves no conflict marks to catch it putting the user's deleted file back."""
+    held = Gate()
+    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), held.step(text("A done")), text("brought up to date")],
+        then=[take(id="t"), up, take(id="t2")],
+    )
+    started(held)  # (after its worktree is made: git's own time)
+    held.wait_partial()
+    run(repo, "rm", "-q", "lines.txt")
+    run(repo, "commit", "-qm", "user deletes it")
+    held.release()
+    head = run(repo, "rev-parse", "HEAD")
+    snap = wait_run(client, cid, run_id, timeout=2 * LONG)  # (a ceiling: two of its turns, git's)
+    model = model_of(client)
+    clash = WAITS.format(why=CONFLICTED.format(files="lines.txt", name="Coder", into="main"))
+    assert result_of(model, "t") == clash
+    # (brought up to date, it still does not merge cleanly: nothing is taken in over the deletion)
+    assert result_of(model, "t2") == clash
+    assert not (repo / "lines.txt").exists() and run(repo, "rev-parse", "HEAD") == head
+    (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert card["branch"]["conflicts"] == ["lines.txt"]
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409  # (nor a click)
+    assert not (repo / "lines.txt").exists() and run(repo, "rev-parse", "HEAD") == head
+
+
 # --- an agent that stopped on a branch goes on there ------------------------------------------
 
 
@@ -2331,7 +2366,9 @@ def test_gone_on_with_after_the_project_switched_branch_the_merge_waits_for_the_
     assert merge["branch"]["name"] == "koloni/fix" and merge["branch"]["into"] == "main"
     assert merge["branch"]["note"] == "made from main, the project is on feature now"
     went = client.post(f"/api/merges/{merge['id']}/approve")
-    assert went.status_code == 409 and "feature" in went.text, went.text
+    assert went.status_code == 409 and went.json()["detail"] == (
+        "made from main, the project is on feature now"
+    ), went.text
     assert lines(repo)[1] == "two"
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
 

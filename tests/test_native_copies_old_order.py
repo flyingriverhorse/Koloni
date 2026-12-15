@@ -1,12 +1,10 @@
 """Tests of `test_native_copies` left on the old order (conftest's switch: no take_in) as they were
-(K3a piece 3b). They go with the plain take-in code - or wait for a decision:
+(K3a piece 3b). They go with the plain take-in code - and one waits for a decision (F3b-1):
 
-- The three "works in its copy" tests pin what a native CLI sub-agent is given for git in its
-  folder: the ceiling (`GIT_CEILING_DIRECTORIES`), no hooks (`core.hooksPath`), and the words
-  "git does not work in the copy" (`NO_GIT`). OPEN QUESTION (nobody has decided it): may a native
-  CLI's own git run in its branch's worktree, and what is it told of git there? Their branch
-  halves (folder, links, the prompt's worktree words, the card, the Merge) are converted in
-  tests/test_native_copies.py without those lines.
+- The three "works in its copy" tests pin a plain copy's own layout: its folder in the copies
+  folder, the words "git does not work in the copy" (`NO_GIT`), and its git's ceiling and no hooks
+  there. They go with the plain take-in code. On a branch the same limits - the ceiling, no hooks -
+  and `GIT_ON_BRANCH` are pinned in tests/test_native_copies.py's conversions.
 - What another agent's take-in puts into a native agent's plain copy (`Copy.refresh`, called by
   `_into_copies`) is not put down to it: a plain copy's own mechanics. An agent the Orchestrator
   opens works on a branch, whose worktree nothing from outside writes into.

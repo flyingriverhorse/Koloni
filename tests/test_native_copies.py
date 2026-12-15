@@ -3,8 +3,8 @@ native Claude Code and native Codex opened with spawn_agent are started in their
 worktree (K3a: in a git project, as the app runs), what they change is found there, and it waits
 on their card for the Orchestrator's take_in or the user's Merge - like any other sub-agent's.
 The lead stays in the project. Native agy too (slice 20b), tried with its stand-in only. What
-pins a plain copy's own layout, or what a native CLI is given of git in a worktree (an open
-question), is in tests/test_native_copies_old_order.py.
+pins a plain copy's own layout ("git does not work in the copy", its folder) is in
+tests/test_native_copies_old_order.py.
 
 Whole turns, with the stand-ins for the CLIs.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import LINKED_IN, NOT_LINKED_IN, take_in_gates
+from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN, take_in_gates
 from app.config import load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
@@ -110,8 +110,6 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     project_dir,
     settings_env,  # noqa: F811
 ):
-    """(What it is given and told of git there is an open question: the plain copy's ceiling, no
-    hooks and "git does not work" stay in tests/test_native_copies_old_order.py.)"""
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
     client, provider, default = claude_app(
@@ -126,6 +124,11 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     # started in its branch's worktree - not in the project
     tree = tree_of(client, snap)
     assert Path(seen["cwd"]) == tree and worktrees(project_dir) == [tree.parent]
+    # git there looks no higher than its worktrees' folder, runs no hook of the repository (its
+    # hooks folder an empty one beside the tree), and it is told git works on its branch
+    assert seen["git_ceiling"] == str(tree.parent.parent)
+    assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
+    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
     argv = seen["argv"]
     # the folders the worktree shares with the project, by where they really are
     assert [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"] == [
@@ -522,8 +525,6 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_wait
     project_dir,
     settings_env,  # noqa: F811
 ):
-    """(What it is given and told of git there is an open question: the plain copy's ceiling and
-    no hooks stay in tests/test_native_copies_old_order.py.)"""
     (project_dir / "old.txt").write_text("old\n", encoding="utf-8")
     git_run(project_dir, "add", "old.txt")
     git_run(project_dir, "commit", "-qm", "old")
@@ -554,6 +555,11 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_wait
     assert Path(seen["cwd"]) == tree and worktrees(project_dir) == [tree.parent]
     assert seen["thread"]["cwd"] == str(tree)
     assert "your own branch's worktree" in seen["stdin"]
+    # git there looks no higher than its worktrees' folder, runs no hook of the repository (its
+    # hooks folder an empty one beside the tree), and it is told git works on its branch
+    assert seen["git_ceiling"] == str(tree.parent.parent)
+    assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
+    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
     question = snap["questions"][0]
     assert (
         client.post(f"/api/questions/{question['id']}/answer", json={"answer": "yes"}).status_code
@@ -827,8 +833,6 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     project_dir,
     settings_env,  # noqa: F811
 ):
-    """(What it is given of git there is an open question: the plain copy's ceiling and no hooks
-    stay in tests/test_native_copies_old_order.py.)"""
     client, provider, default = agy_app(
         [
             {
@@ -855,6 +859,13 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     told = json.loads(seen["stdin"])["message"]["content"]
     assert f'The project folder is "{tree}"' in told
     assert "your own branch's worktree" in told
+    # git there looks no higher than its worktrees' folder, runs no hook of the repository (its
+    # hooks folder an empty one beside the tree), and it is told git works on its branch
+    assert seen["env"]["GIT_CEILING_DIRECTORIES"] == str(tree.parent.parent)
+    assert (
+        f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["env"]["GIT_CONFIG_PARAMETERS"]
+    )
+    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in told
     # its worktree has none of the project's dependency folders, and it is not told it has
     assert NOT_LINKED_IN in told and "shared with it" not in told
     # its work waits on its card: nothing of it in the project yet

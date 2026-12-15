@@ -657,6 +657,9 @@ def test_a_sub_agent_on_a_branch_is_told_its_worktrees_path_and_a_lead_the_proje
         and told[0] == ""
         and told[1].startswith(f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'")
     ), told
+    # ... and looks for a repository no higher than its worktrees' folder
+    ceilings = [e["env"].get("GIT_CEILING_DIRECTORIES") for e in events(record, "start")]
+    assert copies.ceiling(tree) in ceilings, ceilings
     # in its worktree from the first step on: never told the project's path
     for request in model.calls_of["Coder"]:
         sent = request[0]["content"]
