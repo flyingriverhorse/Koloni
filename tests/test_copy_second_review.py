@@ -38,10 +38,10 @@ def take_in_on(monkeypatch):
 # --- a card of a copy with nothing to say what it was made from ---------------------------------
 
 
-def base_less(settings, project_dir, tree, base):
-    """An older KOLONİ's kept copy (`old_card`: its record, its `new.txt` change on record) whose
-    base was deleted since - a command of its agent's could do that: its folder."""
-    held = old_card(settings, project_dir, "runtime", tree, base=base)
+def base_less(settings, project_dir, tree, base, recorded=("new.txt",)):
+    """An older KOLONİ's kept copy (`old_card`: its record, `recorded` its agent's changes on
+    record) whose base was deleted since - a command of its agent's could do that: its folder."""
+    held = old_card(settings, project_dir, "runtime", tree, base=base, recorded=recorded)
     (held / copies.BASE_FILE).unlink()
     shutil.rmtree(held / "base")
     return held
@@ -61,21 +61,20 @@ def test_a_copy_without_its_base_does_not_offer_to_put_back_what_the_user_change
             "a.txt": "A",
             "other.py": "the agent's\n",
             "made.txt": "by a command",
-            "new.txt": "new\n",
         },
         {"hello.py": "print('hi')\n", "other.py": "one\n"},
+        recorded=("a.txt", "other.py"),  # (what the agent wrote and edited; made.txt a command's)
     )
     (project_dir / "hello.py").write_text("print('the user, later')\n", encoding="utf-8")
     (project_dir / "more.py").write_text("the user's new file\n", encoding="utf-8")
     with upgraded(settings, monkeypatch) as client:
         card = old_card_of(client)
-        # what differs from the project, and what the project does not have at all
+        # what the agent is on record with, and what the project does not have at all
         assert files(card) == {
             "a.txt": "conflict",
             "hello.py": "left_out",
             "made.txt": "conflict",
-            "new.txt": "conflict",
-            "other.py": "left_out",
+            "other.py": "conflict",
         }
         (left,) = [one for one in card["files"] if one["path"] == "hello.py"]
         assert left["diff"] is None and "what this copy started from is not known" in left["note"]
@@ -85,16 +84,14 @@ def test_a_copy_without_its_base_does_not_offer_to_put_back_what_the_user_change
             "a.txt": "applied",
             "hello.py": "left_out",
             "made.txt": "applied",
-            "new.txt": "applied",
-            "other.py": "left_out",
+            "other.py": "applied",
         }
         assert (project_dir / "hello.py").read_text(
             encoding="utf-8"
         ) == "print('the user, later')\n"
         assert (project_dir / "more.py").is_file()  # not in the copy: not deleted
         assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-        # (not on its record, changed on both sides as far as anyone can tell: never taken)
-        assert (project_dir / "other.py").read_text(encoding="utf-8") == "one\n"
+        assert (project_dir / "other.py").read_text(encoding="utf-8") == "the agent's\n"
         assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
         # The copy's own `hello.py` was never offered, and is nowhere else: the folder
         # stays until the user says Discard - Apply took what it showed, no more.
