@@ -27,6 +27,22 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
+def git_project(project_dir, monkeypatch, ignore=""):
+    """`project_dir` as a git repository of one commit of what it holds - `ignore` its .gitignore -,
+    none of the user's own git settings in it: every agent the Orchestrator opens there works on a
+    branch of its own, in a worktree (0.1.14)."""
+    from tests.test_take_in_scenarios import repository
+
+    empty = project_dir.parent / "gitconfig"
+    empty.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    if ignore:
+        (project_dir / ".gitignore").write_text(ignore, encoding="utf-8")
+    repository(project_dir)
+    return project_dir
+
+
 def write(path, content, id="w"):
     return call("write_file", {"path": path, "content": content}, id)
 
