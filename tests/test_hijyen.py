@@ -8,9 +8,18 @@ import sqlite3
 import pytest
 
 import app.workspace.copies
+from app.agent import take_in_gates
 from app.config import load_settings
 from app.main import serve as real_serve  # (before `no_real_server` replaces it)
-from tests.test_copy_later_scenarios import again, interrupted
+from tests.test_board_scenarios import kept_at_close
+from tests.test_copy_later_scenarios import again
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_take_in_scenarios import needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def _copy_folder(settings_env):
@@ -23,13 +32,14 @@ def _copy_folder(settings_env):
     ]
 
 
+@needs_git
 @pytest.mark.skipif(os.name != "nt", reason="a junction is Windows'")
 def test_a_decided_copy_left_on_disk_goes_at_the_next_start_its_junction_as_a_link(
-    settings_env, project_dir, tmp_path, monkeypatch
+    settings_env, repo, tmp_path, monkeypatch
 ):
     import _winapi
 
-    cid = interrupted(settings_env, project_dir)
+    cid = kept_at_close(settings_env, repo)
     with again(settings_env) as client:
         (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
         assert card["status"] == "kept"  # waiting: kept at the start
