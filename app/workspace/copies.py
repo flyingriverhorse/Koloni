@@ -508,6 +508,14 @@ class Copy:
     # its card, `git._taker`).
     not_taken: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        if (
+            self.git
+        ):  # (a branch's worktree: every git in it is held to this project's, `git._pinned`)
+            from app import git  # (here: git's executors import commands, which imports this)
+
+            git.vouch(self.root, self.project)
+
     def holds(self, path: str) -> bool:
         """Whether a path from the project root is one this copy holds (`part`): all that Take
         in, `behind` and `refresh` compare. A file of another part is not in it, and is never a

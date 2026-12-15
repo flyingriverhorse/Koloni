@@ -22,6 +22,7 @@ made of another, is read once, when its module is imported.
 
 import contextlib
 import contextvars
+import functools
 import os
 import re
 import shutil
@@ -121,10 +122,74 @@ WITHHELD: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar(
 )
 
 
+# The branches' worktrees KOLONİ made, each with its project, as its record has it (`vouch`):
+# for one outside its project (`make_branch`'s other place, where `.koloni` is a link) the path
+# does not say it (`_project_of`).
+_VOUCHED: dict[str, Path] = {}
+# The git folders `_own_tree` verified in one call of the package's (`_chained`), by worktree.
+_CHAIN: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "_CHAIN", default=None
+)
+# The git folder a git in a worktree that does not verify is told: none - it does nothing there.
+NOWHERE = os.path.join(os.devnull, "koloni-not-its-git")
+
+
+def _key(tree: Path) -> str:
+    return os.path.normcase(os.path.abspath(tree))
+
+
+def vouch(tree: Path, project: Path) -> None:
+    """Record the project of a branch's worktree KOLONİ made (`copies.Copy`)."""
+    _VOUCHED[_key(tree)] = Path(project)
+
+
+def _admin(tree: Path) -> str:
+    """The git folder of KOLONİ's worktree `tree`, as `_own_tree` verified it - once in a call of
+    the package's (`_chained`): a `.git` rewritten after it is never read. Refused as there."""
+    chain = _CHAIN.get()
+    if chain is not None and _key(tree) in chain:
+        return chain[_key(tree)]
+    admin = str(_own_tree(tree))
+    if chain is not None:
+        chain[_key(tree)] = admin
+    return admin
+
+
+def _pinned(cwd: Path) -> dict[str, str]:
+    """For a git in a branch's worktree of KOLONİ's: its git folder and the worktree, set, so git
+    never reads the worktree's `.git` - a file a command of its agent's may rewrite at any time,
+    to a git folder whose settings name a program. Where it does not verify, a git folder that is
+    none: git does nothing there, a look of it says nothing. {} for any other folder."""
+    if _project_of(cwd) is None:
+        return {}
+    try:
+        admin = _admin(cwd)
+    except Refused:
+        admin = NOWHERE
+    return {"GIT_DIR": admin, "GIT_WORK_TREE": str(cwd)}
+
+
+def _chained[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """`function`, its worktrees' git folders verified once for all of its git (`_admin`)."""
+
+    @functools.wraps(function)
+    def chained(*args: P.args, **kwargs: P.kwargs) -> R:
+        token = _CHAIN.set({})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _CHAIN.reset(token)
+
+    return chained
+
+
 def _started(
     argv: list[str], cwd: Path, stdin: int, stderr: int, program: str, more: dict[str, str]
 ) -> tuple[subprocess.Popen, Job | None]:
-    """git started as `run` starts it, its output piped: the process, and its job (Windows)."""
+    """git started as `run` starts it, its output piped: the process, and its job (Windows).
+    In a branch's worktree of KOLONİ's, told its git folder (`_pinned`)."""
+    if program == "git" and "GIT_DIR" not in more:
+        more = {**more, **_pinned(Path(cwd))}
     withheld = WITHHELD.get()
     env = {
         key: value
@@ -649,6 +714,7 @@ from app.git.merge import (  # noqa: E402, F401
     _head,
     _in_the_way,
     _kolonis_links,
+    _line_of,
     _marked,
     _merged,
     _names_between,

@@ -725,6 +725,7 @@ def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
     return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
 
 
+@core._chained
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
     """Commit these files of `branch`'s worktree as they are there - made, changed or gone
     (by an agent's own `git rm` or `git mv` too, `_addable`) - and nothing else, as KOLONİ,
@@ -802,6 +803,7 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     return True
 
 
+@core._chained
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""

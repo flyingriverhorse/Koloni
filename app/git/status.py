@@ -878,6 +878,7 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
     )
 
 
+@core._chained
 def unsaved(project: Path) -> str | None:
     """Why git keeps the project's branch where it is, in words, for the git map's Switch.
     The reasons: a merge or the like under way, or files changed and not committed - untracked

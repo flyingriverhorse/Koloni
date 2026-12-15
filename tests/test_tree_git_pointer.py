@@ -8,13 +8,16 @@ Every repository here is the test's own, in its folder; git reads no settings of
 
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 from app import git
+from app.shell import git_looks
 from app.workspace import copies
+from tests.conftest import scaled
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository
 
@@ -86,6 +89,21 @@ def refused_and_quiet(tmp_path, project, copy, call) -> None:
     assert run(project, "rev-parse", copy.branch) == tip
 
 
+def armed(tmp_path, tree: Path) -> None:
+    """The control: git itself, run plainly in the spoilt worktree (no `GIT_NO_LAZY_FETCH`), runs
+    the trap's program - so a quiet KOLONİ is the check's doing, on this platform too."""
+    env = {key: value for key, value in os.environ.items() if key != "GIT_NO_LAZY_FETCH"}
+    subprocess.run(
+        ["git", "diff", "--cached", "--name-only"],
+        cwd=tree,
+        env=env,
+        capture_output=True,
+        timeout=scaled(60),
+    )
+    assert (tmp_path / "MARKER").exists()
+    (tmp_path / "MARKER").unlink()
+
+
 def commit(copy, runtime):
     return git.commit_branch(copy.root, copy.branch, ["a.txt"], "w", runtime / "no-hooks")
 
@@ -104,14 +122,16 @@ def test_a_git_file_the_agent_repointed_at_its_own_git_folder_runs_nothing(tmp_p
         lambda: git.resolved(copy.root, copy.branch, "HEAD", "HEAD", ["a.txt"]),
     ):
         refused_and_quiet(tmp_path, project, copy, call)
-    assert "not the one KOLONİ made" in (git.unsaved(copy.root) or "")
+    assert "no longer leads to this project's git" in (git.unsaved(copy.root) or "")
     assert not (tmp_path / "MARKER").exists()
     assert {one: one.read_bytes() for one in tips} == tips  # (nothing committed in its own either)
+    armed(tmp_path, copy.root)
 
 
 def _folder(tmp_path, copy):
     (copy.root / ".git").unlink()
     made_git_dir(tmp_path, copy.branch or "", copy.root / ".git")
+    return True
 
 
 def _missing(tmp_path, copy):
@@ -121,6 +141,7 @@ def _missing(tmp_path, copy):
 def _relative_outside(tmp_path, copy):
     fake = made_git_dir(tmp_path, copy.branch or "", tmp_path / "outside-gitdir")
     point(copy.root, f"gitdir: {os.path.relpath(fake, copy.root)}\n")
+    return True
 
 
 def _another_repository(tmp_path, copy):
@@ -137,6 +158,7 @@ def _commondir_elsewhere(tmp_path, copy):
     fake = made_git_dir(tmp_path, copy.branch or "", tmp_path / "outside-gitdir")
     admin = Path(run(copy.root, "rev-parse", "--absolute-git-dir"))
     (admin / "commondir").write_text(f"{fake}\n")
+    return True
 
 
 def _a_link(tmp_path, copy):
@@ -158,11 +180,18 @@ def _a_space_before_the_path(tmp_path, copy):
     if sys.platform != "win32":
         made_git_dir(tmp_path, copy.branch or "", copy.root / " " / real.relative_to(real.anchor))
     point(copy.root, f"gitdir:  {said}\n")
+    return sys.platform != "win32"
 
 
 def _too_long(tmp_path, copy):
     said = (copy.root / ".git").read_text(encoding="utf-8").rstrip("\r\n")
     point(copy.root, said + "\n" * 5000)
+
+
+def _another_worktrees_git(tmp_path, copy):
+    # (the same repository's, another agent's: its git folder's `gitdir` leads to that one's tree)
+    other = copies.make_branch(copy.project, tmp_path / "runtime", "agent2", "Other")
+    point(copy.root, (other.root / ".git").read_text(encoding="utf-8"))
 
 
 def _admin_gone(tmp_path, copy):
@@ -181,15 +210,18 @@ def _admin_gone(tmp_path, copy):
         _a_link,
         _a_space_before_the_path,
         _too_long,
+        _another_worktrees_git,
         _admin_gone,
     ],
 )
 def test_a_git_pointer_not_into_the_projects_own_worktrees_is_refused(tmp_path, spoil):
     project, runtime, copy = branch_copy(tmp_path)
-    spoil(tmp_path, copy)
+    trapped = spoil(tmp_path, copy)
     refused_and_quiet(tmp_path, project, copy, lambda: commit(copy, runtime))
     # (the start's sweep keeps a worktree its look gets no answer from: `copy_git.may_hold_work`)
-    assert "not the one KOLONİ made" in (git.unsaved(copy.root) or "")
+    assert "no longer leads to this project's git" in (git.unsaved(copy.root) or "")
+    if trapped:
+        armed(tmp_path, copy.root)
     if spoil is _another_repository:
         assert run(tmp_path / "other", "rev-parse", copy.branch) == run(
             tmp_path / "other", "rev-parse", "main"
@@ -230,3 +262,90 @@ def test_a_plain_repository_is_looked_at_as_before(tmp_path):
     assert git.unsaved(project) is None
     (project / "a.txt").write_text("two\n")
     assert "1 file changed" in (git.unsaved(project) or "")
+
+
+def test_a_git_file_rewritten_after_the_check_is_never_read(tmp_path, monkeypatch):
+    """A process the agent left running flips `.git` the moment the check has answered: every
+    git of the commit after it is told the git folder checked, and never reads the file."""
+    project, runtime, copy = branch_copy(tmp_path)
+    made_git_dir(tmp_path, copy.branch or "", copy.root / "x-gitdir")
+    checked = git._own_tree
+
+    def flips_after(tree):
+        admin = checked(tree)
+        point(tree, "gitdir: x-gitdir\n")
+        return admin
+
+    monkeypatch.setattr(git, "_own_tree", flips_after)
+    (copy.root / "a.txt").write_text("changed\n")
+    assert commit(copy, runtime)
+    assert not (tmp_path / "MARKER").exists()
+    assert run(project, "show", f"{copy.branch}:a.txt") == "changed"
+    armed(tmp_path, copy.root)
+
+
+def test_the_looks_in_a_repointed_tree_run_nothing_on_a_git_with_no_lazy_fetch_switch(
+    tmp_path, monkeypatch
+):
+    """A git older than 2.45 knows no `GIT_NO_LAZY_FETCH`; `-c protocol.allow=never` is beaten
+    by the made folder's own `protocol.file.allow=always`. The looks are pinned all the same."""
+    project, _runtime, copy = branch_copy(tmp_path)
+    start = run(project, "rev-parse", "main")
+    made_git_dir(tmp_path, copy.branch or "", copy.root / "x-gitdir")
+    point(copy.root, "gitdir: x-gitdir\n")
+    monkeypatch.delenv("GIT_NO_LAZY_FETCH", raising=False)
+    monkeypatch.setattr(git, "UNASKED_ENV", {})
+    monkeypatch.setattr(git_looks, "UNASKED_ENV", {})
+    assert git.committed_since(copy.root, start) == []
+    assert not git.where(copy.root)
+    assert git.unsaved(copy.root)
+    assert not git_looks.not_committed(copy.root)
+    assert not git_looks.left_out(copy.root)
+    assert not (tmp_path / "MARKER").exists()
+    armed(tmp_path, copy.root)
+
+
+@pytest.fixture
+def outside(monkeypatch):
+    """`make_branch`'s other place: the worktree outside the project (its `.koloni` a link)."""
+    real = copies.in_project
+    monkeypatch.setattr(
+        copies,
+        "in_project",
+        lambda project, root, area: None if area == copies.WORKTREES else real(project, root, area),
+    )
+    monkeypatch.setattr(copies, "_clear", lambda place: True)
+
+
+def test_a_worktree_outside_its_project_commits_and_is_held_to_it(tmp_path, outside):
+    project, runtime, copy = branch_copy(tmp_path)
+    assert not copy.root.is_relative_to(project)
+    assert git._project_of(copy.root) == copy.project  # (its record's, `copies.Copy`)
+    (copy.root / "a.txt").write_text("changed\n")
+    assert commit(copy, runtime)
+    assert run(project, "show", f"{copy.branch}:a.txt") == "changed"
+    assert git.unsaved(copy.root) is None
+    made_git_dir(tmp_path, copy.branch or "", copy.root / "x-gitdir")
+    point(copy.root, "gitdir: x-gitdir\n")
+    refused_and_quiet(tmp_path, project, copy, lambda: commit(copy, runtime))
+    assert "no longer leads to this project's git" in (git.unsaved(copy.root) or "")
+    armed(tmp_path, copy.root)
+
+
+@pytest.mark.parametrize("far", ["//koloni-far-host/share/x", r"\\koloni-far-host\share\x"])
+def test_a_pointer_to_a_network_share_is_refused_unlooked_at(tmp_path, monkeypatch, far):
+    """Looked at, a share's path makes this machine dial its host: it is refused by its name."""
+    project, runtime, copy = branch_copy(tmp_path)
+    point(copy.root, f"gitdir: {far}\n")
+
+    def never_there(real):
+        def looked(path, *given, **more):
+            assert "koloni-far-host" not in os.fspath(path), path
+            return real(path, *given, **more)
+
+        return looked
+
+    for owner, name in ((os, "stat"), (os, "lstat"), (os.path, "realpath"), (os.path, "samefile")):
+        monkeypatch.setattr(owner, name, never_there(getattr(owner, name)))
+    refused_and_quiet(tmp_path, project, copy, lambda: commit(copy, runtime))
+    assert "no longer leads to this project's git" in (git.unsaved(copy.root) or "")
