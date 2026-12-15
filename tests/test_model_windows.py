@@ -57,6 +57,7 @@ def test_the_catalogue_printed_is_read_strictly():
         "[]",
         '{"models": {}}',
         '{"models": [{"slug": "x", "context_window": true}]}',
+        '{"models": [{"slug": "x", "context_window": 100000001}]}',  # (past any model's)
     ):
         assert own_models._windows(odd) == {}
 

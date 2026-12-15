@@ -50,6 +50,9 @@ KINDS = ("codex_cli", "claude_cli")
 LABELS = {"codex_cli": "Codex's own list", "claude_cli": "Claude Code's own list"}
 SECONDS = 40.0  # a list, from before it is started to its answer (the script's limit a request)
 WINDOW_SECONDS = 15.0  # Codex's catalogue (`codex_windows`), after its list
+# A window past this is no model's (the largest measured: 1,050,000): unknown, not shown as a number
+# the page cannot hold.
+MAX_WINDOW = 100_000_000
 FAILED_HOLD = 300.0  # seconds one that could not be read is kept as none before it is asked again
 PAGES = 5  # pages of Codex's list followed (`nextCursor`)
 MOST = 60  # rows kept of one list
@@ -183,7 +186,8 @@ def _windows(printed: str) -> dict[str, tuple[int, int | None]]:
             model.get("context_window"),
             model.get("effective_context_window_percent"),
         )
-        if name and type(size) is int and size > 0 and len(windows) < MOST * 2:
+        sane = type(size) is int and 0 < size <= MAX_WINDOW
+        if name and sane and len(windows) < MOST * 2:
             windows[name] = (size, part if type(part) is int and 0 < part <= 100 else None)
     return windows
 
