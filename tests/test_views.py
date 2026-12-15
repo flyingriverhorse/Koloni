@@ -11,16 +11,20 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
+from app.agent import take_in_gates
 from app.main import NoFrame
 from app.workspace import sha256_text, views
 from tests.conftest import Gate
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import start, start_in_mode, text
-from tests.test_claim_scenarios import setup
+from tests.test_claim_scenarios import git_project, setup
+from tests.test_copy_runner import began
 from tests.test_migration_0002 import _config
 from tests.test_parallel import statuses, until
 from tests.test_spawn import call, spawn, step
+from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_tool import take
 
 OLD = bytes.fromhex(  # a 1x1 picture: the one the project had
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
@@ -28,6 +32,11 @@ OLD = bytes.fromhex(  # a 1x1 picture: the one the project had
 )
 NEW = OLD + b"made in the copy"  # (a picture viewer reads no further than its end)
 MADE = f"python -c \"open('chart.png','wb').write(bytes.fromhex('{NEW.hex()}'))\""
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_the_shown_files_table_is_added_and_taken_away_again(tmp_path):
@@ -123,15 +132,19 @@ def test_an_answer_with_a_policy_that_says_nothing_of_frames_is_still_framed_by_
 # --- a picture made and shown in a working copy --------------------------------------------------
 
 
-def copy_that_shows(make_client, project_dir, gate, note=None):
-    """A lead whose Coder, in a copy of its own, makes chart.png with a command and shows it;
-    the project has an older chart.png. The Coder's last step waits for `gate`."""
+def copy_that_shows(make_client, project_dir, gate, monkeypatch, note=None):
+    """A lead whose Coder, on a branch of its own (a git project: 0.1.14), makes chart.png with a
+    command in its worktree and shows it; the project has an older chart.png, committed. The
+    Coder's last step waits for `gate`, its worktree made before it starts; the lead waits for it,
+    then takes its work in."""
     (project_dir / "chart.png").write_bytes(OLD)
-    return setup(
+    git_project(project_dir, monkeypatch)
+    waited = call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s")
+    made = setup(
         make_client,
         project_dir,
         {
-            "Lead": [spawn("Coder"), text("done")],
+            "Lead": [step(waited), take("Coder"), text("done")],
             "Coder": [
                 step(call("run_command", {"command": MADE}, "c")),
                 step(call("show", {"path": "chart.png", **({"note": note} if note else {})}, "v")),
@@ -139,21 +152,29 @@ def copy_that_shows(make_client, project_dir, gate, note=None):
             ],
         },
     )
+    began(made[0], made[2], "show")
+    snap = made[0].get(f"/api/conversations/{made[2]}").json()
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    return made
 
 
 def test_a_picture_a_sub_agent_makes_and_shows_in_its_copy_is_served_from_there_then_from_the_project(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     gate = Gate()
-    client, _model, cid, run_id = copy_that_shows(make_client, project_dir, gate, "the new chart")
+    client, _model, cid, run_id = copy_that_shows(
+        make_client, project_dir, gate, monkeypatch, "the new chart"
+    )
     gate.wait_partial()  # shown; the copy is still there
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert line["note"] == "the new chart"
     assert client.get(line["url"]).content == NEW  # the copy's, not the project's
     assert (project_dir / "chart.png").read_bytes() == OLD
     gate.release()
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed"
+    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
+    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     # taken in, the copy is gone: what is served is the project's, which is now the same
     assert (project_dir / "chart.png").read_bytes() == NEW
@@ -162,10 +183,10 @@ def test_a_picture_a_sub_agent_makes_and_shows_in_its_copy_is_served_from_there_
 
 
 def test_a_picture_shown_from_a_copy_that_was_stopped_is_the_projects_again(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     gate = Gate()
-    client, _model, cid, run_id = copy_that_shows(make_client, project_dir, gate)
+    client, _model, cid, run_id = copy_that_shows(make_client, project_dir, gate, monkeypatch)
     gate.wait_partial()
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert client.get(line["url"]).content == NEW
