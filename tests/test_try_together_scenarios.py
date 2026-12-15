@@ -102,8 +102,8 @@ def kept_two(
     kept for the user's Take in; then the Lead's `lead_after`. The project has `check.py` and the
     user's test command for its root (`parts`) - and `ci`, its CI lines, where given."""
     (project_dir / "check.py").write_text(check(wanted), encoding="utf-8")
-    if (project_dir / ".git").exists() and git(project_dir, "status", "--porcelain"):
-        git(project_dir, "add", "-A")  # (the project's own, committed: no work of the user's)
+    if (project_dir / ".git").exists() and git(project_dir, "status", "--porcelain", "check.py"):
+        git(project_dir, "add", "check.py")  # (the project's own, committed: no work of the user's)
         git(project_dir, "commit", "-qm", "the check")
     client, model = make_client(
         {
@@ -155,7 +155,9 @@ def temporary(settings_env):
 
 
 def kept(snap):
-    return sorted(f["path"] for m in snap["merges"] if m["status"] == "kept" for f in m["files"])
+    held = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert all(m["branch"] for m in held), held  # (K3a: each agent's on a branch of its own)
+    return sorted(f["path"] for m in held for f in m["files"])
 
 
 def started(executor, seconds=10):
@@ -253,6 +255,7 @@ def same_file(make_client, project_dir, first, second, lead_after, **more):
     """Both Coders change shared.py: Coder 2 reads it and writes its own once the Coder's work is
     kept (KOLONİ holds a file one agent changes from another until then)."""
     (project_dir / "shared.py").write_text(BASE, encoding="utf-8")
+    git(project_dir, "add", "shared.py")  # (the project's own: kept_two commits it with its check)
     gate = Gate()
     made = kept_two(
         make_client,
