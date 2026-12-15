@@ -101,8 +101,11 @@ ignores and never took does not count. Where git cannot say, the command is aske
 `for-each-ref`, a listing `git branch` (`-a`, `--list`, `-v`; not one that names a new branch, `-d`,
 `-m` or `-u`) and a bare `git remote` (names only: `-v` and `get-url` print a URL, which may hold a
 token) - with `HEAD~1`, `HEAD^` and a format's `%H` in them
-(not two `%` that make a name, `%PATH%`), never `--output`, an external diff or `--no-index`; and
-`wc`, as `cat`. As in Claude Code, these are no read either: a line that sets `PATH` or
+(not two `%` that make a name, `%PATH%`), never `--output`, an external diff, `--no-index` or
+`--help` (nor any part of such a name git takes for it, `--outp`); and `wc`, as `cat`. In a
+sub-agent's own branch's worktree, `git diff`, `log` and `show` run unasked with the options that
+only change how they show (`--word-diff=plain`, `--color-words`, `-U5`, `--numstat`, `-w`,
+`--diff-filter=AM`, `--no-merges`, `-n 5`); `-O<file>` and `--word-diff-regex=` are asked there. As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs
 git runs), a redirection to bash's `/dev/tcp/` or `/dev/udp/` (it reaches the internet), and a wildcard
 that may expand to an option (`find *`, `rg foo *`, `cat -*`: a file named `-delete` or `--pre=x` in the
@@ -149,7 +152,10 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   `| Where-Object { $_.FullName -notmatch '\.koloni' }` (or `-notlike`, `where`, `?`; the pattern one
   quoted run, no space in it), `| Where-Object { $_.Name -notin '.git', '.koloni' }` (or
   `-notcontains`; each name in single quotes) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no
-  glob). Not seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe.
+  glob). Nor does a filter of piped lines handed only its pattern: `git ls-files | Select-String
+  -Pattern "\.koloni|app/"`, `| sls '.koloni'`, `| grep -i .koloni`, `| findstr /i .koloni` - its
+  pattern reads no file; with a file or `-Path` beside it, a pattern file (`grep -f`, `findstr /g:`),
+  or a left side that reads `.koloni`, it is the card. Not seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe.
   Any other mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude
   .koloni`) or an `if ($item.Name -notin '.git', '.koloni')` in a loop, is the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not

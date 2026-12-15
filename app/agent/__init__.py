@@ -267,7 +267,6 @@ from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
-from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
 from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
 from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
@@ -6645,7 +6644,7 @@ class AgentRunner(
             # (Its lead declined, a team with no recipe beside one did not run: not at work.)
             declined = child.agent_id in self._leads and state["status"] == recipe_run.RUNNING
             stopped = (
-                {"status": recipe_run.STOPPED, "why": "the user declined its coordinator"}
+                {"status": recipe_run.STOPPED, "why": "the user declined its lead"}
                 if declined
                 else {}
             )

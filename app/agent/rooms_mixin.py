@@ -77,7 +77,7 @@ def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
     if is_team_lead(session, role):  # (its agent is opened only once its team starts)
         return (
-            f"there is already a role named {role.name}: a team's coordinator - "
+            f"there is already a role named {role.name}: a team's lead - "
             f"{LEADS_LATER}. Make no role for it"
         )
     if is_judge(role):

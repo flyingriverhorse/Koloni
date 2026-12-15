@@ -52,7 +52,7 @@ LEADS_RUN = (
     f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
     "teams' roles; a message none of them is for, answer yourself; where two teams' "
     "work meets (one file, API or contract), say so in both leads' tasks: a team's "
-    "coordinator writes the contract into the shared folder (contracts/) and asks the "
+    "lead writes the contract into the shared folder (contracts/) and asks the "
     "other team for its part with request_work"
 )
 # What the Orchestrator is told of a chat of one team whose recipe its lead runs (`_door`).

@@ -821,8 +821,53 @@ def test_a_turn_taken_to_carry_on_takes_a_file_and_lets_it_go_when_the_turn_is_o
 def test_a_turn_taken_to_answer_takes_nothing_and_leaves_what_the_agent_holds(
     make_client, wait_run, project_dir
 ):
-    """An agent answering a message cannot write, so it takes no file there - and the end
-    of that turn is not the end of its work: what it holds is still its own."""
+    """An agent answering a message cannot write, so it takes no file there - nor does the turn
+    take from what another agent holds. Since F640 only a FINISHED agent takes that turn (here the
+    Coder, asked by the Tester); a waiting one is handed a note (the test below)."""
+    asks, gate = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(write("shared.txt", "lead")),
+                spawn("Coder", "s1"),
+                spawn("Tester", "s2"),
+                text("done"),
+            ],
+            "Coder": [
+                text("A done"),
+                step(write("other.txt", "x", "w2")),
+                text("It is mine."),
+            ],
+            "Tester": [
+                asks.step(step(call("message_agent", {"to": "Coder", "message": "whose?"}, "m"))),
+                gate.step(text("B done")),
+            ],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    run_id = start(client, cid)
+    asks.wait_partial()  # (the Tester asks once the Coder has finished)
+    until(client, cid, lambda s: agent(s, "Coder")["status"] == "completed")
+    asks.release()
+    gate.wait_partial()  # the answer has been given
+    snap = snapshot(client, cid)
+    ((status, said),) = calls(snap, "Coder", "write_file")
+    assert status == "failed" and "not available while answering" in said
+    assert not (project_dir / "other.txt").exists()
+    assert snap["claims"] == [{"path": "shared.txt", "agent_id": agent(snap, "Lead")["id"]}]
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed" and snap["claims"] == []
+
+
+def test_a_note_to_a_waiting_agent_takes_nothing_and_its_next_step_writes_as_its_own(
+    make_client, wait_run, project_dir
+):
+    """F640: a message to an agent that waits for its sub-agent is a note at its next step - no
+    turn beside its work: what it holds stays its own while the sender goes on, and the write the
+    message leads to is its own work's, at its next step, with its own tools."""
     gate = Gate()
     client, model = make_client(
         {
@@ -830,7 +875,6 @@ def test_a_turn_taken_to_answer_takes_nothing_and_leaves_what_the_agent_holds(
                 step(write("shared.txt", "lead")),
                 spawn("Coder"),
                 step(write("other.txt", "x", "w2")),
-                text("It is mine."),
                 text("done"),
             ],
             "Coder": [
@@ -843,15 +887,19 @@ def test_a_turn_taken_to_answer_takes_nothing_and_leaves_what_the_agent_holds(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     run_id = start(client, cid)
-    gate.wait_partial()  # the answer has been given
+    gate.wait_partial()  # the note is left; the Coder goes on
     snap = snapshot(client, cid)
-    _first, (status, said) = calls(snap, "Lead", "write_file")
-    assert status == "failed" and "not available while answering" in said
+    ((status, said),) = calls(snap, "Coder", "message_agent")
+    assert status == "succeeded" and said.startswith("noted: Lead is at work"), said
+    # (no turn of the Lead's beside its wait: only its first write so far)
+    assert len(calls(snap, "Lead", "write_file")) == 1
     assert not (project_dir / "other.txt").exists()
     assert snap["claims"] == [{"path": "shared.txt", "agent_id": agent(snap, "Lead")["id"]}]
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed" and snap["claims"] == []
+    assert [status for status, _said in calls(snap, "Lead", "write_file")] == ["succeeded"] * 2
+    assert (project_dir / "other.txt").read_text() == "x"
 
 
 def test_who_holds_what_is_told_as_it_changes(make_client, wait_run, project_dir):

@@ -19,7 +19,7 @@ from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_claim_scenarios import setup
 from tests.test_migration_0002 import _config
-from tests.test_parallel import until
+from tests.test_parallel import statuses, until
 from tests.test_spawn import call, spawn, step
 
 OLD = bytes.fromhex(  # a 1x1 picture: the one the project had
@@ -294,6 +294,38 @@ def test_a_page_asked_for_under_the_address_of_its_kept_text_gets_that_and_not_a
 
 
 def test_an_agent_answering_a_message_cannot_show_either(make_client, wait_run, project_dir):
+    # (since F640 only a FINISHED agent takes an answer turn: the Reviewer, asked by the Tester)
+    (project_dir / "chart.png").write_bytes(OLD)
+    asks = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [spawn("Reviewer"), spawn("Tester"), text("done")],
+            "Reviewer": [
+                text("reviewed"),
+                step(call("show", {"path": "chart.png"}, "v")),
+                text("It is the chart."),
+            ],
+            "Tester": [
+                asks.step(step(call("message_agent", {"to": "Reviewer", "message": "what?"}, "m"))),
+                text("ok"),
+            ],
+        }
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    asks.wait_partial()  # (the Tester asks once the Reviewer has finished)
+    until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed")
+    asks.release()
+    snap = wait_run(client, cid, run_id)
+    (shown,) = [t for t in snap["tool_calls"] if t["name"] == "show"]
+    assert shown["status"] == "failed" and "not available while answering" in shown["result"]
+    assert client.get(f"/api/conversations/{cid}/views").json() == []
+
+
+def test_a_note_to_a_waiting_agent_lets_it_show_at_its_next_step(
+    make_client, wait_run, project_dir
+):
+    """F640: the waiting Lead is handed the Reviewer's message as a note; what it does about it
+    is its own work's next step, with its own tools - show among them, its view the chat's."""
     (project_dir / "chart.png").write_bytes(OLD)
     client, _model = make_client(
         {
@@ -301,7 +333,6 @@ def test_an_agent_answering_a_message_cannot_show_either(make_client, wait_run, 
                 spawn("Reviewer"),
                 step(call("show", {"path": "chart.png"}, "v")),
                 text("It is the chart."),
-                text("done"),
             ],
             "Reviewer": [
                 step(call("message_agent", {"to": "Lead", "message": "what is it?"}, "m")),
@@ -311,9 +342,13 @@ def test_an_agent_answering_a_message_cannot_show_either(make_client, wait_run, 
     )
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
+    (left,) = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert left["result"].startswith("noted: Lead is at work"), left
     (shown,) = [t for t in snap["tool_calls"] if t["name"] == "show"]
-    assert shown["status"] == "failed" and "not available while answering" in shown["result"]
-    assert client.get(f"/api/conversations/{cid}/views").json() == []
+    assert shown["status"] == "succeeded", shown["result"]
+    assert [view["path"] for view in client.get(f"/api/conversations/{cid}/views").json()] == [
+        "chart.png"
+    ]
 
 
 def test_a_pdf_is_shown_and_served_for_the_browsers_viewer_by_both_ways(

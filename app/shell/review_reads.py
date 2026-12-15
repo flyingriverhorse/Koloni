@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from app.shell import commands
+from app.shell import commands, git_reads
 from app.shell.read_edges import SINKS
 
 # rg's options that only shape its match: flags (a cluster of them), a count given with them, and
@@ -75,7 +75,11 @@ def reviewer_reads(command: str, root: Path, cwd: str = ".") -> bool:
     if not stages or any(_odd(stage, len(stages) > 1) or _network(stage) for stage in stages):
         return False
     first, *rest = stages
-    if not (commands.reads_here(first, root, cwd == ".", cwd) or _search(first, root, cwd)):
+    if not (
+        commands.reads_here(first, root, cwd == ".", cwd)
+        or _search(first, root, cwd)
+        or _git_grep(first, root, cwd)
+    ):
         return False
     words = commands._words(first)
     text = words[0].casefold() in _TEXT and not {"ls-files", "ls-tree"} & set(words)
@@ -161,6 +165,48 @@ def _search(part: str, root: Path, cwd: str) -> bool:
         and commands._named_here(part, root, cwd)
         and _rg_files(told, root, root / cwd)
     )
+
+
+_EXCLUDE = re.compile(r"(?<= )(['\"]?):[!^]")
+
+
+def _git_grep(part: str, root: Path, cwd: str) -> bool:
+    """G48 (live: a Reviewer's `git grep -n x koloni/coder-a368e5 -- app tests` was refused, as a
+    search of the whole folder): a `git grep` by its bare name that reads only what git tracks, or
+    a tree-ish's files (`git_reads.looks`: no pager, no untracked or ignored file, no submodule, no
+    pattern file) - where git's own reads run (`commands.reads_here`'s rule: at the folder's root,
+    git tracking and holding no file named as a secret), its words plain, harmless, naming no path
+    out of the folder or on a secret. An exclude pathspec's short magic (`:!src`, `:^src`) is
+    judged as the path it names: it reads what git tracks but that. Blocking."""
+    from app.shell.git_looks import git_secret
+
+    part = _EXCLUDE.sub(r"\1", part)
+    words = commands._joined_words(part)
+    rest = [commands._dequoted(word) for word in words[1:]]
+    return (
+        words[:2] == ["git", "grep"]
+        and commands.is_plain(git_reads.inert(part))
+        and not commands._harm(part)
+        and git_reads.looks(rest)
+        and not any(_far(word) for word in words[1:])
+        and commands._named_here(part, root, cwd)
+        and cwd == "."
+        and not commands.looks_bare(root)
+        and git_secret(root) is None
+    )
+
+
+def search_why(command: str, root: Path, cwd: str = ".") -> str:
+    """`commands.search_reason` for a Reviewer's line: none for a `git grep` of what git tracks
+    (`_git_grep`, piped on into what only picks) - an untracked secret on disk is never read by it,
+    and git tracks or held none there; any other line's as it is. Blocking."""
+    stages = _stages(command) or [command]
+    # (its later stages as a pipe feeds them - `| sls ONE` filters the grep's lines, no folder)
+    if _git_grep(stages[0], root, cwd) and not commands.searches_folder(
+        " | ".join(["echo x", *stages[1:]])
+    ):
+        return ""
+    return commands.search_reason(command, root, cwd)
 
 
 def _far(word: str) -> bool:

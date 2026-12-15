@@ -648,13 +648,13 @@ def shown_name(name: str) -> str:
 
 # What people and agents read for the chat's top agent, and for a team's lead.
 ORCHESTRATOR = "Orchestrator"
-COORDINATOR = "coordinator"
+COORDINATOR = "lead"
 
 
 def title_of(role_name: str, team: str | None = None) -> str:
     """A role's name in sentences and on screen.
     The Lead role is the Orchestrator, a team's lead (`team`: its team's name) is the "<Team>
-    coordinator", any other role is its name as `shown_name` gives it. The role's name on record,
+    lead" (F640: "coordinator" until 0.1.14), any other its name as `shown_name` gives it. Its name,
     in the API and in `spawn_agent` stays "Lead" / "<Team> lead".
     shortcut: a role of the user's own named "Orchestrator" clashes with the Lead's title in
     text only; refuse that name in `check_name` if a user is seen to make one."""

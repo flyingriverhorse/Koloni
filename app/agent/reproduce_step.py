@@ -3,6 +3,7 @@ a measured fact, a failing run on record - and what the user and the step after 
 shortcut: keyed by the ready recipes' step ids, as `AgentRunner._step_says` is."""
 
 import asyncio
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -11,22 +12,52 @@ from app.agent.words import FIX_IN, NONE_KEPT, NOT_REPRODUCED, NOT_SHOWN_CARD, T
 from app.checked import ledger, proof
 from app.db.models import Command, FileChange
 from app.teams import handoff, recipe_run
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, Ctx
     from app.workspace.copies import Copy
 
 
-def tests_of(copy: "Copy") -> dict[str, str]:
-    """The copy's test files (`proof.is_test`, by name) that differ from the project - changed, new
-    or deleted (`Copy.changes`) - each with the sha256 of its bytes ("" where it is deleted).
-    shortcut: `Copy.changes` reads every file of the copy, as Ready for you does - here at a
-    reproduce step's failing test run and at its end, each in a thread (`ran`, `at_end`)."""
+def tests_of(place: "Copy | Path") -> dict[str, str]:
+    """The test files (`proof.is_test`, by name) of where an agent works (`_place`), each with the
+    sha256 of its bytes: of its copy, those that differ from the project - changed, new or deleted
+    (`Copy.changes`; "" where it is deleted); of the project itself, every one as it is now.
+    shortcut: `Copy.changes` reads every file of the copy, as Ready for you does, and the project's
+    are all listed (the files a copy of it would hold) - here at a reproduce step's failing test run
+    and at its end, each in a thread (`ran`, `at_end`). In the project a test another chat's agent
+    changes meanwhile counts as changed: the card asks; keep such a one apart if that is met. And
+    the project's every test file is kept with each red run (`state["reds"]`), not only those it
+    changed: keep only the red's own if a big suite's row is seen to grow. A project past a copy's
+    own limit (`copies.TooBig`), or a folder of it gone while it is walked (another chat's build),
+    keeps no record (`_kept`): the card asks, as `NONE_KEPT` says - never held to its red; read
+    only the red's own files if such a project is met."""
+    if isinstance(place, Path):
+        files, _links, _size = copies._scan(place, stop=True)
+        return {path: copies.digest(place / path) or "" for path in files if proof.is_test(path)}
     return {
-        path: "" if kind == "deleted" else copy.sides(path)[1] or ""
-        for path, kind, _state in copy.changes()
+        path: "" if kind == "deleted" else place.sides(path)[1] or ""
+        for path, kind, _state in place.changes()
         if proof.is_test(path)
     }
+
+
+async def _kept(place: "Copy | Path") -> dict[str, str] | None:
+    """`tests_of`, in a thread; None - no record - where it cannot be read whole: too big to walk
+    (`copies.TooBig`), or a folder gone while it was walked (`OSError`)."""
+    try:
+        return await asyncio.to_thread(tests_of, place)
+    except (OSError, copies.TooBig):
+        return None
+
+
+def _place(runner: "AgentRunner", ctx: "Ctx") -> "Copy | Path | None":
+    """Where this agent's files are: its line's working copy (`_works_in`), or the project itself
+    where git holds no branch for it (`_branch_refused`). None: a copy not made yet."""
+    owner = runner._works_in(ctx)
+    if owner is None:
+        return Path(ctx.root) if ctx.root else None
+    return runner._copies.get(owner)
 
 
 async def ran(runner: "AgentRunner", call_id: str) -> None:
@@ -43,13 +74,14 @@ async def ran(runner: "AgentRunner", call_id: str) -> None:
             select(Command.id, Command.agent_id).where(Command.tool_call_id == call_id)
         ).first() or (None, None)
         ctx = runner._ctxs.get(agent or "")
-        if ctx is None or (copy := runner._copies.get(runner._works_in(ctx) or "")) is None:
+        if ctx is None or not runner._in_step(session, ctx, "reproduce"):
             return
-        if not runner._in_step(session, ctx, "reproduce") or command not in {
+        if (place := _place(runner, ctx)) is None or command not in {
             one.id for one in ledger.failed_runs(session, ctx.agent_id)
         }:
             return
-    then = await asyncio.to_thread(tests_of, copy)
+    if (then := await _kept(place)) is None:
+        return
 
     def keep(_row, _team, _lead, state: dict) -> bool:
         if not any(e["step"] == "reproduce" for e in state["here"]):
@@ -69,11 +101,8 @@ async def at_end(runner: "AgentRunner", child: "Ctx") -> None:
             for row, _team, _lead in runner._rows(session, child.cid)
         ):
             return
-    copy = runner._copies.get(runner._works_in(child) or "")
-    if copy is not None:
-        runner.__dict__.setdefault("_tests_at_end", {})[child.agent_id] = await asyncio.to_thread(
-            tests_of, copy
-        )
+    if (place := _place(runner, child)) is not None and (now := await _kept(place)) is not None:
+        runner.__dict__.setdefault("_tests_at_end", {})[child.agent_id] = now
 
 
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:

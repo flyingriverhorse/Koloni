@@ -528,7 +528,7 @@ def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
 def test_title_of_names_the_lead_and_a_teams_lead_for_people_only():
     # K-isimler: the role's own name stays "Lead"; a team's lead reads by its team.
     assert title_of("Lead") == "Orchestrator"
-    assert title_of("Docs lead", "Docs") == "Docs coordinator"
+    assert title_of("Docs lead", "Docs") == "Docs lead"
     assert title_of("Docs lead") == "Docs lead"
     assert title_of("Coder 2") == "Coder 2"
-    assert title_of("Lead", "Web app") == "Web app coordinator"
+    assert title_of("Lead", "Web app") == "Web app lead"

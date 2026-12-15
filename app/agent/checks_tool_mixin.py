@@ -174,7 +174,11 @@ class ChecksToolMixin(StatusToolMixin):
         held.asked_call = call_id
         self._readying.add(ctx.run_id)
         try:
-            if (tests := (args or {}).get("tests")) is not None:
+            tests = (args or {}).get("tests")
+            held.named_now = isinstance(tests, list) and any(
+                isinstance(one, dict) and str(one.get("command") or "").strip() for one in tests
+            )
+            if tests is not None:
                 held.rows += self._tests_named(ctx, tests)
             return await self._checks_asked(ctx, held)
         finally:

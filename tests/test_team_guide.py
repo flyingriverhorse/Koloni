@@ -444,6 +444,11 @@ def before():
     sent["description"] = sent["description"].replace(
         "by the name spawn_agent returns.\n", f"by the name spawn_agent returns. {MESSAGE_FOR}\n"
     )
+    # One at work - waiting for its sub-agents too - is handed a message at its next step (F640):
+    # the tool says so, where it said every agent takes a turn and replies.
+    from tests.test_answer_turns import MESSAGE_NOW, MESSAGE_WAS
+
+    sent["description"] = sent["description"].replace(MESSAGE_WAS, MESSAGE_NOW)
     # How hard the sub-agent thinks came later (slice 59a): one more input, guide or not.
     later = spawn_schema([])["function"]["parameters"]["properties"]
     # (K-rol-model: with no guide, why came later too - the reason for a level picked.)

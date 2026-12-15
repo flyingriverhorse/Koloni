@@ -118,6 +118,29 @@ def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
 # A value set, as PowerShell writes one at a command's start - a cast, `${x}`, a member or an
 # index, `+=` too: what follows runs as a line does (`$x = rg KEY ..`, `[string]$h.k += rg x`).
 # (Only at a command's start: tried from every place, a run of `[a]` took half a second.)
+def seen_in(found: re.Match) -> str:
+    """`commands._QUOTED_VALUE`'s match as the scope reader reads it: what leads to the pattern,
+    then the pattern as `pattern_seen` gives it."""
+    return found[1] + pattern_seen(found)
+
+
+def pattern_seen(found: re.Match) -> str:
+    """A search's quoted pattern (`commands._QUOTED_VALUE`'s second group) as the scope reader
+    sees it. Surely a pattern - after `-Pattern`, or right after a searcher's or a filter's name -:
+    one placeholder word in its quotes, never a path nor a wildcard (F640, live: `git diff a b |
+    Select-String -Pattern '^[+-].*x'` read as a wildcard, "searches the whole folder"). Else
+    (`-e`, which another program takes for its code - `perl -e` -, or past options, one of which
+    may take it for its value - `rg -g '*.env'`): its words kept, only what chains (`|;&<>`) out.
+    Past options that take no value it is sure too: findstr's (`/r`), a lone grep's (`-E`, `-v`)."""
+    sure = (
+        r"(?i)\s*(?:(?:rg|grep|egrep|fgrep|sls|select-string)\s+|findstr(?:\s+/[ilnrvxbemop]+)*\s+"
+        r"|grep(?:\s+(?-i:-[iwxFEncvo]+))*\s+(?-i:-e\s+)?)?(?:-pattern\s+)?"
+    )
+    if re.fullmatch(sure, found[1]):
+        return found[2][0] + "p" + found[2][-1]
+    return re.sub(r"[|;&<>]", " ", found[2])
+
+
 VALUE_SET = re.compile(
     r"(?:(?<=[;&|(){}\n])|^)[ \t]*(?:\[[\w.]+\][ \t]*)*"
     r"\$\{?[\w:]+\}?(?:\.\w+|\[[^\]\n]*\])*[ \t]*[-+*/%]?=(?!=)",

@@ -472,25 +472,35 @@ def test_a_note_is_data_whatever_its_text_looks_like(make_client, wait_run, proj
 def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
     make_client, wait_run, project_dir
 ):
+    # (a finished Coder asked by the Tester: an answer turn - one at work, waiting for its
+    # sub-agents too, is handed a note at its next step since F640)
+    asks = Gate()
     client, model = make_client(
         {
             "Lead": [
                 step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
+                step(call("spawn_agent", {"role": "Tester", "task": "do B"}, "s2")),
+                text("done"),
+            ],
+            "Coder": [
+                text("A done"),
                 step(
                     call("post_note", {"text": "from an answer"}, "x1"),
                     call("read_notes", {}, "x2"),
                 ),
                 text("my answer"),
-                text("done"),
             ],
-            "Coder": [
-                post("the coder's note"),
-                step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q")),
-                text("A done"),
+            "Tester": [
+                post("the tester's note"),
+                asks.step(step(call("message_agent", {"to": "Coder", "message": "ok?"}, "q"))),
+                text("B done"),
             ],
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
+    asks.wait_partial()  # (the Tester asks once the Coder has finished)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed")
+    asks.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
     tried = [calls_named(snap, "post_note")[1], calls_named(snap, "read_notes")[0]]
@@ -500,16 +510,16 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
     answering = [
         (request, tools)
         for request, tools in zip(model.calls, model.tool_args, strict=True)
-        if "Right now you are answering" in request[0]["content"]
+        if "are answering one message" in request[0]["content"]
     ]
     assert len(answering) == 2
     for request, tools in answering:
         assert names(tools) == ["list_dir", "read_file", "search", "recall"]
         assert "shared notebook" not in json.dumps(request)  # nothing was handed to it
     # the note waited for the Lead's own work
-    assert shown(model.calls_of["Lead"][-1], "the coder's note") == 1
+    assert shown(model.calls_of["Lead"][-1], "the tester's note") == 1
     (note,) = written(snap)
-    assert note["content"] == "the coder's note" and note["read_by"] == [ids(snap)["Lead"]]
+    assert note["content"] == "the tester's note" and note["read_by"] == [ids(snap)["Lead"]]
 
 
 def test_a_speaker_in_a_discussion_neither_writes_nor_reads_the_notebook(

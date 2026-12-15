@@ -402,8 +402,10 @@ def git_prompt(branch: str, in_copy: bool, reports: bool) -> str:
 
 
 ANSWERING_PROMPT = (
-    "Right now you are answering a message from another agent. Reply to it from what you "
-    "know; you may read files, and you cannot change anything or call on anyone in this turn."
+    "You have finished your work and are answering one message from another agent: in this "
+    "answer you only read and reply - reply from what you know; you may read files, and you "
+    "cannot change anything or call on anyone in it. If the message asks you to change or "
+    "publish something, say that the agent you work for must send you on with it."
 )
 
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
