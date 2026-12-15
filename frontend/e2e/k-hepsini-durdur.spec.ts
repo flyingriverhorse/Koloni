@@ -47,7 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect((await (await page.request.get('/api/hold')).json()).held).toBe(false)
   })
 
-  test(`the same error twice says ×2 on one toast and the bell lists both, ${theme}`, async ({ page }) => {
+  test(`a chat out of sight failing twice: the bell counts both and lists both, ${theme}`, async ({ page }) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // No scripted model turn fails: the Board is answered here, with a chat out of sight whose two turns fail.
@@ -81,13 +81,16 @@ for (const theme of ['light', 'dark'] as const) {
       })
     })
     await openFreshConversation(page)
-    const toasts = page.locator('.toasts')
-    await expect(toasts.locator('.toast', { hasText: 'Failed · Nightly look ×2' })).toBeVisible({ timeout: 30_000 })
-    await expect(toasts.locator('.toast')).toHaveCount(1)
-    await shot(page, `toast-times-two-${theme}`)
-    await page.locator('.topbar').getByRole('button', { name: 'Notifications' }).click()
+    const bell = page.locator('.topbar').getByRole('button', { name: /^Notifications/ })
+    await expect(bell).toHaveAccessibleName('Notifications, 2 new', { timeout: 30_000 })
+    // (Nothing pops up: the bell is the only place.)
+    await expect(page.locator('.toast')).toHaveCount(0)
+    await shot(page, `bell-two-new-${theme}`)
+    await bell.click()
     const list = page.getByRole('dialog', { name: 'Recent notifications' })
+    await expect(list.getByRole('listitem').filter({ hasText: 'Failed · Nightly look' })).toHaveCount(2)
     await expect(list.getByRole('listitem')).toHaveCount(2)
-    await shot(page, `toast-recent-${theme}`)
+    await expect(bell).toHaveAccessibleName('Notifications')
+    await shot(page, `bell-recent-${theme}`)
   })
 }

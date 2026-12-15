@@ -233,7 +233,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   openFolder(path: string): Promise<Project>
   /** The folders in one folder (null: the home folder), for the folder browser. Throws ApiError. */
   browseFolders(path: string | null): Promise<FolderBrowse>
-  loadHealth(): Promise<void>
+  /** `fresh` false (another chat opened): a provider read already is not asked again - the poll reads it. */
+  loadHealth(fresh?: boolean): Promise<void>
   loadRoles(): Promise<void>
   loadProviders(): Promise<void>
   /** Provider edits; each throws ApiError with the server's reason. */
@@ -554,12 +555,15 @@ export function resetStoreForTests(): void {
   generation += 1
   opening = null
   readyRows.clear()
+  healthOf = undefined
   forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
 }
 
 // The latest loadHealth: an older one, answered late, does not put its readings over a newer one's.
 let healthRuns = 0
+// The provider the reading on show was asked for (null: the default; undefined: none yet).
+let healthOf: string | null | undefined
 
 /** k-tarif-model: the chat the page is open on - a draft asks its Orchestrator's model too (its model picker); null: none. */
 const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
@@ -573,6 +577,21 @@ export const useApp = create<AppStore>()((set, get) => {
     const conversations = await api.get<ListedConversation[]>('/conversations')
     if (asked === conversationsAsked) set({ conversations })
     return conversations
+  }
+
+  /** /health of the provider `asked`, on show while the open chat is still on it (`kept`); null where it failed. */
+  async function healthRead(asked: string | null, kept: () => boolean): Promise<Health | null> {
+    try {
+      const health = await readHealth(asked)
+      if (kept()) {
+        set({ health })
+        healthOf = asked
+      }
+      return health
+    } catch {
+      if (kept()) set({ health: null })
+      return null
+    }
   }
 
   /** A chat made since the list was read (a new one, the backlog's, another window's): the list read again, unwaited. */
@@ -779,6 +798,15 @@ export const useApp = create<AppStore>()((set, get) => {
             ]),
           ]),
       )
+      // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its cards
+      // are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40: that card
+      // names the earlier turn its agent goes on from (`continuesFrom`).
+      const pages = new Map(
+        (get().everywhere?.conversations ?? []).map(c => [
+          c.conversation_id,
+          c.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1,
+        ]),
+      )
       for (const id of readyRows.keys()) if (!rows.has(id)) readyRows.delete(id)
       // (Read every few seconds: a new object only when one went, so nothing is drawn again for nothing.)
       if (Object.keys(get().readyChats).some(id => !rows.has(id)))
@@ -790,7 +818,7 @@ export const useApp = create<AppStore>()((set, get) => {
             const mark = fresh.has(id) ? `read ${++readyReads}` : row
             readyRows.set(id, mark)
             try {
-              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${TURNS_PAGE}`))
+              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${pages.get(id) ?? 1}`))
               // (Not over a later read's answer.)
               set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
             } catch {
@@ -1193,7 +1221,7 @@ export const useApp = create<AppStore>()((set, get) => {
     everywhere: null,
 
     async loadBoard() {
-      // What waits anywhere is read with it, in a plain chat too (the rail's badge, the toasts, the list).
+      // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
       const all = ++everywhereAsked
       void api.get<Board>('/board').then(
         board => {
@@ -1491,21 +1519,17 @@ export const useApp = create<AppStore>()((set, get) => {
       set({ builtinTools: await api.put<BuiltinTool[]>(`/builtin-tools/${name}`, { on }) })
     },
 
-    async loadHealth() {
+    async loadHealth(fresh = true) {
       // The open conversation's provider is the one asked (null: the default); a reading of one left meanwhile is not kept.
       const asked = get().conv?.conversation.provider_id ?? null
       const mine = ++healthRuns
       const kept = () => (get().conv?.conversation.provider_id ?? null) === asked
-      let health: Health | null = null
-      try {
-        health = await readHealth(asked)
-        if (kept()) set({ health })
-      } catch {
-        if (kept()) set({ health: null })
-      }
+      // Another chat on the provider last read: that reading is its (the poll reads it again) - a model server that is
+      // not there takes a second to say so, on every chat opened.
+      const health = (!fresh && healthOf === asked ? get().health : null) ?? (await healthRead(asked, kept))
       // The top bar's: each provider the open chat would run on, read on the same beat.
       const of = get().conv?.conversation.id ?? null
-      const now = await inUseNow(get, health)
+      const now = await inUseNow(get, health, fresh)
       if (mine === healthRuns && kept() && (get().conv?.conversation.id ?? null) === of) set({ inUse: { of, ...now } })
     },
 
@@ -1559,7 +1583,7 @@ export const useApp = create<AppStore>()((set, get) => {
               filesAt: { key: null, n: get().filesAt.n },
             },
       )
-      // Its project's tab, wherever it was opened from: the list, the Board, a toast, Ctrl+K, a new chat.
+      // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
       const tab = tabOf(snapshot.conversation.project_id)
       const tabs = opened(kept(get().tabs, get().conversations, get().projects), tab)
       set({ tabs })

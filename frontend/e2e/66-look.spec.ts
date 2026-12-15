@@ -180,7 +180,7 @@ for (const size of [
   })
 
 // (1024 wide: a stage under ~1044px, where the Workspace window came over the buttons before K-66-kalan.)
-test("at 1024x720 the Workspace window and a toast leave the canvas's buttons free to press", async ({ page }) => {
+test("at 1024x720 the Workspace window leaves the canvas's buttons free to press", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 })
   await openFreshConversation(page)
   const buttons = page.locator('.react-flow__controls')
@@ -200,29 +200,7 @@ test("at 1024x720 the Workspace window and a toast leave the canvas's buttons fr
   await expect.poll(() => free(files)).toBe(true)
   // Beside the open chat's column it starts under the Teams button: its Close is not under that button (0.1.4).
   expect(apart((await files.boundingBox())!, (await page.locator('.chat-teams').boundingBox())!)).toBe(true)
-  // Another conversation begins to wait (its turn asks to run a command): its toast stands above the buttons.
-  const project = (await (await page.request.get('/api/projects')).json())[0].id
-  const other: string = (
-    await (await page.request.post('/api/conversations', { data: { project_id: project }, headers: OWN })).json()
-  ).id
-  const title = `toast ${Date.now()} run it slowly`
-  expect(
-    (await page.request.post(`/api/conversations/${other}/messages`, { data: { content: title }, headers: OWN })).ok(),
-  ).toBe(true)
-  try {
-    const toast = page.locator('.toast', { hasText: title })
-    await expect(toast).toBeVisible({ timeout: 15_000 })
-    await expect.poll(() => free(toast)).toBe(true)
-    if (process.env.KOLONI_SHOTS) await shot(page, '66-buttons-free-1024')
-  } finally {
-    await expect
-      .poll(async () => (await (await page.request.get(`/api/conversations/${other}`)).json()).commands.length, {
-        timeout: 15_000,
-      })
-      .toBeGreaterThan(0)
-    for (const command of (await (await page.request.get(`/api/conversations/${other}`)).json()).commands)
-      await page.request.post(`/api/commands/${command.id}/reject`, { headers: OWN })
-  }
+  if (process.env.KOLONI_SHOTS) await shot(page, '66-buttons-free-1024')
 })
 
 // (600px tall: there the window, 360px, came down over the buttons before slice 66's cap.)

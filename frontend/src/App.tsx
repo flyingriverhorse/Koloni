@@ -42,7 +42,7 @@ import { ProjectWindow, usePageAsk } from './shell/ProjectWindow'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
-import { Toasts } from './shell/Toasts'
+import { NotificationBell } from './shell/NotificationBell'
 import { TopBar } from './shell/TopBar'
 import { SourceControl } from './git/SourceControl'
 import { OPEN_CANVAS } from './git/scm'
@@ -179,7 +179,7 @@ export function App() {
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
   const budget = useApp(s => s.budget)
-  // The plans' windows near their limit, from the top bar's readings: the toasts say each once.
+  // The plans' windows near their limit, from the top bar's readings: the bell says each once.
   const [near, setNear] = useState<Near[]>([])
   const backlog = useApp(s => s.backlog)
   const backlogError = useApp(s => s.backlogError)
@@ -221,7 +221,7 @@ export function App() {
   const gear = useRef<HTMLButtonElement>(null)
   // Where the canvas puts its turn list, in the top bar.
   const [turnsIn, setTurnsIn] = useState<HTMLSpanElement | null>(null)
-  // Where the toasts' bell stands: in the top bar, over nothing.
+  // Where the notifications' bell stands: in the top bar, over nothing.
   const [bellIn, setBellIn] = useState<HTMLSpanElement | null>(null)
   // Another page chosen closes the project's settings.
   const show = (next: View) => {
@@ -255,10 +255,10 @@ export function App() {
   }
 
   // The first steps are of the open conversation's provider, the top bar of all it would run on: asked again when it is
-  // another conversation, or the same on another provider.
+  // another conversation, or the same on another provider (one read already is not asked again: the poll reads it).
   const providerOpen = conv?.conversation.provider_id
   const convOpen = conv?.conversation.id
-  useEffect(() => void useApp.getState().loadHealth(), [convOpen, providerOpen])
+  useEffect(() => void useApp.getState().loadHealth(false), [convOpen, providerOpen])
   useEffect(() => {
     const { loadProjects, loadHealth } = useApp.getState()
     void loadProjects()
@@ -322,14 +322,14 @@ export function App() {
     if (projectId && givenFacts && givenShown) void useApp.getState().loadMemory()
   }, [projectId, givenFacts, givenShown, agentWindowId, selectedNodeId])
 
-  // What waits for you in every conversation of every folder (the rail's badge, the toasts): read again.
+  // What waits for you in every conversation of every folder (the rail's badge, the bell): read again.
   useEffect(() => {
     // (Not while the tab is out of sight: the first read after it comes back says what changed.)
     const timer = setInterval(() => document.hidden || void useApp.getState().loadBoard(), BOARD_POLL_MS)
     return () => clearInterval(timer)
   }, [])
 
-  // This month's spend against the budget, all of KOLONİ's (the strip, the toast, Usage): read as often as what waits.
+  // This month's spend against the budget, all of KOLONİ's (the strip, the bell, Usage): read as often as what waits.
   useEffect(() => {
     const read = () =>
       void useApp
@@ -1116,9 +1116,9 @@ export function App() {
   /** The page shown: the one of its view, else the canvas. */
   const page = () => (pageOf[view] ?? canvasPage)()
 
-  /** The toasts, with their bell in the top bar. */
-  const toasts = () => (
-    <Toasts
+  /** The notifications, on their bell in the top bar. */
+  const bell = () => (
+    <NotificationBell
       board={everywhere}
       bellIn={bellIn}
       budget={budget}
@@ -1221,7 +1221,7 @@ export function App() {
           {project && <SourceControl projectId={project.id} />}
         </div>
       </div>
-      {toasts()}
+      {bell()}
       {readyPanelOver()}
       {projectWindow()}
       <AskAboutThis />
