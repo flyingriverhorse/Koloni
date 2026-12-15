@@ -117,6 +117,14 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
   installed or not signed in marks each row **!** "Cannot be used: not installed" (or "not signed in"). One
   too old to answer, or that answers something else, shows what it showed before: "Not known if usable: the
   provider does not list its models; it is checked when first used"; it is asked again five minutes on. Claude Code gets 30 seconds to answer, Codex 40.
+- **Context window** of a Codex model comes from Codex itself first: with its list KOLONİ reads Codex's own
+  catalogue (`codex debug models`, no model request; 15 more seconds at most), and the row says "from Codex itself;
+  Codex uses 95 % of it". Where Codex does not name the model, the window is models.dev's, said to be the
+  provider's API figure: a CLI may hold less (models.dev gives `gpt-6-luna` 1,050,000 tokens, Codex 272,000).
+  Copilot's, Claude Code's and agy's models show models.dev's figure the same way, or "–" (an alias like `fable`
+  shows which model's figures they are). "–" on a Codex row means neither lists the model; hold the pointer
+  over a cell to read where its window came from. This is shown only: what KOLONİ summarises against is
+  unchanged.
 
 **Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too) or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then
 what the provider lists with your key, then the bundled models.dev catalogue's models, with their
