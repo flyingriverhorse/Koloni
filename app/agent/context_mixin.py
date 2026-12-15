@@ -795,8 +795,10 @@ class ContextMixin:
         none: Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
         known - nothing is made up, and it is compacted as before (`_idle_after`).
         shortcut: none for agy, a CLI on a model server of the user's, or a model the
-        CLI names its own way ("claude default"); nor is what a CLI reports of its window
-        live (Codex's `modelContextWindow`) kept. Keep that on its record once measured.
+        CLI names its own way ("claude default"). What Codex says of its window in a turn
+        (`modelContextWindow`) is on its agent's record only for a kept turn (`_window_said`, read
+        first), and Codex's own catalogue's (`own_models.window`) only on the Models page: neither
+        is read here - feeding either in changes when summaries start, with its own test.
         shortcut: the catalogue's is the model's own, not measured against what each CLI gives
         it (Copilot's tiers: `Providers._build`): where the CLI's is smaller, the summary comes
         late or not at all. Measure each CLI's own and catalogue that.

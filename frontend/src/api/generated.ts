@@ -4200,7 +4200,8 @@ export interface paths {
          *     each fact with where it came from: the user's own (a tier in the team guide, a price),
          *     then the catalogue, then what the provider says where asking spends nothing (an
          *     OpenAI-compatible server's `/props`, Anthropic's Models API for a model the catalogue
-         *     does not know).
+         *     does not know). A CLI's window is its own catalogue's where it says one (Codex), over
+         *     models.dev's.
          *     What none of them says is null; `failed` where one that was asked did not answer.
          */
         get: operations["model_facts_api_providers__provider_id__model_facts_get"];

@@ -712,6 +712,16 @@ if told.get("starts"):  # every way it was started, one line each
 if sys.argv[1:] == ["--version"]:  # the plan's "version", if it names one
     print(f"codex-cli {told.get('version', '0.164.0-fake')}")
     sys.exit(0)
+if sys.argv[1:] == ["debug", "models"]:
+    # Its own catalogue (`tests/data/codex_debug_models.json`); FAKE_DEBUG_MODELS "garbage" prints
+    # something else, "hang" never ends, "old" is a Codex without the command (as any other line).
+    debug = os.environ.get("FAKE_DEBUG_MODELS", "")
+    if debug == "hang":
+        time.sleep(600)
+    if debug != "old":
+        catalogue = Path(__file__).parent / "data" / "codex_debug_models.json"
+        print("Error: no catalogue {" if debug == "garbage" else catalogue.read_text("utf-8"))
+        sys.exit(0)
 if sys.argv[-1] != "app-server":
     sys.exit(2)
 if os.environ.get("FAKE_APP_SERVER_STARTED"):

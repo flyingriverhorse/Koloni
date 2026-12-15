@@ -15,6 +15,8 @@ plan, the executable's file time and size)`: read again when that key changes (a
 itself too), or on the page's Check (`again`); dropped when the CLI is not signed in. One that could
 not be read is kept as none for `FAILED_HOLD`, so it is not asked again each time the page opens.
 Of an answer only each model's row is kept (`_rows`): never its account.
+Codex's list is read with each model's context window from its own catalogue (`codex_windows`),
+kept beside the rows and shown on the Models page alone (`window`).
 A vendor's description is data from a CLI: one printable line, cut at `MAX_NOTE`, and said in the
 team guide as that CLI's list's (`app.teams.team.describe`).
 shortcut: kept in memory: after a restart the team guide has the catalogue's notes until the Models
@@ -29,14 +31,14 @@ import os
 import shutil
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 from app.db.models import Provider
 from app.llm import cli_surface
 from app.llm.limits import MAX_BYTES, _AppServer
-from app.llm.model_cli import _dict
+from app.llm.model_cli import CodexCliClient, _dict
 from app.llm.model_client import EFFORTS, ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
 from app.stops import to_its_end
@@ -47,6 +49,7 @@ KINDS = ("codex_cli", "claude_cli")
 # Where a row's note and levels came from, as the page and the team guide say it.
 LABELS = {"codex_cli": "Codex's own list", "claude_cli": "Claude Code's own list"}
 SECONDS = 40.0  # a list, from before it is started to its answer (the script's limit a request)
+WINDOW_SECONDS = 15.0  # Codex's catalogue (`codex_windows`), after its list
 FAILED_HOLD = 300.0  # seconds one that could not be read is kept as none before it is asked again
 PAGES = 5  # pages of Codex's list followed (`nextCursor`)
 MOST = 60  # rows kept of one list
@@ -62,6 +65,8 @@ class Kept:
     rows: list[dict] | None  # None: it could not be read under this key
     read_on: str  # the day it was read, ISO
     stamp: float  # when, monotonic: a client built before it is built again (`Providers.client`)
+    # {model: (its context window, the % of it the CLI uses or None)}: Codex's own catalogue's
+    windows: dict[str, tuple[int, int | None]] = field(default_factory=dict)
 
 
 _kept: dict[str, Kept] = {}
@@ -162,7 +167,59 @@ async def _codex_list(stdin: asyncio.StreamWriter, stdout: asyncio.StreamReader)
     return models
 
 
-async def codex(executable: str | None, home: Path | None, **more) -> list:
+def _windows(printed: str) -> dict[str, tuple[int, int | None]]:
+    """Each model's context window in what `codex debug models` printed: {slug: (`context_window`,
+    `effective_context_window_percent` or None)}; {} for anything but its JSON."""
+    try:
+        told = _dict(json.loads(printed))
+    except ValueError:
+        return {}
+    windows: dict[str, tuple[int, int | None]] = {}
+    models = told.get("models")
+    for model in models if isinstance(models, list) else []:
+        model = _dict(model)
+        name, size, part = (
+            _name(model.get("slug")),
+            model.get("context_window"),
+            model.get("effective_context_window_percent"),
+        )
+        if name and type(size) is int and size > 0 and len(windows) < MOST * 2:
+            windows[name] = (size, part if type(part) is int and 0 < part <= 100 else None)
+    return windows
+
+
+async def codex_windows(
+    executable: str | None, home: Path | None, **more
+) -> dict[str, tuple[int, int | None]]:
+    """Each model's context window as Codex's own catalogue says it (`codex debug models`, no
+    model called; measured 15 Dec 2026, codex-cli 0.172.0: each model's `slug`, `context_window`,
+    `effective_context_window_percent`, no largest output), started as its sign-in status is
+    (`run_status`: its home, its environment). {} where it cannot be read - an older Codex without
+    the command, other output, past WINDOW_SECONDS: the page then has models.dev's.
+    shortcut: the live form, which may refresh the catalogue over the network (`--bundled` would
+    not, and would lag behind the account's models); not measured offline - take `--bundled`
+    if it is seen to hang there."""
+    try:
+        client = CodexCliClient(executable, home=home, **more)
+        code, printed, _ = await client.run_status(["debug", "models"], WINDOW_SECONDS)
+    except Exception:  # (not found, too old, too slow: models.dev's stands)
+        log.info("Codex did not say its models' windows", exc_info=True)
+        return {}
+    return _windows(printed) if code == 0 else {}
+
+
+async def codex(
+    executable: str | None, home: Path | None, **more
+) -> tuple[list, dict[str, tuple[int, int | None]]]:
+    """What `codex app-server` lists (`_codex_models`), and the windows of its own catalogue
+    (`codex_windows`), read once the list is.
+    shortcut: a list that cannot be read takes its windows with it (both are kept or neither);
+    read them apart if a Codex is seen to give one and not the other."""
+    listed = await _codex_models(executable, home, **more)
+    return listed, await codex_windows(executable, home, **more)
+
+
+async def _codex_models(executable: str | None, home: Path | None, **more) -> list:
     """What `codex app-server` lists (`model/list`): started and ended as its plan is read
     (`limits.app_server`, whose start this follows). TimeoutError past SECONDS; ModelUnavailable
     where it cannot be started or says no."""
@@ -241,12 +298,15 @@ async def read(
         kept = _kept.get(provider.id)
         failed_long_ago = kept and not kept.rows and time.monotonic() - kept.stamp > FAILED_HOLD
         if kept is None or kept.key != key or again or failed_long_ago:
+            windows: dict = {}
             try:
-                rows = _rows(provider.kind, await READERS[provider.kind](provider.executable, home))
+                listed = await READERS[provider.kind](provider.executable, home)
+                listed, windows = listed if isinstance(listed, tuple) else (listed, {})
+                rows = _rows(provider.kind, listed)
             except Exception:  # (not found, too old, says something else: today's sentence)
                 log.info("%s did not list its models", LABELS[provider.kind], exc_info=True)
                 rows = []
-            kept = Kept(key, rows or None, date.today().isoformat(), time.monotonic())
+            kept = Kept(key, rows or None, date.today().isoformat(), time.monotonic(), windows)
             _kept[provider.id] = kept
     return kept if kept.rows else None
 
@@ -306,6 +366,18 @@ def levels(provider: Provider, name: str | None) -> list[str] | None:
     """The levels a kept list says a model takes; None where it says none (the catalogue's)."""
     row = row_of(provider, name)
     return None if row is None else row["efforts"]
+
+
+def window(provider: Provider, name: str | None) -> tuple[int, str] | None:
+    """A model's context window as its CLI's own catalogue says it, and that said in words; None
+    where it says none. For the Models page alone (`app.api.providers.model_facts`): a run's
+    summaries keep the catalogue's (`context_mixin._catalogued_window`)."""
+    kept = cached(provider)
+    said = kept.windows.get(name) if kept and name else None
+    if said is None:
+        return None
+    size, part = said
+    return size, "from Codex itself" + (f"; Codex uses {part} % of it" if part else "")
 
 
 def stamp(provider: Provider) -> float | None:
