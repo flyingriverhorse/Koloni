@@ -240,3 +240,48 @@ def test_the_check_command_and_the_measure_command_are_the_users_alone(make_clie
         ).json()["measure_command"]
         is None
     )
+
+
+# --- K3a piece 3: of the tests parked in `test_take_in_scenarios_old_order`, what holds as the app
+# runs now
+
+
+def test_old_settings_with_git_commit_on_load_and_say_nothing_of_it(make_client):
+    """(The settings half of the parked `test_old_settings_with_git_commit_load`; no commit offered
+    after a branch's merge with such a row: `test_kept_nobody_watched`.)"""
+    from app.db.settings_models import app_settings
+
+    client, _model = make_client({"Lead": [text("x")]})
+    with client.app.state.session_factory() as session:
+        app_settings(session).git_commit = True  # (as an old database keeps it: read by nothing)
+        session.commit()
+    got = client.get("/api/settings")
+    assert got.status_code == 200 and "git_commit" not in got.json(), got.text
+
+
+@needs_git
+def test_a_new_file_git_ignores_never_reaches_the_project_from_a_branch(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """B-189 (live: a generated data/clean.csv in .gitignore was taken in, and two teams' clashed),
+    on a branch: what git ignores is in no commit of it, and its merge leaves it out."""
+    from tests.test_claim_scenarios import git_project
+    from tests.test_copy_scenarios import one
+    from tests.test_take_in_tool import take
+
+    git_project(project_dir, monkeypatch, ignore="*.log\n")
+    waited = call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s")
+    client, _model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [step(write("run.log", "made")), step(write("a.py", "x = 1\n")), text("done")],
+        lead=[step(waited), take("Coder"), text("in")],
+    )
+    snap = wait_run(client, cid, run_id, timeout=3 * LONG)  # (a worktree and a merge: git's time)
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
+    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
+    assert (project_dir / "a.py").exists() and not (project_dir / "run.log").exists()
+    assert "run.log" not in git(project_dir, "ls-tree", "-r", "--name-only", "HEAD").split()
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied" and "run.log" not in [f["path"] for f in merge["files"]]
