@@ -1,0 +1,374 @@
+"""K3b-1 (`k-kopya-yok`): in a turn that takes work in, no agent's work is kept in a plain copy and
+nothing goes into the project unasked. Every finished line waits on a branch card - or works in the
+project where git holds no branch - and only take_in or the user's click takes it in. A candidate's
+copy no pick took in (a loser, one that stopped, a winner where its lead works in the project) is
+left on disk with no card, and a restart keeps it. Each test was red on `8ceabd0d` (the plan's
+routes (a)-(g), `tasarim/plans/2026-12-16-k3b-plan.md` §1)."""
+
+import os
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from app.agent import take_in_gates
+from app.agent.candidates_pick import LEFT
+from app.agent.take_in_texts import WAITS_FACTS
+from app.db.models import Agent, Merge
+from app.llm.model_client import ModelUnavailable
+from app.teams.team import only_in_project
+from app.workspace import copies
+from tests.conftest import Gate, scaled
+from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
+from tests.test_recipe_evolve_scenarios import LEAD_OF_WEB, scripts
+from tests.test_recipe_evolve_scenarios import started as evolve_started
+from tests.test_spawn import call, led_by, step
+from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, needs_git, ready
+from tests.test_take_in_tool import result_of, take
+from tests.turn_helpers import until
+
+LONG = 90.0  # (a branch's worktree takes 10-45 s on a loaded machine: measured 15 Dec)
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    """Production's order: every answer but a plan's takes work in (`tests/conftest.py`'s switch)."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+ARCHITECT = {"role": "Architect", "task": "design it, a Coder writes it", "background": False}
+
+
+def turn(make_client, project_dir, script, **conversation):
+    """A turn of the user's at Full auto (spawn approval never) on `script` (steps by agent name);
+    the client, the conversation's id and the run's."""
+    client, _model = make_client(script)
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    said = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
+    assert client.patch(f"/api/conversations/{cid}", json=said).status_code == 200
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    return client, cid, run["id"]
+
+
+def agent_named(client, name) -> Agent:
+    with client.app.state.session_factory() as session:
+        (one,) = session.scalars(select(Agent).where(Agent.name == name)).all()
+        return one
+
+
+def cards(client) -> list[Merge]:
+    with client.app.state.session_factory() as session:
+        return list(session.scalars(select(Merge)).all())
+
+
+def branches(project_dir) -> str:
+    return git(project_dir, "branch", "--list", "koloni/*")
+
+
+def worktrees(project_dir) -> int:
+    return len(git(project_dir, "worktree", "list").splitlines())
+
+
+def reached(held: Gate, seconds: float = LONG) -> None:
+    """A held step that comes after a worktree is made (git's work first: `test_take_in_tool`)."""
+    until(held._partial_seen.is_set, "the held model step", scaled(seconds))
+
+
+def said_anywhere(snap) -> str:
+    return "\n".join(t["result"] or "" for t in snap["tool_calls"])
+
+
+# --- route (d): an agent that only reads opens a writer --------------------------------------------
+
+
+@needs_git
+def test_a_coder_an_architect_opens_works_on_the_architects_branch(
+    make_client, wait_run, project_dir
+):
+    """[Q1] The Architect writes nothing: it gets no worktree at its spawn. Its Coder's first write
+    makes the Architect's own branch, lazily; the Coder writes there, the work waits on the
+    Architect's card, and take_in("Architect") merges it. Red on `8ceabd0d`: a PLAIN copy of the
+    Architect's, its spawn result "in its copy", take_in's TAKEN file by file."""
+    ready(project_dir)
+    first = Gate()
+    script = {
+        "Lead": [step(call("spawn_agent", ARCHITECT, "a")), take("Architect"), text("led")],
+        "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
+        "Coder": [first.step(step(write("x.txt", "x\n", "w1"))), text("coded")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    reached(first, 30)  # (no worktree before the Coder's first write)
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1
+    assert (agent_named(client, "Architect").copy or {}).get("on_branch") is None
+    first.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    architect = agent_named(client, "Architect")
+    branch = (architect.copy or {}).get("on_branch") or ""
+    assert branch.startswith("koloni/architect-"), architect.copy
+    spawned = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "a")
+    assert WAITS_FACTS.split("{name}")[0] + "Architect #" in spawned["result"], spawned["result"]
+    assert f"on {branch}" in spawned["result"], spawned["result"]
+    model = client.app.state.runner.providers.override
+    assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
+    assert (project_dir / "x.txt").read_text() == "x\n"
+
+
+@needs_git
+def test_a_read_only_architect_with_no_writer_gets_no_worktree(make_client, wait_run, project_dir):
+    """A lazy branch costs nothing to an agent that only reads (green on `8ceabd0d` too: a guard)."""
+    ready(project_dir)
+    script = {
+        "Lead": [step(call("spawn_agent", ARCHITECT, "a")), text("led")],
+        "Architect": [step(call("read_file", {"path": "lines.txt"}, "r")), text("it is fine")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (agent_named(client, "Architect").copy or {}).get("state") is None
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1 and cards(client) == []
+
+
+# --- route (e): a writer opened by an agent that works only in the project ------------------------
+
+
+EXPLORER = ["read_file", "run_command", "spawn_agent"]
+
+
+@needs_git
+def test_a_coder_an_only_in_project_cli_opens_waits_on_a_card(
+    agy_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """Route (e): agy reading (`only_in_project` on a role with run_command) opens a Coder at Full
+    auto. The Coder's finished work waits on its own branch's card; nothing is in the project till
+    the Orchestrator's take_in. Red on `8ceabd0d`: x.txt was IN the project at the Coder's end - its
+    plain copy went in by `_merge` with no take_in and no click."""
+    ready(project_dir)
+    held = Gate()
+    client, provider, _default = agy_app(
+        [
+            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "write x.txt"}},
+            {"say": "It is written."},
+        ],
+        default_steps={
+            "Lead": [
+                step(call("spawn_agent", {"role": "Explorer", "task": "x", "background": False})),
+                held.step(take("Coder")),
+                text("done"),
+            ],
+            "Coder": [step(write("x.txt", "x\n", "w1")), text("coded")],
+        },
+    )
+    client.headers["Origin"] = ORIGIN
+    role = {"name": "Explorer", "tools": EXPLORER, "provider_id": provider["id"]}
+    assert client.post("/api/roles", json=role).status_code == 201
+    assert only_in_project(agy_app.cli, EXPLORER)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    said = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=said).status_code == 200
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
+    reached(held)  # (the Explorer is over: its Coder's end came first)
+    assert not (project_dir / "x.txt").exists()
+    (card,) = cards(client)
+    coder = agent_named(client, "Coder")
+    assert card.agent_id == coder.id and (card.taken or {}).get("waits"), card.taken
+    assert (card.branch or {}).get("name", "").startswith("koloni/coder-"), card.branch
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (project_dir / "x.txt").read_text() == "x\n"  # (take_in's merge)
+
+
+# --- route (b): a named branch git refuses ----------------------------------------------------------
+
+
+@needs_git
+def test_a_named_branch_git_refuses_gets_a_new_branch_of_its_own(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Route (b). shortcut: the brief's setup (`koloni/two` checked out elsewhere) never refuses -
+    `git.add_worktree` takes `koloni/two-2` (git/copies.py) - so git's refusal of the named branch is
+    made here. Red on `8ceabd0d`: a PLAIN copy, the work on a plain card."""
+    from app.agent import living_mixin
+    from app.git import Refused
+
+    real = copies.make_branch
+
+    def refuses_two(project, runtime, name, short, *more, **kw):
+        if short == "two":
+            raise Refused("git worktree add failed: fatal: 'koloni/two' is already used")
+        return real(project, runtime, name, short, *more, **kw)
+
+    monkeypatch.setattr(copies, "make_branch", refuses_two)
+    ready(project_dir)
+    spawn = {"role": "Coder", "task": "two", "on_branch": "two", "background": False}
+    script = {
+        "Lead": [step(call("spawn_agent", spawn, "s")), text("done")],
+        "Coder": [step(edit("two", "TWO-agent")), text("Done.")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    coder = agent_named(client, "Coder")
+    assert (coder.copy or {}).get("on_branch", "").startswith("koloni/coder-"), coder.copy
+    (card,) = cards(client)
+    assert card.branch["name"] == coder.copy["on_branch"] and card.taken.get("waits")
+    spawned = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "s")
+    told = living_mixin.NEW_BRANCH.format(new=coder.copy["on_branch"])
+    assert told in spawned["result"] and "koloni/two" in spawned["result"], spawned["result"]
+    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
+
+
+# --- nothing to merge: the branch goes with no card, never by `_merge_branch` ----------------------
+
+
+@needs_git
+def test_a_branch_with_nothing_to_merge_goes_with_no_card_and_no_merge_branch(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Red on `8ceabd0d`: `_branch_ready` said None and `_into_project` went on to 0.1.13's
+    `_merge_branch` to drop it."""
+    from app.agent import AgentRunner
+
+    async def never(self, *args, **kw):
+        raise AssertionError("_merge_branch is 0.1.13's: no take-in turn reaches it")
+
+    monkeypatch.setattr(AgentRunner, "_merge_branch", never)
+    ready(project_dir)
+    script = {
+        "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "s")), text("done")],
+        # (a change, then the same change taken back: its branch is made, and holds nothing)
+        "Coder": [
+            step(edit("two", "TWO-agent", "e1")),
+            step(edit("TWO-agent", "two", "e2")),
+            text("nothing to change after all"),
+        ],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    until(lambda: agent_named(client, "Coder").status == "completed", "the Coder's end", LONG)
+    made = (agent_named(client, "Coder").copy or {}).get("on_branch") or ""
+    assert made.startswith("koloni/coder-"), agent_named(client, "Coder").copy  # (it had one)
+    until(lambda: branches(project_dir) == "", "its branch gone", scaled(30))
+    assert cards(client) == [] and worktrees(project_dir) == 1
+    assert (project_dir / "lines.txt").read_text() == LINES
+
+
+# --- C19: a refused commit keeps a waiting branch card --------------------------------------------
+
+
+@needs_git
+def test_a_refused_commits_card_merges_what_is_committed_and_keeps_the_worktree(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """C19: KOLONİ's commit is refused after a part of the work is committed - the card is a
+    WAITING BRANCH card (red on `8ceabd0d`: a plain kept card, taken file by file). Its Merge takes
+    what is committed; the file not committed stays in the worktree, which is not removed."""
+    from app import git as kgit
+    from app.agent import AgentRunner
+
+    real = AgentRunner._commit_line
+
+    async def refused_after(self, owner, copy, first):
+        await real(self, owner, copy, first)
+        (copy.root / "later.txt").write_text("not committed\n")
+        raise kgit.Refused("a hook said no")
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused_after)
+    ready(project_dir)
+    script = {
+        "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "s")), text("done")],
+        "Coder": [step(edit("two", "TWO-agent")), text("Done.")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    wait_run(client, cid, run_id, timeout=LONG)
+    until(lambda: cards(client), "the Coder's card", scaled(LONG))
+    (card,) = cards(client)
+    assert (card.taken or {}).get("waits"), (card.taken, card.branch)
+    assert card.branch["name"].startswith("koloni/coder-"), card.branch
+    assert "a hook said no" in (card.branch.get("note") or ""), card.branch
+    assert [one["path"] for one in card.files] == ["lines.txt"], card.files
+    tree = Path(card.kept_in)
+    merged = client.post(f"/api/merges/{card.id}/approve")
+    assert merged.status_code == 200 and merged.json()["status"] == "applied", merged.text
+    assert "TWO-agent" in (project_dir / "lines.txt").read_text()
+    assert (tree / "later.txt").read_text() == "not committed\n"  # (kept: git did not commit it)
+    assert not (project_dir / "later.txt").exists()
+
+
+# --- candidates: left on disk, with no card -------------------------------------------------------
+
+
+@needs_git
+def test_a_stopped_candidate_is_left_on_disk_with_no_card(make_client, wait_run, project_dir):
+    """[Q3] Route (g). Red on `8ceabd0d`: a PLAIN kept card whose Take in wrote the candidate's copy
+    (seeded with its lead's work) into the project."""
+    ready(project_dir)
+    led = led_by(make_client, LEAD_OF_WEB)
+    script = {
+        **scripts("x", "ab\n"),
+        "Coder": [step(write("a.py", "x")), ModelUnavailable("broke")],
+    }
+    client, _model = led(script)
+    cid, run_id = evolve_started(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    stopped = agent_named(client, "Coder")
+    assert stopped.status != "completed", stopped.status
+    assert [one for one in cards(client) if one.agent_id == stopped.id] == []
+    tree = Path(stopped.copy["tree"])
+    assert (tree / "a.py").read_text() == "x"
+    assert LEFT.format(name="Coder", path=tree).strip() in said_anywhere(snap), said_anywhere(snap)
+    assert not (project_dir / "a.py").exists()
+
+
+def test_a_candidates_winner_is_left_on_disk_where_the_lead_works_in_the_project(
+    make_client, wait_run, project_dir
+):
+    """[Q2] Route (a), a folder with no git: the winner is not taken in by KOLONİ; it is left on
+    disk as a loser is, and the Orchestrator is told where and why. Red on `8ceabd0d`: the
+    winner's files were written into the project unasked (`_into_project` → `_merge`)."""
+    led = led_by(make_client, LEAD_OF_WEB)
+    client, _model = led(scripts("x\n", "a longer one\n"))
+    cid, run_id = evolve_started(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert not (project_dir / "a.py").exists()
+    from app.agent.candidates_pick import NO_GIT_TAKES_NONE  # (K3b-1's words)
+
+    winner = agent_named(client, "Coder 2")
+    tree = Path(winner.copy["tree"])
+    assert (tree / "a.py").read_text() == "a longer one\n"
+    said = said_anywhere(snap)
+    assert LEFT.format(name="Coder 2", path=tree).strip() in said, said
+    assert NO_GIT_TAKES_NONE in said, said
+    assert cards(client) == []
+
+
+def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
+    make_client, wait_run, project_dir
+):
+    """Step 9: a restart's sweep (`copies.clear`) keeps a left candidate's folder - it holds work
+    that never reached the project - and makes no card of it. Red on `8ceabd0d`: the restart made
+    a kept card of the loser's folder (`recover_copies`)."""
+    led = led_by(make_client, LEAD_OF_WEB)
+    client, _model = led(scripts("x\n", "a longer one\n"))
+    cid, run_id = evolve_started(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id, timeout=LONG)
+    loser = agent_named(client, "Coder")
+    tree = Path(loser.copy["tree"])
+    assert (tree / "a.py").read_text() == "x\n"
+    client.__exit__(None, None, None)
+    again, _model = make_client({})
+    again.headers["Origin"] = ORIGIN
+    assert (tree / "a.py").read_text() == "x\n" and os.path.isdir(tree)
+    assert [one for one in cards(again) if one.agent_id == loser.id] == []
+    assert again.get(f"/api/conversations/{cid}").json()["merges"] == []
