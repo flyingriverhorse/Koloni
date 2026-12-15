@@ -42,15 +42,18 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
-def kept(settings, project_dir, tree, base=None):
+def kept(settings, project_dir, tree, base=None, recorded=None):
     """An older KOLONİ's kept copy, in the runtime's copies folder: `tree` what its folder holds
-    beside the project's hello.py, `base` what it was made from (hello.py alone). Its folder."""
+    beside the project's hello.py, `base` what it was made from (hello.py alone), `recorded` what
+    its agent is on record as having changed with its own tools (all of `tree`; a command's file
+    is on no record). Its folder."""
     return old_card(
         settings,
         project_dir,
         "runtime",
         {"hello.py": HI, **tree},
         base={"hello.py": HI, **(base or {})},
+        recorded=tuple(tree) if recorded is None else recorded,
     )
 
 
@@ -293,7 +296,8 @@ def test_after_a_restart_a_kept_copy_whose_tree_became_a_link_is_only_to_discard
 def test_a_base_that_cannot_be_read_never_keeps_the_app_from_starting(
     settings, project_dir, monkeypatch, hostile
 ):
-    folder = kept(settings, project_dir, {"made.txt": "by a command"})  # (a command's: no record)
+    # (a command's: on no record)
+    folder = kept(settings, project_dir, {"made.txt": "by a command"}, recorded=())
     (folder / copies.BASE_FILE).write_text(hostile, encoding="utf-8", errors="surrogatepass")
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
@@ -346,7 +350,7 @@ def test_a_kept_file_with_no_diff_to_show_is_a_conflict_wherever_the_project_has
     """Its label is all the card says of it: that is not left to what the copy's folder
     says the file was."""
     (project_dir / "data.bin").write_bytes(b"\xfe1")
-    folder = kept(settings, project_dir, {"made.txt": "by a command"})
+    folder = kept(settings, project_dir, {"made.txt": "by a command"}, recorded=())
     (folder / "tree" / "data.bin").write_bytes(b"\xfe2")  # (a command's, as 0.1.13 kept it)
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
@@ -378,6 +382,7 @@ def test_a_kept_copy_without_its_base_is_shown_against_the_project_and_apply_del
         project_dir,
         {"AGENTS.md": "A", "same.txt": "same"},
         {"same.txt": "same", "gone.txt": "the project's"},
+        recorded=("AGENTS.md",),
     )
     lose_the_base(folder, how)
     (folder / "tree" / "dist").mkdir()  # what a copy leaves out is not its to give
@@ -388,7 +393,7 @@ def test_a_kept_copy_without_its_base_is_shown_against_the_project_and_apply_del
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
         assert card["status"] == "kept" and card["kept_in"] == str(folder / "tree")
-        # what the project does not have is offered, never as ready; what else differs may be
+        # what the agent is on record with is offered, never as ready; what else differs may be
         # the user's own work since, and is not (tests/test_copy_second_review.py)
         assert files(card) == {"AGENTS.md": "conflict", "hello.py": "left_out"}
         assert all(one["two_way"] for one in card["files"])
