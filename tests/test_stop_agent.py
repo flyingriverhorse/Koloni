@@ -29,7 +29,7 @@ from tests.test_copy_runner import began
 from tests.test_parallel import statuses, until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LONG, needs_git, ready
-from tests.test_wake_scenarios import settled
+from tests.test_wake_scenarios import settled, woken_one
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -84,6 +84,9 @@ def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
     assert agent(snap, "Coder")["error"] == "stopped by the user"
     b.release()
     a.release()
+    # (the stopped Coder wakes nothing: the one woken answer is the Tester's report's - waited for
+    # whole, as `settled` alone can fall between the Tester's end and that answer's start)
+    woken_one(client, cid, LONG)
     snap = settled(client, cid, LONG)
     # Its opener's answer was over: KOLONİ's word is a note its next answer reads - the one the
     # Tester's report wakes (`stop_agent`'s `_adopt_notes`).
