@@ -192,9 +192,20 @@ def test_a_picture_shown_from_a_copy_that_was_stopped_is_the_projects_again(
     assert client.get(line["url"]).content == NEW
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     gate.release()
-    until(client, cid, lambda s: s["runs"][0]["status"] not in ("running", "waiting_approval"))
+    # (its Stop commits its half work on its branch: git's own time)
+    snap = until(
+        client,
+        cid,
+        lambda s: s["runs"][0]["status"] not in ("running", "waiting_approval"),
+        timeout=LONG,
+    )
+    # (its half work waits on its branch's kept card, not in the project; what is shown is the
+    # project's file again, the Coder's turn over)
+    (card,) = snap["merges"]
+    assert card["status"] == "kept" and card["branch"], card
+    assert [(f["path"], f["state"]) for f in card["files"]] == [("chart.png", "ready")]
     assert (project_dir / "chart.png").read_bytes() == OLD
-    assert client.get(line["url"]).content == OLD  # the copy is gone, unmerged
+    assert client.get(line["url"]).content == OLD
 
 
 # --- the list, read every 2 s ----------------------------------------------------------------
