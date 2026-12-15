@@ -142,3 +142,6 @@ def test_a_sub_agents_fine_does_not_run_where_its_copy_resolves_elsewhere(
     assert "another folder than Full auto's judge saw" in one["output"]
     asked = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert executor.started == [] and len(asked) == 1
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
