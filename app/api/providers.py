@@ -1189,6 +1189,18 @@ async def _anthropic_says(look_up, name, told: dict, said: dict, failed: bool) -
     return failed
 
 
+def _cli_says(provider: Provider, name: str | None, told: dict, said: dict) -> None:
+    """What a CLI's own list says of a model: its levels, over the catalogue's (never over the
+    user's); and its window (Codex's own catalogue) as `own_window`, beside models.dev's, which is
+    the vendor API's - a CLI may use less (Codex's catalogue says 272,000 where models.dev says
+    1,050,000 for gpt-6-luna). The Models page shows it first; a role's window card and a run keep
+    `context_window`, which nothing compacts against this one for."""
+    if said.get("efforts") != "you" and (levels := own_models.levels(provider, name)) is not None:
+        told["efforts"], said["efforts"] = levels, own_models.LABELS[provider.kind]
+    if (own := own_models.window(provider, name)) is not None:
+        told["own_window"], said["own_window"] = own
+
+
 @router.get(
     "/{provider_id}/model-facts",
     response_model=ModelFactsOut,
@@ -1204,7 +1216,7 @@ async def model_facts(
     each fact with where it came from: the user's own (a tier in the team guide, a price),
     then the catalogue, then what the provider says where asking spends nothing (an
     OpenAI-compatible server's `/props`, Anthropic's Models API for a model the catalogue
-    does not know).
+    does not know). A CLI's own catalogue's window, where it says one (Codex), is `own_window`.
     What none of them says is null; `failed` where one that was asked did not answer."""
     provider = _provider(session, provider_id)
     name = _model(model) or ""
@@ -1257,11 +1269,7 @@ async def model_facts(
                 value is not None and told[fact] is None
             ):
                 told[fact], said[fact] = list(value) if fact == "efforts" else value, "server"  # pyrefly: ignore[bad-argument-type]  # (efforts: not None here)
-    # A CLI's own list's levels for it, before the catalogue's; never over the user's.
-    if said.get("efforts") != "you" and (
-        (levels := own_models.levels(provider, name or provider.default_model)) is not None
-    ):
-        told["efforts"], said["efforts"] = levels, own_models.LABELS[provider.kind]
+    _cli_says(provider, name or provider.default_model, told, said)
     look_up = getattr(client, "_look_up", None)
     if provider.kind == "anthropic" and look_up is None:
         # No model its runs could use (`allowed`): a name being picked is looked up all the same.

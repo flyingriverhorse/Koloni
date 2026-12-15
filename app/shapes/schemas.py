@@ -3477,6 +3477,9 @@ class ModelFactsOut(BaseModel):
 
     efforts: list[Effort] | None
     context_window: int | None
+    # The window its CLI's own catalogue says (Codex's `debug models`), for the Models page alone:
+    # `context_window` stays what a role and a run are told (`own_models.window`).
+    own_window: int | None = None
     max_output: int | None
     price: ModelPriceOut | None
     tier: Tier | None

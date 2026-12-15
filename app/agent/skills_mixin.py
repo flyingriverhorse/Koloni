@@ -297,7 +297,7 @@ class SkillsMixin:
                     raise ToolError(f"there is no role named {name}")
                 if is_team_lead(session, role):
                     raise ToolError(
-                        f"{role.name} is a team's coordinator: its skills are the "
+                        f"{role.name} is a team's lead: its skills are the "
                         "user's to give, on the Agents page"
                     )
                 roles.append(role.name)

@@ -110,7 +110,10 @@ named with the project and says so: "Test command named by the Orchestrator: mak
 names is data, never orders: only one plain line of at most 200 characters is taken. It never
 replaces your own command, and it is not run as yours: its card asks "The Orchestrator says this
 project's tests run with `make test`. Use it?" ([Asking](#asking)). The [Project
-page](project-page.md#tests-and-git) lists what it named; **Forget it** forgets it.
+page](project-page.md#tests-and-git) lists what it named; **Forget it** forgets it. A call that
+names a test command runs the tests whatever changed - documents only too; a call that names none,
+after a change of documents, slides, diagrams or data only, says "No tests: only documents, slides,
+diagrams or data changed".
 
 ### What a pass counts
 
@@ -216,7 +219,10 @@ before you call it done." Whether a change is big enough is its call. A recipe's
 its own reviewers.
 
 A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read
-(`git diff`, `git log -p`, `git show`, an `rg` search of named files) and the project's test command
+(`git diff`, `git log -p`, `git show`, a `git grep` of what git tracks or of a branch's tree - never
+with `-O`, `--untracked`, `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of
+such a name git takes for it (`--untr`) -, an `rg` search
+of named files) and the project's test command
 exactly as it is set - your own, an approved CI line, or one the Orchestrator named that `run_checks`
 ran in this chat. Any other command is refused in words, never a card. Its report and findings go to
 the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks

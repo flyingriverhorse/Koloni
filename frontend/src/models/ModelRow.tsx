@@ -1,5 +1,5 @@
 import { CaretDown, CaretRight, X } from '@phosphor-icons/react'
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useState } from 'react'
 import { api } from '../api/client'
 import {
   EFFORTS,
@@ -59,15 +59,48 @@ export interface GuideRow {
 /** A window in tokens, short: 200k, 1M. */
 const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`)
 
-/** A fact of a model in the table; "–" where nothing says it. Where it came from is said in the unfolded row. */
-function Fact({ value }: { value: string | null }) {
+/** A fact of a model in the table; "–" where nothing says it. Where it came from is said in the unfolded row, and in
+ *  `title` where given. */
+function Fact({ value, title }: { value: string | null; title?: string }) {
   return value === null ? (
-    <td className="muted" title="Not known">
+    <td className="muted" title={title ?? 'Not known'}>
       –
     </td>
   ) : (
-    <td>{value}</td>
+    <td title={title}>{value}</td>
   )
+}
+
+/** How many times Codex's list was read for this row: Codex's own window is read with it (the availability), so its
+ *  facts are looked up again each time. */
+function useListed(provider: Provider | null, avail: Availability['models'][number] | null | undefined): number {
+  const [times, setTimes] = useState(0)
+  const listed = provider?.kind === 'codex_cli' ? avail : undefined
+  useEffect(() => {
+    if (listed) setTimes(n => n + 1)
+  }, [listed])
+  return times
+}
+
+/** The window this page shows: its CLI's own catalogue's (`own_window`, the Models page's alone) before the one a
+ *  role and a run are told (`context_window`); and which of the two it is. */
+const windowOf = (facts: ModelFacts | null | undefined): [number | null, 'own_window' | 'context_window'] =>
+  facts?.own_window ? [facts.own_window, 'own_window'] : [facts?.context_window ?? null, 'context_window']
+
+/** Where a model's window came from, in words - models.dev's for a CLI said to be its provider's API figure - or why
+ *  it is not known; undefined while it is looked up. */
+function windowWords(facts: ModelFacts | null | undefined, provider: Provider | null): string | undefined {
+  if (!facts) return undefined
+  const cli = provider !== null && isCli(provider.kind) && !provider.base_url
+  const [shown, fact] = windowOf(facts)
+  if (!shown)
+    return cli && provider.kind === 'codex_cli'
+      ? 'Not known: models.dev does not list it, and Codex’s own catalogue did not say'
+      : undefined
+  const source = sourceOf(facts, fact)
+  return cli && facts.sources[fact]?.startsWith('models.dev')
+    ? `${source} - the provider’s API figure; the CLI may use less`
+    : source
 }
 
 /** A fact of a model unfolded, and where it came from. */
@@ -130,7 +163,8 @@ export function ModelRow({
   const name = row.name
   // Each time what was tried is taken away, or Find again is pressed, the facts are read again.
   const [forgot, setForgot] = useState(0)
-  const facts = useModelFacts(onFacts, provider ? provider.id : null, name, forgot)
+  // (Both only grow: their sum changes whenever one does.)
+  const facts = useModelFacts(onFacts, provider ? provider.id : null, name, forgot + useListed(provider, avail))
   const [open, setOpen] = useState(false)
   const efforts = facts?.efforts
   const price = facts?.price
@@ -139,7 +173,9 @@ export function ModelRow({
   const plan = provider !== null && isCli(provider.kind) && !provider.base_url
   // K-copilot-baglam: GitHub's context tiers; on a model server of your own there are none.
   const tiered = provider?.kind === 'copilot_cli' && !provider.base_url
-  const catalogued = facts?.context_window ? tokens(facts.context_window) : null
+  const [shown] = windowOf(facts)
+  const catalogued = shown ? tokens(shown) : null
+  const windowFrom = windowWords(facts, provider)
   const on = row.enabled !== false
 
   /** Its name, the button that unfolds it, whether it can be used now, what it takes, and whether it is retired or off. */
@@ -182,7 +218,7 @@ export function ModelRow({
       <td colSpan={9}>
         {/* shortcut: what a model knows up to is not read from models.dev yet; add it when the catalogue's copy keeps it. */}
         <dl className="model-facts-grid">
-          <Known name="Context window" value={said(facts?.context_window)} from={from('context_window')} />
+          <Known name="Context window" value={said(shown)} from={windowFrom} />
           <Known name="Max output" value={said(facts?.max_output)} from={from('max_output')} />
           {provider && (provider.kind === 'openai_compat' || provider.kind === 'anthropic') && (
             <div>
@@ -255,7 +291,14 @@ export function ModelRow({
       <tr className={!on ? 'model-untiered model-off' : row.tier ? undefined : 'model-untiered'}>
         {nameCell()}
         <TierCell name={name} row={row} facts={facts} onTier={onTier} />
-        <ContextCell tiered={tiered} name={name} row={row} catalogued={catalogued} onContext={onContext}>
+        <ContextCell
+          tiered={tiered}
+          name={name}
+          row={row}
+          catalogued={catalogued}
+          why={windowFrom}
+          onContext={onContext}
+        >
           <RoutingSelect
             provider={provider}
             routed={routingOf(provider, name)}
@@ -429,6 +472,7 @@ function ContextCell({
   name,
   row,
   catalogued,
+  why,
   onContext,
   children,
 }: {
@@ -436,6 +480,8 @@ function ContextCell({
   name: string
   row: GuideRow
   catalogued: string | null
+  /** Where the window came from, or why it is not known (`windowWords`). */
+  why?: string
   onContext: (context: ContextTier) => void
   children?: ReactNode
 }) {
@@ -454,13 +500,13 @@ function ContextCell({
       {/* shortcut: the catalogue has one window per model, which for Copilot may be the long tier's; the long
           tier's own size is not known, so none is shown for it. Show both once they are measured. */}
       {row.context !== 'long_context' && catalogued && (
-        <span className="src" title="The catalogue’s context window">
+        <span className="src" title={why ?? 'The catalogue’s context window'}>
           {catalogued}
         </span>
       )}
       {children}
     </td>
   ) : (
-    <Fact value={catalogued} />
+    <Fact value={catalogued} title={why} />
   )
 }

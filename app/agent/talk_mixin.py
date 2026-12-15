@@ -23,7 +23,6 @@ from app.api.recipes import agents_of
 from app.db.models import (
     Agent,
     BoardPost,
-    ChannelMessage,
     Conversation,
     Message,
     Recipe,
@@ -135,8 +134,6 @@ RECIPE_RULES = (
     "now or Stop on the team - never offer the user a way round the recipe (you or another role "
     "doing the step's work). When the user says to stop, open no other agent"
 )
-
-MAX_MESSAGES_PER_TURN = 30
 
 log = logging.getLogger(__name__)
 # The stored recipes that no longer read, each said once (read at every Orchestrator step).
@@ -538,9 +535,10 @@ class TalkMixin:
 
     def _reachable(self: "AgentRunner", ctx: Ctx) -> list[tuple[Ctx, str]]:
         """The agents this one can message now, each with how the message reaches it:
-        "continue" (a finished agent below it works on), "answer" (read-only), "note" (one at
-        work is handed it at its next step) or "steer" (written into the turn of a CLI below it
-        that has a door). [] while this agent answers a message."""
+        "continue" (a finished agent below it works on), "answer" (a finished one replies once,
+        changing nothing), "note" (one at work - waiting for its sub-agents too - is handed it at
+        its next step) or "steer" (written into the turn of a CLI below it that has a door). []
+        while this agent answers a message."""
         if ctx.answering:
             return []
         # (the Orchestrator reaches its chat's agents at work past their answer too, as
@@ -567,9 +565,13 @@ class TalkMixin:
                 status = "running"
             if status in ("completed", "failed"):
                 kind = "continue" if self._is_above(ctx.agent_id, other) else "answer"
-            elif status == "waiting":
-                kind = "answer"
-            elif status in ("running", "queued", "blocked"):
+            elif status == "waiting" and getattr(other.model, "native", False):
+                continue  # (a CLI with tools of its own waits on a call: no door measured then)
+            elif status in ("running", "queued", "blocked", "waiting"):
+                # One that waits - for its sub-agents, a reply, its turn in a discussion - is at
+                # work too: the message is handed to it at its next step, in its work, with all its
+                # tools (the owner, 15 Dec 2026; F640: a read-only side answer of a lead's was
+                # taken for the lead's own state). Never a second turn of it beside its work.
                 if agent_id in self._halted:  # (its team was stopped - no next step)
                     continue
                 # One that waits for a file is at work: it takes its next step when the
@@ -618,7 +620,6 @@ class TalkMixin:
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))
         if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
-            self._within_limit(ctx)
             return "succeeded", told + self._to_lead_later(ctx, lead, body, handed_files)
         if match is None:
             status, result = await self._message_unknown(ctx, call_id, to, body, reachable)
@@ -630,7 +631,6 @@ class TalkMixin:
             states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
         if candidates.picked_work(states, target.agent_id):
             raise ToolError(candidates.WORK_PICKED.format(name=target.name))
-        self._within_limit(ctx)
         if how != "reply":
             return await message_modes.left(
                 self, ctx, call_id, target, kind, body, handed_files, how
@@ -647,8 +647,8 @@ class TalkMixin:
         body: str,
         handed_files: list,
     ) -> tuple[str, str]:
-        """Deliver a message sent with `how` "reply", once its caller checked its reach and the
-        turn's limit: steered into a CLI's turn or left as a note for one at work (no reply is
+        """Deliver a message sent with `how` "reply", once its caller checked its reach:
+        steered into a CLI's turn or left as a note for one at work (no reply is
         waited for), else taken in a turn of the receiver's, whose reply is returned."""
         if kind == "steer":  # (its files only once its CLI took the message)
             return await self._steer_message(ctx, target, body, handed_files)
@@ -733,11 +733,10 @@ class TalkMixin:
         self: "AgentRunner", ctx: Ctx, call_id: str, target: Ctx, body: str
     ) -> tuple[str, str]:
         """The receiver's turn on a message, taken once it is the sender's to give. Its reach
-        and the limit are checked again after the wait: the receiver may now be at work (a
+        is checked again after the wait: the receiver may now be at work (a
         note), reached through its CLI's door, or out of reach (ToolError)."""
         async with self._handing_over(ctx), self._turn_of(target.agent_id):
             # Things may have moved while this waited its turn with the receiver.
-            self._within_limit(ctx)
             now_kind = next(
                 (k for other, k in self._reachable(ctx) if other.agent_id == target.agent_id),
                 None,
@@ -829,25 +828,6 @@ class TalkMixin:
         if self._orders(ctx, "agent", "another agent's reply", result, call_id):
             result = f"{injection.NOTE}\n{result}"
         return status, result
-
-    def _within_limit(self: "AgentRunner", ctx: Ctx, room: int = 1) -> None:
-        """Refused (ToolError) where the turn's messages between agents leave no `room` under
-        MAX_MESSAGES_PER_TURN. A message left takes two, its note and the turn it may start; that
-        turn is counted while it is still to come (`_left`)."""
-        with self._factory() as session:
-            sent = session.scalar(
-                select(func.count())
-                .select_from(ChannelMessage)
-                .where(
-                    ChannelMessage.run_id == ctx.run_id,
-                    ChannelMessage.kind.in_(("message", "note")),
-                )
-            )
-        if (sent or 0) + len(self._left.get(ctx.run_id, ())) + room > MAX_MESSAGES_PER_TURN:
-            raise ToolError(
-                f"limit of {MAX_MESSAGES_PER_TURN} messages between agents per turn "
-                "reached. Go on with what you know."
-            )
 
     def _send(
         self: "AgentRunner",

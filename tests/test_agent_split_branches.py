@@ -73,7 +73,7 @@ def test_a_skill_for_a_role_that_is_not_there_or_a_teams_lead_is_refused_before_
     assert said["k1"] == ("failed", "error: there is no role named Nobody"), said
     assert said["k2"] == (
         "failed",
-        "error: Web app lead is a team's coordinator: its skills are the user's to "
+        "error: Web app lead is a team's lead: its skills are the user's to "
         "give, on the Agents page",
     ), said
     assert snap["pending_skills"] == []

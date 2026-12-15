@@ -126,8 +126,8 @@ def may(
             None
             if lead
             else (
-                "contracts/ is written by a team's coordinator (or with request_work's contract): "
-                "put it in your team's folder, or tell your coordinator what to change - it writes "
+                "contracts/ is written by a team's lead (or with request_work's contract): "
+                "put it in your team's folder, or tell your lead what to change - it writes "
                 "the contract itself with write_shared, at any step of its recipe"
             )
         )

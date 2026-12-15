@@ -53,6 +53,24 @@ FILTERED_OUT = [
     "gci -Force | where { $_.Name -notin '.git','.koloni','node_modules' } | Select-Object Name",
     "Get-ChildItem -Force | ? { $_.Name -notcontains '.koloni' }",
     "gci | Where-Object { $_.Name -cnotin '.koloni' } | ForEach-Object { $_.FullName }",
+    # (F639, live at Full auto: a filter of piped lines names no place - its pattern reads no file)
+    'git ls-files | Select-String -Pattern "app/|tests/|\\.koloni|package.json|workflow"',
+    "git ls-files | sls '.koloni'",
+    "git ls-files | Select-String .koloni -SimpleMatch",
+    "git ls-files | Select-String -CaseSensitive -Pattern '.koloni/' -NotMatch",
+    "git ls-files | grep .koloni",
+    "git ls-files | grep -i .koloni",
+    "git ls-files | grep -E '^.koloni/'",
+    "git ls-files | grep -e .koloni",
+    "git ls-files | findstr /i .koloni",
+    'git ls-files | findstr ".koloni"',
+    # (review of 3bfe0828: a `|` in grep's quoted pattern, findstr's cluster, Select-String's list)
+    'git ls-files | grep -E "\\.koloni|\\.git"',
+    "git ls-files | grep -E '\\.koloni|node_modules'",
+    "git ls-files | grep -v -e '\\.koloni|x'",
+    "git ls-files | findstr /in .koloni",
+    "git ls-files | sls '.koloni','x'",
+    "git ls-files | sls -pattern '.koloni' , 'x' -NotMatch",
 ]
 STILL_THE_CARD = [
     # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
@@ -224,7 +242,79 @@ ASKED_AT_FULL_AUTO = [
     "ls | where { $_.Name -notin 'x'\n,'.koloni/rules.md' }",
     "ls | where { $_.Name -notin 'x',\r\n'.koloni/rules.md' }",
     "ls | where {\n$_.Name -notin 'x', '.koloni/rules.md' }",
+    # (F639's filter of piped lines, one step off: a file it is handed, a left side that reads the
+    # place, a pattern file, a value after the pattern, a line break, `>|`)
+    "git ls-files | Select-String -Pattern x -Path .koloni/rules.md",
+    "git ls-files | Select-String -Path .koloni/rules.md -Pattern x",
+    "git ls-files | Select-String x .koloni/rules.md",
+    "git ls-files | Select-String -LiteralPath .koloni/rules.md x",
+    "git ls-files | sls /i .koloni/rules.md",
+    "Get-Content .koloni/rules.md | Select-String x",
+    "cat .git/hooks/pre-commit | grep x",
+    "git ls-files | grep -f .koloni/rules.md",
+    "git ls-files | grep --file=.koloni/rules.md",
+    "git ls-files | grep x .koloni/rules.md",
+    "git ls-files | grep -r .koloni",
+    "git ls-files | findstr /g:.koloni/rules.md x",
+    "git ls-files | findstr x .koloni/rules.md",
+    "git ls-files | findstr -pattern .koloni/rules.md",
+    "git ls-files | sls -Pattern '.koloni' ; cat .koloni/rules.md",
+    "git ls-files | sls\n.koloni/rules.md",
+    "cat -- >| Select-String '.koloni/rules.md'",
+    "echo x | tee -- >| sls '.git/hooks/pre-commit'",
+    'git ls-files | Select-String "$(gc .koloni/rules.md)"',
+    # (review of 3bfe0828's freed shapes, one step off: a file after the pattern, a pattern file,
+    # an option with a value, a path in the list, a list item that is an option)
+    'git ls-files | grep -E "\\.koloni|\\.git" .koloni/rules.md',
+    'git ls-files | grep -E -f .koloni/rules.md "a|b"',
+    "git ls-files | grep -E -r '.koloni|x'",
+    "git ls-files | findstr /in x .koloni/rules.md",
+    "git ls-files | findstr /sin .koloni",
+    "git ls-files | sls '.koloni','x' .koloni/rules.md",
+    "git ls-files | sls '.koloni','x' -Path .koloni/rules.md",
+    "git ls-files | sls a,.koloni/rules.md b",
+    "git ls-files | sls 'a',-Path .koloni/rules.md",
 ]
+
+
+# F640 (live at Full auto, "It searches the whole folder, and the folder holds a secret file"): a
+# filter handed a pipe's text and no path searches no folder - its pattern's `*`, `(` or `|` is no
+# wildcard, case pattern or join. Made-up commits; the same filter twice; in a `;` chain.
+READS_THE_PIPE = [
+    "git diff ed9d8b7 88c2a9e -- tests | Select-String -Pattern 'test\\(|split\\('; git diff "
+    "--stat ed9d8b7 88c2a9e; git diff ed9d8b7 88c2a9e -- app | Select-String -Pattern "
+    "'function (split|share)'",
+    "git diff ed9d8b7 88c2a9e -- tests | Select-String -Pattern '^[+-].*(split|share)'",
+    "git diff a b | Select-String -Pattern 'a.*b'; git diff a b | Select-String -Pattern 'a.*b'",
+    "git diff a b | sls 'x?y'",
+    "git diff a b | grep 'a.*b'",
+    "git diff a b | findstr 'a.*b'",
+    "git diff a b | rg 'a.*b'",
+    "git diff a b | rg -n x",
+    'git ls-files | findstr /r "a.*b"',  # (review of 3bfe0828: findstr's options before it)
+    "git ls-files | grep -E 'a.*b'",
+]
+SEARCHES_THE_FOLDER = [
+    "Select-String -Pattern 'a.*b'",  # (no pipe, no path: where it runs)
+    "sls x",
+    "rg x",
+    "git diff a b | rg x .",  # (a path beside the pipe: that folder)
+    "git diff a b | grep -r x",
+    "git diff a b | Select-String x -Path *",
+    "rg -g '*.env' KEY .",  # (a value of an option, never taken for the pattern)
+    'git ls-files | findstr /s /r "a.*b"',
+    'git ls-files | findstr /r "a.*b" *',
+]
+
+
+def test_a_filter_of_a_pipes_text_searches_no_folder(tmp_path):
+    from app.shell.commands import search_reason
+
+    (tmp_path / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    for line in READS_THE_PIPE:
+        assert search_reason(line, tmp_path) == "", line
+    for line in SEARCHES_THE_FOLDER:
+        assert search_reason(line, tmp_path), line
 
 
 @pytest.mark.parametrize("line", ASKED_AT_FULL_AUTO)

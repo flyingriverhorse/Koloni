@@ -225,6 +225,17 @@ def without_memory(tools):
         # when a message to an agent is for (step 4's S3).
         for later in (f" {OPENED_TOGETHER}", f" {SAME_WORK}", f" {MESSAGE_FOR}"):
             tool["function"]["description"] = tool["function"]["description"].replace(later, "")
+        if tool["function"]["name"] == "message_agent":
+            # A message to one at work that waits for its sub-agents is a note for its next step
+            # since F640 (the owner, 15 Dec 2026), not a turn of its that answers: the words.
+            from app.toolbox.tools import CAN
+            from tests.test_answer_turns import ANSWERED_WAS, MESSAGE_NOW, MESSAGE_WAS
+
+            fn = tool["function"]
+            fn["description"] = fn["description"].replace(MESSAGE_NOW, MESSAGE_WAS)
+            fn["description"] = fn["description"].replace(
+                f"(Lead role): {CAN['note']}", f"(Lead role): {ANSWERED_WAS}"
+            )
         if tool["function"]["name"] == "post_note":
             # A note for every team (K-not-oda), a job's notebook (0.1.10), candidates (0.1.12).
             fn, said = tool["function"], tool["function"]["description"]
@@ -1817,51 +1828,6 @@ def test_a_file_that_changed_during_the_turn_by_any_means_cannot_back_a_fact(
         got["journal"][0]["modified_in_turn"] is True and got["journal"][0]["last_change"] is None
     )
     assert got["journal"][0]["source_modified"] > snap["runs"][0]["started_at"]
-
-
-def test_an_agent_answering_may_look_things_up_and_writes_nothing(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [
-                step(remember("a", about="greeting")),
-                step(call("spawn_agent", {"role": "Coder", "task": "Fix it"}, "sp")),
-                # asked by its sub-agent while it waits: an answer turn
-                step(
-                    call("recall", {"query": "greeting"}, "rc"),
-                    remember("b", text="the coder asked about the greeting", about="asked"),
-                ),
-                text("merhaba"),
-                text("done"),
-            ],
-            "Coder": [
-                step(call("message_agent", {"to": "Lead", "message": "Spelled how?"}, "m")),
-                text("fixed"),
-            ],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    first, in_answer = results(snap, "remember")
-    assert first[0] == "succeeded"
-    assert in_answer[0] == "failed" and "not available while answering" in in_answer[1]
-    ((status, found),) = results(snap, "recall")
-    assert status == "succeeded" and json.dumps(FACT) in found and "no source" in found
-    answering = next(
-        tools
-        for request, tools in zip(model.calls, model.tool_args, strict=True)
-        if "Right now you are answering" in request[0]["content"]
-    )
-    assert [t["function"]["name"] for t in answering] == [
-        "list_dir",
-        "read_file",
-        "search",
-        "recall",
-    ]
-    pid = client.get("/api/projects").json()[0]["id"]
-    assert len(client.get(f"/api/projects/{pid}/memory").json()["journal"]) == 1
 
 
 def test_what_an_agent_is_given_is_fixed_when_it_starts_and_goes_on_its_record(
