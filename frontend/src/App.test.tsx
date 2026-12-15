@@ -360,7 +360,7 @@ test('a page the server has since built anew says so, with a Reload; one of the 
   }
 })
 
-test('in a plain chat what waits in another folder’s chat is counted on the rail and said in a toast', async () => {
+test('in a plain chat what waits in another folder’s chat is counted on the rail and said on the bell', async () => {
   const asking = (id: string, title: string) => ({
     conversation_id: id,
     title,
@@ -417,6 +417,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   everywhere.conversations = [...everywhere.conversations, asking('y', 'Tidy the docs')]
   await act(() => useApp.getState().loadBoard())
   expect(await screen.findByText('Orchestrator waits for you · Tidy the docs')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Notifications, 1 new' })).toBeInTheDocument()
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 

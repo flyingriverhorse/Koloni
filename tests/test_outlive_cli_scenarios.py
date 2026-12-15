@@ -5,13 +5,14 @@ in their clients) the woken answer goes on in the CLI's thread; elsewhere it is 
 sent the chat, as the user's next message would be, nothing of it kept. Either way it is handed
 the report framed as data - never a message of the user's."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
+from app.agent import AgentRunner, take_in_gates
 from app.agent.living_mixin import WOKEN
 from app.config import load_settings
 from app.db.models import Message, Run
@@ -34,7 +35,7 @@ from tests.test_parallel import statuses, until
 from tests.test_session_agent import _local, session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import call, role_id, step
-from tests.test_wake_scenarios import settled, woken_one, woken_runs
+from tests.test_wake_scenarios import runs_of, settled, woken_one, woken_runs
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 TID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"
@@ -163,18 +164,37 @@ def test_a_session_lead_answer_ends_and_its_report_wakes_a_fresh_session(
 ):
     client, cid, run_id, gate = session_chat(session_app, project_dir, [{"say": "A is in."}])
     gate.release()
-    snap = settled(client, cid, 30)
+    # (the woken answer first: it starts only after the Coder's end is on record - a look between
+    # them finds every run over and the Coder done, and no woken answer yet: CI, twice)
     woken = woken_one(client, cid, 30)
+    snap = settled(client, cid, 30)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
     # (the woken answer's line: the report's own message may share its moment, so no order)
     said = [m["content"] for m in snap["messages"] if m["run_id"] == woken.id]
-    assert "A is in." in said, snap["messages"][-3:]
+    assert "A is in." in said, (runs_of(snap), statuses(snap), snap["messages"])
     # A new session of the CLI, nothing of it kept in the user's own home: never resumed.
     argv = session_app.record()["argv"]
     assert "--no-session-persistence" in argv and "--resume" not in argv, argv
     with client.app.state.session_factory() as session:
         rows = session.query(Message).filter(Message.run_id == woken.id).all()
         assert [one for one in rows if one.role == "user" and one.agent_id is None] == []
+
+
+def test_a_woken_answer_that_starts_late_is_still_read_once_it_is_over(
+    session_app,  # noqa: F811
+    project_dir,
+    monkeypatch,
+):
+    # (CI, twice since 15 Dec: the chat was read in the moment between the Coder's end on record
+    # and the woken answer's start - forced here: that start comes a second and a half late)
+    real = AgentRunner._living_over
+
+    async def late(self, ctx, child_id):
+        await asyncio.sleep(1.5)
+        return await real(self, ctx, child_id)
+
+    monkeypatch.setattr(AgentRunner, "_living_over", late)
+    test_a_session_lead_answer_ends_and_its_report_wakes_a_fresh_session(session_app, project_dir)
 
 
 def test_a_woken_session_prompt_frames_the_report_as_data(session_app, project_dir):  # noqa: F811

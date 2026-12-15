@@ -109,6 +109,7 @@ def test_two_coders_ending_together_wake_one_answer(make_client, wait_run, proje
     wait_run(client, cid, run_id)
     g1.release()
     g2.release()
+    woken_one(client, cid)  # (first: it starts only after the reports are on record)
     snap = settled(client, cid)
     assert len(woken_runs(client, cid)) == 1, runs_of(snap)
     told = [one for call in model.calls_of["Lead"][2:] for one in call]
@@ -424,6 +425,7 @@ def test_a_chain_over_its_limit_holds_back_no_other_chain_and_says_so_once(
     g1.release()
     until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     g2.release()
+    woken_one(client, cid)  # (first: it starts only after the report is on record)
     snap = settled(client, cid)
     assert [run.woken_by for run in woken_runs(client, cid)] == [second], runs_of(snap)
     held = [m for m in snap["messages"] if "reports wait: over" in str(m["content"]).lower()]

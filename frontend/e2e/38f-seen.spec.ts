@@ -40,14 +40,16 @@ async function readable(root: Locator) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`what waits out of sight, ${theme}: the badge counts it, a toast says it once and opens it; archived, a conversation comes back whole`, async ({
+  test(`what waits out of sight, ${theme}: the badge counts it, the bell lists it once and opens it; archived, a conversation comes back whole`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // (Ends in "slowly": the scripted model takes a moment over each step, and asks to run a command.)
     const title = `seen ${theme} ${Date.now()} run it slowly`
     const chat = page.getByRole('region', { name: 'Chat' })
-    const toasts = page.locator('.toasts')
+    const bell = page.locator('.topbar').getByRole('button', { name: /^Notifications/ })
+    const list = page.getByRole('dialog', { name: 'Recent notifications' })
+    const mine = list.getByRole('listitem').filter({ hasText: title })
     await openFreshConversation(page)
     // How things stand before: what waits everywhere, read again every few seconds.
     // (The badge counts every project's: /api/board, not this project's /projects/…/board.)
@@ -58,23 +60,30 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByLabel('Message', { exact: true }).fill(title)
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await rail(page, 'Usage').click()
-    await expect(toasts.getByText(`Orchestrator waits for you · ${title}`)).toBeVisible({ timeout: 15_000 })
+    // (Counted on the bell; nothing is drawn but the bell.)
+    await expect(bell).toHaveAccessibleName(/^Notifications, \d+ new$/, { timeout: 15_000 })
+    await expect(page.locator('.toast')).toHaveCount(0)
     await expect.poll(() => waiting(page)).toBe(before + 1)
     await expect(rail(page, 'Work')).toHaveAccessibleName('Work')
-    // This chat's toast, once (the backend is shared: another chat's agent may still report and toast on its own).
-    await expect(toasts.locator('.toast', { hasText: title })).toHaveCount(1)
-    await readable(toasts)
+    // This chat's note, once (the backend is shared: another chat's agent may still report and be noted on its own).
+    // (The open list takes a note that comes after it was opened: another chat's may have made the count.)
+    await bell.click()
+    await expect(mine).toHaveCount(1, { timeout: 15_000 })
+    await expect(mine).toHaveText(new RegExp(`Orchestrator waits for you · ${title}`))
+    await readable(list)
     await readable(page.locator('.rail-badge'))
-    await shot(page, `38f2-toast-${theme}`)
+    await shot(page, `38f2-bell-${theme}`)
 
     // Open goes there; the card is decided, and what waits goes down again.
-    await toasts.locator('.toast', { hasText: title }).getByRole('button', { name: 'Open' }).click()
+    await mine.getByRole('button', { name: 'Open' }).click()
     await expect(chat.getByText('Run this command?')).toBeVisible()
     await chat.getByRole('button', { name: 'Reject' }).click()
     await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 15_000 })
     await expect.poll(() => waiting(page)).toBe(before)
-    // Its turn ended on screen: no toast for it.
-    await expect(toasts.locator('.toast', { hasText: title })).toHaveCount(0)
+    // Its turn ended on screen: no note for it.
+    await bell.click()
+    await expect(mine).toHaveCount(1)
+    await page.keyboard.press('Escape')
     // A plain answer (slice 107): nothing changed, nobody opened, nothing known spent - nothing under it.
     await expect(chat.getByRole('region', { name: 'What it did' })).toHaveCount(0)
 

@@ -1,5 +1,5 @@
 """Slice 38f-2, beside its acceptance set (`test_archive_scenarios`): the migration, the Board's
-word on each conversation's last turn (what the rail's badge, the toasts and the Conversations
+word on each conversation's last turn (what the rail's badge, the bell and the Conversations
 list read), and one turn's own usage."""
 
 import sqlite3

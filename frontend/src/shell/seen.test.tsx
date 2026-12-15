@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
@@ -9,7 +9,7 @@ import { Inspector } from '../inspector/Inspector'
 import { agent, boardTurn, convState, question, run } from '../test-fixtures'
 import { Rail } from './Rail'
 import { RunStatus } from './RunStatus'
-import { Toasts } from './Toasts'
+import { NotificationBell } from './NotificationBell'
 
 type BoardConversation = Board['conversations'][number]
 type BoardAgent = BoardConversation['agents'][number]
@@ -98,9 +98,9 @@ test('the evening note counts what waits the same way: the cases of `waiting_in`
 
 test('a plan that begins to wait is told as a plan, not as changes', () => {
   const ran = boardOf(talk('a', 'Docs', { turn: boardTurn('r1', 'running', null) }))
-  const { rerender, container } = render(<Toasts board={ran} shownId={null} onOpen={() => {}} />)
+  const { rerender, container } = render(<NotificationBell board={ran} shownId={null} onOpen={() => {}} />)
   rerender(
-    <Toasts
+    <NotificationBell
       board={boardOf(talk('a', 'Docs', { turn: boardTurn('r1', 'completed', 't', { plan_waits: true }) }))}
       shownId={null}
       onOpen={() => {}}
@@ -140,24 +140,48 @@ test('the badge on the Work button (tek-ev §1) counts what waits, goes with a d
   expect(onView).toHaveBeenCalledWith('ready')
 })
 
-// --- the toasts --------------------------------------------------------------------------------
+// --- the bell's notes -------------------------------------------------------------------------
 
-test('a toast comes once for what starts waiting elsewhere, says who and where, and Open goes there', async () => {
+/** The top bar's slot the bell is drawn in. */
+const slot = () => document.body.appendChild(document.createElement('span'))
+/** The live region: each new note is said there once, not drawn. */
+const liveOf = (container: HTMLElement) => container.querySelector('[aria-live="polite"]') as HTMLElement
+/** What the bell's list says, newest first. */
+const listed = () =>
+  within(screen.getByRole('dialog', { name: 'Recent notifications' }))
+    .getAllByRole('listitem')
+    .map(li => li.querySelector('.recent-text')?.textContent)
+
+test('what starts waiting elsewhere is said once, counted on the bell, says who and where, and Open goes there', async () => {
   const onOpen = vi.fn()
+  const bellIn = slot()
   const calm = boardOf(talk('a', 'tes test 1', { agents: [worker({ name: 'Coder' })] }))
-  const { rerender, container } = render(<Toasts board={calm} shownId={null} onOpen={onOpen} />)
-  const live = container.querySelector('[aria-live="polite"]')!
-  // what was there when the page first read the Board is no news
+  const { rerender, container } = render(
+    <NotificationBell board={calm} shownId={null} onOpen={onOpen} bellIn={bellIn} />,
+  )
+  const live = liveOf(container)
+  // what was there when the page first read the Board is no news: no bell yet
   expect(live).toBeEmptyDOMElement()
+  expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
   const asks = boardOf(talk('a', 'tes test 1', { agents: [worker({ name: 'Coder', status: 'waiting_approval' })] }))
-  rerender(<Toasts board={asks} shownId={null} onOpen={onOpen} />)
+  rerender(<NotificationBell board={asks} shownId={null} onOpen={onOpen} bellIn={bellIn} />)
   expect(live).toHaveTextContent('Coder waits for you · tes test 1')
-  // read again, the same: no second toast
-  rerender(<Toasts board={{ ...asks }} shownId={null} onOpen={onOpen} />)
-  expect(within(live as HTMLElement).getAllByRole('button', { name: 'Open' })).toHaveLength(1)
-  await userEvent.click(within(live as HTMLElement).getByRole('button', { name: 'Open' }))
+  // read again, the same: nothing new
+  rerender(<NotificationBell board={{ ...asks }} shownId={null} onOpen={onOpen} bellIn={bellIn} />)
+  const bell = screen.getByRole('button', { name: 'Notifications, 1 new' })
+  expect(bell).toHaveTextContent('1')
+  // the bell stands where it is given (the top bar), not in the live region; nothing pops up anywhere else
+  expect(bellIn).toContainElement(bell)
+  expect(live).not.toContainElement(bell)
+  expect(document.querySelector('.toast, .toasts')).toBeNull()
+  // opened, nothing is new
+  await userEvent.click(bell)
+  expect(bell).toHaveAccessibleName('Notifications')
+  expect(bell).not.toHaveTextContent('1')
+  expect(listed()).toEqual(['Coder waits for you · tes test 1'])
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open' }))
   expect(onOpen).toHaveBeenCalledWith('a')
-  expect(live).toBeEmptyDOMElement()
+  expect(screen.queryByRole('dialog', { name: 'Recent notifications' })).toBeNull()
 })
 
 test('a turn that ends elsewhere says so; nothing is said of the conversation on screen', () => {
@@ -165,107 +189,93 @@ test('a turn that ends elsewhere says so; nothing is said of the conversation on
     talk('a', 'Docs', { turn: boardTurn('r1', 'running', null) }),
     talk('b', 'Open one', { turn: boardTurn('r2', 'running', null) }),
   )
-  const { rerender, container } = render(<Toasts board={going} shownId="b" onOpen={() => {}} />)
+  const { rerender, container } = render(<NotificationBell board={going} shownId="b" onOpen={() => {}} />)
   const done = boardOf(
     talk('a', 'Docs', { turn: boardTurn('r1', 'completed', 't') }),
     talk('b', 'Open one', { turn: boardTurn('r2', 'failed', 't'), agents: [worker({ status: 'waiting_approval' })] }),
   )
-  rerender(<Toasts board={done} shownId="b" onOpen={() => {}} />)
-  const live = container.querySelector('[aria-live="polite"]')!
+  rerender(<NotificationBell board={done} shownId="b" onOpen={() => {}} />)
+  const live = liveOf(container)
   expect(live).toHaveTextContent('Done · Docs')
   expect(live).not.toHaveTextContent('Open one')
 })
 
 test('a turn that ends as the one queued after it starts is told too (K-38f2)', () => {
   // (the queued turn is its chat's turn in the board reading from the moment it is sent)
+  const bellIn = slot()
   const queued = boardOf(talk('a', 'Docs', { turn: boardTurn('r2', 'queued', null) }))
-  const { rerender, container } = render(<Toasts board={queued} shownId={null} onOpen={() => {}} />)
+  const { rerender, container } = render(
+    <NotificationBell board={queued} shownId={null} onOpen={() => {}} bellIn={bellIn} />,
+  )
   const started = boardOf(talk('a', 'Docs', { turn: boardTurn('r2', 'running', null, { started_at: 't' }) }))
-  rerender(<Toasts board={started} shownId={null} onOpen={() => {}} />)
-  const live = container.querySelector('[aria-live="polite"]')!
-  expect(live).toHaveTextContent('Your queued message started · Docs')
-  // read again, the same: no second toast
-  rerender(<Toasts board={{ ...started }} shownId={null} onOpen={() => {}} />)
-  expect(within(live as HTMLElement).getAllByRole('button', { name: 'Open' })).toHaveLength(1)
+  rerender(<NotificationBell board={started} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+  expect(liveOf(container)).toHaveTextContent('Your queued message started · Docs')
+  // read again, the same: no second note
+  rerender(<NotificationBell board={{ ...started }} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+  expect(screen.getByRole('button', { name: 'Notifications, 1 new' })).toBeInTheDocument()
 })
 
 test('a queued turn that started and ended between two readings is told once, by its end (B-200)', () => {
   const queued = boardOf(talk('a', 'Docs', { turn: boardTurn('r2', 'queued', null) }))
-  const { rerender, container } = render(<Toasts board={queued} shownId={null} onOpen={() => {}} />)
+  const { rerender, container } = render(<NotificationBell board={queued} shownId={null} onOpen={() => {}} />)
   rerender(
-    <Toasts
+    <NotificationBell
       board={boardOf(talk('a', 'Docs', { turn: boardTurn('r2', 'completed', 't', { started_at: 't' }) }))}
       shownId={null}
       onOpen={() => {}}
     />,
   )
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
+  const live = liveOf(container)
   expect(live).toHaveTextContent('Done · Docs')
   expect(live).not.toHaveTextContent('started')
-  expect(within(live).getAllByRole('button', { name: 'Open' })).toHaveLength(1)
+  expect(live.children).toHaveLength(1)
 })
 
-test('at most three toasts stand at once, and each goes after six seconds', () => {
-  vi.useFakeTimers()
-  const names = ['A', 'B', 'C', 'D']
-  const quiet = boardOf(...names.map(n => talk(n, n)))
-  const { rerender, container } = render(<Toasts board={quiet} shownId={null} onOpen={() => {}} />)
-  rerender(
-    <Toasts board={boardOf(...names.map(n => talk(n, n, { merges_pending: 1 })))} shownId={null} onOpen={() => {}} />,
-  )
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
-  expect(within(live).getAllByRole('button', { name: 'Open' })).toHaveLength(3)
-  // the newest stay
-  expect(live).toHaveTextContent('Changes wait for you · D')
-  expect(live).not.toHaveTextContent('· A')
-  act(() => void vi.advanceTimersByTime(5900))
-  expect(within(live).getAllByRole('button', { name: 'Open' })).toHaveLength(3)
-  act(() => void vi.advanceTimersByTime(200))
-  expect(live).toBeEmptyDOMElement()
-})
-
-test('a second thing waiting in the same conversation updates its toast, names what is new, and has its six seconds again', () => {
-  vi.useFakeTimers()
+test('a second thing waiting in the same conversation is a note of its own that names what is new', async () => {
+  const bellIn = slot()
   const at = (agents: BoardAgent[], merges = 0) => boardOf(talk('a', 'Docs', { agents, merges_pending: merges }))
   const lead = worker({ status: 'waiting_approval' })
-  const { rerender, container } = render(<Toasts board={at([worker()])} shownId={null} onOpen={() => {}} />)
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
-  rerender(<Toasts board={at([lead])} shownId={null} onOpen={() => {}} />)
+  const { rerender, container } = render(
+    <NotificationBell board={at([worker()])} shownId={null} onOpen={() => {}} bellIn={bellIn} />,
+  )
+  const live = liveOf(container)
+  rerender(<NotificationBell board={at([lead])} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
   expect(live).toHaveTextContent('Orchestrator waits for you · Docs')
-  act(() => void vi.advanceTimersByTime(5000))
-  // changes put before you while the lead still asks: the toast says it is changes, not the lead again
-  rerender(<Toasts board={at([lead], 1)} shownId={null} onOpen={() => {}} />)
-  expect(within(live).getAllByRole('button', { name: 'Open' })).toHaveLength(1)
+  // changes put before you while the lead still asks: the note says it is changes, not the lead again
+  rerender(<NotificationBell board={at([lead], 1)} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
   expect(live).toHaveTextContent('Changes wait for you · Docs')
-  act(() => void vi.advanceTimersByTime(5000))
+  expect(live).not.toHaveTextContent('Orchestrator')
   rerender(
-    <Toasts
+    <NotificationBell
       board={at([lead, worker({ name: 'Coder', status: 'waiting_approval' })], 1)}
       shownId={null}
       onOpen={() => {}}
+      bellIn={bellIn}
     />,
   )
   expect(live).toHaveTextContent('Coder waits for you · Docs')
-  act(() => void vi.advanceTimersByTime(5900))
-  expect(live).not.toBeEmptyDOMElement()
-  act(() => void vi.advanceTimersByTime(200))
-  expect(live).toBeEmptyDOMElement()
+  await userEvent.click(screen.getByRole('button', { name: 'Notifications, 3 new' }))
+  expect(listed()).toEqual([
+    'Coder waits for you · Docs',
+    'Changes wait for you · Docs',
+    'Orchestrator waits for you · Docs',
+  ])
 })
 
 test('a question is told as one, by who asks; what else waits keeps its words', () => {
   const at = (agents: BoardAgent[]) => boardOf(talk('a', 'Docs', { agents }))
-  const { rerender, container } = render(<Toasts board={at([worker()])} shownId={null} onOpen={() => {}} />)
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
+  const { rerender, container } = render(<NotificationBell board={at([worker()])} shownId={null} onOpen={() => {}} />)
+  const live = liveOf(container)
   const asking = (over: Partial<BoardAgent> = {}) =>
     worker({ status: 'waiting_approval', questions: 1, own_questions: 1, ...over })
-  rerender(<Toasts board={at([asking()])} shownId={null} onOpen={() => {}} />)
+  rerender(<NotificationBell board={at([asking()])} shownId={null} onOpen={() => {}} />)
   expect(live).toHaveTextContent('Orchestrator asks you · Docs')
   // a sub-agent that begins to ask, while the Orchestrator still does
-  rerender(<Toasts board={at([asking(), asking({ name: 'Coder' })])} shownId={null} onOpen={() => {}} />)
+  rerender(<NotificationBell board={at([asking(), asking({ name: 'Coder' })])} shownId={null} onOpen={() => {}} />)
   expect(live).toHaveTextContent('Coder asks you · Docs')
   // KOLONİ's own card about an agent (leave for a tool): the agent asks nothing
   rerender(
-    <Toasts
+    <NotificationBell
       board={at([asking(), asking({ name: 'Coder' }), asking({ name: 'Researcher', own_questions: 0 })])}
       shownId={null}
       onOpen={() => {}}
@@ -274,158 +284,56 @@ test('a question is told as one, by who asks; what else waits keeps its words', 
   expect(live).toHaveTextContent('Researcher waits for you · Docs')
 })
 
-test('a toast pointed at or focused stays; a fourth one does not push out the one being read', () => {
-  vi.useFakeTimers()
-  const names = ['A', 'B', 'C', 'D']
-  const quiet = boardOf(...names.map(n => talk(n, n)))
-  const waits = (...which: string[]) =>
-    boardOf(...names.map(n => talk(n, n, { merges_pending: which.includes(n) ? 1 : 0 })))
-  const { rerender, container } = render(<Toasts board={quiet} shownId={null} onOpen={() => {}} />)
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
-  rerender(<Toasts board={waits('A', 'B', 'C')} shownId={null} onOpen={() => {}} />)
-  const first = within(live).getAllByRole('button', { name: 'Open' })[0]
-  act(() => first.focus())
-  act(() => void vi.advanceTimersByTime(1000))
-  rerender(<Toasts board={waits('A', 'B', 'C', 'D')} shownId={null} onOpen={() => {}} />)
-  expect(live).toHaveTextContent('· A')
-  expect(live).not.toHaveTextContent('· B')
-  expect(live).toHaveTextContent('· D')
-  // held as long as it is read
-  act(() => void vi.advanceTimersByTime(10_000))
-  expect(live).toHaveTextContent('Changes wait for you · A')
-  expect(live).not.toHaveTextContent('· D')
-  act(() => first.blur())
-  act(() => void vi.advanceTimersByTime(6000))
-  expect(live).toBeEmptyDOMElement()
-  // the pointer holds one too (said again after a minute: the same note within one is not shown again)
-  act(() => void vi.advanceTimersByTime(60_000))
-  rerender(<Toasts board={quiet} shownId={null} onOpen={() => {}} />)
-  rerender(<Toasts board={waits('D')} shownId={null} onOpen={() => {}} />)
-  const toast = live.querySelector('.toast') as HTMLElement
-  act(() => void toast.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
-  act(() => void vi.advanceTimersByTime(10_000))
-  expect(live).toHaveTextContent('· D')
-  act(() => void toast.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
-  act(() => void vi.advanceTimersByTime(6000))
-  expect(live).toBeEmptyDOMElement()
-})
-
-test('over the canvas the toasts stand at the foot beside its buttons; above them only where a window is too narrow (6 Nov)', () => {
-  // the canvas's buttons: a tall column at the bottom right
-  const controls = document.body.appendChild(document.createElement('div'))
-  controls.className = 'react-flow__controls'
-  const box = (left: number, top: number, width: number, height: number) =>
-    ({
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-      x: left,
-      y: top,
-      toJSON: () => ({}),
-    }) as DOMRect
-  const at = (left: number, width = 26) =>
-    vi.spyOn(controls, 'getBoundingClientRect').mockReturnValue(box(left, window.innerHeight - 250, width, 235))
-  const quiet = boardOf(talk('a', 'Docs'))
-  const waits = boardOf(talk('a', 'Docs', { merges_pending: 1 }))
-  const shown = () => {
-    const { rerender, container } = render(<Toasts board={quiet} shownId={null} onOpen={() => {}} />)
-    rerender(<Toasts board={waits} shownId={null} onOpen={() => {}} />)
-    return (container.querySelector('.toasts') as HTMLElement).style
-  }
-  at(window.innerWidth - 41)
-  const wide = shown()
-  expect(wide.right).toBe(`${41 + 8}px`)
-  expect(wide.bottom).toBe('') // board.css's 16px
-  expect(wide.maxWidth).toBe('420px')
-  cleanup()
-  // the chat floating over the canvas's foot: the notes stand right of its message box, narrower
-  const chat = document.body.appendChild(document.createElement('section'))
-  chat.className = 'chat'
-  const chatAt = (top: number) => vi.spyOn(chat, 'getBoundingClientRect').mockReturnValue(box(78, top, 480, 300))
-  chatAt(window.innerHeight - 14 - 300)
-  const besideChat = shown()
-  expect(besideChat.right).toBe(`${41 + 8}px`)
-  expect(besideChat.maxWidth).toBe(`${window.innerWidth - 41 - 8 - (558 + 8)}px`)
-  cleanup()
-  // a chat moved up, clear of the notes' foot, takes no room from them
-  chatAt(20)
-  expect(shown().maxWidth).toBe('420px')
-  cleanup()
-  chat.remove()
-  // buttons not drawn (display: none, a box of nothing): the notes stand as anywhere
-  at(0, 0)
-  expect(shown().cssText).toBe('')
-  cleanup()
-  // a window with no room for a note left of the buttons: above them, as before
-  const width = window.innerWidth
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
-  at(320 - 41)
-  const narrow = shown()
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
-  controls.remove()
-  expect(narrow.bottom).toBe('258px')
-  expect(narrow.right).toBe('')
-})
-
-test('the same note within a minute is not shown again but stays on the bell’s list; an error said again counts ×N (K-bildirim-duzeni)', () => {
-  vi.useFakeTimers()
-  const bellIn = document.body.appendChild(document.createElement('span'))
+test('every note goes on the bell’s list, newest first, the same words again too; one that comes while it is open is not new', async () => {
+  const bellIn = slot()
   const at = (id: string, status: 'running' | 'failed' | 'completed') =>
     boardOf(talk('a', 'Docs', { turn: boardTurn(id, status, status === 'running' ? null : 't') }))
   const { rerender, container } = render(
-    <Toasts board={at('r1', 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />,
+    <NotificationBell board={at('r1', 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />,
   )
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
+  const live = liveOf(container)
+  const read = (id: string, status: 'running' | 'failed' | 'completed') =>
+    rerender(<NotificationBell board={at(id, status)} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+  read('r1', 'failed')
+  const said = live.firstElementChild
+  read('r2', 'running')
+  read('r2', 'failed')
+  // the same words said again are a new element in the live region: read out again
+  expect(live).toHaveTextContent('Failed · Docs')
+  expect(live.firstElementChild).not.toBe(said)
   for (const [id, status] of [
-    ['r1', 'failed'],
-    ['r2', 'running'],
-    ['r2', 'failed'],
     ['r3', 'running'],
     ['r3', 'completed'],
     ['r4', 'running'],
     ['r4', 'completed'],
   ] as const)
-    rerender(<Toasts board={at(id, status)} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
-  expect(Array.from(live.querySelectorAll('.toast > span'), span => span.textContent)).toEqual([
-    'Failed · Docs ×2',
-    'Done · Docs',
-  ])
-  // the bell stands where it is given (the top bar), not in the live region; its list has every note, newest first
-  const bell = screen.getByRole('button', { name: 'Notifications, 1 not shown' })
-  expect(bellIn).toContainElement(bell)
-  expect(live).not.toContainElement(bell)
-  act(() => bell.click())
-  const list = screen.getByRole('dialog', { name: 'Recent notifications' })
-  expect(
-    within(list)
-      .getAllByRole('listitem')
-      .map(li => li.querySelector('.recent-text')?.textContent),
-  ).toEqual(['Done · Docs · not shown', 'Done · Docs', 'Failed · Docs', 'Failed · Docs'])
+    read(id, status)
+  const bell = screen.getByRole('button', { name: 'Notifications, 4 new' })
+  await userEvent.click(bell)
+  expect(listed()).toEqual(['Done · Docs', 'Done · Docs', 'Failed · Docs', 'Failed · Docs'])
+  read('r5', 'running')
+  read('r5', 'failed')
+  expect(listed()[0]).toBe('Failed · Docs')
+  expect(listed()).toHaveLength(5)
+  expect(bell).toHaveAccessibleName('Notifications')
 })
 
-test('a source shows at most four a minute; an error over that is said once there is room again', () => {
-  vi.useFakeTimers()
-  const bellIn = document.body.appendChild(document.createElement('span'))
-  const titles = ['one', 'two', 'three', 'four', 'five']
-  const at = (n: number, status: 'running' | 'failed' | 'completed') =>
-    boardOf(talk('a', titles[n], { turn: boardTurn(`r${n}`, status, status === 'running' ? null : 't') }))
-  const { rerender, container } = render(
-    <Toasts board={at(0, 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />,
+test('the list keeps the last 50 notes, and the bell counts no more than it lists', async () => {
+  const bellIn = slot()
+  const at = (n: number, status: 'running' | 'completed') =>
+    boardOf(talk('a', `chat ${n}`, { turn: boardTurn(`r${n}`, status, status === 'running' ? null : 't') }))
+  const { rerender } = render(
+    <NotificationBell board={at(0, 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />,
   )
-  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
-  for (const n of [0, 1, 2, 3]) {
-    rerender(<Toasts board={at(n, 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
-    rerender(<Toasts board={at(n, 'completed')} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+  for (let n = 0; n < 55; n++) {
+    rerender(<NotificationBell board={at(n, 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+    rerender(<NotificationBell board={at(n, 'completed')} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
   }
-  rerender(<Toasts board={at(4, 'running')} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
-  rerender(<Toasts board={at(4, 'failed')} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
-  expect(live).not.toHaveTextContent('five')
-  expect(screen.getByRole('button', { name: 'Notifications, 1 not shown' })).toBeInTheDocument()
-  act(() => void vi.advanceTimersByTime(60_000))
-  expect(live).toHaveTextContent('1 error not shown · last: Failed · five')
+  await userEvent.click(screen.getByRole('button', { name: 'Notifications, 50 new' }))
+  const notes = listed()
+  expect(notes).toHaveLength(50)
+  expect(notes[0]).toBe('Done · chat 54')
+  expect(notes[49]).toBe('Done · chat 5')
 })
 
 // --- one word for one state ----------------------------------------------------------------------
