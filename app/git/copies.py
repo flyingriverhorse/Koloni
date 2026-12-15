@@ -501,6 +501,7 @@ def add_worktree(
         snapshot, why, left = core._snapshot(project, git, folder, sha, no_hooks, most, branch)
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
+    core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)
     code, out, said = core._worktree_add(
         project, git, no_hooks, "-b", branch, str(tree), snapshot or sha
     )
@@ -569,6 +570,7 @@ def reopen_worktree(
                 hooks = ("-c", f"core.hooksPath={empty}")
                 core._unlocked(project, git, hooks, one["path"])
                 core._in(project, git, *hooks, "worktree", "remove", "--", one["path"])
+    core.vouch(tree, project)
     code, out, said = core._worktree_add(project, git, no_hooks, str(tree), branch)
     if code != 0:
         raise core.Refused(

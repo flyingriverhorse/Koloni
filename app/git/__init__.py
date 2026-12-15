@@ -139,7 +139,9 @@ def _key(tree: Path) -> str:
 
 
 def vouch(tree: Path, project: Path) -> None:
-    """Record the project of a branch's worktree KOLONİ made (`copies.Copy`)."""
+    """Record the project of a branch's worktree KOLONİ makes (`add_worktree`, `reopen_worktree`).
+    shortcut: of this process alone - one made outside its project and left at a restart is kept
+    unlooked at (`copy_git.may_hold_work`); a kept one is loaded as a copy, not a branch, anyway."""
     _VOUCHED[_key(tree)] = Path(project)
 
 
