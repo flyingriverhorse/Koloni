@@ -156,6 +156,13 @@ def card_of(client):
     return card
 
 
+def card_of_id(client, merge_id):
+    (card,) = [
+        m for m in client.get("/api/conversations/c").json()["merges"] if m["id"] == merge_id
+    ]
+    return card
+
+
 def files(card):
     return {one["path"]: one["state"] for one in card["files"]}
 
@@ -329,3 +336,77 @@ def test_a_branch_whose_commit_was_refused_stays_a_branch_card(
     (merge,) = snap["merges"]
     assert (merge["taken"] or {}).get("waits") is True, merge
     assert (merge["branch"] or {}).get("name") == "koloni/two", merge
+
+
+@needs_git
+def test_a_branch_in_the_way_of_an_old_cards_take_in_names_it_and_merges_after_its_commit(
+    settings, project_dir, monkeypatch
+):
+    """`TAKEN_IN_FIRST` (moved from test_branch_snapshot, K3a): an old card's Take in all writes the
+    project's a.txt, not committed; an agent of the next turn, on its branch, changes that very
+    line - its kept card names the Take in in the way and asks; after the user's commit its Merge
+    goes in."""
+    from app.agent import BRANCH_ON_YOURS, TAKEN_IN_FIRST
+    from app.shapes.schemas import COMMIT_GONE_ON_CARD
+    from tests.fakes import ScriptedModel
+    from tests.test_spawn import call, step
+    from tests.test_take_in_scenarios import LONG, edit, git, repository
+
+    empty = project_dir.parent / "gitconfig"
+    empty.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for path, body in BASE.items():
+        (project_dir / path).write_bytes(body.encode())
+    repository(project_dir)
+    old_card(settings, project_dir)
+    monkeypatch.setattr(copies, "_PROJECTS", {})
+    model = ScriptedModel(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "b"}, "s")), text("ok")],
+            "Coder": [step(edit("ONE", "ONE-b", path="a.txt")), text("B done")],
+        }
+    )
+    with TestClient(create_app(settings, model=model), base_url="http://127.0.0.1:8790") as client:
+        client.headers["Origin"] = ORIGIN
+        old = card_of(client)
+        taken = client.post(f"/api/merges/{old['id']}/approve")
+        assert taken.status_code == 200 and taken.json()["status"] == "applied", taken.text
+        assert read(project_dir, "a.txt") == "ONE\n"  # (in the folder, not committed)
+        settings_of_chat = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        assert client.patch("/api/conversations/c", json=settings_of_chat).status_code == 200
+        client.post("/api/conversations/c/messages", json={"content": "go"})
+        from tests.test_parallel import until
+
+        snap = until(
+            client,
+            "c",
+            lambda s: [m["status"] for m in s["merges"]] == ["applied", "kept"],
+            timeout=LONG,
+        )
+        merge = snap["merges"][1]
+        assert merge["branch"]["dirty"] == ["a.txt"], merge["branch"]
+        # (its branch began from the folder with the Take in in it: the agent changed that)
+        assert merge["branch"]["note"] == BRANCH_ON_YOURS.format(files="a.txt")
+        said = TAKEN_IN_FIRST.format(files="a.txt", name="Coder")
+        assert merge["branch"]["taken_in"] == said, merge["branch"]
+        # (An old card - from before 0.2.0 - whose commit was offered and never made: read as not
+        # offered, with why; its commit refused; the branch behind it told the same true sentence.)
+        with client.app.state.session_factory() as session:
+            session.get_one(Merge, old["id"]).commit = {
+                "state": "offered",
+                "message": "Coder: old",
+                "sha": None,
+            }
+            session.commit()
+        shown = card_of_id(client, old["id"])
+        assert shown["commit"]["state"] == "not_offered", shown["commit"]
+        assert shown["commit"]["message"] == COMMIT_GONE_ON_CARD
+        refused = client.post(f"/api/merges/{old['id']}/commit", json={"message": "take it"})
+        assert refused.status_code == 409, refused.text
+        assert client.app.state.runner._taken_in("p", ["a.txt"]) == said
+        git(project_dir, "add", "-A")
+        git(project_dir, "commit", "-qm", "the Take in")
+        done = client.post(f"/api/merges/{merge['id']}/approve")
+        assert done.status_code == 200 and done.json()["status"] == "applied", done.text
+        assert read(project_dir, "a.txt") == "ONE-b\n"
