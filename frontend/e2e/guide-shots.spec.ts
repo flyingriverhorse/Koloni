@@ -421,7 +421,7 @@ test('the Memory page as cells', async ({ page, request }) => {
       data: { text: '- The export module is being rewritten: leave export.py alone.' },
     })
     await say(page, 'note the port', 'Noted where the port is set. It waits for you.')
-    // (Loaded again: the turn's "Done" toast is not in the picture.)
+    // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
     await expect(
@@ -447,7 +447,7 @@ test('Your preferences: a line added by itself, with Keep as mine', async ({ pag
   const kept = preferences.getByRole('group', { name: 'Kept from your words for every project' })
   try {
     await say(page, 'From now on, answers stay plain.', 'Added it for you.')
-    // (Loaded again: the turn's "Done" toast is not in the picture.)
+    // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
     await expect(kept).toContainText('added by itself: not counted where KOLONİ decides')
@@ -467,7 +467,7 @@ test('Memory search and Usage', async ({ page, request }) => {
   expect(
     (await request.patch(`/api/conversations/${id}`, { headers: OWN, data: { title: 'Morning checks' } })).ok(),
   ).toBe(true)
-  // (Loaded again: the turn's "Done" toast is not in the pictures.)
+  // (Loaded again: the turn's "Done" is not on the bell in the pictures.)
   await page.reload()
   await rail(page, 'Memory').click()
   const search = page.getByRole('region', { name: 'Search', exact: true })
@@ -518,7 +518,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await name(asks, 'Run the tests')
   const hello = await openFreshConversation(page)
   await name(hello, 'Say hello')
-  // (Loaded again: the turn's "Done" toast is not in the picture.)
+  // (Loaded again: the turn's "Done" is not on the bell in the picture.)
   await page.reload()
   await rail(page, 'Chats').click()
   const list = page.locator('.conv-page')
@@ -532,8 +532,10 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(now).toContainText('1 thing waits for your word')
   // (\d: a chat of a spec before, its turn ended after its page closed - the team's Take in -, is not seen either.)
   await expect(now).toContainText(/\d chats? ended where you have not looked since\./)
-  // (Its "Done" toast gone first: not in the picture.)
-  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 20_000 })
+  // (Its "Done" on the bell first: the picture the same each time.)
+  await expect(page.locator('.topbar').getByRole('button', { name: /^Notifications, \d+ new$/ })).toBeVisible({
+    timeout: 20_000,
+  })
   await picture(page, 'chats')
   // (Answered: what runs after finds nothing waiting.)
   await list.getByRole('button', { name: /^Run the tests/ }).click()

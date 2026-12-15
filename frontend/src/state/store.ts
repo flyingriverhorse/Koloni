@@ -1193,7 +1193,7 @@ export const useApp = create<AppStore>()((set, get) => {
     everywhere: null,
 
     async loadBoard() {
-      // What waits anywhere is read with it, in a plain chat too (the rail's badge, the toasts, the list).
+      // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
       const all = ++everywhereAsked
       void api.get<Board>('/board').then(
         board => {
@@ -1559,7 +1559,7 @@ export const useApp = create<AppStore>()((set, get) => {
               filesAt: { key: null, n: get().filesAt.n },
             },
       )
-      // Its project's tab, wherever it was opened from: the list, the Board, a toast, Ctrl+K, a new chat.
+      // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
       const tab = tabOf(snapshot.conversation.project_id)
       const tabs = opened(kept(get().tabs, get().conversations, get().projects), tab)
       set({ tabs })

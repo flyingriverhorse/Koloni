@@ -12,7 +12,7 @@ interface Props {
   /** How often it is asked again. */
   every: number
   onOpen: () => void
-  /** The windows near their limit in what was read (the toasts say each once): told after every reading. */
+  /** The windows near their limit in what was read (the bell says each once): told after every reading. */
   onNear?: (near: Near[]) => void
 }
 
