@@ -10,6 +10,7 @@ model. What the commands print is hidden. Design: `tasarim/specs/
 import asyncio
 import json
 import logging
+import subprocess
 
 import pytest
 
@@ -310,6 +311,12 @@ def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
     client.__exit__(None, None, None)
     kept = everything_kept(client)
     assert SECRET.encode() not in kept and SECRET.encode("utf-16-le")[:-1] not in kept
+    # (nor in the project's git: its branch's commits never hold the file - the worktree its copy)
+    shown = subprocess.run(
+        ["git", "log", "--all", "-p", "--binary"], cwd=project_dir, capture_output=True
+    ).stdout
+    assert shown and SECRET.encode() not in shown
+    assert SECRET.encode("utf-16-le")[:-1] not in shown
 
 
 def test_what_hides_secrets_everywhere_knows_a_given_one_at_once(
