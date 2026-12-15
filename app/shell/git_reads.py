@@ -37,6 +37,27 @@ def _never(word: str, nevers: tuple[str, ...]) -> bool:
     )
 
 
+# F645 (live: `git diff --word-diff=plain -- docs/guide.md` in a Coder's own branch was the shared
+# git card): the options of `git diff`, `log` and `show` that only change how the diff or the
+# history is SHOWN, or which commits - none takes a path, a program or a file (`commands._own_git`,
+# taken whole as written: a part of a name, `--outp`, is no option of these). Off them: --output,
+# --ext-diff, --textconv, -O<orderfile>, --no-index, --word-diff-regex= and -G / -S (a value of
+# their own, needed by no reader yet), the prefixes.
+SHOWS = frozenset(
+    {"--stat", "--numstat", "--shortstat", "--summary", "--compact-summary", "-p", "--patch"}
+    | {"--name-only", "--name-status", "--no-color", "--color=never", "--color-words"}
+    | {f"--word-diff{how}" for how in ("", "=plain", "=porcelain", "=color", "=none")}
+    | {"--no-renames", "-M", "--find-renames", "-w", "--ignore-all-space", "-b"}
+    | {"--ignore-space-change", "--ignore-blank-lines", "--function-context", "-W", "--minimal"}
+    | {"--patience", "--histogram", "--no-prefix", "--oneline", "--decorate", "--no-merges"}
+    | {"--first-parent", "--reverse"}
+)
+# ...and those whose value is a number or letters, written whole.
+SHOWS_VALUED = re.compile(
+    r"-U\d{1,4}|--unified=\d{1,4}|--stat=\d{1,4}(?:,\d{1,4}){0,2}|-M\d{1,3}%?"
+    r"|--find-renames=\d{1,3}%?|--diff-filter=[ACDMRTUXBacdmrtuxb*]{1,16}|--max-count=\d{1,6}"
+    r"|-n\d{1,6}"
+)
 # `git branch` lists with these alone; patterns follow `--list` / `-l` only (else a name is a new
 # branch). Not `-d`, `-m`, `-c`, `-u`, `--set-upstream-to`, `--edit-description`, `-f`, `-t`.
 BRANCH_LISTS = frozenset(

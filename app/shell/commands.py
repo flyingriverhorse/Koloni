@@ -1923,45 +1923,15 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
         frozenset(),
         (),
     ),
-    "diff": (
-        frozenset(
-            {
-                "--check",  # (whitespace errors, said; with `--output` it would write: not listed)
-                "--stat",
-                "--name-only",
-                "--name-status",
-                "--cached",
-                "--staged",
-                "--no-color",
-                "--color=never",
-                "-U0",
-                "-U1",
-                "-U3",
-            }
-        ),
-        frozenset(),
-        (),
-    ),
+    # (`--check`: whitespace errors, said - with `--output` it would write: not listed. How a diff
+    # or the history is shown: `git_reads.SHOWS`, and `SHOWS_VALUED` in `_own_git`.)
+    "diff": (frozenset({"--check", "--cached", "--staged"}) | git_reads.SHOWS, frozenset(), ()),
     "log": (
-        frozenset(
-            {
-                "--oneline",
-                "--stat",
-                "--name-only",
-                "--name-status",
-                "--graph",
-                "--decorate",
-                "--no-color",
-            }
-        ),
+        frozenset({"--graph"}) | git_reads.SHOWS,
         frozenset({"-n"}),
         ("--format=", "--pretty="),
     ),
-    "show": (
-        frozenset({"--stat", "--name-only", "--name-status", "--no-color"}),
-        frozenset(),
-        ("--format=", "--pretty="),
-    ),
+    "show": (git_reads.SHOWS, frozenset(), ("--format=", "--pretty=")),
     "add": (
         frozenset({"-A", "--all", "-u", "--update", "-N", "--intent-to-add", "-q", "--quiet"}),
         frozenset(),
@@ -2134,6 +2104,8 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
             and forms
             or sub == "log"
             and re.fullmatch(r"-\d+", word)
+            or sub in ("diff", "log", "show")
+            and git_reads.SHOWS_VALUED.fullmatch(word)
         ):
             return False
         if not word.startswith("-"):
