@@ -88,10 +88,6 @@ def began(snap, tool):
     return any(a["name"] == "Coder" for a in snap["agents"]) and bool(calls(snap, "Coder", tool))
 
 
-def paths(merge):
-    return sorted(f["path"] for f in merge["files"])
-
-
 def test_where_the_user_is_asked_there_is_one_card_for_an_agent(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -107,7 +103,7 @@ def test_where_the_user_is_asked_there_is_one_card_for_an_agent(
         permission_mode="auto_edit",
     )
     (card,) = kept_cards(client, cid)["merges"]
-    assert paths(card) == ["AGENTS.md", "CLAUDE.md"]
+    assert files(card) == {"AGENTS.md": "ready", "CLAUDE.md": "ready"}
     snap = wait_run(client, cid, run_id)
     # nothing was asked change by change, and nothing is in the project yet
     assert not [f for f in snap["file_changes"] if f["status"] == "proposed"]
@@ -182,7 +178,7 @@ def test_stop_keeps_an_unfinished_agents_work_for_the_user_and_nothing_in_the_pr
     assert not (project_dir / "a.txt").exists()
     assert snap["claims"] == []
     (kept,) = kept_cards(client, cid)["merges"]
-    assert paths(kept) == ["a.txt"] and len(worktrees(project_dir)) == 1
+    assert files(kept) == {"a.txt": "ready"} and len(worktrees(project_dir)) == 1
     assert client.post(f"/api/merges/{kept['id']}/approve").status_code == 200
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
     assert worktrees(project_dir) == []
@@ -243,7 +239,7 @@ def test_stop_while_a_finished_agents_card_waits_keeps_its_work_for_the_user(
     assert snap["runs"][0]["status"] in ("cancelled", "interrupted")
     (kept,) = snap["merges"]
     assert kept["id"] == card["id"] and kept["status"] == "kept"
-    assert paths(kept) == ["AGENTS.md"] and snap["claims"] == []
+    assert files(kept) == {"AGENTS.md": "ready"} and snap["claims"] == []
     assert not (project_dir / "AGENTS.md").exists() and len(worktrees(project_dir)) == 1
     assert client.post(f"/api/merges/{kept['id']}/approve").status_code == 200
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
@@ -366,10 +362,11 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
         cid,
         lambda s: (
             statuses(s) == ["discarded", "kept"]
-            and s["runs"][0]["status"] in ("completed", "failed")
+            and s["runs"][0]["status"] not in ("queued", "running", "waiting_approval")
         ),
         timeout=LONG,
     )
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [status for status, _said in calls(snap, "Coder", "read_file")] == ["succeeded"]
     assert [status for status, _said in calls(snap, "Coder", "edit_file")] == ["succeeded"]
     # the kept card is withdrawn: one card holds all of it, and nothing is in the project yet
@@ -380,6 +377,8 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A2"
     snap = client.get(f"/api/conversations/{cid}").json()
     assert "kept" not in statuses(snap)  # nothing kept after
+    # (both its changes - before it stopped and after - went in with the one merge)
+    assert a_txt(snap) == ["merged", "merged"]
 
 
 def test_stop_while_a_stopped_agent_goes_on_keeps_its_work_for_the_user(
@@ -407,7 +406,7 @@ def test_stop_while_a_stopped_agent_goes_on_keeps_its_work_for_the_user(
     gate.release()
     snap = until(client, cid, lambda s: "kept" in statuses(s), timeout=LONG)
     (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-    assert [f["path"] for f in kept["files"]] == ["a.txt"] and kept["kept_in"]
+    assert files(kept) == {"a.txt": "ready"} and kept["kept_in"]
     assert client.post(f"/api/merges/{kept['id']}/approve").status_code == 200
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
 
@@ -426,8 +425,8 @@ def gated_go_on(make_client, project_dir, coder):
         lead=[GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]],
         permission_mode="auto_edit",
     )
+    (kept,) = kept_cards(client, cid)["merges"]  # (git's own time, before the Lead's next step)
     gate.wait_partial()
-    (kept,) = kept_cards(client, cid)["merges"]
     return client, cid, run_id, gate, kept
 
 
@@ -446,7 +445,9 @@ def test_after_the_user_discarded_its_kept_card_a_stopped_agent_can_go_on(
     status, _said = calls(snap, "Coder", "write_file")[-1]
     assert status == "succeeded"
     card = next(m for m in snap["merges"] if m["status"] == "kept")
-    assert paths(card) == ["AGENTS.md"]  # (its earlier CLAUDE.md went with the card turned down)
+    assert files(card) == {
+        "AGENTS.md": "ready"
+    }  # (its earlier CLAUDE.md went with the card turned down)
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     wait_run(client, cid, run_id)
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A2"
@@ -459,7 +460,7 @@ def test_a_copy_holding_a_file_that_stands_over_later_turns_is_asked_about(
 ):
     """`.claude/` waits on the card for the user, at every level: the Orchestrator's take_in does
     not take it in; the user's Merge does."""
-    from tests.test_take_in_tool import take
+    from tests.test_take_in_tool import result_of, take
 
     git_project(project_dir, monkeypatch)
     client, model, cid, run_id = one(
@@ -479,7 +480,12 @@ def test_a_copy_holding_a_file_that_stands_over_later_turns_is_asked_about(
     )
     wait_run(client, cid, run_id, timeout=LONG)
     (card,) = kept_cards(client, cid)["merges"]
-    assert paths(card) == [".claude/x", "notes.txt"]
+    # (take_in is refused, naming the file: it is taken only on the user's click)
+    answer = result_of(model, "t")
+    assert answer.startswith("WAITS: .claude/x: .claude: ") and "Nothing was taken in" in answer
+    assert files(card) == {".claude/x": "ready", "notes.txt": "ready"}
+    (asked,) = [f for f in card["files"] if f["path"] == ".claude/x"]
+    assert "at every permission level" in asked["note"]
     assert not (project_dir / ".claude").exists() and not (project_dir / "notes.txt").exists()
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     assert (project_dir / ".claude" / "x").read_text(encoding="utf-8") == "{}"
