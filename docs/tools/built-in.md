@@ -243,9 +243,11 @@ your uncommitted changes are in the way, or where the branch does not merge clea
 to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card-0114)).
 
-**Red work.** Where the work's own tests failed, did not run or ran on an older state, `take_in` takes
-nothing in unless the Orchestrator gives its reason (`although`): "WAITS: its own tests do not vouch
-for it (…); nothing was taken in." With a reason the work goes in, and the card says **Taken in by the
+**Red work.** Where the work's own tests failed, ran on an older state, or were stopped or held back
+before they ran, `take_in` takes nothing in unless the Orchestrator gives its reason (`although`):
+"WAITS: its own tests do not vouch for it (…); nothing was taken in." Not where KOLONİ only did not run
+the changed tests itself - their runner cannot run just them: the facts say "KOLONİ did not run its
+changed tests itself (…) - the agent's own report says what it ran", and no reason is asked. With a reason the work goes in, and the card says **Taken in by the
 Orchestrator although its tests failed · it said:** and the reason. Such work still counts as red: it
 moves no test count.
 
