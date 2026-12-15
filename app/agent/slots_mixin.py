@@ -415,8 +415,8 @@ class SlotsMixin:
         return word
 
     async def _back_to_listen(self: "AgentRunner", ctx: Ctx) -> None:
-        """Put the Orchestrator back to work while it answers a word of the user's and writes
-        nothing. It waits for no place among the turn's (its agents keep theirs), but for its
+        """Put the Orchestrator back to work while it answers a word of the user's. It waits for
+        no place among the turn's (its agents keep theirs), but for its
         turn, as `_settle` does: one turn of an agent at a time, so an answer it gives an agent
         meanwhile ends first. It is counted at work in KOLONİ and on its provider (`_placed`,
         lent as `_lend_slot` lends: none of the turn's places is taken), so who comes next waits

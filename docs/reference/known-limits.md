@@ -199,10 +199,8 @@ messages.
   else in a run of its own once its run ends; agy is out of reach while it works, as before, and
   takes a message up only once it has finished. Where the Orchestrator's answer ends before a message
   is taken up, it is told on its own record - which no step reads any more.
-- Talking while agents work: the Orchestrator's steps that answer your word are refused KOLONİ's
-  Write files, Edit files, Diagram pictures, Run commands, a skill's script, Web requests and any MCP
-  server's tool; a CLI Orchestrator's own tools are only told so. While it answers your word the
-  Orchestrator waits for no room among the
+- Talking while agents work: while it answers your word the Orchestrator keeps every tool, and
+  waits for no room among the
   agents at work: it is counted at work in the project and on its provider (who comes next waits for
   it), but a provider let work at one at once gets one more request beside its agents' then, and the
   answer may have one more at work than the chat's setting until its next wait. Whether you look at a

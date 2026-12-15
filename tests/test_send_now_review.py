@@ -2,14 +2,14 @@
 agent is never a turn of its own; a word Claude Code read steered in is not sent again to a session
 it goes on in; Copilot's answer to a send is no reading of it (C2: its user.message naming the
 send is, before its idle); the Orchestrator answers a word
-while its agents hold every place; a step that answers writes nothing; K5 quotes a push the user
+while its agents hold every place (with every tool since G53); K5 quotes a push the user
 asked for by Send now, and a later word takes it back."""
 
 import contextlib
 
 import pytest
 
-from app.agent.words import LISTEN, TOLD_UNREAD, WORD_MAYBE_UNREAD
+from app.agent.words import TOLD_UNREAD, WORD_MAYBE_UNREAD
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
@@ -154,31 +154,6 @@ def test_with_one_place_too(make_client, wait_run, project_dir):
     until(client, cid, lambda s: any(m["content"] == "ANSWERED" for m in s["messages"]))
     a.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-
-
-def test_a_step_that_answers_writes_nothing_through_any_tool(make_client, wait_run, project_dir):
-    gate = Gate()
-    client, model, cid, run_id = setup(make_client, project_dir, {"Lead": [gate.step(text("x"))]})
-    gate.wait_partial()
-    runner = client.app.state.runner
-    lead = runner._lead_of(run_id)
-    runner._listening.add(lead.agent_id)
-    refused = [
-        "write_file",
-        "edit_file",
-        "diagram_image",
-        "run_command",
-        "run_skill_script",
-        "http_request",
-        "read_page",  # (a GET as http_request's, through a CLI)
-        "github__create_or_update_file",
-    ]
-    assert all(runner._listen_refuses(lead, name) == LISTEN for name in refused)
-    for name in ("remember", "add_task", "spawn_agent", "message_agent", "stop_agent", "read_file"):
-        assert runner._listen_refuses(lead, name) is None
-    runner._listening.discard(lead.agent_id)
-    gate.release()
-    wait_run(client, cid, run_id)
 
 
 def test_a_word_put_in_its_own_turn_keeps_what_it_asked_of_a_spoken_answer(

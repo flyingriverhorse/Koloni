@@ -394,7 +394,7 @@ class MemoryMixin:
 
     def note_from_user(self: "AgentRunner", run_id: str, content: str) -> dict | str:
         """The user writes on a turn's notebook; the reason, when the turn is not one
-        that can be written on. ToolError when the notebook is full."""
+        that can be written on. ToolError when the note does not fit the notebook's room."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             cid, status = run.conversation_id, run.status

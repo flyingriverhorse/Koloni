@@ -251,15 +251,13 @@ STILL_AT_WORK = (
     "{team} is still at work after {minutes} minutes ({who}). Wait again, go on "
     "without it, or end with what is left undone in your report."
 )
-# (Two teams waiting on each other would each wait out its time, again and again.)
-WAITS_MOST = 3
-WAITED_ENOUGH = (
-    f"at most {WAITS_MOST} waits for an agent in a turn: go on without it, or end "
-    "with what is left undone in your report"
-)
+# (Teams waiting on each other would each wait out its time, again and again: told at once, by
+# what the waits are - `_ring` - never by a count of them. G52, live: a count of three waits a
+# turn refused a lead's fourth at minute 5 of one long answer.)
 BOTH_WAIT = (
-    "{team} is waiting on your team's work itself: neither would end. Do your part of "
-    "what it needs first, or end with what is left undone in your report."
+    "{team} is waiting on your team's work itself (or on a team that waits for yours): neither "
+    "would end. Do your part of what it needs first, or end with what is left undone in your "
+    "report."
 )
 STOPPED_WAITING = "Your work was stopped while you waited: {why}"
 
@@ -268,13 +266,13 @@ async def wait_for_team(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
     """The `wait_for_team` tool: wait, holding no place, until a team's work in this turn has ended.
     The team is the one `args["team"]` names.
     It also returns when a message reaches the waiter, WAIT_SECONDS have gone by, or the waiter
-    is stopped (`stop_team`). It does not wait where that team waits on the waiter's (`BOTH_WAIT`),
-    nor past WAITS_MOST calls. Returns what the waiter is told."""
+    is stopped (`stop_team`). It does not wait where that team waits on the waiter's, itself or
+    through the teams it waits for (`_ring`, `BOTH_WAIT`). Returns what the waiter is told."""
     mine, other, found, heard = _waited_for(runner, ctx, args)
     said = _team_now(runner, ctx, *found, heard)
     if said is not None:
         return said
-    if (ctx.run_id, other, mine) in runner._waiting_on.values():
+    if _ring(runner, ctx.run_id, mine, other):
         return BOTH_WAIT.format(team=found[0])
     loop = asyncio.get_running_loop()
     until = loop.time() + WAIT_SECONDS
@@ -329,12 +327,25 @@ def _waited_for(
                 "no other team of this chat with a lead is named "
                 f"{args.get('team')}: {', '.join(t.name for _r, t, _l in others)}"
             )
-        waits = runner._team_waits[(ctx.run_id, ctx.agent_id)] = (
-            runner._team_waits.get((ctx.run_id, ctx.agent_id), 0) + 1
-        )
-        if waits > WAITS_MOST:
-            raise ToolError(WAITED_ENOUGH)
         return mine[0], found[0], found[1:], _heard(session, ctx)
+
+
+def _ring(runner: "AgentRunner", run_id: str, mine: str, other: str) -> bool:
+    """Whether the team `other` waits on `mine` - itself, or through the teams it waits for, as
+    the turn's waits stand now (`runner._waiting_on`): then a wait on it would never end."""
+    waits: dict[str, set[str]] = {}
+    for run, waiter, waited in runner._waiting_on.values():
+        if run == run_id:
+            waits.setdefault(waiter, set()).add(waited)
+    seen, todo = set(), [other]
+    while todo:
+        team = todo.pop()
+        if team == mine:
+            return True
+        if team not in seen:
+            seen.add(team)
+            todo += waits.get(team, ())
+    return False
 
 
 def _heard(session, ctx: "Ctx") -> int:
@@ -947,7 +958,5 @@ def ended(runner: "AgentRunner", run_id: str) -> None:
     candidates (`_forget_apart`)."""
     runner._asks_open.pop(run_id, None)
     runner._forget_apart(run_id)
-    for key in [key for key in runner._team_waits if key[0] == run_id]:
-        del runner._team_waits[key]
     for task in runner._asks_late.pop(run_id, []):
         task.cancel()
