@@ -101,8 +101,13 @@ async def at_end(runner: "AgentRunner", child: "Ctx") -> None:
             for row, _team, _lead in runner._rows(session, child.cid)
         ):
             return
-    if (place := _place(runner, child)) is not None and (now := await _kept(place)) is not None:
-        runner.__dict__.setdefault("_tests_at_end", {})[child.agent_id] = now
+    place = _place(runner, child)
+    now = await _kept(place) if place is not None else None
+    ends = runner.__dict__.setdefault("_tests_at_end", {})
+    if now is None:  # (no record now: never an earlier end's, held as this one's)
+        ends.pop(child.agent_id, None)
+    else:
+        ends[child.agent_id] = now
 
 
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
