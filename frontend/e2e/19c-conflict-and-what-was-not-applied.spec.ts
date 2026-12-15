@@ -33,12 +33,18 @@ async function twoCoders(page: Page) {
 /** The Coder's card, once its work waits: its Merge refused while your own alpha.txt is in the way. */
 async function inTheWay(page: Page) {
   const { chat, cid } = await twoCoders(page)
-  await chat.getByRole('button', { name: 'Merge', exact: true }).click() // (Coder 2's: nothing in its way)
+  // (Each Merge on its own card: under load both cards can stand at once - Coder 2's merge not over yet.)
+  const merge = async (agent: string) =>
+    chat
+      .locator('.cmd-approval', { hasText: `Merge ${await branchOf(page, cid, agent)} into main?` })
+      .getByRole('button', { name: 'Merge', exact: true })
+      .click()
+  await merge('Coder 2') // (nothing in its way)
   const card = chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)
   await expect(card).toBeVisible({ timeout: 20_000 })
   // While the card waits, the same file appears in the project by the user's own hand.
   writeFileSync(path.join(root, 'alpha.txt'), 'mine\n')
-  await chat.getByRole('button', { name: 'Merge', exact: true }).click()
+  await merge('Coder')
   const why = chat.getByText(/in the way.*alpha\.txt/).first()
   await expect(why).toBeVisible({ timeout: 15_000 })
   expect(readFileSync(path.join(root, 'alpha.txt'), 'utf8')).toBe('mine\n')
