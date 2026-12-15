@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, or_, select, update
+from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
@@ -773,37 +773,12 @@ class LivingMixin:
     @staticmethod
     def _waiting_notes(session, cid: str, but: str | None) -> list[Message]:
         """`_adopt_notes`' notes - and what wakes an answer (`_wake`): the reports left for an
-        Orchestrator of a plain chat answer of `cid` that ended, unread, oldest first."""
-        sender = aliased(Agent)
+        Orchestrator of a plain chat answer of `cid` that ended, unread, oldest first; never
+        those of the turn `but` (None: none left out)."""
         return list(
             session.scalars(
-                select(Message)
-                .join(Run, Run.id == Message.run_id)
-                .join(Agent, Agent.id == Message.agent_id)
-                .where(
-                    Message.conversation_id == cid,
-                    Message.role == "agent",
-                    Message.delivered_at.is_(None),
-                    Run.conversation_id == cid,
-                    Run.id != (but or ""),
-                    Run.status.in_(TERMINAL),
-                    # (a plain chat answer's - an approved plan's work's too -: never a job's,
-                    or_(Run.by_user, Run.users_click, Run.woken),
-                    Run.task_id.is_(None),  # a To-do task's, nor a plan's own)
-                    Run.plan_turn.is_(False),
-                    Agent.depth == 0,
-                    or_(
-                        Message.created_at > Run.ended_at,
-                        Message.from_agent_id.in_(
-                            select(sender.id).where(
-                                sender.run_id == Message.run_id,
-                                # (deeper: one below an agent that outlived the answer, whose
-                                # message to it came as it ended - `_to_lead_later`)
-                                or_(sender.depth == 1, Run.outlived & (sender.depth > 1)),
-                            )
-                        ),
-                    ),
-                )
+                _waiting(select(Message))
+                .where(Message.conversation_id == cid, Run.id != (but or ""))
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             )
         )
@@ -1094,4 +1069,50 @@ def _opened_by(session, agent: Agent, by: Ctx) -> bool:
         and opener is not None
         and opener.depth == 0
         and agent.run_id in chain_of(session, by.run_id)
+    )
+
+
+def _waiting(query):
+    """`query` (over `Message`) narrowed to the reports `_waiting_notes` reads: left for an
+    Orchestrator of a plain chat answer of the message's chat that ended, unread."""
+    sender = aliased(Agent)
+    return (
+        query.join(Run, Run.id == Message.run_id)
+        .join(Agent, Agent.id == Message.agent_id)
+        .where(
+            Message.role == "agent",
+            Message.delivered_at.is_(None),
+            Run.conversation_id == Message.conversation_id,
+            Run.status.in_(TERMINAL),
+            # (a plain chat answer's - an approved plan's work's too -: never a job's,
+            or_(Run.by_user, Run.users_click, Run.woken),
+            Run.task_id.is_(None),  # a To-do task's, nor a plan's own)
+            Run.plan_turn.is_(False),
+            Agent.depth == 0,
+            or_(
+                Message.created_at > Run.ended_at,
+                Message.from_agent_id.in_(
+                    select(sender.id).where(
+                        sender.run_id == Message.run_id,
+                        # (deeper: one below an agent that outlived the answer, whose
+                        # message to it came as it ended - `_to_lead_later`)
+                        or_(sender.depth == 1, Run.outlived & (sender.depth > 1)),
+                    )
+                ),
+            ),
+        )
+    )
+
+
+def reports_waiting(session, ids: list[str]) -> dict[str, int]:
+    """How many reports `_waiting_notes` finds in each chat of `ids`, in one query (the chat
+    list's: one query a chat made it slow); a chat with none is left out."""
+    return dict(
+        session.execute(
+            _waiting(select(Message.conversation_id, func.count()))
+            .where(Message.conversation_id.in_(ids))
+            .group_by(Message.conversation_id)
+        )
+        .tuples()
+        .all()
     )

@@ -349,7 +349,12 @@ What is not framed:
   yours that origin does not have, in any worktree of yours
   ([Branches](../use/workspace.md#branches)).
 - **Commands in Docker** (the [Project page](../use/project-page.md#commands) › **Run commands on**): a fresh container for each command, with only
-  the folder mounted and the network off unless you allow it.
+  the folder mounted and the network off unless you allow it. Since 0.1.14 KOLONİ's own git in an
+  agent's worktree (its commit at the end of the agent's line, a merge of your branch into it, a look
+  at what is not committed) runs only where the worktree's `.git` file still leads into your
+  repository's own git folder, and each such git is told that folder, so a later rewrite of the file is
+  not read: a script that rewrote it to a git folder of its own making cannot have that git run a
+  program on this machine. The commit is refused, and the work stays on its card.
 - **Web searches and requests** reach only public addresses, never this machine or your local
   network. A page read through a CLI (**Read pages**) is asked about as a plain GET is, and its host is
   looked up and found public before any CLI is given the address; the CLI is started with its fetch tool

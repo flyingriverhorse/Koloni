@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived
-from app.agent.living_mixin import LivingMixin
+from app.agent.living_mixin import reports_waiting
 from app.agent.words import AGENT_TERMINAL
 from app.api.deps import (
     get_session,
@@ -157,27 +157,29 @@ def _listed(session: Session, *where) -> list[dict]:
         task.conversation_id: {"id": task.id, "status": task.status, "waiting": task.id in waits}
         for task in tasks
     }
+    reports = reports_waiting(session, [one.id for one in found])
     return [
         {
             **conversation_out(one),
             "kept": one.id in kept,
             "wrote": one.id in wrote,
             # (its agents' reports no answer read yet - one put away wakes none: `_wake`)
-            "reports": len(LivingMixin._waiting_notes(session, one.id, None)),
+            "reports": reports.get(one.id, 0),
             "backlog_task": of.get(one.id),
         }
         for one in found
     ]
 
 
+# (Both plain `def`: read in the thread pool, every other request of the page goes on meanwhile.)
 @router.get("/conversations", response_model=list[ConversationListed])
-async def list_every_conversation(session: Session = Depends(get_session)):
+def list_every_conversation(session: Session = Depends(get_session)):
     """The chats of every folder, and those of none, the latest first."""
     return _listed(session)
 
 
 @router.get("/projects/{project_id}/conversations", response_model=list[ConversationListed])
-async def list_conversations(project_id: str, session: Session = Depends(get_session)):
+def list_conversations(project_id: str, session: Session = Depends(get_session)):
     """The chats of one folder, the latest first."""
     return _listed(session, Conversation.project_id == project_id)
 
