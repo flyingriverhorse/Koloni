@@ -196,7 +196,9 @@ def test_a_picture_shown_from_a_copy_that_was_stopped_is_the_projects_again(
     snap = until(
         client,
         cid,
-        lambda s: s["runs"][0]["status"] not in ("running", "waiting_approval"),
+        lambda s: (
+            s["runs"][0]["status"] not in ("running", "waiting_approval") and len(s["merges"]) == 1
+        ),
         timeout=LONG,
     )
     # (its half work waits on its branch's kept card, not in the project; what is shown is the
