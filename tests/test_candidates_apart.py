@@ -206,7 +206,8 @@ def test_a_candidate_may_not_message_a_sibling_but_its_opener_and_the_lead_it(
         {
             "Lead": [
                 TWO,
-                text("go on"),  # (its answer to Coder's message, taken while it waits)
+                # (Coder's message reaches it as a note at this step, beside the reports - F640:
+                # a waiting lead takes no answer turn)
                 step(call("message_agent", {"to": "Coder 2", "message": "what did you do?"}, "lm")),
                 text("done"),
             ],
@@ -234,6 +235,8 @@ def test_a_candidate_may_not_message_a_sibling_but_its_opener_and_the_lead_it(
     )
     assert "I scored 100" not in said_to(model, "Coder 2")
     assert result(snap, "m2")["status"] == "succeeded", result(snap, "m2")
+    assert result(snap, "m2")["result"].startswith("noted:"), result(snap, "m2")
+    assert "nearly there" in said_to(model, LEAD_OF_WEB)  # (read at its lead's next step)
     # O2 (0.1.12): its work was picked - it takes no more, so the work picked does not change.
     told = result(snap, "lm")
     assert told["status"] == "failed", told["result"]
