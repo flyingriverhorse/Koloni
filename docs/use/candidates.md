@@ -397,7 +397,7 @@ The message is not sent, and the box says why:
 | Refused | Why |
 |---|---|
 | in a chat with no project folder | each candidate works on the folder's git branch of its own |
-| where the folder is not a git repository's top folder with a commit, on a branch - or the chat is on one part of it (not with Plan first on: plans change nothing) | "Candidates need the project to be a git repository …": N agents would otherwise write in one folder |
+| where the folder is not a git repository's top folder with a commit, on a branch (not with Plan first on: plans change nothing). A chat set to one part of the project is fine: each candidate works on a branch of the whole project, its commands in that part's folder | "Candidates need the project to be a git repository …": N agents would otherwise write in one folder |
 | a number other than 2 to 5, or above **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
 | where the chat's Orchestrator opens no agents | its role has no `spawn_agent` |
 | `/candidates` with no task after it (and no file added) | "Write the task after /candidates" |

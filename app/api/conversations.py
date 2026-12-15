@@ -1196,10 +1196,11 @@ def _plans(conversation: Conversation, body: MessageIn) -> bool:
 
 
 def _branches(session: Session, conversation: Conversation) -> bool:
-    """Whether git would hold each candidate's branch: a chat on the whole project, whose folder is
-    a repository's top with a commit, on a branch (as the turn's start reads it: `_git_start`)."""
+    """Whether git would hold each candidate's branch: a folder that is a repository's top with a
+    commit, on a branch (as the turn's start reads it: `_git_start`) - a chat set to a part too:
+    its candidates work on branches of the whole project, their commands in the part (K2)."""
     project = project_of(session, conversation)
-    if project is None or conversation.part or not (Path(project.root_path) / ".git").exists():
+    if project is None or not (Path(project.root_path) / ".git").exists():
         return False
     seen = git.where(Path(project.root_path))
     return bool(seen and seen["branch"] and seen["head"])

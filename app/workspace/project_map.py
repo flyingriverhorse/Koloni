@@ -293,9 +293,10 @@ def part_of(root: str, wanted: str) -> str | None:
     """The part of the project's map (`scan`) a folder names, as the map has it ("core/").
     None for "." (the whole project). ValueError with why for any other folder: an absolute path,
     one with "..", a link, a folder that is not a part. Blocking. A part is in its agent's
-    working copy (a copy of that part alone, `copies.make`): the walk that finds parts passes by
-    what a copy leaves out (git-ignored folders, `copies.NOT_COPIED`), so its folder is there
-    too."""
+    working copy (its branch's worktree, of the whole project: K2): the walk that finds parts
+    passes by what a copy leaves out (git-ignored folders, `copies.NOT_COPIED`), so its folder is
+    there too. shortcut: not where the worktree is made from the branch's HEAD (`from_head`, over
+    a copy's caps) and git tracks nothing of the part yet; say so to its agent if that is met."""
     name = wanted.strip().replace("\\", "/")
     name = name if name == ROOT else name.removeprefix("./")
     if name in ("", ".", ROOT):

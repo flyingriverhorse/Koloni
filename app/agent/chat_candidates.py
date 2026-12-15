@@ -44,8 +44,8 @@ ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most}
 NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
 # ... and but with Plan first on (plans change nothing): each candidate works on a branch.
 NO_GIT = (
-    "Candidates need the project to be a git repository (its top folder, a commit, on a branch) "
-    "and the chat on the whole project: each candidate works on a git branch of its own"
+    "Candidates need the project to be a git repository (its top folder, a commit, on a branch): "
+    "each candidate works on a git branch of its own"
 )
 
 # What the Orchestrator is told on spawn_agent while the wish is open (`told`).

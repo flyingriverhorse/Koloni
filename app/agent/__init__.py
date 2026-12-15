@@ -291,7 +291,6 @@ from app.agent.words import (
     MAX_SENT_BACK,
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
-    NOT_IN_THE_PART,
     NOT_ON_BRANCH_AGAIN,
     NOT_WORK,
     OPEN,
@@ -1929,34 +1928,14 @@ class AgentRunner(
                 return Workspace(kept)
         return Workspace(ctx.folder)
 
-    def _copy_part(self, owner: str | None) -> str | None:
-        """The part the working copy of this owner holds, made or about to be: a
-        sub-agent in a part gets a copy of that part alone. None: the whole project, or none.
-        shortcut: an Orchestrator's copy (a recipe's, a side's, a night job's) is the whole
-        project - agents of other parts share it; and one below a part's agent spawned in
-        another part shares that part copy, where its own part is refused with why
-        (`_outside`). Give each part its copy if teams across parts need it."""
-        if owner is None:
-            return None
-        if owner in self._copies:
-            made = self._copies[owner]
-            return made.part if made is not None else None
-        above = self._ctxs.get(owner)
-        return above.part if above is not None and above.depth else None
-
     def _make_copy(
-        self,
-        ctx: Ctx,
-        owner: str,
-        name: str,
-        linked: bool,
-        part: str | None,
-        left: dict | None = None,
+        self, ctx: Ctx, owner: str, name: str, linked: bool, left: dict | None = None
     ) -> Callable[[], copies.Copy]:
         """What makes an owner's working copy, in a thread: on a git branch of its own where its
         opener asked - or the one it stopped on (`left`, `_branch_again`) - or, where git
         refuses that now, a copy as any, and why is kept for its opener (`_no_branch`).
-        One opened again keeps the snapshot it began from, and why it began from a commit."""
+        One opened again keeps the snapshot it began from, and why it began from a commit.
+        Of the whole project, an agent of one part's too (K2): its commands run in its part."""
         short = self._on_branch.pop(owner, None)
         start, tip = (left["start"], left["tip"]) if left else (None, None)
 
@@ -1978,8 +1957,8 @@ class AgentRunner(
                         made.not_taken = tuple(left.get("not_taken") or ())
                     return made
                 except git.Refused as exc:
-                    return self._branch_refused(ctx, owner, name, (linked, part), left, str(exc))
-            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked, part)
+                    return self._branch_refused(ctx, owner, name, linked, left, str(exc))
+            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked)
 
         return make
 
@@ -2167,14 +2146,7 @@ class AgentRunner(
         async with way:
             making = asyncio.ensure_future(
                 asyncio.to_thread(
-                    self._make_copy(
-                        ctx,
-                        owner,
-                        name,
-                        _links_in_copy(self._ctxs[owner].model),
-                        self._copy_part(owner),
-                        left,
-                    )
+                    self._make_copy(ctx, owner, name, _links_in_copy(self._ctxs[owner].model), left)
                 )
             )
             try:
@@ -7862,15 +7834,8 @@ class AgentRunner(
         # said yes to it, on its card).
         # shortcut: and no claim holds it (claims are of project files) - two agents may
         # write it at once; claim it by its full path if that is ever seen.
-        outside = Path(planned.path).is_absolute()
-        # Not another part's, in a copy of one part (made or about to be) - before
-        # the file is waited for, so a refused write holds no file.
-        part = None if outside else self._copy_part(self._works_in(ctx))
-        if part is not None and not copies._holds(part, planned.path, Path(ctx.folder)):
-            raise ToolError(
-                NOT_IN_THE_PART.format(path=planned.path, part=part, project=ctx.folder)
-            )
-        return outside
+        # (An agent of one part writes any of the project's files: its branch holds them all, K2.)
+        return Path(planned.path).is_absolute()
 
     def _copy_ws(self, copy: copies.Copy, planned: PlannedChange) -> Workspace:
         """Where a write (`_write`) is made in a working copy; refused where it has no place."""

@@ -256,6 +256,37 @@ def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, proj
     assert posted.status_code == 422 and chat_candidates.NO_GIT in posted.text, posted.text
 
 
+def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_dir):
+    # (K2: a part's agent works on a branch of the whole project - the refusal's reason is gone)
+    (project_dir / "core").mkdir()
+    (project_dir / "core" / "pyproject.toml").write_text("", encoding="utf-8")
+    gates = [Gate(), Gate()]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("two Coders at work"), text("one back"), text("both back")],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    done = client.patch(f"/api/conversations/{cid}", json={"part": "core"}, headers=OWN)
+    assert done.status_code == 200 and done.json()["part"] == "core/", done.text
+    run_id = send(client, cid, most=2)
+    snap = wait_run(client, cid, run_id, 30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    found = cards(client, cid)
+    assert sorted(found) == ["Coder", "Coder 2"], found
+    for name, card in found.items():
+        assert card.branch and card.branch["name"].startswith("koloni/coder-"), (name, card.branch)
+        assert card.taken["measured"].startswith(f"KOLONİ measured {name}'s work"), card.taken
+    told = str(model.calls_of["Coder"][0][0]["content"])
+    assert 'You work in the project\'s part "core/"' in told
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"  # (nothing in by itself)
+
+
 def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir):
     # (a 0.1.14 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
     client, _model = make_client({})

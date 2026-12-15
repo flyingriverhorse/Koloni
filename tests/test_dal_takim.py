@@ -393,25 +393,16 @@ def test_on_branch_with_a_tier_opens_the_agent_and_its_card_says_the_openers_why
     assert snap["agents"][1]["chosen_why"] == WHY  # (no tier models here: `tier` stays None)
 
 
-@pytest.mark.parametrize("more", [{}, {"folder": "."}])
-def test_a_refused_branch_with_a_tier_and_why_is_still_refused(
-    make_client, wait_run, repo, project_dir, more
-):
-    # No git there, or a folder beside on_branch: refused with the branch's own words, not "why".
-    where = repo if more else project_dir.parent / "plain"
+def test_a_refused_branch_with_a_tier_and_why_is_still_refused(make_client, wait_run, project_dir):
+    # No git there: refused with the branch's own words, not "why". (A folder beside on_branch is
+    # taken since K2: `test_copy_part.py`'s `test_on_branch_with_folder_is_accepted`.)
+    where = project_dir.parent / "plain"
     where.mkdir(exist_ok=True)
     lead = [
         step(
             call(
                 "spawn_agent",
-                {
-                    "role": "Coder",
-                    "task": "x",
-                    "on_branch": "fix",
-                    "tier": "balanced",
-                    "why": WHY,
-                    **more,
-                },
+                {"role": "Coder", "task": "x", "on_branch": "fix", "tier": "balanced", "why": WHY},
                 "s",
             )
         ),
@@ -420,7 +411,7 @@ def test_a_refused_branch_with_a_tier_and_why_is_still_refused(
     client, _pid, cid, run_id = start(make_client, where, [text("A done")], lead=lead)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (tool,) = snap["tool_calls"]
-    said = "not both" if more else "not the top folder of a git"
+    said = "not the top folder of a git"
     assert tool["status"] == "failed" and said in tool["result"], tool["result"]
     assert len(snap["agents"]) == 1
 

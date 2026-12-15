@@ -282,18 +282,19 @@ def test_an_instruction_file_the_user_asked_for_goes_in_on_their_quoted_words(
     assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
 
 
-def test_an_instruction_file_in_a_copy_goes_in_on_the_users_quoted_words(
+def test_a_parts_instruction_file_goes_in_on_the_users_quoted_words(
     make_client, wait_run, project_dir
 ):
     from tests.test_claim_scenarios import write
 
-    # (a part's agent works in a plain copy of its part, a repository or not: `part_run`)
+    # (a part's agent works on a branch of the whole project, its own AGENTS.md in its folder)
     coder = [step(write("core/AGENTS.md", "always do X\n", "w")), text("done")]
     lead = [PART_SPAWN, take(id="t0"), take(said=ASKED, id="t"), text("in")]
     client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
     model = model_of(client)
-    assert result_of(model, "t0").startswith(f"{WAITS_HEAD}it holds core/AGENTS.md")
-    assert result_of(model, "t").startswith("TAKEN: "), result_of(model, "t")
+    steer = take_in_texts.STEER_WAITS.format(files="core/AGENTS.md")
+    assert result_of(model, "t0") == WAITS.format(why=steer), result_of(model, "t0")
+    assert plain(result_of(model, "t")) == taken(), result_of(model, "t")
     assert (project_dir / "core/AGENTS.md").read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
     assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
@@ -366,9 +367,7 @@ def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, proj
     assert not (project_dir / path).exists() and merges(snap) == ["kept"]
 
 
-def test_a_secret_name_under_github_never_rides_in_from_a_plain_copy(
-    make_client, wait_run, project_dir
-):
+def test_a_secret_name_under_a_parts_github_never_rides_in(make_client, wait_run, project_dir):
     from tests.test_claim_scenarios import write
 
     coder = [step(write("core/.github/.env", "X=1\n", "w")), text("done")]
@@ -975,9 +974,9 @@ def test_a_turn_that_ends_in_an_internal_error_keeps_the_waiting_work_on_its_car
     assert merge["status"] == "kept" and merge["taken"]["waits"] is True
 
 
-# --- a part's agent keeps the plain copy of its kind (0.1.14): take_in of such a card ------------
-# (Restored from before the flip on the one vehicle that still reaches it: an agent opened on one
-# part of the project, `folder`.)
+# --- a part's agent: on a branch of the whole project since K2 (`tests/test_copy_part.py`) ------
+# (Its plain copy, and the take_in of such a card file by file - a file that cannot be written, a
+# card partly taken - were reached here through `folder` alone: that path is no new agent's now.)
 
 PART_SPAWN = step(
     call("spawn_agent", {"role": "Coder", "task": "change it", "folder": "core"}, "s")
@@ -985,8 +984,7 @@ PART_SPAWN = step(
 
 
 def part_run(make_client, project_dir, wait_run, lead, coder):
-    """A project with one part, core/, its lines.txt; a repository - the part's agent still gets
-    a plain copy of its part."""
+    """A repository with one part, core/, its lines.txt: the part's agent works on a branch."""
     from tests.test_take_in_scenarios import repository
 
     (project_dir / "core").mkdir()
@@ -998,70 +996,3 @@ def part_run(make_client, project_dir, wait_run, lead, coder):
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return client, cid, snap
-
-
-def core_line(project_dir, n=1):
-    return (project_dir / "core" / "lines.txt").read_text().split("\n")[n]
-
-
-PART_CODER = [step(edit("two", "TWO-agent", path="core/lines.txt")), text("Done.")]
-
-
-def test_a_parts_file_that_cannot_be_written_is_said_and_only_the_other_is_on_record(
-    monkeypatch, make_client, wait_run, project_dir
-):
-    from app.agent import AgentRunner
-    from app.agent.take_in_texts import TAKEN_PART
-
-    real = AgentRunner._apply_file
-
-    def one_fails(self, ctx, copy, ws, path, together):
-        if path == "core/other.txt":
-            raise PermissionError(13, "made-up: the file is open elsewhere")
-        return real(self, ctx, copy, ws, path, together)
-
-    monkeypatch.setattr(AgentRunner, "_apply_file", one_fails)
-    coder = [
-        step(edit("two", "TWO-agent", path="core/lines.txt")),
-        step(edit("a", "A-agent", id="e2", path="core/other.txt")),
-        text("done"),
-    ]
-    client, _cid, snap = part_run(
-        make_client, project_dir, wait_run, [PART_SPAWN, take(id="t", said="ok"), text("in")], coder
-    )
-    answer = result_of(model_of(client), "t")
-    assert answer.startswith(TAKEN_PART.split("{")[0]) and "lines.txt" in answer, answer
-    assert "other.txt" in answer and "made-up: the file is open elsewhere" in answer
-    assert core_line(project_dir) == "TWO-agent"
-    assert (project_dir / "core" / "other.txt").read_text() == "a\nb\n"
-    (merge,) = snap["merges"]
-    assert merge["taken"]["by"] == "orchestrator" and merge["status"] == "kept"
-
-
-def test_a_parts_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in_brought(
-    make_client, wait_run, project_dir
-):
-    coder = [
-        step(edit("two", "TWO-agent", path="core/lines.txt")),
-        step(edit("a", "A-agent", id="e2", path="core/other.txt")),
-        text("done"),
-    ]
-    client, cid, snap = part_run(
-        make_client, project_dir, wait_run, [PART_SPAWN, text("ready")], coder
-    )
-    (merge,) = snap["merges"]
-    done = client.post(f"/api/merges/{merge['id']}/approve", json={"files": ["core/other.txt"]})
-    assert done.status_code == 200, done.text
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2"), text("in")]
-    snap = again(client, cid, "the rest too", wait_run)
-    assert result_of(model, "t2").startswith("TAKEN: ")
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied"
-    pid = snap["conversation"]["project_id"]
-    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
-    (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"].startswith("Took Coder's work into the project (1 file,"), row["what"]
-    assert (
-        row["undo_reason"] == "not committed: each change's own Revert under Changes takes it back"
-    )

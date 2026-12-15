@@ -39,21 +39,24 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
-def old_card(settings, project, place="project", tree=TREE, secret_held=()):
+def old_card(settings, project, place="project", tree=TREE, secret_held=(), base=BASE, part=None):
     """A sub-agent's kept copy and its card as 0.1.13 left them at its end, `place`: the project's
-    own `.koloni/copies/` (a project with no git) or the runtime's copies folder; the copy's folder."""
-    (project / "a.txt").write_bytes(BASE["a.txt"].encode())
+    own `.koloni/copies/` (a project with no git) or the runtime's copies folder; the copy's folder.
+    `part`: a copy of that part of the project alone, as its agent's record says (`parts`)."""
+    for path, body in base.items():
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        (project / path).write_bytes(body.encode())
     runtime = settings.runtime_root
     held = (
         copies.in_project(project, runtime, copies.FOLDER)
         if place == "project"
         else copies.folder(runtime)
     ) / AGENT
-    for folder, files in ((held / "base", BASE), (held / "tree", tree)):
+    for folder, files in ((held / "base", base), (held / "tree", tree)):
         for path, body in files.items():
             (folder / path).parent.mkdir(parents=True, exist_ok=True)
             (folder / path).write_bytes(body.encode())
-    digests = {path: hashlib.sha256(body.encode()).hexdigest() for path, body in BASE.items()}
+    digests = {path: hashlib.sha256(body.encode()).hexdigest() for path, body in base.items()}
     said = {"files": digests, "joined": {}, "git": False, "left": [], "secret_held": [*secret_held]}
     (held / "base.json").write_text(json.dumps(said), encoding="utf-8")
     upgrade_db(settings.db_path)
@@ -75,7 +78,11 @@ def old_card(settings, project, place="project", tree=TREE, secret_held=()):
                 tools=["write_file"],
                 depth=1,
                 status="completed",
-                copy={"state": "own", "tree": str(held / "tree")},
+                copy={
+                    "state": "own",
+                    "tree": str(held / "tree"),
+                    **({"parts": {str(held / "tree"): part}} if part else {}),
+                },
             )
         )
         s.flush()
@@ -107,9 +114,9 @@ def old_card(settings, project, place="project", tree=TREE, secret_held=()):
             )
         )
         shown = [
-            {"path": path, "kind": "changed" if path in BASE else "new", "state": "ready"}
+            {"path": path, "kind": "changed" if path in base else "new", "state": "ready"}
             for path in tree
-            if tree[path] != BASE.get(path)
+            if tree[path] != base.get(path)
         ]
         s.add(
             Merge(
@@ -165,6 +172,37 @@ def test_an_old_kept_copy_is_still_taken_or_discarded_after_the_upgrade(
             assert read(project_dir, "a.txt") == "one\n" and not (project_dir / "new.txt").exists()
         assert not held.exists()  # (decided: its folder is done with)
         assert read(project_dir, "hello.py") == "print('hi')\n"
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+def test_an_old_part_copys_card_is_still_taken_or_discarded_after_the_upgrade(
+    settings, project_dir, monkeypatch, decision
+):
+    # (K2: no part copy is made any more - a part's agent works on a branch of the whole project.
+    # A copy of core/ alone an older KOLONİ kept: the record's part still holds it to that part - a
+    # file a command made in another part's folder there is shown, never taken; a file of another
+    # part its note names - not in its tree - is no deletion.)
+    base = {"a.txt": "one\n", "core/c.py": "c\n", "web/w.txt": "theirs\n"}
+    tree = {"a.txt": "one\n", "core/c.py": "C\n", "core/new.py": "n\n", "web/made.py": "x\n"}
+    held = old_card(settings, project_dir, "runtime", tree, base=base, part="core/")
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["status"] == "kept" and card["kept_in"] == str(held / "tree")
+        assert files(card) == {
+            "core/c.py": "ready",
+            "core/new.py": "ready",
+            "web/made.py": "left_out",
+        }
+        said = client.post(f"/api/merges/{card['id']}/{decision}")
+        assert said.status_code == 200, said.text
+        taken = decision == "approve"
+        # (taken, the file it did not take keeps the card and its folder, as 0.1.13 left it)
+        assert said.json()["status"] == ("kept" if taken else "rejected")
+        assert held.exists() is taken
+        assert read(project_dir, "core/c.py") == ("C\n" if taken else "c\n")
+        assert (project_dir / "core" / "new.py").exists() is taken
+        assert not (project_dir / "web" / "made.py").exists()
+        assert read(project_dir, "web/w.txt") == "theirs\n"  # (another part's: never a deletion)
 
 
 def test_an_old_kept_copy_never_writes_over_a_file_changed_in_the_project_since(

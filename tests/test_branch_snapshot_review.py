@@ -327,7 +327,6 @@ def test_a_stop_while_a_branch_is_made_holds_the_way_in_until_its_thread_is_over
         _on_branch={"o": "x"},
         _ctxs={"o": SimpleNamespace(model=None)},
         settings=SimpleNamespace(runtime_root=tmp_path / "rt"),
-        _copy_part=lambda owner: None,
         _make_copy=lambda *args: make,
         _drop_branch=lambda copy, force=False: dropped.append((copy, force)),
     )
