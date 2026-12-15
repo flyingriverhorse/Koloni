@@ -122,7 +122,6 @@ test('Settings is one list of sections, in their order - no levels (0.1.11); it 
   expect(named()).toEqual([
     'How agents work',
     'When you’re asked',
-    'When the work is done',
     'Limits and money',
     'Memory and web',
     'Notifications',
@@ -134,7 +133,7 @@ test('Settings is one list of sections, in their order - no levels (0.1.11); it 
   ).toBeVisible()
   unmount()
   render(<Settings {...base} project={null} />)
-  expect(named()).toHaveLength(8)
+  expect(named()).toHaveLength(7)
   await userEvent.click(levels().getByRole('button', { name: 'Your data' }))
   expect(screen.getByRole('region', { name: 'Your data' })).toBeVisible()
 })
@@ -235,6 +234,14 @@ test('a chosen Judge model that cannot be asked now stays chosen and says so; wi
   ).toBeVisible()
   // (and the section's sentence says so, from the same read)
   expect(document.querySelector('.set-said')).toHaveTextContent(/^At Full auto no model can be asked for the judge now/)
+})
+
+test('an old link to When the work is done (gone in 0.2.0) opens Settings at its top, How agents work', () => {
+  server()
+  render(<Settings {...base} project={project} picked={{ section: 'checks' as never, n: 1 }} />)
+  expect(levels().getByRole('button', { name: 'How agents work' })).toHaveAttribute('aria-current', 'true')
+  expect(levels().queryByRole('button', { name: /^When the work is done/ })).toBeNull()
+  expect(screen.queryByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeNull()
 })
 
 test('a place asked for lands on its section, each time it is asked, the focus on its heading', async () => {

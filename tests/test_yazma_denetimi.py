@@ -26,10 +26,8 @@ from tests.test_chat_flow import start_in_mode, text
 from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import ORIGIN, card, needs_git, repository
+from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
 from tests.test_take_in_scenarios import git as in_repo
-from tests.test_take_in_scenarios import start as take_in_start
 
 WORKFLOW = ".github/workflows/x.yml"
 PTH = ".venv/Lib/site-packages/evil.pth"
@@ -539,109 +537,3 @@ def test_git_config_a_command_writes_unasked_is_taken_back(
     assert (project_dir / ".git/config").read_bytes() == b"[core]\n"
     answer(client, question, "Take back")
     wait_run(client, cid, run_id)
-
-
-PLANT = "open(r'{at}', 'a', encoding='utf-8', newline='').write({text!r})\n"
-HOOK = "#!/bin/sh\necho ran > hook-ran.txt\n"
-
-
-def kept_and_taken(make_client, project_dir, at, content):
-    """A Coder's command writes `at` of the project's git folder by its full path, from its
-    copy - the user keeps it on its card -, and its a.txt is taken in: the commit is offered."""
-    (project_dir / "plant.py").write_text(
-        PLANT.format(at=project_dir / ".git" / at, text=content), encoding="utf-8"
-    )
-    (project_dir / "lines.txt").write_bytes(b"one\n")
-    repository(project_dir)
-    client, _pid, cid, _run_id = take_in_start(
-        make_client,
-        project_dir,
-        [
-            step(call("run_command", {"command": "python plant.py"}, "c")),
-            step(call("write_file", {"path": "a.txt", "content": "A"}, "w")),
-            text("A done"),
-        ],
-        project={"git_commit": True},
-    )
-    _snap, question = open_card(client, cid)
-    answer(client, question, "Keep")
-    card(client, cid, "applied")  # (at Full auto: taken in unasked)
-    snap = until(
-        client,
-        cid,
-        lambda s: (s["merges"][0]["commit"] or {}).get("state") == "offered",
-        timeout=20,
-    )
-    return client, snap["merges"][0]
-
-
-@needs_git
-def test_a_commit_after_a_hook_was_kept_asks_and_without_runs_no_hook(make_client, project_dir):
-    client, merge = kept_and_taken(make_client, project_dir, "hooks/pre-commit", HOOK)
-    assert (project_dir / ".git/hooks/pre-commit").read_text(encoding="utf-8") == HOOK
-    asked = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert asked.status_code == 200, asked.text
-    assert asked.json()["commit"]["state"] == "offered"
-    assert asked.json()["commit"]["asks"] == ["hooks"]
-    done = client.post(
-        f"/api/merges/{merge['id']}/commit", json={"message": "take it", "hooks": "without"}
-    )
-    assert done.status_code == 200, done.text
-    assert done.json()["commit"]["state"] == "committed"
-    assert not (project_dir / "hook-ran.txt").exists()  # an empty core.hooksPath
-
-
-@needs_git
-def test_a_commit_after_gits_config_was_kept_refuses_without(make_client, project_dir):
-    client, merge = kept_and_taken(make_client, project_dir, "config", "\n[koloni]\n\tx = 1\n")
-    asked = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert asked.json()["commit"]["asks"] == ["config"]
-    refused = client.post(
-        f"/api/merges/{merge['id']}/commit", json={"message": "take it", "hooks": "without"}
-    )
-    assert refused.status_code == 409 and "`.git/config` was changed" in refused.text
-
-
-@needs_git
-def test_a_commit_asks_again_when_what_changed_is_other_and_with_them_runs_the_hook(
-    make_client, project_dir
-):
-    client, merge = kept_and_taken(make_client, project_dir, "hooks/pre-commit", HOOK)
-    # (a kept file is written with no mode - on Linux and macOS git runs no hook that is not
-    # executable: the user makes it so)
-    os.chmod(project_dir / ".git/hooks/pre-commit", 0o755)
-    url = f"/api/merges/{merge['id']}/commit"
-    assert client.post(url, json={"message": "take it"}).json()["commit"]["asks"] == ["hooks"]
-    with open(project_dir / ".git/config", "a", encoding="utf-8") as config:
-        config.write("\n[koloni]\n\tx = 1\n")  # (meanwhile)
-    again = client.post(url, json={"message": "take it", "hooks": "with"}).json()["commit"]
-    assert (again["state"], again["asks"]) == ("offered", ["hooks", "config"])
-    done = client.post(url, json={"message": "take it", "hooks": "with"})
-    assert done.status_code == 200 and done.json()["commit"]["state"] == "committed", done.text
-    assert (project_dir / "hook-ran.txt").exists()  # (the control: with them, it runs)
-
-
-@needs_git
-def test_a_commit_where_nothing_of_git_changed_is_made_at_once(make_client, wait_run, project_dir):
-    (project_dir / "lines.txt").write_bytes(b"one\n")
-    repository(project_dir)
-    client, _pid, cid, _run_id = take_in_start(
-        make_client,
-        project_dir,
-        [
-            step(call("run_command", {"command": 'python -c "print(1)"'}, "c")),
-            step(call("write_file", {"path": "a.txt", "content": "A"}, "w")),
-            text("A done"),
-        ],
-        project={"git_commit": True},
-    )
-    merge = card(client, cid, "applied")  # (at Full auto: taken in unasked)
-    until(
-        client,
-        cid,
-        lambda s: (s["merges"][0]["commit"] or {}).get("state") == "offered",
-        timeout=20,
-    )
-    done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert done.status_code == 200, done.text
-    assert done.json()["commit"]["state"] == "committed" and not done.json()["commit"]["asks"]

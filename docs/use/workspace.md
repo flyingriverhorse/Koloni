@@ -184,7 +184,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
   from the folders above it, and the copy's own as well: the same words, read twice.
 - Copies and worktrees made before 0.1.10 stay where they were made, and are found and decided there.
 
-[![A working copy's life: the copy is made, the agent works in it, its own tests run before a card in Ready for you, then Take in, Merge or Open pull request, or Discard; clashes, commits, and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
+[![A working copy's life: the copy is made, the agent works in it, its own tests run before a card in Ready for you, then Take in, Merge or Open pull request, or Discard; clashes, taking a branch's work in as a commit (no card offers one since 0.2.0), and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
 
 *A working copy's life, from the copy to your project; the "On a branch" lane is [Branches](#branches) below. ([full size](../diagrams/working-copy.svg))*
 
@@ -216,9 +216,8 @@ finished, nothing clashes and the tests it wrote passed. See
   looked is shown again, not taken, and the API's Take in may name the files it takes (`files`). Those taken
   say they are in the project; the rest wait on the same card for **Take in** or **Discard**, the agent's
   copy kept for them. **Discard** then throws away only the rest: what was taken stays, and the card says
-  its work was taken in. The commit offered once the card closes - where [**Save each sub-agent's work as a
-  git commit**](#committing) is on, as after any Take in - holds only the agent's change in each file
-  taken, whichever step took it - even across a restart of KOLONİ. A branch's work goes in whole: naming
+  its work was taken in. (No commit is offered once the card closes since 0.2.0: [Committing](#committing).)
+  A branch's work goes in whole: naming
   some of its files is refused, also on the card of a branch copy kept after KOLONİ stopped.
 - **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that work - in its
   content (UTF-8 or UTF-16 little-endian) or its name - or that could not be read to look for one, is not taken
@@ -524,6 +523,9 @@ no issues are listed. The project folder must be a git repository. Listing issue
 
 ## Committing
 
-With **Save each sub-agent's work as a git commit** on (Settings › When the work is done), the card offers a
-commit once the changes are in: one commit per piece of work, only where the folder is the top of a git
-repository. It is always your click, and nothing is pushed.
+An agent works on a git branch of its own, and taking its work in is a commit (a merge of that branch). The
+commit a card offered once a copy's changes were in - **Save each sub-agent's work as a git commit**, Settings › When
+the work is done - is gone since 0.2.0, with its setting and section: no card offers one now. An older card whose
+commit was offered and never made says, in one line, "Not offered as a commit: gone in 0.2.0 - commit it with git";
+commit what it brought in with git, Source Control or the Orchestrator. A branch held up by such a Take in, still
+uncommitted in your folder, is told to commit it with git first, then Merge.

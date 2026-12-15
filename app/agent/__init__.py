@@ -812,7 +812,8 @@ BRANCH_OVER_YOURS = (
 )
 # What stands in a branch's way is another agent's Take in, in the folder, not committed.
 TAKEN_IN_FIRST = (
-    "{files}: {name}'s Take in is in your folder, not committed - {how} first, then Merge"
+    "{files}: {name}'s Take in is in your folder, not committed - commit it with git first, then "
+    "Merge"
 )
 # How many of a project's latest Take in cards are looked at for that (`_taken_in`).
 # shortcut: an older one is not named, only its files under "in the way"; look further if missed.
@@ -2721,8 +2722,8 @@ class AgentRunner(
                 project = session.get_one(
                     Project, session.get_one(Conversation, run.conversation_id).project_id
                 )
-                if not app_settings(session).git_commit:
-                    raise git.Refused("committing what is taken is switched off in Settings")
+                if not _git_commit_on(session, run.conversation_id):
+                    raise git.Refused("committing what is taken is gone: commit it with git")
                 paths = sorted(one["path"] for one in merge.files if one["state"] == "applied")
                 root, cid = project.root_path, run.conversation_id
                 was, asked = (merge.commit or {}).get("git"), (merge.commit or {}).get("asked")
@@ -3617,7 +3618,7 @@ class AgentRunner(
         """Where what stands in a branch's way (`dirty`) is another agent's work taken in from
         its copy and not committed: the newest card of the project's that took any of those
         files in from a copy (not a branch), whose commit is not made - whose, and how to commit
-        it (`TAKEN_IN_FIRST`: on its card where the commit is offered there). None where none is
+        it (`TAKEN_IN_FIRST`: with git - no card offers one since 0.2.0). None where none is
         (the user's own edits). Of the latest `MOST_TAKEN_IN` cards."""
         if not dirty:
             return None
@@ -3639,13 +3640,7 @@ class AgentRunner(
             if files := sorted(
                 {one["path"] for one in merge.files if one.get("state") == "applied"} & set(dirty)
             ):
-                return TAKEN_IN_FIRST.format(
-                    files=_few(files),
-                    name=name,
-                    how=(
-                        "commit it on its card" if commit.get("state") == "offered" else "commit it"
-                    ),
-                )
+                return TAKEN_IN_FIRST.format(files=_few(files), name=name)
         return None
 
     def _branch_merged(self, ctx: Ctx, copy: copies.Copy) -> None:
@@ -4355,7 +4350,7 @@ class AgentRunner(
         copy: copies.Copy | None = None,
     ) -> None:
         """What was taken from an agent is in the project: its commit is offered to the user -
-        never made here - where the app's Settings say so (`git_commit`) and the project folder
+        never made here - never since 0.2.0 (`merge._git_commit_on`), once where the project folder
         is the top folder of a git repository (in a subfolder of one the card says it is not
         offered). The message proposed - the one every commit card shows, the Take in's, a kept
         copy's and a file's in the inspector: the agent's role and the first line of the user's

@@ -11,6 +11,8 @@ import pytest
 
 from app import git
 from app.agent import BRANCH_ON_YOURS, BRANCH_OVER_YOURS, FROM_HEAD, PR_SNAPSHOT, TAKEN_IN_FIRST
+from app.db.models import Merge
+from app.shapes.schemas import COMMIT_GONE_ON_CARD
 from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate
@@ -568,9 +570,8 @@ def test_a_branch_whose_agent_changed_nothing_goes_with_its_snapshot(make_client
 
 
 @needs_merge_base
-@pytest.mark.parametrize("offered", [True, False])
 def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after_its_commit(
-    make_client, wait_run, repo, offered
+    make_client, wait_run, repo
 ):
     (repo / "lines.txt").write_bytes(LINES.encode())
     (repo / "check.py").write_bytes(CHECK.encode())
@@ -591,8 +592,7 @@ def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
-    # (Where the project offers a commit of what was taken in, the card says to make it there.)
-    assert client.patch(f"/api/projects/{pid}", json={"git_commit": offered}).status_code == 200
+    # (0.2.0: no commit of what was taken in is offered on its card - the card says to make one.)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
         client.patch(
@@ -615,9 +615,24 @@ def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after
     # (Its work changes what the snapshot held of the Take in, not committed: said, and asked.)
     assert merge["branch"]["dirty"] == ["lines.txt"]
     assert merge["branch"]["note"] == BRANCH_OVER_YOURS.format(files="lines.txt")
-    assert merge["branch"]["taken_in"] == TAKEN_IN_FIRST.format(
-        files="lines.txt", name=name, how="commit it on its card" if offered else "commit it"
-    )
+    said = TAKEN_IN_FIRST.format(files="lines.txt", name=name)
+    assert merge["branch"]["taken_in"] == said and "commit it with git first" in said
+    # (An old card - from before 0.2.0 - whose commit was offered and never made: read as not offered,
+    # with why; its commit refused; the branch behind it told the same true sentence.)
+    with client.app.state.session_factory() as session:
+        old = session.get_one(Merge, taken["id"])
+        old.commit = {"state": "offered", "message": "Coder: seven", "sha": None}
+        session.commit()
+    (shown,) = [
+        m
+        for m in client.get(f"/api/conversations/{cid}").json()["merges"]
+        if m["id"] == taken["id"]
+    ]
+    assert shown["commit"]["state"] == "not_offered", shown["commit"]
+    assert shown["commit"]["message"] == COMMIT_GONE_ON_CARD
+    refused = client.post(f"/api/merges/{taken['id']}/commit", json={"message": "take it"})
+    assert refused.status_code == 409, refused.text
+    assert client.app.state.runner._taken_in(pid, ["lines.txt"]) == said
     run(repo, "commit", "-qam", "the Take in")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)

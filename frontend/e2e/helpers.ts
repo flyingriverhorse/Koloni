@@ -95,7 +95,6 @@ const APP = new Set([
   'longest_command',
   'hide_secrets',
   'canary',
-  'git_commit',
   'check_kinds',
   'monthly_budget',
   'turn_token_limit',
@@ -160,7 +159,6 @@ const APP_DEFAULTS = {
   monthly_budget: null,
   max_agents: null,
   turn_token_limit: null,
-  git_commit: false,
   check_kinds: {
     docs: true,
     config: true,
@@ -306,7 +304,6 @@ export async function voiceSettings(page: Page) {
 export type Section =
   | 'How agents work'
   | 'When you’re asked'
-  | 'When the work is done'
   | 'Limits and money'
   | 'Memory and web'
   | 'Notifications'

@@ -24,7 +24,6 @@ const project = {
   turn_token_limit: null,
   max_agents: null,
   monthly_budget: null,
-  git_commit: false,
   also_in: [],
   read_in: [],
   hide_secrets: true,

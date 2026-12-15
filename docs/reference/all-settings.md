@@ -11,7 +11,6 @@ This project and The app are gone). See [Settings](../settings.md).
 |---|---|
 | **How agents work** | Who changes the files · Answer in · Permission level · Plan first · Model · Summarise a long context at (%) · Check by kind of work · Advisor model · New preferences from your words · Show experimental features · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
 | **When you're asked** | Full auto's judge · Judge model · When you're away · Opening a sub-agent · When the judge finds a command risky · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
-| **When the work is done** | Save each sub-agent's work as a git commit |
 | **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · KOLONİ's test runs at once · Test processes per run · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · A background agent runs at most (hours) |
 | **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
 | **Notifications** | Show a desktop notification |
@@ -37,10 +36,11 @@ Where the sections were before (Ctrl+K finds them by either name):
 | New chats start with | the Project page (0.1.11; How agents work in 0.1.10) |
 | Asking and away · Commands and secrets | When you're asked (where commands run and the secret variables they see: the Project page) |
 | Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
-| Checks and git | When the work is done |
+| Checks and git | When the work is done - gone in 0.2.0 |
 | This folder | the Project page (0.1.11) |
 | The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (test runs since 0.2.0, unattended limits; steps gone in 0.1.14), Memory and web › More (knowledge) |
-| When the work is done › More (0.1.11 to 0.2.0) | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits |
+| When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits |
+| When the work is done › Save each sub-agent's work as a git commit | gone in 0.2.0: taking a branch's work in is a commit ([upgrade notes](upgrade-notes.md#020)) |
 | When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the checks ([Checked](../use/checked.md#what-run_checks-runs)) |
 | This chat (before 0.1.11) | where each is used: under the message box, Teams for this chat, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
 

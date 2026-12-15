@@ -1,8 +1,9 @@
 """run_checks' test runs as checks of their own - `CheckRunsMixin`. Every one of KOLONİ's test runs
 for run_checks is a task of its own (`Check`), waited for to its end: the user may stop it ("Stop
-this check", `stop_check`); KOLONİ closing ends it. Settings › When the work is done says how many
-go at once and how many test processes each may start (`proof.load_of`). A run in a working copy
-holds that copy's one window (`_copy_lock`): what it writes there is put back after it."""
+this check", `stop_check`); KOLONİ closing ends it. Settings › Limits and money › More limits says
+how many go at once and how many test processes each may start (`proof.load_of`). A run in a
+working copy holds that copy's one window (`_copy_lock`): what it writes there is put back after
+it."""
 
 import asyncio
 import os

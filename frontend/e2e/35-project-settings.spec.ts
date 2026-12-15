@@ -4,7 +4,8 @@ import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, 
 test.use({ viewport: { width: 1440, height: 900 } })
 
 // (0.1.11: the sections that were This project's - in Settings' one list after How agents work and When you’re asked)
-const SECTIONS = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']
+// (When the work is done, the first of them, is gone since 0.2.0.)
+const SECTIONS = ['Limits and money', 'Memory and web', 'Notifications']
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
 async function putBack({ request }: { request: APIRequestContext }) {
@@ -192,9 +193,9 @@ for (const theme of ['light', 'dark'] as const) {
     }
 
     // The keyboard goes down the list, and where it is shows.
-    await settings.getByRole('button', { name: /^When the work is done/ }).click()
+    await settings.getByRole('button', { name: /^Limits and money/ }).click()
     await page.keyboard.press('Tab')
-    const next = settings.getByRole('button', { name: /^Limits and money/ })
+    const next = settings.getByRole('button', { name: /^Memory and web/ })
     await expect(next).toBeFocused()
     expect(await next.evaluate(row => getComputedStyle(row).outlineStyle)).toBe('solid')
 

@@ -1,8 +1,8 @@
 """Where the work wrote documents, config files, shell scripts, pages, or code and screens a
 style tool covers, run_checks checks what it wrote with no model
 (`app.checked.proof_kinds`; the Code style and types kind runs the project's own tools, `_style`) -
-under Test and review, each kind switched on for every project (Settings › When the work is done ›
-More › Check by kind of work). A sure problem is said to the Orchestrator as data.
+each kind switched on for every project (Settings › How agents work › More › Check by kind of
+work). A sure problem is said to the Orchestrator as data.
 `KindsMixin._proof_kinds` is run_checks' step after the tests: work of documents alone runs no
 test and gets these checks."""
 

@@ -1,6 +1,6 @@
 """The app's settings (Settings in one place): How agents work - what a new chat starts with too -,
-When you're asked, When the work is done, Limits and money, Memory and web and Notifications -
-the same in every project and chat (`app.db.settings_models.AppSettings`)."""
+When you're asked, Limits and money, Memory and web and Notifications - the same in every project
+and chat (`app.db.settings_models.AppSettings`)."""
 
 from typing import Literal
 
@@ -55,11 +55,9 @@ class AppSettingsOut(Out):
     # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool
     canary: bool
-    # When the work is done (`app.checked.proof`): whether what is taken from a sub-agent is
-    # offered for a commit; Check by kind of work (How agents work › More) - {kind: on}, left out:
-    # on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds and After a change, gone in 0.2.0, stay in the
-    # database, read by nothing.)
-    git_commit: bool
+    # Check by kind of work (How agents work › More; `app.checked.proof`) - {kind: on}, left out:
+    # on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds, After a change and Save each sub-agent's work
+    # as a git commit, gone in 0.2.0, stay in the database, read by nothing.)
     check_kinds: dict[str, bool] = {}
     # Limits and money: what this calendar month's messages may cost in every project and in chats
     # with no folder, in the prices' currency; the most tokens a turn's agents may report before
@@ -131,7 +129,6 @@ class AppSettingsPatch(BaseModel):
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
     canary: bool | None = None
-    git_commit: bool | None = None
     # The kinds switched, merged into what is saved (a kind left out keeps its switch).
     check_kinds: dict[CheckKind, bool] | None = None
     # A number as such: not `true`, not "5".
@@ -181,4 +178,11 @@ CHECKS_GONE_SAID = (
     "gone in 0.2.0 - the Orchestrator judges when to run the project's tests and have a change "
     "reviewed; to skip them, say so in the chat (reload a page left open from before)"
 )
-GONES = ((GONE, GONE_SAID), (CHECKS_GONE, CHECKS_GONE_SAID))
+# Settings' "Save each sub-agent's work as a git commit" (When the work is done, the section gone
+# with it), gone in 0.2.0: an agent works on a branch, and taking its work in is a commit.
+COMMIT_GONE = frozenset({"git_commit"})
+COMMIT_GONE_SAID = (
+    "gone in 0.2.0 - an agent works on a branch and taking its work in is a commit; no commit is "
+    "offered after it (reload a page left open from before)"
+)
+GONES = ((GONE, GONE_SAID), (CHECKS_GONE, CHECKS_GONE_SAID), (COMMIT_GONE, COMMIT_GONE_SAID))

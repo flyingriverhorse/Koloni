@@ -171,7 +171,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Longest command (minutes)', 'When you’re asked'], // under More
   [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More
-  [/^Save each sub-agent’s work as a git commit/, 'When the work is done'],
   ['Monthly budget', 'Limits and money'],
   ['Stop the work on a message over this many tokens', 'Limits and money'],
   ['At most this many agents at work', 'Limits and money'], // under More limits
