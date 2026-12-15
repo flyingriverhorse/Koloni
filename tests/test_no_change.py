@@ -7,11 +7,17 @@ import json
 
 import pytest
 
+from app.agent import take_in_gates
 from app.checked import ledger
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
 from tests.test_chat_flow import text
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)
 from tests.test_spawn import begin, call, spawn, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def results(snap):
@@ -45,6 +51,7 @@ def test_a_coder_done_with_no_file_changed_is_said_so_first_and_a_reviewer_is_no
     assert kids["Lead"]["changed_nothing"] is None
     # (its report on record stays its own words)
     assert kids["Coder"]["report"] == "## Done\nAdded subtract and two tests."
+    assert kids["Coder"]["copy"] == {"state": "no_branch"}  # (it worked in the project itself)
     # The Orchestrator is told what the line means.
     assert "KOLONİ: this agent changed no file" in model.calls[0][0]["content"]
 

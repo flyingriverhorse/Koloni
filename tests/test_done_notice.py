@@ -9,12 +9,21 @@ import time
 import pytest
 
 import app.toolbox.web
+from app.agent import take_in_gates
 from app.db.models import Agent
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_spawn import call, step
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_spawn import step
+from tests.test_take_in_scenarios import needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 FOUND = {"what": "a finding", "kind": "code", "role": None, "blocking": True}
@@ -39,9 +48,13 @@ def begin(client, project_dir, desktop=True):
     return name, cid, run.json()["run"]["id"]
 
 
+@needs_git
 def test_a_background_agents_end_is_one_notice_where_nobody_watches(
-    make_client, wait_run, project_dir, shown
+    make_client, wait_run, repo, shown
 ):
+    # (a git project: on a branch of its own the Coder works on in the background - one in the
+    # project itself is waited for, 0.1.14)
+    project_dir = repo
     gate = Gate()
     client, _model = make_client(
         {
@@ -55,48 +68,6 @@ def test_a_background_agents_end_is_one_notice_where_nobody_watches(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     until(lambda: shown)
     assert shown == [(f"KOLONİ — {name}", "Coder finished")]  # KOLONİ's words: none of its own
-
-
-def test_no_notice_where_the_chat_is_open_or_the_project_has_them_off_or_it_was_waited_for(
-    make_client, wait_run, project_dir, shown
-):
-    # Its chat open (its events streamed): no notice.
-    gate = Gate()
-    client, _model = make_client(
-        {
-            "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("read")],
-            "Coder": [gate.step(text("A done"))],
-        }
-    )
-    _name, cid, run_id = begin(client, project_dir)
-    # (as the page's event stream holds its chat: one subscriber)
-    client.app.state.bus._subs[cid].add(watcher := object())
-    gate.release()
-    wait_run(client, cid, run_id)
-    client.app.state.bus._subs[cid].discard(watcher)
-    assert shown == [] and not client.app.state.runner._telling  # (none on its way either)
-    # Notices off for the project: none.
-    off = Gate()
-    client, _model = make_client(
-        {
-            "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("read")],
-            "Coder": [off.step(text("A done"))],
-        }
-    )
-    _name, cid, run_id = begin(client, project_dir, desktop=False)
-    off.release()
-    wait_run(client, cid, run_id)
-    assert shown == [] and not client.app.state.runner._telling  # (none on its way either)
-    # Waited for: its opener's answer says it.
-    client, _model = make_client(
-        {
-            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")), text("x")],
-            "Coder": [text("A done")],
-        }
-    )
-    _name, cid, run_id = begin(client, project_dir)
-    wait_run(client, cid, run_id)
-    assert shown == [] and not client.app.state.runner._telling  # (none on its way either)
 
 
 def test_the_notice_counts_findings_and_says_a_stop_or_a_failure(
@@ -151,3 +122,49 @@ def test_the_notice_counts_findings_and_says_a_stop_or_a_failure(
         "Tester failed",
     ]
     assert {title for title, _said in shown} == {f"KOLONİ — {name}"}
+
+
+def all_over(client):
+    """Every agent of the app's ended and no notice on its way: a branch's background Coder outlives
+    its answer (0.1.14), and a part of the test that follows must not meet its end."""
+    runner = client.app.state.runner
+    until(lambda: not runner._ctxs and not runner._telling)
+
+
+@needs_git
+def test_no_notice_where_the_chat_is_open_or_the_project_has_them_off(
+    make_client, wait_run, repo, shown
+):
+    # (A git project: each Coder below in the background on a branch of its own - one in the
+    # project itself is waited for. The waited-for case: test_yeni_duzen's
+    # test_a_spawn_waited_for_on_a_git_project_gets_no_notice.)
+    project_dir = repo
+    # Its chat open (its events streamed): no notice.
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("read")],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    _name, cid, run_id = begin(client, project_dir)
+    # (as the page's event stream holds its chat: one subscriber)
+    client.app.state.bus._subs[cid].add(watcher := object())
+    gate.release()
+    wait_run(client, cid, run_id)
+    all_over(client)  # (watched to its Coder's end)
+    client.app.state.bus._subs[cid].discard(watcher)
+    assert shown == []
+    # Notices off for the project: none.
+    off = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("read")],
+            "Coder": [off.step(text("A done"))],
+        }
+    )
+    _name, cid, run_id = begin(client, project_dir, desktop=False)
+    off.release()
+    wait_run(client, cid, run_id)
+    all_over(client)
+    assert shown == []

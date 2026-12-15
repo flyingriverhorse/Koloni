@@ -9,11 +9,20 @@ import pytest
 from sqlalchemy import select
 
 from app import git
+from app.agent import take_in_gates
+from app.agent.take_in_mixin import own_branch
 from app.db.models import Agent, Merge, Run
+from app.git.copies import BRANCH_PREFIX
 from tests.test_chat_flow import text
 from tests.test_git_view import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 pytestmark = needs_git
 
@@ -194,7 +203,9 @@ def test_a_copy_says_the_branch_it_was_made_on(make_client, wait_run, repo):
     coder = next(
         a for a in client.get(f"/api/conversations/{cid}").json()["agents"] if a["name"] == "Coder"
     )
-    assert coder["copy"] == {"state": "own", "branch": "main"}
+    # (and the branch of its own it works on: 0.1.14)
+    on_branch = BRANCH_PREFIX + own_branch("Coder", coder["id"])
+    assert coder["copy"] == {"state": "own", "branch": "main", "on_branch": on_branch}
 
 
 # --- agents and branches: reading needs no switch; a switch under another's work is asked ----

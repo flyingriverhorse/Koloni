@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.db import models
 
 if not hasattr(models, "McpServer"):  # written before the code: skipped until it exists
@@ -28,6 +29,12 @@ from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_host_executor import alive  # noqa: E402
 from tests.test_spawn import begin, call, names, role_id, step  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 ORIGIN = "http://127.0.0.1:8790"
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_mcp_server.py"))]
@@ -455,8 +462,9 @@ def test_the_server_runs_in_a_folder_of_kolonis_own_without_kolonis_settings(
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # a call to a server is no reason for a working copy: the server does not run in one
-    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"] is None
+    # a call to a server is no reason for a working copy: the server does not run in one (here
+    # the Coder works in the project itself - no git branch in this folder, 0.1.14)
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"] == {"state": "no_branch"}
     of_lead, of_coder = events(record, "start")  # a process of each agent's own
     assert of_lead["pid"] != of_coder["pid"] and not same(of_lead["cwd"], of_coder["cwd"])
     for start in (of_lead, of_coder):

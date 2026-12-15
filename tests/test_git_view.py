@@ -15,13 +15,19 @@ import pytest
 from sqlalchemy import select
 
 from app import git
-from app.agent import git_prompt, record_mixin
+from app.agent import git_prompt, record_mixin, take_in_gates
 from app.db.models import ToolCall
 from tests.conftest import Gate
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 pytestmark = needs_git
 
@@ -44,6 +50,17 @@ def repo(tmp_path, monkeypatch):
     (folder / "a.txt").write_text("a\n")
     repository(folder)
     return folder
+
+
+@pytest.fixture
+def own_git(project_dir, monkeypatch):
+    """`project_dir`, git told nothing of the machine's own settings - a signing key, a hook - in
+    any commit made there: for a test that makes its repository later (`start(..., repo=True)`)."""
+    empty = project_dir.parent / "gitconfig"
+    empty.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    return project_dir
 
 
 def commit(folder, name):
@@ -422,11 +439,12 @@ def test_the_git_line_is_said_where_the_tool_s_calls_cannot_be_read(
 
 
 def test_a_working_copy_says_what_it_changed_so_far_once_per_file(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, own_git, monkeypatch
 ):
     from app.api import agents as agents_api
     from tests.test_take_in_scenarios import edit, start
 
+    project_dir = own_git  # (a git project: its copy is its branch's worktree, 0.1.14)
     held = Gate()
     client, pid, cid, run_id = start(
         make_client,
@@ -436,6 +454,16 @@ def test_a_working_copy_says_what_it_changed_so_far_once_per_file(
             step(edit("TWO", "TWO again", "e2")),
             held.step(text("done")),
         ],
+        repo=True,
+    )
+    # (its branch's worktree is made before its first step: its edits, waited for, then the gate)
+    until(
+        lambda: (
+            [t["name"] for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]].count(
+                "edit_file"
+            )
+            == 2
+        )
     )
     held.wait_partial()
     coder = next(
@@ -448,6 +476,7 @@ def test_a_working_copy_says_what_it_changed_so_far_once_per_file(
     ]
     assert "+TWO again" in copy["files"][0]["diff"]
     assert copy["agent_id"] == coder["id"] and os.path.isdir(copy["folder"])
+    assert coder["copy"]["state"] == "own"  # (its branch's worktree)
     board = client.get(f"/api/projects/{pid}/board").json()
     row = next(a for c in board["conversations"] for a in c["agents"] if a["name"] == "Coder")
     assert row["changed"] == {"files": 1, "additions": 1, "deletions": 1}

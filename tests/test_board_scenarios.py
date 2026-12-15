@@ -9,6 +9,7 @@ import importlib.util
 
 import pytest
 
+from app.agent import take_in_gates
 from tests.conftest import set_settings
 
 if importlib.util.find_spec("app.api.board") is None:  # skipped until the code exists
@@ -17,8 +18,16 @@ if importlib.util.find_spec("app.api.board") is None:  # skipped until the code 
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import agent, write  # noqa: E402
+from tests.test_dal_takim import repo  # noqa: E402, F401  (a fixture)
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import step  # noqa: E402
+from tests.test_take_in_scenarios import LONG, needs_git  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -154,21 +163,22 @@ def test_two_conversations_that_want_one_file_are_named_on_the_board(
     assert board(client, pid)["conflicts"] == []
 
 
+@needs_git
 def test_a_conversation_whose_sub_agents_changes_wait_for_the_user_says_so_on_the_board(
-    make_client, wait_run, project_dir
+    make_client, wait_run, repo
 ):
     # (Slice 38d's review: the Coder's own work is over while its changes wait, so it is
     # no longer an agent at work - the board says what waits all the same.)
     from tests.test_copy_scenarios import one
 
-    # (its copy holds AGENTS.md, a file that steers agents: asked about at Auto-edit)
+    # (a git project: its work waits on its branch's kept card for take_in, 0.1.14)
     client, model, cid, run_id = one(
         make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],
+        repo,
+        [step(write("notes.txt", "A")), text("A done")],
         permission_mode="auto_edit",
     )
-    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
+    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     pid = snap["conversation"]["project_id"]
     told = on_board(board(client, pid), cid)
     assert "Coder" not in [a["name"] for a in told["agents"]]
@@ -179,16 +189,18 @@ def test_a_conversation_whose_sub_agents_changes_wait_for_the_user_says_so_on_th
     assert on_board(board(client, pid), cid)["merges_pending"] == 0
 
 
+@needs_git
 def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
-    make_client, wait_run, project_dir
+    make_client, wait_run, repo
 ):
     # (live, 20 Nov 2026: a Coder's copy kept at its step limit showed under Ready to take in in
-    # its chat, but the board counted only a pending card - Ready said nothing waits, no toast)
+    # its chat, but the board counted only a pending card - Ready said nothing waits, no toast;
+    # a git project: its copy is its branch's worktree, 0.1.14)
     from tests.test_copy_scenarios import looping, one
 
     client, _model, cid, run_id = one(
         make_client,
-        project_dir,
+        repo,
         [step(write("a.txt", "A")), *looping("a"), text("never said")],
         permission_mode="auto_edit",
         spawn_approval="never",
@@ -204,12 +216,14 @@ def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
     ).json()["merges"]
 
 
-def test_a_kept_copy_to_take_in_waits_on_the_board_as_in_its_chat(settings_env, project_dir):
+@needs_git
+def test_a_kept_copy_to_take_in_waits_on_the_board_as_in_its_chat(settings_env, repo):
     # (A copy a restart kept counts as one kept unfinished; one that holds no file, none.)
     from app.db.models import Merge
-    from tests.test_copy_later_scenarios import again, interrupted
+    from tests.test_copy_later_scenarios import again
+    from tests.test_yeni_duzen import kept_at_close
 
-    cid = interrupted(settings_env, project_dir)
+    cid = kept_at_close(settings_env, repo)
     with again(settings_env) as client:
         (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
         assert card["status"] == "kept" and card["files"], card
