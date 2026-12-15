@@ -14,7 +14,7 @@ import pytest
 
 import app.agent as agent_module
 from app import git
-from app.agent import ALONGSIDE, AgentRunner, recover_copies
+from app.agent import ALONGSIDE, recover_copies, take_in_gates
 from app.db.models import Agent
 from app.shell.commands import (
     KILLS_BY_NAME,
@@ -37,165 +37,27 @@ from app.shell.commands import _readings as readings
 from app.shell.commands import _reasons as reasons
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from app.workspace import copies
-from tests.conftest import Gate, scaled
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import ORIGIN, calls, setup, two, write
+from tests.test_claim_scenarios import ORIGIN, agent, calls, git_project, setup, write
 from tests.test_dal_takim import on_branch, repo, run, runtime, worktrees  # noqa: F401
 from tests.test_full_auto_harm import why_asked
 from tests.test_full_auto_reads import LIVE
 from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401
-from tests.test_parallel import until
-from tests.test_spawn import call, spawn, step
-from tests.test_take_in_scenarios import LINES, LONG, edit, lines, needs_git
+from tests.test_spawn import spawn, step
+from tests.test_take_in_scenarios import LONG, edit, lines, needs_git
+from tests.test_take_in_tool import take
 
 
-def read(path, id="r"):
-    return call("read_file", {"path": path}, id)
-
-
-def waited(ready, seconds=10.0):
-    """In a thread of the app's: whether `ready()` came to hold in time."""
-    deadline = time.monotonic() + scaled(seconds)
-    while not ready():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.01)
-    return True
-
-
-def test_a_copy_made_while_a_take_in_writes_gets_what_was_taken(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    first, second = Gate(), Gate()
-    holding, made = threading.Event(), threading.Event()
-    real = copies.make
-
-    def make(project, *args, **kwargs):
-        copy = real(project, *args, **kwargs)
-        if holding.is_set():
-            # The Coder 2's copy holds the project as it was: the Coder's Take in goes in now.
-            made.set()
-            assert waited(lambda: "TWO-agent" in (project / "lines.txt").read_text())
-        return copy
-
-    monkeypatch.setattr(copies, "make", make)
-    client, _model, cid, run_id = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [two(), text("done")],
-            "Coder": [step(edit("two", "TWO-agent")), first.step(text("A done"))],
-            "Coder 2": [
-                second.step(step(write("b.txt", "b\n"))),
-                step(read("lines.txt")),
-                text("B done"),
-            ],
-        },
-    )
-    first.wait_partial()  # (the Coder's copy is made, its change in it)
-    holding.set()
-    second.release()
-    assert made.wait(scaled(10))
-    first.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    ((status, said),) = calls(snap, "Coder 2", "read_file")
-    assert status == "succeeded" and "TWO-agent" in said
-    assert sorted(m["status"] for m in snap["merges"]) == ["applied", "applied"]
-    assert lines(project_dir)[1] == "TWO-agent" and (project_dir / "b.txt").read_text() == "b\n"
-
-
-def branch_and_copy(make_client, repo, coder, coder_2):  # noqa: F811
-    """A Lead that opens a Coder on a branch `koloni/fix` and a Coder 2 in a copy at once, in a
-    repository with `lines.txt` committed, at Full auto: the client, the chat's and run's ids."""
-    (repo / "lines.txt").write_bytes(LINES.encode())
-    run(repo, "add", "-A")
-    run(repo, "commit", "-qm", "lines")
-    lead = [
-        step(
-            call("spawn_agent", {"role": "Coder", "task": "fix two", "on_branch": "fix"}, "s1"),
-            call("spawn_agent", {"role": "Coder", "task": "write notes"}, "s2"),
-        ),
-        text("done"),
-    ]
-    client, _model, cid, run_id = setup(
-        make_client, repo, {"Lead": lead, "Coder": coder, "Coder 2": coder_2}
-    )
-    return client, cid, run_id
-
-
-@needs_git
-def test_a_take_in_waits_while_a_branch_merges(make_client, wait_run, repo, monkeypatch):  # noqa: F811
-    held = Gate()
-    merging, looked = threading.Event(), threading.Event()
-    order: list[str] = []
-    real_merge, real_changes, real_apply = (
-        git.merge_branch,
-        AgentRunner._copy_changes,
-        AgentRunner._apply,
-    )
-
-    def merge_branch(*args, **kwargs):
-        merging.set()
-        assert looked.wait(scaled(LONG))  # (the Coder 2's Take in has looked at its copy)
-        sha = real_merge(*args, **kwargs)
-        order.append("merged")
-        return sha
-
-    async def copy_changes(self, ctx, copy, files):
-        fault = await real_changes(self, ctx, copy, files)
-        if not copy.branch:
-            looked.set()
-        return fault
-
-    def apply(self, *args, **kwargs):
-        taken = real_apply(self, *args, **kwargs)
-        order.append("applied")
-        return taken
-
-    monkeypatch.setattr(git, "merge_branch", merge_branch)
-    monkeypatch.setattr(AgentRunner, "_copy_changes", copy_changes)
-    monkeypatch.setattr(AgentRunner, "_apply", apply)
-    client, cid, run_id = branch_and_copy(
-        make_client,
-        repo,
-        [step(edit("two", "TWO-branch")), text("A done")],
-        [step(write("notes.txt", "b\n")), held.step(text("B done"))],
-    )
-    assert merging.wait(scaled(LONG))
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert order == ["merged", "applied"]
-    assert sorted(m["status"] for m in snap["merges"]) == ["applied", "applied"]
-    assert lines(repo)[1] == "TWO-branch" and (repo / "notes.txt").read_text() == "b\n"
-
-
-@needs_git
-def test_a_copy_gets_what_a_branchs_merge_brought(make_client, wait_run, repo):  # noqa: F811
-    first, second = Gate(), Gate()
-    client, cid, run_id = branch_and_copy(
-        make_client,
-        repo,
-        [step(edit("two", "TWO-branch")), first.step(text("A done"))],
-        [step(write("notes.txt", "b\n")), second.step(step(read("lines.txt"))), text("B done")],
-    )
-    first.wait_partial()
-    second.wait_partial()  # (the Coder 2's copy is made: it wrote its notes there)
-    first.release()
-    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["applied"], timeout=LONG)
-    second.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    ((status, said),) = calls(snap, "Coder 2", "read_file")
-    assert status == "succeeded" and "TWO-branch" in said
-    # (its own notes go in by themselves: nothing of the merge is the Coder 2's to take in)
-    assert sorted(m["status"] for m in snap["merges"]) == ["applied", "applied"]
-    assert (repo / "notes.txt").read_text() == "b\n" and lines(repo)[1] == "TWO-branch"
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    """K3a: as the app runs - an agent's work on its branch waits for its Orchestrator's take_in.
+    (KOLONİ's own way in of a plain copy - a copy made while another was taken in, or one a
+    branch's merge brought work into - is gone with it: worktrees are not refreshed.)"""
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @needs_git
@@ -215,9 +77,9 @@ def test_a_stop_while_a_branch_merges_waits_for_git_and_the_merge_is_on_record(
 
     monkeypatch.setattr(git, "merge_branch", merge_branch)
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
+        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], then=[take()]
     )
-    assert merging.wait(scaled(LONG))
+    assert merging.wait(scaled(LONG))  # (the Orchestrator's take_in merges it)
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     go.set()
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -225,31 +87,6 @@ def test_a_stop_while_a_branch_merges_waits_for_git_and_the_merge_is_on_record(
     assert lines(repo)[1] == "TWO-agent"
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
-
-
-@needs_git
-def test_a_merged_branch_and_its_worktree_go_while_no_other_merge_writes(
-    make_client,
-    wait_run,
-    repo,
-    monkeypatch,  # noqa: F811
-):
-    held: list[bool] = []
-    real = AgentRunner._drop_copy
-
-    def drop_copy(self, owner, became="discarded"):
-        if getattr(self._copies.get(owner), "branch", None):  # (a branch's worktree goes)
-            held.extend(lock.locked() for lock in self._merging_in.values())
-        return real(self, owner, became)
-
-    monkeypatch.setattr(AgentRunner, "_drop_copy", drop_copy)
-    client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
-    )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    # (git's `worktree remove` and `branch -D` of one team never meet another team's merge)
-    assert held and all(held)
 
 
 # --- KOLONİ's worktrees are locked while their agents work ----------------------------------
@@ -1892,9 +1729,12 @@ def chat(make_client, folder, scripts, executor):
     return client, cid, posted["run"]["id"]
 
 
+@needs_git
 def test_an_install_into_a_linked_copy_waits_at_full_auto_and_the_leads_own_runs(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    # (K3a: the Coder's worktree, in a git project, the project's node_modules linked into it)
+    git_project(project_dir, monkeypatch, ignore="node_modules/\n")
     (project_dir / "node_modules").mkdir()  # (linked into the copy: the project's own)
     executor = ScriptedExecutor([Script(["added 1 package\n"])])
     client, cid, run_id = chat(
@@ -1912,6 +1752,7 @@ def test_an_install_into_a_linked_copy_waits_at_full_auto_and_the_leads_own_runs
     )
     snap = wait_status(client, cid, "waiting_approval")
     leads, coders = snap["commands"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
     assert leads["status"] == "exited" and coders["status"] == "proposed"
     assert why_asked(snap, coders) == installs("npm install left-pad")
     assert client.post(f"/api/commands/{coders['id']}/reject").status_code == 200
@@ -1928,13 +1769,17 @@ def test_an_install_into_a_linked_copy_waits_at_full_auto_and_the_leads_own_runs
         ("rm notes.txt; npm install left-pad", installs("npm install left-pad")),
     ],
 )
+@needs_git
 def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folders_waits(
     judging,
     wait_run,
     project_dir,
+    monkeypatch,
     command,
     said,  # noqa: F811
 ):
+    # (K3a: the Coder's worktree, in a git project, the project's .venv linked into it)
+    git_project(project_dir, monkeypatch, ignore=".venv/\n")
     (project_dir / ".venv").mkdir()  # (linked into the copy: the project's own)
     client, _model, judge, executor = judging(
         {
@@ -1952,6 +1797,7 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
     )
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = snap["commands"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
     assert asked["status"] == "proposed" and why_asked(snap, asked) == said
     assert judge.calls == []  # (asked at every level: no judge is asked)
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
@@ -1962,10 +1808,13 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
 # --- what agents are told ---------------------------------------------------------------------
 
 
+@needs_git
 @pytest.mark.parametrize("linked", [True, False])
 def test_an_agent_in_a_copy_is_told_others_work_beside_it(
     make_client, wait_run, project_dir, monkeypatch, linked
 ):
+    # (K3a: an agent in its branch's worktree, in a git project)
+    git_project(project_dir, monkeypatch, ignore=".venv/\n")
     (project_dir / ".venv").mkdir()
     if not linked:  # (as a CLI's copy without the project's dependency folders)
         monkeypatch.setattr(agent_module, "_links_in_copy", lambda model: False)
