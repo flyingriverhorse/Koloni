@@ -7,11 +7,17 @@ import json
 
 import pytest
 
+from app.agent import take_in_gates
 from app.checked import ledger
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
 from tests.test_chat_flow import text
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)
 from tests.test_spawn import begin, call, spawn, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def results(snap):
