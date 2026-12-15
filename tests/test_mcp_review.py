@@ -18,18 +18,20 @@ from sqlalchemy import select
 
 from app.agent import take_in_gates
 from app.api.mcp_servers import UNSHOWN
-from app.db.models import McpServer
+from app.db.models import Agent, McpServer
 from app.extensions import mcp_client
 from app.extensions.mcp_client import Client, McpError
 from app.llm.model_client import ToolCallRequest
 from app.workspace import copies
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import git_project
 from tests.test_mcp import ECHO, HELLO, peer
 from tests.test_mcp_scenarios import FAKE, LONG, NOTHING, ORIGIN, calls, events, give, gone, server
 from tests.test_migration_0002 import _config
+from tests.test_session_agent import _begin as begin_on
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
-from tests.test_spawn import begin, call, names, step
+from tests.test_spawn import begin, call, names, role_id, spawn, step
 
 
 @pytest.fixture(autouse=True)
@@ -608,12 +610,101 @@ THE_COPY = (
 )
 
 
-def copy_of(client, snap, name):
-    """Where the working copy of this agent was."""
+def worktree_of(client, snap, name):
+    """Where `name` worked: its branch's worktree, as its record has it - "own" asserted first."""
     agent = next(a for a in snap["agents"] if a["name"] == name)
-    (project,) = client.get("/api/projects").json()  # (K-koloni-alan: its .koloni/ - no git)
-    held = copies.folder(client.app.state.settings.runtime_root, Path(project["root_path"]))
-    return held / agent["id"] / copies.TREE
+    assert agent["copy"]["state"] == "own", agent["copy"]
+    with client.app.state.session_factory() as session:
+        return Path(session.get_one(Agent, agent["id"]).copy["tree"])
+
+
+def test_a_sub_agent_on_a_branch_is_told_its_worktrees_path_and_a_lead_the_projects(
+    make_client, wait_run, project_dir, tmp_path, monkeypatch
+):
+    """A sub-agent works in its branch's worktree from its first step. Told the project's path,
+    a server's tool it points at a file would read it as it was - and one that writes would write
+    past the worktree, into the project itself."""
+    git_project(project_dir, monkeypatch)
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", "do it"),
+                step(call("fake__echo", {"text": "hi"}, "e")),
+                text("done"),
+            ],
+            "Coder": [
+                step(call("write_file", WRITES, "w")),
+                step(call("fake__where", {}, "m")),
+                text("did it"),
+            ],
+        }
+    )
+    _made, record, _ = server(client, tmp_path, free=True)
+    give(client, "Lead", "fake")
+    give(client, "Coder", "fake")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    tree = worktree_of(client, snap, "Coder")
+    assert not (project_dir / "a.txt").exists()  # (its work waits on its branch)
+    # git that the Coder's server runs in its worktree runs no hook of the repository there, as its
+    # commands' does (`copies.git_env`); the Lead's, in the project, is given nothing of it
+    told = sorted(
+        (e["env"].get("GIT_CONFIG_PARAMETERS") or "" for e in events(record, "start")), key=bool
+    )
+    assert (
+        len(told) == 2
+        and told[0] == ""
+        and told[1].startswith(f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'")
+    ), told
+    # in its worktree from the first step on: never told the project's path
+    for request in model.calls_of["Coder"]:
+        sent = request[0]["content"]
+        assert THE_FOLDER.format(tree) in sent and THE_FOLDER.format(project_dir) not in sent
+    # and with its first change, where the rest of it is said
+    # (followed by what of the project git leaves out of a worktree: `_told_left_out`)
+    assert calls(snap)["write_file"][1].count(THE_COPY.format(tree)) == 1
+    # the lead works in the project, also while its sub-agent works in its worktree
+    for request in model.calls_of["Lead"]:
+        assert THE_FOLDER.format(project_dir) in request[0]["content"]
+        assert str(tree) not in request[0]["content"]
+
+
+def test_a_cli_session_on_a_branch_is_told_its_worktrees_path(
+    session_app,
+    wait_run,
+    project_dir,
+    tmp_path,
+    monkeypatch,  # noqa: F811
+):
+    """Its instructions are written once, before its first step: on a branch they name its
+    worktree, and the worktree's path follows with the note on its first change too. (What an
+    agent without a server is told there is pinned whole in tests/test_copy_runner.py.)"""
+    git_project(project_dir, monkeypatch)
+    client, provider, _ = session_app(
+        [
+            {"call": "write_file", "args": WRITES},
+            {"call": "fake__where", "args": {}},
+            {"say": "did it"},
+        ],
+        default_steps={"Lead": [spawn("Coder", "do it"), text("done")]},
+    )
+    server(client, tmp_path, free=True)
+    give(client, "Lead", "fake")
+    give(client, "Coder", "fake")
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = begin_on(client, project_dir, None, "full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    tree = worktree_of(client, snap, "Coder")
+    wrote = calls(snap)["write_file"][1]
+    assert "From here on you work in your own branch's worktree" in wrote
+    assert wrote.count(THE_COPY.format(tree)) == 1  # (and what git leaves out after it)
+    seen = session_app.record()
+    assert seen["results"][0]["content"][0]["text"] == wrote and "fake__where" in seen["tools"]
+    told = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])["instructions"]
+    assert THE_FOLDER.format(tree) in told  # (where it works when they were written)
+    assert THE_FOLDER.format(project_dir) not in told
 
 
 def test_migration_0036_and_back(tmp_path):
