@@ -85,7 +85,10 @@ def test_a_background_agents_end_is_told_where_its_chat_is_open_but_not_looked_a
     _name, cid, run_id = begin(client, project_dir)
     opened(client.app.state.bus, cid, "tab-1", looking)  # (open in a tab, seen or hidden)
     gate.release()
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
     for _ in range(200):  # (shown off the event loop)
         if shown or looking:
             break
