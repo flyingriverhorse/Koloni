@@ -24,6 +24,7 @@ from app.agent import (
     HAND_ON_PROMPT,
     REPORT_ONCE,
     shell_note,
+    take_in_gates,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS
 from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
@@ -35,13 +36,24 @@ from app.main import create_app
 from app.teams import handoff
 from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
 from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, SERVING_TOOLS
-from app.toolbox.tools_at_work import AT_WORK_TOOLS, KEEP_PROMPT  # (turn tools: 0.1.11)
+from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
+    AT_WORK_TOOLS,
+    KEEP_PROMPT,
+    SPAWN_GOES_ON,
+    WAITS_FOR_IT,
+)
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import PREFERENCE_ONLY, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 BEFORE = Path(__file__).with_name("agents_sent_before_memory.json")
 NEW_TOOLS = ("remember", "recall")
@@ -198,6 +210,7 @@ def without_memory(tools):
         "recall_output",
         *SERVING_TOOLS,
         *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
+        "take_in",  # (0.1.14)
     )
     if tools and isinstance(tools[0], str):
         return [name for name in tools if name not in later]
@@ -232,6 +245,9 @@ def without_memory(tools):
             said = re.sub(r" \(of your team[^)]*\)", "", said)
             fn["description"] = said.replace("ask s", "ask somebody s").split(" In a job's turn")[0]
         if tool["function"]["name"] == "spawn_agent":
+            # An agent the Orchestrator opens goes on by default (0.1.14): one sentence for another.
+            fn = tool["function"]
+            fn["description"] = fn["description"].replace(SPAWN_GOES_ON, WAITS_FOR_IT)
             # The reason for a pick came later too (slice 25c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("why", None)
             # So did how hard the job is, and five built-in roles (slice 28a): one more
