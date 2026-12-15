@@ -135,11 +135,6 @@ RECIPE_RULES = (
     "doing the step's work). When the user says to stop, open no other agent"
 )
 
-# There is no limit on messages between agents any more (the owner, 15 Dec 2026: he sees what
-# they do, stops them and pays by what Usage shows - a cap refused real reports, G49). Nothing
-# reads this: kept only for `app/agent/__init__.py`'s re-export, removed with it.
-MAX_MESSAGES_PER_TURN = 30
-
 log = logging.getLogger(__name__)
 # The stored recipes that no longer read, each said once (read at every Orchestrator step).
 _UNREAD: set[str] = set()
