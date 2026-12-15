@@ -10,11 +10,12 @@ import asyncio
 import os
 import shutil
 import time
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 
-from app.agent import AgentRunner
+from app.agent import AgentRunner, take_in_gates
 from app.config import load_settings
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
@@ -27,13 +28,57 @@ from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, calls, setup, two, write
-from tests.test_copy_later_scenarios import MAKES, again, interrupted
-from tests.test_copy_scenarios import files, one, run, seen
+from tests.test_claim_scenarios import agent, calls, git_project, setup, two, write
+from tests.test_copy_later_scenarios import MAKES, again
+from tests.test_copy_scenarios import files, one, run
 from tests.test_parallel import until
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import same
+from tests.test_take_in_tool import take
 
 ORIGIN = "http://127.0.0.1:8790"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+@pytest.fixture
+def project_dir(project_dir, monkeypatch):
+    """K3a, as the app runs: the project a git repository of one commit - each sub-agent the
+    Orchestrator opens works on a branch of its own, in a worktree, and its work waits on its card
+    for a take_in or the user's Merge (where git holds none it works in the project itself)."""
+    return git_project(project_dir, monkeypatch)
+
+
+def taken(client, cid):
+    """The one card that waits as kept - a branch's - taken in by the user's Merge: its answer."""
+    snap = until(client, cid, lambda s: merges(s) == ["kept"], timeout=20)
+    went = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
+    assert went.status_code == 200, went.text
+    return went.json()
+
+
+def tree_of(client, snap, name="Coder"):
+    """Where the named agent's branch's worktree is, as its record has it."""
+    with client.app.state.session_factory() as session:
+        return Path(session.get_one(Agent, agent(snap, name)["id"]).copy["tree"])
+
+
+def began(client, cid, tool, name="Coder"):
+    """Once `name` has called `tool`: its worktree is made before it starts - git's own time."""
+    until(
+        client,
+        cid,
+        lambda s: any(a["name"] == name for a in s["agents"]) and bool(calls(s, name, tool)),
+        timeout=20,
+    )
+
+
+def worktrees(project_dir):
+    """The worktrees KOLONİ holds for the project's branches (`.koloni/worktrees/<key>/<name>`)."""
+    return [one for one in project_dir.glob(".koloni/worktrees/*/*") if one.is_dir()]
 
 
 def read(path, id="r"):
@@ -50,12 +95,6 @@ def python(code, id="c"):
 
 def merges(snap):
     return [m["status"] for m in snap["merges"]]
-
-
-def revert(client, snap, path, last=True):
-    """Revert the last (or first) change to a file that is in the project."""
-    made = [f for f in snap["file_changes"] if f["path"] == path and f["status"] == "applied"]
-    return client.post(f"/api/file-changes/{made[-1 if last else 0]['id']}/revert")
 
 
 def test_the_files_of_an_agent_below_go_on_to_the_agent_whose_copy_it_changed_them_in(tmp_path):
@@ -89,9 +128,10 @@ def test_an_agent_below_one_with_a_copy_works_in_that_copy_and_goes_in_with_it(
             "Coder 2": [step(read("a.txt")), step(write("b.txt", "B")), text("B done")],
         },
     )
+    began(client, cid, "write_file", "Coder 2")  # (the worktree is made before each starts)
     above.wait_partial()  # the one below is done; the one above is still at work
     snap = until(client, cid, lambda s: agent(s, "Coder 2")["status"] == "completed")
-    assert agent(snap, "Coder")["copy"] == {"state": "own"}
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its branch's worktree)
     assert agent(snap, "Coder 2")["copy"] == {"state": "parent"}
     # it read what the agent above it had changed, and nothing of either is in the project
     assert calls(snap, "Coder 2", "read_file")[0][0] == "succeeded"
@@ -103,76 +143,16 @@ def test_an_agent_below_one_with_a_copy_works_in_that_copy_and_goes_in_with_it(
         {"path": "a.txt", "agent_id": held},
         {"path": "b.txt", "agent_id": held},
     ]
-    assert (
-        "the changes are taken into the project when Coder's work is over"
-        in calls(snap, "Coder 2", "write_file")[0][1]
-    )
+    told = calls(snap, "Coder 2", "write_file")[0][1]
+    assert "From here on you work in Coder's branch's worktree" in told, told
     above.release()
-    snap = wait_run(client, cid, run_id)
-    (merge,) = snap["merges"]
+    wait_run(client, cid, run_id)
+    # one card, the branch of the agent whose worktree it is: the user's Merge takes both in
+    merge = taken(client, cid)
     assert merge["agent_id"] == held and merge["status"] == "applied"
-    assert files(merge) == {"a.txt": "applied", "b.txt": "applied"}
+    assert sorted(f["path"] for f in merge["files"]) == ["a.txt", "b.txt"]
     assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
-    assert snap["claims"] == [] and all(f["status"] == "applied" for f in snap["file_changes"])
-
-
-def test_what_one_agent_put_in_the_project_is_in_the_other_agents_copy(
-    make_client, wait_run, project_dir
-):
-    first, second = Gate(), Gate()
-    client, model, cid, run_id = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [two(), text("done")],
-            "Coder": [step(edit("hello.py", "hi", "hello")), first.step(text("A done"))],
-            "Coder 2": [
-                step(write("b.txt", "two")),
-                second.step(step(read("hello.py"))),
-                text("B done"),
-            ],
-        },
-    )
-    first.wait_partial()
-    second.wait_partial()  # both have their copies, made from the same project
-    first.release()
-    until(client, cid, lambda s: merges(s) == ["applied"])
-    second.release()
-    snap = wait_run(client, cid, run_id)
-    ((status, shown),) = calls(snap, "Coder 2", "read_file")
-    assert status == "succeeded" and "print('hello')" in shown
-    assert merges(snap) == ["applied", "applied"]
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hello')\n"
-
-
-def test_changes_taken_from_a_copy_are_records_that_revert_like_any_other(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("n.txt", "one\n")),
-            step(edit("n.txt", "one", "two", "e1")),
-            step(edit("hello.py", "hi", "hello", "e2")),
-            text("A done"),
-        ],
-    )
-    snap = wait_run(client, cid, run_id)
-    assert [(f["path"], f["kind"], f["status"]) for f in snap["file_changes"]] == [
-        ("n.txt", "create", "applied"),
-        ("n.txt", "modify", "applied"),
-        ("hello.py", "modify", "applied"),
-    ]
-    assert (project_dir / "n.txt").read_text(encoding="utf-8") == "two\n"
-    # each of the agent's changes is one, as it made it: taken back last first
-    assert revert(client, snap, "n.txt", last=False).status_code == 409
-    assert revert(client, snap, "n.txt").status_code == 200
-    assert (project_dir / "n.txt").read_text(encoding="utf-8") == "one\n"
-    assert revert(client, snap, "n.txt", last=False).status_code == 200
-    assert not (project_dir / "n.txt").exists()
-    assert revert(client, snap, "hello.py").status_code == 200
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+    assert client.get(f"/api/conversations/{cid}").json()["claims"] == []
 
 
 def test_what_a_command_did_in_the_copy_is_taken_too(make_client, wait_run, project_dir):
@@ -192,241 +172,28 @@ def test_what_a_command_did_in_the_copy_is_taken_too(make_client, wait_run, proj
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
-    (merge,) = snap["merges"]
-    assert {f["path"]: (f["kind"], f["state"]) for f in merge["files"]} == {
-        "a.txt": ("new", "applied"),
-        "blob.bin": ("new", "applied"),
-        "hello.py": ("deleted", "applied"),
-        "made.txt": ("new", "applied"),
+    # (K3a: on its branch with what it wrote itself, as one card; the user's Merge takes it in)
+    merge = taken(client, cid)
+    assert {f["path"]: f["kind"] for f in merge["files"]} == {
+        "a.txt": "new",
+        "blob.bin": "new",
+        "hello.py": "deleted",
+        "made.txt": "new",
     }
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A and more"
     assert (project_dir / "blob.bin").read_bytes() == bytes([255, 0, 254])
     assert not (project_dir / "hello.py").exists()
-    # what is not text has no diff and no record; the rest are records like any other,
-    # what the command did under the call that opened the agent
+    assert {f["path"]: f["state"] for f in merge["files"]} == dict.fromkeys(
+        ("a.txt", "blob.bin", "hello.py", "made.txt"), "applied"
+    )
+    # what is not text has no diff; its own write is a record, merged with the branch (what the
+    # command did is in the branch's commit alone - git's revert takes it out)
     assert next(f for f in merge["files"] if f["path"] == "blob.bin")["diff"] is None
-    opened = agent(snap, "Coder")["tool_call_id"]
-    assert sorted(
-        (f["path"], f["kind"], f["tool_call_id"] == opened) for f in snap["file_changes"]
-    ) == [
-        ("a.txt", "create", False),
-        ("a.txt", "modify", True),
-        ("hello.py", "delete", True),
-        ("made.txt", "create", True),
-    ]
-    assert all(f["status"] == "applied" for f in snap["file_changes"])
-    assert revert(client, snap, "hello.py").status_code == 200
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
-
-
-def test_apply_on_a_conflict_takes_the_copys_file_and_can_be_taken_back(
-    make_client, wait_run, project_dir
-):
-    first = Gate()
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(edit("hello.py", "hi", "from the copy")),
-            first.step(text("A done")),
-        ],
-    )
-    first.wait_partial()
-    (project_dir / "hello.py").write_text("THE USER'S OWN\n", encoding="utf-8")
-    first.release()
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    (shown,) = snap["merges"][0]["files"]
-    # the card shows both sides of it - of the lines that clash, where git merged it
-    # (slice 30) - and whose side is taken is the user's to say: nothing is chosen for them
-    assert shown["state"] == "conflict"
-    assert "-THE USER'S OWN" in (shown.get("clash") or shown["diff"])
-    card = snap["merges"][0]["id"]
-    assert client.post(f"/api/merges/{card}/approve").status_code == 409
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
-    assert (
-        client.post(
-            f"/api/merges/{card}/approve",
-            json={"choices": {"hello.py": "agent"}, "shown": seen(snap["merges"][0])},
-        ).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    assert (
-        merges(snap) == ["applied"]
-        and "not applied" not in calls(snap, "Lead", "spawn_agent")[0][1]
-    )
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('from the copy')\n"
-    assert revert(client, snap, "hello.py").status_code == 200
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
-
-
-def test_a_file_that_changed_while_the_card_was_shown_is_asked_about_again(
-    make_client, wait_run, project_dir
-):
-    """B-56, by a Take in that shows no files (no "shown" sent): as the card was last shown."""
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("AGENTS.md", "A")),
-            step(write("CLAUDE.md", "B", "w2")),
-            text("A done"),
-        ],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    card = snap["merges"][0]["id"]
-    (project_dir / "AGENTS.md").write_text("made here meanwhile", encoding="utf-8")
-    said = client.post(f"/api/merges/{card}/approve")
-    # the yes was to the card as shown, and a file of it moved: none of it is taken
-    assert said.status_code == 409
-    assert said.json()["detail"] == (
-        "AGENTS.md changed since you looked: nothing was taken in. Check the card again"
-    )
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "made here meanwhile"
-    assert not (project_dir / "CLAUDE.md").exists()
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert files(snap["merges"][0]) == {"AGENTS.md": "conflict", "CLAUDE.md": "ready"}
-    assert snap["runs"][0]["status"] == "waiting_approval"
-    assert [c["path"] for c in snap["claims"]] == ["AGENTS.md", "CLAUDE.md"]
-    assert client.post(f"/api/merges/{card}/reject").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["rejected"]
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "made here meanwhile"
-    told = calls(snap, "Lead", "spawn_agent")[0][1]
-    assert "not applied to the project: AGENTS.md, CLAUDE.md. " in told
-    assert {f["path"]: f["status"] for f in snap["file_changes"]} == {
-        "AGENTS.md": "rejected",
-        "CLAUDE.md": "rejected",
-    }
-
-
-def test_apply_of_a_card_as_the_user_saw_it_takes_nothing_once_a_file_of_it_moved(
-    make_client, wait_run, project_dir
-):
-    """B-56: Apply sends what the card showed ("shown"); a file not as that is shown again,
-    and only an Apply of the card as it is now is taken - its choices made on it."""
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("AGENTS.md", "A")),
-            step(write("CLAUDE.md", "B", "w2")),
-            text("A done"),
-        ],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    card = snap["merges"][0]
-    seen = {f["path"]: f["shown"] for f in card["files"]}
-    (project_dir / "AGENTS.md").write_text("made here meanwhile", encoding="utf-8")
-    said = client.post(f"/api/merges/{card['id']}/approve", json={"shown": seen})
-    assert said.status_code == 409 and said.json()["detail"].startswith("AGENTS.md changed since")
-    assert not (project_dir / "CLAUDE.md").exists()
-    fresh = client.get(f"/api/conversations/{cid}").json()["merges"][0]
-    assert files(fresh) == {"AGENTS.md": "conflict", "CLAUDE.md": "ready"}
-    assert "made here meanwhile" in fresh["files"][0]["diff"]
-    # the old card again, with a choice made for the file as it is now: still nothing
-    said = client.post(
-        f"/api/merges/{card['id']}/approve", json={"shown": seen, "choices": {"AGENTS.md": "agent"}}
-    )
-    assert said.status_code == 409
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "made here meanwhile"
-    assert not (project_dir / "CLAUDE.md").exists()
-    now = {f["path"]: f["shown"] for f in fresh["files"]}
-    done = client.post(
-        f"/api/merges/{card['id']}/approve", json={"shown": now, "choices": {"AGENTS.md": "agent"}}
-    )
-    assert done.status_code == 200 and done.json()["status"] == "applied"
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
-    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "B"
-    wait_run(client, cid, run_id)
-
-
-def two_files(make_client, project_dir, second="CLAUDE.md"):
-    """A card of a.txt and another file; what it showed of them, by path."""
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("AGENTS.md", "A")),
-            step(write(second, "B", "w2")),
-            text("A done"),
-        ],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    card = snap["merges"][0]
-    return client, snap, cid, run_id, card["id"], {f["path"]: f["shown"] for f in card["files"]}
-
-
-def test_a_file_the_copy_got_after_the_card_is_not_taken_and_the_answer_says_what_was(
-    make_client, wait_run, project_dir
-):
-    client, snap, cid, run_id, card, seen = two_files(make_client, project_dir)
-    (here(client, snap) / "late.txt").write_text("late", encoding="utf-8")
-    said = client.post(f"/api/merges/{card}/approve", json={"shown": seen})
-    assert said.status_code == 409 and said.json()["detail"] == (
-        "AGENTS.md, CLAUDE.md taken in; late.txt changed since you looked and was not. Check the card again"
-    )
-    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "B"
-    assert not (project_dir / "late.txt").exists()
-    fresh = client.get(f"/api/conversations/{cid}").json()["merges"][0]
-    assert files(fresh) == {"AGENTS.md": "applied", "CLAUDE.md": "applied", "late.txt": "ready"}
-    assert client.post(f"/api/merges/{card}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-
-
-def test_a_file_of_the_card_that_is_refused_since_is_said_and_nothing_is_taken(
-    make_client, wait_run, project_dir, tmp_path
-):
-    """Its path in the project now runs through a link: it is no file to take any more."""
-    client, snap, cid, run_id, card, seen = two_files(make_client, project_dir, "sub/AGENTS.md")
-    (tmp_path / "elsewhere").mkdir()
-    copies._link(project_dir / "sub", tmp_path / "elsewhere")
-    said = client.post(f"/api/merges/{card}/approve", json={"shown": seen})
-    assert said.status_code == 409 and said.json()["detail"].startswith(
-        "sub/AGENTS.md changed since you looked: nothing was taken in"
-    )
-    assert not (project_dir / "AGENTS.md").exists()
-    fresh = client.get(f"/api/conversations/{cid}").json()["merges"][0]
-    assert files(fresh) == {"AGENTS.md": "ready", "sub/AGENTS.md": "refused"}
-    assert client.post(f"/api/merges/{card}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-
-
-def test_choices_from_a_page_that_does_not_say_what_its_card_showed_are_refused(
-    make_client, wait_run, project_dir
-):
-    client, snap, cid, run_id, card, seen = two_files(make_client, project_dir)
-    said = client.post(f"/api/merges/{card}/approve", json={"choices": {"AGENTS.md": "agent"}})
-    assert said.status_code == 409
-    assert said.json()["detail"] == "Reload the page: this card is from before an update"
-    assert not (project_dir / "AGENTS.md").exists()
-    assert client.post(f"/api/merges/{card}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-
-
-def test_a_file_the_project_keeps_rewriting_does_not_hold_up_the_rest_when_its_own_is_kept(
-    make_client, wait_run, project_dir
-):
-    """A log or a database the project writes all the time: keeping the project's whole file
-    writes nothing, so it is not held to how the card showed it."""
-    client, snap, cid, run_id, card, seen = two_files(make_client, project_dir)
-    (project_dir / "AGENTS.md").write_text("v1", encoding="utf-8")
-    assert client.post(f"/api/merges/{card}/approve", json={"shown": seen}).status_code == 409
-    fresh = client.get(f"/api/conversations/{cid}").json()["merges"][0]
-    assert files(fresh) == {"AGENTS.md": "conflict", "CLAUDE.md": "ready"}
-    (project_dir / "AGENTS.md").write_text("v2", encoding="utf-8")  # and again
-    now = {f["path"]: f["shown"] for f in fresh["files"]}
-    said = client.post(
-        f"/api/merges/{card}/approve", json={"shown": now, "choices": {"AGENTS.md": "project"}}
-    )
-    assert said.status_code == 200
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "v2"
-    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "B"
-    wait_run(client, cid, run_id)
+    assert [(f["path"], f["kind"], f["status"]) for f in snap["file_changes"]] == [
+        ("a.txt", "create", "merged")
+    ]
 
 
 def test_in_a_copy_file_tools_read_what_is_shared_and_do_not_write_what_is_left_out(
@@ -451,24 +218,18 @@ def test_in_a_copy_file_tools_read_what_is_shared_and_do_not_write_what_is_left_
     assert "DEP = 1" in calls(snap, "Coder", "read_file")[0][1]
     assert ".venv/lib/dep.py:1: DEP = 1" in calls(snap, "Coder", "search")[0][1]
     made, built, hooked = calls(snap, "Coder", "write_file")
-    assert made[0] == "succeeded" and "git does not work in the copy" in made[1]
+    assert made[0] == "succeeded" and "It is a git worktree on a branch of its own" in made[1]
     assert built[0] == "failed" and "not part of a working copy" in built[1]
-    assert hooked[0] == "failed" and not (project_dir / ".git").exists()
+    # (in a worktree `.git` is a file: the write fails there, by the filesystem - no guard of
+    # KOLONİ's names it, as a copy's "not part of a working copy" did: an open question)
+    assert hooked[0] == "failed" and "'.git' is a file, not a folder" in hooked[1], hooked
+    assert not (project_dir / ".git" / "hooks" / "pre-commit").exists()
     # its commands find the copy's own code first
     out = calls(snap, "Coder", "run_command")[0][1]
-    held = copies.folder(client.app.state.settings.runtime_root, project_dir)
-    assert str(held / agent(snap, "Coder")["id"]) in out  # (in .koloni/copies/: no git)
-    assert not (held / agent(snap, "Coder")["id"]).exists()  # and the copy is gone
-
-
-def test_the_copys_own_code_comes_first_on_the_python_path(tmp_path):
-    (tmp_path / "src").mkdir()
-    assert copy_python_path(tmp_path, "was").split(os.pathsep) == [
-        str(tmp_path),
-        str(tmp_path / "src"),
-        "was",
-    ]
-    assert copy_python_path(tmp_path / "src", None) == str(tmp_path / "src")
+    tree = tree_of(client, snap)
+    assert str(tree) in out  # (its branch's worktree)
+    taken(client, cid)
+    assert not tree.exists()  # and the worktree is gone with its merge
 
 
 def test_a_project_whose_commands_run_in_docker_gets_copies_too(make_client, wait_run, project_dir):
@@ -504,17 +265,21 @@ def test_a_project_whose_commands_run_in_docker_gets_copies_too(make_client, wai
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
+    began(client, cid, "run_command")
     held.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert agent(snap, "Coder")["copy"] == {"state": "own"}
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its branch's worktree)
     assert not (project_dir / "a.txt").exists()
     assert executor.locations == ["docker"]
-    assert executor.started == [("pytest -q", str(here(client, snap)))]
-    assert executor.copies == [(here(client, snap), {"node_modules": project_dir / "node_modules"})]
+    tree = tree_of(client, snap)
+    assert executor.started == [("pytest -q", str(tree))]
+    assert executor.copies == [(tree, {"node_modules": project_dir / "node_modules"})]
     held.release()
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["applied"] and snap["file_changes"][0]["status"] == "applied"
+    wait_run(client, cid, run_id)
+    assert taken(client, cid)["status"] == "applied"
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("a.txt", "merged")]
 
 
 def test_an_agent_that_goes_on_after_its_changes_were_taken_gets_a_copy_again(
@@ -526,7 +291,9 @@ def test_an_agent_that_goes_on_after_its_changes_were_taken_gets_a_copy_again(
         {
             "Lead": [
                 step(call("spawn_agent", {"role": "Coder", "task": "A"}, "s")),
+                take(id="t1"),
                 step(call("message_agent", {"to": "Coder", "message": "one more"}, "m")),
+                take(id="t2"),
                 text("done"),
             ],
             "Coder": [
@@ -539,11 +306,12 @@ def test_an_agent_that_goes_on_after_its_changes_were_taken_gets_a_copy_again(
         },
     )
     snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (its first branch went in by the Orchestrator's take_in: it goes on on a branch anew)
     assert merges(snap) == ["applied", "applied"]
     assert calls(snap, "Coder", "read_file")[0][0] == "succeeded"  # of the project, by then
     assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
-    assert snap["claims"] == [] and all(f["status"] == "applied" for f in snap["file_changes"])
+    assert snap["claims"] == []
 
 
 def test_a_decision_on_changes_is_the_users_own_and_is_taken_once(
@@ -555,7 +323,7 @@ def test_a_decision_on_changes_is_the_users_own_and_is_taken_once(
         [step(write("AGENTS.md", "A")), text("A done")],
         permission_mode="auto_edit",
     )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
+    snap = until(client, cid, lambda s: merges(s) == ["kept"], timeout=20)  # (its branch's)
     card = snap["merges"][0]["id"]
     assert client.post("/api/merges/nope/approve").status_code == 404
     # a request that does not say it is from the app's own page is not the user's: an
@@ -608,26 +376,6 @@ def becomes_a_link(tmp_path, project_dir):
     return other
 
 
-def nothing_left_the_project(snap, project_dir, outside, other):
-    (merge,) = snap["merges"]
-    assert files(merge) == {
-        "ext/a.bin": "refused",
-        "ext/big.txt": "refused",
-        "make.py": "applied",
-        "old/f.bin": "refused",
-    }
-    # what was refused is nowhere but in the copy, which is kept for that
-    assert merge["status"] == "kept"
-    assert all("through a link" in f["note"] for f in merge["files"] if f["state"] == "refused")
-    # nothing behind a link is read for a card either
-    assert all(f["diff"] is None for f in merge["files"] if f["state"] == "refused")
-    assert sorted(p.name for p in outside.iterdir()) == ["keep.txt"]
-    assert (other / "f.bin").read_bytes() == b"\xfe"
-    assert (project_dir / "make.py").is_file()
-    told = calls(snap, "Lead", "spawn_agent")[0][1]
-    assert "not applied to the project: ext/a.bin, ext/big.txt, old/f.bin (it leads out" in told
-
-
 def test_taking_in_never_writes_or_deletes_through_a_link_of_the_projects(
     make_client, wait_run, project_dir, tmp_path
 ):
@@ -638,12 +386,21 @@ def test_taking_in_never_writes_or_deletes_through_a_link_of_the_projects(
         project_dir,
         [step(write("make.py", OUT)), step(run("python make.py")), held.step(text("A done"))],
     )
+    began(client, cid, "run_command")
     held.wait_partial()
     other = becomes_a_link(tmp_path, project_dir)
     held.release()
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed"  # full auto: nobody was asked
-    nothing_left_the_project(snap, project_dir, outside, other)
+    # (K3a: on its branch; what its command made under the project's links is not on its card,
+    # and its Merge takes the rest in - nothing written or deleted through a link.)
+    # OPEN QUESTION (to the product side, K3a review): what becomes of the branch's worktree kept
+    # after its Merge with what the merge did not take, and no card to discard it - not pinned here.
+    merge = taken(client, cid)
+    assert [f["path"] for f in merge["files"]] == ["make.py"]
+    assert sorted(p.name for p in outside.iterdir()) == ["keep.txt"]
+    assert (other / "f.bin").read_bytes() == b"\xfe"
+    assert (project_dir / "make.py").is_file()
 
 
 def unreadable_once(monkeypatch):
@@ -658,94 +415,6 @@ def unreadable_once(monkeypatch):
     monkeypatch.setattr(copies.Copy, "changes", changes)
 
 
-def test_a_copy_that_cannot_be_read_is_kept_and_put_before_the_user(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    unreadable_once(monkeypatch)
-    client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")]
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])  # full auto, and asked
-    (card,) = snap["merges"]
-    assert files(card) == {"a.txt": "ready"}
-    assert "could not be read: Access is denied" in card["files"][0]["note"]
-    assert not (project_dir / "a.txt").exists()
-    assert (here(client, snap) / "a.txt").read_text(encoding="utf-8") == "A"
-    assert snap["file_changes"][0]["status"] == "in_copy"
-    assert agent(snap, "Coder")["status"] == "completed"
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["applied"] and snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert not here(client, snap).exists()
-
-
-def test_a_fault_at_one_file_loses_neither_it_nor_the_copy(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    real, failed = AgentRunner._apply_file, []
-
-    def apply_file(self, ctx, copy, ws, path, *how):
-        if path == "b.txt" and not failed:
-            failed.append(True)
-            raise RuntimeError("the disk is full")
-        return real(self, ctx, copy, ws, path, *how)
-
-    monkeypatch.setattr(AgentRunner, "_apply_file", apply_file)
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [step(write("a.txt", "A")), step(write("b.txt", "B", "w2")), text("A done")],
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    (card,) = snap["merges"]
-    assert files(card) == {"a.txt": "applied", "b.txt": "ready"}
-    assert "the disk is full" in card["files"][1]["note"]
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert not (project_dir / "b.txt").exists()
-    assert (here(client, snap) / "b.txt").read_text(encoding="utf-8") == "B"
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["applied"]
-    assert files(snap["merges"][0]) == {"a.txt": "applied", "b.txt": "applied"}
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
-    assert all(f["status"] == "applied" for f in snap["file_changes"])
-
-
-def test_apply_writes_what_the_card_showed_and_nothing_else(make_client, wait_run, project_dir):
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("AGENTS.md", "A")),
-            step(write("CLAUDE.md", "B", "w2")),
-            text("A done"),
-        ],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    card, copy = snap["merges"][0]["id"], here(client, snap)
-    # after the card was shown the copy moves on: one file changes, one more appears
-    (copy / "AGENTS.md").write_text("NOT WHAT WAS SHOWN", encoding="utf-8")
-    (copy / "late.txt").write_text("late", encoding="utf-8")
-    said = client.post(f"/api/merges/{card}/approve")
-    assert said.status_code == 409 and said.json()["detail"].startswith(
-        "AGENTS.md, late.txt changed"
-    )
-    said = client.get(f"/api/conversations/{cid}").json()["merges"][0]
-    assert files(said) == {"AGENTS.md": "ready", "CLAUDE.md": "ready", "late.txt": "ready"}
-    assert "+NOT WHAT WAS SHOWN" in said["files"][0]["diff"]
-    assert not any((project_dir / name).exists() for name in ("AGENTS.md", "CLAUDE.md", "late.txt"))
-    assert copy.is_dir()
-    # shown as it is now, the yes is to that
-    assert client.post(f"/api/merges/{card}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["applied"]
-    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "B"
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "NOT WHAT WAS SHOWN"
-    assert (project_dir / "late.txt").read_text(encoding="utf-8") == "late"
-
-
 def test_a_project_that_cannot_be_copied_is_worked_in_as_before_and_not_copied_again(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -756,6 +425,7 @@ def test_a_project_that_cannot_be_copied_is_worked_in_as_before_and_not_copied_a
         raise PermissionError(13, "Access is denied")
 
     monkeypatch.setattr(copies, "make", make)
+    monkeypatch.setattr(copies, "make_branch", make)  # (K3a: its branch's worktree, as the app)
     client, model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -770,10 +440,12 @@ def test_a_project_that_cannot_be_copied_is_worked_in_as_before_and_not_copied_a
             "Coder 2": [step(write("b.txt", "B")), text("B done")],
         },
     )
+    began(client, cid, "write_file")
     held.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
     assert agent(snap, "Coder")["copy"] == {"state": "failed"}
-    assert agent(snap, "Coder 2")["copy"] == {"state": "failed"}
+    # (the one below works where its owner does - the project: no place is tried for it)
+    assert agent(snap, "Coder 2")["copy"] is None
     assert calls(snap, "Coder", "write_file") == [("succeeded", "applied: a.txt (+1 -0)")]
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"  # in the project at once
     held.release()
@@ -790,6 +462,7 @@ def test_what_stop_kept_stays_on_record_in_its_copy(make_client, wait_run, proje
     client, model, cid, run_id = one(
         make_client, project_dir, [step(write("a.txt", "A")), first.step(text("A done"))]
     )
+    began(client, cid, "write_file")
     first.wait_partial()
     assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
     snap = wait_run(client, cid, run_id)
@@ -814,9 +487,10 @@ def test_a_copy_is_not_deleted_under_a_command_that_is_still_being_killed(
                 first.step(text("A done")),
             ],
         )
+        began(client, cid, "run_command")
         first.wait_partial()
         snap = client.get(f"/api/conversations/{cid}").json()
-        copy = here(client, snap)
+        copy = tree_of(client, snap)  # (its branch's worktree)
 
         def ending(root, copy=copy, kills=kills):
             assert root == copy
@@ -914,34 +588,60 @@ def test_an_agent_is_told_once_and_in_full_that_it_works_in_a_copy(
     )
     snap = wait_run(client, cid, run_id)
     first, second = calls(snap, "Coder", "write_file")
-    assert first == (
-        "succeeded",
-        (
-            "applied: a.txt (+1 -0)\n\nFrom here on you work in a copy of the project of your "
-            "own: your file tools and commands run there, agents outside it do not see what you "
-            "change, and the changes are taken into the project when your work is over. git does "
-            "not work in the copy. It is your working folder, in the project's place: your "
-            "report names files by their paths relative to it. Other agents may work at the same "
-            "time, each in a folder of its own. Change only the files your task needs. Write, move "
-            "or delete nothing outside your folder: another agent's folder, the project folder, another "
-            "agent's worktree or branch is not yours - say in your report what should go. Stop only "
-            "processes you started; never kill programs by name (taskkill /IM, pkill, Stop-Process "
-            "-Name): KOLONİ, the user's programs and other agents' runs share this machine. A server "
-            "or test you "
-            "start listens on a free port, never a fixed one. "
-            "node_modules, .venv and venv are the project's own, shared with it and with every "
-            "other agent: your file tools read there and do not write there; do not install into "
-            "them, rebuild them or write in them - say in your report what to install. A command "
-            "that deletes or writes there reaches the project's: such a command is asked about "
-            "every time."
-        ),
+    # (K3a: its place is its branch's worktree - told so once, in full - and its helper below it
+    # that it works in that worktree; the project's own path in it compared as a path)
+    branch = agent(snap, "Coder")["copy"]["on_branch"]
+    assert first[0] == "succeeded"
+    told_in_full(
+        first[1],
+        "applied: a.txt (+1 -0)\n\nFrom here on you work in your own branch's worktree: ",
+        branch,
+        project_dir,
     )
     assert second == ("succeeded", "applied: b.txt (+1 -0)")
     ((_, below),) = calls(snap, "Coder 2", "write_file")
-    assert below.startswith(
-        "applied: c.txt (+1 -0)\n\nFrom here on you work in Coder's copy of the project: "
+    told_in_full(
+        below,
+        "applied: c.txt (+1 -0)\n\nFrom here on you work in Coder's branch's worktree: ",
+        branch,
+        project_dir,
     )
-    assert "taken into the project when Coder's work is over. git does not work" in below
+
+
+def told_in_full(said, opening, branch, project_dir):
+    """`said` is the worktree's told text whole: `opening`, `WORKTREE_TOLD` of `branch`, the
+    project's own path, `IGNORED_TOLD` - nothing more, nothing less."""
+    head = opening + WORKTREE_TOLD.format(branch=branch)
+    assert said.startswith(head) and said.endswith(IGNORED_TOLD), said
+    assert same(said[len(head) : -len(IGNORED_TOLD)], project_dir), said
+
+
+# What an agent on a branch is told with its first change (`app.agent`'s told texts), after where.
+WORKTREE_TOLD = (
+    "your file tools and commands run there, agents outside it do not see what you change, and "
+    "the changes are committed on {branch} and wait on a card until they are taken in. It is a "
+    "git worktree on a branch of its own, {branch}: git status, diff, log, show, add and commit "
+    "work there with a few plain options, and your commits go onto {branch}. Any other option, "
+    "and what reaches the user's own repository - switching branches, stashing, reset, merge, "
+    "push, config - is asked about every time. It is your working folder, in the project's place: "
+    "your report names files by their paths relative to it. Other agents may work at the same "
+    "time, each in a folder of its own. Change only the files your task needs. Write, move or "
+    "delete nothing outside your folder: another agent's folder, the project folder, another "
+    "agent's worktree or branch is not yours - say in your report what should go. Stop only "
+    "processes you started; never kill programs by name (taskkill /IM, pkill, Stop-Process "
+    "-Name): KOLONİ, the user's programs and other agents' runs share this machine. A server or "
+    "test you start listens on a free port, never a fixed one. node_modules, .venv and venv are "
+    "the project's own, shared with it and with every other agent: your file tools read there and "
+    "do not write there; do not install into them, rebuild them or write in them - say in your "
+    "report what to install. A command that deletes or writes there reaches the project's: such "
+    "a command is asked about every time. Some files git ignores are not in your folder (deeper "
+    "in its folders). Read them in the project by their full paths, under "
+)
+IGNORED_TOLD = (
+    ", with read_file, list_dir or search. A test or a command run here does not find them, and a "
+    "new file git ignores is not taken into the project: say in your report what would have to be "
+    "run in the project itself."
+)
 
 
 # --- the second review's fix round -----------------------------------------------------------
@@ -952,144 +652,6 @@ def unreadable(monkeypatch):
         raise PermissionError(13, "Access is denied")
 
     monkeypatch.setattr(copies.Copy, "changes", changes)
-
-
-def test_a_copy_whose_listing_failed_still_shows_a_conflict_as_one(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """Only the listing failed: each file on record is still compared, and shown."""
-    unreadable_once(monkeypatch)
-    held = Gate()
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [step(edit("hello.py", "hi", "from the copy")), held.step(text("A done"))],
-    )
-    held.wait_partial()
-    (project_dir / "hello.py").write_text("THE USER'S OWN\n", encoding="utf-8")
-    held.release()
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    (shown,) = snap["merges"][0]["files"]
-    assert shown["state"] == "conflict"
-    assert "-THE USER'S OWN" in (shown.get("clash") or shown["diff"])
-    assert "could not be read" in shown["note"]
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
-
-
-def test_a_file_the_copy_no_longer_has_is_not_said_to_be_in_the_project(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("AGENTS.md", "A")),
-            step(write("CLAUDE.md", "B", "w2")),
-            text("A done"),
-        ],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    (here(client, snap) / "AGENTS.md").unlink()  # after the card was shown
-    # it has left the card: the card is not as the user saw it, and nothing is taken
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 409
-    assert not (project_dir / "CLAUDE.md").exists()
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["applied"] and files(snap["merges"][0]) == {"CLAUDE.md": "applied"}
-    assert not (project_dir / "AGENTS.md").exists()
-    assert {f["path"]: f["status"] for f in snap["file_changes"]} == {
-        "AGENTS.md": "discarded",
-        "CLAUDE.md": "applied",
-    }
-
-
-def test_a_copy_that_can_never_be_read_ends_with_what_was_taken_and_is_kept(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """Nothing on the card is left to take and the copy still cannot be looked at: the turn
-    goes on, and the copy stays - a command may have made files in it that no card listed."""
-    unreadable(monkeypatch)
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [
-            step(write("a.txt", "A")),
-            step(python("open('made.txt','w').write('m')")),
-            text("A done"),
-        ],
-    )
-    snap = until(client, cid, lambda s: merges(s) == ["pending"])
-    copy = here(client, snap)
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and files(merge) == {"a.txt": "applied"}
-    assert merge["kept_in"] == str(copy)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert [f["status"] for f in snap["file_changes"]] == ["applied"]
-    assert (copy / "made.txt").read_text(encoding="utf-8") == "m"
-    told = calls(snap, "Lead", "spawn_agent")[0][1]
-    assert "could not be read" in told and str(copy) in told
-    assert snap["claims"] == []
-
-
-def test_a_fault_while_the_changes_are_put_on_record_keeps_the_copy_without_its_links(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
-
-    def record(self, *given):
-        raise RuntimeError("the database is locked")
-
-    monkeypatch.setattr(AgentRunner, "_record_merge", record)
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],
-        permission_mode="auto_edit",
-    )
-    snap = wait_run(client, cid, run_id)
-    copy = here(client, snap)
-    assert (copy / "AGENTS.md").read_text(encoding="utf-8") == "A"  # not thrown away
-    assert not (copy / "node_modules").exists()  # and leads nowhere
-    assert (project_dir / "node_modules" / "pkg").is_dir()
-    assert not (project_dir / "AGENTS.md").exists()
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["kept_in"] == str(copy)
-    assert [f["status"] for f in snap["file_changes"]] == ["in_copy"]
-    assert snap["claims"] == []
-
-
-def test_a_folder_that_could_not_be_deleted_does_not_keep_the_agent_from_a_new_copy(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.setattr(copies, "remove", lambda *given: None)
-    client, model, cid, run_id = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "A"}, "s")),
-                step(call("message_agent", {"to": "Coder", "message": "one more"}, "m")),
-                text("done"),
-            ],
-            "Coder": [
-                step(write("a.txt", "A")),
-                text("A done"),
-                step(write("b.txt", "B", "w2")),
-                text("B done"),
-            ],
-        },
-    )
-    snap = wait_run(client, cid, run_id)
-    assert merges(snap) == ["applied", "applied"]
-    assert agent(snap, "Coder")["copy"] == {"state": "own"}
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
 
 
 # --- the first command (slice 19c) -----------------------------------------------------------
@@ -1141,25 +703,26 @@ def test_in_a_copy_the_agent_is_told_its_copys_folder_and_a_command_naming_the_p
         project_dir,
         [step(write("a.txt", "A")), step(run(straight, "c1")), text("A done")],
     )
-    snap = until(client, cid, lambda s: commands(s) == [(straight, "proposed")])
+    snap = until(client, cid, lambda s: commands(s) == [(straight, "proposed")], timeout=20)
     assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert not (project_dir / "x.txt").exists()
-    first, *later = (request[0]["content"] for request in model.calls_of["Coder"])
     told = "working inside one project folder: {}\n"
-    assert told.format(project_dir) in first  # no copy yet
-    assert later and all(told.format(here(client, snap)) in one for one in later)
+    # (K3a: its branch's worktree is made before it starts: told so from its first request)
+    requests = [request[0]["content"] for request in model.calls_of["Coder"]]
+    assert requests and all(told.format(tree_of(client, snap)) in one for one in requests)
 
 
 @pytest.mark.parametrize("first", [True, False], ids=["before its copy", "in its copy"])
 def test_from_a_copy_a_command_run_in_the_project_by_a_listed_parent_is_refused(
-    make_client, wait_run, tmp_path, first
+    make_client, wait_run, tmp_path, monkeypatch, first
 ):
     """Review of batch-11: the folder holding the project is one to write in (slice 75), and
     a copy's command with the project as its cwd ran there at Full auto, past Take in."""
     project_dir = tmp_path / "desk" / "proj"  # (the test's home is in tmp_path: not listed)
     project_dir.mkdir(parents=True)
     (project_dir / "hello.py").write_text("print('hi')\n", encoding="utf-8")
+    git_project(project_dir, monkeypatch)  # (K3a: the Coder on its branch, in a worktree)
     into = step(
         call(
             "run_command",
@@ -1329,9 +892,9 @@ def test_closing_the_app_keeps_the_copies_whose_changes_wait_or_are_being_made(
             == 200
         )
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-        snap = until(client, cid, lambda s: merges(s) == ["pending"])
+        snap = until(client, cid, lambda s: merges(s) == ["kept"], timeout=20)  # (a branch's)
         held.wait_partial()
-        asked, at_work = here(client, snap), here(client, snap, "Coder 2")
+        asked, at_work = tree_of(client, snap), tree_of(client, snap, "Coder 2")
     held.release()
     for _start in range(2):
         with TestClient(
@@ -1342,9 +905,9 @@ def test_closing_the_app_keeps_the_copies_whose_changes_wait_or_are_being_made(
         assert (at_work / "CLAUDE.md").read_text(encoding="utf-8") == "B"
         assert sorted(merges(snap)) == ["kept", "kept"]
         # each is where it was, and is shown to be taken or discarded
-        assert {m["kept_in"]: files(m) for m in snap["merges"]} == {
-            str(asked): {"AGENTS.md": "ready"},
-            str(at_work): {"CLAUDE.md": "ready"},
+        assert {m["kept_in"]: [f["path"] for f in m["files"]] for m in snap["merges"]} == {
+            str(asked): ["AGENTS.md"],
+            str(at_work): ["CLAUDE.md"],
         }
         assert {f["status"] for f in snap["file_changes"]} == {"in_copy"}
         assert not (project_dir / "AGENTS.md").exists()
@@ -1400,104 +963,15 @@ def test_after_a_restart_what_only_a_command_made_is_kept_and_can_be_taken(
     with again(settings_env) as client:
         card = card_of(client, cid)
         assert card["status"] == "kept" and files(card) == {"made.txt": "ready"}
-        assert card["kept_in"] == str(kept_folders(settings_env)[0] / copies.TREE)
+        (tree,) = worktrees(project_dir)  # (its branch's, kept over the restart)
+        assert card["kept_in"] == str(tree / copies.TREE)
         assert "+by a command" in card["files"][0]["diff"]
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         snap = client.get(f"/api/conversations/{cid}").json()
         assert snap["merges"][0]["status"] == "applied" and snap["merges"][0]["kept_in"] is None
         assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
-        assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("made.txt", "applied")]
-        assert kept_folders(settings_env) == []
-
-
-def test_after_a_restart_apply_writes_what_the_card_showed(settings_env, project_dir):
-    cid = interrupted(settings_env, project_dir)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert files(card) == {"AGENTS.md": "ready"}
-        (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")  # since
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        said = card_of(client, cid)
-        assert said["status"] == "kept" and files(said) == {"AGENTS.md": "conflict"}
-        assert "-THE USER'S OWN" in said["files"][0]["diff"]
-        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
-        assert len(kept_folders(settings_env)) == 1
-        # shown as it is now, the yes is to that - with whose file is taken (slice 30:
-        # nothing is chosen for the user) - and it can be taken back
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        assert (
-            client.post(
-                f"/api/merges/{card['id']}/approve",
-                json={"choices": {"AGENTS.md": "agent"}, "shown": seen(said)},
-            ).json()["status"]
-            == "applied"
-        )
-        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
-        snap = client.get(f"/api/conversations/{cid}").json()
-        assert revert(client, snap, "AGENTS.md").status_code == 200
-        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
-
-
-def test_after_a_restart_a_kept_folder_deleted_by_hand_is_said_to_be_gone(
-    settings_env, project_dir
-):
-    cid = interrupted(settings_env, project_dir)
-    with again(settings_env) as client:
-        assert card_of(client, cid)["status"] == "kept"
-    (folder,) = kept_folders(settings_env)
-    shutil.rmtree(folder)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert card["status"] == "discarded" and card["kept_in"] is None
-        assert files(card) == {"AGENTS.md": "refused"}
-        assert card["files"][0]["note"] == "the folder its files were kept in is gone"
-        snap = client.get(f"/api/conversations/{cid}").json()
-        assert [f["status"] for f in snap["file_changes"]] == ["discarded"]
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-
-
-def test_a_copy_stop_threw_away_is_not_kept_at_the_next_start_though_its_folder_was_left(
-    settings_env, project_dir, monkeypatch
-):
-    """Its command could not be killed, say: the folder is still there, and is no kept work."""
-    monkeypatch.setattr(copies, "remove", lambda *given: None)
-    held = Gate()
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [
-                    step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
-                    text("done"),
-                ],
-                # (A command that changes nothing: since 6 Nov Stop keeps a copy with changes.)
-                "Coder": [step(run("python -V")), held.step(text("A done"))],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers["Origin"] = ORIGIN
-        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        assert (
-            client.patch(
-                f"/api/conversations/{cid}",
-                json={"permission_mode": "full_auto", "spawn_approval": "never"},
-            ).status_code
-            == 200
-        )
-        run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-            "run"
-        ]["id"]
-        held.wait_partial()
-        assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
-        until(client, cid, lambda s: s["runs"][0]["status"] == "cancelled")
-        held.release()
-        assert len(kept_folders(settings_env)) == 1
-    monkeypatch.undo()
-    with again(settings_env) as client:
-        assert client.get(f"/api/conversations/{cid}").json()["merges"] == []
-        assert kept_folders(settings_env) == []
+        assert snap["file_changes"] == []  # (a command's: in the branch's commit, on no record)
+        assert worktrees(project_dir) == []
 
 
 def test_a_restart_keeps_a_copy_whose_changes_never_reached_the_project(tmp_path, settings):
@@ -1613,3 +1087,58 @@ def test_own_tests_of_a_copy_that_cannot_be_read_are_not_run_and_say_why():
     owns, check = asyncio.run(AgentRunner._own_check(runner, None, copy))
     said = OWN_UNREAD.format(why="Access is denied")
     assert (owns, check["state"], check["command"], check["note"]) == ([], "not_run", "", said)
+
+
+def test_the_copys_own_code_comes_first_on_the_python_path(tmp_path):
+    (tmp_path / "src").mkdir()
+    assert copy_python_path(tmp_path, "was").split(os.pathsep) == [
+        str(tmp_path),
+        str(tmp_path / "src"),
+        "was",
+    ]
+    assert copy_python_path(tmp_path / "src", None) == str(tmp_path / "src")
+
+
+# --- an older KOLONİ's kept card: a fault while it is taken in ---------------------------------
+# (K3a: no plain copy is made for an agent now; its file-by-file take-in stays for an old card's
+# Take in all - `_apply`, `_apply_file` -, written here as 0.1.13 left it.)
+
+
+def old_kept(settings, project_dir, tree):
+    """An older KOLONİ's kept copy of `tree` (every file of it on its agent's record) beside the
+    project's hello.py: its folder."""
+    from tests.test_old_kept_cards import old_card
+
+    hi = {"hello.py": "print('hi')\n"}
+    return old_card(settings, project_dir, "runtime", {**hi, **tree}, base=hi, recorded=tuple(tree))
+
+
+def test_a_fault_at_one_file_loses_neither_it_nor_the_copy(settings, project_dir, monkeypatch):
+    from tests.test_old_kept_cards import card_of as old_card_of
+    from tests.test_old_kept_cards import upgraded
+
+    real, failed = AgentRunner._apply_file, []
+
+    def apply_file(self, ctx, copy, ws, path, *how):
+        if path == "b.txt" and not failed:
+            failed.append(True)
+            raise RuntimeError("the disk is full")
+        return real(self, ctx, copy, ws, path, *how)
+
+    monkeypatch.setattr(AgentRunner, "_apply_file", apply_file)
+    folder = old_kept(settings, project_dir, {"a.txt": "A", "b.txt": "B"})
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200, said.text
+        card = old_card_of(client)
+        assert files(card) == {"a.txt": "applied", "b.txt": "ready"}, card
+        (b,) = [one for one in card["files"] if one["path"] == "b.txt"]
+        assert "the disk is full" in b["note"]
+        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert not (project_dir / "b.txt").exists()
+        assert (folder / copies.TREE / "b.txt").read_text(encoding="utf-8") == "B"
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+        card = old_card_of(client)
+        assert files(card) == {"a.txt": "applied", "b.txt": "applied"}
+        assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from app.agent import take_in_gates
 from app.checked import ledger
 from app.db.models import Command, ConversationTeam, Run, ToolCall
 from app.teams import candidates, evolve
@@ -27,7 +28,9 @@ from tests.test_recipe_evolve_scenarios import SCRIPT, leftover_copies
 from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, led_by, step
+from tests.test_spawn import begin, call, led_by, spawn, step
+from tests.test_take_in_scenarios import repository
+from tests.test_take_in_tool import take
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -58,6 +61,25 @@ TWO = step(
 
 
 @pytest.fixture(autouse=True)
+def take_in_on(monkeypatch, tmp_path):
+    """K3a: as the app runs - and none of the user's git settings in a repository made here."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
+    (tmp_path / "gitconfig").write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+def taken_in(script):
+    """`script` (steps by agent name, "Lead" its team lead's) with the Orchestrator taking the team
+    lead's branch in once it reports: in a git project the recipe's work waits there."""
+    return {
+        **script,
+        "Lead": [spawn(LEAD_OF_WEB, "the user's message", "l1"), take(LEAD_OF_WEB), text("in")],
+        LEAD_OF_WEB: script["Lead"],
+    }
+
+
+@pytest.fixture(autouse=True)
 def _this_python_first(monkeypatch):
     """KOLONİ runs `python -m pytest` in the copies through the shell, as the user's line says:
     `python` is the one running these tests, which has pytest - on a CI runner the first on PATH
@@ -80,13 +102,17 @@ def scripts(first, second, more=()):
     }
 
 
-def project(client, project_dir, test=PYTEST, named=False, bad=False):
+def project(client, project_dir, test=PYTEST, named=False, bad=False, repo=False):
     """The tiny project: a.py, its tests and the measure; `test` the user's own test command on the
-    map - or, `named`, the one the Orchestrator named. The project's id."""
+    map - or, `named`, the one the Orchestrator named. `repo`: a git repository of them, so the
+    recipe's lead works in its branch's worktree - the recipe's copy, which the start is rebuilt
+    from (none where the lead works in the project itself). The project's id."""
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     known = KNOWN_BAD if bad is True else bad or ""
     (project_dir / "test_a.py").write_text(TESTS + known, encoding="utf-8")
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    if repo:
+        repository(project_dir)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     done = client.patch(f"/api/projects/{pid}", json={"measure_command": MEASURE}, headers=OWN)
     assert done.status_code == 200, done.text
@@ -424,7 +450,7 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     # Coder 2's a.py breaks test_last_two - a file only its copy has decides it; test_known_bad
     # fails at the start, in both copies, and is said so - run there once for the two of them.
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, repo=True)
     pick, met = through_cards(client, cid)
     assert met == []  # (the user's own command: no card, as the end check runs it)
     question = pick["question"]
@@ -485,8 +511,8 @@ def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_o
 ):
     # (0.1.12, the gate: until then Coder 2 - its tests fail, it scores higher - was picked.) Now
     # its new failures put it out, and Coder goes on at Full auto; the round's note says why.
-    client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "full_auto")
+    client, _model = make_client(taken_in(scripts(GOOD, BAD)))
+    cid, run_id = started(client, project_dir, "full_auto", repo=True)
     wait_run(client, cid, run_id, timeout=120)
     (note,) = [one for one in notes(client, run_id) if one.startswith(evolve.ROUND_RESULT)]
     assert note.startswith(
@@ -504,12 +530,12 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     make_client, wait_run, project_dir
 ):
     steps, gate = held_open(scripts(GOOD, BAD))
-    client, _model = make_client(steps)
+    client, _model = make_client(taken_in(steps))
     line = check_py(
         project_dir,
         "import a\nprint('1 passed' if a.last_two([1, 2, 3]) == [2, 3] else '1 failed')\n",
     )
-    cid, run_id = started(client, project_dir, "auto_edit", test=line)
+    cid, run_id = started(client, project_dir, "auto_edit", test=line, repo=True)
     pick, met = through_cards(client, cid)
     gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     assert met == []
@@ -538,7 +564,11 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
         (teams,) = session.scalars(select(Run.teams).where(Run.id == run_id)).all()
     assert "tests passed: 1" in json.dumps(teams)
     assert "tests passed: 1" in row(snap)["steps"][0]["scores"]
-    written = [p for p in project_dir.rglob("*") if p.is_file() and ".koloni" not in p.parts]
+    written = [
+        p
+        for p in project_dir.rglob("*")
+        if p.is_file() and not {".koloni", ".git"} & set(p.parts)  # (git's own: a repository)
+    ]
     # Coder's a.py alone came in (out.txt: the end check's own run in the project).
     assert {p.name for p in written} <= {
         "a.py",
@@ -647,7 +677,7 @@ def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(
     monkeypatch.setattr("app.agent.candidates_mixin.END_WAIT_SECONDS", 3)
     line = check_py(project_dir, "import time\ntime.sleep(120)\n")
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "full_auto", test=line)
+    cid, run_id = started(client, project_dir, "full_auto", test=line, repo=True)
     wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)
     assert {one["tests"] for one in found.values()} == {"not_run"}
@@ -750,7 +780,7 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
     new_test = "def test_new():\n    assert False\n"
     more = [write("test_b.py", new_test, id="t")]
     client, _model = make_client(scripts(GOOD, GOOD + "# same\n", more=more))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True, test=WHOLE)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, test=WHOLE, repo=True)
     pick, _met = through_cards(client, cid)
     found = evidence(client, cid)
     assert (found["Coder"]["new_failures"], found["Coder"]["at_start"]) == (
@@ -872,7 +902,7 @@ def test_a_new_passing_test_of_the_candidates_own_never_stands_for_the_suite_it_
     passing = "def test_new():\n    assert True\n"
     more = [write("test_new.py", passing, id="t")]
     client, _model = make_client(scripts(BAD, BAD, more=more))
-    cid, run_id = started(client, project_dir, "full_auto")
+    cid, run_id = started(client, project_dir, "full_auto", repo=True)
     wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)
     assert {name: one["tests"] for name, one in found.items()} == {
@@ -897,7 +927,7 @@ def test_the_starts_copy_is_made_outside_the_recipes_and_leaves_nothing_in_it(
     )
     steps, gate = held_open(scripts(GOOD, GOOD + "# same\n"))
     client, _model = make_client(steps)
-    cid, run_id = started(client, project_dir, "auto_edit", bad=known)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=known, repo=True)
     pick, _met = through_cards(client, cid)
     gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     runner = client.app.state.runner
@@ -929,7 +959,7 @@ def test_where_the_start_cannot_be_rebuilt_a_failure_is_not_said_new(
 
     monkeypatch.setattr(copies, "make", no_start)
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, repo=True)
     pick, _met = through_cards(client, cid)
     assert (
         "related tests failed: 1 (not checked against the start: the start could not be rebuilt)"
