@@ -35,7 +35,6 @@ from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import (
-    CHECK,
     CHECKED,
     LINES,
     LONG,
@@ -1207,27 +1206,6 @@ def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, pr
 
 
 # --- the commit ------------------------------------------------------------------------------
-
-
-def taken_in_a_repository(make_client, wait_run, project_dir, before=lambda: None):
-    """A Coder's AGENTS.md and its change to line two are in the project, which is a
-    repository; returns the client, the conversation's id and the merge, with its commit
-    offered."""
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    (project_dir / "check.py").write_bytes(CHECK.encode())
-    repository(project_dir)
-    before()
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), step(edit("two", "TWO-agent")), text("A done")],
-        project={"git_commit": True},
-        permission_mode="auto_edit",
-    )
-    merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    return client, cid, snap["merges"][0]
 
 
 @needs_git

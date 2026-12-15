@@ -1,6 +1,6 @@
 """The app's settings (Settings in one place): How agents work - what a new chat starts with too -,
-When you're asked, When the work is done, Limits and money, Memory and web and Notifications -
-the same in every project and chat (`app.db.settings_models.AppSettings`)."""
+When you're asked, Limits and money, Memory and web and Notifications - the same in every project
+and chat (`app.db.settings_models.AppSettings`)."""
 
 from typing import Literal
 
