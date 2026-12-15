@@ -48,8 +48,7 @@ export const APP_OLD_NAMES: Partial<Record<AppSection, string[]>> = {
 interface Props {
   section: AppSection
   onSection: (section: AppSection) => void
-  /** The open chat's folder: its slash commands are listed under How agents work › More, its test commands named by
-   *  After a change; none for a plain chat. */
+  /** The open chat's folder: its slash commands are listed under How agents work › More; none for a plain chat. */
   project: Project | null
   /** This month's spend against the budget, as last read (Limits and money). */
   spend?: Budget | null
@@ -126,7 +125,7 @@ function Form({
   const parts: Record<Saved, Part<AppSettingsPatch>> = {
     agents: useAgents(settings, rows, project?.id ?? null, opens('agents')),
     asking: useAsking(settings, opens('asking')),
-    checks: useChecks(settings, rows, project),
+    checks: useChecks(settings),
     limits: useLimits(settings, rows, spend, opens('limits')),
     memory: useMemoryWeb(settings, rows),
     notifications: useNotifications(settings, desktopAvailable),

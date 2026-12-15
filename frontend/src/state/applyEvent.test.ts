@@ -11,7 +11,6 @@ const conversation: Conversation = {
   provider_id: null,
   model_id: null,
   plan_first: false,
-  after_change: null,
   page_scripts: false,
   lead_effort: null,
   also_in: [],

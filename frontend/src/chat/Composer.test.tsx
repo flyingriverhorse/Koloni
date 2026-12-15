@@ -554,19 +554,12 @@ test('Plan first is set in the level’s menu only: the row has no button for it
   expect(screen.getAllByRole('button', { name: /Plan first/ })).toEqual([level])
 })
 
-test('the level in the row says " · no checks" where this chat’s changes are not checked (S10)', async () => {
-  const onChange = vi.fn()
-  render(<Composer {...props} checks={{ command: 'pytest', chat: 'off', project: 'check', onChange }} />)
-  expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files, no checks' })).toHaveTextContent(
-    /^Auto-edit · no checks$/,
-  )
+test('the level’s menu has no Test and review changes switch (0.2.0: whether to run the checks is the Orchestrator’s)', async () => {
+  render(<Composer {...props} />)
   await userEvent.click(screen.getByRole('button', { name: /^Permission level:/ }))
-  await userEvent.click(
-    within(screen.getByRole('dialog', { name: 'Permission level' })).getByRole('switch', {
-      name: 'Test and review changes',
-    }),
-  )
-  expect(onChange).toHaveBeenLastCalledWith(null)
+  const menu = within(screen.getByRole('dialog', { name: 'Permission level' }))
+  expect(menu.queryByRole('switch', { name: /Test and review/ })).toBeNull()
+  expect(screen.getByRole('button', { name: /^Permission level:/ })).not.toHaveTextContent(/no checks/)
 })
 
 test('/plan turns Plan first over, before a Planner role of the same start; without a conversation it is off', async () => {

@@ -12,7 +12,7 @@ import {
 import { waitingIn } from '../board/waiting'
 import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
-import type { AppSettings, Project, Provider, Role } from '../api/types'
+import type { AppSettings, Provider, Role } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
@@ -31,7 +31,7 @@ import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
 import { candidatesArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
-import { type Checks, type Start, startOf } from './levels'
+import { type Start, startOf } from './levels'
 import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
@@ -39,23 +39,11 @@ import { AtWorkLine } from './AtWorkLine'
 import { PreferenceAsk } from './PreferenceAsk'
 import { DecidedChip } from './DecidedLine'
 import { toFront } from '../shell/move'
-import { testsRun } from '../shell/sections/afterChangeWords'
 import { FilesWindow } from '../views/FilesWindow'
 import { keyOf, useViews } from '../views/views'
 
 const OPEN_KEY = 'koloni-chat-open'
 
-/** S10's switch in the level menu: this chat's word against Settings' After a change, with its folder's test command;
- *  none in a chat with no folder, or before Settings are read. */
-function checksOf(conv: ConvState | null, project: Project | null, settings: AppSettings | null): Checks | undefined {
-  if (!conv || !project || !settings) return undefined
-  return {
-    chat: conv.conversation.after_change,
-    project: settings.after_change,
-    command: testsRun(project, false),
-    onChange: value => void useApp.getState().setAfterChange(value),
-  }
-}
 /** What each tab is, said on hover: the user found Talk and Notes easy to forget. */
 const TAB_HINTS = {
   Chat: 'Your conversation with the Orchestrator',
@@ -588,7 +576,6 @@ export function ChatPanel() {
   const location = useApp(s => s.projects.find(p => p.id === s.projectId)?.exec_location)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   const workspace = useWorkspace(open, conv)
-  const project = useApp(s => s.projects.find(p => p.id === s.projectId))
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
@@ -656,7 +643,6 @@ export function ChatPanel() {
         judge={appSettings?.full_auto_judge}
         judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
-        checks={checksOf(conv, project, appSettings)}
         location={location}
         candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}

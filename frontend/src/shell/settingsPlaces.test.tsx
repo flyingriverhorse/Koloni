@@ -159,6 +159,7 @@ const WHERE: [string | RegExp, string][] = [
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
   [/^Show experimental features/, 'How agents work'], // under More; # The app › Agents
+  ['Documents', 'How agents work'], // Check by kind of work, under More (When the work is done › More before 0.2.0)
   ['Name', 'How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'When you’re asked'],
   ['When the judge finds a command risky', 'When you’re asked'], // under More (0.1.11)
@@ -170,15 +171,13 @@ const WHERE: [string | RegExp, string][] = [
   ['Longest command (minutes)', 'When you’re asked'], // under More
   [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More
-  ['After a change', 'When the work is done'],
   [/^Save each sub-agent’s work as a git commit/, 'When the work is done'],
-  ['Documents', 'When the work is done'], // Check by kind of work, under More
-  ['KOLONİ’s test runs at once', 'When the work is done'], // under More; # The app › Agents
-  ['Test processes per run', 'When the work is done'], // under More; # The app › Agents
   ['Monthly budget', 'Limits and money'],
   ['Stop the work on a message over this many tokens', 'Limits and money'],
   ['At most this many agents at work', 'Limits and money'], // under More limits
   ['Agents at the same time', 'Limits and money'], // under More limits
+  ['KOLONİ’s test runs at once', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
+  ['Test processes per run', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
   ['Sub-agent levels', 'Limits and money'], // under More limits
   ['Sub-agents per request', 'Limits and money'], // under More limits
   ['A discussion’s tokens, at most', 'Limits and money'], // under More limits

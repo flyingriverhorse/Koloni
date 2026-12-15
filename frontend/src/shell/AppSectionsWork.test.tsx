@@ -4,32 +4,9 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { Project } from '../api/types'
 import { showExperimental } from '../test-fixtures'
 import { renderApp } from './appHarness'
 
-const project: Project = {
-  id: 'p',
-  name: 'demo',
-  root_path: 'C:/demo',
-  created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
-  measure_command: null,
-  tests_found: {},
-  test_commands: {},
-  test_runs: [],
-  memory_links: [],
-  finish_way: null,
-  also_in: [],
-  read_in: [],
-  teams_mode: 'none',
-  teams: [],
-  pass_env: null,
-  held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
-}
 // (0.1.11: where commands run, the project map, its tests and git, what a new chat starts with, whose memory recall
 // also looks in, Continue's steps, what runs without asking and the folder's own notes are the Project page's:
 // ProjectPage.test.tsx.)
@@ -87,34 +64,19 @@ test('no test command to fill in for added work: what runs is said - the sub-age
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
-test('After a change saves after_change', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave)
+test('0.2.0: After a change is gone - When the work is done holds the note and the commit; the moved rows are in their new sections', async () => {
+  renderApp(vi.fn())
   await choose(/^When the work is done/)
-  const box = screen.getByLabelText('After a change')
-  expect(box).toHaveValue('check')
-  expect(
-    within(box)
-      .getAllByRole('option')
-      .map(one => one.textContent),
-  ).toEqual(['Test and review', 'Tests only', 'Nothing'])
-  // (One line, live: what run_checks runs, and when the Reviewer reads.)
-  expect(box).toHaveAccessibleDescription(
-    'When the Orchestrator calls run_checks it runs the test command the Orchestrator names, and only measures: nothing is held back; the Orchestrator is told to have a big or security-touching change read by a Reviewer of its own.',
-  )
-  await userEvent.selectOptions(box, 'tests')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ after_change: 'tests' })
+  expect(screen.queryByLabelText('After a change')).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Check by kind of work' })).toBeNull()
+  expect(screen.queryByLabelText('KOLONİ’s test runs at once')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^More ·/ })).toBeNull()
+  expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeInTheDocument()
+  await choose(/^How agents work/)
+  expect(screen.getByRole('group', { name: 'Check by kind of work' })).toBeInTheDocument()
+  await choose(/^Limits and money/)
+  expect(screen.getByLabelText('KOLONİ’s test runs at once')).toBeInTheDocument()
+  expect(screen.getByLabelText('Test processes per run')).toBeInTheDocument()
 })
 
 test('0.1.14: Then a stronger model is gone - When the work is done has no such box', async () => {
@@ -138,28 +100,6 @@ test('the old Finish only when the tests pass switch is gone', async () => {
   renderApp(vi.fn())
   await choose(/^When the work is done/)
   expect(screen.queryByRole('checkbox', { name: /Finish only when the tests pass/ })).toBeNull()
-})
-
-test('a project moved from the old switch says so once', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(vi.fn(), { after_change: 'nothing', after_change_from_off: true })
-  await choose(/^When the work is done/)
-  expect(screen.getByTestId('after-change-from-off')).toHaveTextContent(
-    'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change.',
-  )
-  expect(screen.getAllByText(/You had turned off/)).toHaveLength(1)
-  // (Chosen otherwise, it says nothing of the old switch.)
-  await userEvent.selectOptions(screen.getByLabelText('After a change'), 'check')
-  expect(screen.queryByTestId('after-change-from-off')).toBeNull()
 })
 
 test('where a search goes is set here, and only what was changed is sent', async () => {
@@ -327,7 +267,7 @@ test('a chosen section alone is shown, each field under its label as before', as
   renderApp(vi.fn())
   // (How agents work and When you’re asked: AppSections.test.tsx; Continue's steps: the Project page)
   const fields: [RegExp, (string | RegExp)[]][] = [
-    [/^When the work is done/, ['After a change', /^Save each sub-agent’s work as a git commit/]],
+    [/^When the work is done/, [/^Save each sub-agent’s work as a git commit/]],
     [/^Memory and web/, ['Search address (SearXNG)', 'Otherwise search with']],
     [/^Notifications/, [/^Show a desktop notification/]],
     [
@@ -395,14 +335,12 @@ test('the list and then the fields are reached in turn by the keyboard, each “
     await userEvent.tab()
     expect(row).toHaveFocus()
   }
-  // (a field's ⓘ is reached before the field)
+  // (0.2.0: the section's first field is the commit's box)
   await userEvent.tab()
-  expect(screen.getAllByRole('button', { name: 'About this' })[0]).toHaveFocus()
-  await userEvent.tab()
-  expect(screen.getByLabelText('After a change')).toHaveFocus()
+  expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toHaveFocus()
   // A section is chosen from the keyboard too.
-  // (the field's ⓘ, then the last row and back to Notifications)
-  for (let i = 0; i < 4; i++) await userEvent.tab({ shift: true })
+  // (the last row and back to Notifications)
+  for (let i = 0; i < 3; i++) await userEvent.tab({ shift: true })
   expect(rows()[5]).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeInTheDocument()
@@ -446,86 +384,6 @@ test('Notifications has no day’s summary time any more (0.1.14)', async () => 
   expect(screen.queryByLabelText('Send the day’s summary at')).toBeNull()
 })
 
-// --- 22c: another project's memory --------------------------------------------------------------
-
-const run = (command: string, cwd: string, whose: 'yours' | 'ci' | 'named' | 'kept') => ({
-  command,
-  cwd,
-  yours: whose === 'yours' || whose === 'ci',
-  ci: whose === 'ci',
-  named: whose === 'named',
-})
-
-test('After a change says what the server’s one list runs, and whose each is - never a list of its own', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  // (slice 3b: `test_runs` is `proof.test_runs` - a dot folder keeps its dot; kept commands the list leaves out unsaid)
-  const parts: Project = {
-    ...project,
-    test_runs: [
-      run('npm test', 'web', 'yours'),
-      run('make check', '.tools', 'yours'),
-      run('make test', 'api', 'named'),
-      run('python -m pytest -q', '.', 'kept'),
-    ],
-    tests_found: { lib: { command: 'npm run all', from: 'orchestrator', at: '2026-11-22T16:00:00' } },
-  }
-  const { unmount } = renderApp(vi.fn(), {}, { project: parts })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^When the Orchestrator calls run_checks it runs npm test in web\/, make check in \.tools\/, make test in api\/ \(named by the Orchestrator\), python -m pytest -q in \.\/ \(kept by KOLONİ before 0\.1\.11\), and only measures/,
-  )
-  unmount()
-  const ci = { ...project, test_runs: [run('ruff check .', '.', 'ci'), run('pytest -q', '.', 'ci')] }
-  renderApp(vi.fn(), {}, { project: ci })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^When the Orchestrator calls run_checks it runs ruff check \. in \.\/ \(from CI\), pytest -q in \.\/ \(from CI\), and only measures/,
-  )
-})
-
-test('After a change names a command the Orchestrator named as its, and its word that there are no tests', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
-  const kept = { ...project, tests_found: { '.': named('make test') }, test_runs: [run('make test', '.', 'named')] }
-  const { unmount } = renderApp(vi.fn(), {}, { project: kept })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^When the Orchestrator calls run_checks it runs make test in \.\/ \(named by the Orchestrator\), and only measures/,
-  )
-  unmount()
-  const none = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); the Orchestrator is told/,
-  )
-  expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
-  none.unmount()
-  // (slice 3b: the one it named, turned down on its card - nothing runs)
-  renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': { ...named('make test'), refused: true } } } })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); the Orchestrator is told/,
-  )
-})
-
 test('Check by kind of work: on by default but Pages; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams, Data or A test for the change since 0.1.14)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
@@ -539,7 +397,7 @@ test('Check by kind of work: on by default but Pages; unticking Documents saves 
             : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(
     within(group)
@@ -570,7 +428,7 @@ test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it sh
             : { paths: [], more: 0, partial: false }) as never,
   )
   const { unmount } = renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/375, 768 and 1280 px/)
   await userEvent.click(within(group).getByRole('checkbox', { name: 'Pages' }))
@@ -578,7 +436,7 @@ test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it sh
   expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
   unmount()
   renderApp(onSave, { check_kinds: { ui: true, test: true } })
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const again = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(within(again).getByRole('checkbox', { name: 'Pages' })).toBeChecked()
   expect(within(again).queryByRole('checkbox', { name: 'A test for the change' })).toBeNull()
@@ -597,7 +455,7 @@ test('Check by kind of work: Config is on, said, and unticking it saves check_ki
             : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/JSON, YAML and TOML files that parse/)
   expect(within(group).getByRole('checkbox', { name: 'Config' })).toBeChecked()
@@ -619,7 +477,7 @@ test('Check by kind of work: Scripts is on, said, and unticking it saves check_k
             : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(
     /shell and PowerShell scripts that parse \(read by their own shell, never run\)/,
@@ -643,7 +501,7 @@ test('Check by kind of work: Code style and types is on, said, and unticking it 
             : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/ruff, eslint, tsc and mypy where it has them/)
   expect(within(group).getByRole('checkbox', { name: 'Code style and types' })).toBeChecked()

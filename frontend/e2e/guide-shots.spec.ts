@@ -544,7 +544,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
 test('the “Use it?” card of a test command the Orchestrator named (k-use-it)', async ({ page }) => {
   test.setTimeout(300_000)
   await openFreshConversation(page)
-  await setProject(page, { check_command: '', after_change: 'check', forget_tests_found: true })
+  await setProject(page, { check_command: '', forget_tests_found: true })
   await level(page, 'auto_edit')
   await page.getByLabel('Message', { exact: true }).fill('write the file, k-use-it')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -558,7 +558,7 @@ test('the “Use it?” card of a test command the Orchestrator named (k-use-it)
     timeout: 120_000,
   })
   rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
-  await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
+  await setProject(page, { check_command: '', forget_tests_found: true })
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
@@ -860,9 +860,9 @@ const WRITTEN = [
 const WORKFLOW =
   'name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: python -m pytest -q\n'
 
-/** The project's After a change on, with `command`, and the page read again: the composer says what the chat checks. */
+/** The project's test command `command`, and the page read again (0.2.0: no After a change to turn on). */
 async function checksOn(page: Page, command: string) {
-  await setProject(page, { check_command: command, after_change: 'check' })
+  await setProject(page, { check_command: command })
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
 }
@@ -871,39 +871,39 @@ test.describe('proven finish (0.1.6)', () => {
   test.afterEach(async ({ page }) => {
     for (const name of WRITTEN) rmSync(path.join(PROJECT_DIR, name), { force: true })
     rmSync(path.join(PROJECT_DIR, '.github'), { recursive: true, force: true })
-    await setProject(page, { check_command: '', after_change: 'nothing' })
+    await setProject(page, { check_command: '' })
   })
 
-  test('Settings: After a change and Check by kind of work; the app’s test runs; the level menu’s switch', async ({
+  test('Settings: When the work is done; Check by kind of work and the app’s test runs where they are; the level menu', async ({
     page,
   }) => {
     await openFreshConversation(page)
     // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused, a new
     // KOLONİ's since 0.1.13.)
-    await setProject(page, { after_change: 'check', full_auto_judge: true, judge_risky: 'refuse' })
+    await setProject(page, { full_auto_judge: true, judge_risky: 'refuse' })
     // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
     await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
     await page.reload()
     await page.getByLabel('Message', { exact: true }).waitFor()
-    // The permission level's menu: Test and review changes, for this chat.
+    // The permission level's menu (0.2.0: no Test and review changes switch).
     const chat = page.getByRole('region', { name: 'Chat' })
     await chat.getByRole('button', { name: /^Permission level:/ }).click()
     await expect(
-      chat.getByRole('dialog', { name: 'Permission level' }).getByText('Test and review changes'),
+      chat.getByRole('dialog', { name: 'Permission level' }).getByRole('switch', { name: 'Plan first' }),
     ).toBeVisible()
     await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
-    // Settings › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line
-    // (Check by kind of work is under its More, below; Named by the Orchestrator is the Project page's since 0.1.11).
+    // Settings › When the work is done (This project's until 0.1.11): its sentence, what runs before a sub-agent's
+    // work is added and the commit (0.2.0: After a change is gone; Named by the Orchestrator is the Project page's).
     const settings = await appSettings(page, 'When the work is done')
-    await expect(settings.getByLabel('After a change')).toBeVisible()
+    await expect(settings.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })).toBeVisible()
     await picture(page, 'settings-checks')
     await page.getByRole('button', { name: 'Close settings' }).click()
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
     // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
-    // model and New preferences from your words under How agents work's More; KOLONİ's test runs at once and the test
-    // processes each may use under When the work is done's More - the picture.
+    // model, New preferences from your words and (0.2.0) Check by kind of work under How agents work's More; KOLONİ's
+    // test runs at once and the test processes each may use under Limits and money's More limits (0.2.0) - the picture.
     await withFastJudge(page, async () => {
       const sections = page.getByRole('navigation', { name: 'Settings sections' })
       const asked = await appSettings(page, 'When you’re asked')
@@ -916,8 +916,9 @@ test.describe('proven finish (0.1.6)', () => {
       await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
       await expect(agents.getByLabel('Advisor model')).toBeVisible()
       await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
-      await sections.getByRole('button', { name: 'When the work is done', exact: true }).click()
-      const checks = page.getByRole('form', { name: 'When the work is done' })
+      await expect(agents.getByRole('group', { name: 'Check by kind of work' })).toBeVisible()
+      await sections.getByRole('button', { name: 'Limits and money', exact: true }).click()
+      const checks = page.getByRole('form', { name: 'Limits and money' })
       const runs = checks.getByLabel('KOLONİ’s test runs at once')
       await openMore(checks, runs)
       await runs.scrollIntoViewIfNeeded()

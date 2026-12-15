@@ -58,9 +58,10 @@ function useField<T>(start: string, read: (text: string) => T, usual: unknown): 
 
 /**
  * Settings › Limits and money (This project's before 0.1.11): what a month may cost in all of KOLONİ and a job's budget
- * up front; under More limits (closed unless asked open, each time with a new count) how many agents, a discussion's
- * tokens, Candidates at most and Evolve rounds, and how long work nobody watches may go (The app's Agents before
- * 0.1.11). No count of steps: none since 0.1.14.
+ * up front; under More limits (closed unless asked open, each time with a new count) how many agents, how many of
+ * KOLONİ's test runs go at once and the processes each may start (When the work is done › More before 0.2.0), a
+ * discussion's tokens, Candidates at most and Evolve rounds, and how long work nobody watches may go (The app's Agents
+ * before 0.1.11). No count of steps: none since 0.1.14.
  */
 export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | null, moreAsked?: number) {
   // Empty: no limit. Anything else has to be a whole number from 1 to 1000 - nothing else is sent.
@@ -118,8 +119,8 @@ export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | 
     [ways, USUAL.candidates_most, 'Candidates at most'],
     [rounds, USUAL.evolve_rounds, 'Evolve rounds'],
   ]
-  const { stuck, ceiling } = rows
-  const flags = [stuck, ceiling]
+  const { stuck, ceiling, testRuns, testWorkers } = rows
+  const flags = [stuck, ceiling, testRuns, testWorkers]
   // (Yours: as saved, by name and value.)
   const set = [
     ...usual
@@ -142,6 +143,8 @@ export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | 
         asked={moreAsked}
       >
         <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
+        <WholeRow setting={testRuns} />
+        <WholeRow setting={testWorkers} />
         <TalkRow talk={talk} />
         <WaysRows ways={ways} rounds={rounds} />
         <WholeRow setting={stuck} />
