@@ -472,21 +472,27 @@ def test_a_note_is_data_whatever_its_text_looks_like(make_client, wait_run, proj
 def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
     make_client, wait_run, project_dir
 ):
+    # (a finished Coder asked by the Tester: an answer turn - one at work, waiting for its
+    # sub-agents too, is handed a note at its next step since F640)
     client, model = make_client(
         {
             "Lead": [
                 step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
+                step(call("spawn_agent", {"role": "Tester", "task": "do B"}, "s2")),
+                text("done"),
+            ],
+            "Coder": [
+                text("A done"),
                 step(
                     call("post_note", {"text": "from an answer"}, "x1"),
                     call("read_notes", {}, "x2"),
                 ),
                 text("my answer"),
-                text("done"),
             ],
-            "Coder": [
-                post("the coder's note"),
-                step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q")),
-                text("A done"),
+            "Tester": [
+                post("the tester's note"),
+                step(call("message_agent", {"to": "Coder", "message": "ok?"}, "q")),
+                text("B done"),
             ],
         }
     )
@@ -507,9 +513,9 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
         assert names(tools) == ["list_dir", "read_file", "search", "recall"]
         assert "shared notebook" not in json.dumps(request)  # nothing was handed to it
     # the note waited for the Lead's own work
-    assert shown(model.calls_of["Lead"][-1], "the coder's note") == 1
+    assert shown(model.calls_of["Lead"][-1], "the tester's note") == 1
     (note,) = written(snap)
-    assert note["content"] == "the coder's note" and note["read_by"] == [ids(snap)["Lead"]]
+    assert note["content"] == "the tester's note" and note["read_by"] == [ids(snap)["Lead"]]
 
 
 def test_a_speaker_in_a_discussion_neither_writes_nor_reads_the_notebook(
