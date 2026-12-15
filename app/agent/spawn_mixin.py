@@ -204,7 +204,7 @@ STAGE_ORDER = (
 )
 
 LEAD_AT_WORK = (
-    "{lead} is not opened again: KOLONİ opened it beside another team's coordinator, "
+    "{lead} is not opened again: KOLONİ opened it beside another team's lead, "
     "and its report comes - or came - with that call's result"
 )
 # The places of an "all at once" group KOLONİ opens beside the one its runner opened.
@@ -235,13 +235,13 @@ GROUP_BEING_OPENED = (
 )
 # A role the user named, of a chat team with a lead, refused to the Orchestrator.
 NAMED_TO_LEAD = (
-    "{role} is in {team}, which its coordinator runs: hand it to {lead} - open {lead} "
+    "{role} is in {team}, which its lead runs: hand it to {lead} - open {lead} "
     "with the work and what the user said of {role} - and tell the user: “{role} is "
-    "in {team}: I handed it to its coordinator”"
+    "in {team}: I handed it to its lead”"
 )
 LEAD_BEING_OPENED = (
     "{lead} is not opened again: KOLONİ is opening it beside another team's "
-    "coordinator, and its report comes with that call's result - if that call "
+    "lead, and its report comes with that call's result - if that call "
     "fails, ask for {lead} again"
 )
 

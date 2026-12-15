@@ -28,7 +28,7 @@ FROM_ABOVE = "the agent you work for; written for {whom}, not a task for you"
 
 
 NOT_A_LEAD = (
-    "only a team's coordinator writes a note for every team: leave out everyone, and "
+    "only a team's lead writes a note for every team: leave out everyone, and "
     "your note is your team's"
 )
 

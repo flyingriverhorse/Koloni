@@ -162,8 +162,8 @@ Claude Code session does:
   Its message wakes an answer as its report does - handed over as the agent's data, never as your line -
   and each such wake is a run on your plan like any other; an answer at work is handed it at its next
   step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
-  Orchestrator's next answer, and the agent is told why. Every message counts toward the 30 messages
-  between agents of the answer that opened it.
+  Orchestrator's next answer, and the agent is told why. Messages between agents are not counted: no
+  number of them is refused (until 0.1.14 an answer took 30).
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
   (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
   included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
@@ -256,10 +256,15 @@ goes - only to an agent it could message anyway:
 | **leave** | it takes it up now, as work of its own; the Orchestrator goes on, and the reply comes to it as a note, as a background agent's report does | it is handed it at its next step; where its work ends before that, it takes it up as work of its own, and its reply comes the same way |
 | **now** | as **leave** | into its running work: into its CLI as it works - with what came of it, as [above](#what-came-of-a-word-sent-into-a-clis-turn) - else at its next step, as **leave** |
 
+An agent that waits for its own sub-agents is at work too: a message to it - its own sub-agent's
+included - is handed to it at its next step, in its work, where it acts on it with all its tools and
+replies by messaging, if it does. It takes no side turn to answer (until 0.1.14 it answered there
+"read-only", which another team once took for its own state). Only a finished agent, asked by one
+not above it, still replies in one turn of its own that changes nothing.
+
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
 work does; while it only answers another agent's question it is not handed it - its own work is.
-A message left counts twice toward the answer's messages between agents (its note and the work it
-may start) from the moment it is left, so it is refused where there is room for one only. However it ends, the Orchestrator
+However it ends, the Orchestrator
 is told: the agent read it (from its next step on, without a step of its own for it), its reply, or
 why it was not taken up - the agent was stopped, or can no longer be messaged, or the answer ended
 first, or it was stopped as it took it up (then it may have read it); it is not sent again. Every

@@ -362,7 +362,6 @@ def test_the_lead_reads_what_the_user_told_a_sub_agent_as_the_users_word(
 def test_only_the_agent_it_works_for_writes_into_its_turn_and_each_counts_to_the_limit(
     make_client, wait_run, project_dir, gate, monkeypatch
 ):
-    from app.agent import talk_mixin
 
     client, _model = make_client(
         {
@@ -399,11 +398,8 @@ def test_only_the_agent_it_works_for_writes_into_its_turn_and_each_counts_to_the
         with pytest.raises(ToolError, match="cannot be messaged by you now"):
             message(client, run_id, to=to, by=runner._ctxs[ctxs[by].agent_id])
     handed = handing(runner, monkeypatch)
-    monkeypatch.setattr(talk_mixin, "MAX_MESSAGES_PER_TURN", 1)
     assert message(client, run_id)[0] == "succeeded"
     assert handed == [(ctxs["Coder"].agent_id, "notes.md")]  # (once its CLI took it)
-    with pytest.raises(ToolError, match="limit of 1 messages"):
-        message(client, run_id)
     for name in ("Coder", "Lead"):
         runner._doors.pop(ctxs[name].agent_id)
         runner._ctxs[ctxs[name].agent_id] = ctxs[name]

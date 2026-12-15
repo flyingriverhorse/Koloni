@@ -601,7 +601,7 @@ def spawn_schema(roles, team=()) -> dict:
             "enum": list(TIERS),
             "description": "Pick the tier for the job, within the role's range (fast to "
             "strongest unless its line says otherwise), and say why. Left out: balanced. "
-            "Never for a team's coordinator, which runs on the conversation's model, nor a role "
+            "Never for a team's lead, which runs on the conversation's model, nor a role "
             "whose line says no tier: leave it out.",
         }
     else:
@@ -720,7 +720,9 @@ DISCUSS_SCHEMA = discuss_schema()
 MAX_MESSAGE_CHARS = 8000
 CAN = {
     "continue": "it has finished; it carries on with its own tools and can change things",
-    "answer": "it answers from what it knows and can read files; it changes nothing",
+    # (only one that has finished, the sender not above it: one at work is handed it as a note)
+    "answer": "it has finished: in one reply it answers from what it knows and can read files - "
+    "that reply changes nothing, and its finished work stays as it is",
     "note": "it is at work; your message is left for it and handed to it at its next step, "
     "if it takes one, and you get no reply unless it messages you",
     # A CLI at work whose turn KOLONİ can write into.
@@ -764,9 +766,11 @@ def message_schema(reachable, earlier=()) -> dict:
     before = "\n".join(earlier)
     return _fn(
         "message_agent",
-        "Send a message to another agent of this turn and get its reply. It takes a turn in "
-        "its own context while you wait; it remembers its own work, not yours, so say what "
-        "it needs to know. An agent you open later can be messaged, once it has finished, "
+        "Send a message to another agent of this turn. One that has finished takes a turn on it "
+        "in its own context and replies while you wait; one at work is handed it at its next "
+        "step and acts on it there with all its tools - it replies by messaging you, if it "
+        "does. It remembers its own work, not yours, so say what it needs to know. An agent "
+        "you open later can be messaged, once it has finished, "
         f"by the name spawn_agent returns. {MESSAGE_FOR}\n"
         + (
             f"Agents you can reach now:\n{listed}"
@@ -798,7 +802,7 @@ POST_NOTE_SCHEMA = _fn(
         "text": {"type": "string", "description": "The note, at most 1500 characters."},
         "everyone": {
             "type": "boolean",
-            "description": "Optional, a team's coordinator only: the "
+            "description": "Optional, a team's lead only: the "
             "note is for every team's agents, not only yours.",
         },
     },

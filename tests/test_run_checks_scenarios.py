@@ -236,6 +236,29 @@ def test_documents_only_are_not_complete(make_client, wait_run, project_dir):
     assert "No tests: only documents, slides, diagrams or data changed" in out
 
 
+@pytest.mark.parametrize("green", [True, False], ids=["green", "red"])
+def test_tests_named_on_documents_only_run(make_client, wait_run, project_dir, green):
+    # (seen live twice: run_checks naming `node --test tests/integration-check.cjs` after a change
+    # of documents only answered "No tests: only documents …", and the Orchestrator ran the line
+    # by hand - a card. Named, they run whatever kinds of files changed.)
+    executor = ScriptedExecutor([PASS if green else failing()])
+    named = json.dumps({"tests": [{"command": "python check.py"}]})
+    client, _model = make_client(
+        [
+            write("README.md", "# hi\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", named)], 1, 1),
+            text("done"),
+        ],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    (out,) = answers(snap)
+    assert executor.started == [("python check.py", str(project_dir))], out
+    assert out.startswith("CHECKS: green\n" if green else "CHECKS: red\n"), out
+    assert "No tests: only documents" not in out
+
+
 def test_a_step_that_breaks_is_not_complete_and_the_call_returns(
     make_client, wait_run, project_dir, monkeypatch
 ):

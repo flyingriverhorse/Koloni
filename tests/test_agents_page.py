@@ -41,7 +41,7 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     tier = spawn_tool(default)["parameters"]["properties"]["tier"]["description"]
     assert "Pick the tier for the job" in tier
     # (Live, R59: the Lead opened team leads with a tier first, was refused, and tried again.)
-    assert "Never for a team's coordinator, which runs on the conversation's model" in tier
+    assert "Never for a team's lead, which runs on the conversation's model" in tier
 
 
 def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa: F811

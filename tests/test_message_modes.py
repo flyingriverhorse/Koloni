@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.agent import AgentRunner, message_modes, talk_mixin
+from app.agent import AgentRunner, message_modes
 from app.agent.message_modes import AS_REPLY, LEFT_AT_WORK, LEFT_NOW, NOT_TAKEN_UP
 from app.agent.talk_mixin import MESSAGE_WENT, SENT_WHILE_IT_WORKS
 from app.db.models import ChannelMessage
@@ -200,11 +200,6 @@ def test_how_is_the_api_orchestrators_and_reach_and_the_limit_hold(
         with pytest.raises(ToolError, match="tools of its own"):
             message(lead, "Coder", how)
     runner._ctxs[coder.agent_id] = coder
-    # The limit: a message left takes two (its note, and the turn it may start).
-    monkeypatch.setattr(talk_mixin, "MAX_MESSAGES_PER_TURN", 1)
-    with pytest.raises(ToolError, match="limit of 1 messages"):
-        message(lead, "Coder", "leave")
-    monkeypatch.setattr(talk_mixin, "MAX_MESSAGES_PER_TURN", 30)
     # Not the API Orchestrator's: sent as a reply, and said so (its schema has no how).
     assert runner._background_offered(lead) and not runner._background_offered(coder)
     assert message_modes.how_of(runner, coder, "leave") == ("reply", AS_REPLY.format(how="leave"))
@@ -281,7 +276,8 @@ def test_a_sub_agents_how_and_one_to_an_earlier_turns_agent_are_sent_as_replies_
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     told = tool_result(model.calls_of["Coder"][1], "m1")
-    assert told.startswith(AS_REPLY.format(how="leave")) and "hello.py" in told  # (its reply)
+    # (the Lead waits for it: at work, handed it at its next step - no side answer, F640)
+    assert told.startswith(AS_REPLY.format(how="leave")) and "noted: Lead is at work" in told
     assert message_modes.EARLIER.format(how="now").startswith('how "now": an agent of an earlier')
 
 
@@ -342,44 +338,6 @@ def test_a_left_note_is_never_taken_in_another_agents_answer_turn_but_in_its_own
     handed = [said_in(one, "do B now") for one in model.calls_of["Coder"]]
     assert handed == [0, 0, 0, 1], handed  # (not in its answer's steps: in its own turn)
     assert any(said_in(one, "B DONE") for one in model.calls_of["Lead"][-1:])
-
-
-def test_left_messages_to_come_count_twice_toward_the_turns_limit(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (K1: each left message held room for two only as it was looked at - not while to come.)
-    monkeypatch.setattr(talk_mixin, "MAX_MESSAGES_PER_TURN", 3)
-    client, model, cid, run_id = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [
-                step(
-                    call("spawn_agent", {"role": "Coder", "task": "a"}, "s1"),
-                    call("spawn_agent", {"role": "Tester", "task": "b"}, "s2"),
-                ),
-                step(
-                    leave("Coder", "do B", id="m1").tool_calls[0],
-                    leave("Tester", "do C", id="m2").tool_calls[0],
-                ),
-                *[text("x")] * 5,
-            ],
-            "Coder": [text("A done"), text("B done")],
-            "Tester": [text("T done"), text("C done")],
-        },
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    results = [tool_result(model.calls_of["Lead"][2], one) for one in ("m1", "m2")]
-    assert results[0] == LEFT_NOW.format(name="Coder")
-    assert "limit of 3 messages" in results[1], results
-    with client.app.state.runner._factory() as session:
-        kinds = session.scalars(
-            select(ChannelMessage.kind).where(
-                ChannelMessage.run_id == run_id, ChannelMessage.kind.in_(("message", "note"))
-            )
-        )
-        assert sorted(kinds) == ["message", "note"]  # (within the limit: its note, its turn)
 
 
 def test_an_error_after_its_turn_took_a_left_message_up_is_unknown(

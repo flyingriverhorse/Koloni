@@ -433,21 +433,28 @@ def test_an_agent_whose_cli_gives_up_waiting_for_a_file_is_at_work_again(
 
 
 def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_turn(
-    session_app, wait_run, project_dir, tmp_path, monkeypatch
+    session_app, wait_run, project_dir, tmp_path, monkeypatch, gate
 ):
+    # (the Coder's CLI asks the finished Reviewer - one at work, waiting for its sub-agents
+    # too, is handed a note at its next step since F640, and takes no answer turn)
     go, held = tmp_path / "go", threading.Event()
     client, provider, _ = session_app(
         [
-            {"send": "message_agent", "args": {"to": "Lead", "message": "ok?"}},
+            {"send": "message_agent", "args": {"to": "Reviewer", "message": "ok?"}},
             {"wait_for": str(go)},
             {"say": "A done"},
         ],
         default_steps={
             "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
-                step(call("recall", {"query": "the plan"}, "r1")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": "do R"}, "s1")),
+                gate.step(step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s2"))),
                 text("done"),
-            ]
+            ],
+            "Reviewer": [
+                text("R done"),
+                step(call("recall", {"query": "the plan"}, "r1")),
+                text("my answer"),
+            ],
         },
     )
 
@@ -455,7 +462,7 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
         held.wait(scaled(60))
         return ""
 
-    # (The Lead's answer looks in the memory and is held there: a call of its own is open.)
+    # (The Reviewer's answer looks in the memory and is held there: a call of its own is open.)
     monkeypatch.setattr(client.app.state.runner, "_recall", held_up)
     assert (
         client.patch(
@@ -465,6 +472,9 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     try:
+        gate.wait_partial()  # (the Coder is opened once the Reviewer has finished)
+        until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed", timeout=20)
+        gate.release()
         until(
             client,
             cid,
@@ -483,8 +493,9 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
     assert [cut(one_call(snap, name)) for name in ("message_agent", "recall")] == [
         ("interrupted", UNFINISHED, True)
     ] * 2, snap["tool_calls"]
-    assert one_call(snap, "spawn_agent")["status"] == "succeeded"
-    assert statuses(snap) == {"Lead": "completed", "Coder": "completed"}
+    spawns = [t["status"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert spawns == ["succeeded"] * 2
+    assert statuses(snap) == {"Lead": "completed", "Reviewer": "completed", "Coder": "completed"}
 
 
 def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
@@ -881,54 +892,6 @@ def test_a_session_sub_agent_takes_another_turn_on_a_message(session_app, wait_r
     document = session_app.record()["stdin"]
     assert "Message from Lead (the agent you work for)" in document and "Look again" in document
     assert "Review hello.py" in document
-
-
-def test_a_session_that_dies_while_answering_leaves_its_waiting_work_alone(
-    session_app, wait_run, project_dir, gate
-):
-    from tests.conftest import Gate
-    from tests.test_spawn import call, step
-
-    # The Lead is a CLI session whose Coder is at work (its spawn_agent returned at once,
-    # K-paralel-spawn); once the Lead's CLI has ended its turn and waits for the Coder, a
-    # second run of the CLI is started to answer its Coder, and that one gives up. The
-    # Lead's own run after its turn reads the Coder's report.
-    asks = Gate()
-    client, provider, default = session_app(
-        [
-            {"call": "spawn_agent", "args": {"role": "Coder", "task": "Fix the greeting"}},
-            {"say": "All done."},
-        ],
-        default_steps=[
-            asks.step(step(call("message_agent", {"to": "Lead", "message": "Which file?"}, "m1"))),
-            gate.step(text("Went on alone.")),
-        ],
-        answer_script=[{"exit": 3, "stderr": "boom"}],
-        later_script=[{"say": "Read it."}],
-        later_when="Went on alone.",
-    )
-    local = next(p for p in client.get("/api/providers").json() if p["name"] != "Session")
-    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
-    cid, run_id = start(client, project_dir, provider)
-    asks.wait_partial()
-    for _ in range(400):  # (its CLI's turn over: it waits for the Coder)
-        if client.get(f"/api/conversations/{cid}").json()["agents"][0]["status"] == "waiting":
-            break
-        time.sleep(0.02)
-    asks.release()
-    gate.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    by_name = {t["name"]: t for t in snap["tool_calls"]}
-    assert by_name["message_agent"]["status"] == "failed"
-    assert by_name["spawn_agent"]["status"] == "running"
-    assert [(a["name"], a["status"], a["error"]) for a in snap["agents"]] == [
-        ("Lead", "waiting", None),
-        ("Coder", "running", None),
-    ]
-    gate.release()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [a["status"] for a in snap["agents"]] == ["completed", "completed"]
 
 
 # --- agents at the same time (slice 9) --------------------------------------------

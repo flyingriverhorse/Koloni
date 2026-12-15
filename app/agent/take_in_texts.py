@@ -107,11 +107,11 @@ WAITS_FOR_USER = (
 # as here". Whether the user's own message asked for that file is the model's reading, no text
 # matching; take_in wants their words in "said" for it ({files}: `waiting.paths_said`'s).
 STEER_MAY = (
-    "It holds {files}, which steer later agents: take it in only if the user's own message asked "
+    "It holds {files} (what steers later agents): take it in only if the user's own message asked "
     'for that file - quote their words in "said"; otherwise it waits for their click on its card.'
 )
 STEER_WAITS = (
-    "it holds {files}, which steer later agents: it goes in only if the user's own message asked "
+    "it holds {files} (what steers later agents): it goes in only if the user's own message asked "
     'for that file - call take_in again with their words in "said"; otherwise it waits for their '
     "click on its card"
 )

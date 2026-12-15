@@ -95,3 +95,53 @@ def test_git_run_by_a_program_in_its_worktree_is_still_asked():
         "['show','HEAD:lib/pack.js']).toString())\""
     )
     assert reaches_shared_git(line, "koloni/x") == SHARED_GIT
+
+
+# F645 (live): a Coder's read-only chain in its own branch's worktree was the SHARED_GIT card - its
+# `--word-diff=plain` only changes how the diff is shown. Display and selection options are its own.
+LIVE = "git diff --check; git diff --stat; git diff --word-diff=plain -- docs/guide.md; git status --short"
+SHOWN = [
+    LIVE,
+    "git diff --word-diff",
+    "git diff --word-diff=porcelain --color-words",
+    "git diff -U5 --unified=10 --numstat --shortstat --summary --stat=80,40 --compact-summary",
+    "git diff --no-renames -M --find-renames=50% -M90% -w -b --ignore-blank-lines",
+    "git diff --diff-filter=AMR --function-context -W --minimal --patience --histogram --no-prefix",
+    "git log --oneline --decorate -n 5 --max-count=3 --no-merges --first-parent --reverse -p",
+    "git log --name-only -n3 -- docs",
+    "git show --word-diff=color --stat HEAD",
+]
+NOT_SHOWN = [
+    LIVE.replace("git status --short", "git diff --output=x.txt"),
+    "git diff --outp=x.txt",
+    "git diff --output",
+    "git diff --ext-diff",
+    "git diff --ext-d",
+    "git diff --textconv",
+    "git diff --textc",
+    "git diff --word-diff-regex=.",
+    "git diff -Oorder.txt",
+    "git diff --no-index a b",
+    "git diff --src-prefix=x/ --dst-prefix=y/",
+    "git log -G x",
+    "git log -Sx",
+    "git diff --word-diff=x",
+    "git diff --diff-filter=../x",
+    "git diff --unified=../x",
+    "git diff --stat=../x",
+    "git log --check",
+]
+
+
+@pytest.mark.parametrize("command", SHOWN)
+def test_a_diff_log_or_show_told_only_how_to_show_it_is_its_own_git(command):
+    from app.shell.commands import reaches_shared_git
+
+    assert reaches_shared_git(command, "koloni/x") == "", command
+
+
+@pytest.mark.parametrize("command", NOT_SHOWN)
+def test_an_option_that_writes_runs_or_reads_a_file_is_still_asked(command):
+    from app.shell.commands import SHARED_GIT, reaches_shared_git
+
+    assert reaches_shared_git(command, "koloni/x") == SHARED_GIT, command

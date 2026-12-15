@@ -85,7 +85,7 @@ NOT_WAITING = (
 TO_LEAD = (
     "KOLONİ: {who} of the {team} team asked the {to} team for work, and it did not reach "
     "them: {why}. The request, as data: {what}. Decide what becomes of it: open {to}'s "
-    "coordinator with it, or tell {who}."
+    "lead with it, or tell {who}."
 )
 NOT_DELIVERED = (
     "queued for the Orchestrator, not delivered to {to}: {why}. The Orchestrator "
@@ -139,7 +139,7 @@ def schemas(runner: "AgentRunner", session, ctx: "Ctx") -> list[dict]:
                 "path": {
                     "type": "string",
                     "description": f"{shared.slug(mine)}/<name>, or "
-                    "contracts/<name> as a team's coordinator.",
+                    "contracts/<name> as a team's lead.",
                 },
                 "text": {
                     "type": "string",
@@ -208,12 +208,12 @@ READ = (
 WRITE = (
     "Write a file into the teams' shared folder: a spec, findings or a hand-over in your "
     "team's folder ({own}/); a contract between teams in contracts/ if you are a team's "
-    "coordinator - yourself, at any step: it is coordination, not code, and no role is "
+    "lead - yourself, at any step: it is coordination, not code, and no role is "
     "opened for it. Every team reads it. Not part of the project: the user takes a file in."
 )
 REQUEST = (
     "Ask another team of this chat for a piece of work you need from it (an endpoint, a "
-    "change on its side). It goes to that team's coordinator, who hands it to one of its "
+    "change on its side). It goes to that team's lead, who hands it to one of its "
     "members or declines; it works with what its role may use as the Orchestrator opens it, "
     "not with your tools. You wait for the answer - what was done and the files - unless "
     "wait is false. Not for your own team's work."
@@ -232,7 +232,7 @@ WAIT_LOOK = 0.5
 WAIT = (
     "Wait for another team of this chat - until its work in this turn has ended, or a message "
     "reaches you - instead of reading and searching until what you need from it is there: "
-    "waiting spends nothing. You are told how it ended, its coordinator's report "
+    "waiting spends nothing. You are told how it ended, its lead's report "
     "and the files it changed. At most {minutes} minutes; call it again to wait longer."
 )
 WAIT_TEAMS = (
@@ -326,7 +326,7 @@ def _waited_for(
         )
         if found is None:
             raise ToolError(
-                "no other team of this chat with a coordinator is named "
+                "no other team of this chat with a lead is named "
                 f"{args.get('team')}: {', '.join(t.name for _r, t, _l in others)}"
             )
         waits = runner._team_waits[(ctx.run_id, ctx.agent_id)] = (
@@ -504,7 +504,7 @@ async def request_work(
         if mine is None or ctx.depth == 0 or ctx.answering or ctx.in_turn:
             raise ToolError(
                 "request_work is for an agent of a team, at its own work: the "
-                "Orchestrator opens a team's coordinator with spawn_agent"
+                "Orchestrator opens a team's lead with spawn_agent"
             )
         if " ".join(to.split()).casefold() == mine[1].casefold():
             raise ToolError(f"{mine[1]} is your own team: open its roles, or message them")
@@ -520,7 +520,7 @@ async def request_work(
         if found is None:
             names = ", ".join(team.name for _r, team, _l in others) or "none"
             raise ToolError(
-                f"no team of this chat with a coordinator is named {to}. Teams you may ask: {names}"
+                f"no team of this chat with a lead is named {to}. Teams you may ask: {names}"
             )
         team, lead = found
         if (
