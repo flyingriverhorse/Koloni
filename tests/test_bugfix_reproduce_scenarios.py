@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import reproduce_step
+from app.agent import reproduce_step, take_in_gates
 from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
 from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
@@ -43,6 +43,12 @@ from tests.test_recipe_proof_scenarios import (
 )
 from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -369,24 +375,26 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # (Review of 45938d42: the scan held the whole app still - `Copy.changes` reads every file.
-    # A write as the very next call of the same answer lands after the set is taken.)
+    # A write as the very next call of the same answer lands after the set is taken. Since 0.1.14
+    # the Debugger here works in the project itself - no git branch in this folder - whose test
+    # files `tests_of` reads with `copies._scan`, as walked here.)
     import asyncio
     import sys
 
-    from app.workspace.copies import Copy
+    from app.workspace import copies
 
-    on_loop, scan = [], Copy.changes
+    on_loop, scan = [], copies._scan
 
-    def changes(self, *args, **kwargs):
+    def walked(*args, **kwargs):
         if sys._getframe(1).f_code.co_name == "tests_of":  # (ours; others are no business here)
             try:
                 asyncio.get_running_loop()
                 on_loop.append(True)
             except RuntimeError:
                 on_loop.append(False)
-        return scan(self, *args, **kwargs)
+        return scan(*args, **kwargs)
 
-    monkeypatch.setattr(Copy, "changes", changes)
+    monkeypatch.setattr(copies, "_scan", walked)
     red_then_gut = step(
         call("run_command", {"command": RUN}, "kr"),
         call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
@@ -403,6 +411,10 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     (kept,) = state["reds"].values()
     assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
     assert on_loop and not any(on_loop), on_loop
+    # (where it worked: in the project itself, no copy of its own - its gutted test is there)
+    debugger = next(one for one in snap["agents"] if one["role_name"] == "Debugger")
+    assert debugger["copy"] is None, debugger["copy"]
+    assert (project_dir / TEST).read_text(encoding="utf-8") == "def test_calc(): pass\n"
     answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 
