@@ -365,25 +365,18 @@ def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_di
     assert not [m for m in snap["messages"] if m["role"] == "agent"]
 
 
-def test_message_limit_per_turn(make_client, wait_run, project_dir, monkeypatch):
-    monkeypatch.setattr("app.agent.talk_mixin.MAX_MESSAGES_PER_TURN", 1)
-    client, model = make_client(
-        [
-            spawn("Coder"),
-            text("coded"),
-            message("Coder", id="m1"),
-            text("more"),
-            message("Coder", id="m2"),
-            text("done"),
-        ]
-    )
+def test_forty_messages_between_two_agents_in_one_answer_all_arrive(
+    make_client, wait_run, project_dir
+):
+    # (G49, live: "limit of 30 messages between agents per turn reached" at minute 7 refused a
+    # Coder's "implementation complete … 196 passed" - there is no such limit any more)
+    talk = [step for n in range(40) for step in (message("Coder", id=f"m{n}"), text(f"r{n}"))]
+    client, _model = make_client([spawn("Coder"), text("coded"), *talk, text("done")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    first, second = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert first["status"] == "succeeded"
-    assert second["status"] == "failed"
-    assert "limit of 1 messages between agents per turn" in second["result"]
-    assert [c["kind"] for c in snap["channel_messages"]].count("message") == 1
+    snap = wait_run(client, cid, run_id, timeout=120)
+    sent = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert [t["status"] for t in sent] == ["succeeded"] * 40, [t["result"] for t in sent][-3:]
+    assert [c["kind"] for c in snap["channel_messages"]].count("message") == 40
 
 
 def test_a_receiver_that_fails_fails_the_call_not_the_turn(make_client, wait_run, project_dir):

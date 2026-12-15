@@ -135,41 +135,29 @@ def test_an_agent_messaging_another_agent_is_as_before(make_client, wait_run, pr
     settled(client, cid, 30)
 
 
-def test_each_message_after_a_woken_answer_wakes_another_till_the_turns_message_limit(
-    make_client, wait_run, project_dir, monkeypatch
-):
+def test_a_message_after_a_woken_answer_ended_wakes_another(make_client, wait_run, project_dir):
     """A second message, after the answer the first woke has ended, wakes one more - the chain's
-    bound is what bounds a report's wake, and the turn's messages between agents: past them a
-    message is refused and wakes nothing."""
-    from app.agent import talk_mixin
-
-    monkeypatch.setattr(talk_mixin, "MAX_MESSAGES_PER_TURN", 2)
+    bound is what bounds a report's wake (no count of messages between agents any more: G49)."""
     first, second, held = Gate(), Gate(), Gate()
     lead = [step(bg("Coder", "do A", "s1")), text("at work"), text("the diff"), text("tests: ok")]
-    more = [
-        step(call("message_agent", {"to": "Lead", "message": f"and {what}?"}, f"m{n}"))
-        for n, what in ((2, "the tests"), (3, "the docs"))
-    ]
-    coder = [first.step(MESSAGE), second.step(more[0]), more[1], held.step(text("A done"))]
+    more = step(call("message_agent", {"to": "Lead", "message": "and the tests?"}, "m2"))
+    coder = [first.step(MESSAGE), second.step(more), held.step(text("A done"))]
     client, model, cid, run_id, _ = outlived(make_client, wait_run, project_dir, lead, Coder=coder)
     first.release()
     woken_one(client, cid, 30)
     second.release()
-    until_true(lambda: len(model.calls_of.get("Coder", ())) >= 4, 30)
+    until_true(lambda: len(model.calls_of.get("Coder", ())) >= 3, 30)
     assert tool_result(model.calls_of["Coder"][2], "m2") == LEAD_WOKEN
-    refused = tool_result(model.calls_of["Coder"][3], "m3")
-    assert "limit of 2 messages between agents per turn" in refused, refused
     until_true(lambda: len(woken_runs(client, cid)) == 2, 30)
     settled_woken = lambda: all(one.status == "completed" for one in woken_runs(client, cid))  # noqa: E731
     until_true(settled_woken, 30)
-    assert len(woken_runs(client, cid)) == 2  # (the refused one woke nothing)
     with client.app.state.session_factory() as session:
         sent = (
             session.query(ChannelMessage)
             .filter(ChannelMessage.run_id == run_id, ChannelMessage.kind.in_(("message", "note")))
             .count()
         )
-    assert sent == 2  # (the two messages' notes; the refused one left none)
+    assert sent == 2  # (the two messages' notes)
     held.release()
 
 

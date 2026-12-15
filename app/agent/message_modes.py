@@ -88,21 +88,19 @@ async def left(
     files: list,
     how: str,
 ) -> tuple[str, str]:
-    """`_message` for "leave" and "now", past its reach and its limit: on record as a note for
-    the receiver, and what comes of it its sender's later (`_taken_up`, in `_answers_out`: its
-    turn is not over before every one is). Its note and the turn it may start each count to the
-    turn's messages (`_within_limit`): room for both, or it is refused now. "now" for a CLI's
-    running turn is steered instead (`_steer_message`). What the sender gets back is "succeeded"
-    and the text of `LEFT_AT_WORK` where the receiver is at work, else `LEFT_NOW`."""
+    """`_message` for "leave" and "now", past its reach: on record as a note for the receiver,
+    and what comes of it its sender's later (`_taken_up`, in `_answers_out`: its turn is not over
+    before every one is). "now" for a CLI's running turn is steered instead (`_steer_message`).
+    What the sender gets back is "succeeded" and the text of `LEFT_AT_WORK` where the receiver is
+    at work, else `LEFT_NOW`."""
     if how == "now" and kind == "steer":  # (its CLI's turn: what came of it is told)
         return await runner._steer_message(ctx, target, body, files)
-    runner._within_limit(ctx, room=2)
     with runner._factory() as session:
         at_work = session.get_one(Agent, target.agent_id).status in AT_WORK
     runner._hand_files(ctx, files, target.agent_id)
     note = runner._send(ctx, target, body, delivered=False)
     runner._channel(ctx, ctx.agent_id, target.agent_id, "note", body)
-    runner._left.setdefault(ctx.run_id, set()).add(note)  # (its turn to come counted, `_deliver`)
+    runner._left.setdefault(ctx.run_id, set()).add(note)  # (its turn still to come: `_deliver`)
     later = asyncio.ensure_future(_taken_up(runner, ctx, call_id, target, body, note))
     later.add_done_callback(_retrieved)
     runner._answers_out.setdefault(ctx.agent_id, []).append(later)

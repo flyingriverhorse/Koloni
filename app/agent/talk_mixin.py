@@ -23,7 +23,6 @@ from app.api.recipes import agents_of
 from app.db.models import (
     Agent,
     BoardPost,
-    ChannelMessage,
     Conversation,
     Message,
     Recipe,
@@ -136,6 +135,9 @@ RECIPE_RULES = (
     "doing the step's work). When the user says to stop, open no other agent"
 )
 
+# There is no limit on messages between agents any more (the owner, 15 Dec 2026: he sees what
+# they do, stops them and pays by what Usage shows - a cap refused real reports, G49). Nothing
+# reads this: kept only for `app/agent/__init__.py`'s re-export, removed with it.
 MAX_MESSAGES_PER_TURN = 30
 
 log = logging.getLogger(__name__)
@@ -618,7 +620,6 @@ class TalkMixin:
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))
         if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
-            self._within_limit(ctx)
             return "succeeded", told + self._to_lead_later(ctx, lead, body, handed_files)
         if match is None:
             status, result = await self._message_unknown(ctx, call_id, to, body, reachable)
@@ -630,7 +631,6 @@ class TalkMixin:
             states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
         if candidates.picked_work(states, target.agent_id):
             raise ToolError(candidates.WORK_PICKED.format(name=target.name))
-        self._within_limit(ctx)
         if how != "reply":
             return await message_modes.left(
                 self, ctx, call_id, target, kind, body, handed_files, how
@@ -647,8 +647,8 @@ class TalkMixin:
         body: str,
         handed_files: list,
     ) -> tuple[str, str]:
-        """Deliver a message sent with `how` "reply", once its caller checked its reach and the
-        turn's limit: steered into a CLI's turn or left as a note for one at work (no reply is
+        """Deliver a message sent with `how` "reply", once its caller checked its reach:
+        steered into a CLI's turn or left as a note for one at work (no reply is
         waited for), else taken in a turn of the receiver's, whose reply is returned."""
         if kind == "steer":  # (its files only once its CLI took the message)
             return await self._steer_message(ctx, target, body, handed_files)
@@ -733,11 +733,10 @@ class TalkMixin:
         self: "AgentRunner", ctx: Ctx, call_id: str, target: Ctx, body: str
     ) -> tuple[str, str]:
         """The receiver's turn on a message, taken once it is the sender's to give. Its reach
-        and the limit are checked again after the wait: the receiver may now be at work (a
+        is checked again after the wait: the receiver may now be at work (a
         note), reached through its CLI's door, or out of reach (ToolError)."""
         async with self._handing_over(ctx), self._turn_of(target.agent_id):
             # Things may have moved while this waited its turn with the receiver.
-            self._within_limit(ctx)
             now_kind = next(
                 (k for other, k in self._reachable(ctx) if other.agent_id == target.agent_id),
                 None,
@@ -829,25 +828,6 @@ class TalkMixin:
         if self._orders(ctx, "agent", "another agent's reply", result, call_id):
             result = f"{injection.NOTE}\n{result}"
         return status, result
-
-    def _within_limit(self: "AgentRunner", ctx: Ctx, room: int = 1) -> None:
-        """Refused (ToolError) where the turn's messages between agents leave no `room` under
-        MAX_MESSAGES_PER_TURN. A message left takes two, its note and the turn it may start; that
-        turn is counted while it is still to come (`_left`)."""
-        with self._factory() as session:
-            sent = session.scalar(
-                select(func.count())
-                .select_from(ChannelMessage)
-                .where(
-                    ChannelMessage.run_id == ctx.run_id,
-                    ChannelMessage.kind.in_(("message", "note")),
-                )
-            )
-        if (sent or 0) + len(self._left.get(ctx.run_id, ())) + room > MAX_MESSAGES_PER_TURN:
-            raise ToolError(
-                f"limit of {MAX_MESSAGES_PER_TURN} messages between agents per turn "
-                "reached. Go on with what you know."
-            )
 
     def _send(
         self: "AgentRunner",

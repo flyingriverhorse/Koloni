@@ -162,8 +162,8 @@ Claude Code session does:
   Its message wakes an answer as its report does - handed over as the agent's data, never as your line -
   and each such wake is a run on your plan like any other; an answer at work is handed it at its next
   step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
-  Orchestrator's next answer, and the agent is told why. Every message counts toward the 30 messages
-  between agents of the answer that opened it.
+  Orchestrator's next answer, and the agent is told why. Messages between agents are not counted: no
+  number of them is refused (until 0.1.14 an answer took 30).
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
   (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
   included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
@@ -258,8 +258,7 @@ goes - only to an agent it could message anyway:
 
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
 work does; while it only answers another agent's question it is not handed it - its own work is.
-A message left counts twice toward the answer's messages between agents (its note and the work it
-may start) from the moment it is left, so it is refused where there is room for one only. However it ends, the Orchestrator
+However it ends, the Orchestrator
 is told: the agent read it (from its next step on, without a step of its own for it), its reply, or
 why it was not taken up - the agent was stopped, or can no longer be messaged, or the answer ended
 first, or it was stopped as it took it up (then it may have read it); it is not sent again. Every
