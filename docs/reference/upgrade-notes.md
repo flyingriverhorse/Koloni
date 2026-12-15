@@ -78,7 +78,12 @@ branch - a repository with no commit yet, a subfolder of a repository, a detache
 a worktree - the agent works in the project itself and the Orchestrator waits for it. A recipe's agents
 write in their team lead's worktree; an agent of one part of the project works on a branch of the whole
 project, its commands in its part's folder (a part's copy an older KOLONİ kept is still taken in or
-discarded on its card); a candidate's agents still get a copy of their kind
+discarded on its card). Where git can hold no branch - a folder that is not a git repository, a
+repository with no commit yet, a project that is a subfolder of a repository, a detached HEAD, a merge or
+rebase under way, a path too long for a worktree, or a project over a copy's limits (20,000 files or
+500 MB; a part's copy was sized to the part alone, so a big project's part used to fit) - a part's agent
+now works in your project folder itself, like every other agent there: each write is a change on record
+with its **Revert**, and nothing waits on a card. A candidate's agents still get a copy of their kind
 ([Working copies](../use/workspace.md#working-copies)).
 
 **A folder you open is made a git repository.** Opening a folder that is in no git repository now runs
