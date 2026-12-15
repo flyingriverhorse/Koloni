@@ -20,8 +20,23 @@ LOOKS = frozenset(
     }
 )
 # What none of them is ever told: a file written (`--output`), a program run (an external diff, a
-# textconv), or a file outside git read as one (`git diff --no-index`).
-NEVER = ("--output", "--ext-diff", "--textconv", "--no-index")
+# textconv), a file outside git read as one (`git diff --no-index`), or its manual (`--help`: on
+# Windows git opens it in the browser) - by any part of the name git takes for it (`_never`).
+NEVER = ("--output", "--ext-diff", "--textconv", "--no-index", "--help")
+
+
+def _never(word: str, nevers: tuple[str, ...]) -> bool:
+    """Whether a word is one of `nevers`, with a value or not, or a part of one's name git takes
+    for it (review of 3bfe0828, real git: `--no-ind`, `--textc` were taken as `--no-index`,
+    `--textconv`) - but `--text` (`-a`), an option of its own by its exact name. A longer name is
+    refused for `NEVER`'s alone (`--output-indicator-new`, `--help-all`): grep's `--file` is no part
+    of `--files-with-matches`. sh's `\\--x` is `--x`: read without a leading backslash."""
+    name = word.lstrip("\\").split("=", 1)[0]
+    return name.startswith(NEVER) or (
+        len(name) > 2 and name != "--text" and any(never.startswith(name) for never in nevers)
+    )
+
+
 # `git branch` lists with these alone; patterns follow `--list` / `-l` only (else a name is a new
 # branch). Not `-d`, `-m`, `-c`, `-u`, `--set-upstream-to`, `--edit-description`, `-f`, `-t`.
 BRANCH_LISTS = frozenset(
@@ -42,8 +57,12 @@ BRANCH_SET = (
 def looks(rest: list[str]) -> bool:
     """Whether git's words (after `git`) only read: a command of `LOOKS` - no option before it
     (`-C`, `--git-dir`) -, a listing `git branch`, a `git grep` of what git tracks (`_greps`) or
-    a bare `git remote` (its names), with nothing of `NEVER`."""
-    if not rest or any(word.lstrip("\\").startswith(NEVER) for word in rest):
+    a bare `git remote` (its names), with nothing of `NEVER` and no lone `-h` (help)."""
+    if (
+        not rest
+        or [word.lstrip("\\") for word in rest[1:]] == ["-h"]
+        or any(_never(word, NEVER) for word in rest)
+    ):
         return False
     command, args = rest[0], rest[1:]
     if command == "branch":
@@ -67,30 +86,31 @@ GREP_NEVER = (
     "--no-exclude-standard",
     "--recurse-submodules",
     "--file",
+    *NEVER,
 )
-GREP_VALUED = "eABCm"  # (a short option whose value is the next word, where none is stuck)
 
 
 def _greps(args: list[str]) -> bool:
     """Whether `git grep`'s words only read what git tracks (`GREP_NEVER`): its other options,
-    patterns, a tree-ish and paths; a short cluster holding `O` or `f` - a value stuck to it
-    or not - is refused. sh's `\\-O` is `-O`: read without a leading backslash."""
-    value = False
+    patterns, a tree-ish and paths. EVERY word that starts as an option does before the `--` that
+    ends them is read as one - never skipped as an option's value (review of 3bfe0828, real git:
+    in `-eA -Ocat` the `A` is `-e`'s pattern, stuck, and `-Ocat` ran its pager), so a pattern
+    that starts as `-O` or `-f` does is refused too; a short cluster holding `O` or `f` is. A `--`
+    right after an option word may be that option's value (`-e --`): the options go on past it.
+    sh's `\\-O` is `-O`: read without a leading backslash."""
+    after_option = False
     for raw in args:
         word = raw.lstrip("\\")
-        if value or word == "--" or not word.startswith("-") or word == "-":
-            value = False
-            if word == "--":
-                return True  # (pathspecs from here: `only_reads` reads them as paths)
+        if word == "--" and not after_option:
+            return True  # (pathspecs from here: `only_reads` reads them as paths)
+        after_option = word.startswith("-") and word != "-"
+        if not after_option:
             continue
         if word.startswith("--"):
-            name = word.split("=", 1)[0]
-            if any(never.startswith(name) for never in GREP_NEVER):
+            if _never(word, GREP_NEVER):
                 return False
-            continue
-        if set(word[1:]) & set("Of"):
+        elif set(word[1:]) & set("Of"):
             return False
-        value = word[-1] in GREP_VALUED
     return True
 
 

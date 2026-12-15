@@ -748,9 +748,17 @@ GREPS = [
     "git grep -inw -e two HEAD -- lines.txt",
     "git grep -lcFE two main",
     "git grep -A 3 -B2 -C1 two",
-    "git grep -e -O two",  # (`-e`'s value is the pattern, whatever it looks like)
     "git grep --max-count=1 --count two",
     "git grep -n two | head -n 5",
+    # (review of 3bfe0828: still reads with every option word read as one)
+    "git grep -e two",
+    "git grep -n -e one -e two",
+    "git grep -A2 two",
+    "git grep -C 3 two",
+    "git grep -m 1 two -- lines.txt",
+    "git grep --text two",  # (`-a`: its exact name, never a part of --textconv)
+    "git grep -h two",  # (grep's own: no file names; alone it is help)
+    "git grep --heading --files-with-matches two",
 ]
 GREPS_REFUSED = [
     "git grep -O two",  # (a pager it runs on the files found)
@@ -781,7 +789,61 @@ GREPS_REFUSED = [
     "git grep KEY -- .env",
     "git grep KEY -- .git/config",
     "git grep KEY | sh",
+    # (review of 3bfe0828, run on real git: a pattern stuck to `-e` leaves the next word an
+    # option - the pager ran; a long option's part git takes for it read untracked files)
+    "git grep -eA -Ocat",
+    "git grep -eB -Ocat",
+    "git grep -eC -Ocat",
+    "git grep -ee -Ocat",
+    "git grep -em -Ocat",
+    "git grep -ename -f lines.txt",
+    "git grep -A -Ocat two",
+    "git grep -e -O two",  # (a pattern that starts as -O does: refused too)
+    "git grep -e -- -Ocat",  # (`--` as `-e`'s value: the options go on)
+    "git grep --no-ind KEY",
+    "git grep --no-inde KEY",
+    "git grep KEY --no-ind",
+    "git grep --textc KEY",
+    "git grep --textcon KEY",
+    "git grep --fil=.env",
+    "git grep --help",  # (on Windows git opens its manual in the browser)
+    "git grep --hel",
+    "git grep -h",
 ]
+# The same for git's other reads: a refused long option by a part git takes for it, help.
+GIT_READS_REFUSED = [
+    "git diff --outp=x.txt",
+    "git log -p --outpu=x.txt",
+    "git diff --ext-d",
+    "git show --ext-di HEAD",
+    "git diff --no-ind lines.txt ../other",
+    "git log -p --textc",
+    "git log --help",
+    "git status -h",
+    "git --exec-p log",
+    "git --git-d=../o/.git log",
+    "git --work-t=.. status",
+]
+GIT_READS_NEAR = [
+    "git diff --text",
+    "git log -p --no-textconv",
+    "git diff --no-ext-diff",
+    "git log -n 1",
+]
+
+
+@pytest.mark.parametrize("line", GIT_READS_REFUSED)
+def test_a_git_read_with_a_refused_option_by_a_part_of_its_name_or_help_is_not(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    assert not reviewer_reads(line, repo), line
+
+
+@pytest.mark.parametrize("line", GIT_READS_NEAR)
+def test_a_git_read_with_an_option_near_a_refused_ones_name_is(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    assert reviewer_reads(line, repo), line
 
 
 @pytest.mark.parametrize("line", GREPS)

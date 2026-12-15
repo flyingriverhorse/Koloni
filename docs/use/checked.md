@@ -220,7 +220,8 @@ its own reviewers.
 
 A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read
 (`git diff`, `git log -p`, `git show`, a `git grep` of what git tracks or of a branch's tree - never
-with `-O`, `--untracked`, `--no-exclude-standard`, `--recurse-submodules` or `-f` -, an `rg` search
+with `-O`, `--untracked`, `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of
+such a name git takes for it (`--untr`) -, an `rg` search
 of named files) and the project's test command
 exactly as it is set - your own, an approved CI line, or one the Orchestrator named that `run_checks`
 ran in this chat. Any other command is refused in words, never a card. Its report and findings go to
