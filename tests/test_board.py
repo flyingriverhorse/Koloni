@@ -225,8 +225,10 @@ def test_an_agent_waiting_for_approval_is_not_counted_as_at_work(
     assert ids(snap)["Coder"] in snap["board_posts"][0]["read_by"]
 
 
-def test_a_note_has_a_length_and_a_turn_has_forty(make_client, wait_run, project_dir):
-    many = [call("post_note", {"text": f"note {i}"}, f"p{i}") for i in range(41)]
+def test_a_note_has_a_length_and_a_turn_no_count_of_them(make_client, wait_run, project_dir):
+    # (G51, live: one answer of 29.7 minutes - two teams - ran out of 40 notes; the count goes
+    # as the message limit did - a turn is bounded by its notebook's room, `board.room`)
+    many = [call("post_note", {"text": f"note {i}"}, f"p{i}") for i in range(45)]
     client, model = make_client(
         {
             "Lead": [
@@ -251,10 +253,8 @@ def test_a_note_has_a_length_and_a_turn_has_forty(make_client, wait_run, project
         "noted: nobody else is at work right now; an agent that starts or goes on later "
         "in this turn sees it if it takes a step."
     )
-    # 40 in the turn, whoever wrote them: the one above and 39 of these
-    assert [t["status"] for t in rest] == ["succeeded"] * 39 + ["failed"] * 2
-    assert "limit of 40 notes per turn" in rest[-1]["result"]
-    assert [p["seq"] for p in posted(client, cid)] == list(range(1, 41))
+    assert [t["status"] for t in rest] == ["succeeded"] * 45, rest[-1]["result"]
+    assert [p["seq"] for p in posted(client, cid)] == list(range(1, 47))
 
 
 # --- reading: each agent at work is handed what it has not seen ------------------------
@@ -790,7 +790,7 @@ def test_the_user_writes_a_note_and_the_agents_at_work_read_it(make_client, wait
     assert len(written(client.get(f"/api/conversations/{cid}").json())) == 1
 
 
-def test_the_user_cannot_write_on_a_turn_that_has_not_started_or_is_full(
+def test_the_user_cannot_write_on_a_turn_that_has_not_started_and_forty_notes_are_no_end(
     make_client, wait_run, project_dir
 ):
     a = Gate()
@@ -803,8 +803,9 @@ def test_the_user_cannot_write_on_a_turn_that_has_not_started_or_is_full(
     ]
     waiting = client.post(f"/api/runs/{queued['id']}/notes", headers=OWN, json={"content": "early"})
     assert waiting.status_code == 409 and "has not started" in waiting.json()["detail"]
-    full = client.post(f"/api/runs/{run_id}/notes", headers=OWN, json={"content": "one more"})
-    assert full.status_code == 422 and "limit of 40 notes per turn" in full.json()["detail"]
+    # (G51: no count of notes - its room is the bound: `test_a_turns_notebook_holds_only_what…`)
+    more = client.post(f"/api/runs/{run_id}/notes", headers=OWN, json={"content": "one more"})
+    assert more.status_code == 201 and more.json()["seq"] == 41, more.text
     a.release()
     wait_run(client, cid, queued["id"])
 

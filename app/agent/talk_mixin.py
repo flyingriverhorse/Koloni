@@ -1231,8 +1231,9 @@ class TalkMixin:
         koloni: bool = False,
     ) -> dict:
         """Put a note on a turn's notebook (the user's, with no agent; KOLONİ's own with
-        `koloni`) - on its team's (id, name), or for every team; ToolError when the notebook
-        is full.
+        `koloni`) - on its team's (id, name), or for every team; ToolError when the note does not
+        fit the notebook's room (`board.room`: every agent is handed all of it). No count of notes:
+        G51, live - one answer of two teams ran out of 40 (the message limit's family, gone too).
 
         Nothing here waits (no await), and it is only ever called on the event loop: a
         note's place in the order is taken and written in one go, so no note can land
@@ -1245,8 +1246,6 @@ class TalkMixin:
                 )
             ).one()
             last, written = last or 0, written or 0
-            if last >= board.MAX_NOTES_PER_TURN:
-                raise ToolError(board.full())
             if written + len(content) > board.room(self.settings.context_char_budget):
                 raise ToolError(board.no_room())
             post = BoardPost(
