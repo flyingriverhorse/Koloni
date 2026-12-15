@@ -210,15 +210,22 @@ def read(path):
 
 
 def next_pending(client, cid, seen):
-    """The first call that waits on a card and is not in `seen` (which it is added to)."""
+    """The first call that waits on a card and is not in `seen` (which it is added to): pending
+    once started, as the page draws one (`asksOutside`) - a call just written down is pending too,
+    with no start and nothing asked yet (a slow Windows runner once took that for the card)."""
     for _ in range(500):
         calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
-        fresh = [t for t in calls if t["status"] == "pending" and t["id"] not in seen]
+        fresh = [
+            t for t in calls if t["status"] == "pending" and t["started_at"] and t["id"] not in seen
+        ]
         if fresh:
             seen.add(fresh[0]["id"])
             return fresh[0]
         time.sleep(0.02)
-    raise AssertionError("no call waits on a card")
+    raise AssertionError(
+        "no call waits on a card",
+        [(t["name"], t["status"], t["started_at"], t["why_asked"]) for t in calls],
+    )
 
 
 def test_claude_code_is_given_no_ask_rule_for_its_reads(tmp_path):
