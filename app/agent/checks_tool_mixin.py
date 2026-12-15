@@ -131,9 +131,7 @@ class ChecksToolMixin(StatusToolMixin):
         and that a review is a Reviewer it opens (`REVIEW_YOURS`) - and,
         where it has run_checks, that a step tied to a condition waits for its green."""
         offered = self._checks_offered(ctx)
-        # (`_checks_said`: the checks of the turn, read once by `_checks_told`)
-        review = " " + REVIEW_YOURS if "review" in self._checks_said.get(ctx.run_id, ()) else ""
-        lead = (CHECKS_YOURS if offered else CHECKS_NO_TOOL) + review
+        lead = (CHECKS_YOURS if offered else CHECKS_NO_TOOL) + " " + REVIEW_YOURS
         return lead + (" " + RUN_CHECKS_LEAD if offered else "")
 
     def _proof_message(self: "AgentRunner", session, ctx: Ctx) -> str | None:
@@ -187,13 +185,13 @@ class ChecksToolMixin(StatusToolMixin):
 
     async def _checks_asked(self: "AgentRunner", ctx: Ctx, held: Proof) -> str:
         """`_run_checks` while its call holds the turn's checks: a pass each call (one test run
-        at a time: the slots, `SlotsMixin`); a call where nothing was due runs no pass and answers
-        not complete (`checks_now.NOTHING_TO_CHECK`). A new pass forgets the last one's answer
-        and its Stop: a pass cut short is never read as the earlier green (`_tests_fact`), and an
-        earlier Stop leaves this one running."""
+        at a time: the slots, `SlotsMixin`); a call where nothing was due - the chat has no
+        project now - runs no pass and answers not complete (`checks_now.NOTHING_TO_CHECK`). A new
+        pass forgets the last one's answer and its Stop: a pass cut short is never read as the
+        earlier green (`_tests_fact`), and an earlier Stop leaves this one running."""
         held.answered, held.stopped = None, False
         ran, said = await self._proof_pass(ctx)
-        if ran is None:  # (nothing was due: no pass)
+        if ran is None:  # (no project now: no pass)
             return checks_now.answer(
                 checks_now.NOT_COMPLETE, [], None, None, checks_now.NOTHING_TO_CHECK
             )

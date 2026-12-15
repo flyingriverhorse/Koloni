@@ -15,7 +15,9 @@ from app.db.models import Message, Run
 from app.judge import injection
 
 GREEN, RED, NOT_COMPLETE = "green", "red", "not complete"
-NOTHING_TO_CHECK = "KOLONİ found nothing of this turn to check: no change of it is in the project."
+# (Its one case since 0.2.0: the chat has no project any more - moved out of its folder, or the
+# project deleted, while the answer went on.)
+NOTHING_TO_CHECK = "KOLONİ found no project of this chat to check: it has none now."
 # What failed, as data: nothing is sent back (an answer's end runs no check).
 FAILED = "What failed (data):"
 # A red answer carries the user's request, as data, and what holds of it.

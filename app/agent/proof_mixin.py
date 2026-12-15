@@ -183,8 +183,8 @@ class ProofMixin:
             if said is not None:
                 self._pass_ended(held)
                 return held, said
-        if "review" in held.checks:  # (who of the Orchestrator's Reviewers looked)
-            self._asked_review(ctx, held, self._lead_opened(ctx.run_id, ctx.agent_id))
+        # (who of the Orchestrator's Reviewers looked)
+        self._asked_review(ctx, held, self._lead_opened(ctx.run_id, ctx.agent_id))
         self._pass_ended(held)
         return held, None
 
