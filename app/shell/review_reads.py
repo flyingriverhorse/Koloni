@@ -167,15 +167,20 @@ def _search(part: str, root: Path, cwd: str) -> bool:
     )
 
 
+_EXCLUDE = re.compile(r"(?<= )(['\"]?):[!^]")
+
+
 def _git_grep(part: str, root: Path, cwd: str) -> bool:
     """G48 (live: a Reviewer's `git grep -n x koloni/coder-a368e5 -- app tests` was refused, as a
     search of the whole folder): a `git grep` by its bare name that reads only what git tracks, or
     a tree-ish's files (`git_reads.looks`: no pager, no untracked or ignored file, no submodule, no
     pattern file) - where git's own reads run (`commands.reads_here`'s rule: at the folder's root,
     git tracking and holding no file named as a secret), its words plain, harmless, naming no path
-    out of the folder or on a secret. Blocking."""
+    out of the folder or on a secret. An exclude pathspec's short magic (`:!src`, `:^src`) is
+    judged as the path it names: it reads what git tracks but that. Blocking."""
     from app.shell.git_looks import git_secret
 
+    part = _EXCLUDE.sub(r"\1", part)
     words = commands._joined_words(part)
     rest = [commands._dequoted(word) for word in words[1:]]
     return (
@@ -196,7 +201,10 @@ def search_why(command: str, root: Path, cwd: str = ".") -> str:
     (`_git_grep`, piped on into what only picks) - an untracked secret on disk is never read by it,
     and git tracks or held none there; any other line's as it is. Blocking."""
     stages = _stages(command) or [command]
-    if _git_grep(stages[0], root, cwd) and not any(map(commands.searches_folder, stages[1:])):
+    # (its later stages as a pipe feeds them - `| sls ONE` filters the grep's lines, no folder)
+    if _git_grep(stages[0], root, cwd) and not commands.searches_folder(
+        " | ".join(["echo x", *stages[1:]])
+    ):
         return ""
     return commands.search_reason(command, root, cwd)
 

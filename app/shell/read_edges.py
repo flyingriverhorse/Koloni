@@ -130,8 +130,12 @@ def pattern_seen(found: re.Match) -> str:
     one placeholder word in its quotes, never a path nor a wildcard (F640, live: `git diff a b |
     Select-String -Pattern '^[+-].*x'` read as a wildcard, "searches the whole folder"). Else
     (`-e`, which another program takes for its code - `perl -e` -, or past options, one of which
-    may take it for its value - `rg -g '*.env'`): its words kept, only what chains (`|;&<>`) out."""
-    sure = r"(?i)\s*(?:(?:rg|grep|egrep|fgrep|sls|select-string|findstr)\s+)?(?:-pattern\s+)?"
+    may take it for its value - `rg -g '*.env'`): its words kept, only what chains (`|;&<>`) out.
+    Past options that take no value it is sure too: findstr's (`/r`), a lone grep's (`-E`, `-v`)."""
+    sure = (
+        r"(?i)\s*(?:(?:rg|grep|egrep|fgrep|sls|select-string)\s+|findstr(?:\s+/[ilnrvxbemop]+)*\s+"
+        r"|grep(?:\s+(?-i:-[iwxFEncvo]+))*\s+(?-i:-e\s+)?)?(?:-pattern\s+)?"
+    )
     if re.fullmatch(sure, found[1]):
         return found[2][0] + "p" + found[2][-1]
     return re.sub(r"[|;&<>]", " ", found[2])

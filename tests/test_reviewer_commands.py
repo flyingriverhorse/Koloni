@@ -759,6 +759,9 @@ GREPS = [
     "git grep --text two",  # (`-a`: its exact name, never a part of --textconv)
     "git grep -h two",  # (grep's own: no file names; alone it is help)
     "git grep --heading --files-with-matches two",
+    "git grep -n two | sls ONE",  # (a filter of its lines: no search of the folder)
+    "git grep two -- ':!src'",  # (an exclude pathspec: what git tracks but that)
+    "git grep two -- :^src lines.txt",
 ]
 GREPS_REFUSED = [
     "git grep -O two",  # (a pager it runs on the files found)
@@ -809,6 +812,12 @@ GREPS_REFUSED = [
     "git grep --help",  # (on Windows git opens its manual in the browser)
     "git grep --hel",
     "git grep -h",
+    "git grep two | sls ONE .env",
+    "git grep two | sls ONE -Path ../other",
+    "git grep two -- ':!.env'",
+    "git grep two -- ':!../other'",
+    "git grep two -- ':/'",
+    "git grep two -- ':(exclude)src'",
 ]
 # The same for git's other reads: a refused long option by a part git takes for it, help.
 GIT_READS_REFUSED = [

@@ -107,18 +107,23 @@ _FILTER = re.compile(
 # is a path, findstr's every other word a file). A pattern: one literal in single or double quotes,
 # or a bare word, of no space nor `;&<>$^%` and backtick - a double-quoted one of no `"` either -,
 # never one that starts as an option does (`/g:x` is findstr's pattern file, quoted or not).
+# Review of 3bfe0828: a lone grep's (one-letter options that take no value, grep's `_V`; `-e`), a
+# cluster of findstr's (`/in`), and Select-String's list of patterns (`'a','b'`) too.
 _SLS_FLAG = r"-(?:simplematch|casesensitive|notmatch|allmatches|quiet|list|raw)"
-_FINDSTR_FLAG = r"/[ilnrvxbemop]"
-_PATTERN = r"""'[^'\s;&<>`$\"^%]*'|"[^"\s;&<>`$^%]*"|[^\s'";&<>`$^%|(){}*?\[\]~]+"""
+_FINDSTR_FLAG = r"/[ilnrvxbemop]+"
+_GREP_FLAG = r"(?-i:-[iwxFEncvo]+)"
+_PATTERN = r"""'[^'\s;&<>`$\"^%]*'|"[^"\s;&<>`$^%]*"|[^\s'";&<>`$^%|(){}*?\[\]~,]+"""
+_PATTERNS = rf"(?:{_PATTERN})(?:[ \t]*,[ \t]*(?!['\"\\]*[-/])(?:{_PATTERN}))*"
 _PICKS = [
     re.compile(
-        rf"(?i)((?<!>)\|[ \t]*{program}(?:[ \t]+{flag})*[ \t]+{named})(?!['\"]?[-/])({_PATTERN})"
+        rf"(?i)((?<!>)\|[ \t]*{program}(?:[ \t]+{flag})*[ \t]+{named})(?!['\"\\]*[-/])({patterns})"
         rf"(?=(?:[ \t]+{flag})*[ \t]*(?:\||$))",
         re.M,
     )
-    for program, flag, named in (
-        ("(?:select-string|sls)", _SLS_FLAG, "(?:-pattern[ \t]+)?"),
-        ("findstr", _FINDSTR_FLAG, ""),
+    for program, flag, named, patterns in (
+        ("(?:select-string|sls)", _SLS_FLAG, "(?:-pattern[ \t]+)?", _PATTERNS),
+        ("findstr", _FINDSTR_FLAG, "", _PATTERN),
+        ("grep", _GREP_FLAG, "(?-i:-e[ \t]+)?", _PATTERN),
     )
 ]
 
@@ -150,7 +155,7 @@ def filtered_out(line: str) -> str:
     for picks in _PICKS:  # (first, each blank of its length: the readings' places stay)
         line = picks.sub(
             lambda found: (
-                found[1] + " " * len(found[2]) if plain(found, "'.*'|\".*\"") else found[0]
+                found[1] + " " * len(found[2]) if plain(found, "'[^']*'|\"[^\"]*\"") else found[0]
             ),
             line,
         )

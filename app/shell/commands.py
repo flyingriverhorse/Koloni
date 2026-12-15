@@ -4933,7 +4933,7 @@ _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
 # chains. Only these: a quoted script a shell is handed (`bash -lc "a | b"`) does chain.
 _QUOTED_VALUE = re.compile(
     r"""(?i)(?<![\w-])((?:-pattern|-e|--regexp|(?:rg|grep|egrep|fgrep|sls|select-string|findstr)"""
-    r"""(?:\s+-[\w-]+)*)\s+)("[^"]*"|'[^']*')"""
+    r"""(?:\s+-[\w-]+|\s+/[ilnrvxbemop]+)*)\s+)("[^"]*"|'[^']*')"""
 )
 # A PowerShell variable, as PowerShell reads its name: in any case, `${f}` and `$script:f` too
 # (not `$env:x`, nor another drive's).

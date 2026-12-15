@@ -64,6 +64,13 @@ FILTERED_OUT = [
     "git ls-files | grep -e .koloni",
     "git ls-files | findstr /i .koloni",
     'git ls-files | findstr ".koloni"',
+    # (review of 3bfe0828: a `|` in grep's quoted pattern, findstr's cluster, Select-String's list)
+    'git ls-files | grep -E "\\.koloni|\\.git"',
+    "git ls-files | grep -E '\\.koloni|node_modules'",
+    "git ls-files | grep -v -e '\\.koloni|x'",
+    "git ls-files | findstr /in .koloni",
+    "git ls-files | sls '.koloni','x'",
+    "git ls-files | sls -pattern '.koloni' , 'x' -NotMatch",
 ]
 STILL_THE_CARD = [
     # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
@@ -256,6 +263,17 @@ ASKED_AT_FULL_AUTO = [
     "cat -- >| Select-String '.koloni/rules.md'",
     "echo x | tee -- >| sls '.git/hooks/pre-commit'",
     'git ls-files | Select-String "$(gc .koloni/rules.md)"',
+    # (review of 3bfe0828's freed shapes, one step off: a file after the pattern, a pattern file,
+    # an option with a value, a path in the list, a list item that is an option)
+    'git ls-files | grep -E "\\.koloni|\\.git" .koloni/rules.md',
+    'git ls-files | grep -E -f .koloni/rules.md "a|b"',
+    "git ls-files | grep -E -r '.koloni|x'",
+    "git ls-files | findstr /in x .koloni/rules.md",
+    "git ls-files | findstr /sin .koloni",
+    "git ls-files | sls '.koloni','x' .koloni/rules.md",
+    "git ls-files | sls '.koloni','x' -Path .koloni/rules.md",
+    "git ls-files | sls a,.koloni/rules.md b",
+    "git ls-files | sls 'a',-Path .koloni/rules.md",
 ]
 
 
@@ -273,6 +291,8 @@ READS_THE_PIPE = [
     "git diff a b | findstr 'a.*b'",
     "git diff a b | rg 'a.*b'",
     "git diff a b | rg -n x",
+    'git ls-files | findstr /r "a.*b"',  # (review of 3bfe0828: findstr's options before it)
+    "git ls-files | grep -E 'a.*b'",
 ]
 SEARCHES_THE_FOLDER = [
     "Select-String -Pattern 'a.*b'",  # (no pipe, no path: where it runs)
@@ -282,6 +302,8 @@ SEARCHES_THE_FOLDER = [
     "git diff a b | grep -r x",
     "git diff a b | Select-String x -Path *",
     "rg -g '*.env' KEY .",  # (a value of an option, never taken for the pattern)
+    'git ls-files | findstr /s /r "a.*b"',
+    'git ls-files | findstr /r "a.*b" *',
 ]
 
 
