@@ -1,15 +1,28 @@
-"""Two tests of `test_native_agent` (slice 9: a Codex Lead's Coders at the same time) left on the
-old order - conftest's switch, no take_in - until a finding of the new one is settled: with take_in
-on, a Codex Lead's second Coder stays "proposed" while the Lead is "running" (K3a). Moved here
-as they were, `test_native_agent`'s size."""
+"""Slice 9 of `test_native_agent`: a Codex Lead's Coders on Codex work at the same time, each on a
+branch of its own in a git project (0.1.14), the chat's two at once and a third in line. The Lead's
+answer ends meanwhile; their reports are read in a woken answer. (Here: `test_native_agent`'s size.)"""
 
+import pytest
+
+from app.agent import take_in_gates
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import _names, _roles_on, native_app, start, wait_run  # noqa: F401
 from tests.test_parallel import until
+from tests.test_take_in_scenarios import LONG, needs_git
+from tests.test_wake_scenarios import settled
+
+pytestmark = needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_codex_leads_two_spawns_on_codex_work_at_the_same_time(
-    native_app, wait_run, project_dir, tmp_path
+    native_app, wait_run, repo, tmp_path
 ):
+    project_dir = repo
     # B-199 (live, 29 Oct): a Codex Lead's Coders on Codex ran one after another, each call
     # lasting till its Coder was done. The stand-in calls KOLONİ's tools one after another.
     go = tmp_path / "go"
@@ -30,20 +43,20 @@ def test_a_codex_leads_two_spawns_on_codex_work_at_the_same_time(
     until(
         client,
         cid,
-        lambda s: _names(s) == {"Lead": "waiting", "Coder": "running", "Coder 2": "running"},
+        lambda s: _names(s) == {"Lead": "completed", "Coder": "running", "Coder 2": "running"},
         timeout=20,
     )
     go.write_text("")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    snap = settled(client, cid, LONG)  # (their reports, read in a woken answer)
     coder, other = (next(x for x in snap["agents"] if x["name"] == n) for n in ("Coder", "Coder 2"))
     assert other["started_at"] < coder["ended_at"] and coder["started_at"] < other["ended_at"]
     assert snap["messages"][-1]["content"] == "Both done."
 
 
-def test_a_third_codex_coder_waits_in_line_at_the_chats_two(
-    native_app, wait_run, project_dir, tmp_path
-):
+def test_a_third_codex_coder_waits_in_line_at_the_chats_two(native_app, wait_run, repo, tmp_path):
+    project_dir = repo
     go = tmp_path / "go"
     client, provider, _default = native_app(
         [
@@ -66,11 +79,12 @@ def test_a_third_codex_coder_waits_in_line_at_the_chats_two(
         cid,
         lambda s: (
             _names(s)
-            == {"Lead": "waiting", "Coder": "running", "Coder 2": "running", "Coder 3": "queued"}
+            == {"Lead": "completed", "Coder": "running", "Coder 2": "running", "Coder 3": "queued"}
         ),
         timeout=20,
     )
     go.write_text("")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    snap = settled(client, cid, LONG)  # (its Coders work on past its answer)
     assert set(_names(snap).values()) == {"completed"}
