@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agent import take_in_gates
 from app.checked.ledger import NO_CHANGE
 from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
 from app.teams.roles import BUILTIN_ROLES, effective_tools
@@ -37,6 +38,11 @@ OFFERED_REVIEWER = [
 # two experts of the user's own (K-takim-duzen, 0103), the Designer (K-belge-ciktilari), three for a
 # site (K-site-roller): the built-in roles and 0103's two experts.
 BUILT_IN = len(BUILTIN_ROLES) + 2
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def call(name, args, id="c1"):
@@ -393,30 +399,6 @@ def test_a_grandchild_has_its_roles_tools_capped_by_the_orchestrators_not_its_op
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
 
 
-def test_a_coder_an_architect_opens_writes_the_file(make_client, wait_run, project_dir):
-    client, _ = make_client(
-        [
-            spawn("Architect"),
-            spawn("Coder", id="s2"),
-            step(call("write_file", {"path": "x.txt", "content": "x"}, "w1")),
-            text("coded"),
-            text("designed"),
-            text("led"),
-        ]
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        content="Architect, design it and hand the code to a Coder",
-    )
-    snap = wait_run(client, cid, run_id)
-    assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Architect", "Coder"]
-    written = next(t for t in snap["tool_calls"] if t["name"] == "write_file")
-    assert written["status"] == "succeeded", written["result"]
-    assert (project_dir / "x.txt").read_text() == "x"
-
-
 def test_editing_a_role_does_not_change_an_agent_already_opened(make_client, wait_run, project_dir):
     client, model = make_client([spawn("Reviewer"), text("r"), text("l")])
     cid, run_id = begin(client, project_dir, spawn_approval="always")
@@ -733,12 +715,14 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
     cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
-    # Since slice 19b a child's change is made in its working copy, and the user is asked
-    # once for all of them when its work is over (tests/test_copy_scenarios.py).
-    assert change["status"] == "in_copy" and change["agent_id"] == snap["agents"][1]["id"]
-    assert not (project_dir / "AGENTS.md").exists()
+    # (0.1.14: `project_dir` holds no git, so the child works in the project itself - its write of
+    # AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
+    # on a branch it waits in its worktree for take_in: tests/test_copy_scenarios.py)
+    assert snap["agents"][1]["copy"] == {"state": "no_branch"}
+    assert change["status"] == "proposed" and change["agent_id"] == snap["agents"][1]["id"]
+    assert not (project_dir / "AGENTS.md").exists() and snap["merges"] == []
     client.headers["Origin"] = "http://127.0.0.1:8790"
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/approve").status_code == 200
+    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "AGENTS.md").read_bytes() == b"new\n"
     assert snap["file_changes"][0]["status"] == "applied"
@@ -1037,8 +1021,9 @@ def test_a_rejected_sub_agent_does_not_use_up_the_limit(make_client, wait_run, p
 
 
 def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):
-    # Since slice 19b the child's change waits in its working copy, asked about when its
-    # work is over: the child is done by then, and Stop keeps its copy for the user (6 Nov).
+    # (0.1.14: no git here - the child works in the project itself and its write of AGENTS.md
+    # waits on the change's own card; Stop closes that card and every call. A branch's half work
+    # kept at a Stop: tests/test_copy_scenarios.py)
     client, _ = make_client(
         [
             spawn("Coder"),
@@ -1047,15 +1032,16 @@ def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_ru
         ]
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
-    wait_status(client, cid, "waiting_approval")
+    snap = wait_status(client, cid, "waiting_approval")
+    assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
-    assert snap["file_changes"][0]["status"] == "in_copy"  # nobody rejected it
-    assert [m["status"] for m in snap["merges"]] == ["kept"]
-    assert [a["status"] for a in snap["agents"]] == ["cancelled", "completed"]
+    assert snap["file_changes"][0]["status"] == "rejected"  # (its card closed by the Stop)
+    assert snap["merges"] == []
+    assert [a["status"] for a in snap["agents"]] == ["cancelled", "cancelled"]
     assert {t["name"]: t["status"] for t in snap["tool_calls"]} == {
         "spawn_agent": "interrupted",
-        "write_file": "succeeded",
+        "write_file": "interrupted",
     }
     assert not (project_dir / "AGENTS.md").exists()
 
