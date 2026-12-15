@@ -490,6 +490,9 @@ def test_a_native_agent_in_a_working_copy_is_told_no_folder_can_reach_it(
     (tool,) = [t for t in snap["tool_calls"] if t["name"] == "ask_folder"]
     assert tool["status"] == "failed" and "working copy" in tool["result"]
     assert tool["outside_folder"] is None
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
 
 
 def test_a_native_lead_is_not_promised_a_folder_no_cli_is_given(
