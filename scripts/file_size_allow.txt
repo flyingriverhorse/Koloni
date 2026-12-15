@@ -24,7 +24,6 @@
 1726 tests/test_claims.py
 1777 tests/test_claude_native.py
 2002 tests/test_coordination.py
-1675 tests/test_copy_runner.py
 2812 tests/test_dal_takim.py
 1730 tests/test_lead_decides.py
 1615 tests/test_live.py
