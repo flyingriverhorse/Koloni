@@ -141,9 +141,10 @@ def _key(tree: Path) -> str:
 
 
 def vouch(tree: Path, project: Path) -> None:
-    """Record the project of a branch's worktree KOLONİ makes (`add_worktree`, `reopen_worktree`).
-    shortcut: of this process alone - one made outside its project and left at a restart is kept
-    unlooked at (`copy_git.may_hold_work`); a kept one is loaded as a copy, not a branch, anyway."""
+    """Record the project of a branch's worktree KOLONİ makes (`add_worktree`, `reopen_worktree`)
+    or loads again as one after a restart (`agent.merge._as_branch`), from its own records.
+    Of this process alone: one outside its project that no record has named again since a
+    restart is kept unlooked at by the start's sweep (`copy_git.may_hold_work`)."""
     _VOUCHED[_key(tree)] = Path(project)
 
 
@@ -164,8 +165,13 @@ def _pinned(cwd: Path) -> dict[str, str]:
     never reads the worktree's `.git` - a file a command of its agent's may rewrite at any time,
     to a git folder whose settings name a program. Where it does not verify, a git folder that is
     none: git does nothing there, a look of it says nothing. A folder in such a worktree is held
-    to it (the outermost: one an agent made in it to look like one is not). {} elsewhere."""
-    tree = next((one for one in reversed((cwd, *cwd.parents)) if _project_of(one)), None)
+    to it: the innermost one on KOLONİ's record (`vouch` - a project that is itself one of its
+    worktrees holds its own), else the outermost by its path, so a folder an agent made in its
+    worktree to look like one is never taken. {} elsewhere."""
+    up = (cwd, *cwd.parents)
+    tree = next((one for one in up if _key(one) in _VOUCHED), None) or next(
+        (one for one in reversed(up) if _project_of(one)), None
+    )
     if tree is None:
         return {}
     try:
@@ -220,7 +226,7 @@ def _started(
             "GCM_INTERACTIVE": "never",
             "GIT_OPTIONAL_LOCKS": "0",
             "GIT_NO_REPLACE_OBJECTS": "1",
-            "GIT_GRAFT_FILE": os.path.join(os.devnull, "koloni-no-grafts"),
+            "GIT_GRAFT_FILE": os.path.join(os.path.abspath(__file__), "koloni-no-grafts"),
             **more,
         }
     )

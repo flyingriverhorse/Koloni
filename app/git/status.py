@@ -888,7 +888,7 @@ def unsaved(project: Path) -> str | None:
     silent = "git did not say in time whether files are changed — try again"
     if core._project_of(project) is not None:  # (a branch's worktree: only as KOLONİ made it)
         try:
-            core._own_tree(project)
+            core._admin(project)
         except core.Refused as exc:
             return str(exc)
     try:

@@ -353,3 +353,39 @@ def test_a_pointer_to_a_network_share_is_refused_unlooked_at(tmp_path, monkeypat
         monkeypatch.setattr(owner, name, never_there(getattr(owner, name)))
     refused_and_quiet(tmp_path, project, copy, lambda: commit(copy, runtime))
     assert "no longer leads to this project's git" in (git.unsaved(copy.root) or "")
+
+
+def test_after_a_restart_a_worktree_outside_its_project_is_held_to_it_again(
+    tmp_path, outside, monkeypatch
+):
+    """The record of where its project is lives in the process: once its branch is named again
+    from KOLONİ's records (`_as_branch` - an agent told to go on), its commit goes as before."""
+    from app.agent.merge import _as_branch
+
+    project, runtime, copy = branch_copy(tmp_path)
+    monkeypatch.setattr(git, "_VOUCHED", {})  # (a restart)
+    (copy.root / "a.txt").write_text("changed\n")
+    with pytest.raises(git.Refused):
+        commit(copy, runtime)
+    record = {"branch": copy.branch, "start": copy.start, "snapshot": copy.snapshot_sha}
+    assert commit(_as_branch(copy, record), runtime)
+    assert run(project, "show", f"{copy.branch}:a.txt") == "changed"
+    made_git_dir(tmp_path, copy.branch or "", copy.root / "x-gitdir")
+    point(copy.root, "gitdir: x-gitdir\n")
+    refused_and_quiet(tmp_path, project, copy, lambda: commit(copy, runtime))
+    armed(tmp_path, copy.root)
+
+
+def test_a_project_that_is_itself_a_worktree_of_koloni_holds_its_own_agents_worktrees(tmp_path):
+    """Someone opens an agent's worktree as a project: its own agents' worktrees are inside it,
+    and each git there is held to the innermost one KOLONİ made."""
+    project, runtime, outer = branch_copy(tmp_path)
+    inner = copies.make_branch(outer.root, runtime, "agent2", "Inner")
+    assert inner.root.is_relative_to(outer.root)
+    (inner.root / "a.txt").write_text("inner\n")
+    assert git.commit_branch(inner.root, inner.branch, ["a.txt"], "w", runtime / "no-hooks")
+    assert run(project, "show", f"{inner.branch}:a.txt") == "inner"
+    assert git.unsaved(inner.root) is None
+    (outer.root / "a.txt").write_text("outer\n")
+    assert commit(outer, runtime)
+    assert run(project, "show", f"{outer.branch}:a.txt") == "outer"
