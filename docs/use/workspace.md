@@ -525,5 +525,7 @@ no issues are listed. The project folder must be a git repository. Listing issue
 
 An agent works on a git branch of its own, and taking its work in is a commit (a merge of that branch). The
 commit a card offered once a copy's changes were in - **Save each sub-agent's work as a git commit**, Settings › When
-the work is done - is gone since 0.2.0, with its setting and section: no card offers one now, an older kept copy's
-card neither. Commit what such a copy brought in with git, Source Control or the Orchestrator.
+the work is done - is gone since 0.2.0, with its setting and section: no card offers one now. An older card whose
+commit was offered and never made says, in one line, "Not offered as a commit: gone in 0.2.0 - commit it with git";
+commit what it brought in with git, Source Control or the Orchestrator. A branch held up by such a Take in, still
+uncommitted in your folder, is told to commit it with git first, then Merge.
