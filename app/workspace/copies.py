@@ -1481,10 +1481,11 @@ def clear(runtime_root: Path, keep: Callable[[str], bool] = lambda name: False) 
         for entry in _entries(held):
             with contextlib.suppress(OSError, ValueError):
                 path = Path(entry.path)
+                if not _is_link(path):  # (its links first: no work - git on POSIX sees a file)
+                    with contextlib.suppress(OSError, ValueError):  # (keep() is asked whatever)
+                        _unlink_links(path)
                 if _is_link(path) or not keep(entry.name) and not may_hold_work(path, TREE):
                     _remove(path)
-                else:
-                    _unlink_links(path)
 
 
 def unread_worktree(folder: Path) -> bool:
