@@ -598,7 +598,7 @@ class AtWorkMixin:
         opens may outlive its answer (`_outlives`, as far as it is known before the agent is):
         a plain chat answer of the user's or a woken one, a recipe's too. Elsewhere it waits
         unless asked not to (`background: true`)."""
-        return self._background_offered(ctx) and self._takes_in(ctx.run_id)
+        return self._background_offered(ctx) and self._users_chain(ctx.run_id)
 
     def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
         """Whether this call is a spawn_agent that goes on, by one it is offered to
