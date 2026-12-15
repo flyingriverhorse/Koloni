@@ -245,9 +245,17 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   const list = page.getByRole('complementary', { name: 'Recent' })
   await openTurns(page)
   await expect(list.locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 15_000 })
-  // (The change that waits is brought up in its own window; put away, the canvas is in sight.)
-  await page.getByRole('button', { name: /^Workspace/ }).click()
-  await expect(page.getByRole('region', { name: 'Workspace' })).toHaveCount(0)
+  // (The change that waits is brought up in its own window; put away, the canvas is in sight. This test reads
+  // contrast, not the bring-up: where the window has not come up by itself in time - a race seen once on CI,
+  // 14 Dec, the click then opened it - it is opened by hand first, so that the click below always closes it.)
+  const workspace = page.getByRole('region', { name: 'Workspace' })
+  const workspaceButton = page.getByRole('button', { name: /^Workspace/ })
+  if (!(await workspace.isVisible())) {
+    await workspace.waitFor({ timeout: 10_000 }).catch(() => workspaceButton.click())
+    await expect(workspace).toBeVisible()
+  }
+  await workspaceButton.click()
+  await expect(workspace).toHaveCount(0)
   await openTurns(page)
   await list.locator('.turn-row').filter({ hasText: 'review the greeting' }).click()
   // (The list closes on a turn picked; opened again, it is read, and closed for the panel.)
