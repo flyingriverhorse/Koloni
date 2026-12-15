@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from app import git
-from app.agent import card_closed, take_in_gates, waiting
+from app.agent import branch_rows, card_closed, take_in_gates, waiting
 from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, unchosen
@@ -742,15 +742,19 @@ class TakeInMixin:
             merge = session.get_one(Merge, merge_id)
             merge.branch, merge.commit = state, done
             session.commit()
+        if done["state"] == "committed" and (made := done.get("sha")):  # (a command's file too)
+            await branch_rows.written(self, ctx, copy.project, str(made), look["files"])
         held = copies.place(runtime, copy.name)
-        copies.forget(runtime, copy.name)  # (a folder kept is no card at the next start)
-        if not holds:
-            with contextlib.suppress(OSError, ValueError):
-                copies.remove(runtime, copy.name)
-        # (Deleted only at the tip that was merged, in one step - `drop_branch`'s `at` - and only
-        # with its worktree gone; else left to git.)
-        record = {"branch": copy.branch or "", "tip": look["tip"], "shown": look["tip"]}
-        self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
+        # (In the one way in, as 0.1.13's merge dropped it: no reopen of the branch between.)
+        async with self._way_in(copy.project):
+            copies.forget(runtime, copy.name)  # (a folder kept is no card at the next start)
+            if not holds:
+                with contextlib.suppress(OSError, ValueError):
+                    copies.remove(runtime, copy.name)
+            # (Deleted only at the tip merged, in one step - `drop_branch`'s `at` - and only with
+            # its worktree gone; else left to git.)
+            record = {"branch": copy.branch or "", "tip": look["tip"], "shown": look["tip"]}
+            self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
         how = "merged" if done["state"] == "committed" else "sent"
         _applied, payloads = self._kept_closed(ctx, merge_id, how, files, list(files), False)
         self._kept_said(ctx, payloads)

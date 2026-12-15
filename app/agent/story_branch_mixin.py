@@ -108,8 +108,11 @@ class StoryBranchMixin:
         user turned it down, or took all of it in and no go-on is on record to open it again
         (`tip`), or squash-merged it (`_merge_waiting`: "merged" - unless the user kept it,
         `_keep_branch`); else only where git finds it merged. Where git will not, the branch
-        stays, as unmerged work does."""
-        if on_branch is None:
+        stays, as unmerged work does. Not while its worktree is still there (a removal that
+        failed): a branch deleted under it leaves the worktree on no branch, all its files "not
+        saved" to git - and so kept at every start. Both stay; the folder goes at the next start
+        (`copy_git.may_hold_work`), the branch as unmerged work does."""
+        if on_branch is None or (held / copies.TREE).exists():
             return
         # (Deleted only at the commit its card shows - "shown", in one step: a commit made since
         # keeps it. A card with none on record - written before it was kept - never deletes it,

@@ -1,0 +1,87 @@
+"""A branch taken in (`TakeInMixin._branch_in`) brings in what its agents' commands made too: a
+file the merge holds that no change record of its line names gets one, as a plain copy's Take in
+wrote one for it (B-324). The chat's Changes, `run_checks`' "what changed this turn" and a
+command's check of what an agent planted go by these records."""
+
+import asyncio
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
+
+from app import git
+from app.agent.merge import _line_on_record
+from app.db.models import Agent, FileChange
+from app.workspace import MAX_WRITE_BYTES, sha256_text
+from app.workspace.changes import DELETED_SHA
+
+if TYPE_CHECKING:
+    from app.agent import AgentRunner
+    from app.agent.ctx import Ctx
+
+
+def _text(data: bytes | None) -> tuple[bool, str | None]:
+    """A side of the file as a record holds it: (whether it can, its text - None for none)."""
+    if data is None:
+        return True, None
+    try:
+        return True, data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False, None
+
+
+def _sides(project: Path, sha: str, path: str, letter: str) -> tuple[str | None, str | None] | None:
+    """What the file held before the merge commit `sha` and in it; None where a record cannot hold
+    a side (not text, over `MAX_WRITE_BYTES`, or git did not say). For a thread."""
+    try:
+        before = None if letter == "A" else git.blob_at(project, f"{sha}^", path, MAX_WRITE_BYTES)
+        after = None if letter == "D" else git.blob_at(project, sha, path, MAX_WRITE_BYTES)
+    except git.Refused:
+        return None
+    if (before is None) != (letter == "A") or (after is None) != (letter == "D"):
+        return None  # (there, but not read: too big, or git did not say)
+    (fits, was), (fits_too, now) = _text(before), _text(after)
+    return (was, now) if fits and fits_too else None
+
+
+async def written(
+    runner: "AgentRunner", ctx: "Ctx", project: Path, sha: str, letters: dict[str, str]
+) -> None:
+    """A record, as its line's own are before they are closed ("in_copy"), of each file the merge
+    commit `sha` changed (`letters`: path -> git's letter) that none of the line's open records
+    names. shortcut: one a record cannot hold (not text, too big) stays on none, as at Take in."""
+    with runner._factory() as session:
+        line = _line_on_record(session, ctx.agent_id)
+        named = set(
+            session.scalars(
+                select(FileChange.path).where(
+                    FileChange.agent_id.in_(line), FileChange.status == "in_copy"
+                )
+            )
+        )
+    missing = {path: letter for path, letter in letters.items() if path not in named}
+    found = {
+        path: await asyncio.to_thread(_sides, project, sha, path, letter)
+        for path, letter in missing.items()
+    }
+    with runner._factory() as session:
+        call = session.get_one(Agent, ctx.agent_id).tool_call_id
+        for path, sides in found.items():
+            if sides is None:
+                continue
+            was, now = sides
+            session.add(
+                FileChange(
+                    run_id=ctx.run_id,
+                    agent_id=ctx.agent_id,
+                    tool_call_id=call,
+                    path=path,
+                    kind="delete" if now is None else "create" if was is None else "modify",
+                    before_content=was,
+                    after_content=now or "",
+                    before_sha=sha256_text(was),
+                    after_sha=sha256_text(now) or DELETED_SHA,
+                    status="in_copy",
+                )
+            )
+        session.commit()
