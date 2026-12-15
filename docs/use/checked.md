@@ -12,7 +12,7 @@ way a session in Claude Code checks it:
   a test for it, or say why none fits." An agent's finished work waits on its card, and the tests it
   wrote run there before the card asks ([New and removed tests](#new-and-removed-tests)).
 - **The Orchestrator runs the project's main check with `run_checks`** once the work is together -
-  taken in, nothing at work. `run_checks` only measures: it runs your tests and the checks below on
+  taken in, nothing at work - where it judges the change's tests worth running. `run_checks` only measures: it runs your tests and the checks below on
   the work as it is then, and answers green, red or not complete. It holds nothing back, sends
   nothing back and takes nothing in. A red answer says what failed, as data, and the Orchestrator
   judges: it fixes the work, sends it back to its agent, or tells you.
@@ -60,11 +60,12 @@ tests run. What KOLONİ's own git tool did is on record in git and not said.
 ### What run_checks runs
 
 In every project, `run_checks` runs the project's tests and the checks by kind of work below that
-Settings › How agents work › More › **Check by kind of work** leaves on; and in every answer in a
-project the Orchestrator is told to run its main check this way and to have a big or
-security-touching change read by a Reviewer of its own. Whether to call `run_checks`, and whether a
-change is worth a review, is the Orchestrator's judgement, as it is a session's in Claude Code. To
-skip the tests, or to have them run, say so in your message.
+Settings › How agents work › More › **Check by kind of work** leaves on. Whether to call it, and
+whether a change is worth a review, is the Orchestrator's judgement, as it is a session's in Claude
+Code. In every answer in a project it is told how: once the work is together and the change is one
+whose tests are worth running, call `run_checks` once on the whole project before saying it is done
+- but not where you said not to run tests; and have a big or security-touching change read by a
+Reviewer of its own. To skip the tests, or to have them run, say so in your message.
 
 <a id="for-one-chat"></a>
 Until 0.2.0 this was a setting: Settings' **After a change** (Test and review, Tests only or

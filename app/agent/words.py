@@ -254,10 +254,11 @@ RUN_TO_PASS = (
 # test runs last, as we do here; the model has to know that").
 CHECKS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. When the work is together - taken in, nothing at work - call run_checks once on the "
-    "whole project before you say it is done. Say plainly what ran, what failed and what was not "
-    "run; a test that fails is yours to judge: fix it, send it back, or tell the user. KOLONİ runs "
-    "nothing at your answer's end."
+    "counts. When the work is together - taken in, nothing at work - and the change is one whose "
+    "tests are worth running, call run_checks once on the whole project before you say it is "
+    "done; where the user said not to run tests, do not. Say plainly what ran, what failed and "
+    "what was not run; a test that fails is yours to judge: fix it, send it back, or tell the "
+    "user. KOLONİ runs nothing at your answer's end."
 )
 # ...where it has no run_checks (no run_command): the same, without it.
 CHECKS_NO_TOOL = (
