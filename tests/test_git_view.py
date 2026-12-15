@@ -476,6 +476,7 @@ def test_a_working_copy_says_what_it_changed_so_far_once_per_file(
     ]
     assert "+TWO again" in copy["files"][0]["diff"]
     assert copy["agent_id"] == coder["id"] and os.path.isdir(copy["folder"])
+    assert coder["copy"]["state"] == "own"  # (its branch's worktree)
     board = client.get(f"/api/projects/{pid}/board").json()
     row = next(a for c in board["conversations"] for a in c["agents"] if a["name"] == "Coder")
     assert row["changed"] == {"files": 1, "additions": 1, "deletions": 1}
