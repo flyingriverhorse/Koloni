@@ -16,7 +16,7 @@ CUT = " [the rest was cut]"
 # Who brings teams together.
 NOT_BETWEEN = (
     "its members come from different teams ({teams}): a discussion between teams is opened "
-    "by the Orchestrator or a team's coordinator. Ask your team's coordinator, or talk within "
+    "by the Orchestrator or a team's lead. Ask your team's lead, or talk within "
     "your team"
 )
 

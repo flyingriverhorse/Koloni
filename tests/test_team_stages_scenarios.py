@@ -302,8 +302,8 @@ def test_an_agent_is_told_a_name_is_a_teams_lead_and_gives_it_no_skill(
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     said = {t["name"]: t["result"] for t in snap["tool_calls"]}
-    assert "team's coordinator" in said["create_role"] and "spawn_agent" not in said["create_role"]
-    assert "team's coordinator" in said["add_skill"]
+    assert "team's lead" in said["create_role"] and "spawn_agent" not in said["create_role"]
+    assert "team's lead" in said["add_skill"]
 
 
 def test_a_no_recipe_teams_lead_is_told_its_stages_in_order_and_opens_them_so(

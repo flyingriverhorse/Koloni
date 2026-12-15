@@ -157,9 +157,7 @@ def test_a_request_reaches_the_other_teams_lead_which_hands_it_on_and_the_asker_
     assert [t["status"] for t in calls_of(snap, "write_shared", "Coder 2")] == ["succeeded"]
     # The asker waited and was given the report and the files.
     assert request["status"] == "succeeded"
-    assert request["result"].startswith(
-        "Backend / API (Backend / API coordinator) answered your request"
-    )
+    assert request["result"].startswith("Backend / API (Backend / API lead) answered your request")
     assert "GET /api/items is in app/items.py" in request["result"]
     assert "Files changed in Backend / API's work: items.py." in request["result"]
     # The contract is KOLONİ's file in contracts/, the answer the member's in its team's folder.
@@ -408,9 +406,7 @@ def test_a_lead_that_declines_says_why_and_opens_no_one(make_client, wait_run, p
     snap = wait_run(client, cid, run_id, timeout=20)
     (request,) = calls_of(snap, "request_work", "Coder")
     assert request["status"] == "succeeded"
-    assert request["result"].startswith(
-        "Backend / API (Backend / API coordinator) declined your request"
-    )
+    assert request["result"].startswith("Backend / API (Backend / API lead) declined your request")
     assert "no API is needed" in request["result"]
     asked = agent(snap, "Backend / API lead 2")
     assert not [a for a in snap["agents"] if a["parent_agent_id"] == asked["id"]]
@@ -469,7 +465,7 @@ def test_an_asker_that_does_not_wait_goes_on_and_reads_the_answer_at_its_end(
     snap = wait_run(client, cid, run_id, timeout=20)
     (request,) = calls_of(snap, "request_work", "Coder")
     assert request["status"] == "succeeded" and request["result"].startswith(
-        "requested: Backend / API coordinator"
+        "requested: Backend / API lead"
     )
     # Its work done, it waited for the answer and took a step more to read it.
     coder = agent(snap, "Coder")
@@ -578,10 +574,7 @@ def test_the_shared_folder_s_write_rules(make_client, wait_run, project_dir):
         for t in snap["tool_calls"]
         if t["name"] in ("write_shared", "read_shared")
     }
-    assert (
-        said["w1"][0] == "failed"
-        and "contracts/ is written by a team's coordinator" in said["w1"][1]
-    )
+    assert said["w1"][0] == "failed" and "contracts/ is written by a team's lead" in said["w1"][1]
     assert said["w2"][0] == "failed" and "your team writes in web-app/" in said["w2"][1]
     assert said["w3"][0] == "failed" and "decisions/ is KOLONİ's own" in said["w3"][1]
     assert said["w4"][0] == "failed" and "not a file of the shared folder" in said["w4"][1]
@@ -1005,9 +998,7 @@ def test_a_team_lead_asked_for_before_its_team_starts_says_the_way(
             "Lead": [
                 step(
                     call("discuss", {"topic": "the API", "with": ["Web app lead"]}, "d1"),
-                    call(
-                        "message_agent", {"to": "Backend / API coordinator", "message": "hi"}, "m1"
-                    ),
+                    call("message_agent", {"to": "Backend / API lead", "message": "hi"}, "m1"),
                     call("create_role", {"name": "Web app lead", "tools": ["read_file"]}, "r1"),
                 ),
                 text("done"),
@@ -1017,8 +1008,8 @@ def test_a_team_lead_asked_for_before_its_team_starts_says_the_way(
     cid, run_id = two_teams(client, project_dir)
     said = {t["provider_call_id"]: t["result"] for t in wait_run(client, cid, run_id)["tool_calls"]}
     assert said["d1"] == f"error: Web app lead is not at work yet: {LEADS_LATER}"
-    assert said["m1"] == f"error: Backend / API coordinator is not at work yet: {LEADS_LATER}"
-    assert LEADS_LATER in said["r1"] and "a team's coordinator" in said["r1"]
+    assert said["m1"] == f"error: Backend / API lead is not at work yet: {LEADS_LATER}"
+    assert LEADS_LATER in said["r1"] and "a team's lead" in said["r1"]
 
 
 def test_a_contracts_header_names_the_team_it_is_for_whole_and_on_its_own_line(tmp_path):

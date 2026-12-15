@@ -601,7 +601,7 @@ def spawn_schema(roles, team=()) -> dict:
             "enum": list(TIERS),
             "description": "Pick the tier for the job, within the role's range (fast to "
             "strongest unless its line says otherwise), and say why. Left out: balanced. "
-            "Never for a team's coordinator, which runs on the conversation's model, nor a role "
+            "Never for a team's lead, which runs on the conversation's model, nor a role "
             "whose line says no tier: leave it out.",
         }
     else:
@@ -798,7 +798,7 @@ POST_NOTE_SCHEMA = _fn(
         "text": {"type": "string", "description": "The note, at most 1500 characters."},
         "everyone": {
             "type": "boolean",
-            "description": "Optional, a team's coordinator only: the "
+            "description": "Optional, a team's lead only: the "
             "note is for every team's agents, not only yours.",
         },
     },
