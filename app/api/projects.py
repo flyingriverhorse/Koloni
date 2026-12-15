@@ -37,7 +37,6 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.db.settings_models import app_settings
 from app.memory import knowledge, knows, one_line
 from app.shapes.schemas import (
     AllowedWebOut,
@@ -486,7 +485,6 @@ def _git_out(session: Session, project: Project, seen: dict | None, unsaved: str
     return {
         **seen,
         "reports": _reports(session, project, seen),
-        "commit": app_settings(session).git_commit,
         "switch_blocked": held[1] if held else unsaved,
     }
 

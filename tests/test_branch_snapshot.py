@@ -568,9 +568,8 @@ def test_a_branch_whose_agent_changed_nothing_goes_with_its_snapshot(make_client
 
 
 @needs_merge_base
-@pytest.mark.parametrize("offered", [True, False])
 def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after_its_commit(
-    make_client, wait_run, repo, offered
+    make_client, wait_run, repo
 ):
     (repo / "lines.txt").write_bytes(LINES.encode())
     (repo / "check.py").write_bytes(CHECK.encode())
@@ -591,8 +590,7 @@ def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
-    # (Where the project offers a commit of what was taken in, the card says to make it there.)
-    assert client.patch(f"/api/projects/{pid}", json={"git_commit": offered}).status_code == 200
+    # (0.2.0: no commit of what was taken in is offered on its card - the card says to make one.)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
         client.patch(
@@ -616,7 +614,7 @@ def test_a_branch_in_the_way_of_an_uncommitted_take_in_names_it_and_merges_after
     assert merge["branch"]["dirty"] == ["lines.txt"]
     assert merge["branch"]["note"] == BRANCH_OVER_YOURS.format(files="lines.txt")
     assert merge["branch"]["taken_in"] == TAKEN_IN_FIRST.format(
-        files="lines.txt", name=name, how="commit it on its card" if offered else "commit it"
+        files="lines.txt", name=name, how="commit it"
     )
     run(repo, "commit", "-qam", "the Take in")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200

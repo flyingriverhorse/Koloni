@@ -170,7 +170,7 @@ def test_old_settings_with_stronger_model_load(was, client):
         session.commit()
     shown = client.get("/api/settings")
     assert shown.status_code == 200 and "stronger_model" not in shown.json(), shown.text
-    done = client.patch("/api/settings", json={"git_commit": True}, headers=OWN)
+    done = client.patch("/api/settings", json={"canary": False}, headers=OWN)
     assert done.status_code == 200, done.text
 
 
@@ -189,7 +189,7 @@ def test_old_settings_of_the_words_check_load(check, words, judge, client):
     assert shown.status_code == 200, shown.text
     assert not {"full_auto_check", "judge_words"} & set(shown.json()), shown.text
     assert shown.json()["full_auto_judge"] is judge
-    done = client.patch("/api/settings", json={"git_commit": True}, headers=OWN)
+    done = client.patch("/api/settings", json={"canary": False}, headers=OWN)
     assert done.status_code == 200, done.text
 
 

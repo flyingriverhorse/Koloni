@@ -2721,8 +2721,8 @@ class AgentRunner(
                 project = session.get_one(
                     Project, session.get_one(Conversation, run.conversation_id).project_id
                 )
-                if not app_settings(session).git_commit:
-                    raise git.Refused("committing what is taken is switched off in Settings")
+                if not _git_commit_on(session, run.conversation_id):
+                    raise git.Refused("committing what is taken is gone: commit it with git")
                 paths = sorted(one["path"] for one in merge.files if one["state"] == "applied")
                 root, cid = project.root_path, run.conversation_id
                 was, asked = (merge.commit or {}).get("git"), (merge.commit or {}).get("asked")
@@ -4355,7 +4355,7 @@ class AgentRunner(
         copy: copies.Copy | None = None,
     ) -> None:
         """What was taken from an agent is in the project: its commit is offered to the user -
-        never made here - where the app's Settings say so (`git_commit`) and the project folder
+        never made here - never since 0.2.0 (`merge._git_commit_on`), once where the project folder
         is the top folder of a git repository (in a subfolder of one the card says it is not
         offered). The message proposed - the one every commit card shows, the Take in's, a kept
         copy's and a file's in the inspector: the agent's role and the first line of the user's

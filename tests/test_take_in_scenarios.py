@@ -16,6 +16,7 @@ import sys
 
 import pytest
 
+from app.db.settings_models import app_settings
 from app.shell.commands import BASETEMP
 from tests.conftest import (
     Gate,  # noqa: E402
@@ -536,92 +537,12 @@ def test_at_full_auto_a_check_declined_on_its_card_sends_no_work_back(
 
 
 @needs_git
-def test_what_was_taken_is_committed_by_the_users_click_and_nothing_else_with_it(
-    make_client, wait_run, project_dir
-):
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    (project_dir / "check.py").write_bytes(CHECK.encode())
-    repository(project_dir)
-    (project_dir / "other.txt").write_text("the user's own", encoding="utf-8")
-    git(project_dir, "add", "other.txt")  # staged by the user, for a commit of theirs
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), step(edit("two", "TWO-agent")), text("A done")],
-        project={"git_commit": True},
-        permission_mode="auto_edit",
-    )
-    merge = card(client, cid)
-    assert merge["commit"] is None  # not before it is in the project
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)  # the turn does not wait for a commit
-    offer = snap["merges"][0]["commit"]
-    assert offer["state"] == "offered" and "Coder" in offer["message"] and offer["sha"] is None
-    assert git(project_dir, "log", "--format=%s") == "as it was"  # nothing by itself
-    said = "Take the Coder's work"
-    del client.headers["Origin"]
-    assert (
-        client.post(f"/api/merges/{merge['id']}/commit", json={"message": said}).status_code == 403
-    )
-    client.headers["Origin"] = ORIGIN
-    done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": said})
-    assert done.status_code == 200, done.text
-    assert done.json()["commit"]["state"] == "committed"
-    assert done.json()["commit"]["sha"] == git(project_dir, "rev-parse", "HEAD")
-    assert git(project_dir, "log", "-1", "--format=%s|%an") == f"{said}|The User"
-    assert sorted(git(project_dir, "show", "--name-only", "--format=", "HEAD").split()) == [
-        "AGENTS.md",
-        "lines.txt",
-    ]
-    assert git(project_dir, "diff", "--cached", "--name-only") == "other.txt"  # still theirs
-    assert (
-        client.post(f"/api/merges/{merge['id']}/commit", json={"message": "again"}).status_code
-        == 409
-    )  # once
-
-
-@needs_git
-@pytest.mark.parametrize("stands_in_the_way", ["no branch", "a hook says no"])
-def test_a_commit_that_cannot_be_made_says_why_and_leaves_the_work_in_the_project(
-    make_client, wait_run, project_dir, stands_in_the_way
-):
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    (project_dir / "check.py").write_bytes(CHECK.encode())
-    repository(project_dir)
-    if stands_in_the_way == "no branch":
-        git(project_dir, "checkout", "-q", "--detach")
-    else:
-        hook = project_dir / ".git" / "hooks" / "pre-commit"
-        hook.write_bytes(b"#!/bin/sh\necho THE-HOOK-SAYS-NO >&2\nexit 1\n")
-        hook.chmod(0o755)
-    before = git(project_dir, "rev-parse", "HEAD")
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],
-        project={"git_commit": True},
-        permission_mode="auto_edit",
-    )
-    merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    wait_run(client, cid, run_id, timeout=LONG)
-    refused = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert refused.status_code == 409
-    if stands_in_the_way == "a hook says no":
-        assert "THE-HOOK-SAYS-NO" in refused.text
-    assert git(project_dir, "rev-parse", "HEAD") == before
-    assert (project_dir / "AGENTS.md").read_text(
-        encoding="utf-8"
-    ) == "A"  # taken, and not committed
-
-
-@needs_git
-@pytest.mark.parametrize("case", ["setting off", "not the top of the repository"])
-def test_a_commit_is_offered_only_where_the_user_said_so_and_the_project_is_the_repository(
-    make_client, wait_run, tmp_path, case
-):
+@pytest.mark.parametrize("case", ["the top of the repository", "not the top of the repository"])
+def test_old_settings_with_git_commit_load(make_client, wait_run, tmp_path, case):
+    """0.2.0: Save each sub-agent's work as a git commit is gone. An old row with it on: the app
+    reads it, GET says nothing of it, and no commit is offered after a take-in - nor one made."""
     top = tmp_path / "repo"
-    project_dir = top if case == "setting off" else top / "part"
+    project_dir = top if case == "the top of the repository" else top / "part"
     project_dir.mkdir(parents=True)
     (project_dir / "hello.py").write_bytes(b"print('hi')\n")
     (project_dir / "lines.txt").write_bytes(LINES.encode())
@@ -631,18 +552,17 @@ def test_a_commit_is_offered_only_where_the_user_said_so_and_the_project_is_the_
         make_client,
         project_dir,
         [step(write("AGENTS.md", "A")), text("A done")],
-        project={"git_commit": case != "setting off"},
         permission_mode="auto_edit",
     )
+    with client.app.state.session_factory() as session:
+        app_settings(session).git_commit = True  # (as an old database keeps it: read by nothing)
+        session.commit()
+    got = client.get("/api/settings")
+    assert got.status_code == 200 and "git_commit" not in got.json(), got.text
     merge = card(client, cid)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    commit = snap["merges"][0]["commit"]
-    if case == "setting off":
-        assert commit is None
-    else:  # where the commit would be, why there is none (K-alt-klasor-git)
-        assert commit["state"] == "not_offered" and commit["sha"] is None
-        assert "a subfolder of a git repository" in commit["message"]
+    assert snap["merges"][0]["commit"] is None, snap["merges"][0]["commit"]
     assert (
         client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"}).status_code
         == 409
@@ -650,10 +570,10 @@ def test_a_commit_is_offered_only_where_the_user_said_so_and_the_project_is_the_
     assert git(top, "log", "--format=%s") == "as it was"
 
 
-# --- only the app's own page sets what runs and what is committed ----------------------------
+# --- only the app's own page sets what runs ---------------------------------------------------
 
 
-def test_the_check_command_and_the_commit_setting_are_the_users_alone(make_client, project_dir):
+def test_the_check_command_and_the_measure_command_are_the_users_alone(make_client, project_dir):
     client, _model = make_client({"Lead": [text("x")]})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     # (0.1.7, Test before adding gone: what the check narrows is the root part's test command, set
@@ -664,9 +584,8 @@ def test_the_check_command_and_the_commit_setting_are_the_users_alone(make_clien
         root = {"path": "./", "command": "python -m pytest -q"}
         assert client.put(test, json=root, headers=headers).status_code == status
     for url, change in (
-        ("/api/settings", {"git_commit": True}),
         (f"/api/projects/{pid}", {"measure_command": " python measure.py "}),
-    ):  # (K-evrim: it is run, too)
+    ):  # (K-evrim: it is run, too; the commit setting is gone since 0.2.0)
         assert client.patch(url, json=change, headers=NO_ORIGIN).status_code == 403
         evil = {"Origin": "http://evil.example"}
         assert client.patch(url, json=change, headers=evil).status_code == 403
@@ -674,7 +593,7 @@ def test_the_check_command_and_the_commit_setting_are_the_users_alone(make_clien
     kept = {**client.get("/api/projects").json()[0], **client.get("/api/settings").json()}
     parts = client.get(f"/api/projects/{pid}/map").json()["parts"]
     assert next(part["test"] for part in parts if part["path"] == "./") == "python -m pytest -q"
-    assert kept["git_commit"] is True and kept["measure_command"] == "python measure.py"
+    assert kept["measure_command"] == "python measure.py" and "git_commit" not in kept
     too_long = {"path": "./", "command": "x" * 501}
     assert client.put(test, json=too_long, headers={"Origin": ORIGIN}).status_code == 422
     assert (

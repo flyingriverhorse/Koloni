@@ -55,7 +55,6 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.db.settings_models import app_settings
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run
@@ -193,10 +192,12 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
         return digest, False, None
 
 
-def _git_commit_on(session, cid: str) -> bool:
-    """Whether what is taken from an agent is offered for a commit (the app's; merges are a
-    project's chats' only)."""
-    return app_settings(session).git_commit
+def _git_commit_on(_session, _cid: str) -> bool:
+    """Whether what is taken from an agent is offered for a commit: never since 0.2.0 - an agent
+    works on a branch, and taking its work in is a commit. Settings' "Save each sub-agent's work
+    as a git commit" (`git_commit`) is gone; its column stays, read by nothing.
+    shortcut: kept for the plain-copy take-in's callers; it goes with that path."""
+    return False
 
 
 def _held(place: Path | None) -> bytes | None | Literal[False]:

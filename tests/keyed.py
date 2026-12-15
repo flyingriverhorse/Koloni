@@ -32,7 +32,6 @@ APP_SETTINGS = {
 # Slice 3's, which the tests of before set through a project's PATCH: sent where Settings sends them.
 FROM_PROJECT = {
     "fix_rounds",
-    "git_commit",
     "check_kinds",
     "monthly_budget",
     "turn_token_limit",

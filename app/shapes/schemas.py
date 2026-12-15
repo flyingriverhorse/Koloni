@@ -1220,8 +1220,9 @@ class GitReportOut(BaseModel):
 
 class GitOut(BaseModel):
     """The project's git, read only: its branch ("" where HEAD is on none), how many files are
-    changed and not committed, its worktrees and other branches, what agents said with report_git,
-    and whether what is taken from a copy is offered for a commit (`commit`: an app setting)."""
+    changed and not committed, its worktrees and other branches, and what agents said with
+    report_git. (`commit`, whether what is taken from a copy was offered for a commit, went in
+    0.2.0 with its setting.)"""
 
     branch: str
     changed: int
@@ -1230,7 +1231,6 @@ class GitOut(BaseModel):
     # The project's own branch, with its last commit; None on no branch, or with no commit.
     current: GitBranchOut | None
     reports: list[GitReportOut]
-    commit: bool
     # Why the git map cannot switch the branch now, in words; None: it can.
     switch_blocked: str | None
 
