@@ -1,8 +1,10 @@
 """Cards that wait at Auto-edit on a file that steers agents (0.2.0: Ask before changes, where
 every write waited, is gone - AGENTS.md, CLAUDE.md, `.github/` still ask): claims while a holder's
-work waits, a copy's card and the bytes it was made from, a command-made file's card, Copilot's
-PowerShell patch, a change approved while its agent's turn is held, and a check's result of an
-earlier state. Kept here from their first files, past those files' size."""
+work waits, Copilot's PowerShell patch, a change approved while its agent's turn is held, a steering
+write beside a command's card. Kept here from their first files, past those files' size. (K3a: no
+git in `project_dir` - each agent works in the project itself; a copy's card, the bytes it was
+made from and a check's result of an earlier state: `test_steering_cards_old_order`,
+`test_old_kept_cards`.)"""
 
 import asyncio
 
@@ -33,7 +35,6 @@ from tests.test_copilot_headless_scenarios import (  # noqa: F401  (a fixture)
     here_string,
     p3_below_full_auto,
 )
-from tests.test_copy_scenarios import one
 from tests.test_parallel import until
 from tests.test_places import _at_once
 from tests.test_spawn import step
@@ -177,33 +178,6 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     ((status, said),) = calls(snap, "Lead", "edit_file")
     assert status == "failed" and "read it again" in said
     assert (project_dir / AGENTS).read_text(encoding="utf-8") == "print('hello')\n"
-
-
-def test_apply_goes_by_the_bytes_the_diff_was_made_from(make_client, wait_run, project_dir):
-    """The project's file changes after its diff was read: the yes was not to that. (AGENTS.md
-    steers agents: a copy's change of it waits on its card at Auto-edit. Before 0.2.0 the change
-    came inside the read, `_merge_file`; at Auto-edit one made there already showed on the card as
-    a conflict (seen, not traced) - so it comes between the card and the click.)"""
-    # (0.1.14: no git here - the Coder works in the project itself and its write of AGENTS.md
-    # is asked on the change's own card: the yes is to the bytes that card's diff was made from)
-    client, model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
-    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"} and snap["merges"] == []
-    (shown,) = snap["file_changes"]
-    (project_dir / "AGENTS.md").write_text("THE USER'S OWN", encoding="utf-8")
-    assert "THE USER'S OWN" not in shown["diff"]
-    said = client.post(f"/api/file-changes/{shown['id']}/approve")
-    # (the change is not made over the user's file: its card ends a conflict)
-    assert said.status_code == 200 and said.json()["status"] == "conflict", said.text
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
-    snap = wait_run(client, cid, run_id)
-    assert [c["status"] for c in snap["file_changes"]] == ["conflict"]
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "THE USER'S OWN"
 
 
 @pytest.mark.usefixtures("p3_below_full_auto")
