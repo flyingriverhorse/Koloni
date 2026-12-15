@@ -1120,7 +1120,10 @@ class AtWorkMixin:
                 select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
             ).one()
         if unless and not self._outlives(ctx, self._ctxs.get(child_id)):
-            return await work  # (waited for, as a plain spawn ever was)
+            # Waited for, as a plain spawn ever was - its place free meanwhile, for its card and
+            # its work (`_see_through` took the way of one that goes on: it steps aside nowhere).
+            async with self._handing_over(ctx):
+                return await work
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
 
         def settled(done: asyncio.Future) -> None:
