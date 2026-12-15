@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import git
+from app.agent import take_in_gates
 from app.workspace import copies
 from tests.test_branch_snapshot import needs_merge_base
 from tests.test_chat_flow import text
@@ -21,6 +22,13 @@ from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, card, edit, needs_git, start
 
 pytestmark = needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
 LF = LINES.encode()
 CRLF = LINES.replace("\n", "\r\n").encode()
 
@@ -28,8 +36,8 @@ CRLF = LINES.replace("\n", "\r\n").encode()
 def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
     """notes.txt committed as `held`, git's `core.autocrlf` as given; a chat's Coder on its branch
     `koloni/fix` changes its line two, and the user presses the card's Merge - after `meanwhile`
-    (what they do before it; then Discard, as the card still waits): (the card after its Merge,
-    what notes.txt holds as the turn is over)."""
+    (what they do before it; then Discard, as the card still waits): (the Merge's answer, what
+    notes.txt holds as the turn is over). Its branch waits on its card: no take_in here."""
     (repo / "notes.txt").write_bytes(held)
     (repo / "lines.txt").write_bytes(LF)  # (as `start` writes them: nothing of yours uncommitted)
     (repo / "check.py").write_bytes(CHECK.encode())
@@ -45,15 +53,16 @@ def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
     client, _pid, cid, run_id = start(
         make_client, repo, coder, lead=lead, permission_mode="auto_edit"
     )
-    merge = card(client, cid)
+    merge = card(client, cid, "kept")  # (its branch waits for a take_in, or the user's Merge)
     if meanwhile is not None:
         meanwhile(repo)
     went = client.post(f"/api/merges/{merge['id']}/approve")
-    assert went.status_code == 200, went.text
     if meanwhile is not None:
         assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    else:
+        assert went.status_code == 200, went.text
     wait_run(client, cid, run_id)
-    return went.json(), (repo / "notes.txt").read_bytes()
+    return went, (repo / "notes.txt").read_bytes()
 
 
 @pytest.mark.parametrize(
@@ -64,7 +73,8 @@ def merged(make_client, wait_run, repo, autocrlf, held, meanwhile=None):
 def test_line_ends_alone_are_no_change_of_the_projects_and_merge_keeps_them(
     make_client, wait_run, repo, autocrlf, held
 ):
-    merge, after = merged(make_client, wait_run, repo, autocrlf, held)
+    went, after = merged(make_client, wait_run, repo, autocrlf, held)
+    merge = went.json()
     assert merge["status"] == "applied" and merge["branch"]["dirty"] == [], merge
     # (one line changed: never the whole file's line ends, in the card or in git's commit)
     assert (merge["files"][0]["additions"], merge["files"][0]["deletions"]) == (1, 1), merge
@@ -79,10 +89,11 @@ def test_line_ends_alone_are_no_change_of_the_projects_and_merge_keeps_them(
 
 def test_a_real_change_of_the_projects_is_still_in_the_way(make_client, wait_run, repo):
     mine = LF.replace(b"five", b"five-mine")
-    merge, after = merged(
+    went, after = merged(
         make_client, wait_run, repo, "true", LF, lambda repo: (repo / "notes.txt").write_bytes(mine)
     )
-    assert merge["status"] == "pending" and merge["branch"]["dirty"] == ["notes.txt"], merge
+    # (its Merge is refused while yours is in the way, and says so)
+    assert went.status_code == 409 and "(notes.txt)" in went.json()["detail"], went.text
     assert after == mine  # (nothing merged over yours)
 
 

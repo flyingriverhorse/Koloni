@@ -13,16 +13,22 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.executors.host import HostExecutor
 from app.workspace import copies
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
-from tests.test_copy_later_scenarios import again, interrupted
-from tests.test_copy_runner import card_of
 from tests.test_copy_scenarios import files, one
+from tests.test_old_kept_cards import card_of as old_card_of
+from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_spawn import step
 
 MARKS = [".git", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude"]
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture
@@ -102,13 +108,15 @@ def test_where_no_place_is_outside_every_repository_no_copy_is_made(tmp_path, pr
 def test_an_agent_works_in_the_project_where_no_copy_can_be_made_outside_a_repository(
     make_client, wait_run, project_dir, tmp_path
 ):
+    # (K3a: an agent the Orchestrator opens gets a branch or nothing; this `.git` holds no branch,
+    # so it works in the project itself - and no place is made for it anywhere.)
     mark(tmp_path, "AGENTS.md")
     client, model, cid, run_id = one(
         make_client, project_dir, [step(write("a.txt", "A")), text("A done")]
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert agent(snap, "Coder")["copy"] == {"state": "failed"} and snap["merges"] == []
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"} and snap["merges"] == []
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
     assert not (tmp_path / "runtime" / "copies").exists()
     assert not (tmp_path / "user-data").exists()
@@ -140,17 +148,18 @@ def test_nothing_is_deleted_outside_the_two_copies_folders(tmp_path, project_dir
 
 @pytest.mark.parametrize("decision", ["approve", "reject"])
 def test_a_copy_kept_in_the_runtime_root_is_still_found_and_decided_once_copies_live_elsewhere(
-    settings_env, project_dir, tmp_path, decision
+    settings, project_dir, tmp_path, monkeypatch, decision
 ):
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = (tmp_path / "runtime" / "copies").iterdir()
+    # (K3a: a plain copy kept in the runtime root is an older KOLONİ's card, written as it left it)
+    folder = old_card(settings, project_dir, "runtime")
+    assert folder.parent == tmp_path / "runtime" / "copies"
     mark(tmp_path / "runtime", "AGENTS.md")  # from here on copies are made elsewhere
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "ready"}
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
+        assert card["status"] == "kept" and files(card) == {"a.txt": "ready", "new.txt": "ready"}
         assert card["kept_in"] == str(folder / "tree") and folder.is_dir()
         assert client.post(f"/api/merges/{card['id']}/{decision}").status_code == 200
-        assert (project_dir / "AGENTS.md").exists() == (decision == "approve")
+        assert (project_dir / "new.txt").exists() == (decision == "approve")
         assert not folder.exists() and (tmp_path / "runtime" / "AGENTS.md").is_file()
 
 
