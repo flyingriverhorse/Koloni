@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from app.agent import AgentRunner, recover_interrupted
+from app.agent import AgentRunner, recover_interrupted, take_in_gates
 from app.db.models import Agent, Conversation, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
@@ -33,6 +33,13 @@ from tests.test_spawn import call, step
 
 ORIGIN = "http://127.0.0.1:8790"
 ROOT = "proj"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    """K3a: as the app runs. Claims hold between agents in the project itself - a folder with no
+    git, as each turn here has: an agent on a branch holds its files apart."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 # --- the table by itself ------------------------------------------------------------------
@@ -487,25 +494,17 @@ def test_however_an_agent_ends_its_files_are_free_and_the_waiter_goes_on(
     snap = wait_run(client, first, one, timeout=15)
     gate.release()
     assert agent(snap, "Coder")["status"] == ended, agent(snap, "Coder")
-    if ended == "failed":
-        # B-322: what an agent that failed had changed is not taken unasked; it waits as a
-        # kept copy, which holds no file (tests/test_copy_scenarios.py).
-        assert [m["status"] for m in snap["merges"]] == ["kept"]
-    assert own_claims(snap) == []
+    # (K3a: it worked in the project itself - git holds no branch here: nothing is kept for it)
+    assert snap["merges"] == [] and own_claims(snap) == []
     snap = wait_run(client, second, other, timeout=15)
     assert snap["runs"][-1]["status"] == "completed"
     ((status, said),) = calls(snap, "Writer", "write_file")
-    if ended == "completed":
-        assert status == "failed" and "read it again" in said  # it went on, and looked first
-    else:
-        # Nothing of the Coder is in the project: there is no file to look at again, and
-        # the waiter's own is written.
-        assert status == "succeeded"
+    # However the Coder ended, what it wrote is in the project: the waiter went on, and looked
+    # first - it wrote nothing over it.
+    assert status == "failed" and "read it again" in said, said
     assert snap["claims"] == [] and waits(snap, "Writer") is None
     assert all(a["status"] != "blocked" for a in snap["agents"])
-    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == (
-        "one" if ended == "completed" else "two"
-    )
+    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
 
 
 def test_a_file_is_free_as_soon_as_the_sub_agent_that_held_it_is_done(
