@@ -399,6 +399,8 @@ def test_stop_while_a_stopped_agent_goes_on_keeps_its_work_for_the_user(
         ],
         lead=GO_ON,
     )
+    # (its card is withdrawn as it goes on in its worktree: git's own time, then its step)
+    until(client, cid, lambda s: "discarded" in statuses(s), timeout=LONG)
     gate.wait_partial()
     assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
     wait_run(client, cid, run_id)
