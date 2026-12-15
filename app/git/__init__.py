@@ -131,7 +131,9 @@ _CHAIN: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
     "_CHAIN", default=None
 )
 # The git folder a git in a worktree that does not verify is told: none - it does nothing there.
-NOWHERE = os.path.join(os.devnull, "koloni-not-its-git")
+# (Absolute, under a file of KOLONİ's own: no folder is ever there. Not `os.devnull`, which is
+# "nul" on Windows - a path from the folder git is started in, the agent's.)
+NOWHERE = os.path.join(os.path.abspath(__file__), "koloni-not-its-git")
 
 
 def _key(tree: Path) -> str:
@@ -161,21 +163,26 @@ def _pinned(cwd: Path) -> dict[str, str]:
     """For a git in a branch's worktree of KOLONİ's: its git folder and the worktree, set, so git
     never reads the worktree's `.git` - a file a command of its agent's may rewrite at any time,
     to a git folder whose settings name a program. Where it does not verify, a git folder that is
-    none: git does nothing there, a look of it says nothing. {} for any other folder."""
-    if _project_of(cwd) is None:
+    none: git does nothing there, a look of it says nothing. A folder in such a worktree is held
+    to it (the outermost: one an agent made in it to look like one is not). {} elsewhere."""
+    tree = next((one for one in reversed((cwd, *cwd.parents)) if _project_of(one)), None)
+    if tree is None:
         return {}
     try:
-        admin = _admin(cwd)
+        admin = _admin(tree)
     except Refused:
         admin = NOWHERE
-    return {"GIT_DIR": admin, "GIT_WORK_TREE": str(cwd)}
+    return {"GIT_DIR": admin, "GIT_WORK_TREE": str(tree)}
 
 
 def _chained[**P, R](function: Callable[P, R]) -> Callable[P, R]:
-    """`function`, its worktrees' git folders verified once for all of its git (`_admin`)."""
+    """`function`, its worktrees' git folders verified once for all of its git (`_admin`) - and
+    for all of a call it is made in (`merge_in`'s `undo_merge_in`)."""
 
     @functools.wraps(function)
     def chained(*args: P.args, **kwargs: P.kwargs) -> R:
+        if _CHAIN.get() is not None:
+            return function(*args, **kwargs)
         token = _CHAIN.set({})
         try:
             return function(*args, **kwargs)
