@@ -32,7 +32,7 @@ from tests.test_parallel import until
 from tests.test_questions import OWN
 from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
-from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
 from tests.turn_helpers import HeldClock
 
@@ -925,6 +925,7 @@ def test_a_siblings_write_is_not_put_down_to_the_native_agent(
     ]
 
 
+@needs_git
 def test_two_native_agents_each_in_a_copy_of_its_own_work_at_once(
     native_app, wait_run, repo, tmp_path
 ):
@@ -954,6 +955,7 @@ def test_two_native_agents_each_in_a_copy_of_its_own_work_at_once(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
+@needs_git
 def test_two_native_agents_whose_copies_cannot_be_made_take_turns(
     native_app, wait_run, repo, monkeypatch
 ):
@@ -1016,6 +1018,7 @@ def test_a_codex_lead_waits_for_a_codex_coder_whose_copy_cannot_be_made(
     assert _runs_of(runs).count("start") == 2  # no run more of the Lead's: it waited
 
 
+@needs_git
 def test_a_codex_leads_own_command_is_not_put_down_to_its_coder_at_work_beside_it(
     native_app, wait_run, repo, tmp_path
 ):
@@ -1086,6 +1089,7 @@ def test_a_native_agent_cannot_be_left_a_note(native_app, wait_run, project_dir,
     assert not [m for m in snap["messages"] if m["role"] == "agent"]
 
 
+@needs_git
 def test_a_native_agent_can_open_a_native_sub_agent(native_app, wait_run, repo, tmp_path):
     project_dir = repo  # (a git project: each agent works on a branch of its own, 0.1.14)
     # Every agent here is Codex with the same script: each opens a Coder until the depth

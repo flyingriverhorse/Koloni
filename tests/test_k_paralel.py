@@ -30,7 +30,7 @@ from tests.test_session_agent import (
     start,
 )
 from tests.test_spawn import begin, reported, role_id, spawn
-from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_scenarios import LONG, needs_git
 
 
 @pytest.fixture(autouse=True)
@@ -264,6 +264,7 @@ def test_a_report_that_comes_while_the_cli_works_rides_on_its_next_result(
     assert snap["messages"][-1]["content"] == "Read it."
 
 
+@needs_git
 def test_a_check_opened_while_a_helpers_work_waits_in_its_copy_is_told_where_work_is(
     session_app,
     wait_run,
