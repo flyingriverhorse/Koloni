@@ -7,15 +7,24 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agent import take_in_gates
 from app.agent.spawn_mixin import SPAWN_STARTED
+from app.toolbox.tools_at_work import SPAWN_WAIT_PROPERTY
 from tests.conftest import Gate
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
+from tests.test_agent_talk import in_project
 from tests.test_chat_flow import text
 from tests.test_judge_scenarios import begin as judged_begin
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_parallel import now_snap, statuses, until
 from tests.test_spawn import begin, call, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -36,6 +45,7 @@ def test_a_background_spawn_is_answered_started_and_its_report_comes_as_a_note(
     make_client, wait_run, project_dir
 ):
     a = Gate()
+    started = SPAWN_STARTED.format(name="Coder") + in_project(before=" ")
     client, model = make_client(
         {
             "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("read")],
@@ -46,7 +56,7 @@ def test_a_background_spawn_is_answered_started_and_its_report_comes_as_a_note(
     snap = until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert snap["runs"][0]["status"] == "running"
     # It went on at once: its next step read "started", while the Coder still worked.
-    assert tool_result(model.calls_of["Lead"][1], "s1") == SPAWN_STARTED.format(name="Coder")
+    assert tool_result(model.calls_of["Lead"][1], "s1") == started
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -54,7 +64,7 @@ def test_a_background_spawn_is_answered_started_and_its_report_comes_as_a_note(
     # Its report once - as the Coder's note, its words as data - and the call still says started.
     assert said_in(last, "A done") == 1
     assert any("Message from Coder (" in str(m["content"]) for m in last)
-    assert tool_result(last, "s1") == SPAWN_STARTED.format(name="Coder")
+    assert tool_result(last, "s1") == started
     assert len(model.calls_of["Lead"]) == 3
     assert [m["content"] for m in snap["messages"] if m["role"] == "assistant"][-1] == "read"
 
@@ -208,9 +218,8 @@ def test_background_is_offered_to_an_api_lead_only(make_client, wait_run, projec
 
     lead_tools = model.tool_args[0]
     assert "background" in spawn_props(lead_tools)
-    assert spawn_props(lead_tools)["background"]["description"].startswith(
-        "Optional, true: the agent starts and you go on at once;"
-    )
+    # (its spawns go on by default, 0.1.14: the input is to wait)
+    assert spawn_props(lead_tools)["background"] == SPAWN_WAIT_PROPERTY
     runner = client.app.state.runner
     lead = SimpleNamespace(
         depth=0, answering=False, discussion=False, model=SimpleNamespace(), run_id=run_id

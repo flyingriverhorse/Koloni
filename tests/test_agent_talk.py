@@ -26,9 +26,10 @@ def take_in_on(monkeypatch):
 NOT_GIT = "the project folder is not the top folder of a git repository"
 
 
-def in_project(name="Coder"):
-    """The line said after the report of `name`, opened by the Orchestrator in `project_dir`."""
-    return "\n\n" + NO_PLACE_TOLD.format(why=NOT_GIT, name=name)
+def in_project(name="Coder", before="\n\n"):
+    """The line said after the report of `name`, opened by the Orchestrator in `project_dir`
+    (after "started:" with a space: `before`)."""
+    return before + NO_PLACE_TOLD.format(why=NOT_GIT, name=name)
 
 
 READ = ["list_dir", "read_file", "search"]
