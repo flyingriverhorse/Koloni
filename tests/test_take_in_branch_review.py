@@ -255,6 +255,52 @@ def test_no_merge_driver_of_the_users_config_runs_in_a_look_or_a_merge(project_d
     assert not (project_dir / "PWNED").exists(), "the squash ran the driver"
 
 
+# Every hook a merge, its commit or its index could call (git's own list).
+HOOKS = (
+    "pre-commit",
+    "commit-msg",
+    "post-commit",
+    "post-merge",
+    "pre-merge-commit",
+    "reference-transaction",
+    "post-index-change",
+    "prepare-commit-msg",
+)
+
+
+@pytest.mark.parametrize("how", ["click", "take_in"])
+def test_no_hook_of_the_repository_runs_when_a_branch_is_taken_in(
+    how, make_client, wait_run, project_dir, tmp_path
+):
+    """A branch's take-in - the user's click and the Orchestrator's take_in - runs none of the
+    repository's hooks (`git.merge_branch` gives git an empty `core.hooksPath`): each would leave a
+    marker; none does, and the merge is in. The same hooks do run for a plain `git commit`, so the
+    test holds on every platform (git runs a hook through its own sh on Windows too)."""
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    hooks = project_dir / ".git" / "hooks"
+    hooks.mkdir(exist_ok=True)
+    for name in HOOKS:
+        hook = hooks / name
+        hook.write_bytes(f'#!/bin/sh\ntouch "{(marks / name).as_posix()}"\nexit 0\n'.encode())
+        hook.chmod(0o755)
+    if how == "click":
+        done = client.post(f"/api/merges/{merge['id']}/approve")
+        assert done.status_code == 200, done.text
+    else:
+        model = model_of(client)
+        model.by_agent["Lead"] += [take(said="merge it", id="th"), text("x")]
+        again(client, cid, "merge it", wait_run)
+        assert result_of(model, "th").startswith("MERGED "), result_of(model, "th")
+    assert line(project_dir) == "TWO-agent"
+    assert sorted(one.name for one in marks.iterdir()) == []
+    # (and they are live: a plain commit of the user's runs them)
+    git(project_dir, "commit", "-q", "--allow-empty", "-m", "the user's own")
+    assert (marks / "pre-commit").exists() and (marks / "post-commit").exists()
+
+
 def test_the_squash_commits_its_own_paths_and_never_what_the_user_staged_meanwhile(
     monkeypatch, project_dir
 ):

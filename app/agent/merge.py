@@ -55,7 +55,6 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.db.settings_models import app_settings
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run
@@ -193,10 +192,12 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
         return digest, False, None
 
 
-def _git_commit_on(session, cid: str) -> bool:
-    """Whether what is taken from an agent is offered for a commit (the app's; merges are a
-    project's chats' only)."""
-    return app_settings(session).git_commit
+def _git_commit_on(_session, _cid: str) -> bool:
+    """Whether what is taken from an agent is offered for a commit: never since 0.2.0 - an agent
+    works on a branch, and taking its work in is a commit. Settings' "Save each sub-agent's work
+    as a git commit" (`git_commit`) is gone; its column stays, read by nothing.
+    shortcut: kept for the plain-copy take-in's callers; it goes with that path."""
+    return False
 
 
 def _held(place: Path | None) -> bytes | None | Literal[False]:
@@ -1129,11 +1130,12 @@ def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
 
 def prune_commit_sides(runtime_root: Path, session) -> None:
     """Take away what was kept of taken files for their commit (`_keep_sides`: copies of the
-    project's files) where none is offered, nor will be by a kept card: gone, or committed."""
+    project's files) where none will be offered by a kept card: gone, committed - or offered before
+    0.2.0, which no card offers any more."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)
-            if (m and (m.commit or {}).get("state", m.status)) not in ("offered", "interrupted"):
+            if (m and (m.commit or {}).get("state", m.status)) != "interrupted":
                 shutil.rmtree(folder, ignore_errors=True)
 
 

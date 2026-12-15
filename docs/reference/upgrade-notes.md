@@ -325,6 +325,15 @@ Settings › How agents work › **More**, and **KOLONİ's test runs at once** a
 Limits and money › **More limits**; what you saved in them is kept ([What run_checks
 runs](../use/checked.md#what-run_checks-runs)).
 
+**When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
+each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
+the section with them: an agent works on a branch, and taking its work in is a commit, so no commit is offered after
+it. An older card whose commit was offered and never made says, in one line, "Not offered as a commit: gone in
+0.2.0 - commit it with git", and a branch held up by such a Take in is told to commit it with git first, then Merge.
+A saved choice stays in the database, read by nothing. A script that sends `git_commit` to `PATCH /api/settings`, or to a project's or a
+chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
+row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
+
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
 **Reproduce it** step checks it ([A bug fix](../use/checked.md#a-bug-fix)).

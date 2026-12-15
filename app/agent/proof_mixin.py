@@ -500,7 +500,7 @@ class ProofMixin:
             return None if seconds is None else math.ceil(seconds - look["other"])
 
         async def in_slot(args: dict) -> Workspace:
-            # One of KOLONİ's runs at a time app-wide (or as Settings › When the work is done say) -
+            # One of KOLONİ's runs at a time app-wide (or as Settings › Limits and money say) -
             # taken once it may start, never while its card waits; a turn the user watches waits
             # for it within its pass's wait, given that wait less only its waits for another run's
             # machine and for the copy - never KOLONİ's own steps (`proof.too_slow` reads the

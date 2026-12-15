@@ -53,8 +53,8 @@ class AppSettings(Base):
     # Then a stronger model (the fix ladder, gone in 0.1.14): kept for old databases, never read -
     # no migration; the field left the API.
     stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # Whether what was taken from a sub-agent is offered to the user for a commit of those files,
-    # where the project folder is the top of a git repository.
+    # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
+    # kept for old databases, never read - no migration; the field left the API.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
     # is on, but `proof.OFF_UNLESS_TICKED` ("ui"), off.

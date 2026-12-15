@@ -2,8 +2,6 @@
 in): only the chosen ones are taken; the rest stay on the card - a turn's still asked about, a
 kept copy's still kept - for Take in or Discard."""
 
-import pytest
-
 from app.workspace import copies
 from tests.test_branch_snapshot import (  # noqa: F401  (fixtures)
     line,
@@ -95,12 +93,11 @@ def test_files_that_are_not_the_cards_to_take_are_refused_not_ignored(settings_e
 
 
 @needs_git
-@pytest.mark.parametrize("offered", [True, False])
-def test_a_turns_card_discarded_after_some_was_taken_offers_the_commit_of_that(
-    make_client, wait_run, project_dir, offered
+def test_a_turns_card_discarded_after_some_was_taken_offers_no_commit(
+    make_client, wait_run, project_dir
 ):
-    # N10: the second session saw no commit (`commit_state` null) in a project with "Save each
-    # sub-agent's work as a git commit" off, its default - as after any Take in. On, it is offered.
+    # N10: the second session saw no commit (`commit_state` null) - as after any Take in; since
+    # 0.2.0 ("Save each sub-agent's work as a git commit" gone) none is offered anywhere.
     from tests.test_take_in_scenarios import card, start
 
     repository(project_dir)
@@ -108,7 +105,6 @@ def test_a_turns_card_discarded_after_some_was_taken_offers_the_commit_of_that(
         make_client,
         project_dir,
         [*STEERS, text("A done")],
-        project={"git_commit": offered},
         permission_mode="auto_edit",
     )
     assert some(client, card(client, cid), "AGENTS.md").status_code == 200
@@ -118,50 +114,7 @@ def test_a_turns_card_discarded_after_some_was_taken_offers_the_commit_of_that(
     assert merge["status"] == "pending" and merge["commit"] is None
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     (merge,) = wait_run(client, cid, run_id)["merges"]
-    assert merge["status"] == "applied" and (merge["commit"] is None) is not offered, merge
-    if not offered:
-        return
-    assert merge["commit"]["state"] == "offered", merge["commit"]
-    made = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "m"}).json()
-    assert made["commit"]["state"] == "committed", made
-    assert "AGENTS.md" in made["commit"]["holds"] and "CLAUDE.md" not in made["commit"]["holds"]
-
-
-@needs_git
-@pytest.mark.parametrize("then", ["the rest", "discard"])
-@pytest.mark.parametrize("restart", [False, True])
-def test_a_kept_card_taken_in_two_steps_commits_the_agents_change_alone(
-    settings_env, project_dir, then, restart
-):
-    # L1: what each file held before and after it was taken is kept for its commit - in memory
-    # alone, it was lost with a kept copy's first step, and the commit took a.txt whole, the
-    # user's own edits in it said to be the agent's. Kept on disk: a restart between keeps it.
-    repository(project_dir)
-    cid = at_work(settings_env, project_dir, TWO)
-
-    def rest(client, card) -> None:
-        if then == "the rest":
-            done = client.post(f"/api/merges/{card['id']}/approve", json={"shown": seen(card)})
-        else:
-            done = client.post(f"/api/merges/{card['id']}/reject")
-        assert done.status_code == 200 and done.json()["status"] == "applied", done.text
-        assert card_of(client, cid)["commit"]["state"] == "offered"
-        made = client.post(f"/api/merges/{card['id']}/commit", json={"message": "m"}).json()
-        assert made["commit"]["state"] == "committed", made
-        assert not made["commit"]["notes"], made["commit"]["notes"]
-        assert ("b.txt" in made["commit"]["holds"]) == (then == "the rest")
-
-    with again(settings_env) as client:
-        pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
-        assert client.patch(f"/api/projects/{pid}", json={"git_commit": True}).status_code == 200
-        assert some(client, card_of(client, cid), "a.txt").status_code == 200
-        card = card_of(client, cid)
-        assert card["status"] == "kept" and card["commit"] is None
-        if not restart:
-            rest(client, card)
-    if restart:
-        with again(settings_env) as client:
-            rest(client, card)
+    assert merge["status"] == "applied" and merge["commit"] is None, merge
 
 
 @needs_merge_base

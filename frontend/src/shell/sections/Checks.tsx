@@ -1,68 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../../api/client'
-import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
+import type { Project } from '../../api/types'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
-import { Hint } from '../Hint'
 import { ProjectMap } from '../ProjectMap'
 import { useForget } from './FoundTests'
-import { fromOf, Legend, Marked, part, Row, Said, useField } from './part'
-import { doneSaid } from './said'
+import { fromOf, Marked, part, Row } from './part'
 import { USUAL } from './usual'
-
-/** When a commit of what was taken is offered, and the rest of that note, which is folded under it. */
-const COMMIT_OFFERED =
-  'One commit per piece of work. Offered on the card once the changes are in, and only where this folder is the top folder of a git repository.'
-const COMMIT_REST =
-  'Always your click: never made by itself. It commits only the files taken in from the sub-agent, edited ones too, with your repository’s own name and hooks. Nothing is pushed.'
-
-/**
- * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what runs on a
- * sub-agent's work before it is added (in sight: it runs by itself in Full auto), and whether the work is offered as a
- * git commit. (0.2.0: After a change is gone - whether to run the checks is the Orchestrator's; Check by kind of work is
- * under How agents work › More, KOLONİ's test runs under Limits and money › More limits. The test command KOLONİ found,
- * the measure command and how a team's finished branch reaches yours are the Project page's: `useTestsAndGit`.)
- */
-export function useChecks(settings: AppSettings) {
-  const [gitCommit, setGitCommit] = useField(settings.git_commit)
-  const patch: AppSettingsPatch = gitCommit !== settings.git_commit ? { git_commit: gitCommit } : {}
-  return part(
-    patch,
-    true,
-    <>
-      <Said title="When the work is done">{doneSaid({ git_commit: gitCommit })}</Said>
-      <h3>When a sub-agent’s work is added</h3>
-      {/* (0.1.7: no field - the test files the sub-agent wrote run, each part's runner narrowed to them) */}
-      <p className="choice-note" id="own-tests-note">
-        Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those, with
-        each part’s test command from the project map narrowed to them; none written: no test before adding, and the
-        card says so. Every test runs when the Orchestrator calls run_checks. Those tests are the sub-agent’s own code,
-        run as every test line is: your command (set on the map) and your CI’s approved lines at every level; one the
-        Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only
-        where it is ordinary work - where one is held, the card says why.
-      </p>
-      <h3>How the work reaches git</h3>
-      <Marked from={fromOf(gitCommit, settings.git_commit, USUAL.git_commit)}>
-        <label className="choice">
-          {/* Named as it was, by all of its note: a browser leaves a closed hint out of a name, and would add its button’s name to it. */}
-          <input
-            type="checkbox"
-            aria-label={`Save each sub-agent’s work as a git commit ${COMMIT_OFFERED} ${COMMIT_REST}`}
-            checked={gitCommit}
-            onChange={e => setGitCommit(e.target.checked)}
-          />
-          <span>
-            Save each sub-agent’s work as a git commit
-            <span className="choice-note">
-              {COMMIT_OFFERED} <Hint doc={GUIDE.settingsChecks}>{COMMIT_REST}</Hint>
-            </span>
-          </span>
-        </label>
-      </Marked>
-      <Legend />
-    </>,
-  )
-}
 
 /**
  * The Project page › Tests and git (0.1.11; This folder and When the work is done before): the project map and its test

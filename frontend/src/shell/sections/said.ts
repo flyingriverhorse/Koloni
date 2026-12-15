@@ -92,14 +92,6 @@ function judgeAsks(judge: JudgeOut) {
   return `KOLONİ’s judges ask ${judge.now?.model_id}${own ? '' : ', the Fast tier’s first'}.`
 }
 
-/** Settings › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the
- *  Project page's, 0.1.11. After a change, gone in 0.2.0: whether to run the checks is the Orchestrator's.) */
-export function doneSaid(now: AppNow<'git_commit'>) {
-  return now.git_commit
-    ? 'Each sub-agent’s work is offered as a git commit.'
-    : 'No git commit is offered for a sub-agent’s work.'
-}
-
 const amount = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })
 
 /** Settings › Limits and money (This project's before 0.1.11). */

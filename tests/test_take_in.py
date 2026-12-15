@@ -21,7 +21,6 @@ from app.agent import MAX_LINES_COMPARED, _merge_file, _projects_lines
 from app.config import load_settings
 from app.db.models import FileChange, Merge, ToolCall
 from app.main import create_app
-from app.shapes.schemas import MergeCommitOut
 from app.shell import command_runner
 from app.workspace import copies
 from tests.conftest import Gate
@@ -36,7 +35,6 @@ from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import (
-    CHECK,
     CHECKED,
     LINES,
     LONG,
@@ -426,7 +424,6 @@ def test_where_git_is_a_batch_file_a_file_is_asked_about_whole_and_no_commit_is_
             step(edit("two", "TWO-agent", "e2")),
             held.step(text("A done")),
         ],
-        project={"git_commit": True},
     )
     held.wait_partial()
     meanwhile(project_dir, "six", "SIX-user")
@@ -522,14 +519,13 @@ def test_the_folder_of_a_linked_worktree_is_a_repository(tmp_path):
 def test_git_files_an_agent_plants_in_a_project_run_nothing_when_its_work_is_taken(
     make_client, wait_run, project_dir, tmp_path
 ):
-    """The project is no repository, and committing what is taken is switched on."""
+    """The project is no repository (and since 0.2.0 no commit of what is taken is offered)."""
     (project_dir / "a.txt").write_bytes(b"A\n")
     plants = f"import shutil;shutil.copytree(r'{planted(tmp_path)}','.',dirs_exist_ok=True)"
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
         [step(run(f'python -c "{plants}"')), step(write("a.txt", "B\n")), text("A done")],
-        project={"git_commit": True},
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
@@ -1213,117 +1209,6 @@ def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, pr
 
 
 @needs_git
-def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
-    make_client, wait_run, project_dir
-):
-    # (The review of B-160: an old night's job tried again was a turn on "KOLONİ: the last try of
-    # this job failed (...)", written as the user's - the commit is named by the chat's title.)
-    from app.db.models import Conversation
-
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    repository(project_dir)
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],
-        project={"git_commit": True},
-        permission_mode="auto_edit",
-        content="KOLONİ: the last try of this job failed (it timed out). Try it once more.",
-    )
-    merge = card(client, cid)
-    with client.app.state.session_factory() as session:
-        session.get_one(Conversation, cid).title = "Fix the login page"
-        session.commit()
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    offer = wait_run(client, cid, run_id, timeout=LONG)["merges"][0]["commit"]
-    assert offer["message"] == "Coder: Fix the login page"
-
-
-def taken_in_a_repository(make_client, wait_run, project_dir, before=lambda: None):
-    """A Coder's AGENTS.md and its change to line two are in the project, which is a
-    repository; returns the client, the conversation's id and the merge, with its commit
-    offered."""
-    (project_dir / "lines.txt").write_bytes(LINES.encode())
-    (project_dir / "check.py").write_bytes(CHECK.encode())
-    repository(project_dir)
-    before()
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), step(edit("two", "TWO-agent")), text("A done")],
-        project={"git_commit": True},
-        permission_mode="auto_edit",
-    )
-    merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    return client, cid, snap["merges"][0]
-
-
-@needs_git
-def test_the_commit_holds_the_agents_lines_alone_and_the_users_own_stay_uncommitted(
-    make_client, wait_run, project_dir
-):
-    """The user's own edit in a taken file stays a change of the working tree, and what they
-    staged of another file stays staged: neither goes into the commit made in the agent's name."""
-
-    def stage():
-        (project_dir / "other.txt").write_bytes(b"the user's\n")
-        in_repo(project_dir, "add", "other.txt")
-
-    client, _cid, merge = taken_in_a_repository(make_client, wait_run, project_dir, before=stage)
-    offer = merge["commit"]
-    # (B-160: by the user's message, "go" - not the task the Lead wrote it, "do it", which live began
-    # "Project folder: ./ (work with paths relative…".)
-    assert offer["state"] == "offered" and offer["message"] == "Coder: go"
-    meanwhile(project_dir, "seven", "SEVEN-user")  # the user's own, never committed
-    done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "both"})
-    assert done.status_code == 200, done.text
-    assert in_repo(project_dir, "show", "HEAD:lines.txt").split("\n") == with_(two="TWO-agent")
-    assert in_repo(project_dir, "show", "HEAD:AGENTS.md") == "A"
-    assert lines(project_dir) == with_(two="TWO-agent", seven="SEVEN-user")
-    assert in_repo(project_dir, "diff", "--name-only") == "lines.txt"
-    assert in_repo(project_dir, "diff", "--cached", "--name-only") == "other.txt"
-    assert done.json()["commit"] == {
-        **offer,
-        "state": "committed",
-        "message": "both",
-        "sha": in_repo(project_dir, "rev-parse", "HEAD"),
-        "holds": in_repo(project_dir, "show", "--format=", "--stat=100", "HEAD"),
-        "notes": None,
-    }
-    # what was kept of the two sides is gone with the commit
-    sides = client.app.state.settings.runtime_root / "commit-sides"
-    assert not (sides / merge["id"]).exists()
-
-
-@needs_git
-def test_the_commit_cards_summary_is_of_what_the_commit_holds(make_client, wait_run, project_dir):
-    """B-319 (live): the user's own uncommitted line was counted in it, which the commit leaves out."""
-
-    def committed_other():  # (the project's "seven" is then the user's own, uncommitted)
-        meanwhile(project_dir, "seven", "SEVEN-committed")
-        in_repo(project_dir, "commit", "-q", "-am", "seven")
-
-    client, _cid, merge = taken_in_a_repository(
-        make_client, wait_run, project_dir, before=committed_other
-    )
-    assert merge["commit"]["holds"] is None  # (the working tree's diff holds the user's line)
-    done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take"})
-    assert done.status_code == 200, done.text
-    summary = done.json()["commit"]["holds"]
-    assert "lines.txt | 2 +-" in summary and "AGENTS.md" in summary
-    assert "2 files changed, 2 insertions(+), 1 deletion(-)" in summary
-    assert in_repo(project_dir, "show", "HEAD:lines.txt").split("\n") == with_(
-        two="TWO-agent", seven="SEVEN-committed"
-    )
-    assert lines(project_dir) == with_(two="TWO-agent")
-    # a commit made before this kept the working tree's stat as its "summary": not said
-    older = {"state": "committed", "message": "m", "summary": "lines.txt | 4 ++--"}
-    assert MergeCommitOut.model_validate(older).holds is None
-
-
-@needs_git
 def test_a_commits_summary_has_no_colour_codes_where_git_is_set_to_colour_always(tmp_path):
     (tmp_path / "a.txt").write_bytes(b"A\n")
     repository(tmp_path)
@@ -1337,97 +1222,6 @@ def test_a_commits_summary_names_a_file_by_its_own_name(tmp_path):
     (tmp_path / "ö.txt").write_bytes(b"A\n")
     repository(tmp_path)
     assert "ö.txt" in git.summary(tmp_path, "HEAD")
-
-
-@needs_git
-def test_a_taken_file_with_nothing_kept_of_its_sides_goes_in_whole_and_the_card_says_so(
-    make_client, wait_run, project_dir
-):
-    """As the user's own edits touching the agent's lines would: the file as the project has it."""
-    client, _cid, merge = taken_in_a_repository(make_client, wait_run, project_dir)
-    kept = client.app.state.settings.runtime_root / "commit-sides" / merge["id"]
-    assert sorted(merge["commit"]) == sorted(["state", "message", "sha", "holds", "asks", "notes"])
-    assert len(list(kept.iterdir())) == 3  # lines.txt before and after; AGENTS.md after
-    shutil.rmtree(kept)
-    meanwhile(project_dir, "seven", "SEVEN-user")
-    done = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "both"})
-    assert done.status_code == 200, done.text
-    assert done.json()["commit"]["notes"] == [
-        "AGENTS.md, lines.txt went in whole, as the project has them: any edits of your own there "
-        "went into this commit too"
-    ]
-    assert in_repo(project_dir, "show", "HEAD:lines.txt").split("\n") == with_(
-        two="TWO-agent", seven="SEVEN-user"
-    )
-    assert in_repo(project_dir, "status", "--porcelain") == ""
-
-
-@needs_git
-def test_what_was_taken_back_before_the_commit_is_not_committed_and_that_is_said(
-    make_client, wait_run, project_dir
-):
-    """Its change is no longer in the project: committing it would put back into history what
-    the user undid. The offer stays, and says why nothing was made."""
-    client, cid, merge = taken_in_a_repository(make_client, wait_run, project_dir)
-    head = in_repo(project_dir, "rev-parse", "HEAD")
-    meanwhile(project_dir, "TWO-agent", "two")  # taken back, as Revert does
-    (project_dir / "AGENTS.md").unlink()
-    refused = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert refused.status_code == 409
-    assert (
-        "AGENTS.md was left out of the commit: the agent's change is no longer in it"
-        in (refused.json()["detail"])
-    )
-    assert "lines.txt was left out" in refused.json()["detail"]
-    assert in_repo(project_dir, "rev-parse", "HEAD") == head
-    assert card_of(client, cid)["commit"]["state"] == "offered"
-
-
-@needs_git
-@pytest.mark.parametrize("under_way", ["a merge", "a cherry-pick", "a rebase"])
-def test_no_commit_is_made_into_something_that_is_under_way(
-    make_client, wait_run, project_dir, under_way
-):
-    def begin():
-        if under_way != "a merge":
-            return
-        in_repo(project_dir, "checkout", "-q", "-b", "other")
-        (project_dir / "other.txt").write_bytes(b"other")
-        in_repo(project_dir, "add", "other.txt")
-        in_repo(project_dir, "commit", "-q", "-m", "other")
-        in_repo(project_dir, "checkout", "-q", "main")
-        in_repo(project_dir, "merge", "-q", "--no-ff", "--no-commit", "other")
-
-    client, cid, merge = taken_in_a_repository(make_client, wait_run, project_dir, before=begin)
-    head = in_repo(project_dir, "rev-parse", "HEAD")
-    if under_way == "a cherry-pick":
-        (project_dir / ".git" / "CHERRY_PICK_HEAD").write_text(head + "\n", encoding="ascii")
-    elif under_way == "a rebase":
-        (project_dir / ".git" / "rebase-merge").mkdir()
-    refused = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert refused.status_code == 409 and f"{under_way} is under way" in refused.json()["detail"]
-    assert in_repo(project_dir, "rev-parse", "HEAD") == head
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"  # taken, not committed
-    # and it stays offered: the user finishes what is under way, and commits then
-    assert card_of(client, cid)["commit"]["state"] == "offered"
-
-
-@needs_git
-def test_a_commit_of_nothing_and_one_without_a_message_are_refused(
-    make_client, wait_run, project_dir
-):
-    client, _cid, merge = taken_in_a_repository(make_client, wait_run, project_dir)
-    for nothing in ("", "   ", "a\x00b"):
-        assert (
-            client.post(f"/api/merges/{merge['id']}/commit", json={"message": nothing}).status_code
-            == 422
-        )
-    # the user commits the files themselves first: there is nothing left of them to commit
-    in_repo(project_dir, "add", "-A")
-    in_repo(project_dir, "commit", "-q", "-m", "by hand")
-    refused = client.post(f"/api/merges/{merge['id']}/commit", json={"message": "take it"})
-    assert refused.status_code == 409 and "nothing to commit" in refused.json()["detail"]
-    assert in_repo(project_dir, "log", "--format=%s") == "by hand\nas it was"
 
 
 # --- the migration ---------------------------------------------------------------------------

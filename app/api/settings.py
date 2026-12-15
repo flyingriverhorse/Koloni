@@ -1,7 +1,6 @@
 """The app's settings: How agents work - what a new chat starts with too -, When you're asked,
-When the work is done, Limits and money, Memory and web and Notifications - the same in every
-project and chat. Changed only from the app's own page; never written into a folder
-(`.koloni/`)."""
+Limits and money, Memory and web and Notifications - the same in every project and chat. Changed
+only from the app's own page; never written into a folder (`.koloni/`)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select

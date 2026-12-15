@@ -70,8 +70,8 @@ Settings › [When you're asked › More](../settings.md#commands-and-secrets).
 | **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). Empty: an Evolve runs one round, the built-in Judge picking once - a small model's reading ([Candidates](candidates.md#with-no-measure-command-one-round)). |
 | **How a team's finished branch reaches yours** | **Merge here** or **Open a pull request**. If you have not chosen, the first finished branch on a GitHub project asks. A pull request lets KOLONİ push this project's finished `koloni/` branches to GitHub and open one with gh; it never merges it. Where it cannot be one now, it is greyed out and says why. The card of a finished branch keeps its choice here too. |
 
-What KOLONİ checks after a change stays in Settings ›
-[When the work is done](../settings.md#when-the-work-is-done).
+What KOLONİ checks is the Orchestrator's `run_checks`, when it judges it worth running
+([Checked](checked.md#what-run_checks-runs)); Settings' When the work is done is gone since 0.2.0.
 
 ## New chats here start with
 

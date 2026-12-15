@@ -551,9 +551,10 @@ for (const theme of ['light', 'dark'] as const)
       // with slice 4 - the Project page opens in its own window from ⚙ beside the folder button, the Chats page and
       // Ctrl+K.)
       const settings = page.locator('.settings-panel')
-      await check(settings.locator('.agents-list'), 8)
+      // (0.2.0: seven - When the work is done is gone)
+      await check(settings.locator('.agents-list'), 7)
       let pieces = 0
-      for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
+      for (const section of ['Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
         pieces += (await check(settings.getByRole('form', { name: section }), 1)).length
       }
@@ -667,19 +668,12 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
 }) => {
   await openFreshConversation(page)
 
-  // A box whose note has a hint is named as it was before - by all of the note, and not by the hint's button.
-  // (Its first example, "Orchestrator model: automatic" in the model's panel, is gone since 0.1.14.)
+  // (A box whose note has a hint, named by all of the note: its last example, Save each sub-agent's work as a git
+  // commit, is gone since 0.2.0 with When the work is done.)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   // (0.1.11: the section list and the shown section's form - one list)
   const settings = page.getByRole('region', { name: 'Settings' })
   await expect(settings).toBeVisible()
-  await settings.getByRole('button', { name: /^When the work is done/ }).click()
-  await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).toBeVisible()
-  const [commit] = await readOut(page, /^Save each sub-agent’s work as a git commit/)
-  expect(commit.name).toMatch(
-    /^Save each sub-agent’s work as a git commit One commit per piece of work\. Offered on the card .* top folder of a git repository\. Always your click: .* Nothing is pushed\.$/,
-  )
-  expect(commit.name).not.toContain('About this')
 
   // A field is described by all of its note: what is behind ⓘ too, while it is closed. (A browser reads what a
   // description points at, shown or not.)
@@ -697,13 +691,4 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
     /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
   )
   expect(await described()).not.toContain('About this')
-  // A note that warns of what a setting does not hold, or of what it runs, is not folded at all. (0.1.7: Test before
-  // adding is gone, with its field - what runs before a sub-agent's work is added is a note of its own, in sight.)
-  await settings.getByRole('button', { name: /^When the work is done/ }).click()
-  await expect(
-    settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run/),
-  ).toBeVisible()
-  await expect(settings.getByText(/^Before its work is added/)).toContainText(
-    /on its own card below it, and while you are away only where it is ordinary work/,
-  )
 })

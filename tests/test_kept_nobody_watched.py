@@ -6,6 +6,7 @@ old trigger turn's is."""
 import sqlite3
 
 from app.config import load_settings
+from app.db.settings_models import app_settings
 from tests.test_claim_scenarios import write
 from tests.test_copy_later_scenarios import again
 from tests.test_copy_runner import at_work, card_of, kept_folders
@@ -48,21 +49,23 @@ def test_after_a_restart_a_turn_nobody_watched_still_does_not_get_its_protected_
 
 
 @needs_git
-def test_a_copy_a_turn_nobody_watched_kept_is_offered_its_commit_once_the_user_takes_it(
+def test_a_copy_a_turn_nobody_watched_kept_is_taken_with_no_commit_offered(
     settings_env, project_dir
 ):
     """A copy kept by a turn nobody watched (a trigger's, before 0.1.10) is the user's own Apply:
-    its commit is offered then - none is made."""
+    none is made, and since 0.2.0 none is offered either (an old row with `git_commit` on too)."""
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)
     cid = at_work(settings_env, project_dir, [step(write("a.txt", "A"))])
     nobody_watched(settings_env, cid)
     with again(settings_env) as client:
-        pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
-        patched = client.patch(f"/api/projects/{pid}", json={"git_commit": True})
-        assert patched.status_code == 200, patched.text
+        with client.app.state.session_factory() as session:
+            app_settings(
+                session
+            ).git_commit = True  # (as an old database keeps it: read by nothing)
+            session.commit()
         card = card_of(client, cid)
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-        assert merge["status"] == "applied" and merge["commit"]["state"] == "offered"
+        assert merge["status"] == "applied" and merge["commit"] is None, merge["commit"]
     assert in_repo(project_dir, "log", "--format=%s") == "as it was"

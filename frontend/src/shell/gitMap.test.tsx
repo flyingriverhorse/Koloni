@@ -29,7 +29,6 @@ const git = (over: Partial<Git> = {}): Git => ({
   current: null,
   switch_blocked: null,
   reports: [],
-  commit: false,
   ...over,
 })
 
@@ -93,20 +92,20 @@ test('each copy says how it stands in words, and how it gets back to the project
     ],
     merges: [merge('pending'), merge('interrupted', { id: 'k', agent_id: 'tester', kept_in: 'C:/kept' })],
   })
-  const rows = gitRows(git({ commit: true }), state)
+  const rows = gitRows(git(), state)
   expect(rows.map(r => [r.section, r.what, r.state, r.small, r.act?.label])).toEqual([
     [
       'copies',
       'Coder',
       'working',
-      '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main · then offered for a commit on main',
+      '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
       'See changes',
     ],
     [
       'copies',
       'Docs writer',
       'finished, waits for you',
-      'works in its own copy · goes into main when you take it in · then offered for a commit on main',
+      'works in its own copy · goes into main when you take it in',
       'Take in…',
     ],
     ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],

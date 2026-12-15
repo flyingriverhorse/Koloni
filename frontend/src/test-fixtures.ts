@@ -34,7 +34,6 @@ export const appSettings: AppSettings = {
   longest_command: 0,
   hide_secrets: true,
   canary: true,
-  git_commit: false,
   check_kinds: {},
   monthly_budget: null,
   turn_token_limit: null,

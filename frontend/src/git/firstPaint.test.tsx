@@ -27,7 +27,6 @@ const top: GitStatus = {
   current: null,
   switch_blocked: null,
   reports: [],
-  commit: false,
 }
 
 const entry = (path: string, letter: string) => ({ path, letter, was: null, secret: false, by: null })

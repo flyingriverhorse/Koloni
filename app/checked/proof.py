@@ -995,7 +995,7 @@ def checked_text(rows: list[Row]) -> str:
 # settled at start-up (`settle_running`).
 RESTARTED = "Tests not finished: KOLONİ restarted"
 
-# Settings › When the work is done: KOLONİ's own test runs at once, and the test processes each
+# Settings › Limits and money › More limits: KOLONİ's own test runs at once, and the processes each
 # may start (pytest-xdist's `-n auto` reads it). Cautious: this machine once failed under load.
 TEST_RUNS_FLAG, TEST_RUNS_RANGE, TEST_RUNS = "test_runs_at_once", (1, 4), 1
 TEST_WORKERS_FLAG, TEST_WORKERS_RANGE, TEST_WORKERS = "test_workers", (1, 16), 2

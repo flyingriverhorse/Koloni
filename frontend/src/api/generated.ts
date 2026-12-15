@@ -5714,8 +5714,6 @@ export interface components {
             evolve_rounds: number;
             /** Full Auto Judge */
             full_auto_judge: boolean;
-            /** Git Commit */
-            git_commit: boolean;
             /** Hide Secrets */
             hide_secrets: boolean;
             /**
@@ -5801,8 +5799,6 @@ export interface components {
             evolve_rounds?: number | null;
             /** Full Auto Judge */
             full_auto_judge?: boolean | null;
-            /** Git Commit */
-            git_commit?: boolean | null;
             /** Hide Secrets */
             hide_secrets?: boolean | null;
             /** Judge Risky */
@@ -7989,8 +7985,9 @@ export interface components {
         /**
          * GitOut
          * @description The project's git, read only: its branch ("" where HEAD is on none), how many files are
-         *     changed and not committed, its worktrees and other branches, what agents said with report_git,
-         *     and whether what is taken from a copy is offered for a commit (`commit`: an app setting).
+         *     changed and not committed, its worktrees and other branches, and what agents said with
+         *     report_git. (`commit`, whether what is taken from a copy was offered for a commit, went in
+         *     0.2.0 with its setting.)
          */
         GitOut: {
             /** Branch */
@@ -7999,8 +7996,6 @@ export interface components {
             branches: components["schemas"]["GitBranchOut"][];
             /** Changed */
             changed: number;
-            /** Commit */
-            commit: boolean;
             current: components["schemas"]["GitBranchOut"] | null;
             /** Reports */
             reports: components["schemas"]["GitReportOut"][];
@@ -9423,7 +9418,8 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
+         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`).
          */
         MergeCommitOut: {
             /** Asks */

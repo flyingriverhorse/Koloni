@@ -1220,8 +1220,9 @@ class GitReportOut(BaseModel):
 
 class GitOut(BaseModel):
     """The project's git, read only: its branch ("" where HEAD is on none), how many files are
-    changed and not committed, its worktrees and other branches, what agents said with report_git,
-    and whether what is taken from a copy is offered for a commit (`commit`: an app setting)."""
+    changed and not committed, its worktrees and other branches, and what agents said with
+    report_git. (`commit`, whether what is taken from a copy was offered for a commit, went in
+    0.2.0 with its setting.)"""
 
     branch: str
     changed: int
@@ -1230,7 +1231,6 @@ class GitOut(BaseModel):
     # The project's own branch, with its last commit; None on no branch, or with no commit.
     current: GitBranchOut | None
     reports: list[GitReportOut]
-    commit: bool
     # Why the git map cannot switch the branch now, in words; None: it can.
     switch_blocked: str | None
 
@@ -1340,6 +1340,10 @@ class MergeCheckOut(BaseModel):
     stale: bool = False
 
 
+# Why an old card's commit, offered before 0.2.0 and never made, is not offered now.
+COMMIT_GONE_ON_CARD = "gone in 0.2.0 - commit it with git"
+
+
 class MergeCommitOut(BaseModel):
     """The commit of the files that were taken: "offered" to the user, or "committed" by their own
     click (`sha`) - or "not_offered", with why as its `message` (the project is a subfolder of a
@@ -1348,7 +1352,15 @@ class MergeCommitOut(BaseModel):
     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-    would not set (`git.commit`)."""
+    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
+    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`)."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def offered_is_gone(cls, data):
+        if isinstance(data, dict) and data.get("state") == "offered":
+            return {**data, "state": "not_offered", "message": COMMIT_GONE_ON_CARD}
+        return data
 
     state: Literal["offered", "committed", "not_offered", "pull_request"]
     message: str

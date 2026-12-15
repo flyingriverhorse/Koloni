@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import app.toolbox.web
 from app.db.settings_models import app_settings
-from app.shapes.schemas_settings import CHECKS_GONE_SAID, AppSettingsPatch
+from app.shapes.schemas_settings import CHECKS_GONE_SAID, COMMIT_GONE_SAID, AppSettingsPatch
 from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
@@ -22,7 +22,6 @@ ONE_EACH = {
     "longest_command": 45,
     "hide_secrets": False,
     "canary": False,
-    "git_commit": True,
     "check_kinds": {"ui": True},
     "monthly_budget": 12.5,
     "turn_token_limit": 5000,
@@ -96,7 +95,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "longest_command": 0,
         "hide_secrets": True,
         "canary": True,
-        "git_commit": False,
         "check_kinds": {},
         "monthly_budget": None,
         "turn_token_limit": None,
@@ -410,3 +408,20 @@ def test_after_change_patch_is_refused_with_why(client, value):
     sent = client.patch("/api/settings", json={"after_change": value, "canary": False}, headers=OWN)
     assert sent.status_code == 422 and f"after_change: {CHECKS_GONE_SAID}" in sent.text, sent.text
     assert client.get("/api/settings").json() == before
+
+
+@pytest.mark.parametrize("value", [True, False, None])
+def test_git_commit_patch_is_refused_with_why(client, project_dir, value):
+    """0.2.0: Save each sub-agent's work as a git commit is gone with its section - an agent works
+    on a branch and taking its work in is a commit. A page left open from before sends it: a 422
+    naming it and saying why, from Settings, a project and a chat alike, and nothing of that Save
+    is kept."""
+    before = client.get("/api/settings").json()
+    sent = client.patch("/api/settings", json={"git_commit": value, "canary": False}, headers=OWN)
+    assert sent.status_code == 422 and f"git_commit: {COMMIT_GONE_SAID}" in sent.text, sent.text
+    assert client.get("/api/settings").json() == before and "git_commit" not in before
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    chat = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    for url in (f"/api/projects/{pid}", f"/api/conversations/{chat}"):
+        sent = client.request("PATCH", url, json={"git_commit": value}, headers=OWN)
+        assert sent.status_code == 422 and f"git_commit: {COMMIT_GONE_SAID}" in sent.text, sent.text
