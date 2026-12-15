@@ -112,9 +112,11 @@ above it. An agent opened on one part of the project (the Orchestrator names its
 is set to a part) works on a branch of the whole project like any other: its commands run in its part's
 folder of that worktree, it is told its part's `AGENTS.md` and test command, and a file it changes
 elsewhere in the project is on its branch's one card too; where git can hold no branch it works in the
-project itself. A candidate of a recipe's step, the work of
-and the agents of an answer KOLONİ starts itself (a To-do or story task's, a noted
-decision's Change applied later, Not done's Allow) still change files in a copy of their kind, as below. Plain copies an older KOLONİ made for other
+project itself. Two still change files in a plain copy of the project, as below: a candidate of a
+recipe's step (its copy starts from its lead's branch, and the pick brings the winner's work into that
+branch), and an agent the Orchestrator names a branch for (`on_branch`) where git then refuses to make
+it - a path too long for a worktree, a merge or rebase begun since the answer started, git failing: its
+work then waits on its card, file by file. Plain copies an older KOLONİ made for other
 agents stay where they were on disk (the table below): they are not deleted and get no card.
 
 - `.git` and caches are not copied. `node_modules`, `.venv` and `venv` are linked, not copied.
