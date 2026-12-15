@@ -12,10 +12,11 @@ from sqlalchemy import select
 
 from app import git
 from app.agent.ctx import Ctx
-from app.agent.merge import _secret_forms
-from app.agent.waiting import paths_said
-from app.db.models import Agent, Message
+from app.agent.merge import _branch_files, _secret_forms
+from app.agent.waiting import gone_whole, paths_said
+from app.db.models import Agent, Conversation, Merge, Message, Project
 from app.git import pr_words
+from app.shapes.serialize import merge_out
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -138,6 +139,70 @@ class StoryBranchMixin:
             return
         if not shown and on_branch["branch"] not in self._keep_branches:
             self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
+
+    async def _refused_card(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
+        """C19 (K3b-1): a finished branch git refused KOLONİ's commit on, whose worktree could not
+        be read, or with no start on record, waits on a branch card all the same - never a plain
+        kept copy, never merged unasked: what IS committed on it, as git looks now (none where git
+        cannot), the commit it is at, what its earlier cards held back and the secrets given while
+        its agents worked (`_held_before`); `why` its note and take_in's reason to leave it to the
+        user. Its Merge takes what is committed; the worktree stays while it holds anything git
+        did not commit (`_branch_in`). What its opener is told, the facts."""
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, owner.cid)
+            mode, project_id = conversation.permission_mode, conversation.project_id
+            way = session.get_one(Project, project_id).finish_way
+        branch, start = copy.branch or "", copy.start
+        held, secrets = self._held_before(branch, project_id)
+        secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))
+        copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *held)))
+        look = await self._branch_look(copy) if start else None
+        files: dict[str, dict] = {}
+        if look is not None and look["tip"]:
+            files = await asyncio.to_thread(_branch_files, copy, look, mode, None)
+        state = {
+            "name": branch,
+            "into": start[0] if start else None,
+            "start": list(start) if start else None,
+            "snapshot": copy.snapshot_sha,
+            # (The commit its card shows: its Discard deletes the branch at that tip alone.)
+            "tip": (look or {}).get("tip")
+            or (await asyncio.to_thread(git.branch_tip, copy.project, branch))[0],
+            "conflicts": (look or {}).get("conflicts") or [],
+            "dirty": (look or {}).get("dirty") or [],
+            "note": why,
+            "way": "pull_request" if way == "pull_request" else None,
+            "held": held,
+            "secrets": secrets,
+            "named": [],
+        }
+        self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
+        return self._kept_for_lead(owner, copy, None, why, (files, state))
+
+    def _gone_closed(self: "AgentRunner", session, ctx: Ctx) -> None:
+        """F3b-4b: the chat's waiting cards whose worktree folder and branch were both deleted by
+        hand, closed as take_in looks for one by name (`waiting.gone_whole`)."""
+        from app.agent.take_in_mixin import _waiting  # (it imports this module's neighbours)
+
+        root = Path(ctx.root or "")
+        closed = [m for m, _a in _waiting(session, ctx.cid) if gone_whole(session, m, root)]
+        session.commit()
+        for merge in closed:
+            self.bus.emit(ctx.cid, merge.run_id, "merge.updated", merge_out(merge))
+
+    def _gone_now(self: "AgentRunner", ctx: Ctx, merge_id: str, root: Path) -> bool:
+        """A Merge, or take_in, of a waiting card whose worktree folder is gone and whose branch
+        git does not have: closed (F3b-4b), and why (`git.Refused`). False where git did not say:
+        the card stays, only to discard."""
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            why = gone_whole(session, merge, root)
+            session.commit()
+            run_id, payload = merge.run_id, merge_out(merge)
+        if why is None:
+            return False
+        self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
+        raise git.Refused(why)
 
     async def _secret_branch_gone(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict | None = None

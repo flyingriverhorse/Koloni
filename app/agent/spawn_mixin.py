@@ -1528,10 +1528,10 @@ class SpawnMixin:
             child = self._ctxs[child.agent_id] = replace(child, part=part)
         # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
         # so no branch, unsaid; refuse on_branch for it here if that is ever used.
-        if on_branch:
+        if on_branch and not self._takes_in(child.run_id):
             self._on_branch[child.agent_id] = on_branch
-        elif self._gets_branch(child):  # (step 6: every agent it opens is on one)
-            self._branch_unasked(child)
+        elif on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
+            self._branch_unasked(child, on_branch)  # (a named one refused: one of its own)
         chat_candidates.joins(self, ctx, child)  # (a candidate of the user's /candidates)
         if opened is not None:
             opened.set()

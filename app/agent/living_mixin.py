@@ -150,6 +150,8 @@ NOT_REOPENED_HERE = (
     "{branch} could not be opened again ({why}), and git holds no branch for you here ({no}): "
     "you work in the project itself, your changes are in it as you write them"
 )
+# The branch an Orchestrator named that git refused (`_branch_refused`): its opener is told.
+NAMED_REFUSED_TOLD = "{name} could not work on {branch} ({why}): it worked on {new}."
 
 
 class LivingMixin:
@@ -217,6 +219,17 @@ class LivingMixin:
             and not self._in_project(ctx, child)
         )
 
+    def _line_on_branch(self: "AgentRunner", owner: str) -> None:
+        """K3b-1: in a turn that takes work in (`_takes_in`) no line's copy is a plain one but a
+        candidate's. An owner its opener put on no branch - one that only reads (an Architect),
+        one opened by an agent that works in the project itself, one KOLONİ opened - gets a branch
+        of its own here, at its line's first write or command (`_made_copy`: one that only reads
+        costs no worktree), or keeps the one it goes on on (`_branch_again`); where git refuses it,
+        it works in the project itself (`_branch_only`)."""
+        known = self._ctxs.get(owner)
+        if known is not None and owner not in self._candidates and self._takes_in(known.run_id):
+            self._branch_unasked(known, self._on_branch.get(owner))
+
     def _branch_refused(
         self: "AgentRunner",
         ctx: Ctx,
@@ -225,52 +238,65 @@ class LivingMixin:
         linked: bool,
         left: dict | None,
         why: str,
+        short: str = "",
     ) -> copies.Copy:
-        """`make_branch` refused `owner` (in its thread, `_make_copy`): one the Orchestrator did not
-        open (`_branch_only`) gets a copy as before, why kept for its opener (`_no_branch`). One of
+        """`make_branch` refused `owner` (in its thread, `_make_copy`) its branch `short`: one the
+        Orchestrator did not open (`_branch_only`) gets a copy as before, why kept for its opener
+        (`_no_branch`) - with the suite's take-in switch off alone (`_line_on_branch`). One of
         its own told to go on whose branch could not be opened again (`left`: gone, checked out
-        elsewhere) gets a new branch of its own from the project as it is; it and its opener are
-        told (`_new_branch`), and `left` is emptied - nothing of the old branch goes on its record.
-        Else git holds no branch here: the fact is kept for its opener (`_no_place_told`), a go-on
-        is told it too, and `git.Refused` is raised - it works in the project itself
-        (`_made_copy`: "no_branch"). shortcut: a Stop while that new branch is made keeps it, as
-        an old branch reopened is kept (`_unmade`'s `again`); it holds only KOLONİ's snapshot."""
+        elsewhere), or on a branch its opener named, gets a new branch of its own from the project
+        as it is; it and its opener are told (`_new_branch`), and `left` is emptied - nothing of the
+        old branch goes on its record. Else git holds no branch here: the fact is kept for its
+        opener (`_no_place_told`), a go-on is told it too, and `git.Refused` is raised - it works in
+        the project itself (`_made_copy`: "no_branch"). shortcut: a Stop while that new branch is
+        made keeps it, as an old branch reopened is kept (`_unmade`'s `again`); it holds only
+        KOLONİ's snapshot."""
         if owner not in self._branch_only:
             self._no_branch[owner] = why
             return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked)
         known, gone = self._ctxs[owner], why.partition(": ")[0]
-        no = gone
-        if left:
-            short = own_branch(known.name or known.role, owner)
+        no, own = gone, own_branch(known.name or known.role, owner)
+        if left or short not in ("", own):  # (once more, on a branch of its own)
             try:
                 made = copies.make_branch(
-                    Path(known.folder), self.settings.runtime_root, name, short, linked
+                    Path(known.folder), self.settings.runtime_root, name, own, linked
                 )
             except (git.Refused, copies.TooBig) as exc:
                 no = str(exc).partition(": ")[0] or NO_PLACE_WHY["too_big"]
             else:
-                anew = made.branch == left["branch"]
-                said = {"branch": left["branch"], "why": gone}
-                told = (MADE_ANEW if anew else NEW_BRANCH).format(new=made.branch)
-                self._new_branch[owner] = NOT_REOPENED_TOLD.format(
-                    name=known.name, new=told, **said
-                )
-                own = (MADE_ANEW if anew else SAID_NEW).format(new=made.branch)
+                self._told_anew(known, made, left, short, gone)
+                return made
+            if left:
+                here = NOT_REOPENED_HERE.format(branch=left["branch"], why=gone, no=no)
                 self._nudges.setdefault(owner, []).append(
-                    (
-                        left["at"],
-                        NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(new=own, **said)),
-                    )
+                    (left["at"], NOT_ON_BRANCH_AGAIN.format(why=here))
                 )
                 left.clear()
-                return made
-            here = NOT_REOPENED_HERE.format(branch=left["branch"], why=gone, no=no)
-            self._nudges.setdefault(owner, []).append(
-                (left["at"], NOT_ON_BRANCH_AGAIN.format(why=here))
-            )
-            left.clear()
         self._no_place[owner] = no
         raise git.Refused(why)
+
+    def _told_anew(
+        self: "AgentRunner", known: Ctx, made: copies.Copy, left: dict | None, short: str, gone: str
+    ) -> None:
+        """`_branch_refused`'s new branch, told: to its opener (`_new_branch`) - and, one told to go
+        on, to itself (`left`, emptied: nothing of the old branch goes on its record). One on a
+        branch its opener named hears of its own branch where it is told of its worktree."""
+        owner = known.agent_id
+        if not left:
+            named = short if short.startswith(git.BRANCH_PREFIX) else git.BRANCH_PREFIX + short
+            self._new_branch[owner] = NAMED_REFUSED_TOLD.format(
+                name=known.name, branch=named, why=gone, new=NEW_BRANCH.format(new=made.branch)
+            )
+            return
+        anew = made.branch == left["branch"]
+        said = {"branch": left["branch"], "why": gone}
+        told = (MADE_ANEW if anew else NEW_BRANCH).format(new=made.branch)
+        self._new_branch[owner] = NOT_REOPENED_TOLD.format(name=known.name, new=told, **said)
+        own = (MADE_ANEW if anew else SAID_NEW).format(new=made.branch)
+        self._nudges.setdefault(owner, []).append(
+            (left["at"], NOT_ON_BRANCH_AGAIN.format(why=NOT_REOPENED_SAID.format(new=own, **said)))
+        )
+        left.clear()
 
     def _in_project(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
         """Whether an agent the Orchestrator opened on a branch works in the project itself: as

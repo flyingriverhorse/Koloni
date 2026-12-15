@@ -1955,7 +1955,7 @@ class AgentRunner(
                         made.not_taken = tuple(left.get("not_taken") or ())
                     return made
                 except git.Refused as exc:
-                    return self._branch_refused(ctx, owner, name, linked, left, str(exc))
+                    return self._branch_refused(ctx, owner, name, linked, left, str(exc), short)
             return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked)
 
         return make
@@ -2140,6 +2140,7 @@ class AgentRunner(
         `git.COMMIT_SECONDS`), a Stop meanwhile too - a second Stop as well: what is not left
         behind is cleared before the way in is free."""
         again = left is not None
+        self._line_on_branch(owner)  # (a take-in turn's owner: on a branch, never a plain copy)
         way = self._way_in(ctx.folder) if owner in self._on_branch else contextlib.nullcontext()
         async with way:
             making = asyncio.ensure_future(
@@ -2832,16 +2833,13 @@ class AgentRunner(
         the agent is not shown at work while it waits for them.
 
         No copy, or one another agent of its line works in still (`_line_at_work`): nothing is
-        taken here. A candidate's finished copy stays for its step's pick. An agent let in beside
-        a recipe's step keeps its copy for the user's word. A plain copy whose agent did not
-        finish (a candidate's too) is kept for the user's Take in unless it changed nothing
-        (`_keep_stopped`); so is a job's copy while the user is away (`_into_project`). Else a
-        branch copy goes by `_merge_branch`, a plain one by `_merge`. The copy is gone afterwards,
-        and its files free, when everything it changed is in the project, when the user turned it
-        down, and where it changed nothing. It stays, as a kept copy, after an error, where it
-        cannot be read, and while it holds a file that was refused (a path through a link, a secret)
-        or left out (not offered, outside its part) - not one git ignores, nor one whose project's
-        side the user kept (`_merge_over`)."""
+        taken here. A candidate's finished copy stays for its step's pick; one that did not finish
+        is left on disk with no card, said where (K3b-1: `_leave_copy`). A branch copy waits on its
+        card (`_waits_aside`). With the suite's take-in switch off alone, 0.1.13's: a plain copy
+        whose agent did not finish kept unless it changed nothing (`_keep_stopped`), else a branch
+        by `_merge_branch`, a plain one by `_merge` - gone afterwards when all of it is in the
+        project, turned down or changed nothing; kept after an error, unread, or holding a file
+        refused or left out (`_merge_over`)."""
         owner = self._ctxs.get(self._copy_owner(ctx) or "")
         copy = self._copies.get(owner.agent_id) if owner is not None else None
         if owner is not None and copy is not None and self._line_at_work(owner, ctx):
@@ -2851,10 +2849,12 @@ class AgentRunner(
             return self._no_place_told(ctx, owner)
         if owner.agent_id in self._candidates:
             # A candidate's copy stays for its step's pick (`_pick`); one that did not
-            # finish is out of it, kept for the user as any agent's that stopped.
+            # finish is out of it, left on disk as a loser is (the switch off: kept, as any).
             ended()
             if status == "completed":
                 return ""
+            if self._takes_in(owner.run_id):
+                return candidates_pick.left(self, {owner.agent_id: owner.name}).strip()
             changed = await self._through_any_stop(
                 owner.run_id, self._keep_stopped(owner.agent_id, copy)
             )

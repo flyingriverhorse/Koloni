@@ -53,6 +53,12 @@ ROUND_NOTE = (
 HELD = "None passed KOLONİ's gate ({outs}): nothing of theirs went into the work"
 # A candidate's copy no pick took in: left on disk (`CandidatesMixin._leave_copy`), said where.
 LEFT = " {name}'s copy stays at {path}: nothing takes it in."
+# The picked one's copy where its lead works in the project itself, git holding no branch for it
+# (K3b-1): left as the others are, never written in - a write there could not be taken back.
+NO_GIT_TAKES_NONE = (
+    "A project without a git branch takes no candidate's work in by itself: copy what you want "
+    "from the picked one's folder by hand."
+)
 # The lead's worktree changed while the round's candidates worked (`_recipe_moved`): a fact said.
 RECIPE_MOVED = (
     "The lead's worktree changed while the candidates worked ({files}): not KOLONİ's, nor the "
