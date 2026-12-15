@@ -28,6 +28,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_cost_scenarios import THIN, fixed
 from tests.test_recipe_proof_scenarios import (
@@ -43,6 +44,7 @@ from tests.test_recipe_proof_scenarios import (
 )
 from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
+from tests.test_take_in_scenarios import needs_git
 
 
 @pytest.fixture(autouse=True)
@@ -415,6 +417,49 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     debugger = next(one for one in snap["agents"] if one["role_name"] == "Debugger")
     assert debugger["copy"] is None, debugger["copy"]
     assert (project_dir / TEST).read_text(encoding="utf-8") == "def test_calc(): pass\n"
+    answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id)
+
+
+@needs_git
+def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
+    make_client, wait_run, repo, monkeypatch
+):
+    # (The same on a git project, as production meets it: the Debugger works in its lead's
+    # branch's worktree, a copy whose `Copy.changes` `tests_of` reads - off the event loop.)
+    import asyncio
+    import sys
+
+    from app.workspace.copies import Copy
+
+    on_loop, scan = [], Copy.changes
+
+    def changes(self, *args, **kwargs):
+        if sys._getframe(1).f_code.co_name == "tests_of":  # (ours; others are no business here)
+            try:
+                asyncio.get_running_loop()
+                on_loop.append(True)
+            except RuntimeError:
+                on_loop.append(False)
+        return scan(self, *args, **kwargs)
+
+    monkeypatch.setattr(Copy, "changes", changes)
+    red_then_gut = step(
+        call("run_command", {"command": RUN}, "kr"),
+        call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
+    )
+    client, cid, run_id = bugfix(
+        make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+    )
+    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
+    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    assert on_loop and not any(on_loop), on_loop
+    # (where it worked: its lead's branch's worktree - its gutted test is not in the project)
+    states = {one["name"]: (one["copy"] or {}).get("state") for one in snap["agents"]}
+    assert states[LEAD] == "own", states
+    assert not (repo / TEST).exists() or (repo / TEST).read_text(encoding="utf-8") != (
+        "def test_calc(): pass\n"
+    )
     answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 
