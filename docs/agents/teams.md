@@ -125,8 +125,9 @@ no place among the agents at work: its box says it is waiting.
   and may wait again.
 - One wait lasts at most 10 minutes. After that the agent is told the other team is still at work,
   and may wait again, go on without it, or end with what is left undone.
-- An agent waits at most three times in its work.
-- Two teams cannot wait for each other: the second is told to do its part first.
+- An agent may wait as often as it needs; no count of its waits is kept.
+- Two teams cannot wait for each other, nor three or more in a ring (each waiting for the next):
+  the one whose wait would close it is told at once to do its part first.
 - A team not opened in this answer has nothing to wait for.
 - **Stop** on the waiting team ends the wait, and its work.
 
