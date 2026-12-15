@@ -8,15 +8,19 @@ import time
 from datetime import datetime
 
 import httpx2
+import pytest
 from alembic import command
 
+from app.agent import take_in_gates
 from app.db.models import FileChange, Provider
 from app.llm import model_client, providers
 from app.llm.model_client import OpenAICompatClient
 from app.llm.providers import most_at_once
 from app.shapes.schemas import ProviderOut
 from tests.conftest import Gate, scaled
+from tests.test_agent_talk import in_project
 from tests.test_chat_flow import text
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_parallel import SPAWN_BOTH, now_snap, statuses, until
 from tests.test_session_agent import (
@@ -26,6 +30,13 @@ from tests.test_session_agent import (
     start,
 )
 from tests.test_spawn import begin, reported, role_id, spawn
+from tests.test_take_in_scenarios import LONG
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -203,13 +214,13 @@ def test_a_cli_leads_two_spawns_of_one_message_work_at_the_same_time(
     # Both reports reached the Lead, read in one more run of its CLI; the calls end with them.
     notes = [m for m in snap["messages"] if m["role"] == "agent"]
     assert sorted(reported(m["content"]) for m in notes) == [
-        "Coder finished.\n\nA done",
-        "Tester finished.\n\nB done",
+        "Coder finished.\n\nA done" + in_project("Coder"),
+        "Tester finished.\n\nB done" + in_project("Tester"),
     ]
     assert all(m["delivered_at"] for m in notes)
     assert [reported(t["result"]) for t in snap["tool_calls"]] == [
-        "Coder finished.\n\nA done",
-        "Tester finished.\n\nB done",
+        "Coder finished.\n\nA done" + in_project("Coder"),
+        "Tester finished.\n\nB done" + in_project("Tester"),
     ]
     assert snap["messages"][-1]["content"] == "Both done."
     assert "B done" in session_app.record()["stdin"]
@@ -247,7 +258,7 @@ def test_a_report_that_comes_while_the_cli_works_rides_on_its_next_result(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     _started, listed = (r["content"][0]["text"] for r in session_app.record()["results"])
     assert "Message from Coder (" in listed and reported(listed).endswith(
-        "Coder finished.\n\nA done"
+        "Coder finished.\n\nA done" + in_project()
     )
     # Read with that result: no run of the CLI more.
     assert snap["messages"][-1]["content"] == "Read it."
@@ -256,9 +267,10 @@ def test_a_report_that_comes_while_the_cli_works_rides_on_its_next_result(
 def test_a_check_opened_while_a_helpers_work_waits_in_its_copy_is_told_where_work_is(
     session_app,
     wait_run,
-    project_dir,
+    repo,
     tmp_path,  # noqa: F811
 ):
+    project_dir = repo  # (a git project: the Coder works on a branch of its own, 0.1.14)
     # R161 (live): a CLI Lead, answered at once, opened the Reviewer while the Coder's work was
     # still in its copy (its Take in to come): the Reviewer read the project and found it missing.
     # It was refused then; G41 (live): so was a Reviewer of a FINISHED candidate's branch while the
@@ -291,7 +303,10 @@ def test_a_check_opened_while_a_helpers_work_waits_in_its_copy_is_told_where_wor
             == 200
         )
     cid, run_id = start(client, project_dir, provider)
-    a.wait_partial()  # (written in its copy, still at work)
+    # (Its branch's worktree is made before its first step: 3.5 s of git under load, seen here -
+    # waited for as the branch tests do, `LONG`.)
+    until(client, cid, lambda s: "write_file" in [t["name"] for t in s["tool_calls"]], LONG)
+    a.wait_partial()  # (written in its worktree, still at work)
     wrote.write_text("")
     results(session_app, 2)
     a.release()
@@ -299,7 +314,9 @@ def test_a_check_opened_while_a_helpers_work_waits_in_its_copy_is_told_where_wor
     assert [x["name"] for x in snap["agents"]] == ["Lead", "Coder", "Reviewer"]
     (reviewer,) = [x for x in snap["agents"] if x["name"] == "Reviewer"]
     assert CHECK_BESIDE.format(names="Coder") in reviewer["task"], reviewer["task"]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "A = 1\n"
+    # (and its work waits on its branch for the Orchestrator's take_in)
+    assert not (project_dir / "a.py").exists()
+    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
 
 
 def _runs(path):
@@ -454,7 +471,8 @@ def test_a_cli_lead_and_three_cli_sub_agents_are_held_to_a_clis_three_and_all_fi
     kids_go.write_text("")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert set(statuses(snap).values()) == {"completed"}
+    # (The Lead's row may say it ended a few ms after its run does: waited for, not read once.)
+    snap = until(client, cid, lambda s: set(statuses(s).values()) == {"completed"})
     assert snap["messages"][-1]["content"] == "All done."
     assert most == 3
 
