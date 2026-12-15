@@ -20,6 +20,7 @@ from app.agent import (
     TURN_ENDING,
     USER_TOLD,
     ToolError,
+    take_in_gates,
 )
 from app.agent.talk_mixin import NO_REPLY
 from app.agent.words import STEER_UNKNOWN, WORD_MAYBE_UNREAD, WORD_NOT_SENT
@@ -33,6 +34,13 @@ from tests.test_spawn import begin, call, role_id, spawn, step
 OWN = {"Origin": "http://127.0.0.1:8790"}
 QUOTED = '"use blue"'
 ECHOES = "2.1.332"  # (C2: the stand-in Claude Code's version, from which it echoes a line)
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
 LEADS = AGENT_STEERED.format(message='Message from Lead (the agent you work for):\n\n"use blue"')
 
 
@@ -383,6 +391,17 @@ def test_only_the_agent_it_works_for_writes_into_its_turn_and_each_counts_to_the
             (found := {c.name: c for c in runner._ctxs.values()}).keys()
             >= {"Lead", "Coder", "Reviewer"}
             and found
+        )
+    )
+    # (0.1.14, take_in on: each is "proposed" a moment while its place is decided - both at work
+    # before the Lead's message, as both were at once before)
+    until(
+        lambda: (
+            {
+                a["name"]: a["status"]
+                for a in client.get(f"/api/conversations/{cid}").json()["agents"]
+            }
+            == {"Lead": "waiting", "Coder": "running", "Reviewer": "running"}
         )
     )
     gate.wait_partial()
