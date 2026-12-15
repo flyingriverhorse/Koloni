@@ -28,7 +28,6 @@ from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, calls, write
-from tests.test_parallel import until
 from tests.test_project_map import _link, _put
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git, repository
@@ -224,7 +223,7 @@ PART_SECRET = "sk-part-k2-made-up-4471"
 NEVER = [".env", ".git/config", ".koloni/worktrees", "../outside.txt"]
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def take_in_on(monkeypatch):
     """As the app runs: every answer's Orchestrator takes work in (the suite's switch, on)."""
     from app.agent import take_in_gates
@@ -332,31 +331,6 @@ def test_a_part_agent_works_on_a_branch_in_its_folder(
     assert merge["branch"]["name"] == record["on_branch"] and merge["status"] == "applied"
     assert result_of(model, "t").startswith(MERGED.split("{")[0]), result_of(model, "t")
     assert read(root, "core/pkg/a.py") == "A = 2\n"
-
-
-def test_a_root_lockfile_from_a_whole_copy_waits_for_the_user_too(make_client, project):
-    # K-lead-folder (R115): a Coder opened without folder ran npm install at the root of its
-    # whole copy, and the root lockfile went in at Full auto. A lockfile in a part does not wait.
-    # (The suite's switch off here: 0.1.13's own way in, which still makes a plain copy.)
-    client, _model, cid, _run_id = started(
-        make_client,
-        project,
-        {
-            "Lead": [step(spawn(None)), text("done")],
-            "Coder": [
-                step(write("core/uv.lock", "x")),
-                step(write("package-lock.json", "{}", "w2")),
-                text("done"),
-            ],
-        },
-    )
-    snap = until(
-        client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=15
-    )
-    found = {f["path"]: f["state"] for f in snap["merges"][0]["files"]}
-    assert found == {"core/uv.lock": "applied", "package-lock.json": "ready"}
-    assert "from a working copy" in snap["merges"][0]["files"][1]["note"]
-    assert (project / "core" / "uv.lock").exists() and not (project / "package-lock.json").exists()
 
 
 @needs_git

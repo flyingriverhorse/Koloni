@@ -3,27 +3,67 @@ here fails with its guard taken out. And what a native Codex sub-agent writes st
 the project, by an absolute path, from its copy.
 """
 
+import hashlib
+import json
 import os
 from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.agent.words import IN_THE_PROJECT
 from app.config import load_settings
 from app.workspace import copies
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, calls, write
+from tests.test_claim_scenarios import agent, git_project, write
 from tests.test_claude_native import claude_app, hello  # noqa: F401  (a fixture)
-from tests.test_copy_later_scenarios import again, interrupted
 from tests.test_copy_places import mark
-from tests.test_copy_runner import ORIGIN, at_work, card_of, kept_folders
-from tests.test_copy_scenarios import files, one, run, seen
+from tests.test_copy_runner import ORIGIN
+from tests.test_copy_scenarios import files, one
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_native_copies import LEAD, WRITE, begin, changes, copies_left
+from tests.test_native_copies import LEAD, WRITE, begin, changes
+from tests.test_old_kept_cards import card_of as old_card_of
+from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_parallel import until
 from tests.test_spawn import call, role_id, spawn, step
+
+HI = "print('hi')\n"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+@pytest.fixture
+def project_dir(project_dir, monkeypatch):
+    """K3a, as the app runs: the project a git repository of one commit - every sub-agent here
+    works on a branch of its own, in a worktree, its work waiting on its card for a take_in or the
+    user's Merge (where git holds none it works in the project itself, and nothing is guarded)."""
+    return git_project(project_dir, monkeypatch)
+
+
+def worktrees(project_dir):
+    """The worktrees KOLONİ holds for the project's branches (`.koloni/worktrees/<key>/<name>`)."""
+    return [one for one in project_dir.glob(".koloni/worktrees/*/*") if one.is_dir()]
+
+
+def merged(client, cid, name="Coder"):
+    """`name`'s kept branch card taken in by the user's Merge: what the Merge answered."""
+    snap = until(
+        client,
+        cid,
+        lambda s: any(
+            m["status"] == "kept" and agent(s, name)["id"] == m["agent_id"] for m in s["merges"]
+        ),
+        timeout=20,
+    )
+    (card,) = [m for m in snap["merges"] if m["agent_id"] == agent(snap, name)["id"]]
+    went = client.post(f"/api/merges/{card['id']}/approve")
+    assert went.status_code == 200, went.text
+    return went.json()
 
 
 def by_the_cli(snap):
@@ -66,8 +106,10 @@ def test_what_is_written_in_the_project_is_not_looked_for_in_a_native_agents_cop
     assert client.get(f"/api/conversations/{cid}").json()["file_changes"] == []
     client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
     snap = wait_run(client, cid, run_id, timeout=20)
-    # in the project only once its copy was taken in
-    assert [c[:2] for c in changes(snap)] == [("silent.txt", "applied")]
+    # never on record as changed in the project; in the project only once its branch went in
+    assert not [c for c in changes(snap) if c[1] == "applied"], changes(snap)
+    assert not (project_dir / "silent.txt").exists()
+    merged(client, cid)
     assert (project_dir / "silent.txt").read_text(encoding="utf-8") == "not said yet\n"
 
 
@@ -270,8 +312,9 @@ def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_
     client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    merged(client, cid)
     assert (project_dir / "mine.txt").read_text(encoding="utf-8") == "in the copy\n"
-    assert hello(project_dir) == "print('hi')\n" and copies_left(settings_env) == []
+    assert hello(project_dir) == "print('hi')\n" and worktrees(project_dir) == []
 
 
 def test_what_a_native_agy_sub_agent_would_write_straight_into_the_project_is_refused(
@@ -303,11 +346,12 @@ def test_what_a_native_agy_sub_agent_would_write_straight_into_the_project_is_re
     cid, run_id = begin(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert sorted(changes(snap)) == [("mine.txt", "applied", "cli")]
+    assert sorted(changes(snap)) == [("mine.txt", "in_copy", "cli")]  # (in its worktree)
     assert any("outside your working copy" in said for said in by_the_cli(snap))
     assert hello(project_dir) == "print('hi')\n"  # never written
+    merged(client, cid)
     assert (project_dir / "mine.txt").read_text(encoding="utf-8") == "in the copy\n"
-    assert copies_left(settings_env) == []
+    assert hello(project_dir) == "print('hi')\n" and worktrees(project_dir) == []
 
 
 def the_copy(client):
@@ -414,7 +458,8 @@ def test_what_a_command_of_native_agy_writes_into_the_project_is_on_record_as_th
     # taking it back is the user's to do, on its own row
     assert hello(project_dir) == "print('straight in')\n"
     assert client.post(f"/api/file-changes/{direct['id']}/revert").status_code == 200
-    assert hello(project_dir) == "print('hi')\n" and copies_left(settings_env) == []
+    # (its worktree, which changed nothing, is gone with its end)
+    assert hello(project_dir) == "print('hi')\n" and worktrees(project_dir) == []
 
 
 def test_what_another_agents_merge_brings_into_the_project_is_not_put_down_to_native_agy(
@@ -467,8 +512,10 @@ def test_what_another_agents_merge_brings_into_the_project_is_not_put_down_to_na
         "run"
     ]["id"]
     until(client, cid, lambda s: (project_dir / "sneaky.txt").exists(), timeout=20)
-    held.release()  # the Writer's copy is taken in while agy works
-    snap = until(client, cid, lambda s: agent(s, "Writer")["status"] == "completed", timeout=20)
+    held.release()
+    until(client, cid, lambda s: agent(s, "Writer")["status"] == "completed", timeout=20)
+    merged(client, cid, "Writer")  # the Writer's branch goes in while agy works
+    snap = client.get(f"/api/conversations/{cid}").json()
     by = {a["id"]: a["name"] for a in snap["agents"]}
 
     def on_record(snap):
@@ -476,7 +523,7 @@ def test_what_another_agents_merge_brings_into_the_project_is_not_put_down_to_na
             (c["path"], c["status"], c["origin"], by[c["agent_id"]]) for c in snap["file_changes"]
         )
 
-    both = [("other.txt", "applied", "koloni", "Writer"), ("sneaky.txt", "applied", "cli", "Coder")]
+    both = [("other.txt", "merged", "koloni", "Writer"), ("sneaky.txt", "applied", "cli", "Coder")]
     assert on_record(snap) == both
     go.touch()
     snap = wait_run(client, cid, run_id, timeout=20)
@@ -591,8 +638,10 @@ def test_a_path_native_agy_names_from_its_copy_is_followed_from_the_copy(
     """`..\\..\\x` was followed from the folder the server runs in: the project's file it
     leads to from the copy was called a file outside, of which KOLONİ keeps no copy. (Since
     slice 89e it is followed from the copy before it runs, and refused: out of the copy.)"""
-    tree = copies.folder(load_settings(settings_env).runtime_root) / "any" / copies.TREE
-    up = os.path.relpath(project_dir / "hello.py", tree)
+    # (K3a: its worktree is in the project's own worktrees folder: `<key>/<its name>/tree`)
+    runtime = load_settings(settings_env).runtime_root
+    tree = copies.in_project(project_dir, runtime, copies.WORKTREES) / "any" / copies.TREE
+    up = os.path.relpath(Path(os.path.realpath(project_dir)) / "hello.py", tree)
     assert not Path(up).is_absolute()
     client, provider, _ = agy_app(
         [
@@ -643,10 +692,13 @@ def test_a_reading_agy_below_an_agent_with_a_copy_reads_in_that_copy(
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Helper")["status"] == "completed"
-    assert agent(snap, "Coder")["copy"] == {"state": "own"}
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
     seen = agy_app.record()
-    assert Path(seen["cwd"]).is_relative_to(
-        copies.folder(load_settings(settings_env).runtime_root, project_dir)
+    # (in the Coder's branch's worktree, in the project's own worktrees folder)
+    assert (
+        Path(seen["cwd"])
+        .resolve()
+        .is_relative_to((project_dir / ".koloni" / "worktrees").resolve())
     )
     assert Path(seen["cwd"]).name == copies.TREE
     assert "--dangerously-skip-permissions" not in seen["argv"]
@@ -738,28 +790,30 @@ def test_a_file_outside_both_the_copy_and_the_project_is_not_written(
 
 
 def test_a_file_apply_on_a_kept_card_shows_again_is_labelled_as_a_kept_copys_files_are(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
     """It has no diff to show: its label is all the card says of it, and that is not left
-    to what the copy's folder says the file was."""
-    (project_dir / "data.bin").write_bytes(b"\xfe1")
-    over = "python -c \"open('data.bin','wb').write(bytes([254, 50]))\""
-    cid = at_work(settings_env, project_dir, [step(run(over))])
-    (folder,) = kept_folders(settings_env)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    to what the copy's folder says the file was. (K3a: a kept plain copy is an older KOLONİ's
+    card, written as 0.1.13 left it.)"""
+    folder = old_card(settings, project_dir, "runtime", {"hello.py": HI}, base={"hello.py": HI})
+    # (data.bin, not text, was the project's as the copy was made; a command's rewrote it there)
+    for there, held in (
+        (project_dir, b"\xfe1"),
+        (folder / "base", b"\xfe1"),
+        (folder / "tree", b"\xfe2"),
+    ):
+        (there / "data.bin").write_bytes(held)
+    said = json.loads((folder / copies.BASE_FILE).read_text(encoding="utf-8"))
+    said["files"]["data.bin"] = hashlib.sha256(b"\xfe1").hexdigest()
+    (folder / copies.BASE_FILE).write_text(json.dumps(said), encoding="utf-8")
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
         assert files(card) == {"data.bin": "conflict"}
         # (slice 30) whose file is taken is the user's to say, and the card says why it asks
         assert card["files"][0]["whole"] is True and "no diff" in card["files"][0]["note"]
         (folder / "tree" / "data.bin").write_bytes(b"\xfe3")  # since the card was shown
-        assert (
-            client.post(
-                f"/api/merges/{card['id']}/approve",
-                json={"choices": {"data.bin": "agent"}, "shown": seen(card)},
-            ).status_code
-            == 409
-        )
-        said = card_of(client, cid)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        said = old_card_of(client)
         assert said["status"] == "kept" and files(said) == {"data.bin": "conflict"}
         assert said["files"][0]["whole"] is True
         assert (project_dir / "data.bin").read_bytes() == b"\xfe1"
@@ -857,20 +911,22 @@ def test_one_patch_of_a_native_sub_agent_to_two_of_the_projects_files_is_refused
 
 
 def test_apply_on_a_kept_card_does_not_delete_a_file_that_was_refused(
-    settings_env, project_dir, tmp_path
+    settings, project_dir, tmp_path, monkeypatch
 ):
     """Its path in the project runs through a link, so it was never offered: what the
-    copy holds of it is nowhere else, and goes only with Discard."""
-    cid = at_work(
-        settings_env,
+    copy holds of it is nowhere else, and goes only with Discard. (K3a: an older KOLONİ's kept
+    copy, written as 0.1.13 left it.)"""
+    folder = old_card(
+        settings,
         project_dir,
-        [step(write("a.txt", "A")), step(write("sub/new.txt", "x", "w2"))],
+        "runtime",
+        {"hello.py": HI, "a.txt": "A", "sub/new.txt": "x"},
+        base={"hello.py": HI},
     )
-    (folder,) = kept_folders(settings_env)
     (tmp_path / "elsewhere").mkdir()
     copies._link(project_dir / "sub", tmp_path / "elsewhere")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
         assert files(card) == {"a.txt": "ready", "sub/new.txt": "refused"}
         said = client.post(f"/api/merges/{card['id']}/approve")
         assert said.status_code == 200 and said.json()["status"] == "kept"
@@ -878,15 +934,17 @@ def test_apply_on_a_kept_card_does_not_delete_a_file_that_was_refused(
         assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
         assert (folder / "tree" / "sub" / "new.txt").read_text(encoding="utf-8") == "x"
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-        assert kept_folders(settings_env) == [] and list((tmp_path / "elsewhere").iterdir()) == []
+        assert not folder.exists() and list((tmp_path / "elsewhere").iterdir()) == []
 
 
 @pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_a_copy_taken_in_while_the_app_runs_is_kept_while_it_holds_a_file_that_was_refused(
     make_client, wait_run, project_dir, tmp_path, mode
 ):
-    """After Apply on its card, or taken unasked: the refused file is nowhere but in the
-    copy, which went with the rest of it. It stays as a kept card, to discard."""
+    """After the user's Merge of its branch: the refused file - its path in the project runs
+    through a link - is not on its card, and nothing goes through the link.
+    OPEN QUESTION (to the product side, K3a review): what becomes of the branch's worktree kept
+    after its Merge with what the merge did not take, and no card to discard it - not pinned here."""
     held = Gate()
     client, _model, cid, run_id = one(
         make_client,
@@ -898,6 +956,8 @@ def test_a_copy_taken_in_while_the_app_runs_is_kept_while_it_holds_a_file_that_w
         ],
         permission_mode=mode,
     )
+    # (its worktree is made before it starts: git's own time, then its writes and its gate)
+    until(client, cid, lambda s: any(t["provider_call_id"] == "w2" for t in s["tool_calls"]), 20)
     held.wait_partial()
     (tmp_path / "elsewhere").mkdir()
     copies._link(project_dir / "sub", tmp_path / "elsewhere")
@@ -905,35 +965,28 @@ def test_a_copy_taken_in_while_the_app_runs_is_kept_while_it_holds_a_file_that_w
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed" and snap["claims"] == []
     (card,) = snap["merges"]
-    assert card["status"] == "kept"
-    assert files(card) == {"a.txt": "applied", "sub/new.txt": "refused"}
+    assert card["status"] == "kept" and files(card) == {"a.txt": "ready"}  # (it leads out)
+    went = merged(client, cid)
+    assert went["status"] == "applied"
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    kept = Path(card["kept_in"])
-    assert (kept / "sub" / "new.txt").read_text(encoding="utf-8") == "x"
-    assert (
-        "not applied to the project: sub/new.txt (it leads out"
-        in calls(snap, "Lead", "spawn_agent")[0][1]
-    )
-    # nothing of it is left to apply: it is the user's to discard
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-    assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-    assert not kept.exists() and list((tmp_path / "elsewhere").iterdir()) == []
+    assert list((tmp_path / "elsewhere").iterdir()) == []  # (nothing through the link)
 
 
 @pytest.mark.parametrize("decision", ["approve", "reject"])
 def test_a_copy_kept_in_the_users_data_folder_is_still_found_once_copies_live_in_the_runtime_root(
-    settings_env, project_dir, tmp_path, decision
+    settings, project_dir, tmp_path, monkeypatch, decision
 ):
     """Where copies are made is told by what is above the runtime root now; where a kept
-    one is, by where it was made."""
+    one is, by where it was made. (K3a: an older KOLONİ's kept copy, written as 0.1.13 left it
+    in the copies folder of then; the project is in git: its copies outside it.)"""
     mark(tmp_path / "runtime", "AGENTS.md")  # copies are made in the user's data
-    (project_dir / ".git").mkdir()  # (K-koloni-alan: a project in git: its copies outside it)
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
+    folder = old_card(
+        settings, project_dir, "runtime", {"hello.py": HI, "AGENTS.md": "A"}, base={"hello.py": HI}
+    )
     assert folder.is_relative_to(tmp_path / "user-data")
     (tmp_path / "runtime" / "AGENTS.md").unlink()  # from here on, in the runtime root
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
         assert card["status"] == "kept" and files(card) == {"AGENTS.md": "ready"}
         assert card["kept_in"] == str(folder / "tree")
         assert client.post(f"/api/merges/{card['id']}/{decision}").status_code == 200

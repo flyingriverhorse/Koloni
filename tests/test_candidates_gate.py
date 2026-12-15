@@ -23,6 +23,7 @@ from tests.test_candidates_evidence import (
     evidence,
     lines_run,
     started,
+    take_in_on,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
 )
 from tests.test_candidates_evidence import TESTS as TESTS_OF
 from tests.test_candidates_evidence import scripts as with_tests
@@ -431,11 +432,15 @@ def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
     assert (project_dir / "test_a.py").read_text(encoding="utf-8") == TESTS_OF + ADDED
 
 
-def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None, script=None):
+def begin_with(
+    client, project_dir, test=PYTEST, measure=False, drawn=None, script=None, repo=False
+):
     """The evidence tests' tiny project (a.py, its tests, the measure script - `script`, else
     SCRIPT) - its test command `test` (None: none), the measure only where `measure` - and the Tries
     recipe, at Full auto. Every file is written before the turn begins: its copies are seeded from
-    the project as it starts (a rewrite after it raced them - CI saw an empty measure.py)."""
+    the project as it starts (a rewrite after it raced them - CI saw an empty measure.py). `repo`: a
+    git repository of them - the recipe's lead in its branch's worktree, the copy the start is
+    rebuilt from (none where the lead works in the project itself)."""
     from tests.test_candidates_chat import OWN
     from tests.test_candidates_evidence import ONE
     from tests.test_chat_teams_scenarios import teams_of
@@ -446,6 +451,10 @@ def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None, scri
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     (project_dir / "test_a.py").write_text(TESTS_OF, encoding="utf-8")
     (project_dir / "measure.py").write_text(script or SCRIPT, encoding="utf-8")
+    if repo:
+        from tests.test_take_in_scenarios import repository
+
+        repository(project_dir)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     body = {"check_command": test} if test else {}
     if measure:
@@ -509,7 +518,7 @@ def test_row_6_full_auto_none_pass_nothing_goes_in_and_every_copy_stays_on_disk(
     make_client, wait_run, project_dir
 ):
     client, _model = make_client(with_tests(FAILS, None))
-    cid, run_id = started(client, project_dir, "full_auto")
+    cid, run_id = started(client, project_dir, "full_auto", repo=True)  # (the start: its lead's)
     snap = wait_run(client, cid, run_id, timeout=120)
     state = row(snap)
     assert state["status"] == "stopped", state
@@ -846,7 +855,7 @@ def test_none_passed_with_one_that_wrote_then_broke_says_what_is_kept(
             "Coder 3": [step(write("a.py", FAILS, id="w3")), text("built"), *FILL],
         }
     )
-    cid, run_id = begin_with(client, project_dir, drawn=three)
+    cid, run_id = begin_with(client, project_dir, drawn=three, repo=True)  # (the start: its lead's)
     snap = wait_run(client, cid, run_id, timeout=150)
     assert row(snap)["why"].startswith("None passed KOLONİ's gate ("), row(snap)
     said = results(snap)

@@ -6,23 +6,41 @@ is done; another agent that wants the same file waits - it is not refused, and i
 write over what the first one did. Different files do not wait for each other.
 """
 
-from importlib.util import find_spec
-
 import pytest
 
 pytest.importorskip("app.workspace.claims")  # written before the code: skipped until it exists
 
-# Since slice 19b a sub-agent changes files in a working copy of its own, and the project
-# gets them when its work is over: where a scenario looked into the project while the agent
-# was still at work, or after Stop, it looks at what holds since then.
-COPIES = find_spec("app.workspace.copies") is not None
-
+# K3a (15 Dec 2026): claims hold between agents that work in the project itself - here a folder
+# with no git, where git holds no branch for an agent and it writes in the project as it goes. An
+# agent on a branch holds its files apart (they meet at the merge: `AgentRunner._claim`).
+from app.agent import take_in_gates  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+def git_project(project_dir, monkeypatch, ignore=""):
+    """`project_dir` as a git repository of one commit of what it holds - `ignore` its .gitignore -,
+    none of the user's own git settings in it: every agent the Orchestrator opens there works on a
+    branch of its own, in a worktree (0.1.14)."""
+    from tests.test_take_in_scenarios import repository
+
+    empty = project_dir.parent / "gitconfig"
+    empty.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    if ignore:
+        (project_dir / ".gitignore").write_text(ignore, encoding="utf-8")
+    repository(project_dir)
+    return project_dir
 
 
 def write(path, content, id="w"):
@@ -95,8 +113,7 @@ def test_the_second_agent_waits_for_the_first_to_finish_with_the_file(
     assert waits(snap, "Coder 2") == ("Coder", "shared.txt")
     assert agent(snap, "Coder 2")["status"] == "blocked"
     assert {"path": "shared.txt", "agent_id": agent(snap, "Coder")["id"]} in snap["claims"]
-    if not COPIES:
-        assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
+    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
     # waiting, not refused: the call is still open
     assert calls(snap, "Coder 2", "write_file")[0][0] in ("running", "pending")
     first.release()
@@ -247,35 +264,6 @@ def test_two_agents_waiting_for_each_other_do_not_wait_for_ever(make_client, wai
     assert snap["claims"] == []
 
 
-def test_a_change_waiting_for_the_users_yes_holds_the_file_too(make_client, wait_run, project_dir):
-    if COPIES:
-        pytest.skip(
-            "asked once per agent since 19b: tests/test_copy_scenarios.py, "
-            "test_a_card_waiting_for_the_user_holds_its_files"
-        )
-    second = Gate()
-    client, model, cid, run_id = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [two(), text("done")],
-            "Coder": [step(write("shared.txt", "one")), text("A done")],
-            "Coder 2": [second.step(step(write("shared.txt", "two"))), text("B done")],
-        },
-        permission_mode="auto_edit",
-    )
-    snap = until(client, cid, lambda s: any(f["status"] == "proposed" for f in s["file_changes"]))
-    second.release()
-    snap = until(client, cid, lambda s: waits(s, "Coder 2") is not None)
-    # one change is put before the user, not two for the same file
-    proposed = [f for f in snap["file_changes"] if f["status"] == "proposed"]
-    assert [f["path"] for f in proposed] == ["shared.txt"]
-    assert client.post(f"/api/file-changes/{proposed[0]['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
-    assert [f["path"] for f in snap["file_changes"]] == ["shared.txt"]
-
-
 def test_an_agent_that_waits_for_a_file_gives_its_place_to_another(
     make_client, wait_run, project_dir
 ):
@@ -328,7 +316,5 @@ def test_stop_ends_a_turn_in_which_an_agent_waits_for_a_file(make_client, wait_r
     assert snap["runs"][0]["status"] == "cancelled"
     assert snap["claims"] == []
     assert all(a["status"] != "blocked" and not a.get("waiting_for") for a in snap["agents"])
-    if COPIES:  # Stop leaves nothing of an unfinished agent in the project
-        assert not (project_dir / "shared.txt").exists()
-    else:
-        assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
+    # (it wrote in the project itself: what it wrote stays, and the waiter wrote nothing over it)
+    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
