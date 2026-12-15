@@ -484,7 +484,7 @@ MOVED_ON = "{name} moved from {old} to {new}, {where}: {why}."
 
 FOLDER_SKIPPED = (
     "\n\nThe task names the part {part}: pass it as folder next time, so the "
-    "agent works in that part alone."
+    "agent works in that part."
 )
 
 # Whose Stop a halted agent ends "cancelled" by (`_run_child`), as `stop_agent` words them.
@@ -1302,9 +1302,8 @@ class SpawnMixin:
         if on_branch is not None:
             if not isinstance(on_branch, str):
                 raise ToolError("argument on_branch must be a string")
-            if refused := self._no_branch_here(ctx) or (
-                folder and "give on_branch or folder, not both: a branch holds the whole project"
-            ):
+            # (With folder too: its branch holds the whole project, its commands run in the part.)
+            if refused := self._no_branch_here(ctx):
                 raise ToolError(refused)
             try:
                 on_branch = git.branch_name(on_branch)

@@ -67,7 +67,7 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
-from app.agent.words import AGENT_TERMINAL, OPEN, PLAN_GO, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.agent.words import AGENT_TERMINAL, PLAN_GO, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.checked import proof_before
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.shapes.serialize import merge_out, message_out
@@ -195,15 +195,14 @@ class TakeInMixin:
         """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
         6): one that may change things - or a team's lead, whatever its tools (T2): its helpers,
         a recipe's steps' agents, write in its worktree -, opened by the Orchestrator of a turn
-        that takes work in itself (`_takes_in`: any but a plan turn) - not a candidate (it
+        that takes work in itself (`_takes_in`: any but a plan turn) - an agent of one part too: its
+        branch holds the whole project, its commands run in its part (K2) - not a candidate (it
         still has a copy of its kind), nor a
         CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer whose
         commands only read (`_review_commands`: it runs where it reads)."""
         lead = ctx.agent_id in self._leads
         return (
             ctx.depth == 1
-            # shortcut: a part's agent keeps its part's copy; S2c starts it in its part of one.
-            and not ctx.part
             and (lead or can_change_things(ctx.tools))
             and ctx.agent_id not in self._review_commands
             and not only_in_project(ctx.model, ctx.tools)
@@ -311,7 +310,8 @@ class TakeInMixin:
             return await self._branch_waits(owner, copy, ended, status == "completed")
         if status != "completed" or copy.branch:
             return None
-        check, root = _stopped_check(), False
+        # (No part copy is made since K2: `ROOT_OF_PART` is an older card's alone.)
+        check = _stopped_check()
         try:
             files: dict[str, dict] = {}
             if await self._copy_changes(owner, copy, files) or not [
@@ -319,14 +319,11 @@ class TakeInMixin:
             ]:
                 return None
             owns, check = await self._own_check(owner, copy, list(files))
-            root = copy.part is not None and any(
-                "/" not in path for path, one in files.items() if one["state"] in OPEN
-            )
             if check and owns and not unchosen(list(files.values()), {}):
                 await self._check(owner, copy, files, check, {}, None, owns)
         except asyncio.CancelledError:  # (Stop: kept as it stands, its check cut short)
             ended()
-            self._kept_for_lead(owner, copy, check, ROOT_OF_PART if root else None)
+            self._kept_for_lead(owner, copy, check, None)
             raise
         except Exception as exc:
             ended()
@@ -334,7 +331,7 @@ class TakeInMixin:
             raise
         ended()
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
-        said = self._kept_for_lead(owner, copy, check, ROOT_OF_PART if root else None)
+        said = self._kept_for_lead(owner, copy, check, None)
         if why := self._no_branch.pop(owner.agent_id, None):  # (as `_into_project` says it)
             from app.agent import NO_BRANCH  # (it imports this)
 

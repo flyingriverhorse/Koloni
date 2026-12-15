@@ -1221,7 +1221,8 @@ FOLDER_PROPERTY = {
     "type": "string",
     "description": "Optional: the project's part the sub-agent works in, by its path as the "
     'parts list gives it ("core/"), or "." for the whole project. Its commands run there '
-    "and it is told the part's AGENTS.md and test command. Left out: where you work.",
+    "and it is told the part's AGENTS.md and test command; on a git branch, the branch holds the "
+    "whole project. Left out: where you work.",
 }
 # spawn_agent's own git branch, offered to the Orchestrator of a project on one.
 ON_BRANCH_PROPERTY = {

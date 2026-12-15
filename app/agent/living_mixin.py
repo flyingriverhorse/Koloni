@@ -222,7 +222,7 @@ class LivingMixin:
         ctx: Ctx,
         owner: str,
         name: str,
-        how: tuple[bool, str | None],
+        linked: bool,
         left: dict | None,
         why: str,
     ) -> copies.Copy:
@@ -235,10 +235,9 @@ class LivingMixin:
         is told it too, and `git.Refused` is raised - it works in the project itself
         (`_made_copy`: "no_branch"). shortcut: a Stop while that new branch is made keeps it, as
         an old branch reopened is kept (`_unmade`'s `again`); it holds only KOLONİ's snapshot."""
-        linked, part = how
         if owner not in self._branch_only:
             self._no_branch[owner] = why
-            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked, part)
+            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked)
         known, gone = self._ctxs[owner], why.partition(": ")[0]
         no = gone
         if left:

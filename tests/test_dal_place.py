@@ -121,7 +121,7 @@ def test_a_branch_made_anew_under_the_gone_ones_name_is_said_so(tmp_path, monkey
     )
     why = f"there is no branch {old} any more: merged or deleted"
     left = {"branch": old, "at": None}
-    LivingMixin._branch_refused(runner, lead, "a1b2c3d4", "c", (False, None), left, why)
+    LivingMixin._branch_refused(runner, lead, "a1b2c3d4", "c", False, left, why)
     said, (_at, nudge) = runner._new_branch["a1b2c3d4"], runner._nudges["a1b2c3d4"][0]
     gone = f"could not go on on its branch {old} (there is no branch {old} any more)"
     assert gone in said, said
