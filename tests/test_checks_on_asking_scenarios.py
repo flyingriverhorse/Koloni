@@ -309,19 +309,22 @@ def test_a_deleted_test_file_is_no_green(deleted, make_client, wait_run, project
     assert "- in this work: 1 test deleted" in fact, fact
 
 
-@pytest.mark.parametrize(("after", "told"), [("check", True), ("tests", False)])
-def test_the_review_sentence_is_told_under_test_and_review(
-    after, told, make_client, wait_run, project_dir
-):
-    """Test and review in a plain chat: the tests, the kinds, and one sentence to the
-    Orchestrator that a big or security-touching change is read by a Reviewer it opens."""
-    from app.agent.words import CHECKS_YOURS, REVIEW_YOURS
+@pytest.mark.parametrize("old", ["check", "tests", "nothing"])
+def test_every_project_answer_is_told_its_checks(old, make_client, wait_run, project_dir):
+    """In every project answer (0.2.0: After a change is gone - a row saved at Tests only or
+    Nothing is read by nothing): the tests, and one sentence to the Orchestrator that a big or
+    security-touching change is read by a Reviewer it opens - whether to do either is its own."""
+    from app.agent.words import CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD
+    from app.db.settings_models import app_settings
 
     client, model = make_client([text("nothing to change")])
-    cid, run_id = begin(client, project_dir, check_command="python check.py", after_change=after)
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = old
+        session.commit()
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
     wait_run(client, cid, run_id)
     lead = str(model.calls[0][0]["content"])
-    assert CHECKS_YOURS in lead and (REVIEW_YOURS in lead) == told
+    assert all(one in lead for one in (CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD)), lead
 
 
 @pytest.mark.no_po

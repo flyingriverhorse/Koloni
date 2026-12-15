@@ -23,7 +23,7 @@ const mapLine = (name: string, map: MapOf, parts: number) => (
   </p>
 )
 
-/** A part's test command saved or taken back: the project is read again - After a change names the commands that run. */
+/** A part's test command saved or taken back: the project is read again - the page holds the commands that run. */
 const reread = (id: string) =>
   api.get<Project>(`/projects/${id}`).then(
     read => useApp.setState(s => ({ projects: s.projects.map(p => (p.id === read.id ? read : p)) })),

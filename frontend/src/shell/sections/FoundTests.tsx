@@ -1,4 +1,17 @@
+import { useState } from 'react'
+import type { Project } from '../../api/types'
 import { Row } from './part'
+
+/** The Project page's Named by the Orchestrator (0.1.11; When the work is done › More before): forget the test command
+ *  the Orchestrator named - sent only while there is one to forget; once forgotten, nothing is left to send, and the page is saved. */
+export function useForget(project: Project) {
+  const found = project.tests_found ?? {}
+  const [forget, setForget] = useState(false)
+  return {
+    patch: forget && Object.keys(found).length > 0 ? { forget_tests_found: true as const } : {},
+    row: <FoundTests found={found} forget={forget} setForget={setForget} />,
+  }
+}
 
 /** Whose a kept command is: the Orchestrator's, or one KOLONİ kept itself before 0.1.11 (from the project's files, an
  *  agent's run, its look). */

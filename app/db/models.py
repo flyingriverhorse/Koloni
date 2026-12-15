@@ -153,9 +153,8 @@ class Conversation(Base):
     # Each new message of the user's starts a plan turn first: the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
     plan_first: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Test and review changes, for this chat - None
-    # Settings' After a change, "off" none, "on" checked (Test and review where Settings' is
-    # Nothing). A recipe's turn follows the recipe (`proof.after_change_of`).
+    # Test and review changes, for this chat (None, "off", "on"): gone in 0.2.0 - whether to run
+    # the checks is the Orchestrator's. Kept for old databases, never read; no migration.
     after_change: Mapped[str | None] = mapped_column(String(3), default=None)
     # A page of this chat shown in the Workspace runs its scripts without asking -
     # the user's "Always run in this chat"; off, each page asks.

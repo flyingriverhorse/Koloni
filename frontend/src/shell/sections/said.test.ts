@@ -101,16 +101,10 @@ test('When you’re asked › More: what of it is not its default, in words - sa
   expect(askedSaid({ ...now, folded: [] })).not.toContain('Under More')
 })
 
-test('When the work is done: what run_checks runs, and whether the work is offered as a commit', () => {
-  const now = { after_change: 'check', git_commit: false } as const
-  expect(doneSaid(now)).toBe(
-    'run_checks runs the tests when the Orchestrator calls it, and a Reviewer it opens reads a big or security-touching change.',
-  )
-  expect(doneSaid({ ...now, after_change: 'tests', git_commit: true })).toBe(
-    'run_checks runs the tests when the Orchestrator calls it. Each sub-agent’s work is offered as a git commit.',
-  )
-  // (0.1.11: how a team's finished branch reaches yours is the Project page's: no longer said here)
-  expect(doneSaid({ ...now, after_change: 'nothing' })).toBe('Nothing is tested or reviewed after a change.')
+test('When the work is done: whether the work is offered as a commit (0.2.0: After a change is gone, so is its sentence)', () => {
+  expect(doneSaid({ git_commit: true })).toBe('Each sub-agent’s work is offered as a git commit.')
+  expect(doneSaid({ git_commit: false })).toBe('No git commit is offered for a sub-agent’s work.')
+  expect(doneSaid({ git_commit: false })).not.toMatch(/run_checks|tested|review/)
 })
 
 const spend = (over: Partial<Budget> = {}): Budget => ({

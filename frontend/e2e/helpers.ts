@@ -95,7 +95,6 @@ const APP = new Set([
   'longest_command',
   'hide_secrets',
   'canary',
-  'after_change',
   'git_commit',
   'check_kinds',
   'monthly_budget',
@@ -173,8 +172,6 @@ const APP_DEFAULTS = {
   search_order: 'builtin',
   search_agy: false,
   notify_desktop: false,
-  // (Kanıtlı bitiş: the specs written before it count the commands and cards of turns that change files; its own sets it.)
-  after_change: 'nothing',
   // (Full auto's judge, 0.1.9: the e2e app has no Fast-tier model, so at Full auto each command it looks at would wait on
   // a card - it fails closed since 0.1.10 - and the chat say so; the specs written before it count those cards and read
   // those chats; its own turns it on.)

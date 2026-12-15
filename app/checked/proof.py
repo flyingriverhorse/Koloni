@@ -39,11 +39,6 @@ from app.workspace import in_scratch, is_secret, project_map, unified_diff
 # (`ProofMixin`).
 PROOF_CALL = "koloni_proof_"
 
-# Project.after_change, shown as Test and review ("check"), Tests only, Nothing.
-AFTER_CHANGE = ("check", "tests", "nothing")
-# Conversation.after_change: None the app's; this chat's "off" or "on".
-CHAT_AFTER_CHANGE = ("off", "on")
-
 # By the file's name, casefolded (a name wins over an extension).
 KIND_BY_NAME: dict[str, str] = {
     **dict.fromkeys(
@@ -712,20 +707,6 @@ def _rewritten_after(
     )
 
 
-def after_change_of(session: Session, conversation: Conversation, run: Run | None = None) -> str:
-    """The After a change in force for a turn: Settings' ("check", "tests", "nothing"), or the
-    chat's switch - "off", or "on": Test and review where Settings say Nothing. A recipe's turn
-    follows Settings, a message's Candidates the switch; both in one turn, the stricter."""
-    own = app_settings(session).after_change if conversation.project_id else "nothing"
-    on = "check" if conversation.after_change == "on" and own == "nothing" else own
-    chat = "off" if conversation.after_change == "off" else on
-    rows = getattr(run, "teams", None) or []  # (a message's Candidates: its entry, and its `row`)
-    wish = next((one.get("row") or "" for one in rows if "wish" in one), None)
-    if not any("wish" not in one and one["team_id"] != wish for one in rows):
-        return chat
-    return own if wish is None else max(own, chat, key="off nothing tests check".index)
-
-
 # What run_checks checks, part by part - the project's tests, the Orchestrator told to have a
 # review read ("review": its line says who looked), each kind of work a turn wrote
 # (`proof_kinds.WRITTEN`: the pages, "ui"; the config files, shell scripts and code style and
@@ -738,27 +719,17 @@ PARTS = ("tests", "review", "docs", "ui", "config", "scripts", "style")
 OFF_UNLESS_TICKED = ("ui",)
 
 
-class Checks(NamedTuple):
-    """What run_checks checks in a turn: its parts `on`, and the After a change in force
-    (`after_change_of`)."""
-
-    on: frozenset[str]
-    setting: str
-
-
-def checks_of(session: Session, conversation: Conversation, run: Run | None = None) -> Checks:
-    """What run_checks checks in this turn: the After a change in force (`after_change_of`:
-    Settings', or the chat's switch; Test and review: the tests, the review line and each kind its
-    Check by kind of work leaves on; Tests only: the tests; Nothing / off: nothing). A recipe's
-    Checks step (`RecipeGraph.checks`) is kept on its drawing and read by nothing since 0.2.0."""
-    setting = after_change_of(session, conversation, run)
+def checks_of(session: Session) -> frozenset[str]:
+    """What run_checks checks in a project when the Orchestrator calls it: the tests, the review
+    line and each kind Settings' Check by kind of work leaves on. (After a change and a chat's own
+    Test and review changes, gone in 0.2.0: whether to call it is the Orchestrator's; their columns
+    stay, read by nothing.) A recipe's Checks step (`RecipeGraph.checks`) is kept on its drawing
+    and read by nothing since 0.2.0."""
     kinds = dict(app_settings(session).check_kinds or {})
-    ticked = {kind: kinds.get(kind, kind not in OFF_UNLESS_TICKED) for kind in PARTS}
-    theirs = frozenset(
-        (["tests"] if setting in ("check", "tests") else [])
-        + (["review", *(kind for kind in PARTS[2:] if ticked[kind])] if setting == "check" else [])
+    return frozenset(
+        ["tests", "review"]
+        + [kind for kind in PARTS[2:] if kinds.get(kind, kind not in OFF_UNLESS_TICKED)]
     )
-    return Checks(theirs, setting)
 
 
 def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> str | None:
@@ -852,7 +823,6 @@ NO_TESTS_ROW = "No tests: only documents, slides, diagrams or data changed"
 WAITING = "Not in this run: {name}'s work waits in Ready for you"
 # ...said after the pass's own line, its count kept: "Tests passed: cmd - 56 passed, run by …".
 RUN_BY = ", run by {who} after the last change"
-NOT_CHECKED = "Not checked: After a change is set to Nothing"
 # The answer ended with agents of it still at work (0.1.14): its end check waits for their work.
 NOT_CHECKED_AT_WORK = "Not checked: agents of this answer are still at work"
 # A turn whose only change a command made - no change of it on record.
@@ -869,8 +839,6 @@ MOST_COMMAND = 120  # characters of such a command said
 MOST_TOUCHED = 5  # files it changed named, then "+N more"
 # A file's time against a command's start: what a file system rounds down (FAT: 2 s).
 MTIME_SLACK = 2.0
-OFF_FOR_CHAT = "Not checked: off for this chat"
-LAST_RUN = "An agent ran {command} {when} the last change: {how}"
 # The tests a turn added or changed; a test it removed.
 NEW_TESTS = "New tests: {files}"
 TEST_REMOVED = "Test removed: {path}"

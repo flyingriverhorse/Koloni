@@ -1,6 +1,6 @@
 import { type ReactNode, useId } from 'react'
 import type { AppSettings, AppSettingsPatch, PermissionMode, Provider } from '../../api/types'
-import { LEVELS, NO_CHECKS_AT_FULL_AUTO, PLAN_FIRST, RUNS_UNASKED } from '../../chat/levels'
+import { LEVELS, PLAN_FIRST, RUNS_UNASKED } from '../../chat/levels'
 import { nowOf, runsOn } from '../../models/ModelPicker'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
@@ -93,17 +93,14 @@ function patchOf(settings: AppSettings, now: Start): AppSettingsPatch {
 const MODE_WHY =
   'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Auto-edit files. Chats made before keep theirs; one that was at Ask before changes, gone in 0.2.0, is at Auto-edit files now.'
 
-/** The level; at Full auto, that commands run unasked - and, where After a change is Nothing, what the level menu says
- *  then (`LevelMenu`'s checks row). */
+/** The level; at Full auto, that commands run unasked. */
 function ModeRow({
   mode,
   saved,
-  unchecked,
   onChange,
 }: {
   mode: PermissionMode
   saved: PermissionMode
-  unchecked: boolean
   onChange: (mode: PermissionMode) => void
 }) {
   return (
@@ -113,12 +110,7 @@ function ModeRow({
       doc={GUIDE.newChat}
       why={MODE_WHY}
       warn={
-        mode === 'full_auto' && (
-          <>
-            <span className="choice-note level-warn">{RUNS_UNASKED} In every chat you start.</span>
-            {unchecked && <span className="choice-note level-warn">{NO_CHECKS_AT_FULL_AUTO}</span>}
-          </>
-        )
+        mode === 'full_auto' && <span className="choice-note level-warn">{RUNS_UNASKED} In every chat you start.</span>
       }
       from={fromOf(mode, saved, USUAL.new_chat_mode)}
     >
@@ -196,12 +188,7 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
         under its message box.
       </p>
       <div role="group" aria-labelledby={id} className="set-sub">
-        <ModeRow
-          mode={mode}
-          saved={settings.new_chat_mode}
-          unchecked={settings.after_change === 'nothing'}
-          onChange={setMode}
-        />
+        <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />
         <Marked from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}>
           <label className="choice">
             <input type="checkbox" checked={planFirst} onChange={e => setPlanFirst(e.target.checked)} />

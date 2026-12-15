@@ -17,13 +17,13 @@ const OFF_UNLESS_TICKED = ['ui']
 const NONE: Record<string, boolean> = {}
 /** What they check, in sight under the boxes. */
 export const CHECK_KINDS_NOTE =
-  'Under Test and review, when the Orchestrator calls run_checks, KOLONİ checks such files that changed without a model: links and headings (a Word file, a deck, a diagram or a data file is said not checked), JSON, YAML and TOML files that parse (a package.json, pyproject.toml, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project’s own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); ticked, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px for console errors and sideways scrolling. A sure problem is said in run_checks’ answer, for the Orchestrator to fix. Pages is off unless ticked.'
+  'When the Orchestrator calls run_checks, KOLONİ checks such files that changed without a model: links and headings (a Word file, a deck, a diagram or a data file is said not checked), JSON, YAML and TOML files that parse (a package.json, pyproject.toml, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project’s own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); ticked, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px for console errors and sideways scrolling. A sure problem is said in run_checks’ answer, for the Orchestrator to fix. Pages is off unless ticked.'
 
 /** Each box as a set of kinds has it: on unless switched off (a kind left out is on), but Pages, off unless ticked. */
 const on = (kind: string, from: Record<string, boolean>) => from[kind] ?? !OFF_UNLESS_TICKED.includes(kind)
 
 /**
- * Settings › When the work is done › More: Check by kind of work. Each box follows what is saved until it is ticked
+ * Settings › How agents work › More (When the work is done › More before 0.2.0): Check by kind of work. Each box follows what is saved until it is ticked
  * here, box by box (`part.useField` follows a field whole: a box changed elsewhere would be sent back old while
  * another is not saved); a box ticked back as it is saved follows again. What its Save sends: the boxes ticked here.
  */

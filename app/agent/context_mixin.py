@@ -42,7 +42,7 @@ from app.agent.words import (
     REVIEW_TESTS_WHERE,
     UNFINISHED,
 )
-from app.checked import ledger, proof
+from app.checked import ledger
 from app.db.models import (
     Agent,
     BoardPost,
@@ -1410,18 +1410,15 @@ class ContextMixin:
         return system
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether After a change is on for this turn (`proof.after_change_of`: Test and review or
-        Tests only) in a project - its checks (`proof.Checks.on`) read once a turn, so its agents'
-        words stay the same (`_proof_lead` reads their "review" too)."""
+        """Whether the turn's agents are told of the checks: in every project (After a change,
+        gone in 0.2.0, no longer says otherwise) - decided once a turn, so its agents' words stay
+        the same (a chat moved into a folder mid-answer is told from its next answer)."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)
-            said = self._checks_said[ctx.run_id] = (
-                proof.checks_of(session, conversation, session.get(Run, ctx.run_id)).on
-                if ctx.root and conversation.project_id is not None
-                else frozenset()
-            )
-        return "tests" in said
+            told = bool(ctx.root) and conversation.project_id is not None
+            said = self._checks_said[ctx.run_id] = frozenset({"told"} if told else ())
+        return bool(said)
 
     def _history_sub(
         self: "AgentRunner",

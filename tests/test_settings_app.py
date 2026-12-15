@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import app.toolbox.web
 from app.db.settings_models import app_settings
-from app.shapes.schemas_settings import AppSettingsPatch
+from app.shapes.schemas_settings import CHECKS_GONE_SAID, AppSettingsPatch
 from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
@@ -22,7 +22,6 @@ ONE_EACH = {
     "longest_command": 45,
     "hide_secrets": False,
     "canary": False,
-    "after_change": "tests",
     "git_commit": True,
     "check_kinds": {"ui": True},
     "monthly_budget": 12.5,
@@ -97,10 +96,8 @@ def test_a_new_app_has_a_projects_defaults(client):
         "longest_command": 0,
         "hide_secrets": True,
         "canary": True,
-        "after_change": "check",
         "git_commit": False,
         "check_kinds": {},
-        "after_change_from_off": False,
         "monthly_budget": None,
         "turn_token_limit": None,
         "max_agents": None,
@@ -277,7 +274,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
     ("name", "value"),
     [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
     + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)]
-    + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2 | {"after_change"}]
+    + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2]
     + [("monthly_budget", None)],
 )
 def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
@@ -363,14 +360,18 @@ def test_check_kinds_are_merged(client):
     assert done.json()["check_kinds"] == {"ui": False, "docs": False}
 
 
-def test_after_change_says_no_more_of_the_old_switch(client):
+def test_old_settings_with_after_change_load(client):
+    """A row saved before 0.2.0 at Nothing, its old switch turned off (0162): the app reads it, GET
+    says nothing of After a change, and the rest still saves - the column stays, read by nothing."""
     with client.app.state.session_factory() as session:
         own = app_settings(session)
         own.finish_tests, own.after_change = False, "nothing"
         session.commit()
-    assert client.get("/api/settings").json()["after_change_from_off"] is True
-    done = client.patch("/api/settings", json={"after_change": "nothing"}, headers=OWN)
-    assert done.json()["after_change_from_off"] is False
+    got = client.get("/api/settings")
+    assert got.status_code == 200 and not {"after_change", "after_change_from_off"} & set(
+        got.json()
+    )
+    assert client.patch("/api/settings", json={"canary": False}, headers=OWN).status_code == 200
 
 
 def test_the_search_address_is_trimmed_and_emptied(client):
@@ -400,17 +401,12 @@ def test_a_desktop_notification_needs_a_desktop(client, monkeypatch):
     assert off.status_code == 200, off.text
 
 
-def test_a_chat_keeps_its_own_test_and_review(client, project_dir):
-    """S10: a chat's own Test and review changes ("on" / "off") stays the chat's - though After a
-    change is the app's now, and a project's PATCH is refused it."""
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    chat = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    own = client.request(
-        "PATCH", f"/api/conversations/{chat}", json={"after_change": "on"}, headers=OWN
-    )
-    assert own.status_code == 200 and own.json()["after_change"] == "on", own.text
-    refused = client.request(
-        "PATCH", f"/api/projects/{pid}", json={"after_change": "check"}, headers=OWN
-    )
-    assert refused.status_code == 422 and "after_change" in refused.text
-    assert client.get("/api/settings").json()["after_change"] == "check"
+@pytest.mark.parametrize("value", ["check", "tests", "nothing", None])
+def test_after_change_patch_is_refused_with_why(client, value):
+    """0.2.0: After a change is gone - whether to run the project's tests and have a change
+    reviewed is the Orchestrator's. A page left open from before sends it with its section's Save:
+    a 422 that names it and says why, and nothing of that Save is kept."""
+    before = client.get("/api/settings").json()
+    sent = client.patch("/api/settings", json={"after_change": value, "canary": False}, headers=OWN)
+    assert sent.status_code == 422 and f"after_change: {CHECKS_GONE_SAID}" in sent.text, sent.text
+    assert client.get("/api/settings").json() == before

@@ -37,7 +37,7 @@ async def patch_settings(
 ):
     """Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
-    your secrets commands see, what is checked after a change, the budget and the limits, the
+    your secrets commands see, which kinds of work run_checks checks, the budget and the limits, the
     search and the notifications, what a new chat starts with - in every project and chat: the
     user's to say from the app's own page, never a command's that an agent runs against the app's
     address. Every open chat is told."""
@@ -46,8 +46,6 @@ async def patch_settings(
     sent = body.model_dump(exclude_unset=True)
     if "check_kinds" in sent:  # (merged - a kind left out keeps its switch)
         sent["check_kinds"] = {**was["check_kinds"], **sent["check_kinds"]}
-    if "after_change" in sent:  # (0162's note of the old switch is said no more: theirs now)
-        sent["finish_tests"] = None
     if "search_url" in sent:
         sent["search_url"] = _address(sent["search_url"])
     _new_chat_model(session, own, sent)

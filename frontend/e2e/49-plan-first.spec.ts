@@ -32,9 +32,9 @@ for (const theme of ['light', 'dark'] as const)
     await box.fill('/plan')
     await page.keyboard.press('Enter')
     // On, the level's button says so: "Auto-edit · plan", named "Plan first on".
-    // (The e2e project's After a change is Nothing - `helpers.ts` - and S10 says so on the button: " · no checks".)
+    // (0.2.0: no " · no checks" any more - After a change and the chat's switch are gone.)
     await expect(chat.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })).toHaveText(
-      /^Auto-edit · plan · no checks$/,
+      /^Auto-edit · plan$/,
     )
     await levelMenu.click()
     await expect(planFirst).toBeChecked()
@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const)
     // At 340 px the row keeps it on its one line, inside the chat.
     const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 340px !important; }' })
     await expect.poll(async () => Math.round((await chat.boundingBox())!.width)).toBe(340)
-    await expect(levelMenu).toHaveText(/^Auto-edit · plan · no checks$/)
+    await expect(levelMenu).toHaveText(/^Auto-edit · plan$/)
     const row = await chat.locator('.composer-bar').evaluate(bar => {
       const edge = bar.getBoundingClientRect()
       return {

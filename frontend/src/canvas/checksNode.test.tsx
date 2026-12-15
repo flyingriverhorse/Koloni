@@ -408,7 +408,7 @@ test('S6 rows on the node: the related step, the whole suite running after the a
   }
 })
 
-test('a turn of a chat with checks off: no node - the Orchestrator’s strip says it', () => {
+test('an answer from before 0.2.0 of a chat with checks off: no node - the Orchestrator’s strip says it', () => {
   const nodes: GraphNode[] = [{ id: 'agent:r', kind: 'agent', runId: 'r', refId: 'r', data: {} as AgentData }]
   const edges: GraphEdge[] = []
   const state = convState({
@@ -422,7 +422,7 @@ test('a turn of a chat with checks off: no node - the Orchestrator’s strip say
   expect(deriveGraph(state).nodes.some(node => node.kind === 'checks')).toBe(false)
 })
 
-test('a turn of a project whose After a change is Nothing: no node, and no strip - the Checked section says it', () => {
+test('an answer from before 0.2.0 of a project at After a change Nothing: no node, and no strip - the Checked section says it', () => {
   // (CI, 0.1.6: the e2e project at Nothing drew a Checks node for a turn KOLONİ checked nothing in; then its strip took the
   // agent node's last line, "3 files" - the project's standing choice is not said on every Orchestrator)
   const nodes: GraphNode[] = [{ id: 'agent:r', kind: 'agent', runId: 'r', refId: 'r', data: {} as AgentData }]
@@ -455,13 +455,8 @@ test('N1: a turn that changed nothing, its turn before still failing said again 
   expect((nodes[0].data as AgentData).checked).toBeUndefined()
 })
 
-test('the menu turns checks off for this chat - not where they are off already', async () => {
-  const off = vi.fn().mockResolvedValue(undefined)
-  const conv = convState({})
-  useApp.setState({
-    conv: { ...conv, conversation: { ...conv.conversation, after_change: null } },
-    setAfterChange: off,
-  })
+test('the menu has no Off for this chat (0.2.0: whether to run the checks is the Orchestrator’s) - Open its log stays', async () => {
+  useApp.setState({ conv: convState({}) })
   const data: ChecksData = {
     runId: 'r',
     leadId: 'r',
@@ -470,15 +465,9 @@ test('the menu turns checks off for this chat - not where they are off already',
     stoppable: false,
     rounds: 0,
   }
-  const { unmount } = shown(data)
-  await userEvent.click(screen.getByRole('button', { name: 'Checks: more' }))
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Off for this chat' }))
-  expect(off).toHaveBeenCalledWith('off')
-  unmount()
-  useApp.setState({ conv: { ...conv, conversation: { ...conv.conversation, after_change: 'off' } } })
   shown(data)
   await userEvent.click(screen.getByRole('button', { name: 'Checks: more' }))
-  expect(screen.queryByRole('menuitem', { name: 'Off for this chat' })).toBeNull()
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open its log'])
 })
 
 test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its own; no round goes back as a line', () => {

@@ -6,7 +6,7 @@ import pytest
 
 import app.git
 import app.toolbox.web
-from app.shapes.schemas_settings import GONE_SAID, NOT_OWN
+from app.shapes.schemas_settings import CHECKS_GONE_SAID, GONE_SAID, NOT_OWN
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
@@ -94,8 +94,6 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
         {"part": None},
         {"archived": True},
         {"archived": False},
-        {"after_change": "off"},
-        {"after_change": None},
     ],
 )
 def test_a_chat_takes_these_only_from_the_apps_own_page(client, plain, body):
@@ -282,3 +280,15 @@ def test_a_setting_gone_in_0_2_0_is_refused_by_name_never_dropped(client, chat, 
         status, detail = answer(client, url, {**body, "title": "Kept?"})
         assert status == 422 and f"{name}: {GONE_SAID}" in str(detail), detail
     assert client.get(chat).json()["conversation"]["title"] != "Kept?"
+
+
+@pytest.mark.parametrize("value", ["off", "on", None])
+def test_a_chat_after_change_patch_is_refused(client, chat, pid, value):
+    # (0.2.0: a chat's own Test and review changes is gone - whether to run the checks is the
+    # Orchestrator's. A page left open from before sends it: a 422 naming it, never a 200 that
+    # wrote nothing, and nothing else of that PATCH is saved.)
+    for url in (chat, f"/api/projects/{pid}"):
+        status, detail = answer(client, url, {"after_change": value, "title": "Kept?"})
+        assert status == 422 and f"after_change: {CHECKS_GONE_SAID}" in str(detail), detail
+    conversation = client.get(chat).json()["conversation"]
+    assert conversation["title"] != "Kept?" and "after_change" not in conversation

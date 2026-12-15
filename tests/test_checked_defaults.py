@@ -29,26 +29,23 @@ def checks(db, after_change="check", **kinds):
         session.flush()
         session.add(Conversation(id="c", project_id="p", title="c"))
         session.commit()
-        return proof.checks_of(session, session.get_one(Conversation, "c"))
+        return proof.checks_of(session)
 
 
 def test_a_project_that_never_changed_it_has_pages_off(db):
     found = checks(db)
-    assert {"tests", "review", "style", "config", "scripts", "docs"} <= found.on
-    assert "ui" not in found.on
+    assert {"tests", "review", "style", "config", "scripts", "docs"} <= found
+    assert "ui" not in found
 
 
 def test_a_project_that_ticked_it_keeps_it(db):
-    assert "ui" in checks(db, ui=True, test=True).on  # ("test": A test for the change's, gone)
+    assert "ui" in checks(db, ui=True, test=True)  # ("test": A test for the change's, gone)
 
 
-def test_pages_follow_test_and_review(db):
-    assert checks(db, "tests", ui=True).on == {"tests"}
-    with db() as session:
-        app_settings(session).after_change = "nothing"
-        session.commit()
-        nothing = proof.checks_of(session, session.get_one(Conversation, "c"))
-    assert not nothing.on
+@pytest.mark.parametrize("old", ["tests", "nothing"])
+def test_an_old_after_change_is_read_by_nothing(db, old):
+    # (After a change, gone in 0.2.0: a row saved at Tests only or Nothing checks as "check" did)
+    assert checks(db, old, ui=True) == set(proof.PARTS)
 
 
 def test_the_box_is_saved_from_the_apps_own_page(client):

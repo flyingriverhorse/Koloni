@@ -722,8 +722,7 @@ def _remove(session: Session, table, where) -> None:
 
 
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
-    """Apply the Lead model switch, Plan first, After change and page scripts of a patch. The
-    Lead model switch and After change need the app's own page either way; Plan first only to
+    """Apply Plan first and page scripts of a patch: Plan first needs the app's own page only to
     turn it off, page scripts only to turn them on."""
     if body.plan_first is not None:
         if conversation.plan_first and not body.plan_first:
@@ -731,11 +730,6 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
             # user's from the app's own page, not an agent's command against its address.
             require_own_origin(request)
         conversation.plan_first = body.plan_first
-    if "after_change" in body.model_fields_set:
-        # Whether this chat's changes are checked - the user's word from the app's own
-        # page, not an agent's command against its address (off, nothing checks its work).
-        require_own_origin(request)
-        conversation.after_change = body.after_change
     if body.page_scripts is not None:
         if body.page_scripts:
             # Pages that run their scripts unasked - the user's leave, from the app's

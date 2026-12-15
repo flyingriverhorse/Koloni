@@ -13,6 +13,7 @@ import pytest
 
 from app.agent import proof_mixin
 from app.agent.proof_mixin import PROOF_CALL
+from app.agent.words import CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD
 from app.checked import checks_now, proof
 from app.llm.model_anthropic import to_anthropic
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -152,23 +153,6 @@ def test_a_docs_only_change_runs_no_tests(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     assert executor.started == []
     assert ran_rows(snap) == ["No tests: only documents, slides, diagrams or data changed"]
-
-
-def test_nothing_runs_nothing_and_still_writes_checked(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([PASS])  # (the Lead's own run, before its change)
-    client, model = make_client(
-        [run("python -m pytest -q"), write("a.py", "x = 1\n"), text("done")], executor=executor
-    )
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", after_change="nothing"
-    )
-    snap = wait_run(client, cid, run_id)
-    assert len(executor.started) == 1 and proof_calls(snap) == []
-    assert texts(snap) == [
-        "Not checked: After a change is set to Nothing",
-        "An agent ran python -m pytest -q before the last change: passed",
-    ]
-    assert len(model.calls) == 3
 
 
 def test_a_turn_that_changed_nothing_gets_no_checked(make_client, wait_run, project_dir):
@@ -403,16 +387,6 @@ def test_a_part_runs_in_its_own_folder(make_client, wait_run, project_dir):
     assert checked(snap)[0]["text"] == "Tests passed: npm test - 4 passed in 0.1s"
 
 
-@pytest.mark.parametrize("after", ["check", "tests"])
-def test_tests_only_and_check_it_both_run_the_tests(make_client, wait_run, project_dir, after):
-    executor = ScriptedExecutor([PASS])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py", after_change=after)
-    assert checked(wait_run(client, cid, run_id))[0]["state"] == "passed"
-
-
 def test_a_turn_that_fails_with_no_check_run_says_not_checked(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([])
     client, _model = make_client(
@@ -555,26 +529,6 @@ def test_the_failure_said_is_cut_by_characters_too(make_client, wait_run, projec
     assert len(fenced) <= proof_mixin.TESTS_TAIL_CHARS and fenced.endswith("1 failed"), fenced
 
 
-def test_the_note_of_the_old_switch_goes_once_the_user_chooses(client, project_dir):
-    from app.db.settings_models import app_settings
-
-    with client.app.state.session_factory() as session:  # (as 0162 and 0202 left it turned off)
-        found = app_settings(session)
-        found.finish_tests, found.after_change = False, "nothing"
-        session.commit()
-
-    def said():
-        return client.get("/api/settings").json()["after_change_from_off"]
-
-    assert said() is True
-    for choice in ("check", "nothing"):
-        assert (
-            client.patch("/api/settings", json={"after_change": choice}, headers=OWN).status_code
-            == 200
-        )
-        assert said() is False
-
-
 # --- a pass on record stands only for the work as it was ----------------------------------------
 
 
@@ -663,54 +617,69 @@ def test_a_newer_failing_rerun_of_the_same_command_decides(make_client, wait_run
     assert checked(snap)[0]["state"] == "failed" and answered(snap).startswith("CHECKS: red")
 
 
-# --- S10: Check after a change for one chat (plan decision 17) ------------------------------
+# --- After a change and a chat's Test and review changes, gone in 0.2.0 ------------------------
 
 
-def chat_at(client, root, chat, **project):
-    """A chat whose own Check after a change is `chat` (None: the project's), its message sent."""
-    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    set_settings(client, pid, **project)
+def old_nothing(client) -> None:
+    """Settings saved at Nothing before 0.2.0 - and, below, a chat's own "off" - as an old
+    database keeps them: read by nothing now."""
+    from app.db.settings_models import app_settings
+
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = "nothing"
+        session.commit()
+
+
+def chat_off(client, cid) -> None:
+    from app.db.models import Conversation
+
+    with client.app.state.session_factory() as session:
+        session.get_one(Conversation, cid).after_change = "off"
+        session.commit()
+
+
+def test_run_checks_runs_where_settings_once_said_nothing(make_client, wait_run, project_dir):
+    # (Before 0.2.0 run_checks answered "not complete: its checks are off" here, and ran nothing.)
+    executor = ScriptedExecutor([PASS])
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
+    old_nothing(client)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    set_settings(client, pid, check_command="python check.py")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "lead_hands_code": False, "after_change": chat},
-            headers=OWN,
-        ).json()["after_change"]
-        == chat
+    chat_off(client, cid)
+    client.patch(
+        f"/api/conversations/{cid}",
+        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        headers=OWN,
     )
     run_id = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "fix the greeting"}
     ).json()["run"]["id"]
-    return cid, run_id
-
-
-def test_a_chats_choice_wins_over_the_projects(make_client, wait_run, project_dir):
-    # (Off in a project at Check it: nothing runs, and the section says why - in its own kind.)
-    executor = ScriptedExecutor([PASS])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = chat_at(client, project_dir, "off", check_command="python check.py")
     snap = wait_run(client, cid, run_id)
-    rows = checked(snap)
-    assert executor.started == [] and [(r["kind"], r["text"]) for r in rows] == [
-        ("chat_off", proof.OFF_FOR_CHAT)
-    ], rows
-    assert answered(snap).startswith("CHECKS: not complete")
-
-
-def test_on_for_a_chat_checks_it_in_a_project_at_nothing(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([PASS])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = chat_at(
-        client, project_dir, "on", after_change="nothing", check_command="python check.py"
-    )
-    rows = checked(wait_run(client, cid, run_id))
     assert executor.started == [("python check.py", str(project_dir))]
-    assert rows[0]["state"] == "passed", rows
+    assert answered(snap).startswith("CHECKS: green"), answered(snap)
+    assert checked(snap)[0]["state"] == "passed", checked(snap)
+    # (...and the Orchestrator is told its checks: whether to call run_checks stays its own)
+    system = model.calls[0][0]["content"]
+    assert all(one in system for one in (CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD)), system
+
+
+def test_where_settings_once_said_nothing_the_answer_says_run_checks_was_not_called(
+    make_client, wait_run, project_dir
+):
+    # (Before 0.2.0: "Not checked: After a change is set to Nothing" and the agent's last run.)
+    executor = ScriptedExecutor([PASS])  # (the Lead's own run, before its change)
+    client, model = make_client(
+        [run("python -m pytest -q"), write("a.py", "x = 1\n"), text("done")], executor=executor
+    )
+    old_nothing(client)
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert len(executor.started) == 1 and proof_calls(snap) == []
+    assert texts(snap) == [checks_now.NOT_CHECKED_ASKED]
+    assert len(model.calls) == 3
 
 
 # --- CL-321 Bulgu D: a change only a command made ---------------------------------------------
