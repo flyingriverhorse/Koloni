@@ -98,12 +98,15 @@ test('models.dev’s window for a CLI’s model is said to be its provider’s A
   )
 })
 
-test('a window neither Codex nor models.dev knows is "–" and says so; it is looked up again once Codex’s list is read', async () => {
+test('a window neither models.dev nor Codex’s catalogue gave is "–" and says so; it is looked up again once Codex’s list is read', async () => {
   const onFacts = vi.fn().mockResolvedValue(facts({}))
   const { rerender } = render(draw(onFacts))
   await waitFor(() => expect(onFacts).toHaveBeenCalledTimes(1))
   expect(windowCell()).toHaveTextContent('–')
-  expect(windowCell()).toHaveAttribute('title', 'Not known: neither Codex nor models.dev lists this model')
+  expect(windowCell()).toHaveAttribute(
+    'title',
+    'Not known: models.dev does not list it, and Codex’s own catalogue did not say',
+  )
   const listed: Availability['models'][number] = {
     name: 'gpt-6.3-astra',
     state: 'usable',

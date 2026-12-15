@@ -122,8 +122,10 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
   272,000 tokens, from Codex itself; Codex uses 95 % of it". Where Codex does not name the model, the window is
   models.dev's, said to be the provider's API figure: the CLI may use less (for `gpt-6-luna` models.dev gives
   1,050,000 tokens, Codex's catalogue 272,000). Copilot's, Claude Code's and agy's models show models.dev's figure
-  the same way, or "–" (an alias like `fable` shows which model's figures they are). Hold the pointer over a cell to
-  read where its window came from. Codex's figure is shown on this page only: a role's **How much it reads** card
+  the same way, or "–" (an alias like `fable` shows which model's figures they are). On a Codex row "–" reads "Not
+  known: models.dev does not list it, and Codex's own catalogue did not say" - the catalogue may also not have been
+  read (an older Codex, a read that timed out, not signed in, none yet since KOLONİ started: press **Check**). Hold
+  the pointer over a cell to read where its window came from. Codex's figure is shown on this page only: a role's **How much it reads** card
   and what KOLONİ summarises against keep the catalogue's window.
 
 **Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too) or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then

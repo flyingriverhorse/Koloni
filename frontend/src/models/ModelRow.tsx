@@ -94,7 +94,9 @@ function windowWords(facts: ModelFacts | null | undefined, provider: Provider | 
   const cli = provider !== null && isCli(provider.kind) && !provider.base_url
   const [shown, fact] = windowOf(facts)
   if (!shown)
-    return cli && provider.kind === 'codex_cli' ? 'Not known: neither Codex nor models.dev lists this model' : undefined
+    return cli && provider.kind === 'codex_cli'
+      ? 'Not known: models.dev does not list it, and Codex’s own catalogue did not say'
+      : undefined
   const source = sourceOf(facts, fact)
   return cli && facts.sources[fact]?.startsWith('models.dev')
     ? `${source} - the provider’s API figure; the CLI may use less`
