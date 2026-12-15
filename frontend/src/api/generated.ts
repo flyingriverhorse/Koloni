@@ -9417,7 +9417,8 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
+         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`).
          */
         MergeCommitOut: {
             /** Asks */
