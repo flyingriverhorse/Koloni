@@ -306,8 +306,10 @@ def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
     snap = wait_run(client, cid, run_id)  # (its answer over: the Coder works on past it)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     a.release()
-    # (said once its stop is through: its work on its card, or let go)
-    snap = until(client, cid, lambda s: any("stopped Coder" in one for one in lines(s)))
+    # (said once its stop is through: its work committed on its card, or let go - git's own time)
+    snap = until(
+        client, cid, lambda s: any("stopped Coder" in one for one in lines(s)), timeout=LONG
+    )
     said = lines(snap)
     branch = YOU_STOPPED_BRANCH.split("{branch}")[0].format(name="Coder")
     if did != "only read":
