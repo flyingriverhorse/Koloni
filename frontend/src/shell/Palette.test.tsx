@@ -23,7 +23,6 @@ const project = {
   turn_token_limit: null,
   max_agents: null,
   monthly_budget: null,
-  git_commit: false,
   also_in: [],
   read_in: [],
   hide_secrets: true,
@@ -327,7 +326,6 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
     ['commands and secrets', 'Project › Commands and secrets'],
     ['commands and secrets', 'When you’re asked › Commands and secrets'],
     ['asking and away', 'When you’re asked'],
-    ['checks and git', 'When the work is done'],
     ['slash commands', 'How agents work'],
     ['new chats start with', 'Project › New chats start with'],
     ['this folder', 'Project'],
@@ -338,9 +336,14 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
     ).toBe(true)
     await keys('{Escape}')
   }
-  await find('when the work')
-  await keys('{Enter}')
-  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeInTheDocument()
+  // (0.2.0: When the work is done is gone - neither its name nor its old one finds it)
+  for (const gone of ['when the work', 'checks and git']) {
+    expect(
+      (await find(gone)).some(one => one?.includes('When the work is done')),
+      gone,
+    ).toBe(false)
+    await keys('{Escape}')
+  }
 })
 
 test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its More, or the rules', async ({

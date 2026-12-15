@@ -83,7 +83,6 @@ function wayIn(state: ConvState, agent: Agent, trunk: string) {
  */
 function copyRows(git: GitStatus, state: ConvState): Row[] {
   const trunk = git.branch || 'the project'
-  const commit = git.commit ? ` · then offered for a commit on ${trunk}` : ''
   const rows: Row[] = []
   for (const agent of state.agents) {
     const [key, what, stands] = [agent.id, agent.name || agent.role_name, copyStands(state, agent)]
@@ -95,7 +94,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
         what,
         state: 'finished, waits for you',
         tone: 'wait',
-        small: line(where, `goes into ${trunk} when you take it in${commit}`),
+        small: line(where, `goes into ${trunk} when you take it in`),
         act: { label: 'Take in…', agentId: key, copy: false },
       })
     else if (stands === 'kept')
@@ -111,7 +110,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
     else if (stands === 'at work') {
       const n = copyFiles(state, agent)
       const how = `${where}${agent.provider_name ? ` (${agent.provider_name})` : ''}`
-      const small = line(n && `${many(n, 'file')} so far`, how, `${wayIn(state, agent, trunk)}${commit}`)
+      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(state, agent, trunk))
       rows.push({
         key,
         section: 'copies',

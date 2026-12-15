@@ -1,5 +1,5 @@
-// Settings' When the work is done, Limits and money, Memory and web and Notifications (0.1.11: This project's sections
-// until then; How agents work and When you’re asked: AppSections.test.tsx).
+// Settings' Limits and money, Memory and web and Notifications (0.1.11: This project's sections until then, When the
+// work is done too - gone in 0.2.0; How agents work and When you’re asked: AppSections.test.tsx).
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
@@ -23,83 +23,27 @@ async function openMores() {
     await userEvent.click(more)
 }
 
-test('no test command to fill in for added work: what runs is said - the sub-agent’s own tests (0.1.7); the commit of what is taken is set here, sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave)
-  await choose(/^When the work is done/)
-  expect(screen.queryByLabelText('Test before adding')).toBeNull()
-  const said = screen.getByText(
-    /^Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those/,
-  )
-  expect(said).toHaveTextContent(
-    /none written: no test before adding, and the card says so\. Every test runs when the Orchestrator calls run_checks\./,
-  )
-  expect(said).toHaveTextContent(
-    /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level; one the Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only where it is ordinary work - where one is held, the card says why\./,
-  )
-  const commit = screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)
-  expect(commit).not.toBeChecked()
-  // (its first sentence stands under the box; the rest of the note is behind ⓘ beside it, closed)
-  const offered = screen.getByText(
-    /^One commit per piece of work\. Offered on the card .* top folder of a git repository\.$/,
-  )
-  expect(within(offered).getByText(/^Always your click: never made by itself\. It commits/)).not.toBeVisible()
-  // The box is named as it was - by all of its note, word for word what the page shows - and not by the
-  // button that opens it. It says so in its own label: a browser leaves a closed hint out of a name.
-  expect(commit).toHaveAccessibleName(
-    /^Save each sub-agent’s work as a git commit One commit per piece of work\. Offered on the card .* top folder of a git repository\. Always your click.* Nothing is pushed\.$/,
-  )
-  // (less the hint's "Learn more →": a link to the guide, no part of the note)
-  const shown = offered.closest('label')!.textContent!.replace('Learn more →', '')
-  expect(commit.getAttribute('aria-label')!.replace(/\s+/g, '')).toBe(shown.replace(/\s+/g, ''))
-  await userEvent.click(commit)
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ git_commit: true })
-  unmount()
-  // What is set is shown; left alone it is not sent.
-  onSave.mockClear()
-  renderApp(onSave, { git_commit: true })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeChecked()
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-})
-
-test('0.2.0: After a change is gone - When the work is done holds the note and the commit; the moved rows are in their new sections', async () => {
+test('0.2.0: When the work is done is gone - no such section, no commit box, no note of what runs before work is added; its moved rows are where they went', async () => {
   renderApp(vi.fn())
-  await choose(/^When the work is done/)
-  expect(screen.queryByLabelText('After a change')).toBeNull()
-  expect(screen.queryByRole('group', { name: 'Check by kind of work' })).toBeNull()
-  expect(screen.queryByLabelText('KOLONİ’s test runs at once')).toBeNull()
-  expect(screen.queryByRole('button', { name: /^More ·/ })).toBeNull()
-  expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^When the work is done/ })).toBeNull()
+  for (const name of [
+    /^How agents work/,
+    /^When you’re asked/,
+    /^Limits and money/,
+    /^Memory and web/,
+    /^Notifications/,
+  ]) {
+    await choose(name)
+    expect(screen.queryByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeNull()
+    expect(screen.queryByText(/^Before its work is added/)).toBeNull()
+    expect(screen.queryByLabelText('After a change')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /stronger model|Finish only when the tests pass/ })).toBeNull()
+  }
   await choose(/^How agents work/)
   expect(screen.getByRole('group', { name: 'Check by kind of work' })).toBeInTheDocument()
   await choose(/^Limits and money/)
   expect(screen.getByLabelText('KOLONİ’s test runs at once')).toBeInTheDocument()
   expect(screen.getByLabelText('Test processes per run')).toBeInTheDocument()
-})
-
-test('0.1.14: Then a stronger model is gone - When the work is done has no such box', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(vi.fn())
-  await choose(/^When the work is done/)
-  expect(screen.queryByLabelText('Fix rounds')).toBeNull() // (0.2.0: gone with the end check)
-  expect(screen.queryByRole('checkbox', { name: /stronger model/ })).toBeNull()
-})
-
-test('the old Finish only when the tests pass switch is gone', async () => {
-  renderApp(vi.fn())
-  await choose(/^When the work is done/)
-  expect(screen.queryByRole('checkbox', { name: /Finish only when the tests pass/ })).toBeNull()
 })
 
 test('where a search goes is set here, and only what was changed is sent', async () => {
@@ -252,7 +196,6 @@ test('the list is Settings’ sections, in their order - one list, no levels (0.
   expect(rows().map(row => row.textContent)).toEqual([
     'How agents work',
     'When you’re asked',
-    'When the work is done',
     'Limits and money',
     'Memory and web',
     'Notifications',
@@ -267,7 +210,6 @@ test('a chosen section alone is shown, each field under its label as before', as
   renderApp(vi.fn())
   // (How agents work and When you’re asked: AppSections.test.tsx; Continue's steps: the Project page)
   const fields: [RegExp, (string | RegExp)[]][] = [
-    [/^When the work is done/, [/^Save each sub-agent’s work as a git commit/]],
     [/^Memory and web/, ['Search address (SearXNG)', 'Otherwise search with']],
     [/^Notifications/, [/^Show a desktop notification/]],
     [
@@ -303,7 +245,7 @@ test('a section’s Save sends that section alone; a change elsewhere waits wher
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleName('Limits and money')
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleDescription('not saved')
   expect(screen.getByRole('button', { name: /^Notifications/ })).toHaveTextContent('not saved')
-  expect(screen.getByRole('button', { name: /^When the work is done/ })).not.toHaveTextContent('not saved')
+  expect(screen.getByRole('button', { name: /^Memory and web/ })).not.toHaveTextContent('not saved')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledTimes(1)
   expect(onSave).toHaveBeenCalledWith({ notify_desktop: true })
@@ -330,18 +272,18 @@ test('a value that cannot be sent is marked as not saved, and keeps only its own
 })
 
 test('the list and then the fields are reached in turn by the keyboard, each “why” on the way', async () => {
-  renderApp(vi.fn(), {}, { section: 'checks' })
+  renderApp(vi.fn(), {}, { section: 'limits' })
   for (const row of rows()) {
     await userEvent.tab()
     expect(row).toHaveFocus()
   }
-  // (0.2.0: the section's first field is the commit's box)
+  // (the section's first field, its monthly budget, has no ⓘ)
   await userEvent.tab()
-  expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toHaveFocus()
+  expect(screen.getByLabelText('Monthly budget')).toHaveFocus()
   // A section is chosen from the keyboard too.
   // (the last row and back to Notifications)
   for (let i = 0; i < 3; i++) await userEvent.tab({ shift: true })
-  expect(rows()[5]).toHaveFocus()
+  expect(rows()[4]).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeInTheDocument()
 })

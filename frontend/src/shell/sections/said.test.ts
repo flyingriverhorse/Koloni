@@ -5,7 +5,6 @@ import {
   askedMore,
   askedSaid,
   dataSaid,
-  doneSaid,
   folderSaid,
   memorySaid,
   moneySaid,
@@ -99,12 +98,6 @@ test('When you’re asked › More: what of it is not its default, in words - sa
     / Under More: no planted test key; commands see NPM_TOKEN\.$/,
   )
   expect(askedSaid({ ...now, folded: [] })).not.toContain('Under More')
-})
-
-test('When the work is done: whether the work is offered as a commit (0.2.0: After a change is gone, so is its sentence)', () => {
-  expect(doneSaid({ git_commit: true })).toBe('Each sub-agent’s work is offered as a git commit.')
-  expect(doneSaid({ git_commit: false })).toBe('No git commit is offered for a sub-agent’s work.')
-  expect(doneSaid({ git_commit: false })).not.toMatch(/run_checks|tested|review/)
 })
 
 const spend = (over: Partial<Budget> = {}): Budget => ({

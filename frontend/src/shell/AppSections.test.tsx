@@ -246,19 +246,12 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   expect(screen.getByRole('button', { name: /^More · 6 settings/ })).toBeInTheDocument()
 })
 
-test('a field of the four sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
+test('a field of the sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
   const onSave = vi.fn()
   renderApp(onSave)
   const elsewhere = (over: Partial<AppSettings>) =>
     act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, ...over } }))
-  // When the work is done: typed in the commit; changed back elsewhere, it stays as typed.
-  await choose(/^When the work is done/)
-  const commit = () => screen.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })
-  await userEvent.click(commit())
-  elsewhere({ git_commit: false, check_kinds: { ui: true } })
-  expect(commit()).toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ git_commit: true })
+  // (When the work is done, the first of the four, is gone since 0.2.0.)
   // Limits and money: typed in the budget; the token limit and the agents at work changed elsewhere.
   await choose(/^Limits and money/)
   await userEvent.type(screen.getByLabelText('Monthly budget'), '50')

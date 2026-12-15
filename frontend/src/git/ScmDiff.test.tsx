@@ -39,7 +39,6 @@ const top: GitStatus = {
   current: null,
   switch_blocked: null,
   reports: [],
-  commit: false,
 }
 let get: ReturnType<typeof vi.spyOn>
 /** How many times the diff was read. */

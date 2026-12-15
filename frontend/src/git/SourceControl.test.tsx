@@ -98,7 +98,6 @@ const top = (over: Partial<GitStatus> = {}): GitStatus => ({
   current: null,
   switch_blocked: null,
   reports: [],
-  commit: false,
   ...over,
 })
 

@@ -89,7 +89,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   renderApp(vi.fn(), {}, { project })
   // (The settings are a page of sections, one shown at a time: the section is chosen first - This project's four, the
   // app's since 0.1.11.)
-  const sections = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications'].map(name =>
+  const sections = ['Limits and money', 'Memory and web', 'Notifications'].map(name =>
     screen.getByRole('button', { name: new RegExp(`^${name}`) }),
   )
   await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
@@ -109,8 +109,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
   const warnings = [
-    /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level/,
-    /the tests the sub-agent wrote or changed run in its working copy - only those/,
+    // (0.2.0: When the work is done's note of the sub-agent's own tests is gone with its section)
     /A search or a page read through a CLI is a model run on your plan each/,
     /a CLI that reports no tokens is not limited by this/,
     // tek-ev: what every chat's sub-agents and discussions spend
@@ -119,7 +118,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   ]
   const warned = new Set<RegExp>()
   let hinted = 0
-  expect(sections).toHaveLength(4)
+  expect(sections).toHaveLength(3)
   for (const section of sections) {
     await userEvent.click(section)
     const hints = Array.from(document.querySelectorAll('.hint-bubble'))

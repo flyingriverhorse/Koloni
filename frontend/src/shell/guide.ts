@@ -9,7 +9,6 @@ export const GUIDE = {
   newChat: 'settings/#a-new-chat-starts-with',
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
-  settingsChecks: 'settings/#checks-and-git',
   settingsTestRuns: 'settings/#test-runs',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
