@@ -56,7 +56,8 @@ def test_a_second_chat_works_while_the_first_waits_for_your_yes(told, wait_run, 
     snap = until(client, a, lambda s: names(s)["Lead"] == "waiting")
     assert snap["runs"][0]["status"] == "waiting_approval"
     run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()  # B's lead has the one place
+    # B's lead has the one place (its step comes after its turn's start: seconds at load)
+    until_true(model.gate("b")._partial_seen.is_set, "B's lead at its step", scaled(LONG))
     for agent_id in (first, second):
         said = client.post(f"/api/agents/{agent_id}/approve")
         assert (said.status_code, said.json()["status"]) == (200, "queued")

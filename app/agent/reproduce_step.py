@@ -28,15 +28,27 @@ def tests_of(place: "Copy | Path") -> dict[str, str]:
     and at its end, each in a thread (`ran`, `at_end`). In the project a test another chat's agent
     changes meanwhile counts as changed: the card asks; keep such a one apart if that is met. And
     the project's every test file is kept with each red run (`state["reds"]`), not only those it
-    changed: keep only the red's own if a big suite's row is seen to grow."""
+    changed: keep only the red's own if a big suite's row is seen to grow. A project past a copy's
+    own limit (`copies.TooBig`), or a folder of it gone while it is walked (another chat's build),
+    keeps no record (`_kept`): the card asks, as `NONE_KEPT` says - never held to its red; read
+    only the red's own files if such a project is met."""
     if isinstance(place, Path):
-        files, _links, _size = copies._scan(place)
+        files, _links, _size = copies._scan(place, stop=True)
         return {path: copies.digest(place / path) or "" for path in files if proof.is_test(path)}
     return {
         path: "" if kind == "deleted" else place.sides(path)[1] or ""
         for path, kind, _state in place.changes()
         if proof.is_test(path)
     }
+
+
+async def _kept(place: "Copy | Path") -> dict[str, str] | None:
+    """`tests_of`, in a thread; None - no record - where it cannot be read whole: too big to walk
+    (`copies.TooBig`), or a folder gone while it was walked (`OSError`)."""
+    try:
+        return await asyncio.to_thread(tests_of, place)
+    except (OSError, copies.TooBig):
+        return None
 
 
 def _place(runner: "AgentRunner", ctx: "Ctx") -> "Copy | Path | None":
@@ -68,7 +80,8 @@ async def ran(runner: "AgentRunner", call_id: str) -> None:
             one.id for one in ledger.failed_runs(session, ctx.agent_id)
         }:
             return
-    then = await asyncio.to_thread(tests_of, place)
+    if (then := await _kept(place)) is None:
+        return
 
     def keep(_row, _team, _lead, state: dict) -> bool:
         if not any(e["step"] == "reproduce" for e in state["here"]):
@@ -88,10 +101,8 @@ async def at_end(runner: "AgentRunner", child: "Ctx") -> None:
             for row, _team, _lead in runner._rows(session, child.cid)
         ):
             return
-    if (place := _place(runner, child)) is not None:
-        runner.__dict__.setdefault("_tests_at_end", {})[child.agent_id] = await asyncio.to_thread(
-            tests_of, place
-        )
+    if (place := _place(runner, child)) is not None and (now := await _kept(place)) is not None:
+        runner.__dict__.setdefault("_tests_at_end", {})[child.agent_id] = now
 
 
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
