@@ -206,7 +206,7 @@ async function withFastJudge(page: Page, then: () => Promise<void>) {
 /** A Settings section's More opened, `shown` in it: clicked again while it is not open (a click as the section is drawn
  *  again was lost once). */
 async function openMore(form: Locator, shown: Locator) {
-  const more = form.getByRole('button', { name: /^More ·/ })
+  const more = form.getByRole('button', { name: /^More( limits)? ·/ })
   await expect(async () => {
     if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
     await expect(shown).toBeVisible({ timeout: 1000 })
