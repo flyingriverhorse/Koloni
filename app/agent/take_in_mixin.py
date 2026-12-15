@@ -388,11 +388,12 @@ class TakeInMixin:
         refused the commit, nothing to merge, git did not say."""
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
-        except git.Refused as exc:  # (KOLONİ's commit refused: on a card, as 0.1.13 kept it -
-            from app.agent import KEPT  # never its turn-end merge or push tried again unasked)
+        except (git.Refused, OSError) as exc:  # (KOLONİ's commit refused, or its worktree not read
+            from app.agent import KEPT  # - on a card, as 0.1.13 kept it: never merged unasked)
 
             ended()
-            why = f"its branch {copy.branch} could not be committed: {exc}"
+            how = "committed" if isinstance(exc, git.Refused) else "read"
+            why = f"its branch {copy.branch} could not be {how}: {exc}"
             # (Its card records the tip it shows - a refusal may come after the commit: its
             # Discard deletes the branch only at that tip, never a commit made since.)
             # shortcut: read on the event loop - an await here would let a Stop (held by

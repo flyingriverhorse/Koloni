@@ -372,3 +372,113 @@ def test_an_end_with_no_record_drops_an_earlier_ends(monkeypatch):
     monkeypatch.setattr(reproduce_step, "_kept", nothing)
     asyncio.run(reproduce_step.at_end(runner, child))
     assert "debugger" not in runner.__dict__["_tests_at_end"]
+
+
+# --- 9. a worktree that cannot be read is kept on its card, and the turn goes on -----------------
+
+
+@needs_git
+@pytest.mark.parametrize("how", ["once", "always"])
+def test_a_worktree_that_cannot_be_read_is_kept_and_the_turn_goes_on(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+    how,
+):
+    """One PermissionError listing the Coder's worktree ("Access is denied") failed the Coder and
+    its Orchestrator's turn. Now its work stays on its card, nothing of it taken in, the turn goes
+    on, and its opener is told its work could not be read - as a plain copy's was."""
+    real, failed = app.workspace.copies.Copy.changes, []
+
+    def changes(self, *given):
+        if how == "always" or not failed:
+            failed.append(True)
+            raise PermissionError(13, "Access is denied")
+        return real(self, *given)
+
+    monkeypatch.setattr(app.workspace.copies.Copy, "changes", changes)
+    coder = [step(write("notes.txt", "A")), text("A done")]
+    client, cid, run_id = begin(make_client, repo, {"Lead": [SPAWN, text("x")], "Coder": coder})
+    snap = ended(client, cid, run_id, wait_run)
+    assert [(a["name"], a["status"]) for a in snap["agents"]] == [
+        ("Lead", "completed"),
+        ("Coder", "completed"),
+    ]
+    assert [m["status"] for m in snap["merges"]] == ["kept"]
+    assert not (repo / "notes.txt").exists()
+    said = next(t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    assert "could not be read: [Errno 13] Access is denied" in said, said
+
+
+# --- 10. a worktree folder that could not be deleted keeps no agent from its next branch ---------
+
+
+@needs_git
+def test_a_worktree_folder_that_could_not_be_deleted_does_not_keep_the_agent_from_a_new_branch(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """Its first branch taken in and its folder left (a file held open): told to go on, the Coder
+    gets a branch and a worktree of a free name again - not the project ("git worktree add
+    failed"). Its first branch is not deleted under the folder left: the next one is named anew."""
+    monkeypatch.setattr(app.workspace.copies, "remove", lambda *given: None)
+    coder = [step(write("a.txt", "A")), text("A done"), step(write("b.txt", "B", "w2")), text("B")]
+    lead = [
+        SPAWN,
+        take(),
+        step(call("message_agent", {"to": "Coder", "message": "one more"}, "m")),
+        take(id="t2"),
+        text("done"),
+    ]
+    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder})
+    snap = ended(client, cid, run_id, wait_run)
+    assert [m["status"] for m in snap["merges"]] == ["applied", "applied"]
+    (coder_row,) = [a for a in snap["agents"] if a["depth"]]
+    assert coder_row["copy"]["state"] == "own", coder_row["copy"]
+    assert (repo / "a.txt").read_text() == "A" and (repo / "b.txt").read_text() == "B"
+
+
+# --- 11. a worktree a Stop left with no card goes at the next start -----------------------------
+
+
+@needs_git
+def test_a_worktree_a_stop_left_with_no_card_goes_at_the_next_start(
+    settings_env,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """Its command could not be killed, say: the folder is still there, no card holds it - and it
+    holds nothing git has not committed. At the next start it goes, as a plain copy left so did."""
+    from tests.conftest import Gate
+
+    monkeypatch.setattr(app.workspace.copies, "remove", lambda *given: None)
+    held = Gate()
+    app_ = create_app(
+        load_settings(settings_env),
+        model=ScriptedModel(
+            {
+                "Lead": [SPAWN, text("done")],
+                "Coder": [cmd("python -V", "k"), held.step(text("A done"))],
+            }
+        ),
+        executors=ScriptedExecutor([Script(["Python 3\n"])]).factory,
+    )
+    with TestClient(app_, base_url=ORIGIN) as client:
+        client.headers["Origin"] = ORIGIN
+        pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+        run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
+        until_true(held._partial_seen.is_set, "the Coder at its step", scaled(3 * LONG))
+        assert client.post(f"/api/runs/{run['run']['id']}/cancel").status_code in (200, 202)
+        until(client, cid, lambda s: s["runs"][0]["status"] == "cancelled", 3 * LONG)
+        held.release()
+        assert len(worktree_folders(settings_env)) == 1
+    monkeypatch.undo()
+    with again(settings_env) as client:
+        assert client.get(f"/api/conversations/{cid}").json()["merges"] == []
+    assert worktree_folders(settings_env) == []
