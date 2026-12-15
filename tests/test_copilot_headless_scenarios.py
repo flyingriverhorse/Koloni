@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import app.llm.model_native
+from app.agent import take_in_gates
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
@@ -17,6 +18,7 @@ from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import nothing_was_asked
 from tests.test_codex_app_server_scenarios import ADD_B, card_for, heredoc, proposed, watched
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
@@ -28,6 +30,11 @@ APPROVE, REJECT = "approve-once", "reject"
 ACCOUNT = ("someone-on-github", "someone@example.com")
 P4 = {"protocol": 4, "version": "1.0.114"}  # (a Copilot that speaks protocol 4, as 1.0.114 does)
 UNASKED = "ran without KOLONİ being asked (GitHub Copilot CLI's own rules)"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture
@@ -1321,13 +1328,16 @@ def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_pr
     told,
     copilot_native,
     wait_run,
-    project_dir,  # noqa: F811
+    project_dir,
+    monkeypatch,  # noqa: F811
 ):
-    # (Protocol 4: KOLONİ's prefix puts it at the copy's root, judged there as a Claude Code
-    # Bash's in its copy - Full auto runs it. Protocol 3: its own new shell was read in the project
-    # only, so in a copy where it runs is not known - a card.)
+    # (Protocol 4: KOLONİ's prefix puts it at the worktree's root, judged there as a Claude Code
+    # Bash's in its worktree - Full auto runs it. Protocol 3: its own new shell was read in the
+    # project only, so in a worktree where it runs is not known - a card. K3a: the Coder works on a
+    # branch of a git project; where git holds none it works in the project itself.)
     from tests.test_native_copies import LEAD, begin
 
+    git_project(project_dir, monkeypatch)
     scratch(project_dir)
     client, provider = copilot_native(
         [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, **told
@@ -1335,6 +1345,7 @@ def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_pr
     cid, run_id = begin(client, project_dir, provider)
     if told is P4:
         snap = wait_run(client, cid, run_id)
+        assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
         assert answers(copilot_native) == [("hook", APPROVE)]
         assert [(c["command"], c["cwd"]) for c in snap["commands"]] == [(SCRATCH_LINE, ".")]
         return

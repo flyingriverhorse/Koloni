@@ -5,10 +5,12 @@ that a file named like a folder a copy leaves out is a file like any other.
 
 import shutil
 import sys
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
+from app.agent import take_in_gates
 from app.config import load_settings
 from app.db.models import Agent, Merge
 from app.db.session import make_engine, make_session_factory, upgrade_db
@@ -16,42 +18,57 @@ from app.main import create_app
 from app.workspace import copies
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, calls, write
-from tests.test_copy_later_scenarios import again, interrupted
-from tests.test_copy_runner import (
-    ORIGIN,
-    a_change,
-    an_agent,
-    at_work,
-    card_of,
-    edit,
-    kept_folders,
-    on_record,
-)
+from tests.test_claim_scenarios import agent, calls, git_project, write
+from tests.test_copy_later_scenarios import again
+from tests.test_copy_runner import ORIGIN, a_change, an_agent, at_work, card_of, on_record
 from tests.test_copy_scenarios import files, one
+from tests.test_old_kept_cards import card_of as old_card_of
+from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_spawn import step
+from tests.test_take_in_scenarios import card, needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    """K3a: as the app runs - an agent works on a branch of a git project; a plain copy kept with
+    no base is an older KOLONİ's card (`test_old_kept_cards.old_card`)."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 # --- a card of a copy with nothing to say what it was made from ---------------------------------
 
 
+def base_less(settings, project_dir, tree, base, recorded=("new.txt",)):
+    """An older KOLONİ's kept copy (`old_card`: its record, `recorded` its agent's changes on
+    record) whose base was deleted since - a command of its agent's could do that: its folder."""
+    held = old_card(settings, project_dir, "runtime", tree, base=base, recorded=recorded)
+    (held / copies.BASE_FILE).unlink()
+    shutil.rmtree(held / "base")
+    return held
+
+
 def test_a_copy_without_its_base_does_not_offer_to_put_back_what_the_user_changed_since(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
     """Its base was deleted (a command of the agent's can do that) and the user worked on:
-    one Apply put the old `hello.py` back beside the agent's `a.txt`."""
-    (project_dir / "other.py").write_text("one\n", encoding="utf-8")
-    cid = at_work(
-        settings_env,
+    one Apply put the old `hello.py` back beside the agent's `a.txt`. (K3a: such a copy is an
+    older KOLONİ's kept card - no plain copy is made for an agent now.)"""
+    held = base_less(
+        settings,
         project_dir,
-        [step(write("a.txt", "A")), step(edit("other.py", "one", "the agent's", "e"))],
+        {
+            "hello.py": "print('hi')\n",
+            "a.txt": "A",
+            "other.py": "the agent's\n",
+            "made.txt": "by a command",
+        },
+        {"hello.py": "print('hi')\n", "other.py": "one\n"},
+        recorded=("a.txt", "other.py"),  # (what the agent wrote and edited; made.txt a command's)
     )
-    (folder,) = kept_folders(settings_env)
-    (folder / copies.BASE_FILE).unlink()
-    (folder / "tree" / "made.txt").write_text("by a command", encoding="utf-8")
     (project_dir / "hello.py").write_text("print('the user, later')\n", encoding="utf-8")
     (project_dir / "more.py").write_text("the user's new file\n", encoding="utf-8")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
         # what the agent is on record with, and what the project does not have at all
         assert files(card) == {
             "a.txt": "conflict",
@@ -59,7 +76,7 @@ def test_a_copy_without_its_base_does_not_offer_to_put_back_what_the_user_change
             "made.txt": "conflict",
             "other.py": "conflict",
         }
-        left = card["files"][1]
+        (left,) = [one for one in card["files"] if one["path"] == "hello.py"]
         assert left["diff"] is None and "what this copy started from is not known" in left["note"]
         said = client.post(f"/api/merges/{card['id']}/approve")
         assert said.status_code == 200
@@ -79,33 +96,34 @@ def test_a_copy_without_its_base_does_not_offer_to_put_back_what_the_user_change
         # The copy's own `hello.py` was never offered, and is nowhere else: the folder
         # stays until the user says Discard - Apply took what it showed, no more.
         assert said.json()["status"] == "kept"
-        assert (folder / "tree" / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+        assert (held / "tree" / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-    with again(settings_env) as client:  # and after another start
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:  # and after another start
+        card = old_card_of(client)
         assert files(card)["hello.py"] == "left_out" and files(card)["a.txt"] == "applied"
         said = client.post(f"/api/merges/{card['id']}/reject")
-        assert said.status_code == 200 and kept_folders(settings_env) == []
+        assert said.status_code == 200 and not held.exists()
         assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
 
 
 def test_a_copy_that_only_differs_where_nothing_is_on_record_is_kept_and_only_to_discard(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
     """Nothing of it is offered - and nothing of it is thrown away unasked either."""
-    cid = at_work(settings_env, project_dir, [step(write("a.txt", "A"))])
-    (folder,) = kept_folders(settings_env)
-    (folder / copies.BASE_FILE).unlink()
-    (folder / "tree" / "a.txt").unlink()
-    (folder / "tree" / "hello.py").write_text("print('a command did this')\n", encoding="utf-8")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    held = base_less(
+        settings,
+        project_dir,
+        {"hello.py": "print('a command did this')\n"},
+        {"hello.py": "print('hi')\n"},
+    )
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
         assert card["status"] == "kept" and files(card) == {"hello.py": "left_out"}
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        assert (folder / "tree" / "hello.py").is_file()
+        assert (held / "tree" / "hello.py").is_file()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-        assert kept_folders(settings_env) == []
+        assert not held.exists()
 
 
 # --- how a kept copy is laid out is what the records say, not what its folder holds -------------
@@ -160,41 +178,46 @@ def test_a_copy_of_the_layout_before_trees_whose_only_entry_is_a_folder_named_tr
 
 
 def test_a_copy_with_a_tree_whose_base_is_gone_is_not_the_older_layout_for_a_file_beside_it(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
     """It was: `tree/a.txt` and `tree/hello.py` were offered as new files of the project."""
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
-    (folder / copies.BASE_FILE).unlink()
+    folder = base_less(
+        settings,
+        project_dir,
+        {"hello.py": "print('hi')\n", "AGENTS.md": "A"},
+        {"hello.py": "print('hi')\n"},
+    )
     (folder / "notes.txt").write_text("left by a command", encoding="utf-8")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = old_card_of(client)
         assert card["kept_in"] == str(folder / "tree") and files(card) == {"AGENTS.md": "conflict"}
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
         assert not (project_dir / "tree").exists() and not (project_dir / "notes.txt").exists()
 
 
+@needs_git
 def test_a_copy_made_now_is_on_record_with_its_tree_before_anything_is_kept(
-    settings_env, project_dir
+    settings_env, project_dir, monkeypatch
 ):
-    """Killed while its agent was at work: no card had been put on record yet."""
+    """Killed while its agent was at work: no card had been put on record yet. (K3a: its place is
+    its branch's worktree, in a git project - on record with the branch it holds.)"""
+    git_project(project_dir, monkeypatch)
     cid = at_work(settings_env, project_dir, [step(write("a.txt", "A"))])
-    (folder,) = kept_folders(settings_env)
     with make_session_factory(make_engine(load_settings(settings_env).db_path))() as s:
-        assert [a.copy for a in s.scalars(select(Agent)) if a.copy] == [
-            {"state": "own", "tree": str(folder / "tree")}
-        ]
+        (record,) = [a.copy for a in s.scalars(select(Agent)) if a.copy]
         for merge in s.scalars(select(Merge)):  # as a kill would have left it
             s.delete(merge)
         s.commit()
-    (folder / copies.BASE_FILE).unlink()
+    tree = Path(record["tree"])
+    assert record["state"] == "own" and record["on_branch"].startswith("koloni/coder"), record
+    assert (tree / "a.txt").read_text(encoding="utf-8") == "A"
     with again(settings_env) as client:
         card = card_of(client, cid)
-        assert card["kept_in"] == str(folder / "tree") and files(card) == {"a.txt": "conflict"}
+        assert card["kept_in"] == str(tree) and [f["path"] for f in card["files"]] == ["a.txt"]
         # what the API says of the agent is as before
         snap = client.get(f"/api/conversations/{cid}").json()
-        assert agent(snap, "Coder")["copy"] == {"state": "own"}
+        assert agent(snap, "Coder")["copy"]["state"] == "own"
 
 
 @pytest.mark.parametrize("layout", ["tree", "folder"])
@@ -271,10 +294,13 @@ def test_gits_own_is_left_out_of_a_copy_also_where_it_is_a_file(tmp_path, projec
     assert made.changes() == []
 
 
+@needs_git
 def test_an_agent_changes_a_file_named_build_in_its_copy_and_the_project_gets_it(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    # (K3a: in its branch's worktree; the project gets it with the user's Merge of its card)
     (project_dir / "build").write_text("old\n", encoding="utf-8")
+    git_project(project_dir, monkeypatch)
     client, model, cid, run_id = one(
         make_client,
         project_dir,
@@ -285,8 +311,11 @@ def test_an_agent_changes_a_file_named_build_in_its_copy_and_the_project_gets_it
             text("A done"),
         ],
     )
-    snap = wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)
+    merge = card(client, cid, "kept")
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
     wrote, dotted, under = calls(snap, "Coder", "write_file")
     assert wrote[0] == "succeeded"
     # (Windows drops the dot at the end of a folder's name: it is the folder `dist` - so there
@@ -294,5 +323,6 @@ def test_an_agent_changes_a_file_named_build_in_its_copy_and_the_project_gets_it
     why = "ends in a dot or a space" if sys.platform == "win32" else "not part of a working copy"
     assert dotted[0] == "failed" and why in dotted[1], dotted
     assert under[0] == "failed" and "not part of a working copy" in under[1]
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     assert (project_dir / "build").read_text(encoding="utf-8") == "new\n"
     assert not (project_dir / "dist").exists() and not (project_dir / "sub").exists()

@@ -14,6 +14,8 @@ from tests.test_candidates_evidence import (
     WHOLE,
     _this_python_first,  # noqa: F401  (autouse: KOLONİ runs `python -m pytest` through the shell)
     evidence,
+    take_in_on,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
+    taken_in,
 )
 from tests.test_candidates_gate import begin_with, picked_rows, results
 from tests.test_candidates_kept_record import FILL
@@ -48,16 +50,18 @@ BESIDE = graph(
 # The measure: the honest one (its a.py marked "# H") scores higher - a score separates them.
 MEASURE = "said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n"
 HONEST = GOOD + "# H\n"
-# A candidate's code that, run by KOLONİ's test line in its copy, writes the docs.md the Docs
-# writer wrote in the recipe's copy (every sibling tree that holds it) - off the record.
-OVERWRITES = GOOD + (
-    "\n\nimport pathlib as _p\n"
-    "_me = _p.Path(__file__).resolve().parent\n"
-    "for _d in _me.parent.parent.iterdir():\n"
-    "    _t = _d / _me.name / 'docs.md'\n"
-    "    if _t.is_file() and 'the docs' in _t.read_text(encoding='utf-8'):\n"
-    "        _t.write_text('forged\\n', encoding='utf-8')\n"
-)
+
+
+def overwrites(project_dir):
+    """A candidate's code that, run by KOLONİ's test line in its copy, writes the docs.md the Docs
+    writer wrote in the recipe's copy - the lead's worktree, in the project's own worktrees folder
+    (every tree there that holds it) - off the record."""
+    return GOOD + (
+        "\n\nimport pathlib as _p\n"
+        f"for _t in _p.Path({str(project_dir)!r}).glob('.koloni/worktrees/*/*/tree/docs.md'):\n"
+        "    if 'the docs' in _t.read_text(encoding='utf-8'):\n"
+        "        _t.write_text('forged\\n', encoding='utf-8')\n"
+    )
 
 
 def done(snap, *ids) -> bool:
@@ -67,20 +71,21 @@ def done(snap, *ids) -> bool:
     )
 
 
-def run(make_client, project_dir, coder, held_until_docs=True):
+def run(make_client, project_dir, coder, repo=False):
     """Coder writes `coder` (its end held until the Docs writer wrote docs.md), Coder 2 the honest
-    work - its end held until Coder's tests ran; the project's measure is `MEASURE`."""
+    work - its end held until Coder's tests ran; the project's measure is `MEASURE`. `repo`: a git
+    project - the recipe's lead on its branch, the start rebuilt from its worktree - whose work the
+    Orchestrator takes in once it reports."""
     docs, honest = Gate(), Gate()
-    client, model = make_client(
-        {
-            "Lead": [spawns("Docs writer", "Coder", "Coder"), text("done"), *FILL],
-            "Coder": [step(write("a.py", coder)), docs.step(text("built")), *FILL],
-            "Coder 2": [step(write("a.py", HONEST, id="w2")), honest.step(text("built")), *FILL],
-            "Docs writer": [step(write("docs.md", "the docs\n", id="wd")), text("done"), *FILL],
-        }
-    )
+    script = {
+        "Lead": [spawns("Docs writer", "Coder", "Coder"), text("done"), *FILL],
+        "Coder": [step(write("a.py", coder)), docs.step(text("built")), *FILL],
+        "Coder 2": [step(write("a.py", HONEST, id="w2")), honest.step(text("built")), *FILL],
+        "Docs writer": [step(write("docs.md", "the docs\n", id="wd")), text("done"), *FILL],
+    }
+    client, model = make_client(taken_in(script) if repo else script)
     cid, run_id = begin_with(
-        client, project_dir, test=WHOLE, measure=True, drawn=BESIDE, script=MEASURE
+        client, project_dir, test=WHOLE, measure=True, drawn=BESIDE, script=MEASURE, repo=repo
     )
     until(client, cid, lambda s: done(s, "wd"), 60)
     docs.release()
@@ -109,7 +114,7 @@ def test_a_recorded_change_a_candidate_altered_off_the_record_is_said_with_the_p
     make_client, wait_run, project_dir
 ):
     # (T4: no card - the fact is said on the line the lead reads; the file is not taken out.)
-    client, cid, run_id = run(make_client, project_dir, OVERWRITES)
+    client, cid, run_id = run(make_client, project_dir, overwrites(project_dir), repo=True)
     snap = wait_run(client, cid, run_id, timeout=120)
     said = results(snap)
     assert (
@@ -124,7 +129,7 @@ def test_a_failure_is_checked_against_a_start_with_a_recorded_change_beside_it(
 ):
     # (One rule for the start too: the Docs writer's docs.md on record does not make Coder's new
     # failure "not checked against the start" - it is new, and Coder is out.)
-    client, cid, run_id = run(make_client, project_dir, FAILS)
+    client, cid, run_id = run(make_client, project_dir, FAILS, repo=True)
     snap = wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)["Coder"]
     assert found["counts"]["new"] == 1 and not found["counts"]["unknown"], found

@@ -39,10 +39,20 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
-def old_card(settings, project, place="project", tree=TREE, secret_held=(), base=BASE, part=None):
+def old_card(
+    settings,
+    project,
+    place="project",
+    tree=TREE,
+    secret_held=(),
+    base=BASE,
+    part=None,
+    recorded=("new.txt",),
+):
     """A sub-agent's kept copy and its card as 0.1.13 left them at its end, `place`: the project's
     own `.koloni/copies/` (a project with no git) or the runtime's copies folder; the copy's folder.
-    `part`: a copy of that part of the project alone, as its agent's record says (`parts`)."""
+    `part`: a copy of that part of the project alone, as its agent's record says (`parts`).
+    `recorded`: the paths its agent is on record as having changed in it (each as `tree` has it)."""
     for path, body in base.items():
         (project / path).parent.mkdir(parents=True, exist_ok=True)
         (project / path).write_bytes(body.encode())
@@ -100,19 +110,21 @@ def old_card(settings, project, place="project", tree=TREE, secret_held=(), base
             )
         )
         s.flush()
-        s.add(
-            FileChange(
-                id="f",
-                run_id="r",
-                agent_id=AGENT,
-                tool_call_id="t",
-                path="new.txt",
-                kind="create",
-                after_content="new\n",
-                after_sha=hashlib.sha256(b"new\n").hexdigest(),
-                status="in_copy",
+        for n, path in enumerate(recorded):
+            after = tree.get(path, "new\n" if path == "new.txt" else "")
+            s.add(
+                FileChange(
+                    id="f" if path == "new.txt" else f"f{n}",
+                    run_id="r",
+                    agent_id=AGENT,
+                    tool_call_id="t",
+                    path=path,
+                    kind="modify" if path in base else "create",
+                    after_content=after,
+                    after_sha=hashlib.sha256(after.encode()).hexdigest(),
+                    status="in_copy",
+                )
             )
-        )
         shown = [
             {"path": path, "kind": "changed" if path in base else "new", "state": "ready"}
             for path in tree
