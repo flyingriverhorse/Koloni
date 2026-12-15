@@ -20,7 +20,6 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ROOT_OF_PART,
     TAKE_IN_SCHEMA,
-    TAKEN,
     TAKEN_ON_REASON,
     TESTS_FACT,
     WAITS,
@@ -34,7 +33,15 @@ from tests.test_native_agent import native_app  # noqa: F401
 from tests.test_parallel import until
 from tests.test_session_agent import session_app  # noqa: F401
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import edit, lines, own_test, repository, root_runs, start
+from tests.test_take_in_scenarios import (
+    edit,
+    lines,
+    needs_git,
+    own_test,
+    repository,
+    root_runs,
+    start,
+)
 from tests.test_take_in_tool import (
     CODER,
     LONG,
@@ -485,20 +492,23 @@ def test_a_sub_agent_is_never_offered_take_in(session_app, wait_run, project_dir
     assert any(one["function"]["name"] == "take_in" for one in default.tool_args[0] or [])
 
 
-# --- round 5: what went in, file by file; a part copy's root file -------------------------
+# --- round 5: what went in, file by file; a part's root file -------------------------------
 
 
-def test_a_part_copys_root_file_needs_a_reason(make_client, wait_run, tmp_path):
-    """A part's copy that changes a root file: its part's check does not vouch for that file -
-    once kept for the user's card, now a fact the Orchestrator takes it in over with its reason."""
+@needs_git
+def test_a_part_agents_root_file_goes_in_with_its_branch_and_needs_no_reason(
+    make_client, wait_run, tmp_path
+):
+    """A part's agent that changes a root file: once a part copy's file its part's check did not
+    vouch for (`ROOT_OF_PART`, a reason asked) - since K2 the agent works on a branch of the whole
+    project, and the root file is on its card and merges with the rest, as any agent's."""
     from tests.test_claim_scenarios import write
-    from tests.test_part_root import two_parts
+    from tests.test_copy_part import parts_repo
 
-    root = two_parts(tmp_path / "repo")
+    root = parts_repo(tmp_path / "repo")
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": "a note", "folder": "core/"}, "s")),
         take(id="t"),
-        take(id="t2", although="a plain note, nothing a test runs"),
         text("in"),
     ]
     coder = [step(write("notes.txt", "a root note\n", "w")), text("done")]
@@ -509,11 +519,8 @@ def test_a_part_copys_root_file_needs_a_reason(make_client, wait_run, tmp_path):
     settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
     client.patch(f"/api/conversations/{cid}", json=settings)
     snap = again(client, cid, "go", wait_run)
-    assert result_of(model_of(client), "t") == NEEDS_WHY.format(tests=ROOT_OF_PART)
-    went = result_of(model_of(client), "t2")
-    # (a part's agent keeps its part's copy: S2c)
-    assert went.startswith(TAKEN.format(name="Coder", files="1 file")), went
-    assert "from a part's copy" in went, went
+    went = result_of(model_of(client), "t")
+    assert went.startswith("MERGED ") and ROOT_OF_PART not in went, went
     assert (root / "notes.txt").read_text() == "a root note\n"
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["taken"]["tests"] == "root"
+    assert merge["status"] == "applied" and merge["taken"].get("tests") != "root"

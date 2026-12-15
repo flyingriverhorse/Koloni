@@ -76,7 +76,7 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
             "Lead": [spawn("core"), text("done")],
             "Coder": [
                 step(call("run_command", {"command": WHERE}, "c")),
-                step(call("read_file", {"path": f"{root}/web/notes.txt"}, "r")),
+                step(call("read_file", {"path": "web/notes.txt"}, "r")),
                 text("did it"),
             ],
         },
@@ -86,7 +86,7 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
     ((status, said),) = calls(snap, "Coder", "run_command")
     assert status == "succeeded"
     assert at(said) == (here(client, snap) / "core").resolve()
-    # Another part, not in its copy (slice 3), is read in the project by its full path.
+    # Another part is in its copy too: a part's agent's copy is of the whole project (K2).
     ((status, said),) = calls(snap, "Coder", "read_file")
     assert status == "succeeded" and "web notes" in said
     told = system(model, "Coder")
