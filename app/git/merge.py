@@ -972,8 +972,8 @@ MARKS = (b"<<<<<<< ", b">>>>>>> ")
 
 
 NOT_OWN_TREE = (
-    "its worktree's .git is not the one KOLONİ made - it does not lead into the project's own git "
-    "folder (a command of its agent's may have changed it): KOLONİ runs no git there"
+    "its worktree's .git is gone or not the one KOLONİ made - it does not lead into the project's "
+    "own git folder (a command of its agent's may have changed it): KOLONİ runs no git there"
 )
 
 

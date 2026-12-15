@@ -7,6 +7,7 @@ KOLONİ's `commit_branch` ran that program on the host (with commands in Docker:
 Every repository here is the test's own, in its folder; git reads no settings of the user's."""
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -147,14 +148,29 @@ def _a_link(tmp_path, copy):
         pytest.skip("this account cannot make a symbolic link")
 
 
+def _admin_gone(tmp_path, copy):
+    # (half removed: git's record of it in the project went - `git worktree prune` - its folder not)
+    shutil.rmtree(run(copy.root, "rev-parse", "--absolute-git-dir"))
+
+
 @pytest.mark.parametrize(
     "spoil",
-    [_folder, _missing, _relative_outside, _another_repository, _commondir_elsewhere, _a_link],
+    [
+        _folder,
+        _missing,
+        _relative_outside,
+        _another_repository,
+        _commondir_elsewhere,
+        _a_link,
+        _admin_gone,
+    ],
 )
 def test_a_git_pointer_not_into_the_projects_own_worktrees_is_refused(tmp_path, spoil):
     project, runtime, copy = branch_copy(tmp_path)
     spoil(tmp_path, copy)
     refused_and_quiet(tmp_path, project, copy, lambda: commit(copy, runtime))
+    # (the start's sweep keeps a worktree its look gets no answer from: `copy_git.may_hold_work`)
+    assert "not the one KOLONİ made" in (git.unsaved(copy.root) or "")
     if spoil is _another_repository:
         assert run(tmp_path / "other", "rev-parse", copy.branch) == run(
             tmp_path / "other", "rev-parse", "main"
