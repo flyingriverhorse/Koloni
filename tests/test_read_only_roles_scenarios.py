@@ -9,6 +9,7 @@ is refused where it was (agy reading at a recipe's step; Copilot is one since k-
 ladder: a provider the role cannot run on as a step is passed over for the next.
 """
 
+import asyncio
 import json
 import sys
 from itertools import pairwise
@@ -236,10 +237,25 @@ def test_a_codex_reviewers_own_command_ends_its_turn_even_one_it_runs_unasked(
     assert set(pairwise(clis.record("Codex")["argv"])) >= NO_SHELL
 
 
-def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_a_card(clis, wait_run, project_dir):
+@pytest.mark.parametrize("slow", [False, True])
+def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_a_card(
+    clis, wait_run, project_dir, monkeypatch, slow
+):
+    """`slow`: the call is written down a while before it starts - a pending row with no start yet
+    is no card (the page draws one only once it started, `asksOutside`); a slow Windows runner
+    once read that row as the card, with no reason on it."""
+    from app.agent import AgentRunner
     from app.workspace import SECRET_CARD
     from tests.test_secret_read import next_pending
 
+    if slow:
+        run = AgentRunner._run_from_cli
+
+        async def held(self, ctx, call_id, request):
+            await asyncio.sleep(0.5)  # (written down, not started: the test looks meanwhile)
+            return await run(self, ctx, call_id, request)
+
+        monkeypatch.setattr(AgentRunner, "_run_from_cli", held)
     (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
     client, providers = clis(
         [spawn("Reviewer", "review it", "r0"), text("done")],
@@ -248,7 +264,7 @@ def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_a_card(clis, wait_
     on(client, providers, "Codex", "Reviewer")
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     card = next_pending(client, cid, set())
-    assert card["name"] == "read_file" and card["why_asked"] == SECRET_CARD
+    assert card["name"] == "read_file" and card["why_asked"] == SECRET_CARD, card
     assert client.post(f"/api/tool-calls/{card['id']}/reject").status_code == 200
     wait_run(client, cid, run_id)
     assert "TOKEN=x" not in json.dumps(clis.record("Codex")["results"])
