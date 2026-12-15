@@ -72,9 +72,12 @@ export function sourceOf(facts: ModelFacts, fact: string): string {
 export function factsText(facts: ModelFacts | null | undefined): string {
   if (facts === undefined) return 'Looking up the model…'
   if (facts === null) return 'Could not look up the model.'
+  // (Its CLI's own catalogue's window is said as read: where that CLI compacts, not the most the model reads.)
   const said = [
-    facts.context_window &&
-      `reads ${facts.context_window.toLocaleString('en-US')} tokens at most, ${sourceOf(facts, 'context_window')}`,
+    facts.own_window
+      ? `context window ${facts.own_window.toLocaleString('en-US')} tokens, ${sourceOf(facts, 'own_window')}`
+      : facts.context_window &&
+        `reads ${facts.context_window.toLocaleString('en-US')} tokens at most, ${sourceOf(facts, 'context_window')}`,
     facts.max_output && `writes ${facts.max_output.toLocaleString('en-US')} at most`,
     facts.price &&
       `${facts.price.input} / ${facts.price.output} ${facts.price.currency} a million tokens in / out, ${sourceOf(facts, 'price')}`,

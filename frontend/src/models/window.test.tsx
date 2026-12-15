@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Availability, ModelFacts, Provider } from '../api/types'
+import { factsText } from './levels'
 import { ModelRow } from './ModelRow'
 
 // A model's context window: Codex's own figure, models.dev's (for a CLI, said to be its provider's API figure), or
@@ -113,4 +114,19 @@ test('a window neither Codex nor models.dev knows is "–" and says so; it is lo
   rerender(draw(onFacts, 'codex_cli', listed))
   await waitFor(() => expect(onFacts).toHaveBeenCalledTimes(2))
   expect(within(screen.getAllByRole('row')[0]).getAllByRole('cell')[2]).toHaveTextContent('–')
+})
+
+test('the line under a provider’s model says Codex’s window as read, never as the most it reads', () => {
+  const said = facts({
+    own_window: 272000,
+    context_window: 1050000,
+    max_output: 128000,
+    sources: { own_window: 'from Codex itself; Codex uses 95 % of it', context_window: 'models.dev' },
+  })
+  expect(factsText(said)).toBe(
+    'Context window 272,000 tokens, from Codex itself; Codex uses 95 % of it · writes 128,000 at most.',
+  )
+  expect(factsText(facts({ context_window: 1050000, sources: { context_window: 'models.dev' } }))).toBe(
+    'Reads 1,050,000 tokens at most, from models.dev, 4 Nov.',
+  )
 })
