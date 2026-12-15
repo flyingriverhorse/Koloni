@@ -338,7 +338,8 @@ def test_what_was_kept_for_a_commit_goes_once_none_is_offered(tmp_path):
         (tmp_path / "commit-sides" / name).mkdir(parents=True)
     prune_commit_sides(tmp_path, Session())
     kept = sorted(one.name for one in (tmp_path / "commit-sides").iterdir())
-    assert kept == ["interrupted", "offered"]
+    # (0.2.0: no card offers a commit any more, so one still "offered" keeps nothing either)
+    assert kept == ["interrupted"]
     prune_commit_sides(tmp_path / "nothing", Session())  # no folder: nothing to do
 
 
