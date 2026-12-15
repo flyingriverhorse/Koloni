@@ -596,8 +596,9 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
     assert "message_agent" not in [t["function"]["name"] for t in first]
     assert described(first, "discuss") == was["discuss"]["function"]["description"]
 
-    # (the Lead's: its Coder, which works on past its spawn since 0.1.14, is served by the same
-    # model and sees the Reviewer too - but not itself)
+    # (the Lead's: under take_in the Coder is "proposed" a moment while its place is decided, so
+    # it may take its first step after the Reviewer has finished - served by the same model, it
+    # then sees the Reviewer too, but never itself)
     lead_then = next(
         tools
         for tools in default.tool_args
