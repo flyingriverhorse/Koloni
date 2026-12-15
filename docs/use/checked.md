@@ -57,23 +57,20 @@ A change made only by a command (`sed -i`, a formatter, a script that writes) is
 the line "A command of this turn may have changed files KOLONİ did not record: …" says so, and the
 tests run. What KOLONİ's own git tool did is on record in git and not said.
 
-**Settings › When the work is done › After a change** sets what `run_checks` runs, for every project:
+### What run_checks runs
 
-- **Test and review** (the default): the tests and the checks below, and the Orchestrator is told to
-  have a big or security-touching change read by a Reviewer of its own.
-- **Tests only**: the tests alone.
-- **Nothing**: nothing; the Checked section says "Not checked: After a change is set to Nothing".
+In every project, `run_checks` runs the project's tests and the checks by kind of work below that
+Settings › How agents work › More › **Check by kind of work** leaves on; and in every answer in a
+project the Orchestrator is told to run its main check this way and to have a big or
+security-touching change read by a Reviewer of its own. Whether to call `run_checks`, and whether a
+change is worth a review, is the Orchestrator's judgement, as it is a session's in Claude Code. To
+skip the tests, or to have them run, say so in your message.
 
-The line under the choice says what it runs in the open chat's project now, from its real state.
-
-### For one chat
-
-**Test and review changes**, in the permission level's menu beside **Plan first**, turns it on or off
-for this chat only. Its line says what this chat's changes get, such as "As Settings: run_checks runs
-python -m pytest -q when the Orchestrator calls it, and the Orchestrator is told to have big or
-security changes read by a Reviewer." Off, the Checked section says "Not checked: off for this chat".
-At **Full auto** with it off, the menu says "Full auto with no checks: nothing checks this chat's
-changes".
+<a id="for-one-chat"></a>
+Until 0.2.0 this was a setting: Settings' **After a change** (Test and review, Tests only or
+Nothing) and a chat's own **Test and review changes** in the permission level's menu. Both are gone
+([upgrade notes](../reference/upgrade-notes.md#020)); an answer made before keeps its "Not checked:
+After a change is set to Nothing" or "Not checked: off for this chat" line.
 
 ## Which tests
 
@@ -87,8 +84,7 @@ KOLONİ never guesses a project's test command. It runs, in this order:
 
 Where none gives a command, the section says "No test command: nothing was run (set one on the
 project map, …)" and the answer is not complete. Every check that runs the project's tests reads this
-one list: `run_checks`, an agent's card's own tests, `try_changes_together`, and Settings' **After a
-change** line.
+one list: `run_checks`, an agent's card's own tests and `try_changes_together`.
 
 ### From your CI
 
@@ -174,7 +170,7 @@ the step's test files are unchanged since that run, else a card asks before the 
 
 ## Documents, config files and scripts
 
-Under **Test and review**, `run_checks` also checks what changed besides code,
+`run_checks` also checks what changed besides code,
 with no model and nothing installed - each file its own line:
 
 - **Documents** (`.md`, `.txt`, `.rst`): a relative link or image that leads to no file.
@@ -185,8 +181,8 @@ with no model and nothing installed - each file its own line:
   has them installed, on the lines the work changed.
 
 A problem is said in `run_checks`' answer, for the Orchestrator to fix; one the file had before is
-said, not counted against the work. Each kind can be switched off in **Settings › When the work is
-done › Check by kind of work**.
+said, not counted against the work. Each kind can be switched off in **Settings › How agents work ›
+More › Check by kind of work** (When the work is done › More before 0.2.0).
 
 ### Pages
 
@@ -213,7 +209,7 @@ them and says "Coverage: not measured (the flags failed)".
 
 ## The review
 
-KOLONİ opens no Reviewer of its own, and `run_checks` has none in it. Under **Test and review** the
+KOLONİ opens no Reviewer of its own, and `run_checks` has none in it. In every answer in a project the
 Orchestrator is told "Have a big change, or one that touches security, read by a Reviewer of its own
 before you call it done." Whether a change is big enough is its call. A recipe's Review step opens
 its own reviewers.
@@ -239,9 +235,9 @@ line says it was stopped by you - not checked.
 
 ### How many run at once
 
-![Settings at When the work is done with More open: Check by kind of work, KOLONİ's test runs at once and Test processes per run](../images/settings-app-test-runs.png)
+![Settings at When the work is done with More open: Check by kind of work, KOLONİ's test runs at once and Test processes per run (before 0.2.0: Check by kind of work is now under How agents work › More, the test runs under Limits and money › More limits)](../images/settings-app-test-runs.png)
 
-KOLONİ's own test runs queue: **Settings › When the work is done › More › KOLONİ's test runs at
+KOLONİ's own test runs queue: **Settings › Limits and money › More limits › KOLONİ's test runs at
 once** (1 unless you change it, up to 4) go at the same time, and the rest wait. **Test processes per
 run** (2 unless you change it) is given to each run where its runner reads it (pytest-xdist's `-n
 auto`). The agents' own commands are not limited by either.
@@ -251,8 +247,8 @@ auto`). The agents' own commands are not limited by either.
 An answer whose work `run_checks` checked has a **Checks** node under the Orchestrator: while a run
 works, the tool and how long it has run; then each line of the Checked section, with the runner's
 counts ("pytest · 214 ✓ · 2 ✗"). Click it for its panel: the test runs, each pass as "Round 1 · asked
-by the Orchestrator", and **Open the Checked section**. Its **⋯** menu has **Stop this check**, **Off
-for this chat** and **Open its log**. A chat from before 0.2.0 still draws its old checks loop, as
+by the Orchestrator", and **Open the Checked section**. Its **⋯** menu has **Stop this check** and
+**Open its log** (its **Off for this chat** is gone since 0.2.0). A chat from before 0.2.0 still draws its old checks loop, as
 history.
 
 ![A check at work: the Orchestrator's box says checking…, an arrow into the Checks node, whose ⋯ menu offers Stop this check, Off for this chat and Open its log](../images/checks-running.png)
@@ -275,7 +271,7 @@ history.
 | – Review: by `role`, opened by the Orchestrator - run_checks itself runs none | Who looked, never what it found. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | The share of the changed lines the whole suite ran. |
 | – New tests: `files` · ✗ Test removed: `path` | The test files the work added, changed or deleted. |
-| – Not checked: off for this chat · After a change is set to Nothing | The chat's switch, or Settings' **After a change**. |
+| – Not checked: off for this chat · After a change is set to Nothing | An answer from before 0.2.0: the chat's switch, or Settings' **After a change**, both gone. |
 | – CI commands found: `lines` - not run until you approve them once (Run these) | Your CI's lines, offered once a project. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A tracked file changed during one of KOLONİ's runs; **Put back** is your click. |
 | – Sent back to fix · Still failing after … · Not taken in … | An old chat's end check, before 0.2.0: history, with no buttons. |
