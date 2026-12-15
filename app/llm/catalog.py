@@ -322,6 +322,9 @@ def _catalogued(
     if key is None:
         return told, said
     entry, dev, near = _entry(key, model, copy), "models.dev", True
+    models = _service(key, copy)[1]
+    if entry is not None and model not in models:  # (a CLI's name for a family: another's figures)
+        dev = f"models.dev (figures of {next(k for k, v in models.items() if v is entry)})"
     # Only for a server found by its address (one on this machine has none); a CLI's names
     # and Anthropic's are their own.
     found = (
