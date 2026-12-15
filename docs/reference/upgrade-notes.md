@@ -309,16 +309,6 @@ running, and not where you said not to - and have a big or security-touching cha
 and each agent that writes code is told to run the tests near its change. Where you had chosen **Nothing** or
 **Tests only**, or switched a chat's checks off, that choice stays in the database and is read by nothing:
 
-**When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
-each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
-the section with them: an agent works on a branch, and taking its work in is a commit, so no commit is offered after
-it. An older card whose commit was offered and never made says, in one line, "Not offered as a commit: gone in
-0.2.0 - commit it with git", and a branch held up by such a Take in is told to commit it with git first, then Merge.
-A saved choice stays
-in the database, read by nothing. A script that sends `git_commit` to `PATCH /api/settings`, or to a project's or a
-chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
-row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
-
 - The Orchestrator is told the same as in every project, and `run_checks`, when it calls it, runs the tests and the
   checks by kind of work that are on. The checks only measure: nothing lands by itself.
 - An answer whose change no check ran after now reads "Not checked: no check ran after this answer's change
@@ -334,6 +324,15 @@ Checks node's **Off for this chat**; its other saves go through. Reload it. **Ch
 Settings › How agents work › **More**, and **KOLONİ's test runs at once** and **Test processes per run** to Settings ›
 Limits and money › **More limits**; what you saved in them is kept ([What run_checks
 runs](../use/checked.md#what-run_checks-runs)).
+
+**When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
+each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
+the section with them: an agent works on a branch, and taking its work in is a commit, so no commit is offered after
+it. An older card whose commit was offered and never made says, in one line, "Not offered as a commit: gone in
+0.2.0 - commit it with git", and a branch held up by such a Take in is told to commit it with git first, then Merge.
+A saved choice stays in the database, read by nothing. A script that sends `git_commit` to `PATCH /api/settings`, or to a project's or a
+chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
+row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
