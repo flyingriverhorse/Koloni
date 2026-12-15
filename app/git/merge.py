@@ -7,12 +7,13 @@ file's three sides. Part of `app.git`.
 import contextlib
 import os
 import re
+import stat
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import in_scratch, is_secret
+from app.workspace import far_or_device, in_scratch, is_secret
 
 
 def merge_file(
@@ -970,8 +971,75 @@ def drop_branch(
 MARKS = (b"<<<<<<< ", b">>>>>>> ")
 
 
+NOT_OWN_TREE = (
+    "its worktree's .git no longer leads to this project's git folder (the project moved, the "
+    "worktree went, or a command changed it): KOLONİ runs no git there"
+)
+
+
+def _project_of(tree: Path) -> Path | None:
+    """The project whose branch's worktree `tree` is: as KOLONİ's record has it (`vouch`), or by
+    where KOLONİ makes one - `<project>/.koloni/worktrees/<runtime>/<name>/tree`
+    (`workspace.copies.make_branch`); None for a folder anywhere else."""
+    if (vouched := core._VOUCHED.get(core._key(tree))) is not None:
+        return vouched
+    up = tree.parents
+    named = [one.name.casefold() for one in up[2:4]] if len(up) > 4 else []
+    return up[4] if named == ["worktrees", ".koloni"] else None
+
+
+def _line_of(path: Path, most: int = 4096) -> str:
+    """A pointer file's one line, read as git reads it, whole: only its line end dropped; OSError
+    for one longer than `most` bytes or with a space around it - another path to git."""
+    with open(path, "rb") as pointer:
+        raw = pointer.read(most + 1)
+    said = raw.decode("utf-8", "surrogateescape").rstrip("\r\n")
+    if len(raw) > most or said != said.strip():
+        raise OSError
+    return said
+
+
+def _own_tree(tree: Path) -> Path:
+    """The git folder of the worktree `tree`, where its `.git` is as `git worktree add` made it:
+    a file, no link, whose `gitdir:` leads into `worktrees/` of its project's own git folder -
+    never a network share or a device, which is not looked at - and where that folder's `gitdir`
+    leads back to `tree/.git` and its `commondir` to the project's git folder. Refused otherwise:
+    an agent's script that names nothing git-ish can rewrite `.git` to lead to a git folder of
+    its own, whose settings name a program (a partial clone's upload-pack) that a git of
+    KOLONİ's there would run - on this machine, outside the command gate and any container.
+    Every git KOLONİ starts in such a worktree is told this folder (`_pinned`)."""
+    git = core.find()
+    if git is None:
+        raise core.Refused(core.NOT_FOUND)
+    project = core._project_of(tree)
+    try:
+        if project is None or not stat.S_ISREG(os.lstat(tree / ".git").st_mode):
+            raise OSError
+        line = core._line_of(tree / ".git")
+        said = line[8:]
+        if not line.startswith("gitdir: ") or said != said.strip() or far_or_device(said):
+            raise OSError
+        common = core._said_or_refused(project, git, None, "rev-parse", "--git-common-dir")
+        common_dir = Path(project, common.decode("utf-8", "surrogateescape").strip())
+        admin = Path(os.path.realpath(tree / said))
+        if not os.path.samefile(admin.parent, common_dir / "worktrees"):
+            raise OSError
+        # (In the project's git folder now: git's own files, never an agent's.)
+        back, common_said = core._line_of(admin / "gitdir"), core._line_of(admin / "commondir")
+        if not (
+            os.path.samefile(admin / back, tree / ".git")
+            and os.path.samefile(admin / common_said, common_dir)
+        ):
+            raise OSError
+    except (OSError, ValueError):
+        raise core.Refused(core.NOT_OWN_TREE) from None
+    return admin
+
+
 def _on(tree: Path, branch: str) -> str:
-    """git, where the worktree `tree` is on `branch`; Refused otherwise (an agent's switch)."""
+    """git, where the worktree `tree` is on `branch`; Refused otherwise (an agent's switch), and
+    where its `.git` is not as KOLONİ made it (`_own_tree`)."""
+    core._admin(tree)  # (its sentence first; every git in it is told that folder: `_pinned`)
     git = core.find()
     if git is None:
         raise core.Refused(core.NOT_FOUND)
@@ -1008,6 +1076,7 @@ def _unmerged(tree: Path, git: str) -> list[str]:
     )
 
 
+@core._chained
 def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, str, list[str]]:
     """Merge the user's branch `into` - its commit now - into `branch`'s worktree `tree`, as
     KOLONİ: no hook, filter, signing, link or autostash of the repository's. Returns the
@@ -1095,6 +1164,7 @@ def _marked(place: Path) -> bool:
         return False
 
 
+@core._chained
 def resolved(tree: Path, branch: str, before: str, sha: str, paths: Iterable[str]) -> str | None:
     """Why the merge `merge_in` began in a worktree is not put together - None where it is: it
     is committed, holds the user's commit `sha`, and none of `paths` (the files that clashed)
@@ -1127,6 +1197,7 @@ def resolved(tree: Path, branch: str, before: str, sha: str, paths: Iterable[str
     return f"{', '.join(marked[:5])} still holds git's conflict marks" if marked else None
 
 
+@core._chained
 def undo_merge_in(tree: Path, branch: str, before: str, no_hooks: Path) -> None:
     """Back to `before` in a branch's worktree: a merge under way there is undone, and what was
     committed since - the agents' work before it is on `before`. In KOLONİ's worktree alone, no

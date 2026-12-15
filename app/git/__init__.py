@@ -22,6 +22,7 @@ made of another, is read once, when its module is imported.
 
 import contextlib
 import contextvars
+import functools
 import os
 import re
 import shutil
@@ -121,10 +122,89 @@ WITHHELD: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar(
 )
 
 
+# The branches' worktrees KOLONİ made, each with its project, as its record has it (`vouch`):
+# for one outside its project (`make_branch`'s other place, where `.koloni` is a link) the path
+# does not say it (`_project_of`).
+_VOUCHED: dict[str, Path] = {}
+# The git folders `_own_tree` verified in one call of the package's (`_chained`), by worktree.
+_CHAIN: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "_CHAIN", default=None
+)
+# The git folder a git in a worktree that does not verify is told: none - it does nothing there.
+# (Absolute, under a file of KOLONİ's own: no folder is ever there. Not `os.devnull`, which is
+# "nul" on Windows - a path from the folder git is started in, the agent's.)
+NOWHERE = os.path.join(os.path.abspath(__file__), "koloni-not-its-git")
+
+
+def _key(tree: Path) -> str:
+    return os.path.normcase(os.path.abspath(tree))
+
+
+def vouch(tree: Path, project: Path) -> None:
+    """Record the project of a branch's worktree KOLONİ makes (`add_worktree`, `reopen_worktree`)
+    or loads again as one after a restart (`agent.merge._as_branch`), from its own records.
+    Of this process alone: one outside its project that no record has named again since a
+    restart is kept unlooked at by the start's sweep (`copy_git.may_hold_work`)."""
+    _VOUCHED[_key(tree)] = Path(project)
+
+
+def _admin(tree: Path) -> str:
+    """The git folder of KOLONİ's worktree `tree`, as `_own_tree` verified it - once in a call of
+    the package's (`_chained`): a `.git` rewritten after it is never read. Refused as there."""
+    chain = _CHAIN.get()
+    if chain is not None and _key(tree) in chain:
+        return chain[_key(tree)]
+    admin = str(_own_tree(tree))
+    if chain is not None:
+        chain[_key(tree)] = admin
+    return admin
+
+
+def _pinned(cwd: Path) -> dict[str, str]:
+    """For a git in a branch's worktree of KOLONİ's: its git folder and the worktree, set, so git
+    never reads the worktree's `.git` - a file a command of its agent's may rewrite at any time,
+    to a git folder whose settings name a program. Where it does not verify, a git folder that is
+    none: git does nothing there, a look of it says nothing. A folder in such a worktree is held
+    to it: the innermost one on KOLONİ's record (`vouch` - a project that is itself one of its
+    worktrees holds its own), else the outermost by its path, so a folder an agent made in its
+    worktree to look like one is never taken. {} elsewhere."""
+    up = (cwd, *cwd.parents)
+    tree = next((one for one in up if _key(one) in _VOUCHED), None) or next(
+        (one for one in reversed(up) if _project_of(one)), None
+    )
+    if tree is None:
+        return {}
+    try:
+        admin = _admin(tree)
+    except Refused:
+        admin = NOWHERE
+    return {"GIT_DIR": admin, "GIT_WORK_TREE": str(tree)}
+
+
+def _chained[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """`function`, its worktrees' git folders verified once for all of its git (`_admin`) - and
+    for all of a call it is made in (`merge_in`'s `undo_merge_in`)."""
+
+    @functools.wraps(function)
+    def chained(*args: P.args, **kwargs: P.kwargs) -> R:
+        if _CHAIN.get() is not None:
+            return function(*args, **kwargs)
+        token = _CHAIN.set({})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _CHAIN.reset(token)
+
+    return chained
+
+
 def _started(
     argv: list[str], cwd: Path, stdin: int, stderr: int, program: str, more: dict[str, str]
 ) -> tuple[subprocess.Popen, Job | None]:
-    """git started as `run` starts it, its output piped: the process, and its job (Windows)."""
+    """git started as `run` starts it, its output piped: the process, and its job (Windows).
+    In a branch's worktree of KOLONİ's, told its git folder (`_pinned`)."""
+    if program == "git" and "GIT_DIR" not in more:
+        more = {**more, **_pinned(Path(cwd))}
     withheld = WITHHELD.get()
     env = {
         key: value
@@ -146,7 +226,7 @@ def _started(
             "GCM_INTERACTIVE": "never",
             "GIT_OPTIONAL_LOCKS": "0",
             "GIT_NO_REPLACE_OBJECTS": "1",
-            "GIT_GRAFT_FILE": os.path.join(os.devnull, "koloni-no-grafts"),
+            "GIT_GRAFT_FILE": os.path.join(os.path.abspath(__file__), "koloni-no-grafts"),
             **more,
         }
     )
@@ -637,6 +717,7 @@ from app.git.merge import (  # noqa: E402, F401
     MARKS,
     MOST_CARRIED,
     NOT_FILES,
+    NOT_OWN_TREE,
     SHARE_MESSAGE,
     TEXT_MODES,
     _carried,
@@ -648,10 +729,13 @@ from app.git.merge import (  # noqa: E402, F401
     _head,
     _in_the_way,
     _kolonis_links,
+    _line_of,
     _marked,
     _merged,
     _names_between,
     _on,
+    _own_tree,
+    _project_of,
     _rewritten,
     _share,
     _status,

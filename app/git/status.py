@@ -878,6 +878,7 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
     )
 
 
+@core._chained
 def unsaved(project: Path) -> str | None:
     """Why git keeps the project's branch where it is, in words, for the git map's Switch.
     The reasons: a merge or the like under way, or files changed and not committed - untracked
@@ -885,6 +886,11 @@ def unsaved(project: Path) -> str | None:
     for none of these. A look as `look` takes one."""
     # (Not taken for clean: `git switch` carries uncommitted edits onto the other branch.)
     silent = "git did not say in time whether files are changed — try again"
+    if core._project_of(project) is not None:  # (a branch's worktree: only as KOLONİ made it)
+        try:
+            core._admin(project)
+        except core.Refused as exc:
+            return str(exc)
     try:
         git, folder = core.repository(project, core.LOOK_SECONDS)
         until = time.monotonic() + core.LOOK_SECONDS

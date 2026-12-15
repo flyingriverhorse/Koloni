@@ -213,6 +213,7 @@ def test_in_a_copy_file_tools_read_what_is_shared_and_do_not_write_what_is_left_
             step(call("search", {"pattern": "DEP", "path": ".venv/lib"}, "se")),
             step(write("build/out.txt", "x", "w2")),
             step(write(".git/hooks/pre-commit", "x", "w3")),
+            step(write(".git", "gitdir: x-gitdir\n", "w4")),
             step(python("import os;print(os.environ['PYTHONPATH'])")),
             text("A done"),
         ],
@@ -220,12 +221,13 @@ def test_in_a_copy_file_tools_read_what_is_shared_and_do_not_write_what_is_left_
     snap = wait_run(client, cid, run_id)
     assert "DEP = 1" in calls(snap, "Coder", "read_file")[0][1]
     assert ".venv/lib/dep.py:1: DEP = 1" in calls(snap, "Coder", "search")[0][1]
-    made, built, hooked = calls(snap, "Coder", "write_file")
+    made, built, hooked, pointed = calls(snap, "Coder", "write_file")
     assert made[0] == "succeeded" and "It is a git worktree on a branch of its own" in made[1]
     assert built[0] == "failed" and "not part of a working copy" in built[1]
-    # (in a worktree `.git` is a file: the write fails there, by the filesystem - no guard of
-    # KOLONİ's names it, as a copy's "not part of a working copy" did: an open question)
+    # (in a worktree `.git` is a file: a write under it fails by the filesystem; one of `.git`
+    # itself, by KOLONİ's own guard)
     assert hooked[0] == "failed" and "'.git' is a file, not a folder" in hooked[1], hooked
+    assert pointed[0] == "failed" and "not part of a working copy" in pointed[1], pointed
     assert not (project_dir / ".git" / "hooks" / "pre-commit").exists()
     # its commands find the copy's own code first
     out = calls(snap, "Coder", "run_command")[0][1]

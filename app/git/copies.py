@@ -501,6 +501,7 @@ def add_worktree(
         snapshot, why, left = core._snapshot(project, git, folder, sha, no_hooks, most, branch)
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
+    core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)
     code, out, said = core._worktree_add(
         project, git, no_hooks, "-b", branch, str(tree), snapshot or sha
     )
@@ -569,6 +570,7 @@ def reopen_worktree(
                 hooks = ("-c", f"core.hooksPath={empty}")
                 core._unlocked(project, git, hooks, one["path"])
                 core._in(project, git, *hooks, "worktree", "remove", "--", one["path"])
+    core.vouch(tree, project)
     code, out, said = core._worktree_add(project, git, no_hooks, str(tree), branch)
     if code != 0:
         raise core.Refused(
@@ -725,6 +727,7 @@ def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
     return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
 
 
+@core._chained
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
     """Commit these files of `branch`'s worktree as they are there - made, changed or gone
     (by an agent's own `git rm` or `git mv` too, `_addable`) - and nothing else, as KOLONİ,
@@ -737,13 +740,9 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     index first and stays in the folder, uncommitted (`_merge_without`). False where nothing
     of them changes (none, or an agent committed them itself). Refused, with why, where git
     will not - a cherry-pick or revert under way too - and where the worktree is on another
-    branch now (an agent's `git switch`): never onto one of the user's."""
-    git = core.find()
-    if git is None:
-        raise core.Refused(core.NOT_FOUND)
-    code, out, _said = core._in(tree, git, "symbolic-ref", "-q", "--short", "HEAD")
-    if code != 0 or out.decode("utf-8", "replace").strip() != branch:
-        raise core.Refused(f"its worktree is no longer on {branch}")
+    branch now (an agent's `git switch`): never onto one of the user's - nor where its `.git`
+    is not as KOLONİ made it (`_own_tree`)."""
+    git = core._on(tree, branch)
     if not paths:
         return False
     under_way = core._under_way(core.repository(tree)[1])
@@ -806,6 +805,7 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     return True
 
 
+@core._chained
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""
