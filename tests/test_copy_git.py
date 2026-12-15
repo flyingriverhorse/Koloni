@@ -16,6 +16,13 @@ needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not i
 IGNORE = "data/*\n!data/.gitkeep\nmodels/\n*.log\n"
 
 
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    from app.agent import take_in_gates
+
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
 def _git(folder: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
 
@@ -189,6 +196,16 @@ def test_what_may_be_read_in_the_project_is_judged_by_where_each_path_really_lea
 
 
 # --- in a turn ------------------------------------------------------------------------------
+# (K3a: an agent the Orchestrator opens works on a branch of the project, in a worktree that holds
+# what git tracks - so each turn's project is a repository of one commit, its .gitignore its own.)
+
+
+def committed(root: Path, monkeypatch) -> Path:
+    from tests.test_claim_scenarios import git_project
+
+    git_project(root, monkeypatch)
+    (root / "notes.md").write_text("new, not ignored", encoding="utf-8")
+    return root
 
 
 def turn(make_client, wait_run, project_dir, coder):
@@ -200,13 +217,13 @@ def turn(make_client, wait_run, project_dir, coder):
 
 @needs_git
 def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there(
-    make_client, wait_run, project_dir, small
+    make_client, wait_run, project_dir, small, monkeypatch
 ):
     from tests.test_chat_flow import text
     from tests.test_claim_scenarios import calls, write
     from tests.test_spawn import call, step
 
-    repository(lay_out(project_dir))
+    committed(lay_out(project_dir), monkeypatch)
     p = str(project_dir)
 
     def read(path, id):
@@ -230,8 +247,10 @@ def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there
         ],
     )
     (made, notice), (wrote, why) = calls(snap, "Coder", "write_file")
+    # (a branch's worktree holds what git tracks: told what it lacks is git's to ignore, read in
+    # the project - not by name, as a copy of what git tracks named what it left out)
     assert made == "succeeded" and "Some files git ignores are not in your folder" in notice
-    assert "(data/, models/, run.log)" in notice and "read_file, list_dir or search" in notice
+    assert "Read them in the project" in notice and "read_file, list_dir or search" in notice
     reads = calls(snap, "Coder", "read_file")
     assert [status for status, _said in reads] == [
         "succeeded",
@@ -251,37 +270,8 @@ def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there
 
 
 @needs_git
-def test_a_folder_the_copy_holds_only_part_of_is_listed_and_searched_in_the_project(
-    make_client, wait_run, project_dir, small
-):
-    from tests.test_chat_flow import text
-    from tests.test_claim_scenarios import calls, write
-    from tests.test_spawn import call, step
-
-    repository(lay_out(project_dir))  # (`data/*` with `!data/.gitkeep`: the copy has data/)
-    data = f"{project_dir}/data"
-    snap = turn(
-        make_client,
-        wait_run,
-        project_dir,
-        [
-            step(write("a.txt", "A")),
-            step(call("list_dir", {"path": data}, "l1")),
-            step(call("search", {"pattern": "a,b", "path": data}, "s1")),
-            step(call("list_dir", {"path": f"{project_dir}/src"}, "l2")),
-            text("A done"),
-        ],
-    )
-    (listed, names), (whole, refused) = calls(snap, "Coder", "list_dir")
-    ((searched, found),) = calls(snap, "Coder", "search")
-    assert listed == "succeeded" and "train.csv" in names
-    assert searched == "succeeded" and "train.csv" in found
-    assert whole == "failed" and "is a file of the project itself" in refused  # copied whole
-
-
-@needs_git
 def test_through_a_listed_folder_that_holds_the_project_what_was_left_out_is_read_too(
-    make_client, wait_run, tmp_path, small
+    make_client, wait_run, tmp_path, small, monkeypatch
 ):
     from tests.test_chat_flow import text
     from tests.test_claim_scenarios import calls, setup, write
@@ -290,7 +280,7 @@ def test_through_a_listed_folder_that_holds_the_project_what_was_left_out_is_rea
     project_dir = tmp_path / "desk" / "proj"
     project_dir.mkdir(parents=True)
     (project_dir / "hello.py").write_text("print('hi')\n", encoding="utf-8")
-    repository(lay_out(project_dir))
+    committed(lay_out(project_dir), monkeypatch)
     client, _model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -312,26 +302,3 @@ def test_through_a_listed_folder_that_holds_the_project_what_was_left_out_is_rea
     (first, said), (second, refused) = calls(snap, "Coder", "read_file")
     assert first == "succeeded" and "a,b" in said
     assert second == "failed" and "is a file of the project itself" in refused
-
-
-@needs_git
-def test_from_a_copy_made_whole_the_project_is_not_read(make_client, wait_run, project_dir):
-    from tests.test_chat_flow import text
-    from tests.test_claim_scenarios import calls, write
-    from tests.test_spawn import call, step
-
-    repository(lay_out(project_dir))  # (small enough: copied whole, `.env` and data too)
-    snap = turn(
-        make_client,
-        wait_run,
-        project_dir,
-        [
-            step(write("a.txt", "A")),
-            step(call("read_file", {"path": f"{project_dir}/data/train.csv"}, "r1")),
-            text("A done"),
-        ],
-    )
-    ((_made, notice),) = calls(snap, "Coder", "write_file")
-    assert "git ignores" not in notice
-    ((status, said),) = calls(snap, "Coder", "read_file")
-    assert status == "failed" and "is a file of the project itself" in said
