@@ -80,8 +80,9 @@ def test_a_report_after_the_leads_summary_is_followed_by_a_word_to_give_the_summ
 def test_a_lead_that_answered_its_coder_after_its_summary_still_ends_on_the_summary_again(
     settings_env, wait_run, project_dir
 ):
-    # B-381's other way in: the Coder messages the Lead after its summary, and the Lead's reply
-    # is an answer - the Coder's report after it wakes the Lead once more, told to say it whole.
+    # B-381's other way in: the Coder messages the Lead after its summary. Until F640 the Lead
+    # replied in an answer turn; now its message is a note the Lead reads when the Coder's report
+    # wakes it - once, beside the report, told to say its summary whole, and its last word is that.
     async def lead(_cli, n, call_tool, on_text):
         if n == 1:
             await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "build"}))
@@ -90,9 +91,12 @@ def test_a_lead_that_answered_its_coder_after_its_summary_still_ends_on_the_summ
             await on_text(f"Lead answer {n}")
 
     cli, snap = run(settings_env, wait_run, project_dir, lead, tells="Done: style.css.")
-    assert [c["kind"] for c in snap["channel_messages"]] == ["task", "message", "reply", "report"]
-    assert len(cli.lead_runs) == 3 and "came after your answer" in cli.lead_runs[2][-1]["content"]
+    assert [c["kind"] for c in snap["channel_messages"]] == ["task", "note", "report"]
+    assert len(cli.lead_runs) == 2  # (no run of the Lead's beside its wait)
+    woken = json.dumps(cli.lead_runs[1], ensure_ascii=False)
+    assert "Done: style.css." in woken and "Coder: done, tests pass." in woken
+    assert "came after your answer" in cli.lead_runs[1][-1]["content"]
     lead_id = snap["agents"][0]["id"]
     assert [m["content"] for m in snap["messages"] if m["agent_id"] == lead_id][-1] == (
-        "Lead answer 3"
+        "Lead answer 2"
     )
