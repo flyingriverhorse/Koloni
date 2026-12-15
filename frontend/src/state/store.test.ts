@@ -1175,6 +1175,55 @@ test("the top bar's readings are of the providers the chat's roles would run on:
   })
 })
 
+test('another chat opened on providers read already asks /health nothing: the reading on show is its; the poll and another provider ask', async () => {
+  const rows = [{ role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null }]
+  const said: Record<string, unknown> = {
+    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true, teams: [] }],
+    '/api/teams': [],
+    '/api/categories': [],
+    '/api/providers': [
+      { id: 'p-local', name: 'Local' },
+      { id: 'p-claude', name: 'Claude Code' },
+    ],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const id = new URL(url, 'http://x').searchParams.get('provider_id')
+      const body = url.startsWith('/api/health')
+        ? { provider_id: id ?? 'p-local', model_reachable: false }
+        : url.startsWith('/api/roles/models')
+          ? rows
+          : said[url]
+      return new Response(JSON.stringify(body), { status: 200 })
+    }),
+  )
+  const health = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .filter(url => url.startsWith('/api/health'))
+  const open = async (id: string, provider_id: string | null) => {
+    useApp.setState({ conv: { conversation: { ...conversation, id, provider_id } } as never })
+    await useApp.getState().loadHealth(false)
+  }
+  await open('a', null)
+  expect(health()).toEqual(['/api/health', '/api/health?provider_id=p-claude'])
+  // (a model server that is not there takes a second to say so: not again for every chat opened)
+  await open('b', null)
+  expect(health()).toHaveLength(2)
+  expect(useApp.getState().health).toEqual({ provider_id: 'p-local', model_reachable: false })
+  expect(useApp.getState().inUse).toEqual({
+    of: 'b',
+    readings: [{ provider_id: 'p-claude', model_reachable: false }],
+    cannot: [],
+  })
+  await open('c', 'p-claude')
+  expect(health().slice(2)).toEqual(['/api/health?provider_id=p-claude'])
+  await useApp.getState().loadHealth()
+  expect(health().slice(3)).toEqual(['/api/health?provider_id=p-claude'])
+})
+
 test("a provider's reading that fails keeps its last one; an older loadHealth answered late does not put its readings over a newer one's", async () => {
   const rows = [{ role: 'Lead', provider_name: 'Copilot', asks_how_hard: null, cannot_run: null }]
   const said: Record<string, unknown> = {
