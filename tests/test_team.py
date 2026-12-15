@@ -614,10 +614,9 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
 
     # A sub-agent sees the Lead it works for, which has no task of its own.
     reviewer_saw = described(fast.tool_args[0], "message_agent")
-    assert (
-        "- Lead (Lead role): it answers from what it knows and can read files; it changes "
-        "nothing. Local · big-model; waiting"
-    ) in reviewer_saw
+    # (waiting for its sub-agents it is at work: a note at its next step, F640)
+    assert "- Lead (Lead role): it is at work; your message is left for it" in reviewer_saw
+    assert "Local · big-model; waiting" in reviewer_saw
     assert "task:" not in reviewer_saw.split("- Lead (Lead role)")[1].splitlines()[0]
     for hidden in (SECRET, ADDRESS):
         assert hidden not in str(default.tool_args) + str(fast.tool_args)

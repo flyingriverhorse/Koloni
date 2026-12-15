@@ -540,9 +540,10 @@ class TalkMixin:
 
     def _reachable(self: "AgentRunner", ctx: Ctx) -> list[tuple[Ctx, str]]:
         """The agents this one can message now, each with how the message reaches it:
-        "continue" (a finished agent below it works on), "answer" (read-only), "note" (one at
-        work is handed it at its next step) or "steer" (written into the turn of a CLI below it
-        that has a door). [] while this agent answers a message."""
+        "continue" (a finished agent below it works on), "answer" (a finished one replies once,
+        changing nothing), "note" (one at work - waiting for its sub-agents too - is handed it at
+        its next step) or "steer" (written into the turn of a CLI below it that has a door). []
+        while this agent answers a message."""
         if ctx.answering:
             return []
         # (the Orchestrator reaches its chat's agents at work past their answer too, as
@@ -569,9 +570,13 @@ class TalkMixin:
                 status = "running"
             if status in ("completed", "failed"):
                 kind = "continue" if self._is_above(ctx.agent_id, other) else "answer"
-            elif status == "waiting":
-                kind = "answer"
-            elif status in ("running", "queued", "blocked"):
+            elif status == "waiting" and getattr(other.model, "native", False):
+                continue  # (a CLI with tools of its own waits on a call: no door measured then)
+            elif status in ("running", "queued", "blocked", "waiting"):
+                # One that waits - for its sub-agents, a reply, its turn in a discussion - is at
+                # work too: the message is handed to it at its next step, in its work, with all its
+                # tools (the owner, 15 Dec 2026; F640: a read-only side answer of a lead's was
+                # taken for the lead's own state). Never a second turn of it beside its work.
                 if agent_id in self._halted:  # (its team was stopped - no next step)
                     continue
                 # One that waits for a file is at work: it takes its next step when the

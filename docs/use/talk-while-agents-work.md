@@ -256,6 +256,12 @@ goes - only to an agent it could message anyway:
 | **leave** | it takes it up now, as work of its own; the Orchestrator goes on, and the reply comes to it as a note, as a background agent's report does | it is handed it at its next step; where its work ends before that, it takes it up as work of its own, and its reply comes the same way |
 | **now** | as **leave** | into its running work: into its CLI as it works - with what came of it, as [above](#what-came-of-a-word-sent-into-a-clis-turn) - else at its next step, as **leave** |
 
+An agent that waits for its own sub-agents is at work too: a message to it - its own sub-agent's
+included - is handed to it at its next step, in its work, where it acts on it with all its tools and
+replies by messaging, if it does. It takes no side turn to answer (until 0.1.14 it answered there
+"read-only", which another team once took for its own state). Only a finished agent, asked by one
+not above it, still replies in one turn of its own that changes nothing.
+
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
 work does; while it only answers another agent's question it is not handed it - its own work is.
 However it ends, the Orchestrator

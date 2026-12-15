@@ -376,44 +376,39 @@ def test_a_note_that_was_never_read_stays_undelivered(make_client, wait_run, pro
     assert "too late" not in json.dumps(model.calls_of["Lead"])
 
 
-def test_two_children_asking_the_waiting_parent_are_answered_in_turn(
+def test_two_children_writing_to_the_waiting_parent_are_handed_both_at_its_next_step(
     make_client, wait_run, project_dir
 ):
-    g = Gate()
+    # (F640: one at work that waits for its sub-agents takes no side turn to answer: notes)
     ask = lambda q: step(call("message_agent", {"to": "Lead", "message": q}, "q"))  # noqa: E731
     client, model = make_client(
         {
-            "Lead": [SPAWN_BOTH, g.step(text("first answer")), text("second answer"), text("done")],
-            "Coder": [ask("q1"), text("A done")],
-            "Tester": [ask("q2"), text("B done")],
+            "Lead": [SPAWN_BOTH, text("done")],
+            "Coder": [ask("q1 from the coder"), text("A done")],
+            "Tester": [ask("q2 from the tester"), text("B done")],
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    g.wait_partial()
-    snap = until(
-        client,
-        cid,
-        lambda s: len([t for t in s["tool_calls"] if t["name"] == "message_agent"]) == 2,
-    )
-    time.sleep(0.2)
-    # both have asked; the Lead is in one answer, not two at once
-    assert len(model.calls_of["Lead"]) == 2
-    assert statuses(snap)["Lead"] == "running"
-    g.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
-    replies = sorted(t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent")
-    assert replies == ["Lead replied:\n\nfirst answer", "Lead replied:\n\nsecond answer"]
+    told = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert len(told) == 2 and all(one.startswith("noted: Lead is at work") for one in told), told
+    assert len(model.calls_of["Lead"]) == 2  # (no answer turn: its one next step reads both)
+    seen = json.dumps(model.calls_of["Lead"][1])
+    assert "q1 from the coder" in seen and "q2 from the tester" in seen
 
 
-def test_a_waiting_agent_does_not_go_on_while_it_answers(make_client, wait_run, project_dir):
-    r, g = Gate(), Gate()
+def test_a_message_to_a_waiting_agent_is_handed_to_it_at_its_next_step(
+    make_client, wait_run, project_dir
+):
+    # (F640: the Coder, waiting for its Reviewer, takes no answer turn - it reads the Tester's
+    # message at its next step, beside its Reviewer's report)
+    r = Gate()
     client, model = make_client(
         {
             "Lead": [SPAWN_BOTH, text("done")],
             "Coder": [
                 step(call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s3")),
-                g.step(text("my answer")),
                 text("A done"),
             ],
             "Reviewer": [r.step(text("looked"))],
@@ -424,21 +419,19 @@ def test_a_waiting_agent_does_not_go_on_while_it_answers(make_client, wait_run, 
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=3)
-    r.wait_partial()
-    g.wait_partial()  # the Coder, waiting for its Reviewer, is answering the Tester
+    r.wait_partial()  # (the Coder waits for its Reviewer while the Tester writes to it)
+    until(client, cid, lambda s: any(t["name"] == "message_agent" for t in s["tool_calls"]))
     r.release()
-    until(client, cid, lambda s: statuses(s)["Reviewer"] == "completed")
-    time.sleep(0.2)
-    # its Reviewer is back, but the Coder finishes its answer before it takes up its work
-    assert len(model.calls_of["Coder"]) == 2
-    g.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
-    assert len(model.calls_of["Coder"]) == 3
-    last = model.calls_of["Coder"][2]
+    (told,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert told.startswith("noted: Coder is at work"), told
+    assert len(model.calls_of["Coder"]) == 2
+    last = model.calls_of["Coder"][1]
     assert "Reviewer finished.\n\nlooked" in [
         reported(m["content"]) for m in last if m["role"] == "tool"
     ]
+    assert "status?" in json.dumps(last)
 
 
 # --- review fixes: an agent that already holds something waits again ----------------
@@ -461,7 +454,8 @@ def test_a_continued_agent_can_ask_the_agent_that_continued_it(make_client, wait
     snap = wait_run(client, cid, run_id)  # it used to hang here, each waiting for the other
     assert set(statuses(snap).values()) == {"completed"}
     results = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert sorted(results) == ["Coder replied:\n\nsecond", "Lead replied:\n\nyes"]
+    assert "Coder replied:\n\nsecond" in results  # (the Lead waits on it: a note, F640)
+    assert any(one.startswith("noted: Lead is at work") for one in results), results
 
 
 def test_a_continued_agent_can_open_a_sub_agent(make_client, wait_run, project_dir):
@@ -484,44 +478,6 @@ def test_a_continued_agent_can_open_a_sub_agent(make_client, wait_run, project_d
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
     assert snap["agents"][1]["report"] == "second"
-
-
-def test_a_refused_message_leaves_the_sender_at_work(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    from app import agent as agent_module
-    from app.toolbox.tools import ToolError
-
-    g = Gate()
-    checks = []
-
-    def limit(self, ctx):  # passes when first checked, and no longer once it has waited
-        checks.append(ctx.name)
-        if len(checks) > 1:
-            raise ToolError("limit reached meanwhile")
-
-    monkeypatch.setattr(agent_module.AgentRunner, "_within_limit", limit)
-    client, model = make_client(
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
-                text("done"),
-            ],
-            "Coder": [
-                step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q")),
-                g.step(text("went on")),
-            ],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    g.wait_partial()
-    snap = now_snap(client, cid)
-    refused = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
-    assert refused["status"] == "failed" and "limit reached meanwhile" in refused["result"]
-    # it is taking a model step: it is at work, and counted as at work
-    assert statuses(snap) == {"Lead": "waiting", "Coder": "running"}
-    g.release()
-    assert set(statuses(wait_run(client, cid, run_id)).values()) == {"completed"}
 
 
 _ = wait_status
