@@ -309,6 +309,14 @@ running, and not where you said not to - and have a big or security-touching cha
 and each agent that writes code is told to run the tests near its change. Where you had chosen **Nothing** or
 **Tests only**, or switched a chat's checks off, that choice stays in the database and is read by nothing:
 
+**When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
+each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
+the section with them: an agent works on a branch, and taking its work in is a commit, so no commit is offered after
+it - an older kept copy's card no longer offers one either (commit what it brought in with git). A saved choice stays
+in the database, read by nothing. A script that sends `git_commit` to `PATCH /api/settings`, or to a project's or a
+chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
+row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
+
 - The Orchestrator is told the same as in every project, and `run_checks`, when it calls it, runs the tests and the
   checks by kind of work that are on. The checks only measure: nothing lands by itself.
 - An answer whose change no check ran after now reads "Not checked: no check ran after this answer's change

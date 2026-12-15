@@ -26,13 +26,12 @@ The chat under it stays as it was, so a message you were typing is kept.
 ## One list { #one-list }
 
 Since 0.1.11 Settings has no levels - no This chat, This project or The app to choose between. The list on the left is
-its sections, always in this order:
+its sections, always in this order (**When the work is done** is gone since 0.2.0: [below](#when-the-work-is-done)):
 
 | Section | What it holds |
 |---|---|
 | **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
-| **When the work is done** | What runs before a sub-agent's work is added, and the git commit. (Since 0.2.0 no setting says whether the checks run: the Orchestrator judges it.) |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, how many of KOLONİ's test runs go at once, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Noting what the work found, and where a web search asks; under **More**, how much knowledge reads at most. |
 | **Notifications** | Desktop notifications. |
@@ -65,7 +64,7 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 |---|---|
 | This project › Agents · Slash commands (before 0.1.10) | How agents work |
 | This project › Asking and away · Commands and secrets (before 0.1.10) | When you're asked (where commands run and the secret variables they see: the Project page) |
-| This project › Checks and git (before 0.1.10) | When the work is done |
+| This project › Checks and git (before 0.1.10) | When the work is done - gone in 0.2.0 ([below](#when-the-work-is-done)) |
 | This project › Limits and money, Memory and web, Notifications | the sections of the same names |
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
 | This project › Limits and money › Continue gives this many more steps | gone in 0.1.14, with the step limit ([What stops an agent](agents/step-limits.md)) |
@@ -212,27 +211,17 @@ may see are on the [Project page](use/project-page.md#commands).
 | **Hide secret files from commands** | On by default. Covers commands in Docker and in Copilot's sandbox. |
 | **Planted test key (canary)** | On by default. Each message's commands get a made-up key that no agent is told of. A command, web request, browser or MCP call that would send it out is refused and the work stops: something the agent read may have told it to. |
 
-## When the work is done
+## When the work is done (gone in 0.2.0) { #when-the-work-is-done }
 
-Its sentence says whether the work is offered as a git commit; what runs before a sub-agent's work is added is said in
-sight. **Named by the Orchestrator**, **Measure command** and **How a team's finished branch reaches yours** are on the
-[Project page](use/project-page.md#tests-and-git).
-
-Since 0.2.0 no setting says whether KOLONİ's checks run: **After a change** (Test and review, Tests only, Nothing) and a
-chat's own **Test and review changes** are gone. When to call `run_checks`, and whether a change is worth a review, is
-the Orchestrator's judgement, as it is a session's in Claude Code; to skip the tests, say so in the chat ([What
-run_checks runs](use/checked.md#what-run_checks-runs)). **Check by kind of work** is under [How agents work ›
-More](#how-agents-work-more), KOLONİ's test runs under [Limits and money › More limits](#test-runs).
-
-### When a sub-agent's work is added
-
-Before a sub-agent's work is added, the tests it wrote or changed run in its working copy - only those, each of the project's [test commands](use/checked.md#which-tests) narrowed to them (`python -m pytest -q tests/test_new.py`). They run as every test line runs: yours and your CI's test lines at every level; one the Orchestrator named through Full auto's judge at **Full auto**, on its own card below it, and in the chat you went away from only where it is ordinary work - where one is held, the card says why ([When the tests fail](use/checked.md#when-the-tests-fail)). None written: no test before adding, and its card says so; every test runs when the Orchestrator calls `run_checks`. There is no command to fill in for it (0.1.7: **Test before adding** is gone), nor a button to run it (since 0.1.11).
-
-### How the work reaches git { #checks-and-git }
-
-| Setting | What it does |
-|---|---|
-| **Save each sub-agent's work as a git commit** | One commit per piece of work, offered on the card once the changes are in, and only where the folder is the top of a git repository. It is always your click, never made by itself, and nothing is pushed. |
+The section is gone, and Ctrl+K no longer finds it (an old link to it opens Settings at its top). Its rows went or
+moved: **Check by kind of work** is under [How agents work › More](#how-agents-work-more), KOLONİ's test runs under
+[Limits and money › More limits](#test-runs); **After a change** and a chat's **Test and review changes** are gone - when
+to call `run_checks`, and whether a change is worth a review, is the Orchestrator's judgement ([What run_checks
+runs](use/checked.md#what-run_checks-runs)); **Save each sub-agent's work as a git commit** is gone - an agent works on
+a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)). What runs before a
+sub-agent's work is added is said on its card ([Workspace](use/workspace.md)). **Named by the Orchestrator**,
+**Measure command** and **How a team's finished branch reaches yours** are on the [Project
+page](use/project-page.md#tests-and-git).
 
 ## Limits and money
 
