@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.shapes.schemas import ProjectOut
 from tests.conftest import set_settings
 from tests.keyed import NO_ORIGIN
@@ -29,7 +30,15 @@ from tests.test_agent_commands import cmd  # noqa: E402
 from tests.test_agent_writes import wait_status, write  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claude_native import claude_app  # noqa: E402, F401  (a fixture)
+from tests.test_dal_takim import repo  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import call, step  # noqa: E402
+from tests.test_take_in_scenarios import needs_git  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 ORIGIN = "http://127.0.0.1:8790"
 HOME = Path.home()
@@ -219,14 +228,17 @@ def test_a_folder_the_user_names_that_the_chat_writes_in_already_stays_so(
     assert conversation(client, cid)["read_in"] == []
 
 
+@needs_git
 @pytest.mark.parametrize("kept", [False, True], ids=["named now", "kept from before"])
 def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
-    make_client, wait_run, project_dir, kept
+    make_client, wait_run, repo, kept
 ):
     """B-66: listed as one to read in, a copy's command naming the project was offered
     "Allow changes in this folder: <the project>". It is asked as one that names the
     project from a copy (`copy_reason`): a command's card, no folder's - also where a
-    chat's list holds the project from before."""
+    chat's list holds the project from before. (A git project: the copy is the Coder's
+    branch's worktree, 0.1.14.)"""
+    project_dir = repo
     (project_dir / "src").mkdir()
     named = f"type {project_dir / 'hello.py'}"
     client, _model = make_client(
