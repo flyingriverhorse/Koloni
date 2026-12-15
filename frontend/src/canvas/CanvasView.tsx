@@ -1304,7 +1304,7 @@ export function CanvasView({
               <Background variant={BackgroundVariant.Dots} gap={20} color="var(--canvas-dot)" />
               {/* The zoom buttons move the view as a pan does: the canvas no longer follows the agents at work. At the
                   bottom right (slice 66): the open chat, at the left, covered them at the top left. The turn is drawn clear
-                  of them (CHAT); the Workspace window ends left of them (base.css), a toast stands beside them (Toasts). */}
+                  of them (CHAT); the Workspace window ends left of them (base.css). */}
               <Controls
                 showInteractive={false}
                 showFitView={false}

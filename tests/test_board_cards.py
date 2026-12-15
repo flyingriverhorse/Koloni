@@ -107,8 +107,8 @@ def test_koloni_s_own_card_for_an_agent_waits_but_is_not_the_agent_asking(
     make_client, wait_run, project_dir
 ):
     """Review of B-204: KOLONİ's card about an agent (`leave`) is counted as what waits, apart from
-    the agent's own questions - its note in the corner keeps "waits for you", only an agent's own
-    question "asks you" (frontend/src/shell/Toasts.tsx). (The card is put on record here as
+    the agent's own questions - its note on the bell keeps "waits for you", only an agent's own
+    question "asks you" (frontend/src/shell/NotificationBell.tsx). (The card is put on record here as
     KOLONİ puts one - its step limit's card did it until 0.1.14.)"""
     from app.db.models import Agent, Question
 
