@@ -4,13 +4,32 @@ import json
 import sqlite3
 import time
 
+import pytest
 from alembic import command
 
+from app.agent import take_in_gates
+from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.llm.model_client import ModelUnavailable
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+# `project_dir` is no git repository: an agent the Orchestrator opens there works in the project
+# itself, and its opener is told so after its report (0.1.14).
+NOT_GIT = "the project folder is not the top folder of a git repository"
+
+
+def in_project(name="Coder"):
+    """The line said after the report of `name`, opened by the Orchestrator in `project_dir`."""
+    return "\n\n" + NO_PLACE_TOLD.format(why=NOT_GIT, name=name)
+
 
 READ = ["list_dir", "read_file", "search"]
 
@@ -141,7 +160,7 @@ def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
 
     assert (project_dir / "new.txt").read_text() == "x\n"
-    assert model.calls[5][-1]["content"] == "Coder replied:\n\nWrote new.txt."
+    assert model.calls[5][-1]["content"] == "Coder replied:\n\nWrote new.txt." + in_project()
     again = model.calls[3]
     assert [m["role"] for m in again] == ["system", "user", "assistant", "user"]
     assert again[1]["content"] == "Add a notes file"
@@ -158,7 +177,7 @@ def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):
         ("message", True),
         ("reply", False),
     ]
-    assert snap["channel_messages"][3]["content"] == "Wrote new.txt."
+    assert snap["channel_messages"][3]["content"] == "Wrote new.txt." + in_project()
     sent = [m for m in snap["messages"] if m["role"] == "agent"]
     assert [(m["agent_id"], m["from_agent_id"], m["content"]) for m in sent] == [
         (coder["id"], lead["id"], "Now write new.txt")
@@ -237,7 +256,7 @@ def test_a_child_asks_its_waiting_parent(make_client, wait_run, project_dir, gat
         "assistant",
         "user",
     ]
-    assert reported(after[3]["content"]) == "Coder finished.\n\nFixed hello.py."
+    assert reported(after[3]["content"]) == "Coder finished.\n\nFixed hello.py." + in_project()
     assert after[5]["content"] == "hello.py"
     assert after[6]["content"].startswith("The call you were waiting on has returned")
     assert [a["status"] for a in snap["agents"]] == ["completed", "completed"]
