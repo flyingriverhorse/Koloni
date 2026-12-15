@@ -114,6 +114,8 @@ class Proof:
     always: set[tuple[str, str]] = field(default_factory=set)
     # "none": the Orchestrator said there are no tests.
     named_asked: str | None = None
+    # This run_checks call named a test command: its tests run whatever kinds of files changed.
+    named_now: bool = False
     # The map parts none of the pass's runs is for (`FoundMixin._runs_found`).
     named_parts: list[str] = field(default_factory=list)
     # The project's tracked files as the pass's first run of KOLONİ's there started,
@@ -313,8 +315,10 @@ class ProofMixin:
         each is run; what failed is said, as data, nothing sent back."""
         held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
         held.look = None  # (this pass's own look, taken as its first run starts)
-        # (A command's change is on no record: what it changed is not known - tested.)
-        if not (held.whole or held.unrecorded) and not proof.needs_tests(
+        # (A command's change is on no record: what it changed is not known - tested. Tests the
+        # call named run on documents too: live, "No tests: only documents" sent the Orchestrator
+        # to run the named line by hand.)
+        if not (held.whole or held.unrecorded or held.named_now) and not proof.needs_tests(
             one.path for one in held.changes if one.in_project
         ):
             held.rows.append(proof.row("tests", "note", proof.NO_TESTS_ROW))

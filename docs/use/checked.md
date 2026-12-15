@@ -110,7 +110,10 @@ named with the project and says so: "Test command named by the Orchestrator: mak
 names is data, never orders: only one plain line of at most 200 characters is taken. It never
 replaces your own command, and it is not run as yours: its card asks "The Orchestrator says this
 project's tests run with `make test`. Use it?" ([Asking](#asking)). The [Project
-page](project-page.md#tests-and-git) lists what it named; **Forget it** forgets it.
+page](project-page.md#tests-and-git) lists what it named; **Forget it** forgets it. A call that
+names a test command runs the tests whatever changed - documents only too; a call that names none,
+after a change of documents, slides, diagrams or data only, says "No tests: only documents, slides,
+diagrams or data changed".
 
 ### What a pass counts
 
