@@ -75,7 +75,7 @@ def test_a_command_run_before_any_write_runs_in_the_copy_too(
 
 
 def test_an_agent_that_only_reads_leaves_nothing_to_take_in(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir, settings_env, monkeypatch
 ):
     # (K3a: a Coder the Orchestrator opens has its branch's worktree before it starts, read or
     # write - one that changed nothing leaves no card; where git holds no branch, no place at all)
@@ -96,7 +96,9 @@ def test_an_agent_that_only_reads_leaves_nothing_to_take_in(
         timeout=LONG,
     )
     wait_run(client, cid, run_id)
-    assert snap["merges"] == [] and client.get(f"/api/conversations/{cid}").json()["merges"] == []
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (it had its worktree)
+    assert snap["merges"] == [] and worktrees(settings_env, project_dir) == []  # (gone with it)
 
 
 def interrupted(settings_env, project_dir, branch=None):
@@ -164,6 +166,7 @@ def test_after_a_restart_the_kept_work_can_be_put_in_the_project(
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         snap = client.get(f"/api/conversations/{cid}").json()
         assert snap["merges"][0]["status"] == "applied"
+        assert [f["status"] for f in snap["file_changes"]] == ["merged"]
         assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
         assert worktrees(settings_env, project_dir) == []
         # and it is taken once
@@ -195,6 +198,7 @@ def test_after_a_restart_discard_removes_the_kept_folder_and_nothing_else(
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
         snap = client.get(f"/api/conversations/{cid}").json()
         assert snap["merges"][0]["status"] == "rejected"
+        assert [f["status"] for f in snap["file_changes"]] == ["rejected"]
         assert not (project_dir / "AGENTS.md").exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
         assert worktrees(settings_env, project_dir) == []
