@@ -14,6 +14,7 @@ from pathlib import Path
 
 from sqlalchemy import or_, select
 
+from app import git
 from app.agent.merge import _few
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
@@ -396,3 +397,45 @@ def red_said(taken: dict) -> str:
     and "moved"), in its own words (`RED_SAID`): its answer, Decided for you, the next agent."""
     said = RED_SAID.get(str(taken.get("tests")), RED_SAID["not_run"])
     return said.format(moved=taken.get("moved") or NO_FILE)
+
+
+def _unsaved_names(tree: Path) -> list[str]:
+    """What a worktree holds that is not committed, by name (`git status`, no filter run): a
+    file changed, or new. ["?"] where git does not say: it counts as holding."""
+    try:
+        exe, _folder = git.repository(tree)
+        code, out, _said = git._in(
+            tree,
+            exe,
+            *git.UNASKED,
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+            **git._no_filters(tree, exe, git.SHORT_SECONDS),
+        )
+    except (git.Refused, OSError):
+        return ["?"]
+    if code != 0:
+        return ["?"]
+    found = out.decode("utf-8", "surrogateescape").split("\0")
+    return sorted(entry[3:] for entry in found if len(entry) > 3)
+
+
+def unsaved_work(copy: copies.Copy) -> str | None:
+    """`git.unsaved` of a branch's worktree, KOLONİ's own links in it (`Copy.links`: the project's
+    `.venv`, `node_modules`) not counted: git on POSIX sees a link as a file, which a folder's
+    pattern (`.venv/`) does not ignore - no work of an agent's. None only where git lists names and
+    every one is such a link, still a link on disk (a file an agent put in its place is work); an
+    answer with no list (a merge under way, git did not say) stands. For a thread.
+    shortcut: where something else is unsaved too, git's count names the links with it."""
+    said = git.unsaved(copy.root)
+    if said is None or not copy.links:
+        return said
+    names = _unsaved_names(copy.root)
+    own = {path for path in copy.links if copies._is_link(copy.root / path)}
+    counted = said.split(" ", 1)[0] == str(len(names))  # (git's count of these very names)
+    return None if counted and names and set(names) <= own else said

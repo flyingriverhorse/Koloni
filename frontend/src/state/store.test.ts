@@ -428,6 +428,69 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   ])
 })
 
+test('a new chat reads the list of chats once, and has it there; a chat the list does not have yet, opened, reads it once too', async () => {
+  const lists: string[] = []
+  let listed: string[] = []
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url)
+    if (init?.method === 'POST') {
+      listed = [...listed, 'c9']
+      return new Response(JSON.stringify({ ...conversation, id: 'c9' }), { status: 201 })
+    }
+    if (path === '/api/conversations') {
+      lists.push(path)
+      return new Response(JSON.stringify(listed.map(id => ({ ...conversation, id }))), { status: 200 })
+    }
+    const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(path)?.[1]
+    return new Response(id ? JSON.stringify(snapshot(id)) : '[]', { status: 200 })
+  })
+  await useApp.getState().newConversation()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lists).toHaveLength(1)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['c9'])
+  // (made elsewhere - by the backlog, another window - since the list was read)
+  listed = [...listed, 'b2']
+  await useApp.getState().openConversation('b2')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lists).toHaveLength(2)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['c9', 'b2'])
+  // (one it has: none)
+  await useApp.getState().openConversation('c9')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lists).toHaveLength(2)
+})
+
+test('a new chat left for another before it opened is in the list all the same, read once', async () => {
+  const lists: string[] = []
+  let listed = ['a']
+  let snapshotOfC9 = () => {}
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url)
+    if (init?.method === 'POST') {
+      listed = [...listed, 'c9']
+      return new Response(JSON.stringify({ ...conversation, id: 'c9' }), { status: 201 })
+    }
+    if (path === '/api/conversations') {
+      lists.push(path)
+      return new Response(JSON.stringify(listed.map(id => ({ ...conversation, id }))), { status: 200 })
+    }
+    const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(path)?.[1]
+    if (id === 'c9') await new Promise<void>(go => (snapshotOfC9 = go))
+    return new Response(id ? JSON.stringify(snapshot(id)) : '[]', { status: 200 })
+  })
+  await useApp.getState().loadConversations()
+  lists.length = 0
+  const made = useApp.getState().newConversation()
+  await vi.advanceTimersByTimeAsync(0) // (made; its snapshot asked, held)
+  await useApp.getState().openConversation('a') // (clicked while the new chat's snapshot is on its way)
+  snapshotOfC9()
+  await made
+  await vi.advanceTimersByTimeAsync(0)
+  expect(useApp.getState().conv?.conversation.id).toBe('a')
+  expect(lists).toHaveLength(1)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['a', 'c9'])
+})
+
 test('the store follows the open chat’s folder: another folder’s board, memory and backlog go; the budget, KOLONİ’s, stays', async () => {
   const asked: string[] = []
   const of = (id: string, project_id: string | null) => ({
@@ -1110,6 +1173,55 @@ test("the top bar's readings are of the providers the chat's roles would run on:
     ],
     cannot: [],
   })
+})
+
+test('another chat opened on providers read already asks /health nothing: the reading on show is its; the poll and another provider ask', async () => {
+  const rows = [{ role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null }]
+  const said: Record<string, unknown> = {
+    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true, teams: [] }],
+    '/api/teams': [],
+    '/api/categories': [],
+    '/api/providers': [
+      { id: 'p-local', name: 'Local' },
+      { id: 'p-claude', name: 'Claude Code' },
+    ],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const id = new URL(url, 'http://x').searchParams.get('provider_id')
+      const body = url.startsWith('/api/health')
+        ? { provider_id: id ?? 'p-local', model_reachable: false }
+        : url.startsWith('/api/roles/models')
+          ? rows
+          : said[url]
+      return new Response(JSON.stringify(body), { status: 200 })
+    }),
+  )
+  const health = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .filter(url => url.startsWith('/api/health'))
+  const open = async (id: string, provider_id: string | null) => {
+    useApp.setState({ conv: { conversation: { ...conversation, id, provider_id } } as never })
+    await useApp.getState().loadHealth(false)
+  }
+  await open('a', null)
+  expect(health()).toEqual(['/api/health', '/api/health?provider_id=p-claude'])
+  // (a model server that is not there takes a second to say so: not again for every chat opened)
+  await open('b', null)
+  expect(health()).toHaveLength(2)
+  expect(useApp.getState().health).toEqual({ provider_id: 'p-local', model_reachable: false })
+  expect(useApp.getState().inUse).toEqual({
+    of: 'b',
+    readings: [{ provider_id: 'p-claude', model_reachable: false }],
+    cannot: [],
+  })
+  await open('c', 'p-claude')
+  expect(health().slice(2)).toEqual(['/api/health?provider_id=p-claude'])
+  await useApp.getState().loadHealth()
+  expect(health().slice(3)).toEqual(['/api/health?provider_id=p-claude'])
 })
 
 test("a provider's reading that fails keeps its last one; an older loadHealth answered late does not put its readings over a newer one's", async () => {
