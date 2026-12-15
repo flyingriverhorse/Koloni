@@ -68,18 +68,22 @@ def test_codexs_own_window_comes_first_then_models_devs_then_none(client, codex)
     assert marks(client, made)["gpt-6-luna"]["state"] == "usable"
     # models.dev has no gpt-6.3-astra: Codex's own figure alone, and no largest output
     astra = facts(client, made, "gpt-6.3-astra")
-    assert (astra["context_window"], astra["sources"]["context_window"]) == (272000, FROM_CODEX)
+    assert (astra["own_window"], astra["sources"]["own_window"]) == (272000, FROM_CODEX)
+    assert astra["context_window"] is None  # (what a role's card and a run read: unchanged)
     assert astra["max_output"] is None and "max_output" not in astra["sources"]
-    # both know it: Codex's (models.dev's 1,050,000 is the API's); its largest output models.dev's
+    # both know it: Codex's beside models.dev's 1,050,000 (the API's); its largest output models.dev's
     luna = facts(client, made, "gpt-6-luna")
-    assert (luna["context_window"], luna["sources"]["context_window"]) == (272000, FROM_CODEX)
+    assert (luna["own_window"], luna["sources"]["own_window"]) == (272000, FROM_CODEX)
+    assert (luna["context_window"], luna["sources"]["context_window"]) == (1050000, "models.dev")
     assert (luna["max_output"], luna["sources"]["max_output"]) == (128000, "models.dev")
     # only models.dev knows it: its figure, said to be its
     nano = facts(client, made, "gpt-5.4-nano")
+    assert nano["own_window"] is None
     assert (nano["context_window"], nano["sources"]["context_window"]) == (400000, "models.dev")
     # neither: unknown, never another model's
     nobody = facts(client, made, "nobody-knows-1")
-    assert nobody["context_window"] is None and "context_window" not in nobody["sources"]
+    assert nobody["context_window"] is None and nobody["own_window"] is None
+    assert not {"context_window", "own_window"} & set(nobody["sources"])
     assert codex == ["debug models"]
 
 
@@ -90,7 +94,7 @@ def test_the_catalogue_is_read_with_the_list_and_again_on_check(client, codex):
     assert codex == ["debug models"]  # (kept with the list)
     marks(client, made, again=True)
     assert codex == ["debug models"] * 2
-    assert facts(client, made, "gpt-6.3-astra")["context_window"] == 272000
+    assert facts(client, made, "gpt-6.3-astra")["own_window"] == 272000
 
 
 @pytest.mark.parametrize("how", ["old", "garbage", "hang"])
@@ -100,8 +104,9 @@ def test_a_codex_that_will_not_say_its_windows_leaves_models_devs(client, codex,
     made = add(client, "codex_cli", ["gpt-6.3-astra", "gpt-6-luna"])
     seen = marks(client, made)  # (the list is read all the same)
     assert seen["gpt-6-luna"]["state"] == "usable"
-    assert facts(client, made, "gpt-6.3-astra")["context_window"] is None
+    assert facts(client, made, "gpt-6.3-astra")["own_window"] is None
     luna = facts(client, made, "gpt-6-luna")
+    assert luna["own_window"] is None
     assert (luna["context_window"], luna["sources"]["context_window"]) == (1050000, "models.dev")
 
 

@@ -82,15 +82,21 @@ function useListed(provider: Provider | null, avail: Availability['models'][numb
   return times
 }
 
+/** The window this page shows: its CLI's own catalogue's (`own_window`, the Models page's alone) before the one a
+ *  role and a run are told (`context_window`); and which of the two it is. */
+const windowOf = (facts: ModelFacts | null | undefined): [number | null, 'own_window' | 'context_window'] =>
+  facts?.own_window ? [facts.own_window, 'own_window'] : [facts?.context_window ?? null, 'context_window']
+
 /** Where a model's window came from, in words - models.dev's for a CLI said to be its provider's API figure - or why
  *  it is not known; undefined while it is looked up. */
 function windowWords(facts: ModelFacts | null | undefined, provider: Provider | null): string | undefined {
   if (!facts) return undefined
   const cli = provider !== null && isCli(provider.kind) && !provider.base_url
-  if (!facts.context_window)
+  const [shown, fact] = windowOf(facts)
+  if (!shown)
     return cli && provider.kind === 'codex_cli' ? 'Not known: neither Codex nor models.dev lists this model' : undefined
-  const source = sourceOf(facts, 'context_window')
-  return cli && facts.sources.context_window?.startsWith('models.dev')
+  const source = sourceOf(facts, fact)
+  return cli && facts.sources[fact]?.startsWith('models.dev')
     ? `${source} - the provider’s API figure; the CLI may use less`
     : source
 }
@@ -165,7 +171,8 @@ export function ModelRow({
   const plan = provider !== null && isCli(provider.kind) && !provider.base_url
   // K-copilot-baglam: GitHub's context tiers; on a model server of your own there are none.
   const tiered = provider?.kind === 'copilot_cli' && !provider.base_url
-  const catalogued = facts?.context_window ? tokens(facts.context_window) : null
+  const [shown] = windowOf(facts)
+  const catalogued = shown ? tokens(shown) : null
   const windowFrom = windowWords(facts, provider)
   const on = row.enabled !== false
 
@@ -209,7 +216,7 @@ export function ModelRow({
       <td colSpan={9}>
         {/* shortcut: what a model knows up to is not read from models.dev yet; add it when the catalogue's copy keeps it. */}
         <dl className="model-facts-grid">
-          <Known name="Context window" value={said(facts?.context_window)} from={windowFrom} />
+          <Known name="Context window" value={said(shown)} from={windowFrom} />
           <Known name="Max output" value={said(facts?.max_output)} from={from('max_output')} />
           {provider && (provider.kind === 'openai_compat' || provider.kind === 'anthropic') && (
             <div>

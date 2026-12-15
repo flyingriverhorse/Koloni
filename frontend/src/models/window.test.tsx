@@ -72,10 +72,11 @@ const draw = (
 )
 const windowCell = () => screen.getAllByRole('cell')[2]
 
-test('Codex’s own window is shown as Codex’s', async () => {
+test('Codex’s own window is shown as Codex’s, before models.dev’s', async () => {
   const said = facts({
-    context_window: 272000,
-    sources: { context_window: 'from Codex itself; Codex uses 95 % of it' },
+    own_window: 272000,
+    context_window: 1050000,
+    sources: { own_window: 'from Codex itself; Codex uses 95 % of it', context_window: 'models.dev' },
   })
   render(draw(vi.fn().mockResolvedValue(said)))
   await waitFor(() => expect(windowCell()).toHaveTextContent('272k'))

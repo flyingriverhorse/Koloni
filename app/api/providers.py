@@ -1190,14 +1190,15 @@ async def _anthropic_says(look_up, name, told: dict, said: dict, failed: bool) -
 
 
 def _cli_says(provider: Provider, name: str | None, told: dict, said: dict) -> None:
-    """What a CLI's own list says of a model, put over the catalogue's: its levels (never over the
-    user's), and its window (Codex's own catalogue), before models.dev's, which is the vendor
-    API's - a CLI may hold less (Codex 272,000 where models.dev says 1,050,000 for gpt-6-luna).
-    Shown, never run against."""
+    """What a CLI's own list says of a model: its levels, over the catalogue's (never over the
+    user's); and its window (Codex's own catalogue) as `own_window`, beside models.dev's, which is
+    the vendor API's - a CLI may hold less (Codex 272,000 where models.dev says 1,050,000 for
+    gpt-6-luna). The Models page shows it first; a role's window card and a run keep
+    `context_window`, which nothing compacts against this one for."""
     if said.get("efforts") != "you" and (levels := own_models.levels(provider, name)) is not None:
         told["efforts"], said["efforts"] = levels, own_models.LABELS[provider.kind]
     if (own := own_models.window(provider, name)) is not None:
-        told["context_window"], said["context_window"] = own
+        told["own_window"], said["own_window"] = own
 
 
 @router.get(
@@ -1215,8 +1216,7 @@ async def model_facts(
     each fact with where it came from: the user's own (a tier in the team guide, a price),
     then the catalogue, then what the provider says where asking spends nothing (an
     OpenAI-compatible server's `/props`, Anthropic's Models API for a model the catalogue
-    does not know). A CLI's window is its own catalogue's where it says one (Codex), over
-    models.dev's.
+    does not know). A CLI's own catalogue's window, where it says one (Codex), is `own_window`.
     What none of them says is null; `failed` where one that was asked did not answer."""
     provider = _provider(session, provider_id)
     name = _model(model) or ""
