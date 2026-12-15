@@ -236,7 +236,7 @@ line says it was stopped by you - not checked.
 
 ### How many run at once
 
-![Settings at When the work is done with More open: Check by kind of work, KOLONİ's test runs at once and Test processes per run (before 0.2.0: Check by kind of work is now under How agents work › More, the test runs under Limits and money › More limits)](../images/settings-app-test-runs.png)
+![Settings at Limits and money with More limits open: KOLONİ's test runs at once and Test processes per run beside the agents' limits](../images/settings-app-test-runs.png)
 
 KOLONİ's own test runs queue: **Settings › Limits and money › More limits › KOLONİ's test runs at
 once** (1 unless you change it, up to 4) go at the same time, and the rest wait. **Test processes per
@@ -252,7 +252,7 @@ by the Orchestrator", and **Open the Checked section**. Its **⋯** menu has **S
 **Open its log** (its **Off for this chat** is gone since 0.2.0). A chat from before 0.2.0 still draws its old checks loop, as
 history.
 
-![A check at work: the Orchestrator's box says checking…, an arrow into the Checks node, whose ⋯ menu offers Stop this check, Off for this chat and Open its log](../images/checks-running.png)
+![A check at work: the Orchestrator's box says checking…, an arrow into the Checks node, whose ⋯ menu offers Stop this check and Open its log](../images/checks-running.png)
 
 ## What each line means
 

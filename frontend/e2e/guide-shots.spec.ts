@@ -874,7 +874,7 @@ test.describe('proven finish (0.1.6)', () => {
     await setProject(page, { check_command: '' })
   })
 
-  test('Settings: When the work is done; Check by kind of work and the app’s test runs where they are; the level menu', async ({
+  test('Settings: Check by kind of work and the app’s test runs where they are; the level menu', async ({
     page,
   }) => {
     await openFreshConversation(page)
@@ -894,12 +894,6 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
-    // Settings › When the work is done (This project's until 0.1.11): its sentence, what runs before a sub-agent's
-    // work is added and the commit (0.2.0: After a change is gone; Named by the Orchestrator is the Project page's).
-    const settings = await appSettings(page, 'When the work is done')
-    await expect(settings.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })).toBeVisible()
-    await picture(page, 'settings-checks')
-    await page.getByRole('button', { name: 'Close settings' }).click()
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
     // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
     // model, New preferences from your words and (0.2.0) Check by kind of work under How agents work's More; KOLONİ's
