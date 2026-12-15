@@ -481,12 +481,14 @@ get a card, at any level. You decide once, when their work comes back:
   button.
 - At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
   asks you.
-- **In a chat you write to from the page** (0.1.14), whatever model is the Orchestrator,
+- **In every answer but a plan's** (0.1.14) - the one to your message, and the one your Change or
+  Allow click starts too -, whatever model is the Orchestrator,
   none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
   named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
   its changed tests: they passed" or "failed"; "it changed no file named like a test"; "KOLONİ did not run its
-  changed tests (…: no test command of its part - not run)"; "KOLONİ ran its changed test files
+  changed tests itself (…: no test command of its part) - the agent's own report says what it ran" -
+  nothing is missing there, and `take_in` asks no reason for it; "KOLONİ ran its changed test files
   and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
   card's own Take in when it judges the work ready - at every level, in that answer or a later one.
   Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and the Orchestrator is told in each
@@ -868,7 +870,10 @@ anything asked at every level never runs on an Allow, nor does a line with one o
 (`rm -rf build && git push`). A read too large to read here
 (over 256 KB), or of no plain file, has no **Allow** ("too large, or no plain file, to allow from here"); a
 folder's Allow is of its path alone. Or tell the Orchestrator in the chat what you want done - your words
-count for the judge. Only your own page can say Allow, as on a card.
+count for the judge. Only your own page can say Allow, as on a card. Since 0.1.14 the sub-agents that new
+answer opens work on branches of their own, and their work waits on its card until the Orchestrator takes it
+in with `take_in` or you do, as in an answer to your own message: KOLONİ takes nothing in by itself. The
+answer waits for its sub-agents before it ends.
 
 ### What the judge decides in place of the list
 

@@ -285,7 +285,7 @@ KOLONİ's own words, as they appear on screen.
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its
   card), or a copy's files (**Take in** on its card). The Orchestrator does it with `take_in` when it judges
-  the work ready, at every level, unless you said you want to look first or that it should not go in yet;
+  the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
   the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
   a steering file and a lockfile always wait for your click. To take it back out, say so: the Orchestrator's
   git tool reverts the commit (`revert`). See [Sub-agents](../use/permissions.md#sub-agents).

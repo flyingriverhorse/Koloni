@@ -263,14 +263,14 @@ Until you choose, the first finished branch on a GitHub project asks. A pull req
 branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks, the
 tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
 level, **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
-In a chat you write to from the page a finished branch always waits on its card and holds nothing open
-([below](#a-finished-branch-waits-on-its-card-0114)). Only in an answer KOLONİ starts itself - a To-do or story task's, a noted decision's Change applied later, Not done's Allow, at
-**Full auto** where the way is **Merge**, is a finished branch whose tests pass, or that has no test of its
-own, merged by KOLONİ with no card, the branch deleted and the Orchestrator told so.
+In every answer but a plan's a finished branch always waits on its card and holds nothing open
+([below](#a-finished-branch-waits-on-its-card-0114)) - also in one KOLONİ starts on your click (a noted
+decision's Change applied later, Not done's Allow) and in an older version's To-do task's: KOLONİ merges no
+finished branch by itself.
 
 ### A finished branch waits on its card (0.1.14)
 
-In a chat you write to from the page, a finished branch is not merged by itself at any level - and it holds
+In every answer but a plan's, a finished branch is not merged by itself at any level - and it holds
 nothing open: KOLONİ commits it, runs its tests, and leaves it on its card. The card stays after
 the answer, after a Stop and after KOLONİ restarts, and **Merge** works whenever you press it - an hour later too.
 What is merged is the branch as it is at that moment, as one commit by KOLONİ, and only into the branch the card

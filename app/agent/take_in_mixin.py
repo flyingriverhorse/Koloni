@@ -1,5 +1,5 @@
 """The Orchestrator takes an agent's finished work into the project, not KOLONİ (0.1.14):
-`TakeInMixin`, for every Orchestrator in a plain chat turn the user started (`_takes_in`).
+`TakeInMixin`, for every Orchestrator but a plan turn's (`_takes_in`).
 
 No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.1.13's.
 - A plain copy is kept live at once, as a stopped agent's is (`_keep_live`): a kept card, its
@@ -15,8 +15,7 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`); the
   record says the Orchestrator did it, which files it brought in, the words it quoted and its
   reason, and the turn's Checked row says so as after the user's own click.
-A recipe's work is its team lead's branch, on one card (T2). To-do and story turns keep 0.1.13's
-way in until their slices."""
+A recipe's work is its team lead's branch, on one card (T2)."""
 
 import asyncio
 import contextlib
@@ -86,8 +85,6 @@ HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 WORDS = ("said", "although")  # (take_in's own text arguments: data, kept masked and cut)
-# Turns whose way in is not this slice's (`_takes_in`): a task's turn.
-NOT_HERE = ("_todo_turns",)
 
 
 # Where git holds no branch for an agent the Orchestrator opens, it works in the project itself (the
@@ -112,6 +109,7 @@ class TakeInMixin:
         """`_lead_tools_init`'s part for take_in."""
         # Whether each turn's Orchestrator takes work in (`_takes_in`), decided once a turn.
         self._take_in_turns: dict[str, bool] = {}
+        self._users_turns: set[str] = set()  # (of them, the user's message's or click's chain)
         # The agents the Orchestrator opened on a branch (`_branch_unasked`); and, of them, why git
         # holds none for one (`_branch_refused`): it works in the project itself - or what its
         # opener is told of one that went on on a new branch.
@@ -170,26 +168,26 @@ class TakeInMixin:
         """`_lead_tools_forget`'s part: the turn is over."""
         for one in (self._take_in_turns, self._take_in_locks, self._waiting_lists):
             one.pop(run_id, None)
+        self._users_turns.discard(run_id)
 
     def _takes_in(self: "AgentRunner", run_id: str) -> bool:
-        """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list): a
-        plain chat turn the user started from the app's own page (`Run.by_user`) or by their click
-        there with no words of theirs - an approved plan's work, Change and redo's
-        (`Run.users_click`: the click is theirs, the plan's text the model's, so never their word)
-        -, or an answer its work woke after it (`chain_of`) - whatever its provider - not a To-do
-        task's or a story's, nor one on a branch of its own (`NOT_HERE`), nor a plan turn (it
-        changes nothing, and its candidates are waited for in its answer: `candidates_plans`).
-        Decided once a turn, as its tools are first built."""
+        """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list) -
+        every turn's, whatever its provider, but a plan turn's (`chain_of`'s head: it changes
+        nothing, and its candidates are waited for in its answer: `candidates_plans`). KOLONİ takes
+        no work in by itself (K1, 15 Dec 2026): a Change or Allow click's turn, one not sent from
+        the app's own page, an old To-do task's, take in as the user's own message's does. Where
+        its chain is the user's message or click (`Run.by_user`, `Run.users_click`), it is in
+        `_users_turns` too (`_users_chain`). Decided once a turn, as its tools are first built."""
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
-        if not take_in_gates.ON or any(run_id in getattr(self, one) for one in NOT_HERE):
-            held = False
-        else:
+        held = False
+        if take_in_gates.ON:
             with self._factory() as session:
                 head = session.get(Run, chain_of(session, run_id)[0])
-                held = (
-                    head is not None and (head.by_user or head.users_click) and not head.plan_turn
-                )
+                if head is not None and not head.plan_turn:
+                    held = True
+                    if head.by_user or head.users_click:
+                        self._users_turns.add(run_id)
         self._take_in_turns[run_id] = held
         return held
 
@@ -197,8 +195,8 @@ class TakeInMixin:
         """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
         6): one that may change things - or a team's lead, whatever its tools (T2): its helpers,
         a recipe's steps' agents, write in its worktree -, opened by the Orchestrator of a turn
-        that takes work in itself (`_takes_in`: a plain chat answer of the user's or a woken one) -
-        not a candidate's, a job's or a story's turn's (each still has a copy of its kind), nor a
+        that takes work in itself (`_takes_in`: any but a plan turn) - not a candidate (it
+        still has a copy of its kind), nor a
         CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer whose
         commands only read (`_review_commands`: it runs where it reads)."""
         lead = ctx.agent_id in self._leads

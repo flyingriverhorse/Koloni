@@ -103,7 +103,10 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   decision, never the Orchestrator's words in a message of yours. Once that answer is over, a new
   answer KOLONİ starts in its chat tells the Orchestrator: "KOLONİ: the user changed your decision "Use SQLite"
   (decision …): "use Postgres". …" - waiting behind an answer at work. Only from KOLONİ's own page, not
-  over the month's budget. The row is seen once you change it.
+  over the month's budget. The row is seen once you change it. Since 0.1.14 the work on your message
+  goes as in an answer to a message of yours: the sub-agents that answer opens work on branches of
+  their own, and their work waits on its card until the Orchestrator takes it in with `take_in` or
+  you do - KOLONİ takes nothing in by itself. The answer waits for its sub-agents before it ends.
 - Where nothing can be changed, the row says why: "can't be undone: it ran", "its work was taken in",
   "its work was discarded", "its work waits for your Take in in its chat", "the next step ran".
 

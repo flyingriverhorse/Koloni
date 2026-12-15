@@ -187,12 +187,20 @@ class LivingMixin:
         # shortcut: the newest `KEPT_CHAINS` heads; an older chain's woken push waits for the user.
         self._chain_git: dict[str, dict] = {}
 
+    def _users_chain(self: "AgentRunner", run_id: str) -> bool:
+        """Whether a turn that takes work in (`_takes_in`) is of the user's message's or click's
+        chain (`Run.by_user`, `Run.users_click`): its agents may outlive its answer, and it reads
+        the reports left for an earlier answer - the turns whose reports `_waiting_notes` finds. A
+        Change or Allow click's turn, one not sent from the app's own page or a To-do task's waits
+        for its agents (K1: a report left after such an answer would wake nobody)."""
+        return self._takes_in(run_id) and run_id in self._users_turns
+
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
         or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
-        plain chat turn (`_takes_in`: not a job's, a To-do task's, a story's, Fix it on held work,
-        nor one on a branch of its own) - a team's lead that runs its recipe too (T3), not a step's
+        plain chat turn (`_users_chain`: not a To-do task's, Fix it on held work, Change's or
+        Allow's) - a team's lead that runs its recipe too (T3), not a step's
         agent the Orchestrator opened, a candidate nor KOLONİ's own look - in a place of its own:
         its own copy or branch, or one that changes nothing. An agent that writes in the project
         itself shares the place with the next answer: it is waited for - one on a branch whose git
@@ -202,7 +210,7 @@ class LivingMixin:
             and child.depth == 1
             and not (ctx.depth or ctx.answering or ctx.discussion)
             and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
-            and self._takes_in(ctx.run_id)
+            and self._users_chain(ctx.run_id)
             and child.agent_id not in self._candidates
             and (child.agent_id in self._leads or child.agent_id not in self._in_recipe)
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
@@ -729,14 +737,14 @@ class LivingMixin:
     def _adopt_notes(self: "AgentRunner", ctx: Ctx) -> None:
         """The notes an earlier answer's Orchestrator in this chat never read - its agents' reports,
         left after it ended or as it did - are this answer's Orchestrator's now, moved under it:
-        the API Orchestrator of a plain chat answer at its own work only (`_takes_in`); a woken
+        the API Orchestrator of a plain chat answer at its own work only (`_users_chain`); a woken
         answer takes only its own chain's (`chain_of`: one answer a chain), an answer to the user's
         message every one. Never another chat's, one left for an answer still at work, nor
         KOLONİ's own line an answer left unread as it ended (said in the chat then: `TOLD_UNREAD`).
         shortcut: no topic filter and no age bound - an old stopped answer's unread report is read
         once too; bound it to the topic or an age if that is seen to confuse an answer."""
         # (a CLI's too: they reach it in its conversation, framed as data, as an API model's)
-        if ctx.depth or ctx.answering or ctx.discussion or not self._takes_in(ctx.run_id):
+        if ctx.depth or ctx.answering or ctx.discussion or not self._users_chain(ctx.run_id):
             return
         with self._factory() as session:
             run = session.get_one(Run, ctx.run_id)

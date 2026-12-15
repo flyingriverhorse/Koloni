@@ -783,12 +783,13 @@ def test_a_stop_before_its_tests_ran_is_not_run_never_none(
     assert lines(project_dir)[1] == "two"
 
 
-def test_fix_it_is_the_users_turn_and_offers_take_in_a_turn_not_by_the_user_does_not(
+def test_fix_it_offers_take_in_and_a_turn_not_by_the_user_takes_in_too(
     make_client, wait_run, project_dir
 ):
-    """d_q/q5: a Fix it the user clicked is the user's turn (`Run.by_user`); a held Fix it's is not,
-    and keeps 0.1.13's way. (An approved plan's work takes in by the user's click, never as their
-    word: `test_plan_take_in`.)"""
+    """d_q/q5: a Fix it the user clicked is the user's turn (`Run.by_user`). A held Fix it's is not
+    - and takes in with take_in all the same (K1: no answer takes work in by itself), its agents
+    waited for (`_users_chain`). (An approved plan's work takes in by the user's click, never as
+    their word: `test_plan_take_in`.)"""
     from app.db.models import Run
     from tests.test_take_in_tool import SPAWN, run
 
@@ -808,7 +809,8 @@ def test_fix_it_is_the_users_turn_and_offers_take_in_a_turn_not_by_the_user_does
         session.get_one(Run, fix).by_user = False  # (as a held Fix it's turn is)
         session.commit()
     runner._take_in_turns.pop(fix, None)
-    assert runner._takes_in(fix) is False
+    runner._users_turns.discard(fix)
+    assert runner._takes_in(fix) is True and runner._users_chain(fix) is False
 
 
 # --- told to go on where its branch cannot be opened again (`tests/test_dal_takim.py`'s three,

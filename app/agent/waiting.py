@@ -177,7 +177,9 @@ def _tests_said(check: dict | None) -> str:
     if check.get("ran_none"):
         return NONE_RAN
     why = _note(check)
-    return NOT_RUN_HERE.format(why=why) if why and why != NO_OWN_TESTS else NO_TEST_CHANGED
+    if not why or why == NO_OWN_TESTS:
+        return NO_TEST_CHANGED
+    return NOT_RUN_HERE.format(why=why.replace(" - not run", ""))
 
 
 def paths_said(paths: list[str]) -> str:
