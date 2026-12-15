@@ -26,7 +26,16 @@ from alembic import command
 import app.toolbox.web
 from app.agent import recover_interrupted, slots_mixin
 from app.config import load_settings
-from app.db.models import Agent, Command, Conversation, FileChange, Project, Run, WebRequest
+from app.db.models import (
+    Agent,
+    Command,
+    Conversation,
+    FileChange,
+    Project,
+    Question,
+    Run,
+    WebRequest,
+)
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelInfo
 from app.main import create_app
@@ -338,12 +347,14 @@ def test_every_sub_agent_turned_down_while_the_project_is_full(told, wait_run, p
 # --- many small turns ----------------------------------------------------------------------
 
 
-def _decide(client, runner, dice, first: dict[str, list]):
+def _decide(client, runner, dice, first: dict[str, list], picks, met: list):
     """Say something, by the dice, to whatever waits for the user right now - or leave
     it for the next look. (Read from the runner: faster than three snapshots a look.)
     `first`: what the first cards of a kind are told, in turn, before the dice - each answer
     the test asserts on is given at least once, whatever the dice throw (under load "Always
-    run" was never thrown once). One answered too late (409) is given to the next card."""
+    run" was never thrown once). One answered too late (409) is given to the next card.
+    A question with options (KOLONİ's own card) is told one of them, by `picks` - dice of its
+    own, so the others throw as before -, and kept in `met` with what it said and got."""
 
     def some(waiting: dict) -> list[str]:
         try:
@@ -375,11 +386,18 @@ def _decide(client, runner, dice, first: dict[str, list]):
     sent += [told("commands", one, command) for one in some(runner.commands._decisions)]
     sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
 
-    sent += [
-        client.post(f"/api/questions/{one}/answer", json={"answer": "yes"})
-        for one in some(runner._answers)
-    ]
-    assert all(one.status_code in (200, 409) for one in sent), [one.text for one in sent]
+    for one in some(runner._answers):
+        with client.app.state.session_factory() as session:
+            asked = session.get(Question, one)
+            said, options = (asked.question, list(asked.options)) if asked else ("", [])
+        word = picks.choice(options) if options else "yes"
+        sent.append(client.post(f"/api/questions/{one}/answer", json={"answer": word}))
+        if options:
+            met.append((said, options, word, sent[-1].status_code))
+    assert all(one.status_code in (200, 409) for one in sent), (
+        [(one.request.url.path, one.status_code, one.text) for one in sent],
+        met,
+    )
 
 
 def _counted(runner, too_many: list[tuple[int, int]], in_line: list[int], at_once: list[int]):
@@ -499,6 +517,7 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     # 36 to 47 of the 150: more than 100 come to their end however many of those are stopped.)
     stops = random.Random(seed * limit)
     stop_in = dict.fromkeys(cids, 0)  # (0: not stopped)
+    picks, met = random.Random(seed + 7 * limit), []  # (a card's option, by dice of its own)
     first: dict[str, list] = {
         "agents": ["reject"],
         "file-changes": ["approve", "reject"],
@@ -533,9 +552,12 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
             )
             assert client.patch(where, json=new).status_code == 200
             moved += 1
-        _decide(client, runner, dice, first)
+        _decide(client, runner, dice, first, picks, met)
         time.sleep(0.002)
 
+    # No command here writes a file (`Endless`): a Keep / Take back card is KOLONİ's own write taken
+    # back as a command's - the product's fault, said in the card's words (Linux CI, 15 Dec 2026).
+    assert not [one for one in met if "Take back" in one[1]], met
     assert too_many == []  # nobody let in beyond a limit
     assert moved > 5 or not moving
     # ...and the provider's line did not hold up the agents of the other provider.
