@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.judge.risk_judge import _judged_part, judges
 from app.shell.command_runner import CommandRunner, _same_tree
 from app.shell.commands import POWERSHELL
@@ -16,9 +17,17 @@ from app.workspace import Workspace
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import JUDGE_ASKED, said
 from tests.test_full_auto_judge_copy import coder
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_take_in_scenarios import needs_git
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -100,11 +109,14 @@ def test_a_fine_holds_for_the_tree_it_looked_at_alone(tmp_path):
         _same_tree(True, other, seen)
 
 
+@needs_git
 def test_a_sub_agents_fine_does_not_run_where_its_copy_resolves_elsewhere(
-    judging, wait_run, project_dir, tmp_path, monkeypatch
+    judging, wait_run, repo, tmp_path, monkeypatch
 ):
     # (the copy dropped and made anew, or the project's folder given back, between the judge's look
-    # and the run: `where()` resolves another tree than `seen`)
+    # and the run: `where()` resolves another tree than `seen`; a git project: its copy is its
+    # branch's worktree, 0.1.14)
+    project_dir = repo
     other = tmp_path / "elsewhere"
     (other / "src").mkdir(parents=True)
     real = CommandRunner.run

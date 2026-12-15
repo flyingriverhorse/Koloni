@@ -1,8 +1,9 @@
 """Slice 4-D (0.1.11), the day: in a turn you watch at Full auto, a sub-agent whose commands KOLONİ
 runs in its working copy gets what the Orchestrator gets in the project (K3) - a plain delete inside
 its copy runs on Full auto's judge's own "fine", its "risky" is the judge's card (or its refusal).
-Its first command, before its copy is made, keeps the list's card; a recursive delete in a copy with
-linked dependency folders is never put to the judge; a link made while the judge looked is a card."""
+A recursive delete in a copy with linked dependency folders is never put to the judge; a link made
+while the judge looked is a card. (Its copy is its branch's worktree since 0.1.14, made before its
+first step: no first command comes before it.)"""
 
 import asyncio
 import os
@@ -10,6 +11,7 @@ import threading
 
 import pytest
 
+from app.agent import take_in_gates
 from app.shell.commands import DELETES_THROUGH_LINKS
 from tests.conftest import scaled
 from tests.fakes import Script
@@ -18,10 +20,18 @@ from tests.test_agent_writes import edit
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said, settled
 from tests.test_full_auto_judge_list import link, unlink
+from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_spawn import spawn
+from tests.test_take_in_scenarios import needs_git, repository
 
-pytestmark = [pytest.mark.judge, pytest.mark.no_po]
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+pytestmark = [pytest.mark.judge, pytest.mark.no_po, needs_git]
 
 RISKY = "It deletes the user's module."
 
@@ -32,9 +42,13 @@ def _no_python_path(monkeypatch):
 
 
 def coder(judging, project_dir, coder_steps, verdicts, scripts=(), **more):
-    """A chat at Full auto whose Orchestrator hands the work to a Coder playing `coder_steps`."""
+    """A chat at Full auto whose Orchestrator hands the work to a Coder playing `coder_steps` - in a
+    git repository (made here unless it is one): the Coder works in its branch's worktree, its
+    working copy (0.1.14)."""
     (project_dir / "src").mkdir(exist_ok=True)
     (project_dir / "src" / "app.py").write_text("print('app')\n")
+    if not (project_dir / ".git").exists():
+        repository(project_dir)
     client, _lead, judge, executor = judging(
         {
             "Lead": [spawn("Coder", "tidy src"), text("done")],
@@ -57,9 +71,8 @@ def in_a_copy(executor, project_dir):
     )
 
 
-def test_a_sub_agents_plain_delete_in_its_copy_runs_on_the_judges_fine(
-    judging, wait_run, project_dir
-):
+def test_a_sub_agents_plain_delete_in_its_copy_runs_on_the_judges_fine(judging, wait_run, own_git):
+    project_dir = own_git
     client, judge, executor, cid, run_id = coder(
         judging,
         project_dir,
@@ -77,8 +90,9 @@ def test_a_sub_agents_plain_delete_in_its_copy_runs_on_the_judges_fine(
 
 @pytest.mark.parametrize("risky", ["ask", "refuse"])
 def test_a_sub_agents_risky_delete_is_the_judges_card_or_its_refusal(
-    judging, wait_run, project_dir, risky
+    judging, wait_run, own_git, risky
 ):
+    project_dir = own_git
     client, judge, executor, cid, run_id = coder(
         judging,
         project_dir,
@@ -96,22 +110,12 @@ def test_a_sub_agents_risky_delete_is_the_judges_card_or_its_refusal(
     assert executor.started == [] and len(asked_of(judge)) == 1
 
 
-def test_its_first_command_before_its_copy_is_made_keeps_the_lists_card(
-    judging, wait_run, project_dir
-):
-    # (the copy is made by that very command: no tree the judge looked at - its "fine" opens nothing)
-    client, _judge, executor, cid, run_id = coder(
-        judging, project_dir, [cmd("rm src/app.py", id="k2")], [said("fine", "Asked for.")] * 4
-    )
-    asked = card(client, cid)
-    assert asked["command"] == "rm src/app.py" and asked["danger"] == "Deletes files or disks."
-    settled(client, cid, run_id)
-    assert executor.started == []
-
-
 def test_a_recursive_delete_in_a_copy_with_linked_folders_is_its_card_unjudged(
-    judging, wait_run, project_dir
+    judging, wait_run, own_git
 ):
+    project_dir = own_git
+    # (a dependency folder git ignores: its branch's worktree links it, as a copy did)
+    (project_dir / ".gitignore").write_text("node_modules/\n")
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("// the project's own\n")
     client, judge, executor, cid, run_id = coder(
@@ -127,8 +131,9 @@ def test_a_recursive_delete_in_a_copy_with_linked_folders_is_its_card_unjudged(
 
 
 def test_a_link_made_in_the_copy_while_the_judge_looked_is_its_card(
-    judging, wait_run, project_dir, tmp_path
+    judging, wait_run, own_git, tmp_path
 ):
+    project_dir = own_git
     looked, release = threading.Event(), threading.Event()
     outside = tmp_path / "outside"
     (outside / "keep").mkdir(parents=True)
