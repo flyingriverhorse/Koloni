@@ -496,8 +496,9 @@ get a card, at any level. You decide once, when their work comes back:
   done.
 - **A test that failed is a fact, not a lock** (0.1.14). Where the work's own tests failed, did not
   run (a test line you declined or the judge refused counts as not run: a reason takes those files
-  in too), ran on an older state, its branch moved since its card, or a part's copy changes a file
-  at the project's root, the
+  in too), ran on an older state, its branch moved since its card, or - on a card an older KOLONİ
+  kept - a part's copy changes a file at the project's root (a part's agent works on a branch of
+  the whole project now), the
   Orchestrator is told so beside the same clause green work gets - red work is no easier to take
   in than green - and judges, as you would: send it back to its agent, tell you, or take it in
   even so. `take_in` with no reason takes nothing and says why; with its reason, the work goes in,

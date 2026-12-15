@@ -347,7 +347,8 @@ KOLONİ's own words, as they appear on screen.
 **Working copy**
 : Where a sub-agent makes its changes, apart from your folder. Since 0.1.14 every agent the
   Orchestrator opens in a chat you write to works on a git branch of its own, in a worktree; where git
-  can hold no branch it works in the project itself. A recipe's, a candidate's and a part's agents still get a plain copy of your project, outside your folder (in its
+  can hold no branch it works in the project itself; an agent of one part works on a branch of the
+  whole project too, its commands in its part's folder. A recipe's and a candidate's agents still get a plain copy of your project, outside your folder (in its
   `.koloni/copies/` where it has no git). The work comes back to you on a card to take in or discard
   ([Workspace](../use/workspace.md#working-copies)).
 

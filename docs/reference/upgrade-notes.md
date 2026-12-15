@@ -76,7 +76,9 @@ one file of it, ask the Orchestrator. Two agents that change one file no longer 
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
 a worktree - the agent works in the project itself and the Orchestrator waits for it. A recipe's agents
-write in their team lead's worktree; a candidate's and a part's agents still get a copy of their kind
+write in their team lead's worktree; an agent of one part of the project works on a branch of the whole
+project, its commands in its part's folder (a part's copy an older KOLONİ kept is still taken in or
+discarded on its card); a candidate's agents still get a copy of their kind
 ([Working copies](../use/workspace.md#working-copies)).
 
 **A folder you open is made a git repository.** Opening a folder that is in no git repository now runs
