@@ -737,13 +737,9 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     index first and stays in the folder, uncommitted (`_merge_without`). False where nothing
     of them changes (none, or an agent committed them itself). Refused, with why, where git
     will not - a cherry-pick or revert under way too - and where the worktree is on another
-    branch now (an agent's `git switch`): never onto one of the user's."""
-    git = core.find()
-    if git is None:
-        raise core.Refused(core.NOT_FOUND)
-    code, out, _said = core._in(tree, git, "symbolic-ref", "-q", "--short", "HEAD")
-    if code != 0 or out.decode("utf-8", "replace").strip() != branch:
-        raise core.Refused(f"its worktree is no longer on {branch}")
+    branch now (an agent's `git switch`): never onto one of the user's - nor where its `.git`
+    is not as KOLONİ made it (`_own_tree`)."""
+    git = core._on(tree, branch)
     if not paths:
         return False
     under_way = core._under_way(core.repository(tree)[1])

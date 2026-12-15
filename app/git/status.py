@@ -885,6 +885,11 @@ def unsaved(project: Path) -> str | None:
     for none of these. A look as `look` takes one."""
     # (Not taken for clean: `git switch` carries uncommitted edits onto the other branch.)
     silent = "git did not say in time whether files are changed — try again"
+    if core._project_of(project) is not None:  # (a branch's worktree: only as KOLONİ made it)
+        try:
+            core._own_tree(project)
+        except core.Refused as exc:
+            return str(exc)
     try:
         git, folder = core.repository(project, core.LOOK_SECONDS)
         until = time.monotonic() + core.LOOK_SECONDS

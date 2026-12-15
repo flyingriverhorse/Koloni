@@ -7,6 +7,7 @@ file's three sides. Part of `app.git`.
 import contextlib
 import os
 import re
+import stat
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -970,11 +971,58 @@ def drop_branch(
 MARKS = (b"<<<<<<< ", b">>>>>>> ")
 
 
-def _on(tree: Path, branch: str) -> str:
-    """git, where the worktree `tree` is on `branch`; Refused otherwise (an agent's switch)."""
+NOT_OWN_TREE = (
+    "its worktree's .git is not the one KOLONİ made - it does not lead into the project's own git "
+    "folder (a command of its agent's may have changed it): KOLONİ runs no git there"
+)
+
+
+def _project_of(tree: Path) -> Path | None:
+    """The project whose branch's worktree `tree` is, by where KOLONİ makes one -
+    `<project>/.koloni/worktrees/<runtime>/<name>/tree` (`workspace.copies.make_branch`); None
+    for a folder anywhere else."""
+    up = tree.parents
+    named = [one.name.casefold() for one in up[2:4]] if len(up) > 4 else []
+    return up[4] if named == ["worktrees", ".koloni"] else None
+
+
+def _own_tree(tree: Path) -> str:
+    """git, where the worktree `tree`'s `.git` is as `git worktree add` made it: a file, no link,
+    whose `gitdir:` leads into `worktrees/` of its project's own git folder, and whose `commondir`
+    there leads back to that folder. Refused otherwise, before any git is run in `tree`: an
+    agent's script that names nothing git-ish can rewrite that file to lead to a git folder of
+    its own, whose settings name a program (a partial clone's upload-pack) that a git of
+    KOLONİ's there would run - on this machine, outside the command gate and any container.
+    shortcut: a worktree made outside its project's `.koloni/` (a link there: `make_branch`) is
+    refused too, its work kept on its card; pass the project down if one is ever seen."""
     git = core.find()
     if git is None:
         raise core.Refused(core.NOT_FOUND)
+    project = core._project_of(tree)
+    try:
+        if project is None or not stat.S_ISREG(os.lstat(tree / ".git").st_mode):
+            raise OSError
+        with open(tree / ".git", "rb") as pointer:
+            said = pointer.read(4096).decode("utf-8", "surrogateescape")
+        if not said.startswith("gitdir:"):
+            raise OSError
+        common = core._said_or_refused(project, git, None, "rev-parse", "--git-common-dir")
+        common_dir = Path(project, common.decode("utf-8", "surrogateescape").strip())
+        admin = Path(os.path.realpath(tree / said.removeprefix("gitdir:").strip()))
+        if not os.path.samefile(admin.parent, common_dir / "worktrees"):
+            raise OSError
+        back = (admin / "commondir").read_text("utf-8").strip()
+        if not os.path.samefile(admin / back, common_dir):
+            raise OSError
+    except (OSError, ValueError):
+        raise core.Refused(core.NOT_OWN_TREE) from None
+    return git
+
+
+def _on(tree: Path, branch: str) -> str:
+    """git, where the worktree `tree` is on `branch`; Refused otherwise (an agent's switch), and
+    where its `.git` is not as KOLONİ made it (`_own_tree`)."""
+    git = core._own_tree(tree)
     code, out, _said = core._in(tree, git, "symbolic-ref", "-q", "--short", "HEAD")
     if code != 0 or out.decode("utf-8", "replace").strip() != branch:
         raise core.Refused(f"its worktree is no longer on {branch}")
