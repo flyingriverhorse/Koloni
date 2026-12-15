@@ -1230,7 +1230,7 @@ def test_a_turn_taken_to_answer_has_no_servers_tool(make_client, wait_run, proje
     answering = [
         tools
         for request, tools in zip(model.calls, model.tool_args, strict=True)
-        if "Right now you are answering" in request[0]["content"]
+        if "are answering one message" in request[0]["content"]
     ]
     assert answering and not [
         n for tools in answering for n in names(tools) if n.startswith("fake__")

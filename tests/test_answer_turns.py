@@ -60,11 +60,13 @@ def test_an_agent_answering_may_look_things_up_and_writes_nothing(
     assert in_answer[0] == "failed" and "not available while answering" in in_answer[1]
     ((status, found),) = results(snap, "recall")
     assert status == "succeeded" and json.dumps(FACT) in found and "no source" in found
-    answering = next(
-        tools
+    told, answering = next(
+        (request[0]["content"], tools)
         for request, tools in zip(model.calls, model.tool_args, strict=True)
-        if "Right now you are answering" in request[0]["content"]
+        if "are answering one message" in request[0]["content"]
     )
+    # (a finished agent's reply, never taken for its own state: what it may not do there)
+    assert "You have finished your work" in told and "must send you on with it" in told
     assert [t["function"]["name"] for t in answering] == [
         "list_dir",
         "read_file",

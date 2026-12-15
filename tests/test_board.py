@@ -510,7 +510,7 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
     answering = [
         (request, tools)
         for request, tools in zip(model.calls, model.tool_args, strict=True)
-        if "Right now you are answering" in request[0]["content"]
+        if "are answering one message" in request[0]["content"]
     ]
     assert len(answering) == 2
     for request, tools in answering:
