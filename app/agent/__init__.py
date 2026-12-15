@@ -1433,10 +1433,8 @@ class AgentRunner(
         self._changing: set[str] = set()
         # (turn, question id) of KOLONİ's cards answered by KOLONİ itself (`_close_cards`).
         self._closed_cards: set[tuple[str, str]] = set()
-        # An agent at wait_for_team -> (turn, its team id, the team id it waits on); (turn,
-        # agent) -> its waits in the turn.
+        # An agent at wait_for_team -> (turn, its team id, the team id it waits on).
         self._waiting_on: dict[str, tuple[str, str, str]] = {}
-        self._team_waits: dict[tuple[str, str], int] = {}
         # The Lead -> the teams' leads (casefolded) asked for in its turn, by its own
         # message or opened by KOLONİ beside one: none is opened twice by `_leads_beside`.
         self._asked_leads: dict[str, set[str]] = {}

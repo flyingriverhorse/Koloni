@@ -7,10 +7,18 @@ from datetime import datetime
 
 from app.agent.words import TEAM_STOPPED
 from app.teams import team_requests
+from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_spawn import call, step
-from tests.test_team_requests_scenarios import API, LEADS, WEB, agent, calls_of, two_teams
+from tests.test_team_requests_scenarios import (
+    API,
+    LEADS,
+    WEB,
+    agent,
+    calls_of,
+    two_teams,
+)
 
 
 def after(model, name, result, then=1.0):
@@ -138,15 +146,17 @@ def test_two_teams_waiting_on_each_other_are_told_at_once(make_client, wait_run,
     assert waited["result"].startswith(f"{API} has ended its work in this turn (completed)")
 
 
-def test_an_agent_waits_at_most_three_times_in_a_turn(
-    make_client, wait_run, project_dir, monkeypatch
-):
+def test_an_agent_waits_as_often_as_it_needs(make_client, wait_run, project_dir, monkeypatch):
+    # (G52, live: a lead's fourth wait for the other team was refused at minute 5 of one long
+    # answer - "at most 3 waits for an agent in a turn". The count goes, as the message limit did:
+    # each wait ends by itself - the team ends, a message comes, its time runs out, a stop - and
+    # two teams waiting on each other are told at once, through any ring of waits too.)
     monkeypatch.setattr(team_requests, "WAIT_SECONDS", 0)
     client, model = make_client(
         {
             "Lead": [LEADS, text("done")],
             "Web app lead": [
-                *(step(call("wait_for_team", {"team": API}, f"w{i}")) for i in range(4)),
+                *(step(call("wait_for_team", {"team": API}, f"w{i}")) for i in range(5)),
                 text("went on"),
             ],
             "Backend / API lead": [text("api done")],
@@ -154,7 +164,7 @@ def test_an_agent_waits_at_most_three_times_in_a_turn(
     )
 
     async def late(on_delta):  # (Backend ends once the waiter is past its waits)
-        while len(model.calls_of.get("Web app lead", [])) < 5:
+        while len(model.calls_of.get("Web app lead", [])) < 6:
             await asyncio.sleep(0.01)
         return text("api done")
 
@@ -162,5 +172,45 @@ def test_an_agent_waits_at_most_three_times_in_a_turn(
     cid, run_id = two_teams(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=20)
     waits = calls_of(snap, "wait_for_team", "Web app lead")
-    assert [w["status"] for w in waits] == ["succeeded"] * 3 + ["failed"]
-    assert team_requests.WAITED_ENOUGH in waits[-1]["result"]
+    assert [w["status"] for w in waits] == ["succeeded"] * 5, waits[-1]["result"]
+    assert all(w["result"].startswith(f"{API} is still at work") for w in waits)
+
+
+def test_a_wait_that_closes_a_ring_of_waits_is_told_at_once(make_client, wait_run, project_dir):
+    # (G52: without a count, three teams waiting each on the next would each wait out its time
+    # again and again. Measured, not counted: the API team waits on a third, which waits on the
+    # Web app team - so the Web app lead's wait on the API team would close the ring.)
+    held = Gate()
+    client, model = make_client(
+        {
+            "Lead": [LEADS, text("done")],
+            "Web app lead": [
+                held.step(step(call("wait_for_team", {"team": API}, "w1"))),
+                text("web done"),
+            ],
+            "Backend / API lead": [text("api done")],
+        }
+    )
+    runner = client.app.state.runner
+
+    async def late(on_delta):  # (Backend ends once the Web app lead has been told)
+        while len(model.calls_of.get("Web app lead", [])) < 2:
+            await asyncio.sleep(0.01)
+        return text("api done")
+
+    model.by_agent["Backend / API lead"][0] = late
+    cid, run_id = two_teams(client, project_dir)
+    teams = {t["name"]: t for t in client.get("/api/teams").json()}  # (as the turn has them)
+    # (a third team's lead waits on the Web app team, and the API team's on it)
+    runner._waiting_on["api-lead"] = (run_id, teams[API]["id"], "third")
+    runner._waiting_on["third-lead"] = (run_id, "third", teams[WEB]["id"])
+    try:
+        held.wait_partial()  # (the Web app lead's wait comes once the ring stands)
+        held.release()
+        snap = wait_run(client, cid, run_id, timeout=20)
+    finally:
+        runner._waiting_on.pop("api-lead", None)
+        runner._waiting_on.pop("third-lead", None)
+    (ring,) = calls_of(snap, "wait_for_team", "Web app lead")
+    assert ring["result"] == team_requests.BOTH_WAIT.format(team=API), ring["result"]
+    assert spent(ring) < 5
