@@ -456,6 +456,15 @@ def test_a_working_copy_says_what_it_changed_so_far_once_per_file(
         ],
         repo=True,
     )
+    # (its branch's worktree is made before its first step: its edits, waited for, then the gate)
+    until(
+        lambda: (
+            [t["name"] for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]].count(
+                "edit_file"
+            )
+            == 2
+        )
+    )
     held.wait_partial()
     coder = next(
         a for a in client.get(f"/api/conversations/{cid}").json()["agents"] if a["name"] == "Coder"

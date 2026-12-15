@@ -79,6 +79,8 @@ def test_a_sub_agents_work_is_not_taken_in_through_a_link_made_meanwhile(
         lead=[waited, take(), text("done")],
         repo=True,
     )
+    # (its branch's worktree is made before its first step: its edit, waited for, then the gate)
+    until(client, cid, lambda s: "edit_file" in [t["name"] for t in s["tool_calls"]], LONG)
     held.wait_partial()
     # the project's file becomes another name of a file outside that holds the same text
     outside = tmp_path / "outside-lines.txt"
