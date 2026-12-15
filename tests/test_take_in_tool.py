@@ -440,6 +440,14 @@ def test_the_files_the_users_words_may_open_by_their_names(path, opens):
     assert waiting.steers_named(path) is opens, path
 
 
+@pytest.mark.parametrize("files", ["AGENTS.md", "AGENTS.md, .github/workflows/ci.yml"])
+def test_the_instruction_files_clause_reads_right_for_one_file_and_for_several(files):
+    # (F639: "It holds AGENTS.md, which steer later agents" - no verb that counts its files)
+    for sentence in (take_in_texts.STEER_MAY, take_in_texts.STEER_WAITS):
+        said = sentence.format(files=files)
+        assert f"olds {files} (what steers later agents): " in said, said
+
+
 def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_note(project_dir):
     """An old card's note says the stored reason for every steering file alike: an instruction
     file or a file under .github opens on the user's words, any other stays their click; a path
