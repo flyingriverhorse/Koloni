@@ -632,7 +632,7 @@ def test_stop_this_check_starts_no_further_command_of_the_tool(
         executor=executor,
         saved={"core": {"command": "python core_check.py"}},
     )
-    started(executor)
+    started(executor, 60)  # (each Coder's worktree first: git's own time)
     assert client.post(f"/api/runs/{run_id}/check/stop").status_code == 200
     snap = wait_run(client, cid, run_id)
     held.release()

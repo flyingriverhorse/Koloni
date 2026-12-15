@@ -160,11 +160,9 @@ def test_with_one_slot_they_take_turns(make_client, wait_run, project_dir):
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=1)
     a.wait_partial()
-    assert statuses(now_snap(client, cid)) == {
-        "Lead": "waiting",
-        "Coder": "running",
-        "Tester": "queued",
-    }
+    # (the Tester is "proposed" a moment while its place is decided, take_in on: then it queues)
+    want = {"Lead": "waiting", "Coder": "running", "Tester": "queued"}
+    assert statuses(until(client, cid, lambda s: statuses(s) == want)) == want
     a.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
