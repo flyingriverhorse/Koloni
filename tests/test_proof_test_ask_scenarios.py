@@ -117,11 +117,12 @@ def test_where_nothing_or_off_was_saved_the_lead_is_told_and_nothing_asked(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     old_off(client, cid if chat_off else None)
-    client.patch(
+    level = client.patch(
         f"/api/conversations/{cid}",
         json={"permission_mode": "full_auto", "lead_hands_code": False},
         headers=OWN,
     )
+    assert level.status_code == 200, level.text
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
