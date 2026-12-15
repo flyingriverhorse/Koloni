@@ -10,7 +10,7 @@ the Orchestrator goes on, its answer ends, and the place is free while the cards
 import pytest
 
 from app import git
-from app.agent import take_in_gates
+from app.agent import lead_tools_mixin, take_in_gates
 from tests.conftest import TERMINAL, scaled
 from tests.test_board_scenarios import board, talk
 from tests.test_parallel import until
@@ -147,3 +147,43 @@ def test_in_a_git_project_the_orchestrator_goes_on_and_its_answer_frees_the_plac
     # (The woken answer's run is on record as over a moment before its turn is tidied away.)
     until_true(lambda: not runner._ctxs, "the woken answer's turn tidied away", scaled(10))
     nobody_holds_anything(client, pid)
+
+
+class GivesUpOnce:
+    """`app.git` as the turn's start reads it, whose first look at the project gives up - as one past
+    LOOK_SECONDS does on a busy machine (5.03 s, measured) - and whose next answers."""
+
+    def __init__(self):
+        self.looks = 0
+
+    def __getattr__(self, name):
+        return getattr(git, name)
+
+    def where(self, project):
+        self.looks += 1
+        return None if self.looks == 1 else git.where(project)
+
+
+@needs_git
+def test_a_turn_whose_first_look_at_git_gives_up_looks_once_more(
+    told,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    """Read as git all the same: its Orchestrator goes on and its answer ends with the cards still
+    waiting. (Read as none, it waited for them as in a folder git cannot branch.)"""
+    (project_dir / "a.txt").write_text("a\n")
+    repository(project_dir)
+    looking = GivesUpOnce()
+    monkeypatch.setattr(lead_tools_mixin, "git", looking)
+    client, _model = told()
+    pid = limited(client, project_dir, None)
+    a = talk(client, pid, spawn_approval="always")
+    say(client, a, "[[spawn 1 leaf]]")
+    snap = until(client, a, lambda s: s["runs"][0]["status"] in TERMINAL, timeout=3 * LONG)
+    assert snap["runs"][0]["status"] == "completed"
+    assert names(snap) == {"Lead": "completed", "Coder": "proposed"}
+    assert looking.looks == 2
+    (coder,) = proposed(snap)
+    assert client.post(f"/api/agents/{coder}/reject").status_code == 200
