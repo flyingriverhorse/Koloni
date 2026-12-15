@@ -1146,10 +1146,11 @@ def test_a_restart_keeps_a_copy_whose_changes_never_reached_the_project(tmp_path
             assert s.scalar(select(func.count()).select_from(Merge)) == 3
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes")
 def test_a_script_made_runnable_in_the_copy_is_runnable_in_the_project(
     make_client, wait_run, project_dir
 ):
+    """K3a: made on the Coder's branch, taken in by the user's Merge - git keeps its mode (100755)
+    through the squash. The modes are POSIX's alone: Windows runs the rest."""
     code = "import os;open('run.sh','w').write('echo hi');os.chmod('run.sh',0o755)"
     client, model, cid, run_id = one(
         make_client,
@@ -1160,9 +1161,19 @@ def test_a_script_made_runnable_in_the_copy_is_runnable_in_the_project(
             text("A done"),
         ],
     )
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert (project_dir / "run.sh").stat().st_mode & 0o111 == 0o111
-    assert (project_dir / "a.md").stat().st_mode & 0o111 == 0
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"
+    assert agent(snap, "Coder")["copy"]["state"] == "own", agent(snap, "Coder")["copy"]
+    merge = taken(client, cid)
+    assert merge["status"] == "applied"
+    assert {f["path"]: f["state"] for f in merge["files"]} == {
+        "a.md": "applied",
+        "run.sh": "applied",
+    }
+    assert (project_dir / "run.sh").read_text(encoding="utf-8") == "echo hi"
+    if os.name != "nt":  # (POSIX file modes)
+        assert (project_dir / "run.sh").stat().st_mode & 0o111 == 0o111
+        assert (project_dir / "a.md").stat().st_mode & 0o111 == 0
 
 
 def test_own_tests_of_a_copy_that_cannot_be_read_are_not_run_and_say_why():
