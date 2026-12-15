@@ -19,17 +19,12 @@ Each is pinned nowhere else in that order:
   (test_take_in_branch::test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click_opens_it,
   ::test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_click_may).
 - A pull request whose `gh pr create` failed after its push, opened again by the next click with no
-  second push. On a kept card the next click is refused ("origin already has a branch named
-  koloni/fix: nothing was pushed"): findings3b F3b-2, parked for that.
-- A go-on where its branch is gone is told so before its first step. With take_in the stopped
-  agent's branch is checked out in its kept worktree (git refuses its `branch -D`); after the
-  user's Discard of that card the go-on is told nothing of it (findings3b F3b-4), parked for that.
-- An agent that stopped on its branch, its worktree removed and the branch kept (`_left_on`): a go-on
-  turned down on its card, and a go-on where the branch is checked out elsewhere (a plain copy, its
-  work taken in from it). With take_in a stopped agent's work waits on its kept card with its
-  worktree - the branch cannot be checked out elsewhere, and a go-on goes on in that worktree
-  (test_take_in_branch::test_go_on_in_a_later_turn_reopens_its_branch_from_the_freed_worktree,
-  tests/test_dal_takim.py's go-on tests).
+  second push: parked for a FINDING (its docstring), not with the plain code.
+- A go-on where the stopped agent's branch is checked out elsewhere gets a plain copy, its work
+  taken in from it. NOTHING PINS THAT ROUTE WITH TAKE_IN ON: the stopped work keeps its worktree,
+  which holds the branch; with that worktree deleted by hand and the branch checked out elsewhere
+  (tried, K3a piece 3b) the go-on does not get a plain copy - its work ends "could not be committed"
+  and is kept in its folder for the user (the inventory's C19 route, K3b).
 """
 
 import pytest
@@ -315,6 +310,10 @@ def test_the_users_own_commits_not_on_origin_never_go_up_with_a_pull_request(
 def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
     make_client, wait_run, repo, github, tmp_path, monkeypatch
 ):
+    """FINDING F3b-2 (K3a piece 3b, parked for it - not with the plain take-in code): from a kept
+    card the retry never comes - `_pr_waiting` hands `_pull_request` a new `{}` as `sent` at each
+    click, so the second click pushes again and is refused ("origin already has a branch named
+    koloni/fix: nothing was pushed"), every click after the same."""
     bare, log = github
     once = tmp_path / "fail-once"
     once.write_text("x")
@@ -328,31 +327,6 @@ def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_sec
     (merge,) = snap["merges"]
     assert merge["commit"]["state"] == "pull_request" and merge["commit"]["sha"] == sha
     assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
-
-
-def test_a_go_on_turned_down_on_its_card_leaves_no_branch_waiting_for_it(
-    make_client, wait_run, repo
-):
-    client, cid, first = on_branch(
-        make_client, repo, [*STOP_ON_BRANCH], then=[text("stopped"), GO_ON]
-    )
-    wait_run(client, cid, first, timeout=LONG)
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"}).status_code
-        == 200
-    )
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
-        "run"
-    ]["id"]
-    snap = until(
-        client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]), timeout=LONG
-    )
-    (child,) = [a for a in snap["agents"] if a["status"] == "proposed"]
-    runner = client.app.state.runner
-    assert runner._on_branch[child["id"]] == "koloni/fix"
-    assert client.post(f"/api/agents/{child['id']}/reject").status_code == 200
-    wait_run(client, cid, second, timeout=LONG)
-    assert child["id"] not in runner._on_branch and child["id"] not in runner._left_on
 
 
 def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_an_agent_gets_a_copy(
@@ -402,31 +376,3 @@ def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_an_agent_gets_a
         "branch koloni/fix. You work from the project as it is now: read each file "
         "again before you change it."
     )
-
-
-def test_gone_on_with_where_its_branch_is_gone_the_agent_is_told_before_its_first_step(
-    make_client, wait_run, repo
-):
-    models: list = []
-    client, cid, first = on_branch(
-        keeping(make_client, models),
-        repo,
-        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
-        then=[text("stopped"), GO_ON],
-    )
-    wait_run(client, cid, first, timeout=LONG)
-    run(repo, "branch", "-D", "koloni/fix")
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, second, timeout=LONG)
-    assert snap["merges"][-1]["status"] == "applied" and lines(repo)[1] == "TWO-fresh"
-    words = (
-        "You are not going on on your branch: there is no branch koloni/fix any more: merged "
-        "or deleted. You work from the project as it is now: read each file "
-        "again before you change it."
-    )
-    assert told(models[0])[-2:] == [[words]] * 2
-    # (Where it stopped, before the go-on - not moved to the end at each step.)
-    said = [str(m.get("content")) for m in models[0].calls_of["Coder"][-1]]
-    assert said[said.index(words) + 1].endswith("go on")

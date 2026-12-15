@@ -43,7 +43,9 @@ def take_in_on(monkeypatch):
 
 
 # Tests of what holds between agents in the project itself: their project has no git.
-IN_THE_PROJECT = {"test_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file"}
+IN_THE_PROJECT = {
+    "test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file"
+}
 
 
 @pytest.fixture
@@ -331,7 +333,7 @@ def test_a_native_sub_agent_that_may_only_read_gets_no_copy(
     assert copies_left(settings_env) == [] and worktrees(project_dir) == []
 
 
-def test_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file(
+def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file(
     claude_app,
     wait_run,
     project_dir,
@@ -777,6 +779,7 @@ def test_a_native_lead_that_opens_a_native_sub_agent_stays_in_the_project(
         ),
         timeout=60,
     )
+    assert {a["status"] for a in snap["agents"]} == {"completed"}, snap["agents"]
     by = {a["name"]: a for a in snap["agents"]}
     assert {name: (a["copy"] or {}).get("state") for name, a in by.items()} == {
         "Lead": None,

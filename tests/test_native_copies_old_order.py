@@ -234,7 +234,10 @@ def test_a_native_sub_agent_that_cannot_be_started_gets_no_copy_of_the_project(
     tmp_path,  # noqa: F811
 ):
     """A skill of the user's that cannot be switched off: Codex is not started - and the
-    project was copied first, for nothing."""
+    project was copied first, for nothing.
+
+    FINDING F3b-1 (K3a piece 3b, parked for it): on a branch the worktree is made at spawn, before
+    the start's check, then removed - whether that may be is not decided."""
     skill = tmp_path / "codex-home" / "skills" / "it's"
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")

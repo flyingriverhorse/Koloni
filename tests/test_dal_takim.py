@@ -4,6 +4,7 @@ only where git would make it cleanly. Every repository here is made by the test,
 
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -13,8 +14,17 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent import BRANCH_NOT_KEPT, take_in_gates
-from app.agent.take_in_texts import HELD_CARD, HELD_THEIRS, WAITS, WAY_THEIRS
+from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL, take_in_gates
+from app.agent.merge import ROOT_LOCK_ASKED
+from app.agent.take_in_texts import (
+    CLICK_ONLY,
+    HELD_CARD,
+    HELD_THEIRS,
+    STOPPED_BEFORE_TESTS,
+    STORED_WORD,
+    WAITS,
+    WAY_THEIRS,
+)
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from app.workspace import copies
@@ -45,6 +55,7 @@ from tests.test_take_in_scenarios import (
 from tests.test_take_in_tool import model_of, result_of, started, take
 
 pytestmark = needs_git
+WAITS_TAIL = WAITS.split("{why}")[1]
 
 
 @pytest.fixture(autouse=True)
@@ -452,7 +463,8 @@ def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
     assert merge["status"] == "kept"
     assert "a lockfile at the project root" in of(merge, "uv.lock")["note"]
     answer = result_of(model_of(client), "t")  # (no take_in takes it: the user's click alone)
-    assert answer.startswith("WAITS: ") and "uv.lock" in answer, answer
+    said = ROOT_LOCK_ASKED.format(path="uv.lock").replace(STORED_WORD, CLICK_ONLY)
+    assert answer.startswith("WAITS: uv.lock: ") and answer.endswith(said + WAITS_TAIL), answer
     assert lines(repo)[1] == "two" and not (repo / "uv.lock").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = client.get(f"/api/conversations/{cid}").json()
@@ -1045,7 +1057,7 @@ def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(
     assert merge["status"] == "kept"
     assert "changes how git reads the project" in merge["branch"]["note"]
     answer = result_of(model_of(client), "t")
-    assert answer.startswith("WAITS: ") and "changes how git reads the project" in answer, answer
+    assert answer == WAITS.format(why=BRANCH_SPECIAL.format(files=".gitignore")), answer
     assert (repo / ".gitignore").read_text() == ".venv/\n"
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200  # (the user's)
     assert (repo / ".gitignore").read_text() == ".venv/\n!.env\n"
@@ -2169,6 +2181,8 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
     assert run(repo, "branch", "--list", "koloni/*").strip() == "+ koloni/fix"
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
+    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert any("1 file on koloni/fix" in one and STOPPED_BEFORE_TESTS in one for one in said), said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"
@@ -2315,11 +2329,81 @@ def test_gone_on_with_after_the_project_switched_branch_the_merge_waits_for_the_
     merge = kept(client, cid, wait_run, second)
     # (its card is made for main, where it began: never merged into feature)
     assert merge["branch"]["name"] == "koloni/fix" and merge["branch"]["into"] == "main"
-    assert lines(repo)[1] == "two"
+    assert merge["branch"]["note"] == "made from main, the project is on feature now"
     went = client.post(f"/api/merges/{merge['id']}/approve")
     assert went.status_code == 409 and "feature" in went.text, went.text
     assert lines(repo)[1] == "two"
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+
+
+def worktree_gone(client, repo, merge):
+    """A kept branch card's worktree deleted by hand - its links taken out first, each as a link,
+    then git's own `worktree remove`: the branch is free again, its work on it."""
+    tree = Path(merge["kept_in"])
+    for one in tree.iterdir():
+        if one.is_symlink() or one.is_junction():
+            os.rmdir(one) if os.name == "nt" and one.is_dir() else one.unlink()
+    run(repo, "worktree", "remove", "-f", "-f", str(tree))  # (KOLONİ's lock on it too)
+    assert run(repo, "branch", "--list", "koloni/*").strip() == "koloni/fix"
+    assert (repo / ".venv" / "marker").read_text() == "the project's own"
+
+
+def test_gone_on_with_where_its_branch_is_gone_the_agent_is_told_before_its_first_step(
+    make_client, wait_run, repo
+):
+    """(Its stopped work waits on its card in its worktree: here that folder is deleted, then the
+    branch, by hand.)"""
+    models: list = []
+    client, cid, first = on_branch(
+        keeping(make_client, models),
+        repo,
+        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
+        then=[text("stopped"), GO_ON],
+    )
+    worktree_gone(client, repo, kept(client, cid, wait_run, first))
+    run(repo, "branch", "-D", "koloni/fix")
+    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
+        "run"
+    ]["id"]
+    snap = wait_run(client, cid, second, timeout=LONG)
+    assert calls(snap, "Coder", "edit_file")[-1][0] == "succeeded"  # (from the project's "two")
+    # (git refuses it again: it goes on on a branch of its own, and is told so)
+    ((words,), again) = told(models[0])[-2:]
+    assert again == [words] and re.fullmatch(
+        r"You are not going on on your branch: koloni/fix could not be opened again \(there is no "
+        r"branch koloni/fix any more\); you are on a new branch, koloni/coder-[0-9a-f]{6}\. You "
+        r"work from the project as it is now: read each file again before you change it\.",
+        words,
+    ), words
+    # (Where it stopped, before the go-on - not moved to the end at each step.)
+    said = [str(m.get("content")) for m in models[0].calls_of["Coder"][-1]]
+    assert any(one.endswith("go on") for one in said[said.index(words) + 1 :]), said
+
+
+def test_a_go_on_turned_down_on_its_card_leaves_no_branch_waiting_for_it(
+    make_client, wait_run, repo
+):
+    """(Its worktree deleted by hand: the go-on opens its branch again at its tip.)"""
+    client, cid, first = on_branch(
+        make_client, repo, [*STOP_ON_BRANCH], then=[text("stopped"), GO_ON]
+    )
+    worktree_gone(client, repo, kept(client, cid, wait_run, first))
+    assert (
+        client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"}).status_code
+        == 200
+    )
+    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
+        "run"
+    ]["id"]
+    snap = until(
+        client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]), timeout=LONG
+    )
+    (child,) = [a for a in snap["agents"] if a["status"] == "proposed"]
+    runner = client.app.state.runner
+    assert runner._on_branch[child["id"]] == "koloni/fix"
+    assert client.post(f"/api/agents/{child['id']}/reject").status_code == 200
+    wait_run(client, cid, second, timeout=LONG)
+    assert child["id"] not in runner._on_branch and child["id"] not in runner._left_on
 
 
 def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_new_branch_and_is_told_why(
