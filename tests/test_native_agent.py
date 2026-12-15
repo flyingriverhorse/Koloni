@@ -1133,6 +1133,48 @@ def test_a_native_agent_can_open_a_native_sub_agent(native_app, wait_run, repo, 
     assert snap["messages"][-1]["content"] == "Read it."
 
 
+@needs_git
+def test_what_a_sub_agents_command_made_is_not_put_down_to_its_native_parent(
+    native_app, wait_run, repo
+):
+    from tests.test_spawn import call, step
+    from tests.test_wake_scenarios import woken_one
+
+    project_dir = repo  # (a git project: the Coder works on a branch of its own, 0.1.14)
+    client, provider, default = native_app(
+        [
+            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "make files"}},
+            {"say": "Done."},
+        ],
+        default_steps=[
+            step(call("run_command", {"command": "echo x > side.txt"}, "c")),
+            step(call("write_file", {"path": "made.txt", "content": "new\n"}, "w")),
+            text("made them"),
+        ],
+        # (its Coder's report wakes it, and it takes the work in)
+        later_script=[{"koloni": "take_in", "args": {"agent": "Coder"}}, {"say": "Taken in."}],
+        later_when="Message from Coder",
+    )
+    local = client.get("/api/providers").json()[0]
+    _roles_on(client, local, "Coder")
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert woken_one(client, cid, 40).status == "completed"
+    snap = settled(client, cid, LONG)
+    taken = [t["result"] for t in snap["tool_calls"] if t["name"] == "take_in"]
+    assert [one.split(" ")[0] for one in taken] == ["MERGED"], taken
+    assert (project_dir / "side.txt").exists()
+    by = {a["id"]: a["name"] for a in snap["agents"]}
+    # Both are the Coder's, merged from its branch. side.txt has a record since B-324 (on a branch,
+    # K-yeni-duzen): `>` in Windows PowerShell wrote UTF-16, taken in whole, with no diff.
+    rows = {(c["path"], c["origin"], c["status"], by[c["agent_id"]]) for c in snap["file_changes"]}
+    assert rows == {
+        ("made.txt", "koloni", "merged", "Coder"),
+        ("side.txt", "koloni", "merged", "Coder"),
+    }, rows
+
+
 def test_what_koloni_wrote_for_another_agent_is_no_native_change_however_the_look_met_it(tmp_path):
     # (A Linux runner: the Lead's last look read the project while its Coder's files were
     # being taken in, and put made.txt down to the Lead.)
