@@ -280,8 +280,8 @@ def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
     # may hold KOLONİ's copies: K-koloni-alan).
     assert not (project_dir / ".koloni" / "tmp").exists()
     assert not (project_dir / ".koloni" / ".gitignore").exists()
-    assert [c["path"] for c in snap["file_changes"]] == ["made.txt"]
-    assert [m["status"] for m in snap["merges"]] in ([], ["applied"])
+    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("made.txt", "merged")]
+    assert [m["status"] for m in snap["merges"]] == ["applied"]  # (its branch, merged)
 
 
 def test_with_no_limit_a_command_of_codexs_has_no_bound_and_a_patch_keeps_its_own():
