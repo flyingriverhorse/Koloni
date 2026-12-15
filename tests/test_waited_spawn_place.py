@@ -9,6 +9,7 @@ the Orchestrator goes on, its answer ends, and the place is free while the cards
 
 import pytest
 
+from app import git
 from app.agent import take_in_gates
 from tests.conftest import TERMINAL, scaled
 from tests.test_board_scenarios import board, talk
@@ -100,12 +101,16 @@ def test_in_a_git_project_the_orchestrator_goes_on_and_its_answer_frees_the_plac
     told,  # noqa: F811
     wait_run,
     project_dir,
+    monkeypatch,
 ):
     """Each agent has a branch of its own there and outlives the answer: the Orchestrator is not
     waiting at all - it answers, its answer ends with the cards still waiting, and the project's
     place is another chat's."""
     (project_dir / "a.txt").write_text("a\n")
     repository(project_dir)
+    # (The turn's first look at git gives up after LOOK_SECONDS: at 100% load here it took 5.03 s
+    # and the turn read the repository as no git - its agents then waited for, as in a folder.)
+    monkeypatch.setattr(git, "LOOK_SECONDS", scaled(60))
     client, model = told()
     pid = limited(client, project_dir, 1)
     a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
@@ -119,7 +124,7 @@ def test_in_a_git_project_the_orchestrator_goes_on_and_its_answer_frees_the_plac
     run_b = say(client, b, "[[hold b]]")
     # (B's turn reads the project's git before its first step: git's pace on a busy machine.)
     gate = model.gate("b")
-    until_true(gate._partial_seen.is_set, "B's lead at its step", scaled(LONG))
+    until_true(gate._partial_seen.is_set, "B's lead at its step", scaled(3 * LONG))
     for agent_id in proposed(snap):
         # ("proposed" still while its worktree is made, then "queued": git's pace, not ours.)
         assert client.post(f"/api/agents/{agent_id}/approve").status_code == 200
