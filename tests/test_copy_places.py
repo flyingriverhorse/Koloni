@@ -105,11 +105,13 @@ def test_where_no_place_is_outside_every_repository_no_copy_is_made(tmp_path, pr
     copies.clear(tmp_path / "runtime")  # nothing there, and nothing to say
 
 
-def test_an_agent_works_in_the_project_where_no_copy_can_be_made_outside_a_repository(
+def test_an_agent_where_git_holds_no_branch_works_in_the_project_and_no_place_is_made(
     make_client, wait_run, project_dir, tmp_path
 ):
-    # (K3a: an agent the Orchestrator opens gets a branch or nothing; this `.git` holds no branch,
-    # so it works in the project itself - and no place is made for it anywhere.)
+    # (K3a: renamed from "...where no copy can be made outside a repository": an agent the
+    # Orchestrator opens gets a branch or nothing - this `.git` holds no branch, so it works in the
+    # project itself, and no copy is even tried, wherever copies could be made (the place rule
+    # itself is pinned above by the units).)
     mark(tmp_path, "AGENTS.md")
     client, model, cid, run_id = one(
         make_client, project_dir, [step(write("a.txt", "A")), text("A done")]
