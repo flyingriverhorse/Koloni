@@ -225,8 +225,10 @@ def counted(held, result, inside, most):
 def test_a_word_waits_for_the_orchestrators_answer_to_an_agent_never_beside_it(
     make_client, wait_run, project_dir
 ):
-    # (Review, round 2: the answer to the user started beside the Lead's answer to its Coder.)
-    asks, answer, free, coder_end = Gate(), Gate(), Gate(), Gate()
+    # (Review, round 2: the answer to the user started beside the Lead's answer to its Coder.
+    # Since F640 the waiting Lead takes no answer turn: the Coder's message is a note for its next
+    # step - and the user's word, sent then, wakes ONE step that reads both, never two at once.)
+    asks, woken, free, coder_end = Gate(), Gate(), Gate(), Gate()
     free.release()
     inside, most = [0], [0]
     client, model, cid, run_id = setup(
@@ -236,8 +238,8 @@ def test_a_word_waits_for_the_orchestrators_answer_to_an_agent_never_beside_it(
             "Lead": [
                 step(bg("Coder", "do A", "s1")),
                 text("asked"),
-                counted(answer, text("ANSWER TO CODER"), inside, most),
-                *(counted(free, text(said), inside, most) for said in ("TO USER", "x", "y", "z")),
+                counted(woken, text("TO USER"), inside, most),
+                *(counted(free, text(said), inside, most) for said in ("x", "y", "z")),
             ],
             "Coder": [
                 asks.step(step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q"))),
@@ -248,21 +250,24 @@ def test_a_word_waits_for_the_orchestrators_answer_to_an_agent_never_beside_it(
     )
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     asks.release()
-    answer.wait_partial()  # (its answer to the Coder is under way: held)
-    runner = client.app.state.runner
-    lead = runner._lead_of(run_id)
+    coder_end.wait_partial()  # (the Coder went on: its message was left as a note)
+    snap = until(client, cid, lambda s: any(t["name"] == "message_agent" for t in s["tool_calls"]))
+    (left,) = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert left["status"] == "succeeded" and left["result"].startswith("noted:"), left
+    assert len(model.calls_of["Lead"]) == 2  # (no step of the Lead's for the note alone)
     assert now(client, cid, "how is it going?").json()["run"]["id"] == run_id
-    until(client, cid, lambda s: lead.agent_id in runner._listening)
+    woken.wait_partial()  # (the word wakes its step: held)
     # (a step beside it would start at once - within a quarter second; none comes while held)
     with contextlib.suppress(AssertionError):
         until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 4, timeout=0.25)
     assert len(model.calls_of["Lead"]) == 3
-    answer.release()
+    step_read = model.calls_of["Lead"][2]
+    assert said_in(step_read, "how is it going?") and said_in(step_read, "ok?")  # (both, at once)
+    woken.release()
     coder_end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert most[0] == 1  # one step of the Lead's at a time
-    assert any(said_in(one, "how is it going?") for one in model.calls_of["Lead"][3:])
 
 
 def test_the_orchestrator_answering_is_counted_at_work_in_its_project(

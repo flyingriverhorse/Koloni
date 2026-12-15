@@ -567,7 +567,6 @@ TEMP_DIR = "C:\\Users\\u\\AppData\\Local\\Temp"
         "Get-ChildItem $env:TEMP -Filter *koloni* -Recurse",
         "gci $env:TEMP\\*koloni*",
         "dir %TEMP%\\koloni-cli",
-        "ls /tmp | grep koloni-cli",
         # (B-348 leaves these asked: only `KOLONI_*`, KOLONİ's variables, passes)
         "gci $env:TEMP | ? Name -like 'koloni-cli*'",
         "type C:\\x\\runtime\\data\\koloni.*",
@@ -593,6 +592,21 @@ def test_a_command_that_names_a_runs_key_is_asked_and_no_rule_covers_it(line):
 )
 def test_a_command_that_does_not_name_a_runs_key_is_not_taken_for_one(line):
     assert not commands.names_koloni_key(line) and not commands.names_secret(line)
+
+
+# A listing filtered through a pipe to the name (review of 3bfe0828): the filter's pattern names no
+# place - it picks among the names `ls` prints, and reads no file. Names only: the read of a run's
+# key (`cat /tmp/koloni-cli-x/bridge.json`) and a listing of its folder (`dir %TEMP%\koloni-cli`,
+# `gci $env:TEMP\koloni-cli*`) stay asked above; Select-String and findstr were free so already
+# (F639). shortcut: `gci $env:TEMP | ? Name -like 'koloni-cli*'` - a Where-Object filter that
+# keeps a match - stays asked (B-348); free it with this if it is met live.
+@pytest.mark.parametrize(
+    "line",
+    ["ls /tmp | grep koloni-cli", "ls /tmp | sls koloni-cli", "ls /tmp | findstr koloni-cli"],
+)
+def test_a_listing_filtered_to_a_runs_folder_name_reads_no_key(line):
+    assert not commands.names_koloni_key(line) and not commands.names_secret(line)
+    assert not commands.danger(line)
 
 
 @pytest.mark.parametrize(
