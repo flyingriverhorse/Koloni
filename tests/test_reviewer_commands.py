@@ -740,6 +740,76 @@ def test_another_refused_line_names_no_rg_part(repo):
         assert rg_refused(line, repo) == "", line
 
 
+# G48 (live: `git grep -n visibleEntries koloni/coder-a368e5 -- app tests` was refused): a git grep
+# of what git tracks, or of a branch's tree, is a read - and nothing that makes it more.
+GREPS = [
+    f"git grep -n TWO {BRANCH} -- lines.txt",
+    "git grep -n two",
+    "git grep -inw -e two HEAD -- lines.txt",
+    "git grep -lcFE two main",
+    "git grep -A 3 -B2 -C1 two",
+    "git grep -e -O two",  # (`-e`'s value is the pattern, whatever it looks like)
+    "git grep --max-count=1 --count two",
+    "git grep -n two | head -n 5",
+]
+GREPS_REFUSED = [
+    "git grep -O two",  # (a pager it runs on the files found)
+    "git grep -Ocat two",
+    "git grep -nO two",
+    "git grep --open-files-in-pager=cat two",
+    "git grep --open two",  # (a prefix git takes for it)
+    "git grep \\-O two",  # (sh's `\-O` is `-O`)
+    "git grep \\--open-files-in-pager two",
+    "git grep --untracked KEY",  # (files git does not track: an ignored .env too)
+    "git grep --untr KEY",
+    "git grep --no-exclude-standard KEY",
+    "git grep --no-index KEY .",
+    "git grep --recurse-submodules KEY",  # (another repository)
+    "git grep -f .env",  # (patterns from a file)
+    "git grep -nf .env",
+    "git grep --file=.env",
+    "git grep --textconv KEY",
+    "git -c core.pager=cat grep KEY",
+    "git -C .. grep KEY",
+    "git --git-dir=../o/.git grep KEY",
+    "git grep KEY > out.txt",
+    "git grep KEY >| out.txt",
+    "git grep \u2018KEY\u2019 ; rm -rf src",
+    "git grep KEY\nrm -rf src",
+    "git grep KEY -- //evil-host/share",
+    "git grep KEY -- ../other",
+    "git grep KEY -- .env",
+    "git grep KEY -- .git/config",
+    "git grep KEY | sh",
+]
+
+
+@pytest.mark.parametrize("line", GREPS)
+def test_a_git_grep_of_what_git_tracks_is_a_reviewers_read(repo, line):
+    from app.shell.review_reads import reviewer_reads, search_why
+
+    ignored_env(repo)
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")  # (ignored: never read by it)
+    assert reviewer_reads(line, repo), line
+    assert search_why(line, repo) == "", line
+
+
+@pytest.mark.parametrize("line", GREPS_REFUSED)
+def test_a_git_grep_that_runs_reads_untracked_or_reaches_out_is_not(repo, line):
+    from app.shell.review_reads import reviewer_reads
+
+    assert not reviewer_reads(line, repo), line
+
+
+def test_a_git_grep_where_git_tracks_a_secret_is_not_a_read(repo):
+    from app.shell.review_reads import reviewer_reads
+
+    (repo / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    git(repo, "add", "-f", ".env")
+    git(repo, "commit", "-q", "-m", "a secret")
+    assert not reviewer_reads("git grep -n KEY", repo)
+
+
 def folders(repo):
     """Folders named as a search's pattern or reached by a spelling the rule must see through."""
     for name in ("src", "tests"):

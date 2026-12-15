@@ -22,12 +22,11 @@ from app.db.models import Command, Run
 from app.shell.commands import (
     is_exactly,
     names_secret,
-    search_reason,
     standing_asked,
     with_cwd,
 )
 from app.shell.git_looks import git_held_back
-from app.shell.review_reads import RG_REFUSED, reviewer_reads, rg_refused
+from app.shell.review_reads import RG_REFUSED, reviewer_reads, rg_refused, search_why
 from app.teams.roles import DIAGRAM, WRITE, builtin_name, effective_tools
 from app.toolbox.tools import PlannedCommand, ToolError
 
@@ -221,7 +220,7 @@ class ReviewMixin:
             if names_secret(judged)
             else f"it names {standing} - read it with read_file"
             if standing
-            else await asyncio.to_thread(search_reason, command, root, cwd)
+            else await asyncio.to_thread(search_why, command, root, cwd)
         )
 
     @staticmethod

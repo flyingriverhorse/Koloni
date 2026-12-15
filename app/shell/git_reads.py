@@ -16,6 +16,7 @@ LOOKS = frozenset(
         "merge-base",
         "blame",
         "ls-files",
+        "grep",
     }
 )
 # What none of them is ever told: a file written (`--output`), a program run (an external diff, a
@@ -40,16 +41,57 @@ BRANCH_SET = (
 
 def looks(rest: list[str]) -> bool:
     """Whether git's words (after `git`) only read: a command of `LOOKS` - no option before it
-    (`-C`, `--git-dir`) -, a listing `git branch` or a bare `git remote` (its names), with
-    nothing of `NEVER`."""
-    if not rest or any(word.startswith(NEVER) for word in rest):
+    (`-C`, `--git-dir`) -, a listing `git branch`, a `git grep` of what git tracks (`_greps`) or
+    a bare `git remote` (its names), with nothing of `NEVER`."""
+    if not rest or any(word.lstrip("\\").startswith(NEVER) for word in rest):
         return False
     command, args = rest[0], rest[1:]
     if command == "branch":
         return _lists_branches(args)
+    if command == "grep":
+        return _greps(args)
     if command == "remote":  # (its names alone: `-v` and `get-url` print a URL, which may hold a
         return not args  # token - .git/config's -, and `show` asks the remote, off this machine)
     return command in LOOKS
+
+
+# G48 (live: a Reviewer's `git grep -n x koloni/coder-a368e5 -- app tests` was refused): `git grep`
+# reads what git tracks, or a tree-ish's files - what `reads_here` lets git read where it tracks
+# and held no secret. Never its options that run a program (`-O`, `--open-files-in-pager`: a
+# pager), read what git does not track (`--untracked`, `--no-exclude-standard`: an ignored
+# `.env` too; `--no-index`, `NEVER`), another repository (`--recurse-submodules`), or patterns
+# from a file (`-f`, `--file`) - by any prefix git takes of them (`--open`, `--untr`).
+GREP_NEVER = (
+    "--open-files-in-pager",
+    "--untracked",
+    "--no-exclude-standard",
+    "--recurse-submodules",
+    "--file",
+)
+GREP_VALUED = "eABCm"  # (a short option whose value is the next word, where none is stuck)
+
+
+def _greps(args: list[str]) -> bool:
+    """Whether `git grep`'s words only read what git tracks (`GREP_NEVER`): its other options,
+    patterns, a tree-ish and paths; a short cluster holding `O` or `f` - a value stuck to it
+    or not - is refused. sh's `\\-O` is `-O`: read without a leading backslash."""
+    value = False
+    for raw in args:
+        word = raw.lstrip("\\")
+        if value or word == "--" or not word.startswith("-") or word == "-":
+            value = False
+            if word == "--":
+                return True  # (pathspecs from here: `only_reads` reads them as paths)
+            continue
+        if word.startswith("--"):
+            name = word.split("=", 1)[0]
+            if any(never.startswith(name) for never in GREP_NEVER):
+                return False
+            continue
+        if set(word[1:]) & set("Of"):
+            return False
+        value = word[-1] in GREP_VALUED
+    return True
 
 
 def _lists_branches(args: list[str]) -> bool:
