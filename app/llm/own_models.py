@@ -202,10 +202,10 @@ async def codex_windows(
     try:
         client = CodexCliClient(executable, home=home, **more)
         code, printed, _ = await client.run_status(["debug", "models"], WINDOW_SECONDS)
-    except Exception:  # (not found, too old, too slow: models.dev's stands)
+        return _windows(printed) if code == 0 else {}
+    except Exception:  # (not found, too old, too slow, too deep: models.dev's stands)
         log.info("Codex did not say its models' windows", exc_info=True)
         return {}
-    return _windows(printed) if code == 0 else {}
 
 
 async def codex(

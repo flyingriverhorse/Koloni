@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.api import providers as api
-from app.llm import own_models
+from app.llm import catalog, models_dev, own_models
 from tests.conftest import scaled
 from tests.test_own_models import FAKE_CODEX, add, marks, nothing_kept  # noqa: F401 - the fixture
 
@@ -120,3 +120,15 @@ async def test_a_hanging_catalogue_read_is_ended(tmp_path, monkeypatch):
     monkeypatch.setattr(own_models.CodexCliClient, "_start", start)
     assert await own_models.codex_windows(None, tmp_path / "home", launcher=FAKE_CODEX) == {}
     assert len(started) == 1 and started[0].returncode is not None
+
+
+def test_an_alias_says_whose_figures_it_shows_and_they_are_the_same_figures():
+    # (Claude Code's `fable` runs claude-fable-5-2; the shipped copy's newest Fable was 5-1.)
+    copy = models_dev.load(None)
+    alias, alias_said = catalog.facts("claude_cli", None, "fable", copy)
+    label = alias_said["context_window"]
+    assert label.startswith("models.dev (figures of claude-fable-") and label.endswith(")")
+    whose = label.removeprefix("models.dev (figures of ").removesuffix(")")
+    exact, exact_said = catalog.facts("claude_cli", None, whose, copy)
+    assert alias == exact and alias["context_window"]  # (the same figures: only the words differ)
+    assert alias_said["max_output"] == label and exact_said["context_window"] == "models.dev"
