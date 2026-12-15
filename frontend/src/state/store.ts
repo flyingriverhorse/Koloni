@@ -1684,8 +1684,8 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async newConversation(projectId = get().projectId, picked = {}) {
       const conversation = await api.post<Conversation>('/conversations', { project_id: projectId, ...picked })
+      // (The list is read by the open: a chat it does not have yet - once, not twice at once.)
       await get().openConversation(conversation.id)
-      await refreshConversations()
       return conversation.id
     },
 
