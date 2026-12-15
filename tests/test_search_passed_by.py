@@ -53,6 +53,17 @@ FILTERED_OUT = [
     "gci -Force | where { $_.Name -notin '.git','.koloni','node_modules' } | Select-Object Name",
     "Get-ChildItem -Force | ? { $_.Name -notcontains '.koloni' }",
     "gci | Where-Object { $_.Name -cnotin '.koloni' } | ForEach-Object { $_.FullName }",
+    # (F639, live at Full auto: a filter of piped lines names no place - its pattern reads no file)
+    'git ls-files | Select-String -Pattern "app/|tests/|\\.koloni|package.json|workflow"',
+    "git ls-files | sls '.koloni'",
+    "git ls-files | Select-String .koloni -SimpleMatch",
+    "git ls-files | Select-String -CaseSensitive -Pattern '.koloni/' -NotMatch",
+    "git ls-files | grep .koloni",
+    "git ls-files | grep -i .koloni",
+    "git ls-files | grep -E '^.koloni/'",
+    "git ls-files | grep -e .koloni",
+    "git ls-files | findstr /i .koloni",
+    'git ls-files | findstr ".koloni"',
 ]
 STILL_THE_CARD = [
     # (0.1.12's verdict: a lister's or a filter's own exclusion is not read - but G35's two shapes)
@@ -224,6 +235,27 @@ ASKED_AT_FULL_AUTO = [
     "ls | where { $_.Name -notin 'x'\n,'.koloni/rules.md' }",
     "ls | where { $_.Name -notin 'x',\r\n'.koloni/rules.md' }",
     "ls | where {\n$_.Name -notin 'x', '.koloni/rules.md' }",
+    # (F639's filter of piped lines, one step off: a file it is handed, a left side that reads the
+    # place, a pattern file, a value after the pattern, a line break, `>|`)
+    "git ls-files | Select-String -Pattern x -Path .koloni/rules.md",
+    "git ls-files | Select-String -Path .koloni/rules.md -Pattern x",
+    "git ls-files | Select-String x .koloni/rules.md",
+    "git ls-files | Select-String -LiteralPath .koloni/rules.md x",
+    "git ls-files | sls /i .koloni/rules.md",
+    "Get-Content .koloni/rules.md | Select-String x",
+    "cat .git/hooks/pre-commit | grep x",
+    "git ls-files | grep -f .koloni/rules.md",
+    "git ls-files | grep --file=.koloni/rules.md",
+    "git ls-files | grep x .koloni/rules.md",
+    "git ls-files | grep -r .koloni",
+    "git ls-files | findstr /g:.koloni/rules.md x",
+    "git ls-files | findstr x .koloni/rules.md",
+    "git ls-files | findstr -pattern .koloni/rules.md",
+    "git ls-files | sls -Pattern '.koloni' ; cat .koloni/rules.md",
+    "git ls-files | sls\n.koloni/rules.md",
+    "cat -- >| Select-String '.koloni/rules.md'",
+    "echo x | tee -- >| sls '.git/hooks/pre-commit'",
+    'git ls-files | Select-String "$(gc .koloni/rules.md)"',
 ]
 
 

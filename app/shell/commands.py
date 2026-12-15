@@ -3471,12 +3471,16 @@ _PASSED_BY = re.compile(
 
 
 def _passed_by(part: str) -> str:
-    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked, a lone `grep -v`'s
-    pattern too (G35: it reads its input, no file); another as it is."""
+    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked, a lone grep's
+    pattern too (G35, F639: `grep -v x`, `grep -i x` read their input); another as it is."""
     words = _words(part.strip()) or [""]
     *flags, pattern = words[1:] or [""]  # (a grep by its bare name: one by a path may be another)
-    door = words[0].casefold().removesuffix(".exe") in _GREPS and _V.fullmatch((flags or [""])[0])
-    if door and flags[1:] in ([], ["-e"]) and _A_PATTERN.fullmatch(pattern):
+    lone = flags in ([], ["-e"]) or bool(_V.fullmatch(flags[0])) and flags[1:] in ([], ["-e"])
+    if (
+        words[0].casefold().removesuffix(".exe") in _GREPS
+        and lone
+        and _A_PATTERN.fullmatch(pattern)
+    ):
         return words[0]  # (else read as any search: `grep -v -r x . --exclude-dir=.koloni`)
     searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
     return _PASSED_BY.sub(" ", part) if searches else part
@@ -3484,7 +3488,7 @@ def _passed_by(part: str) -> str:
 
 # (no option - `-f.koloni/x`, sh's `\-f…` read it -, no redirect, variable, glob: sh makes it files)
 _A_PATTERN = re.compile(r"""(?!['"\\]*-)(?:'[^']*'|"[^"$`]*"|[^\s'"<>$`*?\[\]{}~]+)""")
-_V = re.compile(r"-[iwxFEnc]*v[iwxFEnc]*")  # (`-v`, `-iv`, `-Ev`: options that take no value)
+_V = re.compile(r"-[iwxFEncvo]+")  # (`-v`, `-i`, `-Ev`: options that take no value)
 
 
 def _path_names(command: str) -> set[str]:

@@ -149,7 +149,10 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   `| Where-Object { $_.FullName -notmatch '\.koloni' }` (or `-notlike`, `where`, `?`; the pattern one
   quoted run, no space in it), `| Where-Object { $_.Name -notin '.git', '.koloni' }` (or
   `-notcontains`; each name in single quotes) and a lone `| grep -v .koloni` (`-iv`, `-v -e` too; no
-  glob). Not seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe.
+  glob). Nor does a filter of piped lines handed only its pattern: `git ls-files | Select-String
+  -Pattern "\.koloni|app/"`, `| sls '.koloni'`, `| grep -i .koloni`, `| findstr /i .koloni` - its
+  pattern reads no file; with a file or `-Path` beside it, a pattern file (`grep -f`, `findstr /g:`),
+  or a left side that reads `.koloni`, it is the card. Not seen: a line that first redefines `grep` or `where`, sh reading `| ?` as a glob, cmd.exe.
   Any other mention of `.koloni`, another lister's exclusion included (`Get-ChildItem -Exclude
   .koloni`) or an `if ($item.Name -notin '.git', '.koloni')` in a loop, is the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not

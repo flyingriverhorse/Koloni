@@ -100,6 +100,29 @@ _FILTER = re.compile(
 )
 
 
+# F639 (live at Full auto: `git ls-files | Select-String -Pattern "app/|\.koloni"` was the card
+# "Names .koloni"): a filter of piped lines handed only its pattern - Select-String (`sls`) with
+# options that take no value, findstr with one-letter ones - reads no file: its pattern names no
+# place. The stage must end after it (no `-Path`, no second word: PowerShell's second positional
+# is a path, findstr's every other word a file). A pattern: one literal in single or double quotes,
+# or a bare word, of no space nor `;&<>$^%` and backtick - a double-quoted one of no `"` either -,
+# never one that starts as an option does (`/g:x` is findstr's pattern file, quoted or not).
+_SLS_FLAG = r"-(?:simplematch|casesensitive|notmatch|allmatches|quiet|list|raw)"
+_FINDSTR_FLAG = r"/[ilnrvxbemop]"
+_PATTERN = r"""'[^'\s;&<>`$\"^%]*'|"[^"\s;&<>`$^%]*"|[^\s'";&<>`$^%|(){}*?\[\]~]+"""
+_PICKS = [
+    re.compile(
+        rf"(?i)((?<!>)\|[ \t]*{program}(?:[ \t]+{flag})*[ \t]+{named})(?!['\"]?[-/])({_PATTERN})"
+        rf"(?=(?:[ \t]+{flag})*[ \t]*(?:\||$))",
+        re.M,
+    )
+    for program, flag, named in (
+        ("(?:select-string|sls)", _SLS_FLAG, "(?:-pattern[ \t]+)?"),
+        ("findstr", _FINDSTR_FLAG, ""),
+    )
+]
+
+
 def filtered_out(line: str) -> str:
     """`line` with each such filter's pattern blanked (`''`) - where both readings see its `|` and
     its quotes unquoted and what they hold quoted - so the `|`s it may hold cut no part and its
@@ -111,12 +134,12 @@ def filtered_out(line: str) -> str:
         return line
     sh, ps = readings
 
-    def plain(found: re.Match) -> bool:
+    def plain(found: re.Match, quoted: str = _LITERAL) -> bool:
         # (`|` and what stands between the names unquoted in both readings; each name's opening
         # quote unquoted, all after it to its closing one quoted)
         inner = {
             at
-            for one in re.finditer(_LITERAL, found[2])
+            for one in re.finditer(quoted, found[2])
             for at in range(found.start(2) + one.start() + 1, found.start(2) + one.end())
         }
         return not (sh[found.start()] or ps[found.start()]) and all(
@@ -124,6 +147,13 @@ def filtered_out(line: str) -> str:
             for at in range(found.start(2), found.end())
         )
 
+    for picks in _PICKS:  # (first, each blank of its length: the readings' places stay)
+        line = picks.sub(
+            lambda found: (
+                found[1] + " " * len(found[2]) if plain(found, "'.*'|\".*\"") else found[0]
+            ),
+            line,
+        )
     return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)
 
 
