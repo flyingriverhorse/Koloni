@@ -12,7 +12,8 @@ from types import SimpleNamespace
 import pytest
 
 from app import git
-from app.agent import NAMED_HELD, PR_NAMED_SECRET, AgentRunner, merge
+from app.agent import NAMED_HELD, AgentRunner, merge, take_in_gates
+from app.agent.take_in_texts import HELD_CARD, SECRET_CARD
 from app.db.models import McpServer
 from app.git.pr_words import origin_name, team_pr_body, titled
 from app.judge import masking
@@ -47,10 +48,28 @@ from tests.test_take_in_scenarios import (
     start,
 )
 
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
 pytestmark = needs_git
 KEY = "sk-saved-provider-key-0123456789abcdef"
 PASSED = "pv-0123456789abcdef-passed"
 TOKEN = "tok-0123456789abcdef-mcp-value"
+
+
+def clicked(client, cid):
+    """The user's Merge on the kept card of a pull-request project's branch (0.1.14: its work waits
+    there; the click opens the pull request): the card as the click left it."""
+    merge = card(client, cid, "kept")
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    if done.status_code == 409:  # (a card that held a file back asks once more, `HELD_CARD`)
+        assert done.json()["detail"] == HELD_CARD.format(n=1), done.text
+        done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    return done.json()
 
 
 def left_out_of_the_pull_request(make_client, repo, bare, secret):
@@ -63,6 +82,7 @@ def left_out_of_the_pull_request(make_client, repo, bare, secret):
         tests=[write("keys.txt", f"k = {secret}\n", "w2"), own_test("TWO-agent")],
     )
     until(client, cid, lambda s: "holds a secret KOLONİ knows" in str(s["merges"]), timeout=LONG)
+    clicked(client, cid)
     until(client, cid, lambda _s: run(bare, "for-each-ref", "refs/heads/koloni/"), timeout=LONG)
     return run(bare, "log", "--all", "-p")
 
@@ -248,8 +268,9 @@ def test_an_ordinary_mcp_value_stays_readable_in_a_kept_reason(client):
 def test_a_known_secret_an_agent_committed_stops_the_merge_and_never_deletes_the_branch(
     make_client, wait_run, repo, monkeypatch
 ):
-    # (HIGH-1 at the team merge's site: refused, shown, and the branch kept through a Stop -
-    # never dropped whole as a secret given in the turn is. MEDIUM-2: a value the project passes)
+    # (HIGH-1 at the team merge's site: refused, shown, and the branch kept - never dropped whole
+    # as a secret given in the turn is. MEDIUM-2: a value the project passes. Since 0.1.14 the turn
+    # is over while the work waits on its card: no Stop is left to keep it through.)
     monkeypatch.setenv("DEPLOY_TOKEN", PASSED)
     commit = call("run_command", {"command": "git add token.txt && git commit -q -m mine"}, "c")
     client, cid, run_id = on_branch(
@@ -257,13 +278,15 @@ def test_a_known_secret_an_agent_committed_stops_the_merge_and_never_deletes_the
         repo,
         [step(write_file("token.txt", f"{PASSED}\n")), step(commit), text("A done")],
     )
-    merge = card(client, cid)
+    merge = card(client, cid, "kept")
     assert "holds a secret KOLONİ knows" in merge["branch"]["note"]
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    said = client.post(f"/api/merges/{merge['id']}/approve")  # (asked again, 0.1.14)
+    assert said.status_code == 409 and said.json()["detail"] == SECRET_CARD, said.text
     assert not (repo / "token.txt").exists()  # (nothing merged: still asked)
-    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    # (its turn is over by now - its work waits on the card; the branch stays, never dropped whole)
     wait_run(client, cid, run_id, timeout=LONG)
     assert run(repo, "branch", "--list", "koloni/*") != ""
+    assert card(client, cid, "kept")["id"] == merge["id"]
 
 
 def test_a_title_holding_a_secret_is_masked_before_a_mention_is_neutralised():
@@ -297,6 +320,7 @@ def test_a_file_named_as_a_secret_never_goes_into_a_teams_pull_request(make_clie
     )
     # (since 0.1.14's second review KOLONİ's own commit never takes a file named as a secret: it
     # stays in the worktree - the pull request opens WITHOUT it, and nothing pushed holds it)
+    clicked(client, cid)
     until_true(lambda: [one for one in gh_calls(log) if one[:2] == ["pr", "create"]], LONG)
     assert "token.json" not in run(bare, "log", "--all", "--name-only", "--format=").split()
     assert "TWO-agent" in run(bare, "show", "koloni/fix:lines.txt")  # (the rest went)
@@ -307,24 +331,6 @@ def test_a_file_named_as_a_secret_never_goes_into_a_teams_pull_request(make_clie
 
     snap = until(client, cid, rows, timeout=LONG)
     assert [(one["state"], one["note"]) for one in rows(snap)] == [("refused", NAMED_HELD)]
-
-
-def test_a_file_named_as_a_secret_for_a_push_asks_before_a_teams_pull_request_takes_it(
-    make_client, repo, github
-):
-    # (`PR_NAMED_SECRET`: credentials.py is code a branch's commit takes, but a name a push asks
-    # about - `secret_in_push`; at Full auto too nothing goes to GitHub before the user's click)
-    bare, log = github
-    client, cid, _run_id = pr_run(
-        make_client,
-        repo,
-        lambda: pushed_main(repo),
-        tests=[write("credentials.py", "KEY = 'x'\n", "w2"), own_test("TWO-agent")],
-    )
-    named = PR_NAMED_SECRET.format(files="credentials.py")
-    until(client, cid, lambda s: named in str(s["merges"]), timeout=LONG)
-    assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]] == []
-    assert "credentials.py" not in run(bare, "log", "--all", "--name-only", "--format=").split()
 
 
 SHAPED = "ghp_" + "A1b2" * 9
@@ -359,6 +365,7 @@ def test_a_token_by_its_shape_never_goes_up_in_a_teams_commit_or_its_title(
     pushed_main(repo)
     held.release()
     wait_run(client, cid, run_id, timeout=LONG)
+    clicked(client, cid)
     (create,) = [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert "--title=fix two with ***" in create and SHAPED not in str(create), create
     assert SHAPED not in run(bare, "log", "--all", "--format=%B")
@@ -371,6 +378,7 @@ def test_a_pull_request_with_no_test_of_its_own_says_none_ran_not_that_the_proje
     _bare, log = github
     client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
     wait_run(client, cid, run_id, timeout=LONG)
+    clicked(client, cid)
     body = log.with_name("gh.log.body").read_text(encoding="utf-8")
     assert "### Check\n```\nnone ran: this branch has no test file of its own to run\n```" in body
 
