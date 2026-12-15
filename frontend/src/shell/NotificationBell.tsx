@@ -106,6 +106,7 @@ export function NotificationBell({
   const counted = useRef(0)
   const [kept, setKept] = useState<Note[]>([])
   // The notes said last, for the live region: each new one is a new element there, so it is read even if its words repeat.
+  // shortcut: two sayings in one render (a Board reading and the budget at once) keep only the second; append if missed.
   const [last, setLast] = useState<Note[]>([])
   const [unseen, setUnseen] = useState(0)
   const seen = useCallback(() => setUnseen(0), [])
