@@ -44,12 +44,14 @@ def test_a_codex_leads_two_spawns_on_codex_work_at_the_same_time(
         client,
         cid,
         lambda s: _names(s) == {"Lead": "completed", "Coder": "running", "Coder 2": "running"},
-        timeout=20,
+        timeout=LONG,  # (two branch worktrees made first)
     )
     go.write_text("")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    snap = settled(client, cid, LONG)  # (their reports, read in a woken answer)
+    # (their reports, read in a woken answer: its words waited for, not read once)
+    snap = until(client, cid, lambda s: s["messages"][-1]["content"] == "Both done.", LONG)
+    snap = settled(client, cid, LONG)
     coder, other = (next(x for x in snap["agents"] if x["name"] == n) for n in ("Coder", "Coder 2"))
     assert other["started_at"] < coder["ended_at"] and coder["started_at"] < other["ended_at"]
     assert snap["messages"][-1]["content"] == "Both done."
@@ -81,10 +83,12 @@ def test_a_third_codex_coder_waits_in_line_at_the_chats_two(native_app, wait_run
             _names(s)
             == {"Lead": "completed", "Coder": "running", "Coder 2": "running", "Coder 3": "queued"}
         ),
-        timeout=20,
+        timeout=LONG,  # (two branch worktrees made first)
     )
     go.write_text("")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    snap = settled(client, cid, LONG)  # (its Coders work on past its answer)
+    # (its Coders work on past its answer; their reports read in a woken answer)
+    until(client, cid, lambda s: s["messages"][-1]["content"] == "All done.", LONG)
+    snap = settled(client, cid, LONG)
     assert set(_names(snap).values()) == {"completed"}
