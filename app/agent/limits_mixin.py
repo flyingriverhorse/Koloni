@@ -32,6 +32,7 @@ from app.db.models import (
     Conversation,
     FileChange,
     Flag,
+    Merge,
     Message,
     OwnRequest,
     Provider,
@@ -400,11 +401,16 @@ class LimitsMixin:
             return None
         self._stopped_by_koloni(ctx)
         self._guard_ended.add(ctx.agent_id)
-        with self._factory() as session:  # (written in the project, or a copy taken in)
+        with self._factory() as session:  # (written in the project, a copy or a branch taken in)
             landed = session.scalar(
                 select(FileChange.id)
                 .where(FileChange.run_id == ctx.run_id, FileChange.status == "applied")
                 .limit(1)
+            ) or any(  # (a branch's merge: its records "merged", its commit made - no PR's)
+                (merge.commit or {}).get("state") == "committed"
+                for merge in session.scalars(
+                    select(Merge).where(Merge.run_id == ctx.run_id, Merge.status == "applied")
+                )
             )
         if not landed:
             if said:
