@@ -174,12 +174,20 @@ def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
     coder = [step(write("notes.txt", "A")), text("A done")]
     lead = [SPAWN, *circles(LOOP), *circles(LOOP, LOOP), text("never said")]
     client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="auto_edit")
-    card = until(
-        client,
-        cid,
-        lambda s: [m for m in s["merges"] if m["status"] == "kept"],
-        timeout=3 * LONG,
-    )["merges"][0]
+    seen = []
+
+    def kept_card():
+        seen[:] = [client.get(f"/api/conversations/{cid}").json()]
+        return [m for m in seen[0]["merges"] if m["status"] == "kept"]
+
+    # (A failure says where the turn stood: its runs, cards, agents and questions.)
+    with contextlib.suppress(AssertionError):
+        until_true(kept_card, "the kept card", scaled(3 * LONG))
+    assert kept_card(), [
+        (key, [(o.get("name") or o.get("status"), o.get("status")) for o in seen[0][key]])
+        for key in ("runs", "merges", "agents", "questions")
+    ]
+    card = kept_card()[0]
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200  # (Take in)
     answer(client, asked(until(client, cid, asked, timeout=3 * LONG)), "Stop here")
     snap = wait_run(client, cid, run_id, timeout=3 * LONG)
