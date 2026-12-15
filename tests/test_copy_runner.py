@@ -33,7 +33,7 @@ from tests.test_copy_later_scenarios import MAKES, again
 from tests.test_copy_scenarios import files, one, run
 from tests.test_parallel import until
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import same
+from tests.test_take_in_scenarios import LONG, same
 from tests.test_take_in_tool import take
 
 ORIGIN = "http://127.0.0.1:8790"
@@ -187,12 +187,15 @@ def test_what_a_command_did_in_the_copy_is_taken_too(make_client, wait_run, proj
     assert {f["path"]: f["state"] for f in merge["files"]} == dict.fromkeys(
         ("a.txt", "blob.bin", "hello.py", "made.txt"), "applied"
     )
-    # what is not text has no diff; its own write is a record, merged with the branch (what the
-    # command did is in the branch's commit alone - git's revert takes it out)
+    # what is not text has no diff; its own write is a record, merged with the branch - and so is
+    # each text file the command made or deleted (K-yeni-duzen F4); what is not text (blob.bin) is
+    # in the branch's commit alone, on no record (git's revert takes it out)
     assert next(f for f in merge["files"] if f["path"] == "blob.bin")["diff"] is None
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert [(f["path"], f["kind"], f["status"]) for f in snap["file_changes"]] == [
-        ("a.txt", "create", "merged")
+    assert sorted((f["path"], f["kind"], f["status"]) for f in snap["file_changes"]) == [
+        ("a.txt", "create", "merged"),
+        ("hello.py", "delete", "merged"),
+        ("made.txt", "create", "merged"),
     ]
 
 
@@ -654,6 +657,94 @@ def unreadable(monkeypatch):
     monkeypatch.setattr(copies.Copy, "changes", changes)
 
 
+def kept_branch(client, cid, run_id, wait_run):
+    """The turn over, the Coder's one card kept, and that the Coder worked on its branch."""
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["status"] == "completed"
+    assert agent(snap, "Coder")["copy"]["state"] == "own", agent(snap, "Coder")["copy"]
+    assert merges(snap) == ["kept"]
+    return snap
+
+
+def test_a_branch_that_cannot_be_read_is_kept_and_put_before_the_user(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """K-yeni-duzen 9: one PermissionError listing the Coder's worktree failed the Coder and the
+    turn. Its work is kept on its card, nothing taken in; the Lead is told it could not be read;
+    the user's Merge then takes it in."""
+    unreadable_once(monkeypatch)
+    client, model, cid, run_id = one(
+        make_client, project_dir, [step(write("a.txt", "A")), text("A done")]
+    )
+    snap = kept_branch(client, cid, run_id, wait_run)
+    (card,) = snap["merges"]
+    assert files(card) == {"a.txt": "ready"}
+    assert not (project_dir / "a.txt").exists()
+    assert (Path(card["kept_in"]) / "a.txt").read_text(encoding="utf-8") == "A"
+    assert [f["status"] for f in snap["file_changes"]] == ["in_copy"]
+    told = calls(snap, "Lead", "spawn_agent")[0][1]
+    assert "could not be read: [Errno 13] Access is denied" in told, told
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert merges(snap) == ["applied"]
+    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+
+
+def test_a_branch_whose_listing_failed_still_shows_a_conflict_as_one(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Only the listing failed: each file on record is still compared with the project, and a
+    file the user changed meanwhile is shown as the clash it is."""
+    unreadable_once(monkeypatch)
+    held = Gate()
+    client, model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [step(edit("hello.py", "hi", "from the copy")), held.step(text("A done"))],
+    )
+    # (its worktree made, git's seconds, before the 5 s gate)
+    until(client, cid, lambda s: any(a["copy"] for a in s["agents"] if a["depth"]), timeout=LONG)
+    held.wait_partial()
+    (project_dir / "hello.py").write_text("THE USER'S OWN\n", encoding="utf-8")
+    held.release()
+    snap = kept_branch(client, cid, run_id, wait_run)
+    (shown,) = snap["merges"][0]["files"]
+    assert shown["state"] == "conflict", shown
+    assert "-THE USER'S OWN" in (shown.get("clash") or shown["diff"])
+    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
+    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "THE USER'S OWN\n"
+
+
+def test_a_branch_that_can_never_be_read_stays_kept_only_to_discard(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Its worktree still cannot be looked at: its files are on the card as refused, its Merge
+    takes nothing (409) - a command may have made files in it that no card listed - and the
+    user's Discard is what remains."""
+    unreadable(monkeypatch)
+    client, model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [
+            step(write("a.txt", "A")),
+            step(python("open('made.txt','w').write('m')")),
+            text("A done"),
+        ],
+    )
+    snap = kept_branch(client, cid, run_id, wait_run)
+    (card,) = snap["merges"]
+    assert files(card) == {"a.txt": "refused"}
+    assert "could not be read: [Errno 13] Access is denied" in card["files"][0]["note"]
+    copy = Path(card["kept_in"])
+    assert (copy / "made.txt").read_text(encoding="utf-8") == "m"
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+    assert not (project_dir / "a.txt").exists()
+    assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
+    assert merges(client.get(f"/api/conversations/{cid}").json()) == ["rejected"]
+    assert snap["claims"] == []
+
+
 # --- the first command (slice 19c) -----------------------------------------------------------
 
 
@@ -970,7 +1061,10 @@ def test_after_a_restart_what_only_a_command_made_is_kept_and_can_be_taken(
         snap = client.get(f"/api/conversations/{cid}").json()
         assert snap["merges"][0]["status"] == "applied" and snap["merges"][0]["kept_in"] is None
         assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
-        assert snap["file_changes"] == []  # (a command's: in the branch's commit, on no record)
+        # (a command's: on record once its branch's commit is merged - K-yeni-duzen F4)
+        assert [(f["path"], f["kind"], f["status"]) for f in snap["file_changes"]] == [
+            ("made.txt", "create", "merged")
+        ]
         assert worktrees(project_dir) == []
 
 

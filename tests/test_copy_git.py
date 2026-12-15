@@ -248,7 +248,7 @@ def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there
     )
     (made, notice), (wrote, why) = calls(snap, "Coder", "write_file")
     # (a branch's worktree holds what git tracks: told what it lacks is git's to ignore, read in
-    # the project - not by name, as a copy of what git tracks named what it left out)
+    # the project - by name, as a copy of what git tracks names what it left out: `Copy.left`)
     assert made == "succeeded" and "Some files git ignores are not in your folder" in notice
     assert "Read them in the project" in notice and "read_file, list_dir or search" in notice
     reads = calls(snap, "Coder", "read_file")
@@ -267,6 +267,40 @@ def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there
     assert searched == "succeeded" and "weights" in found
     assert wrote == "failed" and "is a file of the project itself" in why
     assert (project_dir / "data" / "train.csv").read_text(encoding="utf-8") == "a,b\n"
+
+
+@needs_git
+def test_a_folder_the_branch_holds_only_part_of_is_listed_and_searched_in_the_project(
+    make_client, wait_run, project_dir, small, monkeypatch
+):
+    """`data/` keeps a tracked .gitkeep: the worktree has data/ with it alone, and the project's
+    data/ is listed and searched as what git ignores is read (`Copy.left`, now a branch's too);
+    a folder the worktree holds whole is still the worktree's (K-yeni-duzen 7)."""
+    from tests.test_chat_flow import text
+    from tests.test_claim_scenarios import calls, write
+    from tests.test_spawn import call, step
+
+    committed(lay_out(project_dir), monkeypatch)
+    data = f"{project_dir}/data"
+    snap = turn(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(write("a.txt", "A")),
+            step(call("list_dir", {"path": data}, "l1")),
+            step(call("search", {"pattern": "a,b", "path": data}, "s1")),
+            step(call("list_dir", {"path": f"{project_dir}/src"}, "l2")),
+            text("A done"),
+        ],
+    )
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert coder["copy"]["state"] == "own", coder["copy"]
+    (listed, names), (whole, refused) = calls(snap, "Coder", "list_dir")
+    ((searched, found),) = calls(snap, "Coder", "search")
+    assert listed == "succeeded" and "train.csv" in names
+    assert searched == "succeeded" and "train.csv" in found
+    assert whole == "failed" and "is a file of the project itself" in refused  # (held whole)
 
 
 @needs_git

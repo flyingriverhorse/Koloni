@@ -1,18 +1,16 @@
-"""Parked here unchanged (K3a piece 2), in 0.1.13's order - the suite's switch still off in this
-module - while a finding of the new order is open: a waiting branch the Orchestrator's take_in
-merges (`_merge_waiting`) has its worktree removed and its branch deleted (`_branch_in` ->
-`_kept_branch_gone` -> `git.drop_branch`) after the one way in (`_way_in`) is let go, where 0.1.13's
-own merge (`_merge_branch`) drops them under it - "git's lock on the repository would fail it beside
-another team's merge". Moves back into `tests/test_coordination.py` once decided.
+"""Parked here (K3a piece 2), in 0.1.13's order - the suite's switch still off in this module.
 
-And, pinned here until that code goes (no finding): a branch's merge brings what it took into the
-plain copies at work beside it (`_into_copies`, from `_merge_waiting` too); nothing else pins it."""
+Pinned here until that code goes (no finding): a branch's merge brings what it took into the plain
+copies at work beside it (`_into_copies`, from `_merge_waiting` too); nothing else pins it.
 
-from app.agent import AgentRunner
+(K-yeni-duzen: the test of a merged branch's worktree and branch dropped in the one way in went -
+`tests/test_yeni_duzen.py::test_a_branch_taken_in_is_dropped_in_the_one_way_in` pins it, take_in's
+merge watched at `_kept_branch_gone`.)"""
+
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import calls, setup, write
-from tests.test_dal_takim import on_branch, repo, run  # noqa: F401  (a fixture)
+from tests.test_dal_takim import repo, run  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES, LONG, edit, lines, needs_git
@@ -20,31 +18,6 @@ from tests.test_take_in_scenarios import LINES, LONG, edit, lines, needs_git
 
 def read(path, id="r"):
     return call("read_file", {"path": path}, id)
-
-
-@needs_git
-def test_a_merged_branch_and_its_worktree_go_while_no_other_merge_writes(
-    make_client,
-    wait_run,
-    repo,
-    monkeypatch,  # noqa: F811
-):
-    held: list[bool] = []
-    real = AgentRunner._drop_copy
-
-    def drop_copy(self, owner, became="discarded"):
-        if getattr(self._copies.get(owner), "branch", None):  # (a branch's worktree goes)
-            held.extend(lock.locked() for lock in self._merging_in.values())
-        return real(self, owner, became)
-
-    monkeypatch.setattr(AgentRunner, "_drop_copy", drop_copy)
-    client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
-    )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    # (git's `worktree remove` and `branch -D` of one team never meet another team's merge)
-    assert held and all(held)
 
 
 def branch_and_copy(make_client, repo, coder, coder_2):  # noqa: F811
