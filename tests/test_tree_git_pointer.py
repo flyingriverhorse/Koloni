@@ -67,6 +67,7 @@ def made_git_dir(tmp_path: Path, branch: str, at: Path) -> Path:
         ("remote.origin.uploadpack", program),
     ):
         run(work, "config", key, value)
+    at.parent.mkdir(parents=True, exist_ok=True)
     os.replace(work / ".git", at)
     return at
 
@@ -148,6 +149,22 @@ def _a_link(tmp_path, copy):
         pytest.skip("this account cannot make a symbolic link")
 
 
+def _a_space_before_the_path(tmp_path, copy):
+    """git takes what follows "gitdir: " as it is: one more space makes it a path under the
+    worktree, `<tree>/ /<the real path>`, where the agent's script put a git folder of its own."""
+    said = (copy.root / ".git").read_text(encoding="utf-8").removeprefix("gitdir: ").rstrip("\r\n")
+    real = Path(said)
+    # (Windows takes no folder named " ": there git finds nothing at that path, and fails.)
+    if sys.platform != "win32":
+        made_git_dir(tmp_path, copy.branch or "", copy.root / " " / real.relative_to(real.anchor))
+    point(copy.root, f"gitdir:  {said}\n")
+
+
+def _too_long(tmp_path, copy):
+    said = (copy.root / ".git").read_text(encoding="utf-8").rstrip("\r\n")
+    point(copy.root, said + "\n" * 5000)
+
+
 def _admin_gone(tmp_path, copy):
     # (half removed: git's record of it in the project went - `git worktree prune` - its folder not)
     shutil.rmtree(run(copy.root, "rev-parse", "--absolute-git-dir"))
@@ -162,6 +179,8 @@ def _admin_gone(tmp_path, copy):
         _another_repository,
         _commondir_elsewhere,
         _a_link,
+        _a_space_before_the_path,
+        _too_long,
         _admin_gone,
     ],
 )

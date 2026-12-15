@@ -1003,16 +1003,19 @@ def _own_tree(tree: Path) -> str:
         if project is None or not stat.S_ISREG(os.lstat(tree / ".git").st_mode):
             raise OSError
         with open(tree / ".git", "rb") as pointer:
-            said = pointer.read(4096).decode("utf-8", "surrogateescape")
-        if not said.startswith("gitdir:"):
+            raw = pointer.read(4097)
+        said = raw.decode("utf-8", "surrogateescape").rstrip("\r\n")
+        # (Read as git reads it, whole: "gitdir: " exactly, then the rest as it is - a path with a
+        # space before it is another path to git, under the worktree.)
+        if len(raw) > 4096 or not said.startswith("gitdir: ") or said[8:] != said[8:].strip():
             raise OSError
         common = core._said_or_refused(project, git, None, "rev-parse", "--git-common-dir")
         common_dir = Path(project, common.decode("utf-8", "surrogateescape").strip())
-        admin = Path(os.path.realpath(tree / said.removeprefix("gitdir:").strip()))
+        admin = Path(os.path.realpath(tree / said[8:]))
         if not os.path.samefile(admin.parent, common_dir / "worktrees"):
             raise OSError
-        back = (admin / "commondir").read_text("utf-8").strip()
-        if not os.path.samefile(admin / back, common_dir):
+        back = (admin / "commondir").read_text("utf-8").rstrip("\r\n")
+        if back != back.strip() or not os.path.samefile(admin / back, common_dir):
             raise OSError
     except (OSError, ValueError):
         raise core.Refused(core.NOT_OWN_TREE) from None
