@@ -34,7 +34,8 @@ TAKE_IN_SCHEMA = _fn(
         "although": {
             "type": "string",
             "description": "Only for work whose facts say its own tests do not vouch for it "
-            "(they failed, did not run, or ran on an older state): your own reason for taking it "
+            "(they failed, ran on an older state, or were stopped or held back before they ran) - "
+            "not where they only say KOLONİ did not run them itself: your own reason for taking it "
             "in even so, in a sentence. Shown on its card and in Decided for you, not checked. "
             "Without it such work is not taken in. Never make one up to stand in for the user's "
             "word.",
@@ -58,7 +59,12 @@ WAITS_FACTS = (
 NO_TEST_CHANGED = "it changed no test file"
 TESTS_RAN = "KOLONİ ran its changed tests: they {state}"
 NONE_RAN = "KOLONİ ran its changed test files and no test ran in them"
-NOT_RUN_HERE = "KOLONİ did not run its changed tests ({why})"
+# K1 (15 Dec 2026): seen live, nearly every take_in came with an "although" for this line, which
+# vouches as "none" does (`take_in_gates.VOUCHED`): said so that nothing reads as missing ({why}:
+# the check's note, its "- not run" left out - `waiting._tests_said`).
+NOT_RUN_HERE = (
+    "KOLONİ did not run its changed tests itself ({why}) - the agent's own report says what it ran"
+)
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
