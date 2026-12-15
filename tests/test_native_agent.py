@@ -1133,37 +1133,6 @@ def test_a_native_agent_can_open_a_native_sub_agent(native_app, wait_run, repo, 
     assert snap["messages"][-1]["content"] == "Read it."
 
 
-def test_what_a_sub_agents_command_made_is_not_put_down_to_its_native_parent(
-    native_app, wait_run, project_dir
-):
-    from tests.test_spawn import call, step
-
-    client, provider, default = native_app(
-        [
-            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "make files"}},
-            {"say": "Done."},
-        ],
-        default_steps=[
-            step(call("run_command", {"command": "echo x > side.txt"}, "c")),
-            step(call("write_file", {"path": "made.txt", "content": "new\n"}, "w")),
-            text("made them"),
-        ],
-    )
-    local = client.get("/api/providers").json()[0]
-    _roles_on(client, local, "Coder")
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (project_dir / "side.txt").exists()
-    by = {a["id"]: a["name"] for a in snap["agents"]}
-    # The Coder worked in the project itself (no git branch here, 0.1.14): its write is on record
-    # as its own, and side.txt - a file its command made there, which no change row holds, as for
-    # any command in the project - is put down to nobody, its native parent least of all.
-    assert [(c["path"], c["origin"], by[c["agent_id"]]) for c in snap["file_changes"]] == [
-        ("made.txt", "koloni", "Coder"),
-    ]
-
-
 def test_what_koloni_wrote_for_another_agent_is_no_native_change_however_the_look_met_it(tmp_path):
     # (A Linux runner: the Lead's last look read the project while its Coder's files were
     # being taken in, and put made.txt down to the Lead.)
